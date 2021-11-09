@@ -5,7 +5,7 @@
 #include "Shader.h"
 using namespace std;
 
-const char *Shader::getShaderContent(const char *shaderFileName){
+const char *Shader::getShaderContent(string &shaderFileName){
 	ifstream ShaderFile;
 	ShaderFile.open(shaderFileName);
 	ShaderFile.seekg(0, ios::end);
@@ -59,7 +59,7 @@ GLuint Shader::LoadShaders(){
     return shaderProgram;
 }
 
-GLuint Shader::LoadTexture(GLuint shaderProgramID, const char *textureFileName){
+GLuint Shader::LoadTexture(GLuint shaderProgramID, string textureFileName){
 	cv::Mat image_data = cv::imread(textureFileName);
 	cv::cvtColor(image_data, image_data, cv::COLOR_RGB2BGR);
 	int width = image_data.cols;
