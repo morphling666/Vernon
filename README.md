@@ -1,5 +1,6 @@
-Galaxy
+Metaverse
 ===
+Another Universe you can build
 
 ### Install the tools
 ```
@@ -8,7 +9,7 @@ $ brew install opencv glfw
 
 ### Download Qt Creator
 ```
-$ qmake 3DCreate.pro
+$ qmake Metaverse.pro
 ```
 
 
@@ -16,5 +17,5 @@ $ qmake 3DCreate.pro
 
 ```
 $ make
-$ ./3DCreator.app/Contents/MacOS/3DCreate
+$ ./Metaverse.app/Contents/MacOS/Metaverse
 ```
