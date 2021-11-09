@@ -15,7 +15,9 @@ SOURCES += \
     Shader.cpp \
 	Scene.cpp \
 	basic_shape/cube.cpp \
-	basic_shape/curve.cpp
+	basic_shape/curve.cpp \
+    basic_shape/triangle.cpp \
+    basic_shape/mesh/mesh.cpp
 
 HEADERS += \
     mainwindow.h

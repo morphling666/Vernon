@@ -1,17 +1,25 @@
 #include "mainwindow.h"
 
 #include <QApplication>
+#include <iostream>
 #include "Shader.h"
 #include "basic_shape/cube.h"
 #include "basic_shape/curve.h"
+#include "basic_shape/triangle.h"
+#include "basic_shape/mesh/mesh.h"
 #include "Scene.h"
-#include <iostream>
+#include <unistd.h>
+
 using namespace std;
 
 const unsigned int SCR_WIDTH =700;
 const unsigned int SCR_HEIGHT = 600;
 
 Scene scene;
+
+void error_reporter(int error, const char * description){
+	cerr<<"Error Number:"<<error<<", "<<description<<endl;
+}
 
 void framebuffer_size_callback(GLFWwindow *window,int width,int height){
     glViewport(0,0,width,height);
@@ -30,7 +38,8 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
     MainWindow w;
     w.show();
-	
+	char *current_path = getcwd(NULL, 0);
+	glfwSetErrorCallback(error_reporter);
 	if(!glfwInit()){
 		cerr<<"glfw init fail!"<<endl;
 		return -1;
@@ -57,27 +66,32 @@ int main(int argc, char *argv[])
         return -1;
     }
 
+    string workPath(current_path);
     //scene initialized
+    
 	scene = Scene(SCR_WIDTH, SCR_HEIGHT);
 	Cube cube;
 	Curve curve;
+    Triangle triangle(workPath+"/model/bunny.obj");
+
+    Mesh mesh(workPath+"/model/bunny.obj");
 
 	scene.AddObject(&cube);
 	scene.AddObject(&curve);
-
-	Shader cube_shader("/Users/yuanxinyu/3DCreator/shader/cube_vertex.shader", "/Users/yuanxinyu/3DCreator/shader/cube_fragment.shader");
-	Shader curve_shader("/Users/yuanxinyu/3DCreator/shader/curve_vertex.shader", "/Users/yuanxinyu/3DCreator/shader/curve_fragment.shader");
+	Shader cube_shader(workPath+"/shader/cube_vertex.shader", workPath+"/shader/cube_fragment.shader");
+	Shader curve_shader(workPath+"/shader/curve_vertex.shader", workPath+"/shader/curve_fragment.shader");
+	Shader triangle_shader(workPath+"/shader/triangle_vertex.shader", workPath+"/shader/triangle_fragment.shader");
 
 	GLuint curveShaderProgram = curve_shader.LoadShaders();
 	GLuint cubeShaderProgram = cube_shader.LoadShaders();
-    
+    GLuint triangleShaderProgram = triangle_shader.LoadShaders();
 	//Set MouseButtionCallback
 	glfwSetMouseButtonCallback(window,mouse_button_callback);
 
 	glPointSize(10.0);
 	glEnable(GL_DEPTH_TEST);
 	
-	GLuint texture1 = cube_shader.LoadTexture(cubeShaderProgram, "/Users/yuanxinyu/3DCreator/texture/crate_1.jpg");
+	GLuint texture1 = cube_shader.LoadTexture(cubeShaderProgram, workPath+"/texture/crate_1.jpg");
 	
     while(!glfwWindowShouldClose(window)){
         processInput(window);
@@ -85,7 +99,10 @@ int main(int argc, char *argv[])
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		//use curve shader
         glUseProgram(curveShaderProgram);
-		curve.draw(RidgeRegressionMode);
+        curve.draw(SingleParameterMode, Chordal, CubicSpline);
+
+        glUseProgram(triangleShaderProgram);
+		triangle.draw(window,triangleShaderProgram,"transform",SCR_WIDTH,SCR_HEIGHT, GL_LINE_LOOP);
 
 		//use cube shader
 		cube_shader.ActiveTexture(texture1);

@@ -6,15 +6,15 @@
 
 class Shader{
 public:
-	Shader(const char *vertex_file_path,const char *fragment_file_path){
+	Shader(std::string vertex_file_path, std::string fragment_file_path){
 		vertexFilePath = vertex_file_path;
 		fragmentFilePath = fragment_file_path;
 	}
 	GLuint LoadShaders();
-	GLuint LoadTexture(GLuint shaderProgramID, const char *textureFileName);
+	GLuint LoadTexture(GLuint shaderProgramID, std::string textureFileName);
 	void ActiveTexture(GLuint textureID);
 private:
-	const char *getShaderContent(const char *shaderFileName);
-	const char *vertexFilePath;
-	const char *fragmentFilePath;
+	const char *getShaderContent(std::string &shaderFileName);
+	std::string vertexFilePath;
+	std::string fragmentFilePath;
 };
