@@ -4,7 +4,9 @@ Another Universe you can build
 
 ### Install the tools
 ```
-$ brew install opencv glfw
+You should install QT first
+
+$ brew install opencv
 ```
 
 ### Download Qt Creator
