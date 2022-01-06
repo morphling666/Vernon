@@ -6,6 +6,45 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    connect(ui->actionload_file_obj, SIGNAL(triggered()), this, SLOT(set_mesh()));
+    connect(ui->actionUV_map, SIGNAL(triggered()), this, SLOT(get_uvmap()));
+    connect(ui->Delaunay, SIGNAL(stateChanged(int)), this, SLOT(set_delaunay()));
+    connect(ui->Voronoi, SIGNAL(stateChanged(int)), this, SLOT(set_voronoi()));
+    connect(ui->pointsCount, SIGNAL(valueChanged(int)), this, SLOT(set_points_count()));
+    connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this, SLOT(set_smooth_level()));
+    connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this, SLOT(set_smooth_level()));
+    //connect(ui->actionload_file_obj, SIGNAL(triggered()), ui->openGLWidget, SLOT(set_mesh()));
+}
+
+void MainWindow::set_mesh(){
+    QString objFilename = QFileDialog::getOpenFileName(NULL,"Open Object File",".","*.obj");
+    Triangle *obj = new Triangle(objFilename.toStdString());
+    ui->openGLWidget->addObject(obj);
+}
+
+void MainWindow::set_delaunay(){
+    bool is_checked = ui->Delaunay->isChecked();
+    ui->openGLWidget->set_delaunay(is_checked);
+}
+
+void MainWindow::set_voronoi(){
+    bool is_checked = ui->Voronoi->isChecked();
+    ui->openGLWidget->set_voronoi(is_checked);
+}
+
+void MainWindow::set_points_count(){
+    int count = ui->pointsCount->value();
+    ui->openGLWidget->set_points_count(count);
+}
+
+void MainWindow::set_smooth_level(){
+    int level = ui->smoothLevel->value();
+    bool is_global = ui->globalSmooth->isChecked();
+    ui->openGLWidget->set_smooth_level(level, is_global);
+}
+
+void MainWindow::get_uvmap(){
+    ui->openGLWidget->get_uvmap();
 }
 
 MainWindow::~MainWindow()
