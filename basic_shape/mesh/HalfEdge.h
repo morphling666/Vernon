@@ -1,7 +1,5 @@
 #include <eigen3/Eigen/Eigen>
 
-using namespace Eigen;
-
 struct HalfEdgeVertex;
 struct HalfEdgeFace;
 
@@ -32,10 +30,14 @@ struct HalfEdgeVertex{
         position = pos;
         vertex_id = index;
         edge = NULL;
+        isBoundary = false;
     }
-    Vector3f position;
-    Vector3f normal;
-    VectorXf tex;
+    Eigen::Vector3f position;
+    Eigen::Vector3f normal;
+    Eigen::Vector3f dir;
+    Eigen::VectorXf tex;
     HalfEdgeEdge *edge;
     int vertex_id;
+    float curvate;
+    bool isBoundary;
 };
