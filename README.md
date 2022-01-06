@@ -4,8 +4,6 @@ Another Universe you can build
 
 ### Install the tools
 ```
-You should install QT first
-
 $ brew install opencv
 ```
 
