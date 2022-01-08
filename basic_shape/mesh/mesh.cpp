@@ -193,10 +193,7 @@ void Mesh::ComputeVertexNormal(MeshInfo &obj){
 void Mesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
     int screenWidth = window->width();
     int screenHeight = window->height();
-    shader.bind();
-    glm::mat4 transform = getTransformMatrix(window,screenWidth,screenWidth);
-    unsigned transformLoc = glGetUniformLocation(shader.programId(),"transform");
-	glUniformMatrix4fv(transformLoc,1,GL_FALSE,glm::value_ptr(transform));
+    //shader.bind();
 	unsigned int VBO,VAO;
 	glGenVertexArrays(1,&VAO);
 	glGenBuffers(1,&VBO);
@@ -228,47 +225,9 @@ void Mesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
             glDrawArrays(GL_TRIANGLES,0,3);
         }
     }
-    shader.release();
+    //shader.release();
 	glDeleteVertexArrays(1,&VAO);
 	glDeleteBuffers(1,&VBO);
-}
-glm::mat4 Mesh::getTransformMatrix(QOpenGLWidget *window, int screenWidth, int screenHeight){
-    glm::mat4 transform = glm::mat4(1.0f);
-    glm::mat4 rotate = glm::mat4(1.0f);
-    glm::mat4 scaleMat = glm::mat4(1.0f);
-
-    // if(glfwGetKey(window,GLFW_KEY_A) == GLFW_PRESS){
-    //     angleY -= glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_D) == GLFW_PRESS){
-    //     angleY += glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_W) == GLFW_PRESS){
-    //     angleX -= glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_S) == GLFW_PRESS){
-    //     angleX += glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_Z) == GLFW_PRESS){
-    //     scale *= 1.2;
-    // }else if(glfwGetKey(window,GLFW_KEY_X) == GLFW_PRESS){
-    //     scale *= 0.9;
-    // }else if(glfwGetKey(window,GLFW_KEY_UP) == GLFW_PRESS){
-    //     pos_Y += 0.1;
-    // }else if(glfwGetKey(window,GLFW_KEY_DOWN) == GLFW_PRESS){
-    //     pos_Y -= 0.1;
-    // }else if(glfwGetKey(window,GLFW_KEY_LEFT) == GLFW_PRESS){
-    //     pos_X -= 0.1;
-    // }else if(glfwGetKey(window,GLFW_KEY_RIGHT) == GLFW_PRESS){
-    //     pos_X += 0.1;
-    // }
-    glm::mat4 projection = glm::mat4(1.0f);
-    projection = glm::perspective(glm::radians(45.0f), (float)screenWidth / screenHeight, 0.1f, 100.0f);
-    glm::mat4 view = glm::mat4(1.0f);
-    view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
-    transform = glm::translate(transform, glm::vec3(pos_X, pos_Y, 0.0f));
-    rotate = glm::rotate(rotate,angleX,glm::vec3(1.0f,0.0f,0.0f));
-    rotate = glm::rotate(rotate,angleY,glm::vec3(0.0f,1.0f,0.0f));
-    scaleMat = glm::scale(scaleMat,glm::vec3(scale,scale,scale));
-	transform = projection * view * rotate * scaleMat * transform;
-
-    return transform;
 }
 
 float voronoiAreaCompute(vector<HalfEdgeEdge *> *edge_set, Vector3f &p){
@@ -527,11 +486,7 @@ void NewMesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
 
     int screenWidth = window->width();
     int screenHeight = window->height();
-    
-    glm::mat4 transform = getTransformMatrix(window, screenWidth, screenHeight);
-    shader.bind();
-    unsigned transformLoc = glGetUniformLocation(shader.programId(),"transform");
-	glUniformMatrix4fv(transformLoc,1,GL_FALSE,glm::value_ptr(transform));
+
 	unsigned int VBO,VAO;
 	glGenVertexArrays(1,&VAO);
 	glGenBuffers(1,&VBO);
@@ -560,49 +515,10 @@ void NewMesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
         //glDrawArrays(GL_TRIANGLES,0,3);
         glDrawArrays(GL_LINE_LOOP,0,vertex_data.size()/6);
     }
-    shader.release();
 	glDeleteVertexArrays(1,&VAO);
 	glDeleteBuffers(1,&VBO);
 }
 
-glm::mat4 NewMesh::getTransformMatrix(QOpenGLWidget *window, int screenWidth, int screenHeight){
-    glm::mat4 transform = glm::mat4(1.0f);
-    glm::mat4 rotate = glm::mat4(1.0f);
-    glm::mat4 scaleMat = glm::mat4(1.0f);
-
-    // if(glfwGetKey(window,GLFW_KEY_A) == GLFW_PRESS){
-    //     angleY -= glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_D) == GLFW_PRESS){
-    //     angleY += glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_W) == GLFW_PRESS){
-    //     angleX -= glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_S) == GLFW_PRESS){
-    //     angleX += glm::radians(15.0f);
-    // }else if(glfwGetKey(window,GLFW_KEY_Z) == GLFW_PRESS){
-    //     scale *= 1.2;
-    // }else if(glfwGetKey(window,GLFW_KEY_X) == GLFW_PRESS){
-    //     scale *= 0.9;
-    // }else if(glfwGetKey(window,GLFW_KEY_UP) == GLFW_PRESS){
-    //     pos_Y += 0.1;
-    // }else if(glfwGetKey(window,GLFW_KEY_DOWN) == GLFW_PRESS){
-    //     pos_Y -= 0.1;
-    // }else if(glfwGetKey(window,GLFW_KEY_LEFT) == GLFW_PRESS){
-    //     pos_X -= 0.1;
-    // }else if(glfwGetKey(window,GLFW_KEY_RIGHT) == GLFW_PRESS){
-    //     pos_X += 0.1;
-    // }
-    glm::mat4 projection = glm::mat4(1.0f);
-    projection = glm::perspective(glm::radians(45.0f), (float)screenWidth / screenHeight, 0.1f, 100.0f);
-    glm::mat4 view = glm::mat4(1.0f);
-    view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
-    transform = glm::translate(transform, glm::vec3(pos_X, pos_Y, 0.0f));
-    rotate = glm::rotate(rotate,angleX,glm::vec3(1.0f,0.0f,0.0f));
-    rotate = glm::rotate(rotate,angleY,glm::vec3(0.0f,1.0f,0.0f));
-    scaleMat = glm::scale(scaleMat,glm::vec3(scale,scale,scale));
-	transform = projection * view * rotate * scaleMat * transform;
-
-    return transform;
-}
 
 void NewMesh::fixEdge(HalfEdgeEdge *edge, int index){
     HalfEdgeVertex *vert0 = vertex_map[index];

@@ -6,6 +6,7 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    ui->openGLWidget->setMouseTracking(true);
     connect(ui->actionload_file_obj, SIGNAL(triggered()), this, SLOT(set_mesh()));
     connect(ui->actionUV_map, SIGNAL(triggered()), this, SLOT(get_uvmap()));
     connect(ui->Delaunay, SIGNAL(stateChanged(int)), this, SLOT(set_delaunay()));
@@ -13,7 +14,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->pointsCount, SIGNAL(valueChanged(int)), this, SLOT(set_points_count()));
     connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this, SLOT(set_smooth_level()));
     connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this, SLOT(set_smooth_level()));
-    //connect(ui->actionload_file_obj, SIGNAL(triggered()), ui->openGLWidget, SLOT(set_mesh()));
+
 }
 
 void MainWindow::set_mesh(){

@@ -14,7 +14,7 @@ void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
     int i = 0;
     int width = window->width();
     int height = window->height();
-    shader.bind();
+    //shader.bind();
     for(auto it = points_map.begin(); it!=points_map.end(); ++it){
         point[3*i] = it->first.x() / width;
 	    point[3*i+1] = it->first.y() / height;
@@ -31,7 +31,7 @@ void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
 	glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),(void*)0);
 	glEnableVertexAttribArray(0);
 	glDrawArrays(GL_POINTS,0,n);//draw point
-    shader.release();
+    //shader.release();
 	glDeleteVertexArrays(1,&VAO);
 	glDeleteBuffers(1,&VBO);
     delete[] point;
@@ -392,6 +392,7 @@ void Voronoi::genDVPair(){
 }
 
 void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number){
+    points_map.clear();
     int screenWidth = window->width();
     int screenHeight = window->height();
     srand((unsigned)time(NULL)); 

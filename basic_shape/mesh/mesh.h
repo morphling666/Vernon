@@ -94,7 +94,6 @@ private:
     void ComputeVertexNormal(MeshInfo &obj);
     void loadObjectFile(std::string &objFilePath);
     void fixEdge(MeshInfo &obj, HalfEdgeEdge *edge, int index);
-    glm::mat4 getTransformMatrix(QOpenGLWidget *window, int screenWidth, int screenHeight);
     std::vector<HalfEdgeEdge *> *getAllAdjacentEdge(MeshInfo &obj, int index);
     void LaplaceBeltramiCompute(MeshInfo &obj);
     void GaussBonnetCompute(MeshInfo &obj);
@@ -133,7 +132,6 @@ public:
     }
 private:    
     void fixEdge(HalfEdgeEdge *edge, int index);
-    glm::mat4 getTransformMatrix(QOpenGLWidget *window, int screenWidth, int screenHeight);
     std::vector<HalfEdgeEdge *> *getAllAdjacentEdge(int index);
     std::unordered_map<int, HalfEdgeVertex *> vertex_map;
     std::map<std::pair<int, int>, HalfEdgeEdge *> edge_map;

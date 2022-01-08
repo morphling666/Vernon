@@ -16,7 +16,7 @@ using namespace Eigen;
 struct Event{
     Event(){}
     Event(Eigen::Vector3f &o, float y, AVLNode *node1, AVLNode *node2, AVLNode *node3)
-        :center(o), lowest_y(y), left(node1), middle(node2), right(node3){}
+        :left(node1), middle(node2), right(node3), center(o), lowest_y(y) {}
     Event(const Event &e){
         center = e.center;
         lowest_y = e.lowest_y;

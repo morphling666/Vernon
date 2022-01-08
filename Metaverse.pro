@@ -20,7 +20,16 @@ SOURCES += \
 
 HEADERS += \
     MyOpenGLWidget.h \
-    mainwindow.h
+    mainwindow.h \
+    Scene.h \
+    voronoi/AVL.h \
+    voronoi/voronoi.h \
+    basic_shape/object.h \
+    basic_shape/triangle.h \
+    basic_shape/mesh/mesh.h \
+    basic_shape/mesh/HalfEdge.h \
+    material/material.h \
+    light/light.h
 
 FORMS += \
     mainwindow.ui \
