@@ -15,3 +15,7 @@ void Triangle::get_uv(){
 void Triangle::smooth(int level, bool is_global){
     mesh->smooth(level, is_global);
 }
+
+void Triangle::genLOD(int level){
+    mesh->genLOD(level);
+}

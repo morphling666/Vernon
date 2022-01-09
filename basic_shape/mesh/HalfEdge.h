@@ -22,6 +22,7 @@ struct HalfEdgeFace{
         edge = e;
     }
     HalfEdgeEdge *edge;
+    Eigen::Vector3f normal;
     int face_id;
 };
 

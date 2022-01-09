@@ -38,6 +38,10 @@ void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
 }
 
 void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
+    int width = window->width();
+    int height = window->height();
+    DelaunayMesh->scalePoints(width, height);
+    VoronoiMesh->scalePoints(width, height);
     if(display_mode & DELAUNAY)
         DelaunayMesh->render(window, shader);
     if(display_mode & VORONOI)
@@ -151,21 +155,21 @@ void Voronoi::processVertex(Vector3f &v, int i){
         addCircleEvent(node->succ_node->succ_node);
 }
 
-void Voronoi::processEvent(){
+void Voronoi::processEvent(int idx){
     Event e = events.top();
     AVLNode *node = e.middle;
     Vector3f o = e.center;
     // centers.emplace_back(e.left->value.focus);
     // centers.emplace_back(node->value.focus);
     // centers.emplace_back(e.right->value.focus);
-    VectorXi vert_idx(3);
-    vert_idx(0) = e.left->value.index;
-    vert_idx(1) = e.right->value.index;
-    vert_idx(2) = node->value.index;
+    vector<int> vert_idx(3, 0);
+    vert_idx[0] = e.left->value.index;
+    vert_idx[1] = e.right->value.index;
+    vert_idx[2] = node->value.index;
     // cout<<"left="<<e.left->value.focus.x()<<", "<<e.left->value.focus.y()<<endl;
     // cout<<"middle="<<node->value.focus.x()<<", "<<node->value.focus.y()<<endl;
     // cout<<"right="<<e.right->value.focus.x()<<", "<<e.right->value.focus.y()<<endl;
-    DelaunayMesh->addFace(vert_idx);
+    DelaunayMesh->addFace(idx, vert_idx);
 
     // Vector3f zero_vec(0.0f, 0.0f, 0.0f);
     // edges_map[pair<int,int>(vert_idx(0),vert_idx(1))] = new VoronoiEdge();
@@ -243,12 +247,13 @@ bool equal(priority_queue<Event> &a, priority_queue<Event> &b){
 
 void Voronoi::generate(float guideline){
     auto it = points_map.begin();
+    int idx = 0;
     while(it != points_map.end()){
         Vector3f e = it->first;
         if(e.y() < guideline)
             break;
         if(!events.empty() && events.top().lowest_y > e.y()){
-            processEvent();
+            processEvent(idx++);
         }else{
             processVertex(e, it->second);
             ++it;
@@ -258,7 +263,7 @@ void Voronoi::generate(float guideline){
         Vector3f e = it->first;
         priority_queue<Event> tmp_q = events;
         if(events.top().lowest_y >= guideline)
-            processEvent();
+            processEvent(idx++);
         if(equal(tmp_q, events)){
             break;
         }
@@ -312,8 +317,8 @@ void Voronoi::generate(float guideline){
 //     delete BeachLine;
 //     delete DelaunayMesh;
 //     delete VoronoiMesh;
-//     VoronoiMesh = new NewMesh();
-//     DelaunayMesh = new NewMesh();
+//     VoronoiMesh = new Mesh();
+//     DelaunayMesh = new Mesh();
 //     BeachLine = new AVL();
 //     guideline = curPos.second;
 //     generate(curPos.second);
@@ -368,25 +373,26 @@ void Voronoi::resetRuntimeResource(){
     delete BeachLine;
     delete DelaunayMesh;
     delete VoronoiMesh;
-    VoronoiMesh = new NewMesh();
-    DelaunayMesh = new NewMesh();
+    VoronoiMesh = new Mesh();
+    DelaunayMesh = new Mesh();
     BeachLine = new AVL();
 }
 
 void Voronoi::genDVPair(){
     resetRuntimeResource();
     auto it = points_map.begin();
+    int idx = 0;
     while(it != points_map.end()){
         Vector3f e = it->first;
         if(!events.empty() && events.top().lowest_y > e.y()){
-            processEvent();
+            processEvent(idx++);
         }else{
             processVertex(e, it->second);
             ++it;
         }
     }
     while(!events.empty()){
-        processEvent();
+        processEvent(idx++);
     }
     DelaunayMesh->generateVoronoi(VoronoiMesh);
 }

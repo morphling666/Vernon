@@ -17,6 +17,7 @@ public:
     void render(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
     void get_uv();
     void smooth(int level, bool is_global);
+    void genLOD(int level);
     ~Triangle(){
         delete mesh;
     }

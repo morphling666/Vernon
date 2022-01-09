@@ -59,6 +59,15 @@ void Scene::smooth(int level, bool is_global){
     }
 }
 
+void Scene::genLOD(int level){
+    if(!current_window)
+        return;
+
+    for(auto &obj : objects){
+        obj->genLOD(level);
+    }
+}
+
 Scene::~Scene(){
     for(auto &obj : objects){
         delete obj;

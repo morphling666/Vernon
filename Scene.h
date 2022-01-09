@@ -49,6 +49,7 @@ public:
     void render_default();
     void get_uv();
     void smooth(int level, bool is_global);
+    void genLOD(int level);
     void RayTracing(){}
     ~Scene();
 private:
