@@ -14,6 +14,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->pointsCount, SIGNAL(valueChanged(int)), this, SLOT(set_points_count()));
     connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this, SLOT(set_smooth_level()));
     connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this, SLOT(set_smooth_level()));
+    connect(ui->LOD, SIGNAL(valueChanged(int)), this, SLOT(set_level_of_detail()));
 
 }
 
@@ -46,6 +47,11 @@ void MainWindow::set_smooth_level(){
 
 void MainWindow::get_uvmap(){
     ui->openGLWidget->get_uvmap();
+}
+
+void MainWindow::set_level_of_detail(){
+    int level = ui->LOD->value();
+    ui->openGLWidget->set_level_of_detail(level);
 }
 
 MainWindow::~MainWindow()

@@ -108,6 +108,7 @@ public:
     void set_voronoi(bool is_displayed);
     void set_points_count(int count);
     void set_smooth_level(int level, bool is_global);
+    void set_level_of_detail(int level);
     void resizeGL(int w, int h) override{
         glViewport(0,0,w,h);
     }

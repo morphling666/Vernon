@@ -31,6 +31,10 @@ void MyOpenGLWidget::set_smooth_level(int level, bool is_global){
     update();
 }
 
+void MyOpenGLWidget::set_level_of_detail(int level){
+    scene->genLOD(level);
+    update();
+}
 
 void MyOpenGLWidget::mousePressEvent(QMouseEvent * event){
     if(event->button() == Qt::LeftButton){

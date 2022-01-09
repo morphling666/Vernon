@@ -57,8 +57,8 @@ class Voronoi{
 public:
     Voronoi(){
         BeachLine = new AVL();
-        DelaunayMesh = new NewMesh();
-        VoronoiMesh = new NewMesh();
+        DelaunayMesh = new Mesh();
+        VoronoiMesh = new Mesh();
         display_mode = 0;
     }
     void randomMovePoints();
@@ -87,7 +87,7 @@ private:
     void addCircleEvent(AVLNode *node);
     void processVertex(Vector3f &v, int i);
     void processVertex(Eigen::Vector3f &v);
-    void processEvent();
+    void processEvent(int idx);
     void deleteEvents(AVLNode *node);
     std::map<Eigen::Vector3f, int, VectorCmp> points_map;
     std::map<std::pair<int,int>, VoronoiEdge *> edges_map;
@@ -95,30 +95,10 @@ private:
     std::priority_queue<Event> events;
     std::vector<AVLNode *> node_list;
     AVL *BeachLine;
-    NewMesh *DelaunayMesh;
-    NewMesh *VoronoiMesh;
+    Mesh *DelaunayMesh;
+    Mesh *VoronoiMesh;
     float guideline;
     int display_mode;
-    // class GLFWCallbackWrapper
-    // {
-    // public:
-    //     GLFWCallbackWrapper() = delete;
-    //     GLFWCallbackWrapper(const GLFWCallbackWrapper&) = delete;
-    //     GLFWCallbackWrapper(GLFWCallbackWrapper&&) = delete;
-    //     ~GLFWCallbackWrapper() = delete;
-
-    //     static void mouseCallback(GLFWwindow *window, int button, int action, int mods){
-    //         static_voronoi->getPoints(window, button, action, mods);
-    //     }
-    //     static void cursorCallback(GLFWwindow *window, double x, double y){
-    //         static_voronoi->getBeachLine(window, x, y);
-    //     }
-    //     static void SetApplication(Voronoi *voro){
-    //         static_voronoi = voro;
-    //     }
-    // private:
-    //     static Voronoi* static_voronoi;
-    // };
 };
 
 #endif
