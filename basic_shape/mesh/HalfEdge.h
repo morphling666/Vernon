@@ -9,11 +9,13 @@ struct HalfEdgeEdge{
         pair = NULL;
         next = NULL;
         face = NULL;
+        isBoundary = false;
     }
     HalfEdgeVertex *vertex;
     HalfEdgeEdge *pair;
     HalfEdgeEdge *next;
     HalfEdgeFace *face;
+    bool isBoundary;
 };
 
 struct HalfEdgeFace{
