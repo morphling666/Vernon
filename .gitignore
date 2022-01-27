@@ -4,3 +4,4 @@ Makefile
 *.app
 .qmake*
 *.pro.user
+log

@@ -10,10 +10,10 @@
 #include "Scene.h"
 #include "basic_shape/triangle.h"
 #include "voronoi/voronoi.h"
+#include "utils/marching_cubes.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-
 
 class MyOpenGLWidget: public QOpenGLWidget,protected QOpenGLFunctions{
 public:
@@ -21,14 +21,21 @@ public:
         scene = new Scene(width(), height());
         scene->setCurrentWindow(this);
         voro = new Voronoi();
+        SphereSurface *sphere_surface = new SphereSurface();
+        sphere = new MarchingCubes(sphere_surface);
         setFocusPolicy(Qt::StrongFocus);
         projection = glm::mat4(1.0f);
-        //ratio = (float)this->height() / this->width();
+        //float ratio = (float)this->width() / this->height();
         float ratio = 1.0f;
         projection = glm::perspective(glm::radians(45.0f), ratio, 0.1f, 100.0f);
         view = glm::mat4(1.0f);
         view = glm::translate(view, glm::vec3(0.0f, -0.1f, -3.0f));
         rotate = glm::mat4(1.0f);
+        Eigen::Vector3f pos(0, 20, 20);
+        Eigen::Vector3f intensity(500,500,500);
+
+        Light default_light(intensity, pos);
+        scene->AddLight(default_light);
     }
     void initializeGL() override{
 
@@ -76,9 +83,9 @@ public:
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         sceneShader.bind();
-        GLint projectionLoc = glGetUniformLocation(shaderProgram.programId(),"projection");
-        GLint viewLoc = glGetUniformLocation(shaderProgram.programId(),"view");
-        GLint modelLoc = glGetUniformLocation(shaderProgram.programId(),"model");
+        GLint projectionLoc = glGetUniformLocation(sceneShader.programId(),"projection");
+        GLint viewLoc = glGetUniformLocation(sceneShader.programId(),"view");
+        GLint modelLoc = glGetUniformLocation(sceneShader.programId(),"model");
         glUniformMatrix4fv(projectionLoc,1,GL_FALSE,glm::value_ptr(projection));
         glUniformMatrix4fv(viewLoc,1,GL_FALSE,glm::value_ptr(view));
         glUniformMatrix4fv(modelLoc,1,GL_FALSE,glm::value_ptr(rotate));
@@ -98,6 +105,16 @@ public:
         voro->draw(this, shaderProgram);
         shaderProgram.release();
 
+        shaderProgram.bind();
+        projectionLoc = glGetUniformLocation(shaderProgram.programId(),"projection");
+        viewLoc = glGetUniformLocation(shaderProgram.programId(),"view");
+        modelLoc = glGetUniformLocation(shaderProgram.programId(),"model");
+        glUniformMatrix4fv(projectionLoc,1,GL_FALSE,glm::value_ptr(projection));
+        glUniformMatrix4fv(viewLoc,1,GL_FALSE,glm::value_ptr(view));
+        glUniformMatrix4fv(modelLoc,1,GL_FALSE,glm::value_ptr(rotate));
+        sphere->render(this, shaderProgram);
+        shaderProgram.release();
+
     }
     void mousePressEvent(QMouseEvent * event) override;
     void mouseMoveEvent(QMouseEvent * event) override;
@@ -109,6 +126,7 @@ public:
     void set_points_count(int count);
     void set_smooth_level(int level, bool is_global);
     void set_level_of_detail(int level);
+    void generate_sphere();
     void resizeGL(int w, int h) override{
         glViewport(0,0,w,h);
     }
@@ -118,6 +136,7 @@ private:
     QOpenGLShaderProgram sceneShader;
     Scene *scene;
     Voronoi *voro;
+    MarchingCubes *sphere;
     QPointF press_pos;
     glm::mat4x4 projection;
     glm::mat4x4 view;

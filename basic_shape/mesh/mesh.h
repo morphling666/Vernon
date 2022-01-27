@@ -2,24 +2,42 @@
 #define MESH_H
 
 #include "HalfEdge.h"
+#include "material/material.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <map>
 #include <unordered_set>
 #include <queue>
+#include <memory>
+
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 
-#define LaplaceBeltrami 0
-#define GaussBonnet     1
-#define UniformWeight         2
-#define CotangentWeight       3
+
+#define LaplaceBeltrami         0
+#define GaussBonnet             1
+#define UniformWeight           2
+#define CotangentWeight         3
+
+//operation type
+#define DeleteVertex            0
+#define AddVertex               1
+#define DeleteEdge              2
+#define AddEdge                 3
+#define DeleteFace              4
+#define AddFace                 5
+#define EdgeContraction         6
+#define LevelSmooth             7
+#define GlobalSmooth            8
+#define Tessellation            9
+
 
 struct UVInfo{
     UVInfo(){}
@@ -57,13 +75,31 @@ struct EdgePair{
         return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u);
     }
     bool operator<(const EdgePair &ep) const{
-        return error < ep.error;
+//        if(abs(error - ep.error) < 1e-6){
+//            if(u == ep.u)
+//                return v < ep.v;
+//            else
+//                return u < ep.u;
+//        }
+//        else
+          return error < ep.error;
     }
     int u;
     int v;
     Eigen::Vector3f newPos;
     float error;
     bool valid;
+};
+
+struct EdgeContractionOperation{
+    EdgePair ep;
+};
+
+struct Operation{
+    union{
+       EdgeContractionOperation  op;
+    }operation;
+    int type;
 };
 
 struct VectorCmp{
@@ -82,8 +118,17 @@ struct EdgePairHash
 
 class Mesh{
 public:
-    Mesh(){}
+    Mesh(){
+        Eigen::Vector3f ka(0.005, 0.005, 0.005);
+        Eigen::Vector3f kd(0.5, 0.5, 0.5);
+        Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
+        material = new Material(ka, kd, ks);
+    }
     Mesh(std::string objFilePath){
+        Eigen::Vector3f ka(0.005, 0.005, 0.005);
+        Eigen::Vector3f kd(0.5, 0.5, 0.5);
+        Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
+        material = new Material(ka, kd, ks);
         loadObjectFile(objFilePath);
     }
     void addMesh(std::string objFilePath){
@@ -93,6 +138,8 @@ public:
     void deleteVertex(int idx);
     void edgeContraction(int u, int v, Eigen::Vector3f &newPos, std::vector<int> &adjacent_vert);
     void addFace(int idx, std::vector<int> &vert_idx);
+    void addFace1(int idx, std::vector<int> &vert_idx);
+    void deleteFace(int idx);
     void MeanCurvature(int mode);
     std::vector<HalfEdgeVertex *> *getMeshBoundry(int index);
     void genLOD(int level);
@@ -106,6 +153,7 @@ public:
     void meshImprove(std::map<Eigen::Vector3f, int, VectorCmp> &points_map);
     void scalePoints(int width, int height);
     ~Mesh(){
+        delete material;
         for(auto it = vertex_map.begin(); it!=vertex_map.end(); ++it)
             delete it->second;
         for(auto it = edge_map.begin(); it!=edge_map.end(); ++it)
@@ -117,10 +165,11 @@ private:
     void boundryEdgeRepair(HalfEdgeEdge *edge, int index);
     void loadObjectFile(std::string &objFilePath);
     std::vector<HalfEdgeEdge *> *getAllAdjacentEdge(int index);
+    std::vector<HalfEdgeFace *> *getAllAdjacentFace(int index);
     void LaplaceBeltramiCompute();
     void GaussBonnetCompute();
     void updateQuadricError(int idx);
-    void deleteQuadricError(int idx);
+    void deleteQuadricError(int idx, std::vector<HalfEdgeEdge *> *edge_set);
     std::vector<int> &getAdjacentVertex(int u, int v);
     void updateEdgePair(EdgePair &ep);
     void updateErrorMap(int idx, std::vector<HalfEdgeEdge *> *edge_set);
@@ -128,10 +177,12 @@ private:
     std::map<std::pair<int, int>, HalfEdgeEdge *> edge_map;
     std::unordered_map<int, HalfEdgeFace *> face_map;
     UVInfo uv_map;
+    Material *material;
 
     std::unordered_map<int, Eigen::Matrix4f> error_map;
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;
     std::map<EdgePair, std::vector<int>> quadric_error;
+    std::vector<Operation> operation_log;
     int max_vert_idx = 0;
     int max_edge_idx = 0;
     int max_face_idx = 0;

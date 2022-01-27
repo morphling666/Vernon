@@ -15,12 +15,14 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this, SLOT(set_smooth_level()));
     connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this, SLOT(set_smooth_level()));
     connect(ui->LOD, SIGNAL(valueChanged(int)), this, SLOT(set_level_of_detail()));
+    connect(ui->Sphere, SIGNAL(clicked()), this, SLOT(generate_sphere()));
 
 }
 
 void MainWindow::set_mesh(){
     QString objFilename = QFileDialog::getOpenFileName(NULL,"Open Object File",".","*.obj");
     Triangle *obj = new Triangle(objFilename.toStdString());
+    //unique_ptr<Triangle> obj(new Triangle(objFilename.toStdString()));
     ui->openGLWidget->addObject(obj);
 }
 
@@ -52,6 +54,10 @@ void MainWindow::get_uvmap(){
 void MainWindow::set_level_of_detail(){
     int level = ui->LOD->value();
     ui->openGLWidget->set_level_of_detail(level);
+}
+
+void MainWindow::generate_sphere(){
+    ui->openGLWidget->generate_sphere();
 }
 
 MainWindow::~MainWindow()

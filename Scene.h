@@ -23,6 +23,7 @@ public:
         screenHeight = scr_height;
         camera.position = {0.0f, 0.0f, -4.0f};
         camera.direction = {0.0f, 0.0f, 1.0f};
+
     }
     Scene(const Scene &scene){
         screenWidth = scene.screenWidth;
@@ -40,7 +41,7 @@ public:
     void AddObject(Object *obj){
         objects.emplace_back(obj);
     }
-     void AddLight(Light *l){
+     void AddLight(Light &l){
          lights.emplace_back(l);
      }
 
@@ -56,7 +57,7 @@ private:
     QOpenGLWidget *current_window;
     std::vector<Object *> objects;
     Camera camera;
-    std::vector<Light *> lights;
+    std::vector<Light> lights;
     QMatrix4x4 projection;
     QMatrix4x4 model;
     QMatrix4x4 view;
