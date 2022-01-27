@@ -7,7 +7,7 @@ using namespace Eigen;
 Vector3f ComputeNormal(Vector3f &p, vector<HalfEdgeEdge *> *edge_set){
     Vector3f normal(0.0,0.0,0.0);
     int n = edge_set->size();
-    if(!n)
+    if(n < 2)
         return normal;
     for(int i = n-1; i >= 0; --i){
         if(edge_set->at(i)->face != NULL){
@@ -45,17 +45,20 @@ float voronoiAreaCompute(vector<HalfEdgeEdge *> *edge_set, Vector3f &p){
 }
 
 void Mesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
-
-    int screenWidth = window->width();
-    int screenHeight = window->height();
+    GLint kaPos = glGetUniformLocation(shader.programId(),"ka");
+    GLint kdPos = glGetUniformLocation(shader.programId(),"kd");
+    GLint ksPos = glGetUniformLocation(shader.programId(),"ks");
+    glUniform3fv(kaPos, 1, material->ka.data());
+    glUniform3fv(kdPos, 1, material->ks.data());
+    glUniform3fv(ksPos, 1, material->kd.data());
 
 	unsigned int VBO,VAO;
 	glGenVertexArrays(1,&VAO);
 	glGenBuffers(1,&VBO);
 	glBindVertexArray(VAO);
 	glBindBuffer(GL_ARRAY_BUFFER,VBO);
-    int n = face_map.size();
-    for(int i = 0; i < n; ++i){
+    for(auto it = face_map.begin(); it != face_map.end(); ++it){
+        int i = it->first;
         vector<GLfloat> vertex_data;
         HalfEdgeFace *face = face_map[i];
         HalfEdgeEdge *edge = face->edge;
@@ -75,8 +78,8 @@ void Mesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
         glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)(3*sizeof(float)));
         glEnableVertexAttribArray(1);
         //glDrawArrays(GL_TRIANGLES,0,3);
-        //glDrawArrays(GL_TRIANGLES, 0, vertex_data.size()/6);
-        glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size()/6);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size()/6);
+        //glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size()/6);
     }
 	glDeleteVertexArrays(1,&VAO);
 	glDeleteBuffers(1,&VBO);
@@ -86,8 +89,12 @@ void Mesh::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
 vector<int> &Mesh::getAdjacentVertex(int u, int v){
     vector<int> *adjacent_vert = new vector<int>();
     unordered_set<int> outer_edge;
+    if(vertex_map.find(v)==vertex_map.end())
+        cout<<"not exist"<<endl;
     vector<HalfEdgeEdge *> *edge_set1 = getAllAdjacentEdge(u);
+    //cout<<"exist1="<<u<<", "<<v<<endl;
     vector<HalfEdgeEdge *> *edge_set2 = getAllAdjacentEdge(v);
+    //cout<<"exist2="<<v<<endl;
     for(size_t i = 0; i < edge_set1->size(); ++i){
         int vertex_id = edge_set1->at(i)->vertex->vertex_id;
         if(vertex_id != v){
@@ -102,6 +109,8 @@ vector<int> &Mesh::getAdjacentVertex(int u, int v){
             adjacent_vert->emplace_back(vertex_id);
         }
     }
+    delete edge_set1;
+    delete edge_set2;
     return *adjacent_vert;
 }
 void Mesh::loadObjectFile(std::string &objFilePath){
@@ -174,7 +183,7 @@ void Mesh::loadObjectFile(std::string &objFilePath){
             edge_pair.insert(edgePair);
             vector<int> adjacent_vert = getAdjacentVertex(u, v);
             quadric_error.insert({edgePair, adjacent_vert});
-            //cout<<"error="<<error<<endl;
+            //cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
         }
     }
 }
@@ -190,6 +199,7 @@ vector<HalfEdgeEdge *> *Mesh::getAllAdjacentEdge(int index){
 //            cout<<"need fix"<<endl;
 //            fixEdge(edge, index);
 //        }
+        //cout<<"loop"<<endl;
         edge = edge->pair->next;
         edge_set->emplace_back(edge);
     }while(edge!=vertex->edge);
@@ -211,6 +221,7 @@ void Mesh::MeanCurvature(int mode){
 void Mesh::ComputeVertexNormal(){
     for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it){
         int i = it->first;
+        //cout<<"normal i="<<i<<endl;
         Vector3f normal = ComputeNormal(it->second->position, getAllAdjacentEdge(i));
 
         vertex_map[i]->normal = normal;
@@ -244,6 +255,7 @@ void Mesh::boundryEdgeRepair(HalfEdgeEdge *edge, int index){
         HalfEdgeEdge *tmp = tmp_edge->pair->next;
         if(tmp == NULL){
             tmp_edge->pair->next = new_edge;
+            new_edge->prev = tmp_edge->pair;
             return;
         }
         if(tmp->isBoundary == true)
@@ -252,6 +264,7 @@ void Mesh::boundryEdgeRepair(HalfEdgeEdge *edge, int index){
     }
     boundryEdgeRepair(tmp_edge, v);
     tmp_edge->pair->next = new_edge;
+    new_edge->prev = tmp_edge->pair;
 }
 
 HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge){
@@ -285,7 +298,10 @@ void Mesh::addFace(int idx, vector<int> &vert_idx){
             edge_map[pair<int,int>(u, v)]->isBoundary = false;
             vertex_map[u]->isBoundary = false;
             vertex_map[v]->isBoundary = false;
-            HalfEdgeEdge *end_edge = getEndEdge(edge);
+            //HalfEdgeEdge *end_edge = getEndEdge(edge);
+            HalfEdgeEdge *end_edge = edge->prev;
+//            end_edge->next = NULL;
+//            edge->next->prev = NULL;
             end_edge_vector.emplace_back(end_edge);
 
         }else{
@@ -308,6 +324,81 @@ void Mesh::addFace(int idx, vector<int> &vert_idx){
         int v = vert_idx[(i + 1) % size];
         int w = vert_idx[(i + 2) % size];
         edge_map[pair<int,int>(u, v)]->next = edge_map[pair<int,int>(v, w)];
+        edge_map[pair<int,int>(v, w)]->prev = edge_map[pair<int,int>(u, v)];
+        if(edge_map.find(pair<int,int>(v, u)) != edge_map.end()){
+            edge_map[pair<int,int>(u, v)]->pair = edge_map[pair<int,int>(v, u)];
+            edge_map[pair<int,int>(v, u)]->pair = edge_map[pair<int,int>(u, v)];
+        }
+        ++i;
+    }
+    for(i = 0; i < size; ++i){
+        int index = vert_idx[i];
+        HalfEdgeVertex *vertex = vertex_map[index];
+        HalfEdgeEdge *edge = vertex->edge;
+        do{
+            while(edge->pair == NULL){
+                //cout<<"4"<<endl;
+                boundryEdgeRepair(edge, index);
+            }
+            while(edge->pair->next == NULL){
+                //cout<<"3"<<endl;
+                boundryEdgeRepair(edge, index);
+            }
+            edge = edge->pair->next;
+        }while(edge!=vertex->edge);
+    }
+    //ComputeVertexNormal();
+}
+
+
+void Mesh::addFace1(int idx, vector<int> &vert_idx){
+    int size = vert_idx.size();
+    int i = 0;
+    HalfEdgeFace *face = nullptr;
+    vector<HalfEdgeEdge *> end_edge_vector;
+    while(i < size){
+        int u = vert_idx[i];
+        int v = vert_idx[(i + 1) % size];
+        HalfEdgeVertex *vertex0 = vertex_map[u];
+        HalfEdgeVertex *vertex1 = vertex_map[v];
+        HalfEdgeEdge *edge = nullptr;
+        auto it = edge_map.find(pair<int,int>(u, v));
+        if(it != edge_map.end()){
+            if(it->second->face != nullptr){
+                cout<<" edge exist" <<endl;
+                return;
+            }
+            edge = edge_map[pair<int,int>(u, v)];
+            edge_map[pair<int,int>(u, v)]->isBoundary = false;
+            vertex_map[u]->isBoundary = false;
+            vertex_map[v]->isBoundary = false;
+            //HalfEdgeEdge *end_edge = getEndEdge(edge);
+            HalfEdgeEdge *end_edge = edge->prev;
+            end_edge->next = NULL;
+            edge->next->prev = NULL;
+            //end_edge_vector.emplace_back(end_edge);
+
+        }else{
+            edge = new HalfEdgeEdge(vertex1);
+        }
+        edge_map[pair<int,int>(u, v)] = edge;
+        vertex0->edge = edge;
+        if(i == 0){
+            face = new HalfEdgeFace(idx, edge_map[pair<int,int>(u, v)]);
+            face_map[idx] = face;
+        }
+        edge_map[pair<int,int>(u, v)]->face = face;
+        ++i;
+    }
+//    for(i = 0; i < end_edge_vector.size(); ++i)
+//        end_edge_vector[i]->next = NULL;
+    i = 0;
+    while(i < size){
+        int u = vert_idx[i];
+        int v = vert_idx[(i + 1) % size];
+        int w = vert_idx[(i + 2) % size];
+        edge_map[pair<int,int>(u, v)]->next = edge_map[pair<int,int>(v, w)];
+        edge_map[pair<int,int>(v, w)]->prev = edge_map[pair<int,int>(u, v)];
         if(edge_map.find(pair<int,int>(v, u)) != edge_map.end()){
             edge_map[pair<int,int>(u, v)]->pair = edge_map[pair<int,int>(v, u)];
             edge_map[pair<int,int>(v, u)]->pair = edge_map[pair<int,int>(u, v)];
@@ -372,87 +463,402 @@ void Mesh::updateQuadricError(int idx){
             EdgePair ep(idx, edge_set->at(i)->vertex->vertex_id);
             updateErrorMap(idx, edge_set);
             updateEdgePair(ep);
+            //cout<<"new ep, u="<<ep.u<<",v="<<ep.v<<",error="<<ep.error<<endl;
             quadric_error.insert({ep, adjacent_vert});
+            edge_pair.insert(ep);
         }else{
             EdgePair ep = *it;
+            //cout<<"ep, u="<<ep.u<<",v="<<ep.v<<",error="<<ep.error<<endl;
             auto quadric_it = quadric_error.find(ep);
             updateErrorMap(idx, edge_set);
             updateEdgePair(ep);
-            quadric_error.erase(quadric_it);
+            //cout<<"after ep, u="<<ep.u<<",v="<<ep.v<<",error="<<ep.error<<endl;
+            if(quadric_it != quadric_error.end()){
+                quadric_error.erase(quadric_it);
+            }
             quadric_error.insert({ep, adjacent_vert});
+            edge_pair.erase(it);
+            edge_pair.insert(ep);
 
         }
     }
+    delete edge_set;
 }
 
-void Mesh::deleteQuadricError(int idx){
-    vector<HalfEdgeEdge *> *edge_set = getAllAdjacentEdge(idx);
+void Mesh::deleteQuadricError(int idx, vector<HalfEdgeEdge *> *edge_set){
     for(size_t i = 0; i<edge_set->size();++i){
         auto it = edge_pair.find(EdgePair(idx, edge_set->at(i)->vertex->vertex_id));
         EdgePair ep = *it;
         quadric_error.erase(ep);
+        edge_pair.erase(it);
     }
 }
 
 void Mesh::edgeContraction(int u, int v, Vector3f &newPos, vector<int> &adjacent_vert){
-    deleteVertex(v);
+    if(vertex_map[v]->isBoundary){
+        cout<<"boundry"<<endl;
+        vertex_map[u]->isBoundary = true;
+    }
     vertex_map[u]->position= newPos;
-    for(size_t i = 0; i < adjacent_vert.size(); ++i){
-        int tmp_u = adjacent_vert[i];
-        int tmp_v = adjacent_vert[(i + 1) % adjacent_vert.size()];
-        if(edge_map[pair<int,int>(v, u)]->face){
-            vector<int> vert_idx(3, 0);
-            vert_idx[0] = u;
-            vert_idx[1] = tmp_v;
-            vert_idx[2] = tmp_u;
-            addFace(edge_map[pair<int,int>(tmp_v, tmp_u)]->face->face_id, vert_idx);
+    HalfEdgeEdge *prev_edge = nullptr;
+    HalfEdgeEdge *record_edge = nullptr;
+    HalfEdgeEdge *prev_boundry = nullptr;
+    HalfEdgeEdge *succ_boundry = nullptr;
+    bool face2_exist = false;
+    vector<HalfEdgeEdge *> *edge_set = getAllAdjacentEdge(v);
+    cout<<"size="<<edge_set->size()<<endl;
+    int index = 0;
+    for(size_t i = 0; i < edge_set->size(); ++i){
+        if(edge_set->at(i)->vertex->vertex_id == u){
+            index = i;
+            break;
         }
+    }
+    for(size_t i = 0; i < edge_set->size(); ++i){
+        HalfEdgeEdge *edge = edge_set->at((i + index) % edge_set->size());
+        int vert_id = edge->vertex->vertex_id;
+        if(edge_set->at(index % edge_set->size())->vertex->vertex_id != u){
+            cout<<"no edge"<<endl;
+            break;
+        }
+        if(vert_id == u){
+            cout<<"uv edge"<<endl;
+            edge_map.erase(pair<int,int>(u, v));
+            edge_map.erase(pair<int,int>(v, u));
+            if(edge->face){
+                face_map.erase(edge->face->face_id);
+            }
+            if(edge->pair->face){
+                face_map.erase(edge->pair->face->face_id);
+            }
+            if(!edge->face && edge->pair->face){
+                cout<<"1"<<endl;
+                prev_boundry = getEndEdge(edge);
+                //prev_boundry = edge->prev;
+                succ_boundry = edge->next;
+                //cout<<"p="<<prev_boundry<<",s="<<succ_boundry<<endl;
+            }else if(edge->face && !edge->pair->face){
+                cout<<"2"<<endl;
+                prev_boundry = getEndEdge(edge->pair);
+                //prev_boundry = edge->pair->prev;
+                succ_boundry = edge->pair->next;
+                //cout<<"p="<<prev_boundry<<",s="<<succ_boundry<<endl;
+            }else if(!edge->face && !edge->pair->face){
+                cout<<"3"<<endl;
+                prev_boundry = getEndEdge(edge->pair);
+                //prev_boundry = edge->pair->prev;
+                succ_boundry = edge->next;
+                cout<<"p="<<prev_boundry<<",s="<<succ_boundry<<endl;
+                if(edge_set->size() == 1){
+                    prev_boundry->next = succ_boundry;
+                    record_edge = succ_boundry;
+                    cout<<"p="<<prev_boundry<<",s="<<succ_boundry<<endl;
+                }
+            }
+        }else{
+            edge->pair->vertex = vertex_map[u];
+            if(edge_map.find(pair<int, int>(u, vert_id)) != edge_map.end()){
+                if(edge_map[pair<int,int>(v, vert_id)]->next == edge_map[pair<int,int>(vert_id, u)]){
+                    cout<<"shared face1"<<endl;
+                    record_edge = edge_map[pair<int,int>(u, vert_id)];
+                    edge_map.erase(pair<int,int>(vert_id, u));
+                    edge_map.erase(pair<int,int>(v, vert_id));
+                    edge_map[pair<int,int>(vert_id, u)] = edge->pair;
+                    edge_map[pair<int,int>(vert_id, u)]->pair = edge_map[pair<int,int>(u, vert_id)];
+                    edge_map[pair<int,int>(u, vert_id)]->pair = edge_map[pair<int,int>(vert_id, u)];
+                    prev_edge = edge_map[pair<int,int>(vert_id, u)];
+                    vertex_map[vert_id]->edge = prev_edge;
+                }else{
+                    cout<<"shared face2"<<endl;
+                    face2_exist = true;
+                    HalfEdgeEdge *next_edge = edge_map[pair<int,int>(v, vert_id)]->next;
+                    record_edge = edge_map[pair<int,int>(u, vert_id)];
+                    edge_map[pair<int,int>(u, vert_id)]->next = next_edge;
+                    if(prev_edge){
+                        prev_edge->next = edge_map[pair<int,int>(u, vert_id)];
+                        if(prev_edge->face){
+                            edge_map[pair<int,int>(u, vert_id)]->face = prev_edge->face;
+                            prev_edge->face->edge = edge_map[pair<int,int>(u, vert_id)];
+//                            HalfEdgeEdge *tmp = prev_edge;
+//                            if(prev_edge->face){
+//                                do{
+//                                    cout<<"face id="<<tmp->face->face_id<<",vert="<<tmp->vertex->vertex_id<<endl;
+//                                    tmp = tmp->next;
+//                                }while(tmp!=prev_edge);
+//                            }
+                        }else{
+                            edge_map[pair<int,int>(u, vert_id)]->face = nullptr;
+                            edge_map[pair<int,int>(u, vert_id)]->isBoundary = true;
+
+                        }
+                    }else{
+                        edge_map[pair<int,int>(u, vert_id)]->face = nullptr;
+                        edge_map[pair<int,int>(u, vert_id)]->isBoundary = true;
+                        prev_boundry->next = edge_map[pair<int,int>(u, vert_id)];
+                    }
+                    edge_map.erase(pair<int,int>(v, vert_id));
+                    edge_map.erase(pair<int,int>(vert_id, v));
+                    vertex_map[vert_id]->edge = edge_map[pair<int,int>(vert_id, u)];
+                }
+            }else{
+                cout<<"new face3"<<endl;
+                HalfEdgeEdge *next_edge = edge_map[pair<int,int>(v, vert_id)]->next;
+//                if(prev_edge)
+//                    next_edge->next = prev_edge;
+                edge_map.erase(pair<int,int>(v, vert_id));
+                edge_map.erase(pair<int,int>(vert_id, v));
+                edge_map[pair<int,int>(vert_id, u)] = edge->pair;
+                edge_map[pair<int,int>(u, vert_id)] = new HalfEdgeEdge(edge->vertex);
+                record_edge = edge_map[pair<int,int>(u, vert_id)];
+                edge_map[pair<int,int>(u, vert_id)]->pair = edge->pair;
+                edge->pair->pair = edge_map[pair<int,int>(u, vert_id)];
+                edge_map[pair<int,int>(u, vert_id)]->next = next_edge;
+                if(prev_edge){
+                    prev_edge->next = edge_map[pair<int,int>(u, vert_id)];
+                    if(prev_edge->face){
+                        edge_map[pair<int,int>(u, vert_id)]->face = prev_edge->face;
+                        prev_edge->face->edge = prev_edge;
+//                        HalfEdgeEdge *tmp = prev_edge;
+//                        do{
+//                            cout<<"face id="<<tmp->face->face_id<<",vert="<<tmp->vertex->vertex_id<<endl;
+//                            tmp = tmp->next;
+//                        }while(tmp!=prev_edge);
+                    }else{
+                        edge_map[pair<int,int>(u, vert_id)]->face = nullptr;
+                        edge_map[pair<int,int>(u, vert_id)]->isBoundary = true;
+
+                    }
+                }else{
+                    edge_map[pair<int,int>(u, vert_id)]->isBoundary = true;
+                    edge_map[pair<int,int>(u, vert_id)]->face = nullptr;
+                    prev_boundry->next = edge_map[pair<int,int>(u, vert_id)];
+                }
+                prev_edge = edge_map[pair<int,int>(vert_id, u)];
+                vertex_map[vert_id]->edge = prev_edge;
+            }
+        }
+    }
+    if(prev_edge && !face2_exist){
+        prev_edge->isBoundary = true;
+        prev_edge->next = succ_boundry;
+    }
+    vertex_map[u]->edge = record_edge;
+    //cout<<"isboundry="<<vertex_map[u]->isBoundary<<endl;
+    vector<HalfEdgeEdge *> *edge_set1= getAllAdjacentEdge(u);
+    for(size_t i = 0; i < edge_set1->size(); ++i){
+        cout<<"adjcent="<<edge_set1->at(i)->vertex->vertex_id<<endl;
     }
     for(size_t i = 0; i < adjacent_vert.size(); ++i){
         int tmp_u = adjacent_vert[i];
+        cout<<"tmp_u="<<tmp_u<<endl;
+    }
+    vertex_map.erase(v);
+    cout<<"before"<<endl;
+    ComputeVertexNormal();
+    cout<<"end"<<endl;
+//    edge_set = getAllAdjacentEdge(u);
+//    for(size_t i = 0; i < edge_set->size(); ++i){
+//        cout<<"adjcent="<<edge_set->at(i)->vertex->vertex_id<<endl;
+//    }
+    for(size_t i = 0; i < adjacent_vert.size(); ++i){
+        int tmp_u = adjacent_vert[i];
+        //cout<<"tmp_u="<<tmp_u<<endl;
+//        edge_set = getAllAdjacentEdge(tmp_u);
+//        for(size_t j = 0; j < edge_set->size(); ++j){
+//            cout<<"adjcent="<<edge_set->at(j)->vertex->vertex_id<<endl;
+//        }
         updateQuadricError(tmp_u);
     }
     updateQuadricError(u);
-    deleteQuadricError(v);
+    deleteQuadricError(v, edge_set);
+    delete edge_set;
+}
+
+void Mesh::deleteFace(int idx){
+    HalfEdgeEdge *edge = face_map[idx]->edge;
+    HalfEdgeEdge *tmp = edge;
+    vector<HalfEdgeEdge *> edge_set;
+    do{
+        edge_set.emplace_back(tmp);
+        tmp = tmp->next;
+    }while(tmp != edge);
+    for(int i = 0; i < edge_set.size(); ++i){
+        if(edge_set[i]->pair->isBoundary){
+            int v = edge_set[i]->vertex->vertex_id;
+            int u = edge_set[i]->pair->vertex->vertex_id;
+            cout<<"boundry"<<endl;
+        }else{
+            edge_set[i]->isBoundary = true;
+            edge_set[i]->vertex->isBoundary = true;
+        }
+    }
+    face_map.erase(idx);
+    cout<<"before"<<endl;
+    ComputeVertexNormal();
+    cout<<"end"<<endl;
 }
 
 void Mesh::genLOD(int level){
     int n = vertex_map.size();
     if(level >= n)
         return;
-//    for(auto it = quadric_error.begin(); it != quadric_error.end(); ++it){
-//        cout<<"error: "<<it->first.error<<endl;
-//    }
     for(int k = 0; k < level; ++k){
         auto it = quadric_error.begin();
+        if(it == quadric_error.end())
+            break;
         Vector3f newPos = it->first.newPos;
+        cout<<"u="<<it->first.u<<",v="<<it->first.v<<endl;
         edgeContraction(it->first.u, it->first.v, newPos, it->second);
     }
+//    for(int k = 0; k < level; ++k){
+//        auto it = vertex_map.begin();
+//        int i = it->first;
+//        cout<<"i="<<i<<endl;
+//        deleteVertex(i);
+//    }
+//    for(int k = 0; k < level; ++k){
+//        auto it = face_map.begin();
+//        if(it == face_map.end())
+//            break;
+//        int i = it->first;
+//        cout<<"i="<<i<<endl;
+//        deleteFace(i);
+//    }
+}
+
+vector<HalfEdgeFace *> *Mesh::getAllAdjacentFace(int index){
+    vector<HalfEdgeEdge *> *edge_set = getAllAdjacentEdge(index);
+    int n = edge_set->size();
+    vector<HalfEdgeFace *> *face_set = new vector<HalfEdgeFace *>();
+    for(int i = 0; i < n; ++i){
+        if(edge_set->at(i)->face){
+            int face_idx = edge_set->at(i)->face->face_id;
+            face_set->emplace_back(face_map[face_idx]);
+        }
+    }
+    return face_set;
 }
 
 void Mesh::deleteVertex(int idx){
     HalfEdgeVertex *vert = vertex_map[idx];
     vector<HalfEdgeEdge *> *edge_set = getAllAdjacentEdge(idx);
-    for(size_t i = 0; i < edge_set->size(); ++i){
-        HalfEdgeFace *face = edge_set->at(i)->face;
+    int n = edge_set->size();
+    vector<int> vert_idx;
+    int face_idx = 0;
+    vector<HalfEdgeEdge *> prev_edge;
+    vector<HalfEdgeEdge *> succ_edge;
+    vector<int> boundry_index;
+    HalfEdgeFace *newFace = nullptr;
+    cout<<"edge size: "<<n<<endl;
+    for(int i = n-1; i >= 0; --i){
         HalfEdgeEdge *edge = edge_set->at(i);
-        HalfEdgeEdge *tmp = edge;
-        vector<HalfEdgeEdge *> edge_vector;
-        do{
-            edge_vector.emplace_back(edge);
-            edge = edge->next;
-        }while(tmp != edge);
-        int u = idx;
-        for(size_t j = 0; j < edge_vector.size(); ++j){
-            edge_map.erase(pair<int,int>(u, edge_vector[j]->vertex->vertex_id));
-            u = edge_vector[j]->vertex->vertex_id;
-            delete edge_vector[j];
+        HalfEdgeFace *face = edge->face;
+        vector<int> face_vert;
+        int face_vert_index = 0;
+        if(face){
+            HalfEdgeEdge *tmp_edge = face->edge;
+            do{
+                if(tmp_edge->vertex->vertex_id == idx){
+                    face_vert_index = face_vert.size();
+                }else
+                    face_vert.emplace_back(tmp_edge->vertex->vertex_id);
+                cout<<"u="<<tmp_edge->vertex->vertex_id<<endl;
+                tmp_edge = tmp_edge->next;
+            }while(tmp_edge != face->edge);
+            for(int j = 0; j < face_vert.size(); ++j){
+                int v_id = face_vert[(j + face_vert_index) % face_vert.size()];
+                int sz = vert_idx.size();
+                if(!sz || v_id != vert_idx[sz-1]){
+                    vert_idx.emplace_back(v_id);
+                }
+            }
+            face_idx = face->face_id;
+            cout<<"face idx = "<<face_idx<<endl;
+            face_map.erase(face->face_id);
+        }else{
+            boundry_index.emplace_back(vert_idx.size());
+            cout<<"boundry="<<vert_idx.size()<<endl;
+            succ_edge.emplace_back(edge->next);
+            HalfEdgeEdge *tmp = edge;
+            HalfEdgeEdge *prev_tmp_edge = nullptr;
+            while(tmp->vertex->vertex_id != idx){
+                cout<<"loop="<<tmp->vertex->vertex_id<<endl;
+                prev_tmp_edge = tmp;
+                tmp = tmp->next;
+            }
+            prev_edge.emplace_back(prev_tmp_edge);
+
         }
-        face_map.erase(face->face_id);
-        delete face;
+        edge_map.erase(pair<int,int>(idx, edge->vertex->vertex_id));
+        edge_map.erase(pair<int,int>(edge->vertex->vertex_id, idx));
+    }
+    if(!vert->isBoundary && vert_idx.size() > 1)
+        vert_idx.pop_back();
+    int m = vert_idx.size();
+    for(int i = 0; i < m; ++i)
+        cout<<"after u="<<vert_idx[i]<<endl;
+    if(vert->isBoundary){
+        int k = boundry_index.size();
+        cout<<"m="<<m<<",k="<<k<<endl;
+        for(int i = 0; i < k; ++i){
+            int left = boundry_index[i];
+            int right = boundry_index[(i + 1) % k];
+            HalfEdgeEdge *p_edge = prev_edge[(i + 1) % k];
+            HalfEdgeEdge *s_edge = succ_edge[(i + 1) % k];
+            int l = left;
+            int r = right;
+            if(i == k-1)
+                r = right + m;
+            for(int j = l; j < r; ++j){
+                if(m == 0)
+                    break;
+                int u = vert_idx[j % m];
+                int v = vert_idx[(j + 1) % m];
+                int w = vert_idx[(j + 2) % m];
+                vertex_map[u]->isBoundary = true;
+                if(j < r - 1){
+                    edge_map[pair<int, int>(u, v)]->face = newFace;
+                    vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
+                    edge_map[pair<int, int>(u, v)]->isBoundary = true;
+                }
+                if(j < r - 2){
+                    edge_map[pair<int,int>(u, v)]->next = edge_map[pair<int,int>(v, w)];
+                }
+                if(j == r - 1){
+                    vertex_map[u]->edge = s_edge;
+                }
+                if(j == l){
+                    p_edge->next = edge_map[pair<int,int>(u, v)];
+                }
+                if(j == r - 2){
+                    edge_map[pair<int,int>(u, v)]->next = s_edge;
+                }
+            }
+        }
+    }else{
+        for(int i = 0; i < m; ++i){
+            int u = vert_idx[i];
+            int v = vert_idx[(i + 1) % m];
+            int w = vert_idx[(i + 2) % m];
+            vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
+            edge_map[pair<int,int>(u, v)]->next = edge_map[pair<int,int>(v, w)];
+            if(i == 0 && m > 2){
+                newFace = new HalfEdgeFace(face_idx, edge_map[pair<int,int>(u, v)]);
+                face_map[face_idx] = newFace;
+            }
+            edge_map[pair<int,int>(u, v)]->face = newFace;
+            if(edge_map[pair<int,int>(u, v)]->face == nullptr){
+                edge_map[pair<int,int>(u, v)]->isBoundary = true;
+                edge_map[pair<int,int>(v, u)]->isBoundary = true;
+                vertex_map[u]->isBoundary = true;
+                vertex_map[v]->isBoundary = true;
+            }
+        }
     }
     vertex_map.erase(idx);
-    delete vert;
+    cout<<"before"<<endl;
+    ComputeVertexNormal();
+    cout<<"end"<<endl;
 }
 
 void Mesh::smooth(float lambda, int times){

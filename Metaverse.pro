@@ -15,13 +15,16 @@ SOURCES += \
     Scene.cpp \
     basic_shape/triangle.cpp \
     basic_shape/mesh/mesh.cpp \
+    utils/marching_cubes.cpp \
     voronoi/voronoi.cpp \
-    voronoi/AVL.cpp
+    voronoi/AVL.cpp \
+    utils/octree.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
     mainwindow.h \
     Scene.h \
+    utils/marching_cubes.h \
     voronoi/AVL.h \
     voronoi/voronoi.h \
     basic_shape/object.h \
@@ -29,7 +32,8 @@ HEADERS += \
     basic_shape/mesh/mesh.h \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
-    light/light.h
+    light/light.h \
+    utils/octree.h
 
 FORMS += \
     mainwindow.ui \

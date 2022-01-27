@@ -9,6 +9,15 @@ void Scene::setCurrentWindow(QOpenGLWidget *widget){
 void Scene::render(QOpenGLShaderProgram &shader){
     if(!current_window)
         return;
+    for(auto &light : lights){
+        GLint lightPos = glGetUniformLocation(shader.programId(),"lightPos");
+        GLint cameraPos = glGetUniformLocation(shader.programId(),"cameraPos");
+        GLint intensity = glGetUniformLocation(shader.programId(),"intensity");
+        GLfloat view[3] = {0.0f, -0.1f, -3.0f};
+        glUniform3fv(lightPos, 1, light.position.data());
+        glUniform3fv(cameraPos, 1, view);
+        glUniform1fv(intensity,1, &light.intensity[0]);
+    }
     for(auto &obj : objects){
         obj->render(current_window, shader);
     }

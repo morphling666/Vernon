@@ -6,11 +6,18 @@
 class Light{
 public:
 	Light(){
-        color = Eigen::Vector3f::Zero();
+        intensity = Eigen::Vector3f::Zero();
         position = Eigen::Vector3f::Zero();
     }
-private:
-	Eigen::Vector3f color;
+    Light(Eigen::Vector3f &inten, Eigen::Vector3f &pos){
+        intensity = inten;
+        position = pos;
+    }
+    Light(const Light &l){
+        intensity = l.intensity;
+        position = l.position;
+    }
+    Eigen::Vector3f intensity;
 	Eigen::Vector3f position;
 };
 

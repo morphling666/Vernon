@@ -8,12 +8,14 @@ struct HalfEdgeEdge{
         vertex = vert;
         pair = NULL;
         next = NULL;
+        prev = NULL;
         face = NULL;
         isBoundary = false;
     }
     HalfEdgeVertex *vertex;
     HalfEdgeEdge *pair;
     HalfEdgeEdge *next;
+    HalfEdgeEdge *prev;
     HalfEdgeFace *face;
     bool isBoundary;
 };

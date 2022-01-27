@@ -2,7 +2,6 @@
 #define OBJECT_HEADER
 
 #include "mesh/mesh.h"
-#include "material/material.h"
 
 class Object{
 public:
@@ -13,7 +12,7 @@ public:
 protected:
     Eigen::Vector3f coordinate;
     Mesh *mesh;
-    Material *material;
 };
+
 
 #endif

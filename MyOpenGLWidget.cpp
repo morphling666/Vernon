@@ -60,7 +60,14 @@ void MyOpenGLWidget::wheelEvent(QWheelEvent *event){
     update();
 }
 
+void MyOpenGLWidget::generate_sphere(){
+    //cout<<"generate_shpere"<<endl;
+    sphere->generate();
+    update();
+}
+
 MyOpenGLWidget::~MyOpenGLWidget(){
     delete scene;
     delete voro;
+    delete sphere;
 }

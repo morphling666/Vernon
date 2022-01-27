@@ -1,13 +1,19 @@
 #ifndef MATERIAL_H
 #define MATERIAL_H
 
+#include <eigen3/Eigen/Eigen>
+
 class Material{
 public:
-    Material(){
-        fs = 0.0f;
+    Material(){}
+    Material(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse, Eigen::Vector3f &specular){
+        ka = ambient;
+        kd = diffuse;
+        ks = specular;
     }
-private:
-    float fs;
+    Eigen::Vector3f ka;
+    Eigen::Vector3f kd;
+    Eigen::Vector3f ks;
 };
 
 
