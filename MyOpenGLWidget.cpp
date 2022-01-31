@@ -4,6 +4,13 @@ void MyOpenGLWidget::addObject(Object *obj){
     scene->AddObject(obj);
     update();
 }
+
+void MyOpenGLWidget::reconstruct_mesh(std::string &points_cloud_file){
+    Triangle *obj = new Triangle();
+    obj->reconstruct_mesh(points_cloud_file);
+    scene->AddObject(obj);
+    update();
+}
 void MyOpenGLWidget::get_uvmap(){
     scene->get_uv();
     update();

@@ -120,6 +120,7 @@ public:
     void mouseMoveEvent(QMouseEvent * event) override;
     void wheelEvent(QWheelEvent * event) override;
     void addObject(Object *obj);
+    void reconstruct_mesh(std::string &points_cloud_file);
     void get_uvmap();
     void set_delaunay(bool is_displayed);
     void set_voronoi(bool is_displayed);

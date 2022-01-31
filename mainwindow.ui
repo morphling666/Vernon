@@ -367,6 +367,7 @@
      <string>File</string>
     </property>
     <addaction name="actionload_file_obj"/>
+    <addaction name="actionLoad_Points_Cloud"/>
    </widget>
    <widget class="QMenu" name="menuMesh">
     <property name="title">
@@ -380,7 +381,7 @@
   <widget class="QStatusBar" name="statusbar"/>
   <action name="actionload_file_obj">
    <property name="text">
-    <string>load file(.obj)</string>
+    <string>Load Object</string>
    </property>
    <property name="font">
     <font>
@@ -391,6 +392,11 @@
   <action name="actionUV_map">
    <property name="text">
     <string>UV map</string>
+   </property>
+  </action>
+  <action name="actionLoad_Points_Cloud">
+   <property name="text">
+    <string>Load Points Cloud</string>
    </property>
   </action>
  </widget>

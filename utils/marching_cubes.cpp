@@ -278,7 +278,7 @@ MarchingCubes::MarchingCubes(SphereSurface *s)
     edgeMap[11] = {3,7};
     edgeMap[12] = {2,6};
     mesh = new Mesh();
-    octree = new Octree();
+    octree = new Octree(4);
 }
 
 void MarchingCubes::generate(){
@@ -373,12 +373,6 @@ void MarchingCubes::generate(){
                 vertex_map.insert({p3, vert_idx[2]});
                 mesh->addVertex(vert_idx[2], p3);
             }
-//            vert_idx[0] = vertex_idx;
-//            vert_idx[1] = vertex_idx + 1;
-//            vert_idx[2] = vertex_idx + 2;
-//            mesh->addVertex(vert_idx[0], p1);
-//            mesh->addVertex(vert_idx[1], p2);
-//            mesh->addVertex(vert_idx[2], p3);
             unordered_set<int> vert_set;
             vert_set.insert(vert_idx[0]);
             vert_set.insert(vert_idx[1]);
@@ -387,7 +381,6 @@ void MarchingCubes::generate(){
             //cout<<vert_idx[0]<<" "<<vert_idx[1]<<" "<<vert_idx[2]<<endl;
             if(vert_set.size() == 3)
                 mesh->addFace(face_idx++, vert_idx);
-            //vertex_idx += 3;
         }
     }
     mesh->ComputeVertexNormal();

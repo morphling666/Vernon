@@ -20,11 +20,13 @@ struct OctreeNode{
 class Octree{
 public:
     Octree();
+    Octree(size_t dep);
     std::vector<OctreeNode *> *getLeefNode();
 	~Octree(){
 		delete root;
 	}
 private:
+    void generateTree();
 	OctreeNode *root;
     size_t depth;
 };

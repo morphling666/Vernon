@@ -134,11 +134,11 @@ public:
     void addMesh(std::string objFilePath){
         loadObjectFile(objFilePath);
     }
+    void reconstruct_mesh(std::string &pointsCloudFilePath);
     void addVertex(int idx, Eigen::Vector3f &vert);
     void deleteVertex(int idx);
     void edgeContraction(int u, int v, Eigen::Vector3f &newPos, std::vector<int> &adjacent_vert);
     void addFace(int idx, std::vector<int> &vert_idx);
-    void addFace1(int idx, std::vector<int> &vert_idx);
     void deleteFace(int idx);
     void MeanCurvature(int mode);
     std::vector<HalfEdgeVertex *> *getMeshBoundry(int index);

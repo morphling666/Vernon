@@ -8,6 +8,9 @@ void Triangle::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
     mesh->render(window, shader);
 }
 
+void Triangle::reconstruct_mesh(string &pointsCloudFilePath){
+    mesh->reconstruct_mesh(pointsCloudFilePath);
+}
 void Triangle::get_uv(){
     mesh->getUVMap(CotangentWeight);
 }

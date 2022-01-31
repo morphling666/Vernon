@@ -10,7 +10,20 @@ Octree::Octree(){
     std::pair<float, float> y_range(-1.0f, 1.0f);
     std::pair<float, float> z_range(-1.0f, 1.0f);
     root = new OctreeNode(x_range, y_range, z_range);
-    depth = 4;
+    depth = 0;
+    generateTree();
+}
+
+Octree::Octree(size_t dep){
+    std::pair<float, float> x_range(-1.0f, 1.0f);
+    std::pair<float, float> y_range(-1.0f, 1.0f);
+    std::pair<float, float> z_range(-1.0f, 1.0f);
+    root = new OctreeNode(x_range, y_range, z_range);
+    depth = dep;
+    generateTree();
+}
+
+void Octree::generateTree(){
     queue<OctreeNode *> q;
     q.push(root);
     size_t i = 0;

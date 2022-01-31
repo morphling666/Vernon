@@ -14,6 +14,7 @@ public:
     void loadObjectFile(std::string objectFilePath){
         mesh->addMesh(objectFilePath);
     }
+    void reconstruct_mesh(std::string &pointsCloudFilePath);
     void render(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
     void get_uv();
     void smooth(int level, bool is_global);

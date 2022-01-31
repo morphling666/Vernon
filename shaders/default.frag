@@ -22,6 +22,6 @@ void main()
 	vec3 middle = normalize(view_norm + light_dir_norm);
 	vec3 La = ka * vec3(10, 10, 10);
 	vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 150);
-	//FragColor = vec4(outNormal, 1.0f);
-	FragColor = vec4(Ld + Ls + La, 1.0);
+	FragColor = vec4(outNormal, 1.0f);
+	//FragColor = vec4(Ld + Ls + La, 1.0);
 }
