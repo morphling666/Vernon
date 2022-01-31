@@ -33,6 +33,7 @@ class Ui_MainWindow
 public:
     QAction *actionload_file_obj;
     QAction *actionUV_map;
+    QAction *actionLoad_Points_Cloud;
     QWidget *centralwidget;
     QGridLayout *gridLayout_2;
     QGridLayout *gridLayout;
@@ -78,6 +79,8 @@ public:
         actionload_file_obj->setFont(font);
         actionUV_map = new QAction(MainWindow);
         actionUV_map->setObjectName(QString::fromUtf8("actionUV_map"));
+        actionLoad_Points_Cloud = new QAction(MainWindow);
+        actionLoad_Points_Cloud->setObjectName(QString::fromUtf8("actionLoad_Points_Cloud"));
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
         gridLayout_2 = new QGridLayout(centralwidget);
@@ -282,6 +285,7 @@ public:
         menubar->addAction(menuFile->menuAction());
         menubar->addAction(menuMesh->menuAction());
         menuFile->addAction(actionload_file_obj);
+        menuFile->addAction(actionLoad_Points_Cloud);
         menuMesh->addAction(actionUV_map);
 
         retranslateUi(MainWindow);
@@ -292,8 +296,9 @@ public:
     void retranslateUi(QMainWindow *MainWindow)
     {
         MainWindow->setWindowTitle(QCoreApplication::translate("MainWindow", "Metaverse", nullptr));
-        actionload_file_obj->setText(QCoreApplication::translate("MainWindow", "load file(.obj)", nullptr));
+        actionload_file_obj->setText(QCoreApplication::translate("MainWindow", "Load Object", nullptr));
         actionUV_map->setText(QCoreApplication::translate("MainWindow", "UV map", nullptr));
+        actionLoad_Points_Cloud->setText(QCoreApplication::translate("MainWindow", "Load Points Cloud", nullptr));
         label_4->setText(QCoreApplication::translate("MainWindow", "       Points ", nullptr));
         Sphere->setText(QCoreApplication::translate("MainWindow", "Sphere", nullptr));
         Plane->setText(QCoreApplication::translate("MainWindow", "Plane", nullptr));

@@ -8,6 +8,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->setupUi(this);
     ui->openGLWidget->setMouseTracking(true);
     connect(ui->actionload_file_obj, SIGNAL(triggered()), this, SLOT(set_mesh()));
+    connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this, SLOT(reconstruct_mesh()));
     connect(ui->actionUV_map, SIGNAL(triggered()), this, SLOT(get_uvmap()));
     connect(ui->Delaunay, SIGNAL(stateChanged(int)), this, SLOT(set_delaunay()));
     connect(ui->Voronoi, SIGNAL(stateChanged(int)), this, SLOT(set_voronoi()));
@@ -24,6 +25,12 @@ void MainWindow::set_mesh(){
     Triangle *obj = new Triangle(objFilename.toStdString());
     //unique_ptr<Triangle> obj(new Triangle(objFilename.toStdString()));
     ui->openGLWidget->addObject(obj);
+}
+
+void MainWindow::reconstruct_mesh(){
+    QString objFilename = QFileDialog::getOpenFileName(NULL,"Open Points Cloud File",".","*.obj");
+    string filename = objFilename.toStdString();
+    ui->openGLWidget->reconstruct_mesh(filename);
 }
 
 void MainWindow::set_delaunay(){

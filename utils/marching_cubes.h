@@ -29,6 +29,7 @@ public:
     float compute(Eigen::Vector3f &v){
         float value =  pow(v.x(), 2) + pow(v.y(), 2) + pow(v.z(), 2) - 0.25;
         //float value =  sqrt(pow(v.x(), 2) + pow(v.z(), 2)) + v.y();
+        //float value =  v.y() - pow(v.z(), 2) + pow(v.x(), 2);
         //std::cout<<value<<std::endl;
         return value;
     }

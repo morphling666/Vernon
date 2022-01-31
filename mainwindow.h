@@ -18,6 +18,7 @@ private:
     Ui::MainWindow *ui;
 public slots:
     void set_mesh();
+    void reconstruct_mesh();
     void get_uvmap();
     void set_delaunay();
     void set_voronoi();
