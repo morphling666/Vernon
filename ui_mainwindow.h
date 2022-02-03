@@ -34,8 +34,13 @@ public:
     QAction *actionload_file_obj;
     QAction *actionUV_map;
     QAction *actionLoad_Points_Cloud;
+    QAction *actionPoints_Mode;
+    QAction *actionEdges_Mode;
+    QAction *actionFaces_Mode;
     QWidget *centralwidget;
     QGridLayout *gridLayout_2;
+    QFrame *line_2;
+    MyOpenGLWidget *openGLWidget;
     QGridLayout *gridLayout;
     QSpacerItem *horizontalSpacer_4;
     QLabel *label_4;
@@ -60,11 +65,10 @@ public:
     QLabel *label_6;
     QSpinBox *LOD;
     QCheckBox *globalSmooth;
-    MyOpenGLWidget *openGLWidget;
-    QFrame *line_2;
     QMenuBar *menubar;
     QMenu *menuFile;
     QMenu *menuMesh;
+    QMenu *menuView;
     QStatusBar *statusbar;
 
     void setupUi(QMainWindow *MainWindow)
@@ -81,10 +85,32 @@ public:
         actionUV_map->setObjectName(QString::fromUtf8("actionUV_map"));
         actionLoad_Points_Cloud = new QAction(MainWindow);
         actionLoad_Points_Cloud->setObjectName(QString::fromUtf8("actionLoad_Points_Cloud"));
+        actionPoints_Mode = new QAction(MainWindow);
+        actionPoints_Mode->setObjectName(QString::fromUtf8("actionPoints_Mode"));
+        actionPoints_Mode->setCheckable(true);
+        actionEdges_Mode = new QAction(MainWindow);
+        actionEdges_Mode->setObjectName(QString::fromUtf8("actionEdges_Mode"));
+        actionEdges_Mode->setCheckable(true);
+        actionFaces_Mode = new QAction(MainWindow);
+        actionFaces_Mode->setObjectName(QString::fromUtf8("actionFaces_Mode"));
+        actionFaces_Mode->setCheckable(true);
+        actionFaces_Mode->setChecked(true);
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
         gridLayout_2 = new QGridLayout(centralwidget);
         gridLayout_2->setObjectName(QString::fromUtf8("gridLayout_2"));
+        line_2 = new QFrame(centralwidget);
+        line_2->setObjectName(QString::fromUtf8("line_2"));
+        line_2->setFrameShape(QFrame::VLine);
+        line_2->setFrameShadow(QFrame::Sunken);
+
+        gridLayout_2->addWidget(line_2, 1, 1, 1, 1);
+
+        openGLWidget = new MyOpenGLWidget(centralwidget);
+        openGLWidget->setObjectName(QString::fromUtf8("openGLWidget"));
+
+        gridLayout_2->addWidget(openGLWidget, 1, 0, 1, 1);
+
         gridLayout = new QGridLayout();
         gridLayout->setObjectName(QString::fromUtf8("gridLayout"));
         gridLayout->setSizeConstraint(QLayout::SetDefaultConstraint);
@@ -257,18 +283,6 @@ public:
 
         gridLayout_2->addLayout(gridLayout, 0, 0, 1, 1);
 
-        openGLWidget = new MyOpenGLWidget(centralwidget);
-        openGLWidget->setObjectName(QString::fromUtf8("openGLWidget"));
-
-        gridLayout_2->addWidget(openGLWidget, 1, 0, 1, 1);
-
-        line_2 = new QFrame(centralwidget);
-        line_2->setObjectName(QString::fromUtf8("line_2"));
-        line_2->setFrameShape(QFrame::VLine);
-        line_2->setFrameShadow(QFrame::Sunken);
-
-        gridLayout_2->addWidget(line_2, 1, 1, 1, 1);
-
         MainWindow->setCentralWidget(centralwidget);
         menubar = new QMenuBar(MainWindow);
         menubar->setObjectName(QString::fromUtf8("menubar"));
@@ -277,6 +291,8 @@ public:
         menuFile->setObjectName(QString::fromUtf8("menuFile"));
         menuMesh = new QMenu(menubar);
         menuMesh->setObjectName(QString::fromUtf8("menuMesh"));
+        menuView = new QMenu(menubar);
+        menuView->setObjectName(QString::fromUtf8("menuView"));
         MainWindow->setMenuBar(menubar);
         statusbar = new QStatusBar(MainWindow);
         statusbar->setObjectName(QString::fromUtf8("statusbar"));
@@ -284,9 +300,13 @@ public:
 
         menubar->addAction(menuFile->menuAction());
         menubar->addAction(menuMesh->menuAction());
+        menubar->addAction(menuView->menuAction());
         menuFile->addAction(actionload_file_obj);
         menuFile->addAction(actionLoad_Points_Cloud);
         menuMesh->addAction(actionUV_map);
+        menuView->addAction(actionPoints_Mode);
+        menuView->addAction(actionEdges_Mode);
+        menuView->addAction(actionFaces_Mode);
 
         retranslateUi(MainWindow);
 
@@ -299,6 +319,9 @@ public:
         actionload_file_obj->setText(QCoreApplication::translate("MainWindow", "Load Object", nullptr));
         actionUV_map->setText(QCoreApplication::translate("MainWindow", "UV map", nullptr));
         actionLoad_Points_Cloud->setText(QCoreApplication::translate("MainWindow", "Load Points Cloud", nullptr));
+        actionPoints_Mode->setText(QCoreApplication::translate("MainWindow", "Points Mode", nullptr));
+        actionEdges_Mode->setText(QCoreApplication::translate("MainWindow", "Edges Mode", nullptr));
+        actionFaces_Mode->setText(QCoreApplication::translate("MainWindow", "Faces Mode", nullptr));
         label_4->setText(QCoreApplication::translate("MainWindow", "       Points ", nullptr));
         Sphere->setText(QCoreApplication::translate("MainWindow", "Sphere", nullptr));
         Plane->setText(QCoreApplication::translate("MainWindow", "Plane", nullptr));
@@ -314,6 +337,7 @@ public:
         globalSmooth->setText(QCoreApplication::translate("MainWindow", "Global Smooth", nullptr));
         menuFile->setTitle(QCoreApplication::translate("MainWindow", "File", nullptr));
         menuMesh->setTitle(QCoreApplication::translate("MainWindow", "Mesh", nullptr));
+        menuView->setTitle(QCoreApplication::translate("MainWindow", "View", nullptr));
     } // retranslateUi
 
 };

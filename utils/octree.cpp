@@ -1,8 +1,8 @@
 #include "octree.h"
 #include <iostream>
+#include <queue>
 
 using namespace std;
-using namespace Eigen;
 
 
 Octree::Octree(){

@@ -1,7 +1,13 @@
 #include "MyOpenGLWidget.h"
 
-void MyOpenGLWidget::addObject(Object *obj){
+void MyOpenGLWidget::addObject(string &filename){
+    Triangle *obj = new Triangle(filename);
     scene->AddObject(obj);
+    update();
+}
+
+void MyOpenGLWidget::setRenderMode(int mode){
+    scene->setRenderMode(mode);
     update();
 }
 
@@ -27,6 +33,7 @@ void MyOpenGLWidget::set_voronoi(bool is_displayed){
     voro->setDisplay(is_displayed, VORONOI);
     update();
 }
+
 void MyOpenGLWidget::set_points_count(int count){
     qDebug() << "set points number: " << count;
     voro->genRandomPoint(this, count);
@@ -68,13 +75,14 @@ void MyOpenGLWidget::wheelEvent(QWheelEvent *event){
 }
 
 void MyOpenGLWidget::generate_sphere(){
-    //cout<<"generate_shpere"<<endl;
-    sphere->generate();
+    Triangle *obj = new Triangle();
+    obj->generateShpere();
+    scene->AddObject(obj);
     update();
 }
 
 MyOpenGLWidget::~MyOpenGLWidget(){
     delete scene;
     delete voro;
-    delete sphere;
+    //delete sphere;
 }

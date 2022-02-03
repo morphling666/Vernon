@@ -17,14 +17,23 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this, SLOT(set_smooth_level()));
     connect(ui->LOD, SIGNAL(valueChanged(int)), this, SLOT(set_level_of_detail()));
     connect(ui->Sphere, SIGNAL(clicked()), this, SLOT(generate_sphere()));
-
+    connect(ui->actionPoints_Mode, SIGNAL(triggered()), this, SLOT(set_display_mode()));
+    connect(ui->actionEdges_Mode, SIGNAL(triggered()), this, SLOT(set_display_mode()));
+    connect(ui->actionFaces_Mode, SIGNAL(triggered()), this, SLOT(set_display_mode()));
 }
 
 void MainWindow::set_mesh(){
     QString objFilename = QFileDialog::getOpenFileName(NULL,"Open Object File",".","*.obj");
-    Triangle *obj = new Triangle(objFilename.toStdString());
-    //unique_ptr<Triangle> obj(new Triangle(objFilename.toStdString()));
-    ui->openGLWidget->addObject(obj);
+    string filename = objFilename.toStdString();
+    ui->openGLWidget->addObject(filename);
+}
+
+void MainWindow::set_display_mode(){
+    bool points_mode = ui->actionPoints_Mode->isChecked();
+    bool edges_mode = ui->actionEdges_Mode->isChecked();
+    bool faces_mode = ui->actionFaces_Mode->isChecked();
+    int render_mode = (points_mode << 2) | (edges_mode << 1) | faces_mode;
+    ui->openGLWidget->setRenderMode(render_mode);
 }
 
 void MainWindow::reconstruct_mesh(){
