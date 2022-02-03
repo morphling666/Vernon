@@ -11,6 +11,7 @@
 #include "basic_shape/triangle.h"
 #include "voronoi/voronoi.h"
 #include "utils/marching_cubes.h"
+#include "utils/kdtree.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -21,8 +22,6 @@ public:
         scene = new Scene(width(), height());
         scene->setCurrentWindow(this);
         voro = new Voronoi();
-        SphereSurface *sphere_surface = new SphereSurface();
-        sphere = new MarchingCubes(sphere_surface);
         setFocusPolicy(Qt::StrongFocus);
         projection = glm::mat4(1.0f);
         //float ratio = (float)this->width() / this->height();
@@ -36,6 +35,25 @@ public:
 
         Light default_light(intensity, pos);
         scene->AddLight(default_light);
+
+        vector<Eigen::Vector3f> v;
+        v.emplace_back(Eigen::Vector3f(6.27, 5.50, 0.0));
+        v.emplace_back(Eigen::Vector3f(1.24, -2.86, 0.0));
+        v.emplace_back(Eigen::Vector3f(17.05, -12.79, 0.0));
+        v.emplace_back(Eigen::Vector3f(-6.88, -5.40, 0.0));
+        v.emplace_back(Eigen::Vector3f(-2.96, -0.5, 0.0));
+        v.emplace_back(Eigen::Vector3f(7.75, -22.68, 0.0));
+        v.emplace_back(Eigen::Vector3f(10.8, -5.03, 0.0));
+        v.emplace_back(Eigen::Vector3f(-4.6, -10.55, 0.0));
+        v.emplace_back(Eigen::Vector3f(-4.96, 12.61, 0.0));
+        v.emplace_back(Eigen::Vector3f(1.75, 12.26, 0.0));
+        v.emplace_back(Eigen::Vector3f(15.31, -13.16, 0.0));
+        v.emplace_back(Eigen::Vector3f(7.83, 15.70, 0.0));
+        v.emplace_back(Eigen::Vector3f(14.63, -0.35, 0.0));
+        KdTree tree(v);
+        tree.printNode();
+        Eigen::Vector3f node(6.27,5.50,0.0);
+        tree.kNN(3, node);
     }
     void initializeGL() override{
 
@@ -105,21 +123,12 @@ public:
         voro->draw(this, shaderProgram);
         shaderProgram.release();
 
-        shaderProgram.bind();
-        projectionLoc = glGetUniformLocation(shaderProgram.programId(),"projection");
-        viewLoc = glGetUniformLocation(shaderProgram.programId(),"view");
-        modelLoc = glGetUniformLocation(shaderProgram.programId(),"model");
-        glUniformMatrix4fv(projectionLoc,1,GL_FALSE,glm::value_ptr(projection));
-        glUniformMatrix4fv(viewLoc,1,GL_FALSE,glm::value_ptr(view));
-        glUniformMatrix4fv(modelLoc,1,GL_FALSE,glm::value_ptr(rotate));
-        sphere->render(this, shaderProgram);
-        shaderProgram.release();
-
     }
     void mousePressEvent(QMouseEvent * event) override;
     void mouseMoveEvent(QMouseEvent * event) override;
     void wheelEvent(QWheelEvent * event) override;
-    void addObject(Object *obj);
+    void addObject(string &filename);
+    void setRenderMode(int mode);
     void reconstruct_mesh(std::string &points_cloud_file);
     void get_uvmap();
     void set_delaunay(bool is_displayed);
@@ -137,7 +146,6 @@ private:
     QOpenGLShaderProgram sceneShader;
     Scene *scene;
     Voronoi *voro;
-    MarchingCubes *sphere;
     QPointF press_pos;
     glm::mat4x4 projection;
     glm::mat4x4 view;

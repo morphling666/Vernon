@@ -1,5 +1,6 @@
 #include "Scene.h"
-
+#include <iostream>
+using namespace std;
 
 void Scene::setCurrentWindow(QOpenGLWidget *widget){
     current_window = widget;
@@ -21,6 +22,11 @@ void Scene::render(QOpenGLShaderProgram &shader){
     for(auto &obj : objects){
         obj->render(current_window, shader);
     }
+}
+
+void Scene::setRenderMode(int mode){
+    renderMode = mode;
+    cout<<renderMode<<endl;
 }
 
 void Scene::render_default(){

@@ -1,7 +1,7 @@
 #ifndef OCTREE_H
 #define OCTREE_H
 
-#include "basic_shape/mesh/mesh.h"
+//#include "basic_shape/mesh/mesh.h"
 #include <vector>
 
 struct OctreeNode{

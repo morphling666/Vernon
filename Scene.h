@@ -7,6 +7,10 @@
 #include <QMatrix4x4>
 #include <QVector3D>
 
+#define FACES_MODE  1
+#define EDGES_MODE  2
+#define VERTEX_MODE 4
+
 struct Camera{
     QVector3D position;
     QVector3D direction;
@@ -16,9 +20,11 @@ class Scene{
 public:
     Scene(){
         current_window = nullptr;
+        renderMode = FACES_MODE;
     }
     Scene(int scr_width, int scr_height){
         current_window = nullptr;
+        renderMode = FACES_MODE;
         screenWidth = scr_width;
         screenHeight = scr_height;
         camera.position = {0.0f, 0.0f, -4.0f};
@@ -48,12 +54,14 @@ public:
     void setCurrentWindow(QOpenGLWidget *widget);
     void render(QOpenGLShaderProgram &shader);
     void render_default();
+    void setRenderMode(int mode);
     void get_uv();
     void smooth(int level, bool is_global);
     void genLOD(int level);
     void RayTracing(){}
     ~Scene();
 private:
+    int renderMode;
     QOpenGLWidget *current_window;
     std::vector<Object *> objects;
     Camera camera;

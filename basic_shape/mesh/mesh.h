@@ -3,6 +3,8 @@
 
 #include "HalfEdge.h"
 #include "material/material.h"
+#include "utils/kdtree.h"
+#include "utils/marching_cubes.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -135,6 +137,8 @@ public:
         loadObjectFile(objFilePath);
     }
     void reconstruct_mesh(std::string &pointsCloudFilePath);
+    void generateShpere();
+    void generateImplicitSurface(ImplicitSurface *surface);
     void addVertex(int idx, Eigen::Vector3f &vert);
     void deleteVertex(int idx);
     void edgeContraction(int u, int v, Eigen::Vector3f &newPos, std::vector<int> &adjacent_vert);
@@ -147,6 +151,9 @@ public:
     void globalSmooth(int mode = CotangentWeight);
     void smooth(int level, bool is_global);
     void render(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
+    void render_vertex(QOpenGLShaderProgram &shader);
+    void render_edge(QOpenGLShaderProgram &shader);
+    void render_face(QOpenGLShaderProgram &shader);
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(Mesh *voronoi);
     void ComputeVertexNormal();

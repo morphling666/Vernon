@@ -15,6 +15,16 @@
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QGridLayout" name="gridLayout_2">
+    <item row="1" column="1">
+     <widget class="Line" name="line_2">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+      </property>
+     </widget>
+    </item>
+    <item row="1" column="0">
+     <widget class="MyOpenGLWidget" name="openGLWidget"/>
+    </item>
     <item row="0" column="0">
      <layout class="QGridLayout" name="gridLayout">
       <property name="sizeConstraint">
@@ -341,16 +351,6 @@
       </item>
      </layout>
     </item>
-    <item row="1" column="0">
-     <widget class="MyOpenGLWidget" name="openGLWidget"/>
-    </item>
-    <item row="1" column="1">
-     <widget class="Line" name="line_2">
-      <property name="orientation">
-       <enum>Qt::Vertical</enum>
-      </property>
-     </widget>
-    </item>
    </layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
@@ -375,8 +375,17 @@
     </property>
     <addaction name="actionUV_map"/>
    </widget>
+   <widget class="QMenu" name="menuView">
+    <property name="title">
+     <string>View</string>
+    </property>
+    <addaction name="actionPoints_Mode"/>
+    <addaction name="actionEdges_Mode"/>
+    <addaction name="actionFaces_Mode"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuMesh"/>
+   <addaction name="menuView"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <action name="actionload_file_obj">
@@ -397,6 +406,33 @@
   <action name="actionLoad_Points_Cloud">
    <property name="text">
     <string>Load Points Cloud</string>
+   </property>
+  </action>
+  <action name="actionPoints_Mode">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Points Mode</string>
+   </property>
+  </action>
+  <action name="actionEdges_Mode">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Edges Mode</string>
+   </property>
+  </action>
+  <action name="actionFaces_Mode">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Faces Mode</string>
    </property>
   </action>
  </widget>
