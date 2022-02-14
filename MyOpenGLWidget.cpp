@@ -1,5 +1,76 @@
 #include "MyOpenGLWidget.h"
 
+void shaderInit(QOpenGLShaderProgram &shader, QString vert, QString frag){
+    bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, vert);
+    if (!success) {
+        qDebug() << "shaderProgram addShaderFromSourceFile failed!" << shader.log();
+        return;
+    }
+
+    success = shader.addShaderFromSourceFile(QOpenGLShader::Fragment, frag);
+    if (!success) {
+        qDebug() << "shaderProgram addShaderFromSourceFile failed!" << shader.log();
+        return;
+    }
+
+    success = shader.link();
+    if(!success) {
+        qDebug() << "shaderProgram link failed!" << shader.log();
+    }
+}
+
+void MyOpenGLWidget::initializeGL(){
+
+    initializeOpenGLFunctions();
+    glPointSize(10.0);
+    glEnable(GL_DEPTH_TEST);
+    QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+    shaderInit(vertexShader, "./shaders/default_vertex.vert", "./shaders/default_vertex.frag");
+    shaderInit(edgeShader, "./shaders/default_edge.vert", "./shaders/default_edge.frag");
+    shaderInit(faceShader, "./shaders/default.vert", "./shaders/default.frag");
+    shaderInit(sceneShader, "./shaders/scene.vert", "./shaders/scene.frag");
+
+}
+
+void MyOpenGLWidget::transformInit(QOpenGLShaderProgram &shader){
+    GLint projectionLoc = glGetUniformLocation(shader.programId(),"projection");
+    GLint viewLoc = glGetUniformLocation(shader.programId(),"view");
+    GLint modelLoc = glGetUniformLocation(shader.programId(),"model");
+    glUniformMatrix4fv(projectionLoc,1,GL_FALSE,glm::value_ptr(projection));
+    glUniformMatrix4fv(viewLoc,1,GL_FALSE,glm::value_ptr(view));
+    glUniformMatrix4fv(modelLoc,1,GL_FALSE,glm::value_ptr(rotate));
+}
+
+void MyOpenGLWidget::paintGL(){
+
+    glClearColor(0.8f,0.8f,0.8f,1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    voro->genDVPair();
+
+    sceneShader.bind();
+    transformInit(sceneShader);
+    scene->render_default();
+    sceneShader.release();
+
+    vertexShader.bind();
+    transformInit(vertexShader);
+    scene->render_vertex(vertexShader);
+    voro->drawPoints(this, vertexShader);
+    vertexShader.release();
+
+    edgeShader.bind();
+    transformInit(edgeShader);
+    scene->render_edge(edgeShader);
+    voro->draw(this, edgeShader);
+    edgeShader.release();
+
+    faceShader.bind();
+    transformInit(faceShader);
+    scene->render_face(faceShader);
+    faceShader.release();
+}
+
 void MyOpenGLWidget::addObject(string &filename){
     Triangle *obj = new Triangle(filename);
     scene->AddObject(obj);

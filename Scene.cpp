@@ -6,27 +6,46 @@ void Scene::setCurrentWindow(QOpenGLWidget *widget){
     current_window = widget;
 }
 
-
-void Scene::render(QOpenGLShaderProgram &shader){
+void Scene::render_vertex(QOpenGLShaderProgram &vertexShader){
     if(!current_window)
         return;
-    for(auto &light : lights){
-        GLint lightPos = glGetUniformLocation(shader.programId(),"lightPos");
-        GLint cameraPos = glGetUniformLocation(shader.programId(),"cameraPos");
-        GLint intensity = glGetUniformLocation(shader.programId(),"intensity");
-        GLfloat view[3] = {0.0f, -0.1f, -3.0f};
-        glUniform3fv(lightPos, 1, light.position.data());
-        glUniform3fv(cameraPos, 1, view);
-        glUniform1fv(intensity,1, &light.intensity[0]);
+    if(renderMode & VERTEX_MODE){
+        for(auto &obj : objects){
+            obj->render_vertex(vertexShader);
+        }
     }
-    for(auto &obj : objects){
-        obj->render(current_window, shader);
+}
+void Scene::render_edge(QOpenGLShaderProgram &edgeShader){
+    if(!current_window)
+        return;
+    if(renderMode & EDGES_MODE){
+        for(auto &obj : objects){
+            obj->render_edge(edgeShader);
+        }
+    }
+}
+void Scene::render_face(QOpenGLShaderProgram &faceShader){
+    if(!current_window)
+        return;
+    if(renderMode & FACES_MODE){
+        for(auto &light : lights){
+            GLint lightPos = glGetUniformLocation(faceShader.programId(),"lightPos");
+            GLint cameraPos = glGetUniformLocation(faceShader.programId(),"cameraPos");
+            GLint intensity = glGetUniformLocation(faceShader.programId(),"intensity");
+            GLfloat view[3] = {0.0f, -0.1f, -3.0f};
+            glUniform3fv(lightPos, 1, light.position.data());
+            glUniform3fv(cameraPos, 1, view);
+            glUniform1fv(intensity,1, &light.intensity[0]);
+        }
+        for(auto &obj : objects){
+            obj->render_face(faceShader);
+        }
     }
 }
 
 void Scene::setRenderMode(int mode){
     renderMode = mode;
-    cout<<renderMode<<endl;
+    //cout<<renderMode<<endl;
 }
 
 void Scene::render_default(){
