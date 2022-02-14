@@ -47,7 +47,7 @@ bool compareZ(const Vector3f &a, const Vector3f &b){
 KdTree::KdTree(vector<Vector3f> &points){
     sort(points.begin(), points.end(), compareX);
     int index = points.size()/2;
-    root = new KdTreeNode(points[index], 0);
+    root = new KdTreeNode(points[index], index, 0);
     root->left = generateNode(root, points, 0, index, Y_AXIS);
     root->right = generateNode(root, points, index + 1, points.size(), Y_AXIS);
 }
@@ -72,7 +72,7 @@ KdTreeNode *KdTree::generateNode(KdTreeNode *parent, vector<Vector3f> &points, i
     }
 
     int index = left + (right - left) / 2;
-    KdTreeNode *node = new KdTreeNode(points[index], split);
+    KdTreeNode *node = new KdTreeNode(points[index], index, split);
     node->parent = parent;
     node->left = generateNode(node, points, left, index, (split + 1) % 3);
     node->right = generateNode(node, points, index + 1, right, (split + 1) % 3);
@@ -139,9 +139,10 @@ vector<KdTreeNode *> *KdTree::kNN(int k, Vector3f &v){
         }
         prev_node = tmp;
     }
-//    for(auto it = dist_to_vert.begin(); it != dist_to_vert.end(); ++it){
-//        vertex_set->emplace_back(it->second->value);
-//    }
+    for(auto it = dist_to_vert.begin(); it != dist_to_vert.end(); ++it){
+        vertex_set->emplace_back(it->second);
+        //cout<<"dist="<<it->first<<" ("<<it->second->value(0)<<","<<it->second->value(1)<<","<<it->second->value(2)<<")"<<endl;
+    }
     return vertex_set;
 }
 

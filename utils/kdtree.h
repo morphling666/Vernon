@@ -3,11 +3,13 @@
 #include <eigen3/Eigen/Eigen>
 
 struct KdTreeNode{
-    KdTreeNode(Eigen::Vector3f &v, int sp){
+    KdTreeNode(Eigen::Vector3f &v, int idx, int sp){
         value = v;
+        index = idx;
         split = sp;
     }
     Eigen::Vector3f value;
+    int index;
     int split;
     KdTreeNode *left;
     KdTreeNode *right;

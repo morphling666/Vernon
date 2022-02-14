@@ -16,7 +16,9 @@ public:
     }
     void reconstruct_mesh(std::string &pointsCloudFilePath);
     void generateShpere();
-    void render(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
+    void render_vertex(QOpenGLShaderProgram &vertexShader);
+    void render_edge(QOpenGLShaderProgram &edgeShader);
+    void render_face(QOpenGLShaderProgram &faceShader);
     void get_uv();
     void smooth(int level, bool is_global);
     void genLOD(int level);

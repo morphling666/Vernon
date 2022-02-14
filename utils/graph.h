@@ -1,0 +1,53 @@
+#ifndef GRAPH_H
+#define GRAPH_H
+
+#include <vector>
+#include <unordered_map>
+
+struct EdgeNode{
+    EdgeNode(int u, int v){
+        out_node = u;
+        in_node = v;
+        cost = 0.0f;
+    }
+    EdgeNode(int u, int v, float c){
+        out_node = u;
+        in_node = v;
+        cost = c;
+    }
+    EdgeNode(const EdgeNode &e){
+        out_node = e.out_node;
+        in_node = e.in_node;
+        cost = e.cost;
+    }
+    EdgeNode &operator=(const EdgeNode &e){
+        out_node = e.out_node;
+        in_node = e.in_node;
+        cost = e.cost;
+        return *this;
+    }
+    bool operator>(const EdgeNode &e) const{
+        return cost > e.cost;
+    }
+    bool operator<(const EdgeNode &e) const{
+        return cost < e.cost;
+    }
+    float cost;
+    int out_node;
+    int in_node;
+};
+
+class Graph
+{
+public:
+    Graph();
+    void addEdge(EdgeNode &node);
+    void updateCost(int u, int v, float cost);
+    std::vector<EdgeNode *> *MST();
+    std::vector<EdgeNode *> *MST(int node_idx);
+private:
+    //std::unordered_map<int, std::vector<EdgeNode *>> adjacent_table;
+    std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;
+};
+
+#endif // GRAPH_H

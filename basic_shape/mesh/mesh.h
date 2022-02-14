@@ -5,6 +5,7 @@
 #include "material/material.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
+#include "utils/graph.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -40,6 +41,9 @@
 #define GlobalSmooth            8
 #define Tessellation            9
 
+#define FACES_MODE  1
+#define EDGES_MODE  2
+#define VERTEX_MODE 4
 
 struct UVInfo{
     UVInfo(){}
@@ -118,6 +122,26 @@ struct EdgePairHash
     }
 };
 
+class RBFSurface: public ImplicitSurface{
+public:
+    RBFSurface(Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x){
+        lambda = l;
+        points = x;
+    }
+    float compute(Eigen::Vector3f &v){
+        size_t n = lambda.size();
+        float px = lambda[n-4] + lambda[n-3] * v(0) + lambda[n-2] * v(1) + lambda[n-1] * v(2);
+        float rbf_sum = 0;
+        for(size_t i = 0; i < n - 4; ++i){
+            rbf_sum += lambda[i] * (v - points[i]).lpNorm<1>();
+        }
+        return rbf_sum + px;
+    }
+private:
+    Eigen::VectorXf lambda;
+    std::vector<Eigen::Vector3f> points;
+};
+
 class Mesh{
 public:
     Mesh(){
@@ -150,7 +174,6 @@ public:
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
     void smooth(int level, bool is_global);
-    void render(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
     void render_vertex(QOpenGLShaderProgram &shader);
     void render_edge(QOpenGLShaderProgram &shader);
     void render_face(QOpenGLShaderProgram &shader);

@@ -43,9 +43,9 @@ void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
     DelaunayMesh->scalePoints(width, height);
     VoronoiMesh->scalePoints(width, height);
     if(display_mode & DELAUNAY)
-        DelaunayMesh->render(window, shader);
+        DelaunayMesh->render_edge(shader);
     if(display_mode & VORONOI)
-        VoronoiMesh->render(window, shader);
+        VoronoiMesh->render_edge(shader);
 }
 
 void Voronoi::setDisplay(bool is_displayed, int mode){

@@ -4,8 +4,16 @@
 using namespace std;
 using namespace Eigen;
 
-void Triangle::render(QOpenGLWidget *window, QOpenGLShaderProgram &shader){
-    mesh->render(window, shader);
+void Triangle::render_vertex(QOpenGLShaderProgram &vertexShader){
+    mesh->render_vertex(vertexShader);
+}
+
+void Triangle::render_edge(QOpenGLShaderProgram &edgeShader){
+    mesh->render_edge(edgeShader);
+}
+
+void Triangle::render_face(QOpenGLShaderProgram &faceShader){
+    mesh->render_face(faceShader);
 }
 
 void Triangle::reconstruct_mesh(string &pointsCloudFilePath){

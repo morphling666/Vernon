@@ -12,6 +12,7 @@
 #include "voronoi/voronoi.h"
 #include "utils/marching_cubes.h"
 #include "utils/kdtree.h"
+#include "utils/graph.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -36,94 +37,53 @@ public:
         Light default_light(intensity, pos);
         scene->AddLight(default_light);
 
-        vector<Eigen::Vector3f> v;
-        v.emplace_back(Eigen::Vector3f(6.27, 5.50, 0.0));
-        v.emplace_back(Eigen::Vector3f(1.24, -2.86, 0.0));
-        v.emplace_back(Eigen::Vector3f(17.05, -12.79, 0.0));
-        v.emplace_back(Eigen::Vector3f(-6.88, -5.40, 0.0));
-        v.emplace_back(Eigen::Vector3f(-2.96, -0.5, 0.0));
-        v.emplace_back(Eigen::Vector3f(7.75, -22.68, 0.0));
-        v.emplace_back(Eigen::Vector3f(10.8, -5.03, 0.0));
-        v.emplace_back(Eigen::Vector3f(-4.6, -10.55, 0.0));
-        v.emplace_back(Eigen::Vector3f(-4.96, 12.61, 0.0));
-        v.emplace_back(Eigen::Vector3f(1.75, 12.26, 0.0));
-        v.emplace_back(Eigen::Vector3f(15.31, -13.16, 0.0));
-        v.emplace_back(Eigen::Vector3f(7.83, 15.70, 0.0));
-        v.emplace_back(Eigen::Vector3f(14.63, -0.35, 0.0));
-        KdTree tree(v);
-        tree.printNode();
-        Eigen::Vector3f node(6.27,5.50,0.0);
-        tree.kNN(3, node);
+//        vector<Eigen::Vector3f> v;
+//        v.emplace_back(Eigen::Vector3f(6.27, 5.50, 0.0));
+//        v.emplace_back(Eigen::Vector3f(1.24, -2.86, 0.0));
+//        v.emplace_back(Eigen::Vector3f(17.05, -12.79, 0.0));
+//        v.emplace_back(Eigen::Vector3f(-6.88, -5.40, 0.0));
+//        v.emplace_back(Eigen::Vector3f(-2.96, -0.5, 0.0));
+//        v.emplace_back(Eigen::Vector3f(7.75, -22.68, 0.0));
+//        v.emplace_back(Eigen::Vector3f(10.8, -5.03, 0.0));
+//        v.emplace_back(Eigen::Vector3f(-4.6, -10.55, 0.0));
+//        v.emplace_back(Eigen::Vector3f(-4.96, 12.61, 0.0));
+//        v.emplace_back(Eigen::Vector3f(1.75, 12.26, 0.0));
+//        v.emplace_back(Eigen::Vector3f(15.31, -13.16, 0.0));
+//        v.emplace_back(Eigen::Vector3f(7.83, 15.70, 0.0));
+//        v.emplace_back(Eigen::Vector3f(14.63, -0.35, 0.0));
+//        KdTree tree(v);
+//        tree.printNode();
+//        Eigen::Vector3f node(6.27,5.50,0.0);
+//        tree.kNN(3, node);
+//        Graph g;
+//        vector<EdgeNode> v;
+//        v.emplace_back(EdgeNode(0,1,7));
+//        v.emplace_back(EdgeNode(1,0,7));
+//        v.emplace_back(EdgeNode(1,2,8));
+//        v.emplace_back(EdgeNode(2,1,8));
+//        v.emplace_back(EdgeNode(0,3,5));
+//        v.emplace_back(EdgeNode(3,0,5));
+//        v.emplace_back(EdgeNode(1,4,7));
+//        v.emplace_back(EdgeNode(4,1,7));
+//        v.emplace_back(EdgeNode(2,4,5));
+//        v.emplace_back(EdgeNode(4,2,5));
+//        v.emplace_back(EdgeNode(3,4,15));
+//        v.emplace_back(EdgeNode(4,3,15));
+//        v.emplace_back(EdgeNode(3,5,6));
+//        v.emplace_back(EdgeNode(5,3,6));
+//        v.emplace_back(EdgeNode(4,5,8));
+//        v.emplace_back(EdgeNode(5,4,8));
+//        v.emplace_back(EdgeNode(4,6,9));
+//        v.emplace_back(EdgeNode(6,4,9));
+//        v.emplace_back(EdgeNode(5,6,11));
+//        v.emplace_back(EdgeNode(6,5,11));
+//        for(int i=0;i<v.size();++i)
+//            g.addEdge(v[i]);
+//        g.MST();
     }
-    void initializeGL() override{
-
-        initializeOpenGLFunctions();
-        glPointSize(10.0);
-        glEnable(GL_DEPTH_TEST);
-        QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
-        bool success = shaderProgram.addShaderFromSourceFile(QOpenGLShader::Vertex, "./shaders/default.vert");
-        if (!success) {
-         qDebug() << "shaderProgram addShaderFromSourceFile failed!" << shaderProgram.log();
-         return;
-        }
-
-        success = shaderProgram.addShaderFromSourceFile(QOpenGLShader::Fragment, "./shaders/default.frag");
-        if (!success) {
-         qDebug() << "shaderProgram addShaderFromSourceFile failed!" << shaderProgram.log();
-         return;
-        }
-
-        success = shaderProgram.link();
-        if(!success) {
-         qDebug() << "shaderProgram link failed!" << shaderProgram.log();
-        }
-        success = sceneShader.addShaderFromSourceFile(QOpenGLShader::Vertex, "./shaders/scene.vert");
-        if (!success) {
-         qDebug() << "sceneShader addShaderFromSourceFile failed!" << sceneShader.log();
-         return;
-        }
-
-        success = sceneShader.addShaderFromSourceFile(QOpenGLShader::Fragment, "./shaders/scene.frag");
-        if (!success) {
-          qDebug() << "sceneShader addShaderFromSourceFile failed!" << sceneShader.log();
-          return;
-        }
-
-        success = sceneShader.link();
-        if(!success) {
-          qDebug() << "sceneShader link failed!" << sceneShader.log();
-        }
-
-    }
-    void paintGL() override{
-
-        glClearColor(0.8f,0.8f,0.8f,1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        sceneShader.bind();
-        GLint projectionLoc = glGetUniformLocation(sceneShader.programId(),"projection");
-        GLint viewLoc = glGetUniformLocation(sceneShader.programId(),"view");
-        GLint modelLoc = glGetUniformLocation(sceneShader.programId(),"model");
-        glUniformMatrix4fv(projectionLoc,1,GL_FALSE,glm::value_ptr(projection));
-        glUniformMatrix4fv(viewLoc,1,GL_FALSE,glm::value_ptr(view));
-        glUniformMatrix4fv(modelLoc,1,GL_FALSE,glm::value_ptr(rotate));
-        scene->render_default();
-        sceneShader.release();
-
-        shaderProgram.bind();
-        projectionLoc = glGetUniformLocation(shaderProgram.programId(),"projection");
-        viewLoc = glGetUniformLocation(shaderProgram.programId(),"view");
-        modelLoc = glGetUniformLocation(shaderProgram.programId(),"model");
-        glUniformMatrix4fv(projectionLoc,1,GL_FALSE,glm::value_ptr(projection));
-        glUniformMatrix4fv(viewLoc,1,GL_FALSE,glm::value_ptr(view));
-        glUniformMatrix4fv(modelLoc,1,GL_FALSE,glm::value_ptr(rotate));
-        scene->render(shaderProgram);
-        voro->genDVPair();
-        voro->drawPoints(this, shaderProgram);
-        voro->draw(this, shaderProgram);
-        shaderProgram.release();
-
-    }
+    void transformInit(QOpenGLShaderProgram &shader);
+    void initializeGL() override;
+    void paintGL() override;
     void mousePressEvent(QMouseEvent * event) override;
     void mouseMoveEvent(QMouseEvent * event) override;
     void wheelEvent(QWheelEvent * event) override;
@@ -142,8 +102,11 @@ public:
     }
     ~MyOpenGLWidget();
 private:
-    QOpenGLShaderProgram shaderProgram;
+    //QOpenGLShaderProgram shaderProgram;
     QOpenGLShaderProgram sceneShader;
+    QOpenGLShaderProgram vertexShader;
+    QOpenGLShaderProgram edgeShader;
+    QOpenGLShaderProgram faceShader;
     Scene *scene;
     Voronoi *voro;
     QPointF press_pos;
