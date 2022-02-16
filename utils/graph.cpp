@@ -33,20 +33,31 @@ vector<EdgeNode *> *Graph::MST(){
     int node_idx = id;
     priority_queue<EdgeNode,vector<EdgeNode>, greater<EdgeNode>> cost_queue;
     while(V_new.size() != adjacent_table.size()){
-        for(auto &node : adjacent_table[node_idx]){
-            if(V_new.find(node.second->in_node) == V_new.end())
-                cost_queue.push(*node.second);
+        //cout<<node_idx<<endl;
+        for(auto it = adjacent_table[node_idx].begin(); it!=adjacent_table[node_idx].end(); ++it){
+            if(V_new.find(it->first) == V_new.end()){
+                EdgeNode e = *it->second;
+                cost_queue.push(e);
+            }
+            //cout<<"size="<<cost_queue.size()<<endl;
         }
-        EdgeNode minEdge = cost_queue.top();
-        while(V_new.find(minEdge.in_node)!=V_new.end()){
+        //EdgeNode minEdge = cost_queue.top();
+        while(!cost_queue.empty() && V_new.find(cost_queue.top().in_node) != V_new.end()){
             cost_queue.pop();
-            minEdge = cost_queue.top();
         }
-        //cout<<"min cost="<<minEdge.cost<<endl;
-        //EdgeNode *e = new EdgeNode(minEdge);
-        edge->emplace_back(new EdgeNode(minEdge));
-        V_new.insert(minEdge.in_node);
-        node_idx = minEdge.in_node;
+        if(cost_queue.size()){
+            EdgeNode minEdge = cost_queue.top();
+            edge->emplace_back(new EdgeNode(minEdge));
+            V_new.insert(minEdge.in_node);
+            node_idx = minEdge.in_node;
+        }else{
+            for(auto it = adjacent_table.begin(); it!=adjacent_table.end(); ++it){
+                if(V_new.find(it->first) == V_new.end()){
+                    node_idx = it->first;
+                    break;
+                }
+            }
+        }
     }
     for(int i =0;i<edge->size();++i){
         cout<<edge->at(i)->in_node<<","<<edge->at(i)->out_node<<",cost="<<edge->at(i)->cost<<endl;
@@ -55,25 +66,37 @@ vector<EdgeNode *> *Graph::MST(){
 }
 
 vector<EdgeNode *> *Graph::MST(int node_idx){
+    //cout<<node_idx<<endl;
     vector<EdgeNode *> *edge = new vector<EdgeNode *>();
     unordered_set<int> V_new;
     V_new.insert(node_idx);
     priority_queue<EdgeNode,vector<EdgeNode>, greater<EdgeNode>> cost_queue;
     while(V_new.size() != adjacent_table.size()){
-        for(auto &node : adjacent_table[node_idx]){
-            if(V_new.find(node.second->in_node) == V_new.end())
-                cost_queue.push(*node.second);
+        //cout<<node_idx<<endl;
+        for(auto it = adjacent_table[node_idx].begin(); it!=adjacent_table[node_idx].end(); ++it){
+            if(V_new.find(it->first) == V_new.end()){
+                EdgeNode e = *it->second;
+                cost_queue.push(e);
+            }
+            //cout<<"size="<<cost_queue.size()<<endl;
         }
-        EdgeNode minEdge = cost_queue.top();
-        while(V_new.find(minEdge.in_node)!=V_new.end()){
+        //EdgeNode minEdge = cost_queue.top();
+        while(!cost_queue.empty() && V_new.find(cost_queue.top().in_node) != V_new.end()){
             cost_queue.pop();
-            minEdge = cost_queue.top();
         }
-        //cout<<"min cost="<<minEdge.cost<<endl;
-        //EdgeNode *e = new EdgeNode(minEdge);
-        edge->emplace_back(new EdgeNode(minEdge));
-        V_new.insert(minEdge.in_node);
-        node_idx = minEdge.in_node;
+        if(cost_queue.size()){
+            EdgeNode minEdge = cost_queue.top();
+            edge->emplace_back(new EdgeNode(minEdge));
+            V_new.insert(minEdge.in_node);
+            node_idx = minEdge.in_node;
+        }else{
+            for(auto it = adjacent_table.begin(); it!=adjacent_table.end(); ++it){
+                if(V_new.find(it->first) == V_new.end()){
+                    node_idx = it->first;
+                    break;
+                }
+            }
+        }
     }
 //    for(int i =0;i<edge->size();++i){
 //        cout<<edge->at(i)->in_node<<","<<edge->at(i)->out_node<<",cost="<<edge->at(i)->cost<<endl;
@@ -83,4 +106,20 @@ vector<EdgeNode *> *Graph::MST(int node_idx){
 
 void Graph::updateCost(int u, int v, float cost){
     adjacent_table[u][v]->cost = cost;
+}
+
+void Graph::printGraph(){
+    size_t size = 0;
+    for(auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it){
+        cout<<it->first<<": ";
+        size+= it->second.size();
+        for(auto edge_it = it->second.begin(); edge_it != it->second.end(); ++edge_it){
+            assert(it->first == edge_it->second->out_node);
+            assert(edge_it->second->out_node != edge_it->second->in_node);
+            assert(adjacent_table.find(edge_it->second->in_node) != adjacent_table.end());
+            cout<<"("<<edge_it->second->out_node<<", "<<edge_it->second->in_node<<"), ";
+        }
+        cout<<endl;
+    }
+    cout<<"total edge size="<<size<<endl;
 }

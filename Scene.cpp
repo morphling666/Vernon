@@ -9,9 +9,22 @@ void Scene::setCurrentWindow(QOpenGLWidget *widget){
 void Scene::render_vertex(QOpenGLShaderProgram &vertexShader){
     if(!current_window)
         return;
+    glm::vec3 color_r(1.0f, 0.0f, 0.0f);
+    glm::vec3 color_g(0.0f, 1.0f, 0.0f);
+    glm::vec3 color_b(0.0f, 0.0f, 1.0f);
+    GLint colorLoc = glGetUniformLocation(vertexShader.programId(),"color");
+    int i = 0;
     if(renderMode & VERTEX_MODE){
         for(auto &obj : objects){
+            if(i == 0){
+                glUniform3fv(colorLoc, 1, glm::value_ptr(color_r));
+            }/*else if(i == 1){
+                glUniform3fv(colorLoc, 1, glm::value_ptr(color_g));
+            }else{
+                glUniform3fv(colorLoc, 1, glm::value_ptr(color_b));
+            }*/
             obj->render_vertex(vertexShader);
+            ++i;
         }
     }
 }

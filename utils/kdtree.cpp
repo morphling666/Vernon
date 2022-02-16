@@ -52,6 +52,9 @@ KdTree::KdTree(vector<Vector3f> &points){
     root->right = generateNode(root, points, index + 1, points.size(), Y_AXIS);
 }
 
+
+
+
 KdTreeNode *KdTree::generateNode(KdTreeNode *parent, vector<Vector3f> &points, int left, int right, int split){
     if(right <= left){
         return NULL;
@@ -109,6 +112,25 @@ bool isLeef(KdTreeNode *node){
         return false;
     return true;
 }
+
+vector<int> *KdTree::verify(int k, vector<Vector3f> &points, Vector3f &v){
+    vector<int> *index = new vector<int>();
+    priority_queue<float, vector<float> ,greater<float>> dist;
+    unordered_map<float, int> dist_to_vert;
+    for(size_t i = 0; i < points.size(); ++i){
+        float distance = (v-points[i]).lpNorm<1>();
+        dist.push(distance);
+        dist_to_vert[distance]=i;
+    }
+    while(k){
+        //cout<<"dist="<<dist.top()<<endl;
+        index->emplace_back(dist_to_vert[dist.top()]);
+        dist.pop();
+        --k;
+    }
+    return index;
+}
+
 vector<KdTreeNode *> *KdTree::kNN(int k, Vector3f &v){
     vector<KdTreeNode *> *vertex_set = new vector<KdTreeNode *>();
     priority_queue<float> distance;

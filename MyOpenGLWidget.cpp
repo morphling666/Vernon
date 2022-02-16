@@ -86,6 +86,12 @@ void MyOpenGLWidget::reconstruct_mesh(std::string &points_cloud_file){
     Triangle *obj = new Triangle();
     obj->reconstruct_mesh(points_cloud_file);
     scene->AddObject(obj);
+//    Triangle *obj1 = new Triangle();
+//    obj1->reconstruct_mesh(points_cloud_file);
+//    scene->AddObject(obj1);
+//    Triangle *obj2 = new Triangle();
+//    obj2->reconstruct_mesh(points_cloud_file);
+//    scene->AddObject(obj2);
     update();
 }
 void MyOpenGLWidget::get_uvmap(){
