@@ -1,6 +1,6 @@
 #include "mesh.h"
 #include <fstream>
-#include <iostream>
+
 using namespace std;
 using namespace Eigen;
 
@@ -248,6 +248,7 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
     }
     string line;
     vector<Vector3f> points;
+    int vert = 0;
     while(getline(file, line)){
         string value;
         stringstream ss(line);
@@ -265,36 +266,51 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
     file.close();
     KdTree kd_tree(points);
     Graph g;
-    float eps = 0.01f;
+    float eps = 0.001f;
     int Nbhd = 5;
     int idx = 0;
     float max_z = points[0](2);
     size_t n = points.size();
+    int mode = Biharmonic;
     vector<Vector3f> normals(n, Vector3f::Zero());
+    vector<Vector3f> centers(n, Vector3f::Zero());
     for(size_t k = 0; k < n; ++k){
         if(points[k](2) > max_z){
             max_z = points[k](2);
             idx = k;
         }
-        vector<KdTreeNode *> *vertex_set = kd_tree.kNN(Nbhd, points[k]);
+        //vector<KdTreeNode *> *vertex_set = kd_tree.kNN(Nbhd, points[k]);
+        vector<int> *vertex_set = kd_tree.verify(Nbhd, points, points[k]);
+        //cout<<"-----"<<endl;
         Vector3f center(Vector3f::Zero());
         for(size_t i = 0; i < vertex_set->size(); ++i){
-            KdTreeNode *node = vertex_set->at(i);
-            center += node->value;
-            if(node->index != k){
-                //cout<<node->index<<" "<<k<<endl;
-                EdgeNode e0(k, node->index);
-                EdgeNode e1(node->index, k);
+//            KdTreeNode *node = vertex_set->at(i);
+//            center += node->value;
+            int id = vertex_set->at(i);
+            center += points[id];
+            if(id != k){
+                //center += points[id];
+                EdgeNode e0(k, id);
+                EdgeNode e1(id, k);
                 g.addEdge(e0);
                 g.addEdge(e1);
             }
         }
+        //center /= size;
         center /= vertex_set->size();
+        centers[k] = center;
         Matrix3f cv(Matrix3f::Zero());
         for(size_t i = 0; i < vertex_set->size(); ++i){
-            KdTreeNode *node = vertex_set->at(i);
-            Vector3f tmp = node->value - center;
-            cv += tmp * tmp.transpose();
+//            KdTreeNode *node = vertex_set->at(i);
+//            if(node->index != k){
+//                Vector3f tmp = node->value - center;
+//                cv += tmp * tmp.transpose();
+//            }
+            int id = vertex_set->at(i);
+            //if(id != k){
+                Vector3f tmp = points[id] - center;
+                cv += tmp * tmp.transpose();
+            //}
         }
         EigenSolver<Matrix3f> es(cv);
         Matrix3f lambda = es.pseudoEigenvalueMatrix();
@@ -302,39 +318,59 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
         int row,col;
         lambda.minCoeff(&row, &col);
         Vector3f normal = v.col(col);
-        //cout<<normal.norm()<<endl;
+//        cout<<"origin:"<<endl;
+//        cout<<cv<<endl;
+//        cout<<"restore:"<<endl;
+//        cout<<v * lambda * v.inverse()<<endl;
+        //cout<<lambda(row,col)<<endl;
         normals[k] = normal;
         for(size_t i = 0; i < vertex_set->size(); ++i){
-            KdTreeNode *node = vertex_set->at(i);
-            if(normals[node->index] != Vector3f::Zero()){
-                if(k != node->index){
-                    float abs_dot = abs(normals[k].dot(normals[node->index]));
+//            KdTreeNode *node = vertex_set->at(i);
+//            if(normals[node->index] != Vector3f::Zero()){
+//                if(k != node->index){
+//                    float abs_dot = abs(normals[k].dot(normals[node->index]));
+//                    float cost;
+//                    if(abs(1.0f - abs_dot) < 1e-6)
+//                        cost = 0.0f;
+//                    else
+//                        cost = 1.0f - abs_dot;
+//                    g.updateCost(k, node->index, cost);
+//                    g.updateCost(node->index, k, cost);
+//                }
+//            }
+            int id = vertex_set->at(i);
+            if(normals[id] != Vector3f::Zero()){
+                if(k != id){
+                    float abs_dot = abs(normals[k].dot(normals[id]));
                     float cost;
-                    if(abs(1.0f - abs_dot) < 1e-6)
+                    if(abs(1.0f - abs_dot) < 1e-7)
                         cost = 0.0f;
                     else
                         cost = 1.0f - abs_dot;
-//                    cout<<k<<" "<<node->index<<", "<<abs_dot<<endl;
-//                    cout<<k<<" "<<node->index<<", "<<cost<<endl;
-                    g.updateCost(k, node->index, cost);
-                    g.updateCost(node->index, k, cost);
+                    g.updateCost(k, id, cost);
+                    g.updateCost(id, k, cost);
                 }
             }
         }
         delete vertex_set;
     }
     cout<<"MST begin"<<endl;
+    //g.printGraph();
     vector<EdgeNode *> *edge = g.MST(idx);
     cout<<"edge size="<<edge->size()<<endl;
+    if(normals[idx](2) < 0.0f){
+        normals[idx] = -normals[idx];
+    }
     for(size_t i = 0; i < edge->size(); ++i){
         EdgeNode *node = edge->at(i);
         Vector3f n0 = normals[node->out_node];
         Vector3f n1 = normals[node->in_node];
+        //cout<<node->out_node<<" "<<node->in_node<<endl;
         if(n0.dot(n1) < 0)
             normals[node->in_node] = -n1;
     }
     delete edge;
-    size_t N = n * 3;
+    size_t N = 3 * n;
     VectorXf d(N + 4);
     for(size_t i = 0; i < n; ++i){
         Vector3f pos_node = points[i] + eps * normals[i];
@@ -349,19 +385,25 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
             d(i) = 0;
         else{
             int id = i % n;
-            int pos_or_neg = i / n;
-            if(pos_or_neg == 1){
-                d(i) = (points[i] - points[id]).lpNorm<1>();
-            }else if(pos_or_neg == 2){
-                d(i) = -(points[i] - points[id]).lpNorm<1>();
-            }
+            int div = i / n;
+            d(i) = (points[i] - centers[id]).dot(normals[id]);
+//            if(div == 1)
+//                d(i) = (points[i] - points[id]).lpNorm<1>();
+//            else
+//                d(i) = -(points[i] - points[id]).lpNorm<1>();
         }
     }
+//    for(size_t i = 0; i < n; ++i){
+//        cout<<centers[i](0)<<" "<<centers[i](1)<<" "<<centers[i](2)<<endl;
+//    }
+    //cout<<d<<endl;
     MatrixXf B(N + 4, N + 4);
     for(size_t i = 0; i < N + 4; ++i){
         for(size_t j = 0; j < N + 4; ++j){
             if(i < N && j < N){
-                B(i,j) = (points[i] - points[j]).lpNorm<1>();
+                float r = (points[i] - points[j]).lpNorm<1>();
+                //cout<<r<<endl;
+                B(i,j) = RBFfunction(mode, r);
             }else if(i >= N && j < N){
                 if(i == N)
                     B(i, j) = 1;
@@ -376,9 +418,10 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
                 B(i, j) = 0;
         }
     }
-    VectorXf lambda_c = B.colPivHouseholderQr().solve(d);
-    RBFSurface *surface = new RBFSurface(lambda_c, points);
-    //cout<<lambda_c<<endl;
+    VectorXf lambda_c = B.householderQr().solve(d);
+    //cout<<B*lambda_c<<endl;
+    RBFSurface *surface = new RBFSurface(mode, lambda_c, points);
+    cout<<"mc start"<<endl;
     generateImplicitSurface(surface);
 }
 
@@ -422,9 +465,9 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface){
             cubeindex |= 64;
         if(surface->compute(v[7]) > 0)
             cubeindex |= 128;
-        if(cubeindex != 0 && cubeindex != 255){
-            printf("i=%lu, cubeindex=%x\n",i,cubeindex);
-        }
+//        if(cubeindex != 0 && cubeindex != 255){
+//            printf("i=%lu, cubeindex=%x\n",i,cubeindex);
+//        }
         for(int j = 0; j < 12; j += 3){
             if(mc->edgemap[cubeindex][j] == 0)
                 break;
@@ -445,36 +488,42 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface){
 //            cout<<p1.x()<<" "<<p1.y()<<" "<<p1.z()<<endl;
 //            cout<<p2.x()<<" "<<p2.y()<<" "<<p2.z()<<endl;
 //            cout<<p3.x()<<" "<<p3.y()<<" "<<p3.z()<<endl;
-            auto it1 = v_map.find(p1);
-            if(it1 != v_map.end()){
-                vert_idx[0] = it1->second;
-                //cout<<"find, "<<vert_idx[0]<<endl;
-            }else{
-                vert_idx[0] = vertex_idx++;
-                //cout<<"not find, "<<vert_idx[0]<<endl;
-                v_map.insert({p1, vert_idx[0]});
-                addVertex(vert_idx[0], p1);
-            }
-            auto it2 = v_map.find(p2);
-            if(it2 != v_map.end()){
-                vert_idx[1] = it2->second;
-                //cout<<"find, "<<vert_idx[1]<<endl;
-            }else{
-                vert_idx[1] = vertex_idx++;
-                //cout<<"not find, "<<vert_idx[1]<<endl;
-                v_map.insert({p2, vert_idx[1]});
-                addVertex(vert_idx[1], p2);
-            }
-            auto it3 = v_map.find(p3);
-            if(it3 != v_map.end()){
-                vert_idx[2] = it3->second;
-                //cout<<"find, "<<vert_idx[2]<<endl;
-            }else{
-                vert_idx[2] = vertex_idx++;
-                //cout<<"not find, "<<vert_idx[2]<<endl;
-                v_map.insert({p3, vert_idx[2]});
-                addVertex(vert_idx[2], p3);
-            }
+            vert_idx[0] = vertex_idx++;
+            vert_idx[1] = vertex_idx++;
+            vert_idx[2] = vertex_idx++;
+            addVertex(vert_idx[0], p1);
+            addVertex(vert_idx[1], p2);
+            addVertex(vert_idx[2], p3);
+//            auto it1 = v_map.find(p1);
+//            if(it1 != v_map.end()){
+//                vert_idx[0] = it1->second;
+//                //cout<<"find, "<<vert_idx[0]<<endl;
+//            }else{
+//                vert_idx[0] = vertex_idx++;
+//                //cout<<"not find, "<<vert_idx[0]<<endl;
+//                v_map.insert({p1, vert_idx[0]});
+//                addVertex(vert_idx[0], p1);
+//            }
+//            auto it2 = v_map.find(p2);
+//            if(it2 != v_map.end()){
+//                vert_idx[1] = it2->second;
+//                //cout<<"find, "<<vert_idx[1]<<endl;
+//            }else{
+//                vert_idx[1] = vertex_idx++;
+//                //cout<<"not find, "<<vert_idx[1]<<endl;
+//                v_map.insert({p2, vert_idx[1]});
+//                addVertex(vert_idx[1], p2);
+//            }
+//            auto it3 = v_map.find(p3);
+//            if(it3 != v_map.end()){
+//                vert_idx[2] = it3->second;
+//                //cout<<"find, "<<vert_idx[2]<<endl;
+//            }else{
+//                vert_idx[2] = vertex_idx++;
+//                //cout<<"not find, "<<vert_idx[2]<<endl;
+//                v_map.insert({p3, vert_idx[2]});
+//                addVertex(vert_idx[2], p3);
+//            }
             unordered_set<int> vert_set;
             vert_set.insert(vert_idx[0]);
             vert_set.insert(vert_idx[1]);
@@ -486,11 +535,13 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface){
         }
     }
     ComputeVertexNormal();
+    delete mc;
 }
 
 void Mesh::generateShpere(){
     SphereSurface *sphere_surface = new SphereSurface(0.6);
     generateImplicitSurface(sphere_surface);
+    delete sphere_surface;
 }
 
 vector<HalfEdgeEdge *> *Mesh::getAllAdjacentEdge(int index){

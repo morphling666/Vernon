@@ -22,7 +22,7 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
-
+#include <iostream>
 
 #define LaplaceBeltrami         0
 #define GaussBonnet             1
@@ -122,9 +122,37 @@ struct EdgePairHash
     }
 };
 
+#define ThinPlateSpline 0
+#define Multiquad       1
+#define Biharmonic      2
+#define Triharmonic     3
+
+inline float RBFfunction(int mode, float r){
+    float res = 0.0f;
+    switch(mode){
+    case ThinPlateSpline:
+        res = pow(r, 2) * log(r);
+        break;
+    case Multiquad:
+        res = sqrt(pow(r, 2) * pow(0.1, 2));
+        break;
+    case Biharmonic:
+        res = r;
+        break;
+    case Triharmonic:
+        res = pow(r, 3);
+        break;
+    default:
+        std::cout<<"undefined rbf"<<std::endl;
+        break;
+    }
+    return res;
+}
+
 class RBFSurface: public ImplicitSurface{
 public:
-    RBFSurface(Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x){
+    RBFSurface(int m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x){
+        mode = m;
         lambda = l;
         points = x;
     }
@@ -132,14 +160,16 @@ public:
         size_t n = lambda.size();
         float px = lambda[n-4] + lambda[n-3] * v(0) + lambda[n-2] * v(1) + lambda[n-1] * v(2);
         float rbf_sum = 0;
-        for(size_t i = 0; i < n - 4; ++i){
-            rbf_sum += lambda[i] * (v - points[i]).lpNorm<1>();
+        for(size_t i = 0; i < points.size(); ++i){
+            float r = (v - points[i]).lpNorm<1>();
+            rbf_sum += lambda[i] * RBFfunction(mode, r);
         }
         return rbf_sum + px;
     }
 private:
     Eigen::VectorXf lambda;
     std::vector<Eigen::Vector3f> points;
+    int mode;
 };
 
 class Mesh{

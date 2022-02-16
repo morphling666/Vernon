@@ -45,6 +45,7 @@ public:
     void updateCost(int u, int v, float cost);
     std::vector<EdgeNode *> *MST();
     std::vector<EdgeNode *> *MST(int node_idx);
+    void printGraph();
 private:
     //std::unordered_map<int, std::vector<EdgeNode *>> adjacent_table;
     std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;
