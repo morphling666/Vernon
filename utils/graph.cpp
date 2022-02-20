@@ -3,6 +3,7 @@
 #include <unordered_set>
 #include <iostream>
 using namespace std;
+using namespace Eigen;
 
 Graph::Graph()
 {
@@ -65,9 +66,9 @@ vector<EdgeNode *> *Graph::MST(){
     return edge;
 }
 
-vector<EdgeNode *> *Graph::MST(int node_idx){
+Graph *Graph::MST(int node_idx){
     //cout<<node_idx<<endl;
-    vector<EdgeNode *> *edge = new vector<EdgeNode *>();
+    Graph *g = new Graph();
     unordered_set<int> V_new;
     V_new.insert(node_idx);
     priority_queue<EdgeNode,vector<EdgeNode>, greater<EdgeNode>> cost_queue;
@@ -86,7 +87,9 @@ vector<EdgeNode *> *Graph::MST(int node_idx){
         }
         if(cost_queue.size()){
             EdgeNode minEdge = cost_queue.top();
-            edge->emplace_back(new EdgeNode(minEdge));
+            g->addEdge(minEdge);
+            EdgeNode inverseEdge(minEdge.in_node, minEdge.out_node, minEdge.cost);
+            g->addEdge(inverseEdge);
             V_new.insert(minEdge.in_node);
             node_idx = minEdge.in_node;
         }else{
@@ -101,7 +104,7 @@ vector<EdgeNode *> *Graph::MST(int node_idx){
 //    for(int i =0;i<edge->size();++i){
 //        cout<<edge->at(i)->in_node<<","<<edge->at(i)->out_node<<",cost="<<edge->at(i)->cost<<endl;
 //    }
-    return edge;
+    return g;
 }
 
 void Graph::updateCost(int u, int v, float cost){
@@ -117,9 +120,65 @@ void Graph::printGraph(){
             assert(it->first == edge_it->second->out_node);
             assert(edge_it->second->out_node != edge_it->second->in_node);
             assert(adjacent_table.find(edge_it->second->in_node) != adjacent_table.end());
-            cout<<"("<<edge_it->second->out_node<<", "<<edge_it->second->in_node<<"), ";
+            cout<<"("<<edge_it->second->in_node<<", "<<edge_it->second->cost<<"), ";
         }
         cout<<endl;
     }
     cout<<"total edge size="<<size<<endl;
+}
+
+
+void Graph::depthFirstTraverse(int idx, vector<Vector3f> &v, vector<bool> &visited){
+    size_t n = v.size();
+    visited[idx] = true;
+    for(auto it = adjacent_table[idx].begin(); it!=adjacent_table[idx].end(); ++it){
+        if(!visited[it->first]){
+            if(v[idx].dot(v[it->first]) < 0){
+                //cout<<idx<<" "<<it->first<<endl;
+                Vector3f neg = -v[it->first];
+                v[it->first] = neg;
+            }
+            depthFirstTraverse(it->first, v, visited);
+        }
+    }
+}
+
+void Graph::EMST(vector<Vector3f> &points){
+    size_t n = points.size();
+    unordered_set<int> V_new;
+    int node_idx = 0;
+    V_new.insert(node_idx);
+    priority_queue<EdgeNode,vector<EdgeNode>, greater<EdgeNode>> cost_queue;
+    while(V_new.size() != n){
+        //cout<<node_idx<<endl;
+        for(size_t i = 0; i < n; ++i){
+            if(V_new.find(i) == V_new.end()){
+                float dist = (points[node_idx] - points[i]).lpNorm<1>();
+                EdgeNode e(node_idx, i, dist);
+                cost_queue.push(e);
+            }
+            //cout<<"size="<<cost_queue.size()<<endl;
+        }
+        //EdgeNode minEdge = cost_queue.top();
+        while(!cost_queue.empty() && V_new.find(cost_queue.top().in_node) != V_new.end()){
+            cost_queue.pop();
+        }
+        EdgeNode minEdge = cost_queue.top();
+        addEdge(minEdge);
+        EdgeNode inverseEdge(minEdge.in_node, minEdge.out_node, minEdge.cost);
+        addEdge(inverseEdge);
+        V_new.insert(minEdge.in_node);
+        node_idx = minEdge.in_node;
+    }
+}
+
+void Graph::verifycost(){
+    for(auto it = adjacent_table.begin(); it!=adjacent_table.end(); ++it){
+        for(auto edge_it = it->second.begin(); edge_it != it->second.end(); ++edge_it){
+            float pos = adjacent_table[it->first][edge_it->first]->cost;
+            float neg = adjacent_table[edge_it->first][it->first]->cost;
+            if(pos != neg)
+                cout<<it->first<<","<<edge_it->first<<" | "<<pos<<" "<<neg<<endl;
+        }
+    }
 }

@@ -53,8 +53,8 @@ public:
 //        v.emplace_back(Eigen::Vector3f(14.63, -0.35, 0.0));
 //        KdTree tree(v);
 //        tree.printNode();
-//        Eigen::Vector3f node(6.27,5.50,0.0);
-//        tree.kNN(3, node);
+//        Eigen::Vector3f node(-1, -5, 0.0);
+//        tree.kNN(1.0f, 3, node);
 //        Graph g;
 //        vector<EdgeNode> v;
 //        v.emplace_back(EdgeNode(0,1,7));

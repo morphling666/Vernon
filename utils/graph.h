@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <unordered_map>
+#include <eigen3/Eigen/Eigen>
 
 struct EdgeNode{
     EdgeNode(int u, int v){
@@ -41,12 +42,15 @@ class Graph
 {
 public:
     Graph();
+    void EMST(std::vector<Eigen::Vector3f> &points);
     void addEdge(EdgeNode &node);
     void updateCost(int u, int v, float cost);
     std::vector<EdgeNode *> *MST();
-    std::vector<EdgeNode *> *MST(int node_idx);
+    Graph *MST(int node_idx);
     void printGraph();
-private:
+    void verifycost();
+    void depthFirstTraverse(int idx, std::vector<Eigen::Vector3f> &v, std::vector<bool> &visited);
+//private:
     //std::unordered_map<int, std::vector<EdgeNode *>> adjacent_table;
     std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;
 };

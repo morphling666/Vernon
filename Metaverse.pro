@@ -15,6 +15,7 @@ SOURCES += \
     Scene.cpp \
     basic_shape/triangle.cpp \
     basic_shape/mesh/mesh.cpp \
+    utils/BVH.cpp \
     utils/graph.cpp \
     utils/kdtree.cpp \
     utils/marching_cubes.cpp \
@@ -26,6 +27,7 @@ HEADERS += \
     MyOpenGLWidget.h \
     mainwindow.h \
     Scene.h \
+    utils/BVH.h \
     utils/graph.h \
     utils/kdtree.h \
     utils/marching_cubes.h \

@@ -68,6 +68,7 @@ void MyOpenGLWidget::paintGL(){
     faceShader.bind();
     transformInit(faceShader);
     scene->render_face(faceShader);
+
     faceShader.release();
 }
 

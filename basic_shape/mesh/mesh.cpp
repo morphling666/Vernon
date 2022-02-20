@@ -70,27 +70,44 @@ void Mesh::render_edge(QOpenGLShaderProgram &shader){
     glGenBuffers(1,&VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER,VBO);
-    for(auto it = face_map.begin(); it != face_map.end(); ++it){
-        int i = it->first;
+//    for(auto it = face_map.begin(); it != face_map.end(); ++it){
+//        int i = it->first;
+//        vector<GLfloat> vertex_data;
+//        HalfEdgeFace *face = face_map[i];
+//        HalfEdgeEdge *edge = face->edge;
+//        do{
+//            edge = edge->next;
+//            vertex_data.emplace_back(edge->vertex->position(0));
+//            vertex_data.emplace_back(edge->vertex->position(1));
+//            vertex_data.emplace_back(edge->vertex->position(2));
+//            vertex_data.emplace_back(edge->vertex->normal(0));
+//            vertex_data.emplace_back(edge->vertex->normal(1));
+//            vertex_data.emplace_back(edge->vertex->normal(2));
+//        }while(edge!=face->edge);
+//        //cout<<vertex_data.size()/6<<endl;
+//        glBufferData(GL_ARRAY_BUFFER,vertex_data.size() * sizeof(GLfloat),vertex_data.data(),GL_STATIC_DRAW);
+//        glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)0);
+//        glEnableVertexAttribArray(0);
+//        glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)(3*sizeof(float)));
+//        glEnableVertexAttribArray(1);
+//        glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size()/6);
+//    }
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it){
         vector<GLfloat> vertex_data;
-        HalfEdgeFace *face = face_map[i];
-        HalfEdgeEdge *edge = face->edge;
-        do{
-            edge = edge->next;
-            vertex_data.emplace_back(edge->vertex->position(0));
-            vertex_data.emplace_back(edge->vertex->position(1));
-            vertex_data.emplace_back(edge->vertex->position(2));
-            vertex_data.emplace_back(edge->vertex->normal(0));
-            vertex_data.emplace_back(edge->vertex->normal(1));
-            vertex_data.emplace_back(edge->vertex->normal(2));
-        }while(edge!=face->edge);
+        vertex_data.emplace_back(it->second->position(0));
+        vertex_data.emplace_back(it->second->position(1));
+        vertex_data.emplace_back(it->second->position(2));
+        vertex_data.emplace_back(it->second->position(0) + 0.1 * it->second->normal(0));
+        vertex_data.emplace_back(it->second->position(1) + 0.1 * it->second->normal(1));
+        vertex_data.emplace_back(it->second->position(2) + 0.1 * it->second->normal(2));
+
         //cout<<vertex_data.size()/6<<endl;
         glBufferData(GL_ARRAY_BUFFER,vertex_data.size() * sizeof(GLfloat),vertex_data.data(),GL_STATIC_DRAW);
-        glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)0);
+        glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),(void*)0);
         glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)(3*sizeof(float)));
+        glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,3*sizeof(float),(void*)(3*sizeof(float)));
         glEnableVertexAttribArray(1);
-        glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size()/6);
+        glDrawArrays(GL_LINES, 0, 2);
     }
     glDeleteVertexArrays(1,&VAO);
     glDeleteBuffers(1,&VBO);
@@ -240,6 +257,111 @@ void Mesh::loadObjectFile(std::string &objFilePath){
     }
 }
 
+void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids){
+    grids.v[0] = Vector3f(x * grid_len - 2.0f, y * grid_len - 2.0f, z * grid_len -2.0f);
+    grids.v[1] = Vector3f(grids.v[0](0) + grid_len, grids.v[0](1), grids.v[0](2));
+    grids.v[2] = Vector3f(grids.v[1](0), grids.v[1](1), grids.v[1](2) + grid_len);
+    grids.v[3] = Vector3f(grids.v[0](0), grids.v[0](1), grids.v[0](2) + grid_len);
+
+    grids.v[4] = Vector3f(grids.v[0](0), grids.v[0](1) + grid_len, grids.v[0](2));
+    grids.v[5] = Vector3f(grids.v[4](0) + grid_len, grids.v[4](1), grids.v[4](2));
+    grids.v[6] = Vector3f(grids.v[5](0), grids.v[5](1), grids.v[5](2) + grid_len);
+    grids.v[7] = Vector3f(grids.v[4](0), grids.v[4](1), grids.v[4](2) + grid_len);
+
+}
+
+void generateGrids(BoundBox &bb, ImplicitSurface *surface, float grid_len, vector<Grid> &grids){
+    Vector3f min_vert = bb.getMinVertex();
+    Vector3f max_vert = bb.getMaxVertex();
+    float truncation = 0.16;
+    unordered_set<Vector3i, Vector3iHash> grid_set;
+    for(float i = min_vert.x(); i <= max_vert.x(); i += grid_len){
+        for(float j = min_vert.y(); j <= max_vert.y(); j += grid_len){
+            for(float k = min_vert.z(); k <= max_vert.z(); k += grid_len){
+                size_t x_index = (size_t)((i + 2.0f)/grid_len);
+                size_t y_index = (size_t)((j + 2.0f)/grid_len);
+                size_t z_index = (size_t)((k + 2.0f)/grid_len);
+                Vector3i index(x_index, y_index, z_index);
+                if(grid_set.find(index) == grid_set.end()){
+                    Grid grid;
+                    float min_sdf = numeric_limits<float>::max();
+                    float max_sdf = numeric_limits<float>::min();
+                    bool same_sign = true;
+                    bool start_sign = true;
+                    bool valid = true;
+                    generateGrid(x_index,y_index, z_index, grid_len, grid);
+                    for(int c = 0; c < 8; ++c){
+                        float sdf = surface->compute(grid.v[c]);
+                        if(isnan(sdf)){
+                            valid = false;
+                            break;
+                        }
+                        if(c == 0 && sdf < 0) start_sign = false;
+                        if( c > 0 && ((sdf > 0) != start_sign)) same_sign = false;
+                        if(min_sdf > fabs(sdf))
+                            min_sdf = fabs(sdf);
+                        if(max_sdf < fabs(sdf))
+                            max_sdf = fabs(sdf);
+
+                    }
+
+                    if(valid && (min_sdf < truncation || !same_sign))
+                    {
+                        grids.emplace_back(grid);
+                    }
+                }
+            }
+        }
+    }
+}
+
+void DownSample(vector<Vector3f> &points, vector<Vector3f> &normals, float grid_len){
+    unordered_map<Vector3i, pair<int,int>, Vector3iHash> grid_set;
+    vector<Vector3f> old_points = points;
+    vector<Vector3f> old_normals = normals;
+    int new_size = 0;
+    for(size_t i = 0; i < points.size(); ++i){
+        size_t x_index = (size_t)((points[i](0) + 2.0f)/grid_len);
+        size_t y_index = (size_t)((points[i](1) + 2.0f)/grid_len);
+        size_t z_index = (size_t)((points[i](2) + 2.0f)/grid_len);
+        Vector3i index(x_index, y_index, z_index);
+        if(grid_set.find(index) == grid_set.end()){
+            Grid grid;
+            generateGrid(x_index,y_index, z_index, grid_len, grid);
+            grid_set[index] = pair<int,int>(i, 1);
+            ++new_size;
+        }else{
+            old_points[grid_set[index].first] += old_points[i];
+            old_normals[grid_set[index].first] += old_normals[i];
+            ++grid_set[index].second;
+        }
+    }
+    points.resize(new_size);
+    normals.resize(new_size);
+    int k = 0;
+    for(auto it = grid_set.begin(); it != grid_set.end(); ++it){
+        int i = it->second.first;
+        int n = it->second.second;
+        points[k] = old_points[i]/n;
+        normals[k] = old_normals[i]/n;
+        ++k;
+    }
+}
+
+size_t getNearestNodeID(Vector3f &v, vector<Vector3f> &points, vector<Vector3f> &normals){
+    float minDist = numeric_limits<float>::max();
+    size_t index = 0;
+    for(size_t i = 0; i < normals.size(); ++i){
+        float dist = (v - points[i]).lpNorm<1>();
+        if(dist < minDist){
+            minDist = dist;
+            index = i;
+        }
+    }
+    return index;
+    //return (v - points[index]).dot(normals[index]);
+}
+
 void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
     ifstream file(pointsCloudFilePath);
     if(!file.is_open()){
@@ -248,7 +370,6 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
     }
     string line;
     vector<Vector3f> points;
-    int vert = 0;
     while(getline(file, line)){
         string value;
         stringstream ss(line);
@@ -265,150 +386,136 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
     }
     file.close();
     KdTree kd_tree(points);
+    BoundBox bb(points);
     Graph g;
-    float eps = 0.001f;
-    int Nbhd = 5;
+    float eps = 0.05f;
+    int Nbhd = 10;
+    float radius = 0.5f;
     int idx = 0;
-    float max_z = points[0](2);
+    float max_z = numeric_limits<float>::min();
     size_t n = points.size();
-    int mode = Biharmonic;
+    //int mode = Biharmonic;
+    int mode = Triharmonic;
     vector<Vector3f> normals(n, Vector3f::Zero());
     vector<Vector3f> centers(n, Vector3f::Zero());
+    vector<vector<int> *> vertex_index(n);
     for(size_t k = 0; k < n; ++k){
         if(points[k](2) > max_z){
             max_z = points[k](2);
             idx = k;
         }
-        //vector<KdTreeNode *> *vertex_set = kd_tree.kNN(Nbhd, points[k]);
-        vector<int> *vertex_set = kd_tree.verify(Nbhd, points, points[k]);
-        //cout<<"-----"<<endl;
+        vector<int> *vertex_set = kd_tree.kNN(radius, Nbhd, points[k]);
+        //vector<int> *vertex_set = kd_tree.verify(radius, Nbhd, points, points[k]);
+        vertex_index[k] = vertex_set;
         Vector3f center(Vector3f::Zero());
         for(size_t i = 0; i < vertex_set->size(); ++i){
-//            KdTreeNode *node = vertex_set->at(i);
-//            center += node->value;
             int id = vertex_set->at(i);
             center += points[id];
-            if(id != k){
-                //center += points[id];
-                EdgeNode e0(k, id);
-                EdgeNode e1(id, k);
-                g.addEdge(e0);
-                g.addEdge(e1);
-            }
         }
-        //center /= size;
         center /= vertex_set->size();
         centers[k] = center;
         Matrix3f cv(Matrix3f::Zero());
         for(size_t i = 0; i < vertex_set->size(); ++i){
-//            KdTreeNode *node = vertex_set->at(i);
-//            if(node->index != k){
-//                Vector3f tmp = node->value - center;
-//                cv += tmp * tmp.transpose();
-//            }
             int id = vertex_set->at(i);
-            //if(id != k){
-                Vector3f tmp = points[id] - center;
-                cv += tmp * tmp.transpose();
-            //}
+            Vector3f tmp = points[id] - center;
+            cv += tmp * tmp.transpose();
         }
-        EigenSolver<Matrix3f> es(cv);
-        Matrix3f lambda = es.pseudoEigenvalueMatrix();
-        Matrix3f v = es.pseudoEigenvectors();
-        int row,col;
-        lambda.minCoeff(&row, &col);
-        Vector3f normal = v.col(col);
-//        cout<<"origin:"<<endl;
-//        cout<<cv<<endl;
-//        cout<<"restore:"<<endl;
-//        cout<<v * lambda * v.inverse()<<endl;
-        //cout<<lambda(row,col)<<endl;
+        JacobiSVD<MatrixXf> svd(cv, Eigen::ComputeThinU | Eigen::ComputeThinV);
+        auto U = svd.matrixU();
+        auto singular_values = svd.singularValues();
+
+        Vector3f normal = U.block<3,1>(0,2);
+        //std::cout<<U<<std::endl;
+        normal.normalize();
         normals[k] = normal;
-        for(size_t i = 0; i < vertex_set->size(); ++i){
-//            KdTreeNode *node = vertex_set->at(i);
-//            if(normals[node->index] != Vector3f::Zero()){
-//                if(k != node->index){
-//                    float abs_dot = abs(normals[k].dot(normals[node->index]));
-//                    float cost;
-//                    if(abs(1.0f - abs_dot) < 1e-6)
-//                        cost = 0.0f;
-//                    else
-//                        cost = 1.0f - abs_dot;
-//                    g.updateCost(k, node->index, cost);
-//                    g.updateCost(node->index, k, cost);
-//                }
-//            }
+        //delete vertex_set;
+    }
+    cout<<"EMST begin: "<<n<<endl;
+    g.EMST(points);
+    cout<<"Generate dense graph: "<<g.adjacent_table.size()<<endl;
+    for(int i = 0; i<n; ++i){
+        for(auto it = g.adjacent_table[i].begin(); it != g.adjacent_table[i].end(); ++it){
+            float cost = 1.0f - abs(normals[it->first].dot(normals[i]));
+            g.updateCost(it->first, i, cost);
+        }
+    }
+    for(size_t k = 0; k < n; ++k){
+        vector<int> *vertex_set = vertex_index[k];
+        for(size_t i = 0; i<vertex_set->size(); ++i){
             int id = vertex_set->at(i);
-            if(normals[id] != Vector3f::Zero()){
-                if(k != id){
-                    float abs_dot = abs(normals[k].dot(normals[id]));
-                    float cost;
-                    if(abs(1.0f - abs_dot) < 1e-7)
-                        cost = 0.0f;
-                    else
-                        cost = 1.0f - abs_dot;
-                    g.updateCost(k, id, cost);
-                    g.updateCost(id, k, cost);
-                }
+            if(id != k){
+                float cost = 1.0f - abs(normals[k].dot(normals[id]));
+                EdgeNode e0(k, id, cost);
+                EdgeNode e1(id, k, cost);
+                g.addEdge(e0);
+                g.addEdge(e1);
             }
         }
         delete vertex_set;
     }
     cout<<"MST begin"<<endl;
-    //g.printGraph();
-    vector<EdgeNode *> *edge = g.MST(idx);
-    cout<<"edge size="<<edge->size()<<endl;
+    Graph *MSTGraph = g.MST(idx);
+
     if(normals[idx](2) < 0.0f){
+        cout<<"here"<<endl;
         normals[idx] = -normals[idx];
     }
-    for(size_t i = 0; i < edge->size(); ++i){
-        EdgeNode *node = edge->at(i);
-        Vector3f n0 = normals[node->out_node];
-        Vector3f n1 = normals[node->in_node];
-        //cout<<node->out_node<<" "<<node->in_node<<endl;
-        if(n0.dot(n1) < 0)
-            normals[node->in_node] = -n1;
-    }
-    delete edge;
-    size_t N = 3 * n;
-    VectorXf d(N + 4);
+    vector<bool> visited(n, false);
+    MSTGraph->depthFirstTraverse(idx, normals, visited);
+    float grid_len = 0.075;
+    //DownSample(points, normals, grid_len);
+//    SDFSurface *surface = new SDFSurface(points, normals);
+//    cout<<"mc start"<<endl;
+//    vector<Grid> grids;
+//    generateGrids(bb, surface, grid_len, grids);
+//    for(size_t j = 0; j < grids.size(); ++j)
+//        generateImplicitSurface(surface, 0.0f, grids[j]);
+//    ComputeVertexNormal();
+//    for(int i = 0; i<points.size();++i){
+//        addVertex(i, points[i]);
+//        vertex_map[i]->normal = normals[i];
+//    }
+    //RBF
+    n = points.size();
+    vector<float> fi;
     for(size_t i = 0; i < n; ++i){
         Vector3f pos_node = points[i] + eps * normals[i];
-        points.emplace_back(pos_node);
+        //float sdf = getNearestNodeSdf(pos_node, points, normals);
+        if(getNearestNodeID(pos_node, points, normals) == i){
+            points.emplace_back(pos_node);
+            fi.emplace_back(eps);
+        }
     }
     for(size_t i = 0; i < n; ++i){
         Vector3f neg_node = points[i] - eps * normals[i];
-        points.emplace_back(neg_node);
+        //float sdf = getNearestNodeSdf(neg_node, points, normals);
+        if(getNearestNodeID(neg_node, points, normals) == i){
+            points.emplace_back(neg_node);
+            fi.emplace_back(-eps);
+        }
     }
-    for(size_t i = 0; i < N + 4; ++i){
+    size_t N = points.size();
+    VectorXf d(N + 4);
+    for(size_t i = 0;  i < N + 4; ++i){
         if(i < n || i >= N)
             d(i) = 0;
         else{
-            int id = i % n;
-            int div = i / n;
-            d(i) = (points[i] - centers[id]).dot(normals[id]);
-//            if(div == 1)
-//                d(i) = (points[i] - points[id]).lpNorm<1>();
-//            else
-//                d(i) = -(points[i] - points[id]).lpNorm<1>();
+            int index = i - n;
+            d(i) = fi[index];
         }
     }
-//    for(size_t i = 0; i < n; ++i){
-//        cout<<centers[i](0)<<" "<<centers[i](1)<<" "<<centers[i](2)<<endl;
-//    }
-    //cout<<d<<endl;
+
+    double stiffness = 0.0;
+    double denoise = 8.0 * N * PI * stiffness;
     MatrixXf B(N + 4, N + 4);
     for(size_t i = 0; i < N + 4; ++i){
-        for(size_t j = 0; j < N + 4; ++j){
+        for(size_t j = i; j < N + 4; ++j){
             if(i < N && j < N){
                 float r = (points[i] - points[j]).lpNorm<1>();
                 //cout<<r<<endl;
                 B(i,j) = RBFfunction(mode, r);
-            }else if(i >= N && j < N){
-                if(i == N)
-                    B(i, j) = 1;
-                else
-                    B(i, j) = points[j](i - N - 1);
+                if(i == j)
+                    B(i,j) -= denoise;
             }else if(i < N && j >= N){
                 if(j == N)
                     B(i, j) = 1;
@@ -416,21 +523,148 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
                     B(i, j) = points[i](j - N - 1);
             }else
                 B(i, j) = 0;
+            if(i != j)
+                B(j, i) = B(i, j);
         }
     }
-    VectorXf lambda_c = B.householderQr().solve(d);
-    //cout<<B*lambda_c<<endl;
-    RBFSurface *surface = new RBFSurface(mode, lambda_c, points);
+    VectorXf lambda_c = B.fullPivHouseholderQr().solve(d);
+    RBFSurface *surface = new RBFSurface(mode, lambda_c, points, normals);
     cout<<"mc start"<<endl;
-    generateImplicitSurface(surface);
+    vector<Grid> grids;
+    generateGrids(bb, surface, grid_len, grids);
+    for(size_t j = 0; j < grids.size(); ++j)
+        generateImplicitSurface(surface, 0.0f, grids[j]);
+    ComputeVertexNormal();
+    //VectorXf lambda_c = B.bdcSvd(Eigen::ComputeThinU | Eigen::ComputeThinV).solve(d);
+//    for(size_t i = 0; i <  n; ++i){
+//        size_t x_index = (size_t)((points[i](0) + 2.0f)/0.1f);
+//        size_t y_index = (size_t)((points[i](1) + 2.0f)/0.1f);
+//        size_t z_index = (size_t)((points[i](2) + 2.0f)/0.1f);
+//        vector<Grid> grids;
+//        generateGrids(x_index, y_index, z_index, grids);
+//        for(size_t j = 0; j < grids.size(); ++j)
+//            generateImplicitSurface(surface, 0.0f, grids[j]);
+//        ComputeVertexNormal();
+//    }
 }
 
+//void Mesh::generateImplicitSurface(ImplicitSurface *surface){
+//    MarchingCubes *mc = new MarchingCubes(5);
+//    vector<OctreeNode *> *nodeList = mc->octree->getLeefNode();
+//    int vertex_idx = 0;
+//    int face_idx = 0;
+//    map<Vector3f, int, Vector3fCmp> v_map;
+//    //cout<<nodeList->size()<<endl;
+//    //nodeList->size()
+//    for(size_t i = 0; i < nodeList->size(); ++i){
+//        OctreeNode *node = nodeList->at(i);
+//        int cubeindex = 0;
+//        vector<Vector3f> v(8,Vector3f::Zero());
+//        v[0] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.first);
+//        v[1] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.first);
+//        v[2] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.first);
+//        v[3] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.first);
+//        v[4] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.second);
+//        v[5] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.second);
+//        v[6] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.second);
+//        v[7] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.second);
+//        //cout<<"point="<<node->x_range.first<<", "<<node->x_range.second<<", "<<node->y_range.first<<", "<<node->y_range.second<<", "<<node->z_range.first<<", "<<node->z_range.second<<endl;
+////        for(auto &point : v){
+////            cout<<"point="<<point.x()<<", "<<point.y()<<", "<<point.z()<<endl;
+////        }
+//        if(surface->compute(v[0]) > 0)
+//            cubeindex |= 1;
+//        if(surface->compute(v[1]) > 0)
+//            cubeindex |= 2;
+//        if(surface->compute(v[2]) > 0)
+//            cubeindex |= 4;
+//        if(surface->compute(v[3]) > 0)
+//            cubeindex |= 8;
+//        if(surface->compute(v[4]) > 0)
+//            cubeindex |= 16;
+//        if(surface->compute(v[5]) > 0)
+//            cubeindex |= 32;
+//        if(surface->compute(v[6]) > 0)
+//            cubeindex |= 64;
+//        if(surface->compute(v[7]) > 0)
+//            cubeindex |= 128;
+////        if(cubeindex != 0 && cubeindex != 255){
+////            printf("i=%lu, cubeindex=%x\n",i,cubeindex);
+////        }
+//        for(int j = 0; j < 12; j += 3){
+//            if(mc->edgemap[cubeindex][j] == 0)
+//                break;
+
+//            pair<int,int> edge1 = mc->edgeMap[mc->edgemap[cubeindex][j]];
+//            pair<int,int> edge2 = mc->edgeMap[mc->edgemap[cubeindex][j+1]];
+//            pair<int,int> edge3 = mc->edgeMap[mc->edgemap[cubeindex][j+2]];
+//            Vector3f p1 = v[edge1.first] - surface->compute(v[edge1.first])*(v[edge1.second]-v[edge1.first])/(surface->compute(v[edge1.second])-surface->compute(v[edge1.first]));
+//            Vector3f p2 = v[edge2.first] - surface->compute(v[edge2.first])*(v[edge2.second]-v[edge2.first])/(surface->compute(v[edge2.second])-surface->compute(v[edge2.first]));
+//            Vector3f p3 = v[edge3.first] - surface->compute(v[edge3.first])*(v[edge3.second]-v[edge3.first])/(surface->compute(v[edge3.second])-surface->compute(v[edge3.first]));
+//            vector<int> vert_idx(3,0);
+////            cout<<"point="<<v[edge1.first].x()<<", "<<v[edge1.first].y()<<", "<<v[edge1.first].z()<<endl;
+////            cout<<"point="<<v[edge1.second].x()<<", "<<v[edge1.second].y()<<", "<<v[edge1.second].z()<<endl;
+////            cout<<"point="<<v[edge2.first].x()<<", "<<v[edge2.first].y()<<", "<<v[edge2.first].z()<<endl;
+////            cout<<"point="<<v[edge2.second].x()<<", "<<v[edge2.second].y()<<", "<<v[edge2.second].z()<<endl;
+////            cout<<"point="<<v[edge3.first].x()<<", "<<v[edge3.first].y()<<", "<<v[edge3.first].z()<<endl;
+////            cout<<"point="<<v[edge3.second].x()<<", "<<v[edge3.second].y()<<", "<<v[edge3.second].z()<<endl;
+////            cout<<p1.x()<<" "<<p1.y()<<" "<<p1.z()<<endl;
+////            cout<<p2.x()<<" "<<p2.y()<<" "<<p2.z()<<endl;
+////            cout<<p3.x()<<" "<<p3.y()<<" "<<p3.z()<<endl;
+//            vert_idx[0] = vertex_idx++;
+//            vert_idx[1] = vertex_idx++;
+//            vert_idx[2] = vertex_idx++;
+//            addVertex(vert_idx[0], p1);
+//            addVertex(vert_idx[1], p2);
+//            addVertex(vert_idx[2], p3);
+////            auto it1 = v_map.find(p1);
+////            if(it1 != v_map.end()){
+////                vert_idx[0] = it1->second;
+////                //cout<<"find, "<<vert_idx[0]<<endl;
+////            }else{
+////                vert_idx[0] = vertex_idx++;
+////                //cout<<"not find, "<<vert_idx[0]<<endl;
+////                v_map.insert({p1, vert_idx[0]});
+////                addVertex(vert_idx[0], p1);
+////            }
+////            auto it2 = v_map.find(p2);
+////            if(it2 != v_map.end()){
+////                vert_idx[1] = it2->second;
+////                //cout<<"find, "<<vert_idx[1]<<endl;
+////            }else{
+////                vert_idx[1] = vertex_idx++;
+////                //cout<<"not find, "<<vert_idx[1]<<endl;
+////                v_map.insert({p2, vert_idx[1]});
+////                addVertex(vert_idx[1], p2);
+////            }
+////            auto it3 = v_map.find(p3);
+////            if(it3 != v_map.end()){
+////                vert_idx[2] = it3->second;
+////                //cout<<"find, "<<vert_idx[2]<<endl;
+////            }else{
+////                vert_idx[2] = vertex_idx++;
+////                //cout<<"not find, "<<vert_idx[2]<<endl;
+////                v_map.insert({p3, vert_idx[2]});
+////                addVertex(vert_idx[2], p3);
+////            }
+//            unordered_set<int> vert_set;
+//            vert_set.insert(vert_idx[0]);
+//            vert_set.insert(vert_idx[1]);
+//            vert_set.insert(vert_idx[2]);
+//            //printf("i=%lu, cubeindex=%x\n",i,cubeindex);
+//            //cout<<vert_idx[0]<<" "<<vert_idx[1]<<" "<<vert_idx[2]<<endl;
+//            if(vert_set.size() == 3)
+//                addFace(face_idx++, vert_idx);
+//        }
+//    }
+//    ComputeVertexNormal();
+//    delete mc;
+//}
 void Mesh::generateImplicitSurface(ImplicitSurface *surface){
-    MarchingCubes *mc = new MarchingCubes();
+    MarchingCubes *mc = new MarchingCubes(5);
     vector<OctreeNode *> *nodeList = mc->octree->getLeefNode();
     int vertex_idx = 0;
     int face_idx = 0;
-    map<Vector3f, int, Vector3fCmp> v_map;
     //cout<<nodeList->size()<<endl;
     //nodeList->size()
     for(size_t i = 0; i < nodeList->size(); ++i){
@@ -439,102 +673,166 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface){
         vector<Vector3f> v(8,Vector3f::Zero());
         v[0] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.first);
         v[1] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.first);
-        v[2] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.first);
-        v[3] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.first);
-        v[4] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.second);
-        v[5] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.second);
+        v[2] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.second);
+        v[3] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.second);
+        v[4] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.first);
+        v[5] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.first);
         v[6] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.second);
         v[7] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.second);
-        //cout<<"point="<<node->x_range.first<<", "<<node->x_range.second<<", "<<node->y_range.first<<", "<<node->y_range.second<<", "<<node->z_range.first<<", "<<node->z_range.second<<endl;
-//        for(auto &point : v){
-//            cout<<"point="<<point.x()<<", "<<point.y()<<", "<<point.z()<<endl;
-//        }
-        if(surface->compute(v[0]) > 0)
-            cubeindex |= 1;
-        if(surface->compute(v[1]) > 0)
-            cubeindex |= 2;
-        if(surface->compute(v[2]) > 0)
-            cubeindex |= 4;
-        if(surface->compute(v[3]) > 0)
-            cubeindex |= 8;
-        if(surface->compute(v[4]) > 0)
-            cubeindex |= 16;
-        if(surface->compute(v[5]) > 0)
-            cubeindex |= 32;
-        if(surface->compute(v[6]) > 0)
-            cubeindex |= 64;
-        if(surface->compute(v[7]) > 0)
-            cubeindex |= 128;
-//        if(cubeindex != 0 && cubeindex != 255){
-//            printf("i=%lu, cubeindex=%x\n",i,cubeindex);
-//        }
-        for(int j = 0; j < 12; j += 3){
-            if(mc->edgemap[cubeindex][j] == 0)
-                break;
+        if(surface->compute(v[0]) < 0)
+           cubeindex |= 1;
+        if(surface->compute(v[1]) < 0)
+           cubeindex |= 2;
+        if(surface->compute(v[2]) < 0)
+           cubeindex |= 4;
+        if(surface->compute(v[3]) < 0)
+           cubeindex |= 8;
+        if(surface->compute(v[4]) < 0)
+           cubeindex |= 16;
+        if(surface->compute(v[5]) < 0)
+           cubeindex |= 32;
+        if(surface->compute(v[6]) < 0)
+           cubeindex |= 64;
+        if(surface->compute(v[7]) < 0)
+           cubeindex |= 128;
+        /* Cube is entirely in/out of the surface */
+        if (mc->edgeTable[cubeindex] == 0)
+            continue;
 
-            pair<int,int> edge1 = mc->edgeMap[mc->edgemap[cubeindex][j]];
-            pair<int,int> edge2 = mc->edgeMap[mc->edgemap[cubeindex][j+1]];
-            pair<int,int> edge3 = mc->edgeMap[mc->edgemap[cubeindex][j+2]];
-            Vector3f p1 = v[edge1.first] - surface->compute(v[edge1.first])*(v[edge1.second]-v[edge1.first])/(surface->compute(v[edge1.second])-surface->compute(v[edge1.first]));
-            Vector3f p2 = v[edge2.first] - surface->compute(v[edge2.first])*(v[edge2.second]-v[edge2.first])/(surface->compute(v[edge2.second])-surface->compute(v[edge2.first]));
-            Vector3f p3 = v[edge3.first] - surface->compute(v[edge3.first])*(v[edge3.second]-v[edge3.first])/(surface->compute(v[edge3.second])-surface->compute(v[edge3.first]));
-            vector<int> vert_idx(3,0);
-//            cout<<"point="<<v[edge1.first].x()<<", "<<v[edge1.first].y()<<", "<<v[edge1.first].z()<<endl;
-//            cout<<"point="<<v[edge1.second].x()<<", "<<v[edge1.second].y()<<", "<<v[edge1.second].z()<<endl;
-//            cout<<"point="<<v[edge2.first].x()<<", "<<v[edge2.first].y()<<", "<<v[edge2.first].z()<<endl;
-//            cout<<"point="<<v[edge2.second].x()<<", "<<v[edge2.second].y()<<", "<<v[edge2.second].z()<<endl;
-//            cout<<"point="<<v[edge3.first].x()<<", "<<v[edge3.first].y()<<", "<<v[edge3.first].z()<<endl;
-//            cout<<"point="<<v[edge3.second].x()<<", "<<v[edge3.second].y()<<", "<<v[edge3.second].z()<<endl;
-//            cout<<p1.x()<<" "<<p1.y()<<" "<<p1.z()<<endl;
-//            cout<<p2.x()<<" "<<p2.y()<<" "<<p2.z()<<endl;
-//            cout<<p3.x()<<" "<<p3.y()<<" "<<p3.z()<<endl;
-            vert_idx[0] = vertex_idx++;
-            vert_idx[1] = vertex_idx++;
-            vert_idx[2] = vertex_idx++;
-            addVertex(vert_idx[0], p1);
-            addVertex(vert_idx[1], p2);
-            addVertex(vert_idx[2], p3);
-//            auto it1 = v_map.find(p1);
-//            if(it1 != v_map.end()){
-//                vert_idx[0] = it1->second;
-//                //cout<<"find, "<<vert_idx[0]<<endl;
-//            }else{
-//                vert_idx[0] = vertex_idx++;
-//                //cout<<"not find, "<<vert_idx[0]<<endl;
-//                v_map.insert({p1, vert_idx[0]});
-//                addVertex(vert_idx[0], p1);
-//            }
-//            auto it2 = v_map.find(p2);
-//            if(it2 != v_map.end()){
-//                vert_idx[1] = it2->second;
-//                //cout<<"find, "<<vert_idx[1]<<endl;
-//            }else{
-//                vert_idx[1] = vertex_idx++;
-//                //cout<<"not find, "<<vert_idx[1]<<endl;
-//                v_map.insert({p2, vert_idx[1]});
-//                addVertex(vert_idx[1], p2);
-//            }
-//            auto it3 = v_map.find(p3);
-//            if(it3 != v_map.end()){
-//                vert_idx[2] = it3->second;
-//                //cout<<"find, "<<vert_idx[2]<<endl;
-//            }else{
-//                vert_idx[2] = vertex_idx++;
-//                //cout<<"not find, "<<vert_idx[2]<<endl;
-//                v_map.insert({p3, vert_idx[2]});
-//                addVertex(vert_idx[2], p3);
-//            }
-            unordered_set<int> vert_set;
-            vert_set.insert(vert_idx[0]);
-            vert_set.insert(vert_idx[1]);
-            vert_set.insert(vert_idx[2]);
-            //printf("i=%lu, cubeindex=%x\n",i,cubeindex);
-            //cout<<vert_idx[0]<<" "<<vert_idx[1]<<" "<<vert_idx[2]<<endl;
-            if(vert_set.size() == 3)
-                addFace(face_idx++, vert_idx);
+        /* Find the vertices where the surface intersects the cube */
+        vector<Vector3f> vertlist(12, Vector3f::Zero());
+        if (mc->edgeTable[cubeindex] & 1)
+          vertlist[0] =
+             v[0] - surface->compute(v[0])*(v[1]-v[0])/(surface->compute(v[1])-surface->compute(v[0]));
+        if (mc->edgeTable[cubeindex] & 2)
+          vertlist[1] =
+             v[1] - surface->compute(v[1])*(v[2]-v[1])/(surface->compute(v[2])-surface->compute(v[1]));
+        if (mc->edgeTable[cubeindex] & 4)
+          vertlist[2] =
+             v[2] - surface->compute(v[2])*(v[3]-v[2])/(surface->compute(v[3])-surface->compute(v[2]));
+        if (mc->edgeTable[cubeindex] & 8)
+          vertlist[3] =
+             v[3] - surface->compute(v[3])*(v[0]-v[3])/(surface->compute(v[0])-surface->compute(v[3]));
+        if (mc->edgeTable[cubeindex] & 16)
+          vertlist[4] =
+             v[4] - surface->compute(v[4])*(v[5]-v[4])/(surface->compute(v[5])-surface->compute(v[4]));
+        if (mc->edgeTable[cubeindex] & 32)
+          vertlist[5] =
+             v[5] - surface->compute(v[5])*(v[6]-v[5])/(surface->compute(v[6])-surface->compute(v[5]));
+        if (mc->edgeTable[cubeindex] & 64)
+          vertlist[6] =
+             v[6] - surface->compute(v[6])*(v[7]-v[6])/(surface->compute(v[7])-surface->compute(v[6]));
+        if (mc->edgeTable[cubeindex] & 128)
+          vertlist[7] =
+             v[7] - surface->compute(v[7])*(v[4]-v[7])/(surface->compute(v[4])-surface->compute(v[7]));
+        if (mc->edgeTable[cubeindex] & 256)
+          vertlist[8] =
+             v[0] - surface->compute(v[0])*(v[4]-v[0])/(surface->compute(v[4])-surface->compute(v[0]));
+        if (mc->edgeTable[cubeindex] & 512)
+          vertlist[9] =
+             v[1] - surface->compute(v[1])*(v[5]-v[1])/(surface->compute(v[5])-surface->compute(v[1]));
+        if (mc->edgeTable[cubeindex] & 1024)
+          vertlist[10] =
+             v[2] - surface->compute(v[2])*(v[6]-v[2])/(surface->compute(v[6])-surface->compute(v[2]));
+        if (mc->edgeTable[cubeindex] & 2048)
+          vertlist[11] =
+             v[3] - surface->compute(v[3])*(v[7]-v[3])/(surface->compute(v[7])-surface->compute(v[3]));
+
+        /* Create the triangle */
+        for (int j = 0; mc->triTable[cubeindex][j] != -1;j += 3) {
+            vector<int> vert_idx;
+            vert_idx.emplace_back(vertex_idx);
+            vert_idx.emplace_back(vertex_idx+1);
+            vert_idx.emplace_back(vertex_idx+2);
+            addVertex(vertex_idx, vertlist[mc->triTable[cubeindex][j]]);
+            addVertex(vertex_idx+1, vertlist[mc->triTable[cubeindex][j+1]]);
+            addVertex(vertex_idx+2, vertlist[mc->triTable[cubeindex][j+2]]);
+            addFace(face_idx++, vert_idx);
+            vertex_idx+=3;
         }
     }
     ComputeVertexNormal();
+    delete mc;
+}
+
+void Mesh::generateImplicitSurface(ImplicitSurface *surface, float iso, Grid &grid){
+    MarchingCubes *mc = new MarchingCubes();
+    int cubeindex = 0;
+    vector<Vector3f> v(8,Vector3f::Zero());
+    for(int i = 0; i < 8; ++i){
+        v[i] = grid.v[i];
+    }
+    if(surface->compute(v[0]) < iso)
+       cubeindex |= 1;
+    if(surface->compute(v[1]) < iso)
+       cubeindex |= 2;
+    if(surface->compute(v[2]) < iso)
+       cubeindex |= 4;
+    if(surface->compute(v[3]) < iso)
+       cubeindex |= 8;
+    if(surface->compute(v[4]) < iso)
+       cubeindex |= 16;
+    if(surface->compute(v[5]) < iso)
+       cubeindex |= 32;
+    if(surface->compute(v[6]) < iso)
+       cubeindex |= 64;
+    if(surface->compute(v[7]) < iso)
+       cubeindex |= 128;
+    /* Cube is entirely in/out of the surface */
+    if (mc->edgeTable[cubeindex] == 0)
+        return;
+
+    /* Find the vertices where the surface intersects the cube */
+    vector<Vector3f> vertlist(12, Vector3f::Zero());
+    if (mc->edgeTable[cubeindex] & 1)
+      vertlist[0] =
+         v[0] + (iso - surface->compute(v[0]))*(v[1]-v[0])/(surface->compute(v[1])-surface->compute(v[0]));
+    if (mc->edgeTable[cubeindex] & 2)
+      vertlist[1] =
+         v[1] + (iso - surface->compute(v[1]))*(v[2]-v[1])/(surface->compute(v[2])-surface->compute(v[1]));
+    if (mc->edgeTable[cubeindex] & 4)
+      vertlist[2] =
+         v[2] + (iso - surface->compute(v[2]))*(v[3]-v[2])/(surface->compute(v[3])-surface->compute(v[2]));
+    if (mc->edgeTable[cubeindex] & 8)
+      vertlist[3] =
+         v[3] + (iso - surface->compute(v[3]))*(v[0]-v[3])/(surface->compute(v[0])-surface->compute(v[3]));
+    if (mc->edgeTable[cubeindex] & 16)
+      vertlist[4] =
+         v[4] + (iso - surface->compute(v[4]))*(v[5]-v[4])/(surface->compute(v[5])-surface->compute(v[4]));
+    if (mc->edgeTable[cubeindex] & 32)
+      vertlist[5] =
+         v[5] + (iso - surface->compute(v[5]))*(v[6]-v[5])/(surface->compute(v[6])-surface->compute(v[5]));
+    if (mc->edgeTable[cubeindex] & 64)
+      vertlist[6] =
+         v[6] + (iso - surface->compute(v[6]))*(v[7]-v[6])/(surface->compute(v[7])-surface->compute(v[6]));
+    if (mc->edgeTable[cubeindex] & 128)
+      vertlist[7] =
+         v[7] + (iso - surface->compute(v[7]))*(v[4]-v[7])/(surface->compute(v[4])-surface->compute(v[7]));
+    if (mc->edgeTable[cubeindex] & 256)
+      vertlist[8] =
+         v[0] + (iso - surface->compute(v[0]))*(v[4]-v[0])/(surface->compute(v[4])-surface->compute(v[0]));
+    if (mc->edgeTable[cubeindex] & 512)
+      vertlist[9] =
+         v[1] + (iso - surface->compute(v[1]))*(v[5]-v[1])/(surface->compute(v[5])-surface->compute(v[1]));
+    if (mc->edgeTable[cubeindex] & 1024)
+      vertlist[10] =
+         v[2] + (iso - surface->compute(v[2]))*(v[6]-v[2])/(surface->compute(v[6])-surface->compute(v[2]));
+    if (mc->edgeTable[cubeindex] & 2048)
+      vertlist[11] =
+         v[3] + (iso - surface->compute(v[3]))*(v[7]-v[3])/(surface->compute(v[7])-surface->compute(v[3]));
+
+    /* Create the triangle */
+    for (int j = 0; mc->triTable[cubeindex][j] != -1;j += 3) {
+        vector<int> vert_idx;
+        vert_idx.emplace_back(max_vert_idx);
+        vert_idx.emplace_back(max_vert_idx+1);
+        vert_idx.emplace_back(max_vert_idx+2);
+        addVertex(max_vert_idx, vertlist[mc->triTable[cubeindex][j]]);
+        addVertex(max_vert_idx+1, vertlist[mc->triTable[cubeindex][j+1]]);
+        addVertex(max_vert_idx+2, vertlist[mc->triTable[cubeindex][j+2]]);
+        addFace(max_face_idx++, vert_idx);
+        max_vert_idx += 3;
+    }
     delete mc;
 }
 
