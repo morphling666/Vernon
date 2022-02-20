@@ -17,7 +17,7 @@ MarchingCubes::MarchingCubes()
     edgeMap[10] = {1,5};
     edgeMap[11] = {3,7};
     edgeMap[12] = {2,6};
-    octree = new Octree(4);
+    octree = new Octree(0);
 }
 
 MarchingCubes::MarchingCubes(int level){

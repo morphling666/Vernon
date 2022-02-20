@@ -17,6 +17,7 @@ void main()
 	vec3 light_dir_norm = normalize(light_dir);
 	float r_square = dot(light_dir, light_dir);
 	float diff = max(dot(light_dir_norm, outNormal), 0);
+	//float diff = max(dot(outNormal, outNormal), 0);
 	vec3 Ld = kd * intensity/r_square * diff;
 	vec3 view_norm = normalize(cameraPos - outPos);
 	vec3 middle = normalize(view_norm + light_dir_norm);

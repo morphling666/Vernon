@@ -6,6 +6,7 @@
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
 #include "utils/graph.h"
+#include "utils/BVH.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -97,15 +98,8 @@ struct EdgePair{
     bool valid;
 };
 
-struct EdgeContractionOperation{
-    EdgePair ep;
-};
-
-struct Operation{
-    union{
-       EdgeContractionOperation  op;
-    }operation;
-    int type;
+struct Grid{
+    Eigen::Vector3f v[8];
 };
 
 struct VectorCmp{
@@ -119,6 +113,13 @@ struct EdgePairHash
     size_t operator()(const EdgePair &ep) const
     {
         return std::hash<int>()(ep.u) ^ std::hash<int>()(ep.v);
+    }
+};
+
+struct Vector3iHash{
+    size_t operator()(const Eigen::Vector3i &index) const
+    {
+        return std::hash<int>()(index(0)) ^ std::hash<int>()(index(1)) ^ std::hash<int>()(index(2));
     }
 };
 
@@ -149,14 +150,29 @@ inline float RBFfunction(int mode, float r){
     return res;
 }
 
+#define PI 3.1415926
+
 class RBFSurface: public ImplicitSurface{
 public:
-    RBFSurface(int m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x){
+    RBFSurface(int m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x, std::vector<Eigen::Vector3f> &n){
         mode = m;
         lambda = l;
         points = x;
+        normals = n;
     }
     float compute(Eigen::Vector3f &v){
+        int idx = 0;
+        float minDist = (v - points[0]).lpNorm<1>();
+        for(size_t i = 1; i < normals.size(); ++i){
+            float dist = (v - points[i]).lpNorm<1>();
+            if(dist < minDist){
+                minDist = dist;
+                idx = i;
+            }
+        }
+        if(minDist > 0.2){
+            return NAN;
+        }
         size_t n = lambda.size();
         float px = lambda[n-4] + lambda[n-3] * v(0) + lambda[n-2] * v(1) + lambda[n-1] * v(2);
         float rbf_sum = 0;
@@ -167,9 +183,59 @@ public:
         return rbf_sum + px;
     }
 private:
+    float HausdorffDistance(Eigen::Vector3f &v){
+        float minDist = (v - points[0]).lpNorm<1>();
+        for(size_t i = 1; i < normals.size(); ++i){
+            float dist = abs((v - points[i]).lpNorm<1>());
+            minDist = (dist < minDist)? dist : minDist;
+        }
+        return minDist;
+    }
     Eigen::VectorXf lambda;
     std::vector<Eigen::Vector3f> points;
+    std::vector<Eigen::Vector3f> normals;
     int mode;
+};
+
+class SDFSurface: public ImplicitSurface{
+public:
+    SDFSurface(std::vector<Eigen::Vector3f> &c, std::vector<Eigen::Vector3f> &n){
+        centers = c;
+        normals = n;
+    }
+    float compute(Eigen::Vector3f &v){
+        size_t n = centers.size();
+        int idx = 0;
+        float minDist = (v - centers[0]).lpNorm<1>();
+        for(size_t i = 1; i < n; ++i){
+            float dist = (v - centers[i]).lpNorm<1>();
+            if(dist < minDist){
+                minDist = dist;
+                idx = i;
+            }
+        }
+        float distance = (v - centers[idx]).dot(normals[idx]);
+//        Eigen::Vector3f z = v - distance * normals[idx];
+//        if(HausdorffDistance(z) < 0.2){
+//            return distance;
+//        }else
+//            return NAN;
+        if(minDist < 0.2){
+            return distance;
+        }else
+            return NAN;
+    }
+private:
+    float HausdorffDistance(Eigen::Vector3f &v){
+        float minDist = (v - centers[0]).lpNorm<1>();
+        for(size_t i = 1; i < centers.size(); ++i){
+            float dist = abs((v - centers[i]).lpNorm<1>());
+            minDist = (dist < minDist)? dist : minDist;
+        }
+        return minDist;
+    }
+    std::vector<Eigen::Vector3f> normals;
+    std::vector<Eigen::Vector3f> centers;
 };
 
 class Mesh{
@@ -193,6 +259,7 @@ public:
     void reconstruct_mesh(std::string &pointsCloudFilePath);
     void generateShpere();
     void generateImplicitSurface(ImplicitSurface *surface);
+    void generateImplicitSurface(ImplicitSurface *surface, float iso, Grid &grid);
     void addVertex(int idx, Eigen::Vector3f &vert);
     void deleteVertex(int idx);
     void edgeContraction(int u, int v, Eigen::Vector3f &newPos, std::vector<int> &adjacent_vert);
@@ -242,7 +309,7 @@ private:
     std::unordered_map<int, Eigen::Matrix4f> error_map;
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;
     std::map<EdgePair, std::vector<int>> quadric_error;
-    std::vector<Operation> operation_log;
+    //std::vector<Operation> operation_log;
     int max_vert_idx = 0;
     int max_edge_idx = 0;
     int max_face_idx = 0;
