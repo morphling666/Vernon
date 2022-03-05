@@ -3,6 +3,7 @@
 
 #include "basic_shape/object.h"
 #include "light/light.h"
+#include "physical_engine/motion.h"
 #include <vector>
 #include <QMatrix4x4>
 #include <QVector3D>
@@ -45,6 +46,9 @@ public:
     }
     void AddObject(Object *obj){
         objects.emplace_back(obj);
+        Mesh *mesh = obj->get_mesh();
+        motion.setMesh(mesh);
+        motion.setFrame(1.0f / 60.0f);
     }
      void AddLight(Light &l){
          lights.emplace_back(l);
@@ -59,6 +63,7 @@ public:
     void get_uv();
     void smooth(int level, bool is_global);
     void genLOD(int level);
+    void setMotion();
     void RayTracing(){}
     ~Scene();
 private:
@@ -66,6 +71,7 @@ private:
     QOpenGLWidget *current_window;
     std::vector<Object *> objects;
     Camera camera;
+    Motion motion;
     std::vector<Light> lights;
     QMatrix4x4 projection;
     QMatrix4x4 model;

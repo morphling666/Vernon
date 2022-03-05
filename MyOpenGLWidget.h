@@ -87,6 +87,8 @@ public:
     void mousePressEvent(QMouseEvent * event) override;
     void mouseMoveEvent(QMouseEvent * event) override;
     void wheelEvent(QWheelEvent * event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
     void addObject(string &filename);
     void setRenderMode(int mode);
     void reconstruct_mesh(std::string &points_cloud_file);
@@ -107,6 +109,8 @@ private:
     QOpenGLShaderProgram vertexShader;
     QOpenGLShaderProgram edgeShader;
     QOpenGLShaderProgram faceShader;
+    bool active = false;
+    float timestamp = 0.0f;
     Scene *scene;
     Voronoi *voro;
     QPointF press_pos;

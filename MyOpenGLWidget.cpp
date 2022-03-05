@@ -45,7 +45,11 @@ void MyOpenGLWidget::paintGL(){
 
     glClearColor(0.8f,0.8f,0.8f,1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
+    if(active && timestamp < 1.0f){
+        scene->setMotion();
+        timestamp += 1.0f / 60.0f;
+    }
+    qDebug() << "paint";
     voro->genDVPair();
 
     sceneShader.bind();
@@ -144,6 +148,20 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent * event){
         rotate = glm::rotate(rotate, angleY, glm::vec3(0.0f,1.0f,0.0f));
         press_pos = event->position();
         update();
+    }
+}
+
+void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
+    if(event->key() == Qt::Key_E){
+        qDebug() << "e pressed";
+        active = true;
+        update();
+    }
+}
+
+void MyOpenGLWidget::keyReleaseEvent(QKeyEvent *event) {
+    if(event->key() == Qt::Key_E){
+        qDebug() << "e released";
     }
 }
 

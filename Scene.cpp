@@ -115,6 +115,10 @@ void Scene::genLOD(int level){
     }
 }
 
+void Scene::setMotion(){
+    motion.update();
+}
+
 Scene::~Scene(){
     for(auto &obj : objects){
         delete obj;
