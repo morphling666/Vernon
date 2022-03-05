@@ -244,6 +244,7 @@ public:
         Eigen::Vector3f ka(0.005, 0.005, 0.005);
         Eigen::Vector3f kd(0.5, 0.5, 0.5);
         Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
+        centriod.setZero();
         material = new Material(ka, kd, ks);
     }
     Mesh(std::string objFilePath){
@@ -251,6 +252,7 @@ public:
         Eigen::Vector3f kd(0.5, 0.5, 0.5);
         Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
         material = new Material(ka, kd, ks);
+        centriod.setZero();
         loadObjectFile(objFilePath);
     }
     void addMesh(std::string objFilePath){
@@ -279,6 +281,21 @@ public:
     void ComputeVertexNormal();
     void meshImprove(std::map<Eigen::Vector3f, int, VectorCmp> &points_map);
     void scalePoints(int width, int height);
+    Eigen::Vector3f &getCentriod() { return centriod; }
+    void getVertex(std::vector<Eigen::Vector3f> &vertex_vector){
+        vertex_vector.resize(max_vert_idx);
+        for(auto it = vertex_map.begin(); it!=vertex_map.end(); ++it)
+            vertex_vector[it->first] = it->second->position;
+    }
+    void updateVertex(std::vector<Eigen::Vector3f> &vertex_vector){
+        centriod.setZero();
+        for(auto it = vertex_map.begin(); it!=vertex_map.end(); ++it){
+            it->second->position = vertex_vector[it->first];
+            centriod += vertex_vector[it->first];
+        }
+        centriod /= vertex_map.size();
+        ComputeVertexNormal();
+    }
     ~Mesh(){
         delete material;
         for(auto it = vertex_map.begin(); it!=vertex_map.end(); ++it)
@@ -310,6 +327,7 @@ private:
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;
     std::map<EdgePair, std::vector<int>> quadric_error;
     //std::vector<Operation> operation_log;
+    Eigen::Vector3f centriod;
     int max_vert_idx = 0;
     int max_edge_idx = 0;
     int max_face_idx = 0;

@@ -182,6 +182,7 @@ vector<int> &Mesh::getAdjacentVertex(int u, int v){
     delete edge_set2;
     return *adjacent_vert;
 }
+
 void Mesh::loadObjectFile(std::string &objFilePath){
     ifstream file(objFilePath);
     if(!file.is_open()){
@@ -203,6 +204,7 @@ void Mesh::loadObjectFile(std::string &objFilePath){
                 }
                 HalfEdgeVertex *vert = new HalfEdgeVertex(max_vert_idx, point);
                 vertex_map[max_vert_idx++] = vert;
+                centriod += point;
                 uv_map.position.emplace_back(point);
             }else if(value == "vn"){
                 Vector3f point;
@@ -237,6 +239,7 @@ void Mesh::loadObjectFile(std::string &objFilePath){
             }
         }
     }
+    centriod /= vertex_map.size();
     file.close();
     ComputeVertexNormal();
     for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it){
@@ -464,77 +467,77 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath){
     MSTGraph->depthFirstTraverse(idx, normals, visited);
     float grid_len = 0.075;
     //DownSample(points, normals, grid_len);
-//    SDFSurface *surface = new SDFSurface(points, normals);
-//    cout<<"mc start"<<endl;
-//    vector<Grid> grids;
-//    generateGrids(bb, surface, grid_len, grids);
-//    for(size_t j = 0; j < grids.size(); ++j)
-//        generateImplicitSurface(surface, 0.0f, grids[j]);
-//    ComputeVertexNormal();
-//    for(int i = 0; i<points.size();++i){
-//        addVertex(i, points[i]);
-//        vertex_map[i]->normal = normals[i];
-//    }
-    //RBF
-    n = points.size();
-    vector<float> fi;
-    for(size_t i = 0; i < n; ++i){
-        Vector3f pos_node = points[i] + eps * normals[i];
-        //float sdf = getNearestNodeSdf(pos_node, points, normals);
-        if(getNearestNodeID(pos_node, points, normals) == i){
-            points.emplace_back(pos_node);
-            fi.emplace_back(eps);
-        }
-    }
-    for(size_t i = 0; i < n; ++i){
-        Vector3f neg_node = points[i] - eps * normals[i];
-        //float sdf = getNearestNodeSdf(neg_node, points, normals);
-        if(getNearestNodeID(neg_node, points, normals) == i){
-            points.emplace_back(neg_node);
-            fi.emplace_back(-eps);
-        }
-    }
-    size_t N = points.size();
-    VectorXf d(N + 4);
-    for(size_t i = 0;  i < N + 4; ++i){
-        if(i < n || i >= N)
-            d(i) = 0;
-        else{
-            int index = i - n;
-            d(i) = fi[index];
-        }
-    }
-
-    double stiffness = 0.0;
-    double denoise = 8.0 * N * PI * stiffness;
-    MatrixXf B(N + 4, N + 4);
-    for(size_t i = 0; i < N + 4; ++i){
-        for(size_t j = i; j < N + 4; ++j){
-            if(i < N && j < N){
-                float r = (points[i] - points[j]).lpNorm<1>();
-                //cout<<r<<endl;
-                B(i,j) = RBFfunction(mode, r);
-                if(i == j)
-                    B(i,j) -= denoise;
-            }else if(i < N && j >= N){
-                if(j == N)
-                    B(i, j) = 1;
-                else
-                    B(i, j) = points[i](j - N - 1);
-            }else
-                B(i, j) = 0;
-            if(i != j)
-                B(j, i) = B(i, j);
-        }
-    }
-    VectorXf lambda_c = B.fullPivHouseholderQr().solve(d);
-    RBFSurface *surface = new RBFSurface(mode, lambda_c, points, normals);
+    SDFSurface *surface = new SDFSurface(points, normals);
     cout<<"mc start"<<endl;
     vector<Grid> grids;
     generateGrids(bb, surface, grid_len, grids);
     for(size_t j = 0; j < grids.size(); ++j)
         generateImplicitSurface(surface, 0.0f, grids[j]);
     ComputeVertexNormal();
+//    for(int i = 0; i<points.size();++i){
+//        addVertex(i, points[i]);
+//        vertex_map[i]->normal = normals[i];
+//    }
+    //RBF
+//    n = points.size();
+//    vector<float> fi;
+//    for(size_t i = 0; i < n; ++i){
+//        Vector3f pos_node = points[i] + eps * normals[i];
+//        //float sdf = getNearestNodeSdf(pos_node, points, normals);
+//        if(getNearestNodeID(pos_node, points, normals) == i){
+//            points.emplace_back(pos_node);
+//            fi.emplace_back(eps);
+//        }
+//    }
+//    for(size_t i = 0; i < n; ++i){
+//        Vector3f neg_node = points[i] - eps * normals[i];
+//        //float sdf = getNearestNodeSdf(neg_node, points, normals);
+//        if(getNearestNodeID(neg_node, points, normals) == i){
+//            points.emplace_back(neg_node);
+//            fi.emplace_back(-eps);
+//        }
+//    }
+//    size_t N = points.size();
+//    VectorXf d(N + 4);
+//    for(size_t i = 0;  i < N + 4; ++i){
+//        if(i < n || i >= N)
+//            d(i) = 0;
+//        else{
+//            int index = i - n;
+//            d(i) = fi[index];
+//        }
+//    }
+
+//    double stiffness = 0.0;
+//    double denoise = 8.0 * N * PI * stiffness;
+//    MatrixXf B(N + 4, N + 4);
+//    for(size_t i = 0; i < N + 4; ++i){
+//        for(size_t j = i; j < N + 4; ++j){
+//            if(i < N && j < N){
+//                float r = (points[i] - points[j]).lpNorm<1>();
+//                //cout<<r<<endl;
+//                B(i,j) = RBFfunction(mode, r);
+//                if(i == j)
+//                    B(i,j) -= denoise;
+//            }else if(i < N && j >= N){
+//                if(j == N)
+//                    B(i, j) = 1;
+//                else
+//                    B(i, j) = points[i](j - N - 1);
+//            }else
+//                B(i, j) = 0;
+//            if(i != j)
+//                B(j, i) = B(i, j);
+//        }
+//    }
+//    VectorXf lambda_c = B.fullPivHouseholderQr().solve(d);
+//    RBFSurface *surface = new RBFSurface(mode, lambda_c, points, normals);
+//    cout<<"mc start"<<endl;
+//    vector<Grid> grids;
+//    generateGrids(bb, surface, grid_len, grids);
+//    for(size_t j = 0; j < grids.size(); ++j)
+//        generateImplicitSurface(surface, 0.0f, grids[j]);
+//    ComputeVertexNormal();
     //VectorXf lambda_c = B.bdcSvd(Eigen::ComputeThinU | Eigen::ComputeThinV).solve(d);
 //    for(size_t i = 0; i <  n; ++i){
 //        size_t x_index = (size_t)((points[i](0) + 2.0f)/0.1f);

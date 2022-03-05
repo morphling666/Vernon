@@ -15,6 +15,7 @@ SOURCES += \
     Scene.cpp \
     basic_shape/triangle.cpp \
     basic_shape/mesh/mesh.cpp \
+    physical_engine/motion.cpp \
     utils/BVH.cpp \
     utils/graph.cpp \
     utils/kdtree.cpp \
@@ -27,6 +28,7 @@ HEADERS += \
     MyOpenGLWidget.h \
     mainwindow.h \
     Scene.h \
+    physical_engine/motion.h \
     utils/BVH.h \
     utils/graph.h \
     utils/kdtree.h \
@@ -39,7 +41,9 @@ HEADERS += \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
     light/light.h \
-    utils/octree.h
+    utils/octree.h \
+    physical_engine/rigid_body.h \
+    types/types.h
 
 FORMS += \
     mainwindow.ui \
