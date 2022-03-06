@@ -110,7 +110,8 @@ private:
     QOpenGLShaderProgram edgeShader;
     QOpenGLShaderProgram faceShader;
     bool active = false;
-    float timestamp = 0.0f;
+    unsigned long long timestamp = 0;
+    unsigned long long prev_timpstamp = 0;
     Scene *scene;
     Voronoi *voro;
     QPointF press_pos;

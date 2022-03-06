@@ -12,11 +12,7 @@ public:
 //        mesh.getVertex(points);
 //        rigid.init(points, mesh.getCentriod());
 //    }
-    void setMesh(Mesh *ms){
-        mesh = ms;
-        mesh->getVertex(points);
-        rigid.init(points, mesh->getCentriod());
-    }
+    void setMesh(Mesh *ms);
     void setFrame(float delat_t);
     void update();
 private:

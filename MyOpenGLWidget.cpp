@@ -1,4 +1,5 @@
 #include "MyOpenGLWidget.h"
+#include <chrono>
 
 void shaderInit(QOpenGLShaderProgram &shader, QString vert, QString frag){
     bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, vert);
@@ -45,11 +46,7 @@ void MyOpenGLWidget::paintGL(){
 
     glClearColor(0.8f,0.8f,0.8f,1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    if(active && timestamp < 1.0f){
-        scene->setMotion();
-        timestamp += 1.0f / 60.0f;
-    }
-    qDebug() << "paint";
+    //cout<<"paint"<<endl;
     voro->genDVPair();
 
     sceneShader.bind();
@@ -154,8 +151,22 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent * event){
 void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     if(event->key() == Qt::Key_E){
         qDebug() << "e pressed";
-        active = true;
-        update();
+        active = !active;
+        int times=60;
+        while(times){
+            auto now = chrono::system_clock::now();
+            auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
+            timestamp = ms.count();
+            //cout<<timestamp<<" "<<prev_timpstamp<<endl;
+            if(timestamp - prev_timpstamp > (unsigned long long)20){
+                scene->setMotion();
+                repaint();
+                --times;
+                prev_timpstamp = timestamp;
+                //cout<<times<<endl;
+            }
+            paintGL();
+        }
     }
 }
 
@@ -163,6 +174,7 @@ void MyOpenGLWidget::keyReleaseEvent(QKeyEvent *event) {
     if(event->key() == Qt::Key_E){
         qDebug() << "e released";
     }
+    update();
 }
 
 void MyOpenGLWidget::wheelEvent(QWheelEvent *event){
