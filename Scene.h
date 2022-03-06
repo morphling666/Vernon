@@ -48,7 +48,7 @@ public:
         objects.emplace_back(obj);
         Mesh *mesh = obj->get_mesh();
         motion.setMesh(mesh);
-        motion.setFrame(1.0f / 60.0f);
+        motion.setFrame(1.0f / 50.0f);
     }
      void AddLight(Light &l){
          lights.emplace_back(l);
