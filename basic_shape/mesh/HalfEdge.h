@@ -3,46 +3,46 @@
 struct HalfEdgeVertex;
 struct HalfEdgeFace;
 
-struct HalfEdgeEdge{
-    HalfEdgeEdge(HalfEdgeVertex *vert){
-        vertex = vert;
-        pair = NULL;
-        next = NULL;
-        prev = NULL;
-        face = NULL;
-        isBoundary = false;
-    }
-    HalfEdgeVertex *vertex;
-    HalfEdgeEdge *pair;
-    HalfEdgeEdge *next;
-    HalfEdgeEdge *prev;
-    HalfEdgeFace *face;
-    bool isBoundary;
+struct HalfEdgeEdge {
+  HalfEdgeEdge(HalfEdgeVertex *vert) {
+    vertex = vert;
+    pair = NULL;
+    next = NULL;
+    prev = NULL;
+    face = NULL;
+    isBoundary = false;
+  }
+  HalfEdgeVertex *vertex;
+  HalfEdgeEdge *pair;
+  HalfEdgeEdge *next;
+  HalfEdgeEdge *prev;
+  HalfEdgeFace *face;
+  bool isBoundary;
 };
 
-struct HalfEdgeFace{
-    HalfEdgeFace(int index, HalfEdgeEdge *e){
-        face_id = index;
-        edge = e;
-    }
-    HalfEdgeEdge *edge;
-    Eigen::Vector3f normal;
-    int face_id;
+struct HalfEdgeFace {
+  HalfEdgeFace(int index, HalfEdgeEdge *e) {
+    face_id = index;
+    edge = e;
+  }
+  HalfEdgeEdge *edge;
+  Eigen::Vector3f normal;
+  int face_id;
 };
 
-struct HalfEdgeVertex{
-    HalfEdgeVertex(int index, Eigen::Vector3f &pos){
-        position = pos;
-        vertex_id = index;
-        edge = NULL;
-        isBoundary = false;
-    }
-    Eigen::Vector3f position;
-    Eigen::Vector3f normal;
-    Eigen::Vector3f dir;
-    Eigen::VectorXf tex;
-    HalfEdgeEdge *edge;
-    int vertex_id;
-    float curvate;
-    bool isBoundary;
+struct HalfEdgeVertex {
+  HalfEdgeVertex(int index, Eigen::Vector3f &pos) {
+    position = pos;
+    vertex_id = index;
+    edge = NULL;
+    isBoundary = false;
+  }
+  Eigen::Vector3f position;
+  Eigen::Vector3f normal;
+  Eigen::Vector3f dir;
+  Eigen::VectorXf tex;
+  HalfEdgeEdge *edge;
+  int vertex_id;
+  float curvate;
+  bool isBoundary;
 };

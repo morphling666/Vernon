@@ -4,33 +4,33 @@
 #include "types/types.h"
 #include <iostream>
 
-struct RigidBody{
-    RigidBody();
-    RigidBody(float m, Eigen::Vector3f &points);
-    void init(std::vector<Eigen::Vector3f> &points, Eigen::Vector3f &r);
-    void setCentriod(Eigen::Vector3f &r);
-    void addForce(Eigen::Vector3f &f, int index);
-    void addGraviton(float g, Eigen::Vector3f &dir);
-    Eigen::Matrix3f Star(Eigen::Vector3f &a);
-    void updateStatus(float delt_t);
-    float mass;
-    Eigen::Matrix3f Ibody;
-    Eigen::Matrix3f IbodyInverse;
-    Eigen::Vector3f x;
-    Eigen::Quaternionf q;
-    Eigen::Matrix3f R;
-    Eigen::Vector3f P;
-    Eigen::Vector3f L;
-    Eigen::Vector3f centroid;
-    Eigen::Matrix3f Iinv;
-    Eigen::Vector3f v;
-    Eigen::Vector3f omega;
+struct RigidBody {
+  RigidBody();
+  RigidBody(float m, Eigen::Vector3f &points);
+  void init(std::vector<Eigen::Vector3f> &points, Eigen::Vector3f &r);
+  void setCentriod(Eigen::Vector3f &r);
+  void addForce(Eigen::Vector3f &f, int index);
+  void addGraviton(float g, Eigen::Vector3f &dir);
+  Eigen::Matrix3f Star(Eigen::Vector3f &a);
+  void updateStatus(float delt_t);
+  float mass;
+  Eigen::Matrix3f Ibody;
+  Eigen::Matrix3f IbodyInverse;
+  Eigen::Vector3f x;
+  Eigen::Quaternionf q;
+  Eigen::Matrix3f R;
+  Eigen::Vector3f P;
+  Eigen::Vector3f L;
+  Eigen::Vector3f centroid;
+  Eigen::Matrix3f Iinv;
+  Eigen::Vector3f v;
+  Eigen::Vector3f omega;
 
-    Eigen::Vector3f force;
-    Eigen::Vector3f torque;
-    std::vector<int> F_index;
-    std::vector<Eigen::Vector3f> F;
-    std::vector<Eigen::Vector3f> particle;
+  Eigen::Vector3f force;
+  Eigen::Vector3f torque;
+  std::vector<int> F_index;
+  std::vector<Eigen::Vector3f> F;
+  std::vector<Eigen::Vector3f> particle;
 };
 
 #endif
