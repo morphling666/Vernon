@@ -46,4 +46,3 @@ struct HalfEdgeVertex {
     float curvate;
     bool isBoundary;
 };
-

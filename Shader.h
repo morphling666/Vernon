@@ -9,15 +9,17 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 
-enum uniformType {MATRIX4x4, MATRIX3x3, VECTOR4, VECTOR3, SCALE};
+enum uniformType { MATRIX4x4, MATRIX3x3, VECTOR4, VECTOR3, SCALE };
 
 class Shader {
 public:
-	Shader() {}
+    Shader() {}
     void shaderInit(QString &vert, QString &frag);
     void shaderBind();
     void shaderRelease();
-    void SetUniformLocation(void *value, uniformType type, size_t count, const char *name);
+    void SetUniformLocation(void *value, uniformType type, size_t count,
+                            const char *name);
+
 private:
     QOpenGLShaderProgram shader;
 };

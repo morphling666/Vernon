@@ -105,7 +105,7 @@ struct Grid {
     Eigen::Vector3f v[8];
 };
 
-struct coordinate{
+struct coordinate {
     Eigen::Vector3f x = Eigen::Vector3f(1.0f, 0.0f, 0.0f);
     Eigen::Vector3f y = Eigen::Vector3f(0.0f, 1.0f, 0.0f);
     Eigen::Vector3f z = Eigen::Vector3f(0.0f, 0.0f, 1.0f);

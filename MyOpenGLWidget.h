@@ -22,7 +22,7 @@ public:
     explicit MyOpenGLWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
         scene = new Scene(width(), height());
         scene->setCurrentWindow(this);
-        //voro = new Voronoi();
+        // voro = new Voronoi();
         setFocusPolicy(Qt::StrongFocus);
     }
     void initializeGL() override;

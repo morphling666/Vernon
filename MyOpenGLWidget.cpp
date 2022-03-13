@@ -10,18 +10,18 @@ void MyOpenGLWidget::initializeGL() {
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     scene->initScene();
-//    QString vert = "./shaders/default_vertex.vert";
-//    QString frag = "./shaders/default_vertex.frag";
-//    vertexShader.shaderInit(vert, frag);
-//    vert = "./shaders/default_edge.vert";
-//    frag = "./shaders/default_edge.frag";
-//    edgeShader.shaderInit(vert, frag);
-//    vert = "./shaders/default.vert";
-//    frag = "./shaders/default.frag";
-//    faceShader.shaderInit(vert, frag);
-//    vert = "./shaders/scene.vert";
-//    frag = "./shaders/scene.frag";
-//    sceneShader.shaderInit(vert, frag);
+    //    QString vert = "./shaders/default_vertex.vert";
+    //    QString frag = "./shaders/default_vertex.frag";
+    //    vertexShader.shaderInit(vert, frag);
+    //    vert = "./shaders/default_edge.vert";
+    //    frag = "./shaders/default_edge.frag";
+    //    edgeShader.shaderInit(vert, frag);
+    //    vert = "./shaders/default.vert";
+    //    frag = "./shaders/default.frag";
+    //    faceShader.shaderInit(vert, frag);
+    //    vert = "./shaders/scene.vert";
+    //    frag = "./shaders/scene.frag";
+    //    sceneShader.shaderInit(vert, frag);
 }
 
 void MyOpenGLWidget::paintGL() {
@@ -29,31 +29,31 @@ void MyOpenGLWidget::paintGL() {
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    //voro->genDVPair();
+    // voro->genDVPair();
     scene->render();
 
-//    sceneShader.bind();
-//    transformInit(sceneShader);
-//    scene->render_default();
-//    sceneShader.release();
+    //    sceneShader.bind();
+    //    transformInit(sceneShader);
+    //    scene->render_default();
+    //    sceneShader.release();
 
-//    vertexShader.bind();
-//    transformInit(vertexShader);
-//    scene->render_vertex(vertexShader);
-//    voro->drawPoints(this, vertexShader);
-//    vertexShader.release();
+    //    vertexShader.bind();
+    //    transformInit(vertexShader);
+    //    scene->render_vertex(vertexShader);
+    //    voro->drawPoints(this, vertexShader);
+    //    vertexShader.release();
 
-//    edgeShader.bind();
-//    transformInit(edgeShader);
-//    scene->render_edge(edgeShader);
-//    voro->draw(this, edgeShader);
-//    edgeShader.release();
+    //    edgeShader.bind();
+    //    transformInit(edgeShader);
+    //    scene->render_edge(edgeShader);
+    //    voro->draw(this, edgeShader);
+    //    edgeShader.release();
 
-//    faceShader.bind();
-//    transformInit(faceShader);
-//    scene->render_face(faceShader);
+    //    faceShader.bind();
+    //    transformInit(faceShader);
+    //    scene->render_face(faceShader);
 
-//    faceShader.release();
+    //    faceShader.release();
 }
 
 void MyOpenGLWidget::loadObject(string &filename) {
@@ -117,7 +117,7 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
         QPointF prev_pos = press_pos;
         scene->updateCursorMove(cur_pos, prev_pos);
         press_pos = cur_pos;
-        //cout<<"move"<<endl;
+        // cout<<"move"<<endl;
         update();
     }
 }
@@ -191,6 +191,6 @@ void MyOpenGLWidget::generate_sphere() {
 
 MyOpenGLWidget::~MyOpenGLWidget() {
     delete scene;
-    //delete voro;
+    // delete voro;
     // delete sphere;
 }
