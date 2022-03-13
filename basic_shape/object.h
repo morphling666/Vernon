@@ -8,6 +8,7 @@ public:
     virtual void render_vertex() = 0;
     virtual void render_edge() = 0;
     virtual void render_face() = 0;
+    virtual void render(int renderMode) = 0;
     virtual void get_uv() = 0;
     virtual void smooth(int level, bool is_global) = 0;
     virtual void genLOD(int level) = 0;
