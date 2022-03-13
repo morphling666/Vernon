@@ -8,276 +8,284 @@ using namespace std;
 using namespace Eigen;
 
 void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
-  size_t n = points_map.size();
-  GLfloat *point = new GLfloat[3 * n];
-  int i = 0;
-  int width = window->width();
-  int height = window->height();
-  // shader.bind();
-  for (auto it = points_map.begin(); it != points_map.end(); ++it) {
-    point[3 * i] = it->first.x() / width;
-    point[3 * i + 1] = it->first.y() / height;
-    // cout<<"x="<<point[3*i]<<",y="<<point[3*i+1]<<endl;
-    point[3 * i + 2] = 0.0f;
-    ++i;
-  }
-  unsigned int VBO, VAO;
-  glGenVertexArrays(1, &VAO);
-  glGenBuffers(1, &VBO);
-  glBindVertexArray(VAO);
-  glBindBuffer(GL_ARRAY_BUFFER, VBO);
-  glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point, GL_STATIC_DRAW);
-  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-  glEnableVertexAttribArray(0);
-  glDrawArrays(GL_POINTS, 0, n); // draw point
-  // shader.release();
-  glDeleteVertexArrays(1, &VAO);
-  glDeleteBuffers(1, &VBO);
-  delete[] point;
+    size_t n = points_map.size();
+    GLfloat *point = new GLfloat[3 * n];
+    int i = 0;
+    int width = window->width();
+    int height = window->height();
+    // shader.bind();
+    for (auto it = points_map.begin(); it != points_map.end(); ++it) {
+        point[3 * i] = it->first.x() / width;
+        point[3 * i + 1] = it->first.y() / height;
+        // cout<<"x="<<point[3*i]<<",y="<<point[3*i+1]<<endl;
+        point[3 * i + 2] = 0.0f;
+        ++i;
+    }
+    unsigned int VBO, VAO;
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point,
+                 GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                          (void *)0);
+    glEnableVertexAttribArray(0);
+    glDrawArrays(GL_POINTS, 0, n); // draw point
+    // shader.release();
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    delete[] point;
 }
 
 void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
-  int width = window->width();
-  int height = window->height();
-  DelaunayMesh->scalePoints(width, height);
-  VoronoiMesh->scalePoints(width, height);
-  if (display_mode & DELAUNAY)
-    DelaunayMesh->render_edge(shader);
-  if (display_mode & VORONOI)
-    VoronoiMesh->render_edge(shader);
+    int width = window->width();
+    int height = window->height();
+    DelaunayMesh->scalePoints(width, height);
+    VoronoiMesh->scalePoints(width, height);
+    if (display_mode & DELAUNAY)
+        DelaunayMesh->render_edge();
+    if (display_mode & VORONOI)
+        VoronoiMesh->render_edge();
 }
 
 void Voronoi::setDisplay(bool is_displayed, int mode) {
-  display_mode = is_displayed ? (display_mode | mode) : (~mode & display_mode);
+    display_mode =
+        is_displayed ? (display_mode | mode) : (~mode & display_mode);
 }
 
 void Voronoi::drawBeachLine(QOpenGLWidget *window,
                             QOpenGLShaderProgram &shader) {
-  size_t n = node_list.size();
-  int width = window->width();
-  int height = window->height();
-  vector<GLfloat> lines;
-  for (int i = 0; i < n; ++i) {
-    Parabola p = node_list[i]->value;
-    Vector3f focus = p.focus;
-    GLfloat left =
-        (p.lbreakpoint.x() < (-width)) ? (-width) : p.lbreakpoint.x();
-    GLfloat right = (p.rbreakpoint.x() > width) ? width : p.rbreakpoint.x();
-    for (GLfloat x = left; x <= right; x += 0.1) {
-      GLfloat y = pow(x - focus.x(), 2) / (2.0f * (focus.y() - guideline)) +
-                  (focus.y() + guideline) / 2.0f;
-      lines.emplace_back(x / 700.f);
-      lines.emplace_back(y / 600.f);
-      lines.emplace_back(0.0f);
+    size_t n = node_list.size();
+    int width = window->width();
+    int height = window->height();
+    vector<GLfloat> lines;
+    for (int i = 0; i < n; ++i) {
+        Parabola p = node_list[i]->value;
+        Vector3f focus = p.focus;
+        GLfloat left =
+            (p.lbreakpoint.x() < (-width)) ? (-width) : p.lbreakpoint.x();
+        GLfloat right = (p.rbreakpoint.x() > width) ? width : p.rbreakpoint.x();
+        for (GLfloat x = left; x <= right; x += 0.1) {
+            GLfloat y =
+                pow(x - focus.x(), 2) / (2.0f * (focus.y() - guideline)) +
+                (focus.y() + guideline) / 2.0f;
+            lines.emplace_back(x / 700.f);
+            lines.emplace_back(y / 600.f);
+            lines.emplace_back(0.0f);
+        }
     }
-  }
-  shader.bind();
-  int sz = lines.size();
-  unsigned int VBO, VAO;
-  glGenVertexArrays(1, &VAO);
-  glGenBuffers(1, &VBO);
-  glBindVertexArray(VAO);
-  glBindBuffer(GL_ARRAY_BUFFER, VBO);
-  glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(),
-               GL_STATIC_DRAW);
-  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-  glEnableVertexAttribArray(0);
-  glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
-  shader.release();
-  glDeleteVertexArrays(1, &VAO);
-  glDeleteBuffers(1, &VBO);
+    shader.bind();
+    int sz = lines.size();
+    unsigned int VBO, VAO;
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(),
+                 GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                          (void *)0);
+    glEnableVertexAttribArray(0);
+    glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
+    shader.release();
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
 }
 
 bool circle(Vector3f &a, Vector3f &b, Vector3f &c, float &y, Vector3f &o) {
-  // Check that bc is a "right turn" from ab.
-  if ((b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y()) > 0)
-    return false;
+    // Check that bc is a "right turn" from ab.
+    if ((b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y()) >
+        0)
+        return false;
 
-  // Algorithm from O'Rourke 2ed p. 189.
-  float A = b.x() - a.x();
-  float B = b.y() - a.y();
-  float C = c.x() - a.x();
-  float D = c.y() - a.y();
-  float E = A * (a.x() + b.x()) + B * (a.y() + b.y());
-  float F = C * (a.x() + c.x()) + D * (a.y() + c.y());
-  float G = 2 * (A * (c.y() - b.y()) - B * (c.x() - b.x()));
+    // Algorithm from O'Rourke 2ed p. 189.
+    float A = b.x() - a.x();
+    float B = b.y() - a.y();
+    float C = c.x() - a.x();
+    float D = c.y() - a.y();
+    float E = A * (a.x() + b.x()) + B * (a.y() + b.y());
+    float F = C * (a.x() + c.x()) + D * (a.y() + c.y());
+    float G = 2 * (A * (c.y() - b.y()) - B * (c.x() - b.x()));
 
-  if (G == 0)
-    return false; // Points are co-linear.
+    if (G == 0)
+        return false; // Points are co-linear.
 
-  // Point o is the center of the circle.
-  o.x() = (D * E - B * F) / G;
-  o.y() = (A * F - C * E) / G;
-  o.z() = 0.0f;
-  // o.x plus radius equals max x coordinate.
-  y = o.y() - sqrt(pow(a.x() - o.x(), 2) + pow(a.y() - o.y(), 2));
-  return true;
+    // Point o is the center of the circle.
+    o.x() = (D * E - B * F) / G;
+    o.y() = (A * F - C * E) / G;
+    o.z() = 0.0f;
+    // o.x plus radius equals max x coordinate.
+    y = o.y() - sqrt(pow(a.x() - o.x(), 2) + pow(a.y() - o.y(), 2));
+    return true;
 }
 
 void Voronoi::addCircleEvent(AVLNode *node) {
-  if (!node || !node->prev_node || !node->succ_node)
-    return;
-  float y;
-  Vector3f o;
-  if (circle(node->prev_node->value.focus, node->value.focus,
-             node->succ_node->value.focus, y, o)) {
-    // cout<<"circle="<<o.x()<<", "<<o.y()<<endl;
-    Event e(o, y, node->prev_node, node, node->succ_node);
-    events.push(e);
-  }
+    if (!node || !node->prev_node || !node->succ_node)
+        return;
+    float y;
+    Vector3f o;
+    if (circle(node->prev_node->value.focus, node->value.focus,
+               node->succ_node->value.focus, y, o)) {
+        // cout<<"circle="<<o.x()<<", "<<o.y()<<endl;
+        Event e(o, y, node->prev_node, node, node->succ_node);
+        events.push(e);
+    }
 }
 
 void Voronoi::deleteEvents(AVLNode *node) {
-  if (!node)
-    return;
-  priority_queue<Event> tmp_q;
-  while (!events.empty()) {
-    Event e = events.top();
-    if (e.left != node && e.middle != node && e.right != node) {
-      tmp_q.push(e);
+    if (!node)
+        return;
+    priority_queue<Event> tmp_q;
+    while (!events.empty()) {
+        Event e = events.top();
+        if (e.left != node && e.middle != node && e.right != node) {
+            tmp_q.push(e);
+        }
+        events.pop();
     }
-    events.pop();
-  }
-  events = tmp_q;
+    events = tmp_q;
 }
 
 void Voronoi::processVertex(Vector3f &v, int i) {
-  DelaunayMesh->addVertex(i, v);
-  // cout<<"add vertex:"<<i<<" ,pos="<<v.x()<<" "<<v.y()<<endl;
-  Parabola p(v, i);
-  // AVLNode *node = BeachLine->searchParabola(p);
-  // deleteEvents(node);
-  AVLNode *node = BeachLine->insertParabola(p);
-  deleteEvents(node->prev_node);
-  addCircleEvent(node->prev_node);
-  if (node->prev_node)
-    addCircleEvent(node->prev_node->prev_node);
-  addCircleEvent(node->succ_node);
-  if (node->succ_node)
-    addCircleEvent(node->succ_node->succ_node);
+    DelaunayMesh->addVertex(i, v);
+    // cout<<"add vertex:"<<i<<" ,pos="<<v.x()<<" "<<v.y()<<endl;
+    Parabola p(v, i);
+    // AVLNode *node = BeachLine->searchParabola(p);
+    // deleteEvents(node);
+    AVLNode *node = BeachLine->insertParabola(p);
+    deleteEvents(node->prev_node);
+    addCircleEvent(node->prev_node);
+    if (node->prev_node)
+        addCircleEvent(node->prev_node->prev_node);
+    addCircleEvent(node->succ_node);
+    if (node->succ_node)
+        addCircleEvent(node->succ_node->succ_node);
 }
 
 void Voronoi::processEvent(int idx) {
-  Event e = events.top();
-  AVLNode *node = e.middle;
-  Vector3f o = e.center;
-  // centers.emplace_back(e.left->value.focus);
-  // centers.emplace_back(node->value.focus);
-  // centers.emplace_back(e.right->value.focus);
-  vector<int> vert_idx(3, 0);
-  vert_idx[0] = e.left->value.index;
-  vert_idx[1] = e.right->value.index;
-  vert_idx[2] = node->value.index;
-  // cout<<"left="<<e.left->value.focus.x()<<",
-  // "<<e.left->value.focus.y()<<endl;
-  // cout<<"middle="<<node->value.focus.x()<<", "<<node->value.focus.y()<<endl;
-  // cout<<"right="<<e.right->value.focus.x()<<",
-  // "<<e.right->value.focus.y()<<endl;
-  DelaunayMesh->addFace(idx, vert_idx);
+    Event e = events.top();
+    AVLNode *node = e.middle;
+    Vector3f o = e.center;
+    // centers.emplace_back(e.left->value.focus);
+    // centers.emplace_back(node->value.focus);
+    // centers.emplace_back(e.right->value.focus);
+    vector<int> vert_idx(3, 0);
+    vert_idx[0] = e.left->value.index;
+    vert_idx[1] = e.right->value.index;
+    vert_idx[2] = node->value.index;
+    // cout<<"left="<<e.left->value.focus.x()<<",
+    // "<<e.left->value.focus.y()<<endl;
+    // cout<<"middle="<<node->value.focus.x()<<",
+    // "<<node->value.focus.y()<<endl;
+    // cout<<"right="<<e.right->value.focus.x()<<",
+    // "<<e.right->value.focus.y()<<endl;
+    DelaunayMesh->addFace(idx, vert_idx);
 
-  // Vector3f zero_vec(0.0f, 0.0f, 0.0f);
-  // edges_map[pair<int,int>(vert_idx(0),vert_idx(1))] = new VoronoiEdge();
-  // edges_map[pair<int,int>(vert_idx(0),vert_idx(1))]->end_point = o;
+    // Vector3f zero_vec(0.0f, 0.0f, 0.0f);
+    // edges_map[pair<int,int>(vert_idx(0),vert_idx(1))] = new VoronoiEdge();
+    // edges_map[pair<int,int>(vert_idx(0),vert_idx(1))]->end_point = o;
 
-  // edges_map[pair<int,int>(vert_idx(1),vert_idx(2))] = new VoronoiEdge();
-  // edges_map[pair<int,int>(vert_idx(1),vert_idx(2))]->end_point = o;
-  // if(edges_map.find(pair<int,int>(vert_idx(2),vert_idx(1)))!=edges_map.end()){
-  //     centers.emplace_back(o);
-  //     centers.emplace_back(edges_map[pair<int,int>(vert_idx(2),vert_idx(1))]->end_point);
-  //     centers.emplace_back(zero_vec);
-  // }
-  // edges_map[pair<int,int>(vert_idx(2),vert_idx(0))] = new VoronoiEdge();
-  // edges_map[pair<int,int>(vert_idx(2),vert_idx(0))]->end_point = o;
-  // if(edges_map.find(pair<int,int>(vert_idx(0),vert_idx(2)))!=edges_map.end()){
-  //     centers.emplace_back(o);
-  //     centers.emplace_back(edges_map[pair<int,int>(vert_idx(0),vert_idx(2))]->end_point);
-  //     centers.emplace_back(zero_vec);
-  // }
-  deleteEvents(node);
-  if (node->lnode && node->rnode) {
-    priority_queue<Event> tmp_q;
-    int balanceFactor = node->diff();
-    AVLNode *tmp = NULL;
-    if (balanceFactor >= 0) {
-      tmp = node->prev_node;
-    } else {
-      tmp = node->succ_node;
+    // edges_map[pair<int,int>(vert_idx(1),vert_idx(2))] = new VoronoiEdge();
+    // edges_map[pair<int,int>(vert_idx(1),vert_idx(2))]->end_point = o;
+    // if(edges_map.find(pair<int,int>(vert_idx(2),vert_idx(1)))!=edges_map.end()){
+    //     centers.emplace_back(o);
+    //     centers.emplace_back(edges_map[pair<int,int>(vert_idx(2),vert_idx(1))]->end_point);
+    //     centers.emplace_back(zero_vec);
+    // }
+    // edges_map[pair<int,int>(vert_idx(2),vert_idx(0))] = new VoronoiEdge();
+    // edges_map[pair<int,int>(vert_idx(2),vert_idx(0))]->end_point = o;
+    // if(edges_map.find(pair<int,int>(vert_idx(0),vert_idx(2)))!=edges_map.end()){
+    //     centers.emplace_back(o);
+    //     centers.emplace_back(edges_map[pair<int,int>(vert_idx(0),vert_idx(2))]->end_point);
+    //     centers.emplace_back(zero_vec);
+    // }
+    deleteEvents(node);
+    if (node->lnode && node->rnode) {
+        priority_queue<Event> tmp_q;
+        int balanceFactor = node->diff();
+        AVLNode *tmp = NULL;
+        if (balanceFactor >= 0) {
+            tmp = node->prev_node;
+        } else {
+            tmp = node->succ_node;
+        }
+        while (!events.empty()) {
+            Event e = events.top();
+            if (e.left == tmp) {
+                e.left = node;
+            }
+            if (e.middle == tmp) {
+                e.middle = node;
+            }
+            if (e.right == tmp) {
+                e.right = node;
+            }
+            tmp_q.push(e);
+            events.pop();
+        }
+        events = tmp_q;
     }
-    while (!events.empty()) {
-      Event e = events.top();
-      if (e.left == tmp) {
-        e.left = node;
-      }
-      if (e.middle == tmp) {
-        e.middle = node;
-      }
-      if (e.right == tmp) {
-        e.right = node;
-      }
-      tmp_q.push(e);
-      events.pop();
-    }
-    events = tmp_q;
-  }
-  pair<AVLNode *, AVLNode *> p = BeachLine->deleteParabola(node);
+    pair<AVLNode *, AVLNode *> p = BeachLine->deleteParabola(node);
 
-  addCircleEvent(p.first);
-  // if(p.first)
-  //     addCircleEvent(p.first->prev_node);
-  addCircleEvent(p.second);
-  // if(p.second)
-  //     addCircleEvent(p.second->succ_node);
+    addCircleEvent(p.first);
+    // if(p.first)
+    //     addCircleEvent(p.first->prev_node);
+    addCircleEvent(p.second);
+    // if(p.second)
+    //     addCircleEvent(p.second->succ_node);
 }
 
 bool equal(priority_queue<Event> &a, priority_queue<Event> &b) {
-  if (a.size() != b.size())
-    return false;
-  priority_queue<Event> tmp1 = a;
-  priority_queue<Event> tmp2 = b;
+    if (a.size() != b.size())
+        return false;
+    priority_queue<Event> tmp1 = a;
+    priority_queue<Event> tmp2 = b;
 
-  while (!tmp1.empty()) {
-    Event e1 = tmp1.top();
-    Event e2 = tmp2.top();
-    if (e1.left == e2.left && e1.middle == e2.middle && e1.right == e2.right) {
-      tmp1.pop();
-      tmp2.pop();
-    } else {
-      return false;
+    while (!tmp1.empty()) {
+        Event e1 = tmp1.top();
+        Event e2 = tmp2.top();
+        if (e1.left == e2.left && e1.middle == e2.middle &&
+            e1.right == e2.right) {
+            tmp1.pop();
+            tmp2.pop();
+        } else {
+            return false;
+        }
     }
-  }
-  return true;
+    return true;
 }
 
 void Voronoi::generate(float guideline) {
-  auto it = points_map.begin();
-  int idx = 0;
-  while (it != points_map.end()) {
-    Vector3f e = it->first;
-    if (e.y() < guideline)
-      break;
-    if (!events.empty() && events.top().lowest_y > e.y()) {
-      processEvent(idx++);
-    } else {
-      processVertex(e, it->second);
-      ++it;
+    auto it = points_map.begin();
+    int idx = 0;
+    while (it != points_map.end()) {
+        Vector3f e = it->first;
+        if (e.y() < guideline)
+            break;
+        if (!events.empty() && events.top().lowest_y > e.y()) {
+            processEvent(idx++);
+        } else {
+            processVertex(e, it->second);
+            ++it;
+        }
     }
-  }
-  while (!events.empty()) {
-    Vector3f e = it->first;
-    priority_queue<Event> tmp_q = events;
-    if (events.top().lowest_y >= guideline)
-      processEvent(idx++);
-    if (equal(tmp_q, events)) {
-      break;
+    while (!events.empty()) {
+        Vector3f e = it->first;
+        priority_queue<Event> tmp_q = events;
+        if (events.top().lowest_y >= guideline)
+            processEvent(idx++);
+        if (equal(tmp_q, events)) {
+            break;
+        }
     }
-  }
-  node_list = BeachLine->updateBeachLine(guideline);
-  DelaunayMesh->generateVoronoi(VoronoiMesh);
-  // for(int i=0;i<node_list.size();++i){
-  //     cout<<"node: "<<node_list[i]->value.focus.x()<<",
-  //     "<<node_list[i]->value.focus.y()<<endl;
-  // }
-  // cout<<"end guideline"<<endl;
+    node_list = BeachLine->updateBeachLine(guideline);
+    DelaunayMesh->generateVoronoi(VoronoiMesh);
+    // for(int i=0;i<node_list.size();++i){
+    //     cout<<"node: "<<node_list[i]->value.focus.x()<<",
+    //     "<<node_list[i]->value.focus.y()<<endl;
+    // }
+    // cout<<"end guideline"<<endl;
 }
 
 // void Voronoi::getPoints(GLFWwindow *window, int button, int action, int
@@ -334,92 +342,92 @@ unsigned long long prev_timestamp = 0;
 unsigned long long timestamp = 0;
 
 void Voronoi::randomMovePoints() {
-  //    int screenWidth = window->width();
-  //    int screenHeight = window->height();
+    //    int screenWidth = window->width();
+    //    int screenHeight = window->height();
 
-  srand((unsigned)time(NULL));
-  auto now = chrono::system_clock::now();
-  auto ms =
-      chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
-      1000;
-  timestamp = ms.count();
+    srand((unsigned)time(NULL));
+    auto now = chrono::system_clock::now();
+    auto ms =
+        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
+        1000;
+    timestamp = ms.count();
 
-  if (timestamp - prev_timestamp > (unsigned long long)20) {
-    std::map<Eigen::Vector3f, int, VectorCmp> tmp_map;
-    for (auto it = points_map.begin(); it != points_map.end(); ++it) {
-      float x = rand() % 2 - 0.5f;
-      float y = rand() % 2 - 0.5f;
-      Vector3f pos = {it->first.x() + x, it->first.y() + y, 0.0f};
-      if (tmp_map.find(pos) == tmp_map.end())
-        tmp_map.insert(pair<Vector3f, int>(pos, tmp_map.size()));
-      else
-        continue;
+    if (timestamp - prev_timestamp > (unsigned long long)20) {
+        std::map<Eigen::Vector3f, int, VectorCmp> tmp_map;
+        for (auto it = points_map.begin(); it != points_map.end(); ++it) {
+            float x = rand() % 2 - 0.5f;
+            float y = rand() % 2 - 0.5f;
+            Vector3f pos = {it->first.x() + x, it->first.y() + y, 0.0f};
+            if (tmp_map.find(pos) == tmp_map.end())
+                tmp_map.insert(pair<Vector3f, int>(pos, tmp_map.size()));
+            else
+                continue;
+        }
+        points_map = tmp_map;
+        prev_timestamp = timestamp;
     }
-    points_map = tmp_map;
-    prev_timestamp = timestamp;
-  }
 }
 
 void Voronoi::improveMesh() {
-  auto now = chrono::system_clock::now();
-  auto ms =
-      chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
-      1000;
-  timestamp = ms.count();
+    auto now = chrono::system_clock::now();
+    auto ms =
+        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
+        1000;
+    timestamp = ms.count();
 
-  if (timestamp - prev_timestamp > (unsigned long long)20) {
-    genDVPair();
-    DelaunayMesh->meshImprove(points_map);
-    prev_timestamp = timestamp;
-  }
+    if (timestamp - prev_timestamp > (unsigned long long)20) {
+        genDVPair();
+        DelaunayMesh->meshImprove(points_map);
+        prev_timestamp = timestamp;
+    }
 }
 
 // Voronoi *Voronoi::GLFWCallbackWrapper::static_voronoi = nullptr;
 
 void Voronoi::resetRuntimeResource() {
-  centers.clear();
-  edges_map.clear();
-  events = priority_queue<Event>();
-  delete BeachLine;
-  delete DelaunayMesh;
-  delete VoronoiMesh;
-  VoronoiMesh = new Mesh();
-  DelaunayMesh = new Mesh();
-  BeachLine = new AVL();
+    centers.clear();
+    edges_map.clear();
+    events = priority_queue<Event>();
+    delete BeachLine;
+    delete DelaunayMesh;
+    delete VoronoiMesh;
+    VoronoiMesh = new Mesh();
+    DelaunayMesh = new Mesh();
+    BeachLine = new AVL();
 }
 
 void Voronoi::genDVPair() {
-  resetRuntimeResource();
-  auto it = points_map.begin();
-  int idx = 0;
-  while (it != points_map.end()) {
-    Vector3f e = it->first;
-    if (!events.empty() && events.top().lowest_y > e.y()) {
-      processEvent(idx++);
-    } else {
-      processVertex(e, it->second);
-      ++it;
+    resetRuntimeResource();
+    auto it = points_map.begin();
+    int idx = 0;
+    while (it != points_map.end()) {
+        Vector3f e = it->first;
+        if (!events.empty() && events.top().lowest_y > e.y()) {
+            processEvent(idx++);
+        } else {
+            processVertex(e, it->second);
+            ++it;
+        }
     }
-  }
-  while (!events.empty()) {
-    processEvent(idx++);
-  }
-  DelaunayMesh->generateVoronoi(VoronoiMesh);
+    while (!events.empty()) {
+        processEvent(idx++);
+    }
+    DelaunayMesh->generateVoronoi(VoronoiMesh);
 }
 
 void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
-  points_map.clear();
-  int screenWidth = window->width();
-  int screenHeight = window->height();
-  srand((unsigned)time(NULL));
-  for (int i = 0; i < number; ++i) {
-    float x = (float)(rand() % (2 * screenWidth) - screenWidth);
-    float y = (float)(rand() % (2 * screenHeight) - screenHeight);
-    // cout<<"x="<<x<<",y="<<y<<endl;
-    Vector3f pos = {x, y, 0.0f};
-    if (points_map.find(pos) == points_map.end())
-      points_map.insert(pair<Vector3f, int>(pos, points_map.size()));
-    else
-      continue;
-  }
+    points_map.clear();
+    int screenWidth = window->width();
+    int screenHeight = window->height();
+    srand((unsigned)time(NULL));
+    for (int i = 0; i < number; ++i) {
+        float x = (float)(rand() % (2 * screenWidth) - screenWidth);
+        float y = (float)(rand() % (2 * screenHeight) - screenHeight);
+        // cout<<"x="<<x<<",y="<<y<<endl;
+        Vector3f pos = {x, y, 0.0f};
+        if (points_map.find(pos) == points_map.end())
+            points_map.insert(pair<Vector3f, int>(pos, points_map.size()));
+        else
+            continue;
+    }
 }

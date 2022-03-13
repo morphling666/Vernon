@@ -1,9 +1,10 @@
 #ifndef SCENE_H
 #define SCENE_H
 
-#include "basic_shape/object.h"
+#include "basic_shape/triangle.h"
 #include "light/light.h"
 #include "physical_engine/motion.h"
+#include "Shader.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
@@ -11,74 +12,88 @@
 //#define FACES_MODE  1
 //#define EDGES_MODE  2
 //#define VERTEX_MODE 4
+enum objectType {POLY_MESH, POINTS_CLOUD, CURVE};
+enum Direction {FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN};
 
 struct Camera {
-  Eigen::Vector3f position;
-  Eigen::Vector3f direction;
-  Eigen::Vector3f v;
-  Eigen::Vector3f u;
+    Camera() {}
+    Camera(const Camera &camera) {
+        position = camera.position;
+        direction = camera.direction;
+        v = camera.v;
+        u = camera.u;
+    }
+    Camera &operator=(Camera &camera) {
+        position = camera.position;
+        direction = camera.direction;
+        v = camera.v;
+        u = camera.u;
+        return *this;
+    }
+    Eigen::Vector3f position;
+    Eigen::Vector3f direction;
+    Eigen::Vector3f v;
+    Eigen::Vector3f u;
 };
 
 class Scene {
 public:
-  Scene() {
-    current_window = nullptr;
-    renderMode = FACES_MODE;
-  }
-  Scene(int scr_width, int scr_height) {
-    current_window = nullptr;
-    renderMode = FACES_MODE;
-    screenWidth = scr_width;
-    screenHeight = scr_height;
-    camera.position = {0.0f, 0.0f, -4.0f};
-    camera.direction = {0.0f, 0.0f, 1.0f};
-  }
-  Scene(const Scene &scene) {
-    screenWidth = scene.screenWidth;
-    screenHeight = scene.screenHeight;
-    camera.position = scene.camera.position;
-    camera.direction = scene.camera.direction;
-  }
-  Scene &operator=(const Scene &scene) {
-    screenWidth = scene.screenWidth;
-    screenHeight = scene.screenHeight;
-    camera.position = scene.camera.position;
-    camera.direction = scene.camera.direction;
-    return *this;
-  }
-  void AddObject(Object *obj) {
-    objects.emplace_back(obj);
-    Mesh *mesh = obj->get_mesh();
-    motion.setMesh(mesh);
-    motion.setFrame(1.0f / 50.0f);
-  }
-  void AddLight(Light &l) { lights.emplace_back(l); }
-
-  void setCurrentWindow(QOpenGLWidget *widget);
-  void render_vertex(QOpenGLShaderProgram &vertexShader);
-  void render_edge(QOpenGLShaderProgram &edgeShader);
-  void render_face(QOpenGLShaderProgram &faceShader);
-  void render_default();
-  void setRenderMode(int mode);
-  void get_uv();
-  void smooth(int level, bool is_global);
-  void genLOD(int level);
-  void setMotion();
-  void RayTracing() {}
-  ~Scene();
+    Scene() {
+        current_window = nullptr;
+        renderMode = FACES_MODE;
+        //initScene();
+    }
+    Scene(int scr_width, int scr_height) {
+        current_window = nullptr;
+        renderMode = FACES_MODE;
+        screenWidth = scr_width;
+        screenHeight = scr_height;
+        //initScene();
+    }
+    void AddObject(Object *obj) {
+        objects.emplace_back(obj);
+        Mesh *mesh = obj->get_mesh();
+        motion.setMesh(mesh);
+        motion.setFrame(1.0f / 50.0f);
+    }
+    void loadObject(std::string &objPath, objectType type = POLY_MESH);
+    void AddLight(Light &l) { lights.emplace_back(l); }
+    void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
+    void cameraMove(Direction dir, float move_rate = 0.1f);
+    void updateWheelMove(QPointF &delta);
+    void setCurrentWindow(QOpenGLWidget *widget);
+    void render_default();
+    void render();
+    void setRenderMode(int mode);
+    void initScene();
+    glm::mat4x4 &getProjection() { return projection; }
+    glm::mat4x4 &getModel() { return model; }
+    glm::mat4x4 &getView() { return view; }
+    std::vector<Light> &getLight() { return lights; }
+    int getScreenWidth() { return screenWidth; }
+    int getScreenHeigth() { return screenHeight; }
+    Camera &getCamera() { return camera; }
+    void get_uv();
+    void smooth(int level, bool is_global);
+    void genLOD(int level);
+    void setMotion();
+    void RayTracing() {}
+    ~Scene();
 
 private:
-  int renderMode;
-  QOpenGLWidget *current_window;
-  std::vector<Object *> objects;
-  Camera camera;
-  Motion motion;
-  std::vector<Light> lights;
-  QMatrix4x4 projection;
-  QMatrix4x4 model;
-  QMatrix4x4 view;
-  int screenWidth;
-  int screenHeight;
+    void generateCameraRotate();
+    int renderMode;
+    QOpenGLWidget *current_window;
+    std::vector<Object *> objects;
+    Camera camera;
+    Motion motion;
+    Shader sceneShader;
+    std::vector<Light> lights;
+    glm::mat4x4 projection;
+    glm::mat4x4 model;
+    glm::mat4x4 view;
+    int screenWidth;
+    int screenHeight;
 };
 
 #endif

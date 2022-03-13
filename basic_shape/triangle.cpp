@@ -4,20 +4,20 @@
 using namespace std;
 using namespace Eigen;
 
-void Triangle::render_vertex(QOpenGLShaderProgram &vertexShader) {
-  mesh->render_vertex(vertexShader);
+void Triangle::render_vertex() {
+    mesh->render_vertex();
 }
 
-void Triangle::render_edge(QOpenGLShaderProgram &edgeShader) {
-  mesh->render_edge(edgeShader);
+void Triangle::render_edge() {
+    mesh->render_edge();
 }
 
-void Triangle::render_face(QOpenGLShaderProgram &faceShader) {
-  mesh->render_face(faceShader);
+void Triangle::render_face() {
+    mesh->render_face();
 }
 
 void Triangle::reconstruct_mesh(string &pointsCloudFilePath) {
-  mesh->reconstruct_mesh(pointsCloudFilePath);
+    mesh->reconstruct_mesh(pointsCloudFilePath);
 }
 
 void Triangle::generateShpere() { mesh->generateShpere(); }
@@ -25,7 +25,11 @@ void Triangle::generateShpere() { mesh->generateShpere(); }
 void Triangle::get_uv() { mesh->getUVMap(CotangentWeight); }
 
 void Triangle::smooth(int level, bool is_global) {
-  mesh->smooth(level, is_global);
+    mesh->smooth(level, is_global);
 }
 
 void Triangle::genLOD(int level) { mesh->genLOD(level); }
+
+void Triangle::addScene(Scene *scene) {
+    mesh->addScene(scene);
+}
