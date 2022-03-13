@@ -187,7 +187,6 @@ void Mesh::render_normal() {
 }
 
 void Mesh::render_face() {
-    render_coordinate();
     faceShader.shaderBind();
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
@@ -296,6 +295,16 @@ void Mesh::render_coordinate() {
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     coordShader.shaderRelease();
+}
+
+void Mesh::render(int renderMode) {
+    render_coordinate();
+    if (renderMode & FACES_MODE)
+        render_face();
+    if (renderMode & EDGES_MODE)
+        render_edge();
+    if (renderMode & VERTEX_MODE)
+        render_vertex();
 }
 
 vector<int> &Mesh::getAdjacentVertex(int u, int v) {

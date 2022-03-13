@@ -198,12 +198,7 @@ void Scene::genLOD(int level) {
 void Scene::render() {
     render_default();
     for (auto &obj : objects) {
-        if (renderMode & FACES_MODE)
-            obj->render_face();
-        if (renderMode & EDGES_MODE)
-            obj->render_edge();
-        if (renderMode & VERTEX_MODE)
-            obj->render_vertex();
+        obj->render(renderMode);
     }
 }
 

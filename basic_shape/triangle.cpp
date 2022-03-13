@@ -10,6 +10,8 @@ void Triangle::render_edge() { mesh->render_edge(); }
 
 void Triangle::render_face() { mesh->render_face(); }
 
+void Triangle::render(int renderMode) { mesh->render(renderMode); }
+
 void Triangle::reconstruct_mesh(string &pointsCloudFilePath) {
     mesh->reconstruct_mesh(pointsCloudFilePath);
 }

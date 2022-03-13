@@ -296,6 +296,7 @@ public:
     void render_normal();
     void render_face();
     void render_coordinate();
+    void render(int renderMode);
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(Mesh *voronoi);
     void ComputeVertexNormal();
