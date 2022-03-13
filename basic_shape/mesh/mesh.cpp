@@ -298,7 +298,9 @@ void Mesh::render_coordinate() {
 }
 
 void Mesh::render(int renderMode) {
+    //cout<<renderMode<<endl;
     render_coordinate();
+    //cout<<"here"<<endl;
     if (renderMode & FACES_MODE)
         render_face();
     if (renderMode & EDGES_MODE)
@@ -950,6 +952,7 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface) {
             vertex_idx += 3;
         }
     }
+    max_vert_idx = vertex_idx;
     ComputeVertexNormal();
     delete mc;
 }
@@ -1051,6 +1054,7 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface, float iso,
 void Mesh::generateShpere() {
     SphereSurface *sphere_surface = new SphereSurface(0.6);
     generateImplicitSurface(sphere_surface);
+    centriod = Vector3f::Zero();
     delete sphere_surface;
 }
 

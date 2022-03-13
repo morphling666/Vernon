@@ -5,10 +5,14 @@ using namespace glm;
 void MyOpenGLWidget::initializeGL() {
 
     initializeOpenGLFunctions();
-    glPointSize(10.0);
+    glPointSize(5.0);
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LINE_SMOOTH);
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+//    float range[2];
+//    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
+//    cout<<range[0]<<" "<<range[1]<<endl;
     scene->initScene();
     //    QString vert = "./shaders/default_vertex.vert";
     //    QString frag = "./shaders/default_vertex.frag";
