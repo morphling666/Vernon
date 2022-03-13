@@ -13,6 +13,7 @@ SOURCES += \
     main.cpp \
     mainwindow.cpp \
     Scene.cpp \
+    Shader.cpp \
     basic_shape/triangle.cpp \
     basic_shape/mesh/mesh.cpp \
     physical_engine/motion.cpp \
@@ -28,6 +29,7 @@ HEADERS += \
     MyOpenGLWidget.h \
     mainwindow.h \
     Scene.h \
+    Shader.h \
     physical_engine/motion.h \
     utils/BVH.h \
     utils/graph.h \
