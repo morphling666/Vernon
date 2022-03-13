@@ -298,9 +298,9 @@ void Mesh::render_coordinate() {
 }
 
 void Mesh::render(int renderMode) {
-    //cout<<renderMode<<endl;
+    // cout<<renderMode<<endl;
     render_coordinate();
-    //cout<<"here"<<endl;
+    // cout<<"here"<<endl;
     if (renderMode & FACES_MODE)
         render_face();
     if (renderMode & EDGES_MODE)
