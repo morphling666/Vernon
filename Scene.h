@@ -52,6 +52,7 @@ public:
     }
     void AddObject(Object *obj) {
         objects.emplace_back(obj);
+        obj->addScene(this);
         Mesh *mesh = obj->get_mesh();
         motion.setMesh(mesh);
         motion.setFrame(1.0f / 50.0f);

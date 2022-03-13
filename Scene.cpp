@@ -9,7 +9,6 @@ void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
 void Scene::loadObject(std::string &objPath, objectType type) {
     if (type == POLY_MESH) {
         Triangle *obj = new Triangle(objPath);
-        obj->addScene(this);
         AddObject(obj);
     } else if (type == POINTS_CLOUD) {
         Triangle *obj = new Triangle();
