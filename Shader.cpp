@@ -26,18 +26,16 @@ void Shader::shaderInit(QString &vert, QString &frag) {
     }
 }
 
-void Shader::shaderBind() {
-    shader.bind();
-}
+void Shader::shaderBind() { shader.bind(); }
 
-void Shader::shaderRelease() {
-    shader.release();
-}
+void Shader::shaderRelease() { shader.release(); }
 
-void Shader::SetUniformLocation(void *value, uniformType type, size_t count, const char *name) {
+void Shader::SetUniformLocation(void *value, uniformType type, size_t count,
+                                const char *name) {
     GLuint loc = glGetUniformLocation(shader.programId(), name);
-    if(type == MATRIX4x4) {
-        glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+    if (type == MATRIX4x4) {
+        glUniformMatrix4fv(loc, count, GL_FALSE,
+                           static_cast<const GLfloat *>(value));
     } else if (type == VECTOR3) {
         glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == SCALE) {

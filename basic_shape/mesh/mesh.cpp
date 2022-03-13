@@ -70,8 +70,10 @@ void Mesh::render_vertex() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
-    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
+    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                    "projection");
+    vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+                                    "model");
     vertexShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     glm::vec3 red(1.0f, 0.0f, 0.0f);
     vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
@@ -103,7 +105,8 @@ void Mesh::render_edge() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                  "projection");
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     unsigned int VBO, VAO;
@@ -111,12 +114,12 @@ void Mesh::render_edge() {
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    for(auto it = face_map.begin(); it != face_map.end(); ++it){
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         int i = it->first;
         vector<GLfloat> vertex_data;
         HalfEdgeFace *face = face_map[i];
         HalfEdgeEdge *edge = face->edge;
-        do{
+        do {
             edge = edge->next;
             vertex_data.emplace_back(edge->vertex->position(0));
             vertex_data.emplace_back(edge->vertex->position(1));
@@ -124,15 +127,17 @@ void Mesh::render_edge() {
             vertex_data.emplace_back(edge->vertex->normal(0));
             vertex_data.emplace_back(edge->vertex->normal(1));
             vertex_data.emplace_back(edge->vertex->normal(2));
-        }while(edge!=face->edge);
-        //cout<<vertex_data.size()/6<<endl;
-        glBufferData(GL_ARRAY_BUFFER,vertex_data.size() *
-        sizeof(GLfloat),vertex_data.data(),GL_STATIC_DRAW);
-        glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)0);
+        } while (edge != face->edge);
+        // cout<<vertex_data.size()/6<<endl;
+        glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
+                     vertex_data.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void *)0);
         glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),(void*)(3*sizeof(float)));
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void *)(3 * sizeof(float)));
         glEnableVertexAttribArray(1);
-        glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size()/6);
+        glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size() / 6);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
@@ -144,7 +149,8 @@ void Mesh::render_normal() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                  "projection");
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     unsigned int VBO, VAO;
@@ -187,12 +193,16 @@ void Mesh::render_face() {
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
     Camera camera = viewers->getCamera();
-    for(auto &light : viewers->getLight()) {
-        faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1, "lightPos");
-        faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "cameraPos");
-        faceShader.SetUniformLocation(&light.intensity[0], SCALE, 1, "intensity");
+    for (auto &light : viewers->getLight()) {
+        faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
+                                      "lightPos");
+        faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
+                                      "cameraPos");
+        faceShader.SetUniformLocation(&light.intensity[0], SCALE, 1,
+                                      "intensity");
     }
-    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                  "projection");
     faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     faceShader.SetUniformLocation(material->ka.data(), VECTOR3, 1, "ka");
@@ -242,13 +252,15 @@ void insertVertex(Eigen::Vector3f &v, vector<float> &vertex_vector) {
     vertex_vector.emplace_back(v.z());
 }
 
-void Mesh::render_coordinate(){
+void Mesh::render_coordinate() {
     coordShader.shaderBind();
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
-    coordShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    coordShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
+    coordShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                   "projection");
+    coordShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+                                   "model");
     coordShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);

@@ -1,10 +1,10 @@
 #ifndef SCENE_H
 #define SCENE_H
 
+#include "Shader.h"
 #include "basic_shape/triangle.h"
 #include "light/light.h"
 #include "physical_engine/motion.h"
-#include "Shader.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
@@ -12,8 +12,8 @@
 //#define FACES_MODE  1
 //#define EDGES_MODE  2
 //#define VERTEX_MODE 4
-enum objectType {POLY_MESH, POINTS_CLOUD, CURVE};
-enum Direction {FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN};
+enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
+enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 
 struct Camera {
     Camera() {}
@@ -41,14 +41,14 @@ public:
     Scene() {
         current_window = nullptr;
         renderMode = FACES_MODE;
-        //initScene();
+        // initScene();
     }
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
         renderMode = FACES_MODE;
         screenWidth = scr_width;
         screenHeight = scr_height;
-        //initScene();
+        // initScene();
     }
     void AddObject(Object *obj) {
         objects.emplace_back(obj);
