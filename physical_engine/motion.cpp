@@ -5,15 +5,27 @@ using namespace std;
 
 void Motion::setFrame(float delat_t) { frame_interval = delat_t; }
 
-void Motion::setMesh(Mesh *ms) {
-    mesh = ms;
-    mesh->getVertex(points);
-    rigid.init(points, mesh->getCentriod());
+void Motion::addRigidObject(Object *obj) {
+    RigidBody rigid;
+    rigid.init(obj);
+    rigid_objects.emplace_back(rigid);
 }
 
 void Motion::update() {
-    rigid.updateStatus(frame_interval);
-    mesh->updateVertex(rigid.particle);
+//    for(auto &rigid : rigid_objects) {
+//        rigid.updateStatus(frame_interval);
+//        rigid.obj->get_mesh()->updateVertex(rigid.particle);
+//    }
+    for(int i = 0; i < rigid_objects.size(); ++i) {
+        RigidBody rigid = rigid_objects[i];
+        for(int j = 0; j < rigid_objects.size(); ++j) {
+            if(i != j) {
+                rigid_objects[i].rigidContact(rigid_objects[j]);
+            }
+        }
+        rigid_objects[i].updateStatus(frame_interval);
+        rigid_objects[i].obj->get_mesh()->updateVertex(rigid.particle);
+    }
 }
 
 RigidBody::RigidBody() {
@@ -36,11 +48,13 @@ RigidBody::RigidBody(float m, Eigen::Vector3f &points) {
     R = Eigen::Matrix3f::Identity();
 }
 
-void RigidBody::init(std::vector<Eigen::Vector3f> &points, Eigen::Vector3f &r) {
-    particle = points;
-    x = r;
-    centroid = r;
-    size_t n = points.size();
+void RigidBody::init(Object *o) {
+    Mesh *mesh = o->get_mesh();
+    mesh->getVertex(particle);
+    x = mesh->getCentriod();
+    centroid = x;
+    size_t n = particle.size();
+    obj = o;
     v.setZero();
     v = Eigen::Vector3f(0.0f, 1.0f, 1.0f);
     int index = 0; // static_cast<int>(arc4random()) % n;
@@ -48,8 +62,9 @@ void RigidBody::init(std::vector<Eigen::Vector3f> &points, Eigen::Vector3f &r) {
     addForce(extern_force, index);
     Eigen::Vector3f graviton(0.0f, -1.0f, 0.0f);
     addGraviton(9.8, graviton);
-    // cout<<q.toRotationMatrix()<<endl;
+    box.buildBox(particle);
 }
+
 void RigidBody::setCentriod(Eigen::Vector3f &r) {
     x = r;
     centroid = r;
@@ -73,6 +88,9 @@ Eigen::Matrix3f RigidBody::Star(Eigen::Vector3f &a) {
 }
 
 void RigidBody::updateStatus(float delt_t) {
+    if(obj->is_freezed()) {
+        return;
+    }
     v += delt_t / mass * force;
     x += delt_t * v;
     torque.setZero();
@@ -106,4 +124,34 @@ void RigidBody::updateStatus(float delt_t) {
     F.clear();
     F_index.clear();
     // cout<<"after force="<<force<<endl;
+}
+
+void RigidBody::rigidContact(RigidBody &rigid) {
+    if(obj->is_freezed()) {
+        return;
+    }
+//    vector<int> contact_index;
+//    Vector3f direction;
+//    float epi = 0.0f;
+//    float k = 10.0f;
+//    for(int i = 0; i < particle.size(); ++i) {
+//        if(rigid.obj->get_mesh()->sdf(particle[i]) < 0)
+//            contact_index.emplace_back(i);
+//    }
+//    if(!contact_index.size())
+//        return;
+//    Vector3f point(Vector3f::Zero());
+//    for(auto &index : contact_index) {
+//        point += particle[index];
+//    }
+//    point /= contact_index.size();
+//    Ray ray;
+//    ray.position = point;
+//    ray.direction = v;
+//    float dist = rigid.box.innerIntersection(ray, direction);
+//    Vector3f response_force = k * (epi - dist) * direction;
+//    for(auto &index : contact_index) {
+//        addForce(response_force, index);
+//    }
+
 }

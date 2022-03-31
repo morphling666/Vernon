@@ -436,8 +436,8 @@ void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
 
 void generateGrids(BoundBox &bb, ImplicitSurface *surface, float grid_len,
                    vector<Grid> &grids) {
-    Vector3f min_vert = bb.getMinVertex();
-    Vector3f max_vert = bb.getMaxVertex();
+    Vector3f min_vert = bb.minVertex;
+    Vector3f max_vert = bb.maxVertex;
     float truncation = 0.16;
     unordered_set<Vector3i, Vector3iHash> grid_set;
     for (float i = min_vert.x(); i <= max_vert.x(); i += grid_len) {

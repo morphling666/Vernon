@@ -3,16 +3,18 @@
 
 #include "types/types.h"
 #include <iostream>
+#include "basic_shape/object.h"
 
 struct RigidBody {
     RigidBody();
     RigidBody(float m, Eigen::Vector3f &points);
-    void init(std::vector<Eigen::Vector3f> &points, Eigen::Vector3f &r);
+    void init(Object *o);
     void setCentriod(Eigen::Vector3f &r);
     void addForce(Eigen::Vector3f &f, int index);
     void addGraviton(float g, Eigen::Vector3f &dir);
     Eigen::Matrix3f Star(Eigen::Vector3f &a);
     void updateStatus(float delt_t);
+    void rigidContact(RigidBody &rigid);
     float mass;
     Eigen::Matrix3f Ibody;
     Eigen::Matrix3f IbodyInverse;
@@ -31,6 +33,8 @@ struct RigidBody {
     std::vector<int> F_index;
     std::vector<Eigen::Vector3f> F;
     std::vector<Eigen::Vector3f> particle;
+    BoundBox box;
+    Object *obj;
 };
 
 #endif

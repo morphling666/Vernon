@@ -14,10 +14,12 @@ public:
     virtual void genLOD(int level) = 0;
     virtual void addScene(Scene *scene) = 0;
     Mesh *get_mesh() { return mesh; }
-
+    bool is_freezed() { return freeze; }
+    void change_status(bool fr) { freeze = fr; }
 protected:
     Eigen::Vector3f coordinate;
     Mesh *mesh;
+    bool freeze = true;
 };
 
 #endif
