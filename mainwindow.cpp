@@ -21,13 +21,15 @@ MainWindow::MainWindow(QWidget *parent)
             SLOT(set_smooth_level()));
     connect(ui->LOD, SIGNAL(valueChanged(int)), this,
             SLOT(set_level_of_detail()));
-    connect(ui->Sphere, SIGNAL(clicked()), this, SLOT(generate_sphere()));
     connect(ui->actionPoints_Mode, SIGNAL(triggered()), this,
             SLOT(set_display_mode()));
     connect(ui->actionEdges_Mode, SIGNAL(triggered()), this,
             SLOT(set_display_mode()));
     connect(ui->actionFaces_Mode, SIGNAL(triggered()), this,
             SLOT(set_display_mode()));
+    connect(ui->Sphere, SIGNAL(clicked()), this, SLOT(generate_sphere()));
+    connect(ui->Cube, SIGNAL(clicked()), this, SLOT(generate_cube()));
+    connect(ui->Curve, SIGNAL(clicked()), this, SLOT(generate_curve()));
 }
 
 void MainWindow::set_mesh() {
@@ -81,5 +83,8 @@ void MainWindow::set_level_of_detail() {
 }
 
 void MainWindow::generate_sphere() { ui->openGLWidget->generate_sphere(); }
+
+void MainWindow::generate_cube() { }
+void MainWindow::generate_curve() { }
 
 MainWindow::~MainWindow() { delete ui; }

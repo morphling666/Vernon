@@ -28,6 +28,8 @@ public slots:
     void set_smooth_level();
     void set_level_of_detail();
     void generate_sphere();
+    void generate_cube();
+    void generate_curve();
     void set_display_mode();
 };
 #endif // MAINWINDOW_H

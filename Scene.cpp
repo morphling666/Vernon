@@ -6,6 +6,17 @@ using namespace Eigen;
 
 void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
 
+void Scene::AddObject(Object *obj) {
+    objects.emplace_back(obj);
+    obj->addScene(this);
+    bvh.clear();
+    //bvh.buildBVHTree(objects);
+    motion.setFrame(1.0f / 50.0f);
+    //obj->change_status(false);
+    motion.addRigidObject(obj);
+    obj->change_status(false);
+}
+
 void Scene::loadObject(std::string &objPath, objectType type) {
     if (type == POLY_MESH) {
         Triangle *obj = new Triangle(objPath);

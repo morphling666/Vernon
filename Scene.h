@@ -5,13 +5,11 @@
 #include "basic_shape/triangle.h"
 #include "light/light.h"
 #include "physical_engine/motion.h"
+#include "utils/BVH.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
 
-//#define FACES_MODE  1
-//#define EDGES_MODE  2
-//#define VERTEX_MODE 4
 enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 
@@ -41,22 +39,14 @@ public:
     Scene() {
         current_window = nullptr;
         renderMode = FACES_MODE;
-        // initScene();
     }
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
         renderMode = FACES_MODE;
         screenWidth = scr_width;
         screenHeight = scr_height;
-        // initScene();
     }
-    void AddObject(Object *obj) {
-        objects.emplace_back(obj);
-        obj->addScene(this);
-        Mesh *mesh = obj->get_mesh();
-        motion.setMesh(mesh);
-        motion.setFrame(1.0f / 50.0f);
-    }
+    void AddObject(Object *obj);
     void loadObject(std::string &objPath, objectType type = POLY_MESH);
     void AddLight(Light &l) { lights.emplace_back(l); }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
@@ -86,8 +76,11 @@ private:
     int renderMode;
     QOpenGLWidget *current_window;
     std::vector<Object *> objects;
+    std::vector<BoundBox> boxes;
+    Object *selected_objects;
     Camera camera;
     Motion motion;
+    BVHTree bvh;
     Shader sceneShader;
     std::vector<Light> lights;
     glm::mat4x4 projection;

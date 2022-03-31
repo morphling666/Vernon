@@ -31,10 +31,12 @@ HEADERS += \
     Scene.h \
     Shader.h \
     physical_engine/motion.h \
+    utils/boundbox.h \
     utils/BVH.h \
     utils/graph.h \
     utils/kdtree.h \
     utils/marching_cubes.h \
+    utils/octree.h \
     voronoi/AVL.h \
     voronoi/voronoi.h \
     basic_shape/object.h \
@@ -43,7 +45,6 @@ HEADERS += \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
     light/light.h \
-    utils/octree.h \
     physical_engine/rigid_body.h \
     types/types.h
 
