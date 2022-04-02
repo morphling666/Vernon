@@ -1,4 +1,5 @@
 #include "MyOpenGLWidget.h"
+#include "ui_mainwindow.h"
 #include <chrono>
 using namespace glm;
 
@@ -112,7 +113,14 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
         qDebug() << "press: " << press_pos.x() << ", " << press_pos.y();
+        //Object *obj = NULL;
+        scene->hitObject(press_pos);
     }
+}
+
+void MyOpenGLWidget::status_update() {
+    scene->objectUpdate();
+    update();
 }
 
 void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
@@ -130,19 +138,7 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     int key = event->key();
     switch (key) {
     case Qt::Key_Y: {
-        int times = 60;
-        while (times) {
-            auto now = chrono::system_clock::now();
-            auto ms = chrono::duration_cast<chrono::milliseconds>(
-                now.time_since_epoch());
-            timestamp = ms.count();
-            if (timestamp - prev_timpstamp > (unsigned long long)20) {
-                scene->setMotion();
-                repaint();
-                --times;
-                prev_timpstamp = timestamp;
-            }
-        }
+        simulation_start();
         break;
     }
     case Qt::Key_W: {
@@ -170,6 +166,32 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         break;
     }
     }
+    update();
+}
+
+void MyOpenGLWidget::simulation_start() {
+    double sim_time = ui->sim_time->value();
+    float fps = ui->fps->value();
+    double interval = 1000.0 / fps;
+    scene->initMotion(fps);
+    int times = static_cast<int>(sim_time * fps);
+    //int times = 60;
+    while (times) {
+        auto now = chrono::system_clock::now();
+        auto ms = chrono::duration_cast<chrono::milliseconds>(
+            now.time_since_epoch());
+        timestamp = ms.count();
+        if (timestamp - prev_timpstamp > static_cast<unsigned long long>(interval)) {
+            scene->updateMotion();
+            repaint();
+            --times;
+            prev_timpstamp = timestamp;
+        }
+    }
+}
+
+void MyOpenGLWidget::simulation_reset() {
+    scene->resetMotion();
     update();
 }
 

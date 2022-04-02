@@ -7,8 +7,9 @@
 
 struct RigidBody {
     RigidBody();
-    RigidBody(float m, Eigen::Vector3f &points);
-    void init(Object *o);
+    RigidBody(Object *o, float m = 10.0f);
+    void recordInitState();
+    void basicInit();
     void setCentriod(Eigen::Vector3f &r);
     void addForce(Eigen::Vector3f &f, int index);
     void addGraviton(float g, Eigen::Vector3f &dir);
@@ -33,6 +34,7 @@ struct RigidBody {
     std::vector<int> F_index;
     std::vector<Eigen::Vector3f> F;
     std::vector<Eigen::Vector3f> particle;
+    std::vector<Eigen::Vector3f> init_particle;
     BoundBox box;
     Object *obj;
 };

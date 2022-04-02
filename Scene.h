@@ -10,6 +10,8 @@
 #include <QVector3D>
 #include <vector>
 
+class MyOpenGLWidget;
+
 enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 
@@ -47,12 +49,14 @@ public:
         screenHeight = scr_height;
     }
     void AddObject(Object *obj);
+    void hitObject(QPointF &pos);
+    void objectUpdate();
     void loadObject(std::string &objPath, objectType type = POLY_MESH);
     void AddLight(Light &l) { lights.emplace_back(l); }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
     void updateWheelMove(QPointF &delta);
-    void setCurrentWindow(QOpenGLWidget *widget);
+    void setCurrentWindow(MyOpenGLWidget *widget);
     void render_default();
     void render();
     void setRenderMode(int mode);
@@ -67,14 +71,16 @@ public:
     void get_uv();
     void smooth(int level, bool is_global);
     void genLOD(int level);
-    void setMotion();
+    void initMotion(float fps);
+    void resetMotion();
+    void updateMotion();
     void RayTracing() {}
     ~Scene();
 
 private:
     void generateCameraRotate();
     int renderMode;
-    QOpenGLWidget *current_window;
+    MyOpenGLWidget *current_window;
     std::vector<Object *> objects;
     std::vector<BoundBox> boxes;
     Object *selected_objects;
