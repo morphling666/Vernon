@@ -1,20 +1,66 @@
-#include "Scene.h"
+#include "MyOpenGLWidget.h"
+#include "ui_mainwindow.h"
 #include <iostream>
 using namespace std;
 using namespace glm;
 using namespace Eigen;
 
-void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
+void Scene::setCurrentWindow(MyOpenGLWidget *widget) { current_window = widget; }
+
+void Scene::hitObject(QPointF &pos) {
+    if(!objects.size())
+        return;
+    Object *obj = objects[0];
+    Mesh *mesh = obj->get_mesh();
+    Vector3f centroid = mesh->getCentriod();
+    current_window->getUI()->pos_x->setValue(centroid.x());
+    current_window->getUI()->pos_y->setValue(centroid.y());
+    current_window->getUI()->pos_z->setValue(centroid.z());
+    current_window->getUI()->scale_x->setValue(1.0);
+    current_window->getUI()->scale_y->setValue(1.0);
+    current_window->getUI()->scale_z->setValue(1.0);
+    current_window->getUI()->angle_x->setValue(0.0);
+    current_window->getUI()->angle_y->setValue(0.0);
+    current_window->getUI()->angle_z->setValue(0.0);
+}
+
+void Scene::objectUpdate() {
+    double x = current_window->getUI()->pos_x->value();
+    double y = current_window->getUI()->pos_y->value();
+    double z = current_window->getUI()->pos_z->value();
+    double scale_x = current_window->getUI()->scale_x->value();
+    double scale_y = current_window->getUI()->scale_y->value();
+    double scale_z = current_window->getUI()->scale_z->value();
+    double angle_x = current_window->getUI()->angle_x->value();
+    double angle_y = current_window->getUI()->angle_y->value();
+    double angle_z = current_window->getUI()->angle_z->value();
+    Mesh *mesh = objects[0]->get_mesh();
+    vector<Vector3f> points;
+    mesh->getVertex(points);
+    Vector3f centroid = mesh->getCentriod();
+    if(abs(scale_x) < 1e-6)
+        scale_x = 1.0;
+    if(abs(scale_y) < 1e-6)
+        scale_y = 1.0;
+    if(abs(scale_z) < 1e-6)
+        scale_z = 1.0;
+    //cout<<scale_x<<" "<<scale_y<<" "<<scale_z<<endl;
+    for(int i = 0; i < points.size(); ++i) {
+        points[i].x() += (x - centroid.x());
+        points[i].y() += (y - centroid.y());
+        points[i].z() += (z - centroid.z());
+        points[i].x() *= scale_x;
+        points[i].y() *= scale_y;
+        points[i].z() *= scale_z;
+    }
+    mesh->updateVertex(points);
+}
 
 void Scene::AddObject(Object *obj) {
     objects.emplace_back(obj);
     obj->addScene(this);
     bvh.clear();
     //bvh.buildBVHTree(objects);
-    motion.setFrame(1.0f / 50.0f);
-    //obj->change_status(false);
-    motion.addRigidObject(obj);
-    obj->change_status(false);
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
@@ -212,7 +258,17 @@ void Scene::render() {
     }
 }
 
-void Scene::setMotion() { motion.update(); }
+void Scene::initMotion(float fps) {
+    motion.setFrame(fps);
+    for(auto &obj : objects) {
+        motion.addRigidObject(obj);
+        obj->change_status(false);
+    }
+}
+
+void Scene::resetMotion() { motion.reset(); }
+
+void Scene::updateMotion() { motion.update(); }
 
 Scene::~Scene() {
     for (auto &obj : objects) {

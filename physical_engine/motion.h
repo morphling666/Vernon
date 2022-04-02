@@ -7,8 +7,9 @@
 class Motion {
 public:
     Motion() {}
-    void setFrame(float delat_t);
+    void setFrame(float fps);
     void addRigidObject(Object *obj);
+    void reset();
     void update();
 
 private:

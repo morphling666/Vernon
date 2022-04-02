@@ -30,6 +30,22 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->Sphere, SIGNAL(clicked()), this, SLOT(generate_sphere()));
     connect(ui->Cube, SIGNAL(clicked()), this, SLOT(generate_cube()));
     connect(ui->Curve, SIGNAL(clicked()), this, SLOT(generate_curve()));
+    connect(ui->tabWidget, SIGNAL(tabBarClicked(int)), this, SLOT(on_tabWidget_tabBarClicked(int)));
+    connect(ui->pos_x, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->pos_y, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->pos_z, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->scale_x, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->scale_y, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->scale_z, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->angle_x, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->angle_y, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->angle_z, SIGNAL(valueChanged(double)), this, SLOT(status_update()));
+    connect(ui->sim_start, SIGNAL(clicked()), this, SLOT(simulation_start()));
+    connect(ui->sim_reset, SIGNAL(clicked()), this, SLOT(simulation_reset()));
+    ui->tabWidget->setTabText(0, "Properties");
+    ui->tabWidget->setTabText(1, "Animation");
+    ui->openGLWidget->setUI(ui);
+
 }
 
 void MainWindow::set_mesh() {
@@ -87,4 +103,21 @@ void MainWindow::generate_sphere() { ui->openGLWidget->generate_sphere(); }
 void MainWindow::generate_cube() { }
 void MainWindow::generate_curve() { }
 
+void MainWindow::status_update() {
+    ui->openGLWidget->status_update();
+}
+
+void MainWindow::simulation_start() {
+    ui->openGLWidget->simulation_start();
+}
+
+void MainWindow::simulation_reset() {
+    ui->openGLWidget->simulation_reset();
+}
+
 MainWindow::~MainWindow() { delete ui; }
+
+void MainWindow::on_tabWidget_tabBarClicked(int index)
+{
+    printf("index=%d\n", index);
+}

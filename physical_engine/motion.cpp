@@ -3,28 +3,29 @@
 using namespace Eigen;
 using namespace std;
 
-void Motion::setFrame(float delat_t) { frame_interval = delat_t; }
+void Motion::setFrame(float fps) { frame_interval = 1.0f / fps; }
 
 void Motion::addRigidObject(Object *obj) {
-    RigidBody rigid;
-    rigid.init(obj);
+    RigidBody rigid(obj);
+    rigid.recordInitState();
     rigid_objects.emplace_back(rigid);
 }
 
-void Motion::update() {
-//    for(auto &rigid : rigid_objects) {
-//        rigid.updateStatus(frame_interval);
-//        rigid.obj->get_mesh()->updateVertex(rigid.particle);
-//    }
+void Motion::reset() {
     for(int i = 0; i < rigid_objects.size(); ++i) {
-        RigidBody rigid = rigid_objects[i];
+        rigid_objects[i].obj->get_mesh()->updateVertex(rigid_objects[i].init_particle);
+    }
+}
+
+void Motion::update() {
+    for(int i = 0; i < rigid_objects.size(); ++i) {
         for(int j = 0; j < rigid_objects.size(); ++j) {
             if(i != j) {
                 rigid_objects[i].rigidContact(rigid_objects[j]);
             }
         }
         rigid_objects[i].updateStatus(frame_interval);
-        rigid_objects[i].obj->get_mesh()->updateVertex(rigid.particle);
+        rigid_objects[i].obj->get_mesh()->updateVertex(rigid_objects[i].particle);
     }
 }
 
@@ -38,9 +39,9 @@ RigidBody::RigidBody() {
     R = Eigen::Matrix3f::Identity();
 }
 
-RigidBody::RigidBody(float m, Eigen::Vector3f &points) {
+RigidBody::RigidBody(Object *o, float m) {
     mass = m;
-    x = points;
+    obj = o;
     v.setZero();
     omega.setZero();
     force.setZero();
@@ -48,13 +49,21 @@ RigidBody::RigidBody(float m, Eigen::Vector3f &points) {
     R = Eigen::Matrix3f::Identity();
 }
 
-void RigidBody::init(Object *o) {
-    Mesh *mesh = o->get_mesh();
+void RigidBody::recordInitState() {
+    obj->get_mesh()->getVertex(init_particle);
+    basicInit();
+}
+
+void RigidBody::basicInit() {
+    if(!obj) {
+        cerr << "object is not initialized" << endl;
+        return;
+    }
+    Mesh *mesh = obj->get_mesh();
     mesh->getVertex(particle);
     x = mesh->getCentriod();
     centroid = x;
     size_t n = particle.size();
-    obj = o;
     v.setZero();
     v = Eigen::Vector3f(0.0f, 1.0f, 1.0f);
     int index = 0; // static_cast<int>(arc4random()) % n;

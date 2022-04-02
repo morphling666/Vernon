@@ -16,6 +16,13 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+//#include <QMainWindow>
+
+QT_BEGIN_NAMESPACE
+namespace Ui {
+class MainWindow;
+}
+QT_END_NAMESPACE
 
 class MyOpenGLWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
@@ -42,10 +49,15 @@ public:
     void set_smooth_level(int level, bool is_global);
     void set_level_of_detail(int level);
     void generate_sphere();
+    void status_update();
+    void simulation_start();
+    void simulation_reset();
+    void setUI(Ui::MainWindow *main_ui) { ui = main_ui; }
+    Ui::MainWindow *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
     ~MyOpenGLWidget();
-
 private:
+    Ui::MainWindow *ui;
     Shader sceneShader;
     Shader vertexShader;
     Shader edgeShader;
