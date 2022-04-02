@@ -215,6 +215,11 @@ void MyOpenGLWidget::generate_sphere() {
     update();
 }
 
+void MyOpenGLWidget::generate_cube() {
+    Cube *cube = new Cube();
+    scene->AddObject(cube);
+    update();
+}
 MyOpenGLWidget::~MyOpenGLWidget() {
     delete scene;
     // delete voro;

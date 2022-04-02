@@ -100,7 +100,8 @@ void MainWindow::set_level_of_detail() {
 
 void MainWindow::generate_sphere() { ui->openGLWidget->generate_sphere(); }
 
-void MainWindow::generate_cube() { }
+void MainWindow::generate_cube() { ui->openGLWidget->generate_cube(); }
+
 void MainWindow::generate_curve() { }
 
 void MainWindow::status_update() {
