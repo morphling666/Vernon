@@ -3,6 +3,7 @@
 
 #include "Scene.h"
 #include "basic_shape/triangle.h"
+#include "basic_shape/cube.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
@@ -49,6 +50,7 @@ public:
     void set_smooth_level(int level, bool is_global);
     void set_level_of_detail(int level);
     void generate_sphere();
+    void generate_cube();
     void status_update();
     void simulation_start();
     void simulation_reset();

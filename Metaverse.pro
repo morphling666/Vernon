@@ -15,6 +15,7 @@ SOURCES += \
     Scene.cpp \
     Shader.cpp \
     basic_shape/triangle.cpp \
+    basic_shape/cube.cpp \
     basic_shape/mesh/mesh.cpp \
     physical_engine/motion.cpp \
     utils/BVH.cpp \
@@ -40,6 +41,7 @@ HEADERS += \
     voronoi/AVL.h \
     voronoi/voronoi.h \
     basic_shape/object.h \
+    basic_shape/cube.h \
     basic_shape/triangle.h \
     basic_shape/mesh/mesh.h \
     basic_shape/mesh/HalfEdge.h \

@@ -1102,6 +1102,8 @@ void Mesh::ComputeVertexNormal() {
 void Mesh::addVertex(int idx, Eigen::Vector3f &vert) {
     HalfEdgeVertex *vertex = new HalfEdgeVertex(idx, vert);
     vertex_map[idx] = vertex;
+    if(idx > max_vert_idx - 1)
+        max_vert_idx = idx + 1;
 }
 
 void Mesh::boundryEdgeRepair(HalfEdgeEdge *edge, int index) {
