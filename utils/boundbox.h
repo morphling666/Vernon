@@ -5,6 +5,8 @@
 #include <float.h>
 
 struct Ray {
+    Ray() { }
+    Ray(Eigen::Vector3f &pos, Eigen::Vector3f &dir): position(pos), direction(dir) { }
     Eigen::Vector3f position;
     Eigen::Vector3f direction;
 };
