@@ -309,8 +309,8 @@ public:
             vertex_vector[it->first] = it->second->position;
     }
     BoundBox &getBoundBox() {
-        if(box.isInit)
-            return box;
+//        if(box.isInit)
+//            return box;
         std::vector<Eigen::Vector3f> points;
         getVertex(points);
         box.buildBox(points);
