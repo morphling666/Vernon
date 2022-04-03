@@ -308,6 +308,14 @@ public:
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
             vertex_vector[it->first] = it->second->position;
     }
+    BoundBox &getBoundBox() {
+        if(box.isInit)
+            return box;
+        std::vector<Eigen::Vector3f> points;
+        getVertex(points);
+        box.buildBox(points);
+        return box;
+    }
     void updateVertex(std::vector<Eigen::Vector3f> &vertex_vector) {
         centriod.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -344,6 +352,7 @@ private:
     std::unordered_map<int, HalfEdgeFace *> face_map;
     UVInfo uv_map;
     Material *material;
+    BoundBox box;
 
     std::unordered_map<int, Eigen::Matrix4f> error_map;
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;

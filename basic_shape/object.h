@@ -13,7 +13,7 @@ public:
     virtual void smooth(int level, bool is_global) = 0;
     virtual void genLOD(int level) = 0;
     virtual void addScene(Scene *scene) = 0;
-    Mesh *get_mesh() { return mesh; }
+    Mesh *get_mesh() const { return mesh; }
     bool is_freezed() { return freeze; }
     void change_status(bool fr) { freeze = fr; }
 protected:

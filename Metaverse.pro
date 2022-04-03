@@ -21,6 +21,7 @@ SOURCES += \
     utils/BVH.cpp \
     utils/graph.cpp \
     utils/kdtree.cpp \
+    utils/boundbox.cpp \
     utils/marching_cubes.cpp \
     voronoi/voronoi.cpp \
     voronoi/AVL.cpp \
