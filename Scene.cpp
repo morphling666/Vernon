@@ -13,15 +13,19 @@ void Scene::hitObject(QPointF &pos) {
     position_glm.y = -(pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
     position_glm.z = 0.0f;
     position_glm.w = 1.0f;
-    position_glm = glm::inverse(model * view) * position_glm;
+    position_glm = glm::inverse(view) * glm::transpose(model) * position_glm;
     Vector3f position(position_glm.x, position_glm.y, position_glm.z);
     cout<<position<<endl;
-    if(!objects.size())
+    if(!objects.size()) {
+        selected_objects = NULL;
         return;
-    Object *obj = objects[0];
+    }
     Ray ray(position, camera.direction);
-    Mesh *mesh = obj->get_mesh();
+    if((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
+        return;
+    Mesh *mesh = selected_objects->get_mesh();
     Vector3f centroid = mesh->getCentriod();
+    cout<<"centroid="<<centroid<<endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
     current_window->getUI()->pos_z->setValue(centroid.z());
@@ -34,6 +38,8 @@ void Scene::hitObject(QPointF &pos) {
 }
 
 void Scene::objectUpdate() {
+    if(!selected_objects)
+        return;
     double x = current_window->getUI()->pos_x->value();
     double y = current_window->getUI()->pos_y->value();
     double z = current_window->getUI()->pos_z->value();
@@ -43,7 +49,7 @@ void Scene::objectUpdate() {
     double angle_x = current_window->getUI()->angle_x->value();
     double angle_y = current_window->getUI()->angle_y->value();
     double angle_z = current_window->getUI()->angle_z->value();
-    Mesh *mesh = objects[0]->get_mesh();
+    Mesh *mesh = selected_objects->get_mesh();
     vector<Vector3f> points;
     mesh->getVertex(points);
     Vector3f centroid = mesh->getCentriod();
@@ -69,7 +75,7 @@ void Scene::AddObject(Object *obj) {
     objects.emplace_back(obj);
     obj->addScene(this);
     bvh.clear();
-    //bvh.buildBVHTree(objects);
+    bvh.buildBVHTree(objects);
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
@@ -139,7 +145,7 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     QPointF offset = cur_pos - prev_pos;
     vec4 move(offset.x() / screenWidth, -offset.y() / screenHeight, 0.0f, 1.0f);
     //printf("move x=%f, move y=%f\n",move.x, move.y);
-    move = glm::inverse(projection * model) * move;
+    move = glm::transpose(model) * move;
     vec4 dir(camera.direction.x(), camera.direction.y(), camera.direction.z(),
              1.0f);
     vec3 newdir(dir.x + move.x, dir.y + move.y, dir.z + move.z);

@@ -4,8 +4,45 @@ using namespace std;
 
 BVHTree::BVHTree() {}
 
-void BVHTree::clear() {
+void BVHTree::deleteNode(BVHNode *node) {
+    if(!node)
+        return;
+    deleteNode(node->left);
+    deleteNode(node->right);
+    delete node;
+}
 
+void BVHTree::clear() {
+    deleteNode(root);
+}
+
+std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node, Ray &ray) {
+    if(!node) {
+        return pair<Object *, float>(NULL, 0);
+    }
+    cout<<"before"<<endl;
+    pair<bool, float> res = node->box.intersection(ray);
+    cout<<"atfer="<<res.first<<",t="<<res.second<<endl;
+    if(!res.first)
+        return pair<Object *, float>(NULL, 0);
+    if(node->primtives == 1) {
+        return pair<Object *, float>(node->obj, res.second);
+    }
+    pair<Object *, float> left_intersection = intersectionWithObject(root->left, ray);
+    pair<Object *, float> right_intersection = intersectionWithObject(root->right, ray);
+    if(left_intersection.first == NULL)
+        return right_intersection;
+    if(right_intersection.first == NULL)
+        return left_intersection;
+    return left_intersection.second < right_intersection.second ? left_intersection : right_intersection;
+}
+
+Object *BVHTree::intersectionWithObject(Ray &ray) {
+    if(!root) {
+        return NULL;
+    }
+    pair<Object *, float> res = intersectionWithObject(root, ray);
+    return res.first;
 }
 
 int BVHTree::partitionWithSAH(int start, int end, BoundBox &res_A, BoundBox &res_B){
@@ -17,10 +54,10 @@ int BVHTree::partitionWithSAH(int start, int end, BoundBox &res_A, BoundBox &res
     for(int i = start + 1; i < end; ++i) {
         BoundBox A, B;
         for(int j = start; j < i; ++j) {
-            A.Union(primitives[j]);
+            A.Union(objects[j]->get_mesh()->getBoundBox());
         }
         for(int j = i; j < end; ++j) {
-            B.Union(primitives[j]);
+            B.Union(objects[j]->get_mesh()->getBoundBox());
         }
         float cost = A.surfaceArea() * (i - start) + B.surfaceArea() * (end - i);
         if(cost < minCost) {
@@ -63,21 +100,31 @@ void BVHTree::recursiveBuildBVHTree(int start, int end, BVHNode *node, int axis)
         return;
     BoundBox A, B;
     int index = partitionWithSAH(start, end, A, B);
+    printf("partition index=%d\n", index);
     if(index - start >= 1) {
-        node->left = new BVHNode(A, index - start);
+        if(index - start > 1)
+            node->left = new BVHNode(A, index - start);
+        else
+            node->left = new BVHNode(A, index - start, objects[start]);
         recursiveBuildBVHTree(start, index, node->left, axis);
     }
     if(end - index >= 1) {
-        node->right = new BVHNode(B, end - index);
+        if(end - index > 1)
+            node->right = new BVHNode(B, end - index);
+        else
+            node->right = new BVHNode(B, end - index, objects[index]);
         recursiveBuildBVHTree(index, end, node->right, axis);
     }
 
 }
 
-void BVHTree::buildBVHTree(std::vector<BoundBox> &boxes) {
+void BVHTree::buildBVHTree(std::vector<Object *> &objs) {
+    if(!objs.size())
+        return;
     BoundBox res;
-    for(size_t i=0;i<boxes.size();++i){
-        res.Union(boxes[i]);
+    for(auto &obj : objs) {
+        BoundBox box = obj->get_mesh()->getBoundBox();
+        res.Union(box);
     }
     float rectangle[3];
     rectangle[0] = res.maxVertex.x() - res.minVertex.x();
@@ -93,14 +140,23 @@ void BVHTree::buildBVHTree(std::vector<BoundBox> &boxes) {
         range = rectangle[2];
         axis = 2;
     }
-    sort(boxes.begin(),boxes.end(), [&](const BoundBox &a, const BoundBox &b){
-        Vector3f center_a = (a.maxVertex + a.minVertex) / 2;
-        Vector3f center_b = (b.maxVertex + b.minVertex) / 2;
+    sort(objs.begin(), objs.end(), [&](const Object *a, const Object *b) {
+        BoundBox A = a->get_mesh()->getBoundBox();
+        BoundBox B = b->get_mesh()->getBoundBox();
+        Vector3f center_a = (A.maxVertex + B.minVertex) / 2;
+        Vector3f center_b = (A.maxVertex + B.minVertex) / 2;
         return center_a[axis] < center_b[axis];
     });
-    primitives = boxes;
-    root = new BVHNode(res, boxes.size());
-    recursiveBuildBVHTree(0, boxes.size(), root, axis);
+    objects = objs;
+    if(objects.size() == 1)
+        root = new BVHNode(res, objects.size(), objects[0]);
+    else
+        root = new BVHNode(res, objects.size());
+    cout<<"minVert:"<<endl;
+    cout<<root->box.minVertex<<endl;
+    cout<<"maxVert:"<<endl;
+    cout<<root->box.maxVertex<<endl;
+    recursiveBuildBVHTree(0, objects.size(), root, axis);
 }
 
 void BVHTree::flattenBVHTree() {
