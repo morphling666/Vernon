@@ -39,6 +39,14 @@ RigidBody::RigidBody() {
     R = Eigen::Matrix3f::Identity();
 }
 
+Matrix3f StarVector(Vector3f &v) {
+    Matrix3f res;
+    res << 0.0f, -v.z(), v.y(),
+           v.z(), 0.0f, -v.x(),
+           -v.y(), v.x(), 0.0f;
+    return res;
+}
+
 RigidBody::RigidBody(Object *o, float m) {
     mass = m;
     obj = o;

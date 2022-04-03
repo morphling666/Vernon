@@ -13,8 +13,8 @@ void Scene::hitObject(QPointF &pos) {
     position_glm.y = -(pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
     position_glm.z = 0.0f;
     position_glm.w = 1.0f;
-    position_glm = glm::inverse(view) * glm::transpose(model) * position_glm;
-    Vector3f position(position_glm.x, position_glm.y, position_glm.z);
+    position_glm = glm::inverse(view) * glm::transpose(model) * glm::inverse(projection) * position_glm;
+    Vector3f position(position_glm.x/position_glm.w, position_glm.y/position_glm.w, position_glm.z/position_glm.w);
     cout<<position<<endl;
     if(!objects.size()) {
         selected_objects = NULL;
@@ -69,6 +69,8 @@ void Scene::objectUpdate() {
         points[i].z() *= scale_z;
     }
     mesh->updateVertex(points);
+//    bvh.clear();
+//    bvh.buildBVHTree(objects);
 }
 
 void Scene::AddObject(Object *obj) {
