@@ -1,0 +1,151 @@
+#include "cloth.h"
+using namespace std;
+using namespace Eigen;
+
+Cloth::Cloth() {}
+
+Cloth::Cloth(Object *o, SolverType st) {
+    obj = o;
+    solver_type = st;
+    Mesh *mesh = obj->get_mesh();
+    mesh->getVertex(points);
+    init_points = points;
+    mesh->getEdges(edges);
+    // cout<<"clothinit"<<endl;
+    //    for(auto &edge: edges) {
+    //        cout<<"oneend:"<<edge.u<<endl;
+    //        cout<< points[edge.u]<<endl;
+    //        cout<<"otherend:"<<edge.v<<endl;
+    //        cout<< points[edge.v]<<endl;
+    //    }
+    mesh->getNeighbourEdges(edges);
+    //    for(auto &edge: edges) {
+    //        cout<<"oneend:"<<edge.u<<endl;
+    //        cout<< points[edge.u]<<endl;
+    //        cout<<"otherend:"<<edge.v<<endl;
+    //        cout<< points[edge.v]<<endl;
+    //    }
+    // init_edges = edges;
+    velocity.resize(points.size(), Vector3f::Zero());
+}
+
+void Cloth::updateStatus(float delt_t) {
+    // solver_type = PBD;
+    switch (solver_type) {
+    case IMPLICIT:
+        implicitClothSolver(delt_t);
+        break;
+    case PBD:
+        PBDSolver(delt_t);
+        break;
+    default:
+        throw std::runtime_error("Unknown cloth solver");
+    }
+}
+
+void Cloth::resetStatus() {
+    points = init_points;
+    // edges = init_edges;
+    for (int i = 0; i < points.size(); ++i)
+        velocity[i].setZero();
+}
+
+void Cloth::implicitClothSolver(float delta_t) {
+    int K = 32;
+    float dampling = 0.97;
+    float g = 9.8;
+    // elasticity = 24.0f;
+    unordered_set<int> fixed_index;
+    fixed_index.insert(0);
+    fixed_index.insert(2);
+    vector<Vector3f> points_bar(points.size(), Vector3f::Zero());
+    for (int i = 0; i < points.size(); ++i) {
+        if (fixed_index.find(i) == fixed_index.end()) {
+            velocity[i] *= dampling;
+            points_bar[i] = points[i] + velocity[i] * delta_t;
+        }
+    }
+    for (int k = 0; k < K; ++k) {
+        vector<Vector3f> gradient(points.size(), Vector3f::Zero());
+        for (int i = 0; i < points.size(); ++i) {
+            if (fixed_index.find(i) == fixed_index.end()) {
+                gradient[i] =
+                    mass * (points[i] - points_bar[i]) / pow(delta_t, 2.0f);
+            }
+        }
+        for (auto &edge : edges) {
+            int u = edge.u;
+            int v = edge.v;
+            Vector3f tmp = points[u] - points[v];
+            float cur_len = tmp.lpNorm<1>();
+            if (fixed_index.find(u) == fixed_index.end()) {
+                gradient[u] +=
+                    elasticity * (1.0f - edge.length / cur_len) * tmp;
+            }
+            if (fixed_index.find(v) == fixed_index.end()) {
+                gradient[v] -=
+                    elasticity * (1.0f - edge.length / cur_len) * tmp;
+            }
+        }
+        for (int i = 0; i < points.size(); ++i) {
+            if (fixed_index.find(i) == fixed_index.end()) {
+                gradient[i] -= Vector3f(0.0f, -mass * g, 0.0f);
+                points[i] -= 1.0f /
+                             (mass / pow(delta_t, 2.0) + 4 * elasticity) *
+                             gradient[i];
+            }
+        }
+    }
+    for (int i = 0; i < points.size(); ++i) {
+        if (fixed_index.find(i) == fixed_index.end()) {
+            velocity[i] += (points[i] - points_bar[i]) / delta_t;
+        }
+    }
+}
+
+void Cloth::PBDSolver(float delta_t) {
+    int K = 32;
+    float dampling = 0.97f;
+    float g = 9.8;
+    float a = 0.2;
+    vector<Vector3f> forces(points.size(), Vector3f(0.0f, -mass * g, 0.0f));
+    unordered_set<int> fixed_index;
+    fixed_index.insert(0);
+    fixed_index.insert(2);
+    for (int i = 0; i < points.size(); ++i) {
+        if (fixed_index.find(i) == fixed_index.end()) {
+            // points[i] += delta_t * velocity[i];
+            velocity[i] += Vector3f(0.0f, -g * delta_t, 0.0f);
+            velocity[i] *= dampling;
+            points[i] += delta_t * velocity[i];
+        }
+    }
+    for (int k = 0; k < K; ++k) {
+        vector<Vector3f> sum_x(points.size(), Vector3f::Zero());
+        vector<int> sum_n(points.size(), 0);
+        for (auto &edge : edges) {
+            int u = edge.u;
+            int v = edge.v;
+            float len = edge.length;
+            Vector3f tmp = points[u] - points[v];
+            if (fixed_index.find(u) == fixed_index.end()) {
+                sum_x[u] +=
+                    (points[u] + points[v] + len * tmp.normalized()) / 2.0f;
+                sum_n[u] += 1;
+            }
+            if (fixed_index.find(v) == fixed_index.end()) {
+                sum_x[v] +=
+                    (points[u] + points[v] - len * tmp.normalized()) / 2.0f;
+                sum_n[v] += 1;
+            }
+        }
+        for (int i = 0; i < points.size(); ++i) {
+            if (fixed_index.find(i) == fixed_index.end()) {
+                velocity[i] +=
+                    ((a * points[i] + sum_x[i]) / (a + sum_n[i]) - points[i]) /
+                    delta_t;
+                points[i] = (a * points[i] + sum_x[i]) / (a + sum_n[i]);
+            }
+        }
+    }
+}

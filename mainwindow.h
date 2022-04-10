@@ -29,6 +29,7 @@ public slots:
     void generate_sphere();
     void generate_cube();
     void generate_curve();
+    void generate_plane();
     void set_display_mode();
     void status_update();
     void simulation_start();

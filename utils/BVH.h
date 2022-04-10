@@ -1,17 +1,16 @@
 #ifndef BVH_H
 #define BVH_H
 
-#include <vector>
 #include "boundbox.h"
 #include <unordered_map>
+#include <vector>
 
 class Object;
 
 struct BVHNode {
-    BVHNode(): left(NULL), right(NULL), obj(NULL) { }
+    BVHNode() : left(NULL), right(NULL), obj(NULL) {}
     BVHNode(BoundBox &b, size_t n, Object *o = NULL)
-        : primtives(n), left(NULL), right(NULL), obj(o)
-    {
+        : primtives(n), left(NULL), right(NULL), obj(o) {
         box = b;
     }
     BVHNode(const BVHNode &bvh_node) {
@@ -48,11 +47,12 @@ public:
     void flattenBVHTree();
     bool isIntersection(Ray &ray);
     void deleteNode(BVHNode *node);
+
 private:
     void recursiveBuildBVHTree(int start, int end, BVHNode *node, int axis);
     int partitionWithSAH(int start, int end, BoundBox &res_A, BoundBox &res_B);
     void depthFirstTraverse(BVHNode *node);
-    //std::vector<BoundBox> primitives;
+    // std::vector<BoundBox> primitives;
     std::vector<Object *> objects;
     BVHNode *root;
     std::vector<BVHNode> flatten_nodes;

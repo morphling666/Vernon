@@ -5,27 +5,34 @@ using namespace std;
 using namespace glm;
 using namespace Eigen;
 
-void Scene::setCurrentWindow(MyOpenGLWidget *widget) { current_window = widget; }
+void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
+    current_window = widget;
+}
 
 void Scene::hitObject(QPointF &pos) {
     glm::vec4 position_glm;
-    position_glm.x = (pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
-    position_glm.y = -(pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
+    position_glm.x = (pos.x() - (current_window->width() >> 1)) /
+                     (current_window->width() >> 1);
+    position_glm.y = -(pos.y() - (current_window->height() >> 1)) /
+                     (current_window->height() >> 1);
     position_glm.z = 0.0f;
     position_glm.w = 1.0f;
-    position_glm = glm::inverse(view) * glm::transpose(model) * glm::inverse(projection) * position_glm;
-    Vector3f position(position_glm.x/position_glm.w, position_glm.y/position_glm.w, position_glm.z/position_glm.w);
-    cout<<position<<endl;
-    if(!objects.size()) {
+    position_glm = glm::inverse(view) * glm::transpose(model) *
+                   glm::inverse(projection) * position_glm;
+    Vector3f position(position_glm.x / position_glm.w,
+                      position_glm.y / position_glm.w,
+                      position_glm.z / position_glm.w);
+    cout << position << endl;
+    if (!objects.size()) {
         selected_objects = NULL;
         return;
     }
     Ray ray(position, camera.direction);
-    if((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
+    if ((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
         return;
     Mesh *mesh = selected_objects->get_mesh();
     Vector3f centroid = mesh->getCentriod();
-    cout<<"centroid="<<centroid<<endl;
+    cout << "centroid=" << centroid << endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
     current_window->getUI()->pos_z->setValue(centroid.z());
@@ -35,10 +42,12 @@ void Scene::hitObject(QPointF &pos) {
     current_window->getUI()->angle_x->setValue(0.0);
     current_window->getUI()->angle_y->setValue(0.0);
     current_window->getUI()->angle_z->setValue(0.0);
+    //    current_window->getUI()->freezed->setChecked(selected_objects->is_freezed());
+    //    current_window->getUI()->colidable->setChecked(selected_objects->is_colidable());
 }
 
 void Scene::objectUpdate() {
-    if(!selected_objects)
+    if (!selected_objects)
         return;
     double x = current_window->getUI()->pos_x->value();
     double y = current_window->getUI()->pos_y->value();
@@ -50,17 +59,20 @@ void Scene::objectUpdate() {
     double angle_y = current_window->getUI()->angle_y->value();
     double angle_z = current_window->getUI()->angle_z->value();
     Mesh *mesh = selected_objects->get_mesh();
+    bool colide = current_window->getUI()->colidable->isChecked();
+    bool freeze = current_window->getUI()->freezed->isChecked();
+    selected_objects->change_status(colide, freeze);
     vector<Vector3f> points;
     mesh->getVertex(points);
     Vector3f centroid = mesh->getCentriod();
-    if(abs(scale_x) < 1e-6)
+    if (abs(scale_x) < 1e-6)
         scale_x = 1.0;
-    if(abs(scale_y) < 1e-6)
+    if (abs(scale_y) < 1e-6)
         scale_y = 1.0;
-    if(abs(scale_z) < 1e-6)
+    if (abs(scale_z) < 1e-6)
         scale_z = 1.0;
-    //cout<<scale_x<<" "<<scale_y<<" "<<scale_z<<endl;
-    for(int i = 0; i < points.size(); ++i) {
+    // cout<<scale_x<<" "<<scale_y<<" "<<scale_z<<endl;
+    for (int i = 0; i < points.size(); ++i) {
         points[i].x() += (x - centroid.x());
         points[i].y() += (y - centroid.y());
         points[i].z() += (z - centroid.z());
@@ -69,8 +81,8 @@ void Scene::objectUpdate() {
         points[i].z() *= scale_z;
     }
     mesh->updateVertex(points);
-//    bvh.clear();
-//    bvh.buildBVHTree(objects);
+    bvh.clear();
+    bvh.buildBVHTree(objects);
 }
 
 void Scene::AddObject(Object *obj) {
@@ -105,15 +117,21 @@ void Scene::initScene() {
     camera.u = camera.v.cross(camera.direction);
     float ratio = 1.0f;
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.1f, 100.0f);
+    //    glm::mat4x4 orth = glm::ortho(0.0f,
+    //    static_cast<float>(current_window->width()),
+    //                                  0.0f,
+    //                                  static_cast<float>(current_window->height()));
+    //    projection *= orth;
     view = mat4x4(1.0f);
-    view = glm::translate(view, glm::vec3(-camera.position.x(), -camera.position.y(), -camera.position.z()));
+    view = glm::translate(view,
+                          glm::vec3(-camera.position.x(), -camera.position.y(),
+                                    -camera.position.z()));
     model = mat4x4(1.0f);
     generateCameraRotate();
 
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
-
 }
 
 void Scene::generateCameraRotate() {
@@ -126,7 +144,6 @@ void Scene::generateCameraRotate() {
     model[2][0] = -camera.u.z();
     model[2][1] = camera.v.z();
     model[2][2] = -camera.direction.z();
-
 }
 
 void Scene::setRenderMode(int mode) {
@@ -146,7 +163,7 @@ void printMatrix(glm::mat4x4 mat) {
 void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     QPointF offset = cur_pos - prev_pos;
     vec4 move(offset.x() / screenWidth, -offset.y() / screenHeight, 0.0f, 1.0f);
-    //printf("move x=%f, move y=%f\n",move.x, move.y);
+    // printf("move x=%f, move y=%f\n",move.x, move.y);
     move = glm::transpose(model) * move;
     vec4 dir(camera.direction.x(), camera.direction.y(), camera.direction.z(),
              1.0f);
@@ -162,11 +179,13 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 void Scene::updateWheelMove(QPointF &delta) {
     camera.position += (delta.y() / 100.0) * camera.direction;
     view = mat4x4(1.0f);
-    view = glm::translate(view, glm::vec3(-camera.position.x(), -camera.position.y(), -camera.position.z()));
+    view = glm::translate(view,
+                          glm::vec3(-camera.position.x(), -camera.position.y(),
+                                    -camera.position.z()));
 }
 
 void Scene::cameraMove(Direction dir, float move_rate) {
-    //cout<<camera.direction<<endl;
+    // cout<<camera.direction<<endl;
     switch (dir) {
     case FORWARD:
         camera.position += move_rate * camera.direction;
@@ -188,7 +207,9 @@ void Scene::cameraMove(Direction dir, float move_rate) {
         break;
     }
     view = mat4x4(1.0f);
-    view = glm::translate(view, glm::vec3(-camera.position.x(), -camera.position.y(), -camera.position.z()));
+    view = glm::translate(view,
+                          glm::vec3(-camera.position.x(), -camera.position.y(),
+                                    -camera.position.z()));
 }
 
 void Scene::render_default() {
@@ -261,11 +282,14 @@ void Scene::render() {
 }
 
 void Scene::initMotion(float fps) {
+    if (motion.isInit())
+        return;
     motion.setFrame(fps);
-    for(auto &obj : objects) {
-        motion.addRigidObject(obj);
-        obj->change_status(false);
+    for (auto &obj : objects) {
+        // motion.addRigidObject(obj);
+        motion.addCloth(obj);
     }
+    motion.initDone();
 }
 
 void Scene::resetMotion() { motion.reset(); }

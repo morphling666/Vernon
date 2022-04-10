@@ -37,7 +37,7 @@
      </rect>
     </property>
     <property name="currentIndex">
-     <number>1</number>
+     <number>0</number>
     </property>
     <widget class="QWidget" name="tab1">
      <attribute name="title">
@@ -277,43 +277,40 @@
        <double>-99.989999999999995</double>
       </property>
      </widget>
+     <widget class="QCheckBox" name="colidable">
+      <property name="geometry">
+       <rect>
+        <x>40</x>
+        <y>320</y>
+        <width>101</width>
+        <height>20</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string> Colidable</string>
+      </property>
+     </widget>
+     <widget class="QCheckBox" name="freezed">
+      <property name="geometry">
+       <rect>
+        <x>40</x>
+        <y>350</y>
+        <width>101</width>
+        <height>20</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string> Freezed</string>
+      </property>
+      <property name="checked">
+       <bool>true</bool>
+      </property>
+     </widget>
     </widget>
     <widget class="QWidget" name="tab2">
      <attribute name="title">
       <string>Tab 2</string>
      </attribute>
-     <widget class="QCheckBox" name="is_collidable">
-      <property name="geometry">
-       <rect>
-        <x>30</x>
-        <y>320</y>
-        <width>131</width>
-        <height>20</height>
-       </rect>
-      </property>
-      <property name="text">
-       <string>Is_collidable</string>
-      </property>
-     </widget>
-     <widget class="QCheckBox" name="is_fixed">
-      <property name="geometry">
-       <rect>
-        <x>30</x>
-        <y>350</y>
-        <width>131</width>
-        <height>20</height>
-       </rect>
-      </property>
-      <property name="text">
-       <string>Is_fixed</string>
-      </property>
-      <property name="checked">
-       <bool>true</bool>
-      </property>
-      <property name="tristate">
-       <bool>false</bool>
-      </property>
-     </widget>
      <widget class="QDoubleSpinBox" name="gravity_acc">
       <property name="geometry">
        <rect>
@@ -481,7 +478,7 @@
       <property name="geometry">
        <rect>
         <x>10</x>
-        <y>390</y>
+        <y>340</y>
         <width>91</width>
         <height>32</height>
        </rect>
@@ -503,7 +500,7 @@
       <property name="geometry">
        <rect>
         <x>100</x>
-        <y>390</y>
+        <y>340</y>
         <width>91</width>
         <height>32</height>
        </rect>
@@ -519,7 +516,7 @@
       <property name="geometry">
        <rect>
         <x>10</x>
-        <y>430</y>
+        <y>370</y>
         <width>181</width>
         <height>32</height>
        </rect>
@@ -938,7 +935,7 @@
      <x>0</x>
      <y>0</y>
      <width>1024</width>
-     <height>22</height>
+     <height>24</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuFile">

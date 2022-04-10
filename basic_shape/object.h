@@ -14,11 +14,17 @@ public:
     virtual void genLOD(int level) = 0;
     virtual void addScene(Scene *scene) = 0;
     Mesh *get_mesh() const { return mesh; }
+    bool is_colidable() { return colidable; }
     bool is_freezed() { return freeze; }
-    void change_status(bool fr) { freeze = fr; }
+    void change_status(bool colide, bool frez) {
+        colidable = colide;
+        freeze = frez;
+    }
+
 protected:
     Eigen::Vector3f coordinate;
     Mesh *mesh;
+    bool colidable = false;
     bool freeze = true;
 };
 

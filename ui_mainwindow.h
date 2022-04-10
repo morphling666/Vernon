@@ -60,9 +60,9 @@ public:
     QDoubleSpinBox *angle_x;
     QDoubleSpinBox *angle_y;
     QDoubleSpinBox *angle_z;
+    QCheckBox *colidable;
+    QCheckBox *freezed;
     QWidget *tab2;
-    QCheckBox *is_collidable;
-    QCheckBox *is_fixed;
     QDoubleSpinBox *gravity_acc;
     QLabel *label_16;
     QLabel *label_17;
@@ -205,17 +205,16 @@ public:
         angle_z->setObjectName(QString::fromUtf8("angle_z"));
         angle_z->setGeometry(QRect(90, 260, 101, 22));
         angle_z->setMinimum(-99.989999999999995);
+        colidable = new QCheckBox(tab1);
+        colidable->setObjectName(QString::fromUtf8("colidable"));
+        colidable->setGeometry(QRect(40, 320, 101, 20));
+        freezed = new QCheckBox(tab1);
+        freezed->setObjectName(QString::fromUtf8("freezed"));
+        freezed->setGeometry(QRect(40, 350, 101, 20));
+        freezed->setChecked(true);
         tabWidget->addTab(tab1, QString());
         tab2 = new QWidget();
         tab2->setObjectName(QString::fromUtf8("tab2"));
-        is_collidable = new QCheckBox(tab2);
-        is_collidable->setObjectName(QString::fromUtf8("is_collidable"));
-        is_collidable->setGeometry(QRect(30, 320, 131, 20));
-        is_fixed = new QCheckBox(tab2);
-        is_fixed->setObjectName(QString::fromUtf8("is_fixed"));
-        is_fixed->setGeometry(QRect(30, 350, 131, 20));
-        is_fixed->setChecked(true);
-        is_fixed->setTristate(false);
         gravity_acc = new QDoubleSpinBox(tab2);
         gravity_acc->setObjectName(QString::fromUtf8("gravity_acc"));
         gravity_acc->setGeometry(QRect(80, 150, 91, 22));
@@ -261,16 +260,16 @@ public:
         sim_time->setGeometry(QRect(80, 90, 81, 22));
         sim_start = new QPushButton(tab2);
         sim_start->setObjectName(QString::fromUtf8("sim_start"));
-        sim_start->setGeometry(QRect(10, 390, 91, 32));
+        sim_start->setGeometry(QRect(10, 340, 91, 32));
         sim_start->setAutoDefault(false);
         sim_start->setFlat(false);
         sim_cancel = new QPushButton(tab2);
         sim_cancel->setObjectName(QString::fromUtf8("sim_cancel"));
-        sim_cancel->setGeometry(QRect(100, 390, 91, 32));
+        sim_cancel->setGeometry(QRect(100, 340, 91, 32));
         sim_cancel->setFlat(false);
         sim_reset = new QPushButton(tab2);
         sim_reset->setObjectName(QString::fromUtf8("sim_reset"));
-        sim_reset->setGeometry(QRect(10, 430, 181, 32));
+        sim_reset->setGeometry(QRect(10, 370, 181, 32));
         tabWidget->addTab(tab2, QString());
         smoothLevel = new QSpinBox(centralwidget);
         smoothLevel->setObjectName(QString::fromUtf8("smoothLevel"));
@@ -392,7 +391,7 @@ public:
         MainWindow->setCentralWidget(centralwidget);
         menubar = new QMenuBar(MainWindow);
         menubar->setObjectName(QString::fromUtf8("menubar"));
-        menubar->setGeometry(QRect(0, 0, 1024, 22));
+        menubar->setGeometry(QRect(0, 0, 1024, 24));
         menuFile = new QMenu(menubar);
         menuFile->setObjectName(QString::fromUtf8("menuFile"));
         menuMesh = new QMenu(menubar);
@@ -416,7 +415,7 @@ public:
 
         retranslateUi(MainWindow);
 
-        tabWidget->setCurrentIndex(1);
+        tabWidget->setCurrentIndex(0);
         sim_start->setDefault(true);
 
 
@@ -441,9 +440,9 @@ public:
         label_13->setText(QCoreApplication::translate("MainWindow", "Angle X", nullptr));
         label_14->setText(QCoreApplication::translate("MainWindow", "Angle Y", nullptr));
         label_15->setText(QCoreApplication::translate("MainWindow", "Angle Z", nullptr));
+        colidable->setText(QCoreApplication::translate("MainWindow", " Colidable", nullptr));
+        freezed->setText(QCoreApplication::translate("MainWindow", " Freezed", nullptr));
         tabWidget->setTabText(tabWidget->indexOf(tab1), QCoreApplication::translate("MainWindow", "Tab 1", nullptr));
-        is_collidable->setText(QCoreApplication::translate("MainWindow", "Is_collidable", nullptr));
-        is_fixed->setText(QCoreApplication::translate("MainWindow", "Is_fixed", nullptr));
         label_16->setText(QCoreApplication::translate("MainWindow", "Gravity:", nullptr));
         label_17->setText(QCoreApplication::translate("MainWindow", "g", nullptr));
         label_18->setText(QCoreApplication::translate("MainWindow", "X", nullptr));
