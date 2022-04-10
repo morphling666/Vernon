@@ -1102,7 +1102,7 @@ void Mesh::ComputeVertexNormal() {
 void Mesh::addVertex(int idx, Eigen::Vector3f &vert) {
     HalfEdgeVertex *vertex = new HalfEdgeVertex(idx, vert);
     vertex_map[idx] = vertex;
-    if(idx > max_vert_idx - 1)
+    if (idx > max_vert_idx - 1)
         max_vert_idx = idx + 1;
 }
 
@@ -1915,6 +1915,38 @@ vector<HalfEdgeVertex *> *Mesh::getMeshBoundry(int index) {
         vertex_set->emplace_back(vertex);
     } while (vertex != vertex_map[index]);
     return vertex_set;
+}
+
+void Mesh::getEdges(vector<EdgePair> &edge_pair) {
+    unordered_set<EdgePair, edgePairHash> edge_set;
+    for (auto &edge : edge_map) {
+        EdgePair e(edge.second->vertex->vertex_id,
+                   edge.second->next->vertex->vertex_id);
+        if (edge_set.find(e) == edge_set.end()) {
+            e.length = (vertex_map[e.u]->position - vertex_map[e.v]->position)
+                           .lpNorm<1>();
+            edge_set.insert(e);
+            edge_pair.emplace_back(e);
+        }
+    }
+}
+
+void Mesh::getNeighbourEdges(vector<EdgePair> &edge_pair) {
+    unordered_set<EdgePair, edgePairHash> edge_set;
+    for (auto &edge : edge_map) {
+        if (!edge.second->isBoundary && !edge.second->pair->isBoundary) {
+            int u = edge.second->next->vertex->vertex_id;
+            int v = edge.second->pair->next->vertex->vertex_id;
+            EdgePair e(u, v);
+            if (edge_set.find(e) == edge_set.end()) {
+                e.length =
+                    (vertex_map[e.u]->position - vertex_map[e.v]->position)
+                        .lpNorm<1>();
+                edge_set.insert(e);
+                edge_pair.emplace_back(e);
+            }
+        }
+    }
 }
 
 void Mesh::getUVMap(int mode) {

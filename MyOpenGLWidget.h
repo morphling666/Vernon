@@ -2,8 +2,9 @@
 #define MYOPENGLWIDGET_H
 
 #include "Scene.h"
-#include "basic_shape/triangle.h"
 #include "basic_shape/cube.h"
+#include "basic_shape/plane.h"
+#include "basic_shape/triangle.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
@@ -51,6 +52,7 @@ public:
     void set_level_of_detail(int level);
     void generate_sphere();
     void generate_cube();
+    void generate_plane();
     void status_update();
     void simulation_start();
     void simulation_reset();
@@ -58,6 +60,7 @@ public:
     Ui::MainWindow *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
     ~MyOpenGLWidget();
+
 private:
     Ui::MainWindow *ui;
     Shader sceneShader;

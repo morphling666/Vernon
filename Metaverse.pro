@@ -16,8 +16,11 @@ SOURCES += \
     Shader.cpp \
     basic_shape/triangle.cpp \
     basic_shape/cube.cpp \
+    basic_shape/plane.cpp \
     basic_shape/mesh/mesh.cpp \
     physical_engine/motion.cpp \
+    physical_engine/rigid_body.cpp \
+    physical_engine/cloth.cpp \
     utils/BVH.cpp \
     utils/graph.cpp \
     utils/kdtree.cpp \
@@ -33,6 +36,7 @@ HEADERS += \
     Scene.h \
     Shader.h \
     physical_engine/motion.h \
+    physical_engine/physical_element.h \
     utils/boundbox.h \
     utils/BVH.h \
     utils/graph.h \
@@ -43,12 +47,14 @@ HEADERS += \
     voronoi/voronoi.h \
     basic_shape/object.h \
     basic_shape/cube.h \
+    basic_shape/plane.h \
     basic_shape/triangle.h \
     basic_shape/mesh/mesh.h \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
     light/light.h \
     physical_engine/rigid_body.h \
+    physical_engine/cloth.h \
     types/types.h
 
 FORMS += \

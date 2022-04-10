@@ -1,11 +1,11 @@
 #ifndef RIGID_BODY_H
 #define RIGID_BODY_H
 
+#include "basic_shape/object.h"
 #include "types/types.h"
 #include <iostream>
-#include "basic_shape/object.h"
 
-struct RigidBody {
+struct RigidBody : public PhysicalElement {
     RigidBody();
     RigidBody(Object *o, float m = 10.0f);
     void recordInitState();
@@ -14,8 +14,10 @@ struct RigidBody {
     void addForce(Eigen::Vector3f &f, int index);
     void addGraviton(float g, Eigen::Vector3f &dir);
     Eigen::Matrix3f Star(Eigen::Vector3f &a);
+    void resetStatus();
     void updateStatus(float delt_t);
-    void rigidContact(RigidBody &rigid);
+    void updateParticle();
+    void rigidContact(RigidBody &rigid, float delt_t);
     float mass;
     Eigen::Matrix3f Ibody;
     Eigen::Matrix3f IbodyInverse;

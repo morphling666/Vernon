@@ -72,6 +72,7 @@ struct EdgePair {
         newPos = ep.newPos;
         error = ep.error;
         valid = ep.valid;
+        length = ep.length;
     }
     EdgePair &operator=(const EdgePair &ep) {
         u = ep.u;
@@ -79,6 +80,7 @@ struct EdgePair {
         newPos = ep.newPos;
         error = ep.error;
         valid = ep.valid;
+        length = ep.length;
         return *this;
     }
     bool operator==(const EdgePair &ep) const {
@@ -96,9 +98,14 @@ struct EdgePair {
     }
     int u;
     int v;
+    float length;
     Eigen::Vector3f newPos;
     float error;
     bool valid;
+};
+
+struct edgePairHash {
+    size_t operator()(const EdgePair &ep) const { return ep.u ^ ep.v; }
 };
 
 struct Grid {
@@ -308,9 +315,11 @@ public:
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
             vertex_vector[it->first] = it->second->position;
     }
+    void getEdges(std::vector<EdgePair> &edge_pair);
+    void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
     BoundBox &getBoundBox() {
-//        if(box.isInit)
-//            return box;
+        //        if(box.isInit)
+        //            return box;
         std::vector<Eigen::Vector3f> points;
         getVertex(points);
         box.buildBox(points);

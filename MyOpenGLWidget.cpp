@@ -113,7 +113,7 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
         qDebug() << "press: " << press_pos.x() << ", " << press_pos.y();
-        //Object *obj = NULL;
+        // Object *obj = NULL;
         scene->hitObject(press_pos);
     }
 }
@@ -175,13 +175,14 @@ void MyOpenGLWidget::simulation_start() {
     double interval = 1000.0 / fps;
     scene->initMotion(fps);
     int times = static_cast<int>(sim_time * fps);
-    //int times = 60;
+    // int times = 60;
     while (times) {
         auto now = chrono::system_clock::now();
-        auto ms = chrono::duration_cast<chrono::milliseconds>(
-            now.time_since_epoch());
+        auto ms =
+            chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
         timestamp = ms.count();
-        if (timestamp - prev_timpstamp > static_cast<unsigned long long>(interval)) {
+        if (timestamp - prev_timpstamp >
+            static_cast<unsigned long long>(interval)) {
             scene->updateMotion();
             repaint();
             --times;
@@ -220,6 +221,13 @@ void MyOpenGLWidget::generate_cube() {
     scene->AddObject(cube);
     update();
 }
+
+void MyOpenGLWidget::generate_plane() {
+    Plane *plane = new Plane();
+    scene->AddObject(plane);
+    update();
+}
+
 MyOpenGLWidget::~MyOpenGLWidget() {
     delete scene;
     // delete voro;

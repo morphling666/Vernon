@@ -16,6 +16,8 @@ basic_shape/plane.cpp
 MyOpenGLWidget.cpp
 main.cpp
 physical_engine/motion.cpp
+physical_engine/rigid_body.cpp
+physical_engine/cloth.cpp
 types/types.h
 Shader.h
 mainwindow.h
@@ -38,4 +40,6 @@ light/light.h
 material/material.h
 physical_engine/motion.h
 physical_engine/rigid_body.h
+physical_engine/cloth.h
+physical_engine/physical_element.h
 Scene.h

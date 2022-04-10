@@ -4,91 +4,75 @@ using namespace std;
 
 Cube::Cube() {
     mesh = new Mesh();
-    for(int i = 0; i < 8; ++i)
+    for (int i = 0; i < 8; ++i)
         mesh->addVertex(i, cube_vertex[i]);
     int face_idx = 0;
     vector<int> vert_idx(3, 0);
     vert_idx[0] = 2;
     vert_idx[1] = 1;
-    vert_idx[2]= 0;
+    vert_idx[2] = 0;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 2;
     vert_idx[1] = 0;
-    vert_idx[2]= 3;
+    vert_idx[2] = 3;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 4;
     vert_idx[1] = 5;
-    vert_idx[2]= 6;
+    vert_idx[2] = 6;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 7;
     vert_idx[1] = 4;
-    vert_idx[2]= 6;
+    vert_idx[2] = 6;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 5;
     vert_idx[1] = 1;
-    vert_idx[2]= 2;
+    vert_idx[2] = 2;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 6;
     vert_idx[1] = 5;
-    vert_idx[2]= 2;
+    vert_idx[2] = 2;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 3;
     vert_idx[1] = 0;
-    vert_idx[2]= 4;
+    vert_idx[2] = 4;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 3;
     vert_idx[1] = 4;
-    vert_idx[2]= 7;
+    vert_idx[2] = 7;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 4;
     vert_idx[1] = 0;
-    vert_idx[2]= 1;
+    vert_idx[2] = 1;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 5;
     vert_idx[1] = 4;
-    vert_idx[2]= 1;
+    vert_idx[2] = 1;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 2;
     vert_idx[1] = 3;
-    vert_idx[2]= 7;
+    vert_idx[2] = 7;
     mesh->addFace(face_idx++, vert_idx);
     vert_idx[0] = 2;
     vert_idx[1] = 7;
-    vert_idx[2]= 6;
+    vert_idx[2] = 6;
     mesh->addFace(face_idx++, vert_idx);
     mesh->ComputeVertexNormal();
 }
 
-void Cube::render_vertex() {
-    mesh->render_vertex();
-}
+void Cube::render_vertex() { mesh->render_vertex(); }
 
-void Cube::render_edge() {
-    mesh->render_edge();
-}
+void Cube::render_edge() { mesh->render_edge(); }
 
-void Cube::render_face() {
-    mesh->render_face();
-}
+void Cube::render_face() { mesh->render_face(); }
 
-void Cube::render(int renderMode) {
-    mesh->render(renderMode);
-}
+void Cube::render(int renderMode) { mesh->render(renderMode); }
 
-void Cube::get_uv() {
-    mesh->getUVMap(CotangentWeight);
-}
+void Cube::get_uv() { mesh->getUVMap(CotangentWeight); }
 
-void Cube::smooth(int level, bool is_global) {
-    mesh->smooth(level, is_global);
-}
+void Cube::smooth(int level, bool is_global) { mesh->smooth(level, is_global); }
 
-void Cube::genLOD(int level) {
-    mesh->genLOD(level);
-}
+void Cube::genLOD(int level) { mesh->genLOD(level); }
 
-void Cube::addScene(Scene *scene) {
-    mesh->addScene(scene);
-}
+void Cube::addScene(Scene *scene) { mesh->addScene(scene); }
 
 Cube::~Cube() { delete mesh; }

@@ -1,0 +1,30 @@
+#ifndef CLOTH_H
+#define CLOTH_H
+
+#include "basic_shape/object.h"
+
+class Object;
+
+enum SolverType { IMPLICIT, PBD };
+
+class Cloth : public PhysicalElement {
+public:
+    Cloth();
+    Cloth(Object *o, SolverType st = IMPLICIT);
+    void resetStatus();
+    void updateStatus(float delt_t);
+    void setElaticity(float k) { elasticity = k; }
+    void implicitClothSolver(float delta_t);
+    void PBDSolver(float delta_t);
+    Object *obj;
+    float elasticity = 24.0f;
+    float mass = 0.1;
+    SolverType solver_type = IMPLICIT;
+    std::vector<EdgePair> edges;
+    // std::vector<EdgePair> init_edges;
+    std::vector<Eigen::Vector3f> points;
+    std::vector<Eigen::Vector3f> init_points;
+    std::vector<Eigen::Vector3f> velocity;
+};
+
+#endif
