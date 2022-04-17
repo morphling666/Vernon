@@ -10,14 +10,17 @@ struct RigidBody : public PhysicalElement {
     RigidBody(Object *o, float m = 10.0f);
     void recordInitState();
     void basicInit();
+    void initStatus();
     void setCentriod(Eigen::Vector3f &r);
     void addForce(Eigen::Vector3f &f, int index);
     void addGraviton(float g, Eigen::Vector3f &dir);
     Eigen::Matrix3f Star(Eigen::Vector3f &a);
     void resetStatus();
-    void updateStatus(float delt_t);
-    void updateParticle();
+    void preprocessStatus(float delt_t);
+    void postprocessStatus();
+    void collisionHandle(PhysicalElement *pe, float delt_t);
     void rigidContact(RigidBody &rigid, float delt_t);
+    ~RigidBody() {}
     float mass;
     Eigen::Matrix3f Ibody;
     Eigen::Matrix3f IbodyInverse;

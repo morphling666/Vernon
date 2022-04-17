@@ -24,9 +24,9 @@ BoundBox::BoundBox(std::vector<Eigen::Vector3f> &points) {
     float min_x = std::numeric_limits<float>::max();
     float min_y = std::numeric_limits<float>::max();
     float min_z = std::numeric_limits<float>::max();
-    float max_x = std::numeric_limits<float>::min();
-    float max_y = std::numeric_limits<float>::min();
-    float max_z = std::numeric_limits<float>::min();
+    float max_x = -std::numeric_limits<float>::max();
+    float max_y = -std::numeric_limits<float>::max();
+    float max_z = -std::numeric_limits<float>::max();
     for (size_t i = 0; i < points.size(); ++i) {
         min_x = (points[i](0) < min_x) ? points[i](0) : min_x;
         min_y = (points[i](1) < min_y) ? points[i](1) : min_y;
@@ -37,6 +37,7 @@ BoundBox::BoundBox(std::vector<Eigen::Vector3f> &points) {
     }
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
+    isInit = true;
 }
 
 BoundBox::BoundBox(const BoundBox &box) {
@@ -56,9 +57,9 @@ void BoundBox::buildBox(std::vector<Eigen::Vector3f> &points) {
     float min_x = std::numeric_limits<float>::max();
     float min_y = std::numeric_limits<float>::max();
     float min_z = std::numeric_limits<float>::max();
-    float max_x = std::numeric_limits<float>::min();
-    float max_y = std::numeric_limits<float>::min();
-    float max_z = std::numeric_limits<float>::min();
+    float max_x = -std::numeric_limits<float>::max();
+    float max_y = -std::numeric_limits<float>::max();
+    float max_z = -std::numeric_limits<float>::max();
     for (size_t i = 0; i < points.size(); ++i) {
         min_x = (points[i](0) < min_x) ? points[i](0) : min_x;
         min_y = (points[i](1) < min_y) ? points[i](1) : min_y;

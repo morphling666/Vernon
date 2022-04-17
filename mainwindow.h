@@ -34,6 +34,8 @@ public slots:
     void status_update();
     void simulation_start();
     void simulation_reset();
+    void material_apply();
+    void material_reset();
 private slots:
     void on_tabWidget_tabBarClicked(int index);
 };

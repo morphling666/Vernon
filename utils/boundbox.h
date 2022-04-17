@@ -2,7 +2,7 @@
 #define BOUNDBOX_H
 
 #include <eigen3/Eigen/Eigen>
-#include <float.h>
+#include <limits>
 
 struct Ray {
     Ray() { }

@@ -74,6 +74,8 @@ public:
     void initMotion(float fps);
     void resetMotion();
     void updateMotion();
+    void applyMaterial();
+    void resetMaterial();
     void RayTracing() {}
     ~Scene();
 

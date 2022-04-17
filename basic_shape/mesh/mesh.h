@@ -292,6 +292,10 @@ public:
     void addScene(Scene *scene) { viewers = scene; }
     void deleteFace(int idx);
     void MeanCurvature(int mode);
+    void applyMaterial(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
+                       Eigen::Vector3f &specular, PhysicalTraits trait,
+                       Object *obj);
+    void resetMaterial();
     void initShader();
     std::vector<HalfEdgeVertex *> *getMeshBoundry(int index);
     void genLOD(int level);
@@ -317,6 +321,7 @@ public:
     }
     void getEdges(std::vector<EdgePair> &edge_pair);
     void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
+    Material *getMaterial() { return material; }
     BoundBox &getBoundBox() {
         //        if(box.isInit)
         //            return box;

@@ -58,8 +58,16 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(ui->sim_start, SIGNAL(clicked()), this, SLOT(simulation_start()));
     connect(ui->sim_reset, SIGNAL(clicked()), this, SLOT(simulation_reset()));
-    ui->tabWidget->setTabText(0, "Properties");
-    ui->tabWidget->setTabText(1, "Animation");
+
+    connect(ui->material_apply, SIGNAL(clicked()), this,
+            SLOT(material_apply()));
+    connect(ui->material_reset, SIGNAL(clicked()), this,
+            SLOT(material_reset()));
+
+    ui->tabWidget->setTabText(0, "Property");
+    ui->tabWidget->setTabText(1, "Material");
+    ui->tabWidget->setTabText(2, "Animation");
+
     ui->openGLWidget->setUI(ui);
 }
 
@@ -127,8 +135,12 @@ void MainWindow::simulation_start() { ui->openGLWidget->simulation_start(); }
 
 void MainWindow::simulation_reset() { ui->openGLWidget->simulation_reset(); }
 
+void MainWindow::material_apply() { ui->openGLWidget->material_apply(); }
+
+void MainWindow::material_reset() { ui->openGLWidget->material_reset(); }
+
 MainWindow::~MainWindow() { delete ui; }
 
 void MainWindow::on_tabWidget_tabBarClicked(int index) {
-    printf("index=%d\n", index);
+    // printf("index=%d\n", index);
 }

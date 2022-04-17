@@ -7,15 +7,21 @@ class Object;
 
 enum SolverType { IMPLICIT, PBD };
 
+struct RigidBody;
+
 class Cloth : public PhysicalElement {
 public:
     Cloth();
     Cloth(Object *o, SolverType st = IMPLICIT);
+    void initStatus();
     void resetStatus();
-    void updateStatus(float delt_t);
+    void preprocessStatus(float delt_t);
     void setElaticity(float k) { elasticity = k; }
     void implicitClothSolver(float delta_t);
     void PBDSolver(float delta_t);
+    void collisionHandle(PhysicalElement *pe, float delta_t);
+    void postprocessStatus();
+    ~Cloth() {}
     Object *obj;
     float elasticity = 24.0f;
     float mass = 0.1;

@@ -2,7 +2,7 @@
 using namespace Eigen;
 using namespace std;
 
-BVHTree::BVHTree() {}
+BVHTree::BVHTree() { root = NULL; }
 
 void BVHTree::deleteNode(BVHNode *node) {
     if (!node)

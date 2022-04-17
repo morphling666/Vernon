@@ -15,19 +15,22 @@ void Scene::hitObject(QPointF &pos) {
                      (current_window->width() >> 1);
     position_glm.y = -(pos.y() - (current_window->height() >> 1)) /
                      (current_window->height() >> 1);
-    position_glm.z = 0.0f;
+    position_glm.z = 0.1f;
     position_glm.w = 1.0f;
     position_glm = glm::inverse(view) * glm::transpose(model) *
                    glm::inverse(projection) * position_glm;
     Vector3f position(position_glm.x / position_glm.w,
                       position_glm.y / position_glm.w,
                       position_glm.z / position_glm.w);
-    cout << position << endl;
+    // cout << position << endl;
     if (!objects.size()) {
         selected_objects = NULL;
         return;
     }
-    Ray ray(position, camera.direction);
+    Vector3f dir = (position - camera.position).normalized();
+    cout << dir << endl;
+    // Ray ray(position, camera.direction);
+    Ray ray(camera.position, dir);
     if ((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
         return;
     Mesh *mesh = selected_objects->get_mesh();
@@ -287,7 +290,11 @@ void Scene::initMotion(float fps) {
     motion.setFrame(fps);
     for (auto &obj : objects) {
         // motion.addRigidObject(obj);
-        motion.addCloth(obj);
+        // motion.addCloth(obj);
+        Material *m = obj->get_mesh()->getMaterial();
+        printf("material pointer=%x\n", m->sim_elem);
+        if (m->sim_elem)
+            motion.addObject(obj);
     }
     motion.initDone();
 }
@@ -295,6 +302,42 @@ void Scene::initMotion(float fps) {
 void Scene::resetMotion() { motion.reset(); }
 
 void Scene::updateMotion() { motion.update(); }
+
+void Scene::applyMaterial() {
+    if (!selected_objects)
+        return;
+    Vector3f ambient(0.005, 0.005, 0.005);
+    Vector3f diffuse(0.5, 0.5, 0.5);
+    Vector3f specular(0.7937, 0.7937, 0.7937);
+    ambient.x() = current_window->getUI()->ambient_x->value();
+    ambient.y() = current_window->getUI()->ambient_y->value();
+    ambient.z() = current_window->getUI()->ambient_z->value();
+
+    diffuse.x() = current_window->getUI()->diffuse_x->value();
+    diffuse.y() = current_window->getUI()->diffuse_y->value();
+    diffuse.z() = current_window->getUI()->diffuse_z->value();
+
+    specular.x() = current_window->getUI()->specular_x->value();
+    specular.y() = current_window->getUI()->specular_y->value();
+    specular.z() = current_window->getUI()->specular_z->value();
+
+    PhysicalTraits trait = NONE_TRAIT;
+    if (current_window->getUI()->cloth->isChecked())
+        trait = CLOTH;
+    else if (current_window->getUI()->rigid_body->isChecked())
+        trait = RIGID_BODY;
+
+    Mesh *mesh = selected_objects->get_mesh();
+
+    mesh->applyMaterial(ambient, diffuse, specular, trait, selected_objects);
+}
+
+void Scene::resetMaterial() {
+    if (!selected_objects)
+        return;
+    Mesh *mesh = selected_objects->get_mesh();
+    mesh->resetMaterial();
+}
 
 Scene::~Scene() {
     for (auto &obj : objects) {
