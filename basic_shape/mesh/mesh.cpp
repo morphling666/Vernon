@@ -245,6 +245,37 @@ void Mesh::render_face() {
     faceShader.shaderRelease();
 }
 
+void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
+                         Vector3f &specular, PhysicalTraits trait,
+                         Object *obj) {
+    material->ka = ambient;
+    material->kd = diffuse;
+    material->ks = specular;
+    if (material->sim_elem)
+        delete material->sim_elem;
+    switch (trait) {
+    case RIGID_BODY:
+        material->sim_elem = new RigidBody(obj);
+        break;
+    case CLOTH:
+        material->sim_elem = new Cloth(obj);
+        break;
+    case FLUID:
+        break;
+    default:
+        cerr << "invalid material" << endl;
+        break;
+    }
+}
+
+void Mesh::resetMaterial() {
+    material->ka = Vector3f(0.005, 0.005, 0.005);
+    material->kd = Vector3f(0.5, 0.5, 0.5);
+    material->ks = Vector3f(0.7937, 0.7937, 0.7937);
+    if (material->sim_elem)
+        delete material->sim_elem;
+}
+
 void insertVertex(Eigen::Vector3f &v, vector<float> &vertex_vector) {
     vertex_vector.emplace_back(v.x());
     vertex_vector.emplace_back(v.y());

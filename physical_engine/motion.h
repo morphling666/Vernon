@@ -11,6 +11,8 @@ public:
     void setFrame(float fps);
     void addRigidObject(Object *obj);
     void addCloth(Object *obj);
+    void addObject(Object *obj);
+    void collisionHanlde(PhysicalElement *pe1, PhysicalElement *pe2);
     bool isInit() { return is_init; }
     void initDone() { is_init = true; }
     void reset();
@@ -19,6 +21,7 @@ public:
 private:
     std::vector<RigidBody> rigid_objects;
     std::vector<Cloth> cloth_objects;
+    std::vector<PhysicalElement *> objects;
     float frame_interval;
     bool is_init;
 };

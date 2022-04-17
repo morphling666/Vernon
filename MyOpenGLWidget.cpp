@@ -196,6 +196,16 @@ void MyOpenGLWidget::simulation_reset() {
     update();
 }
 
+void MyOpenGLWidget::material_apply() {
+    scene->applyMaterial();
+    update();
+}
+
+void MyOpenGLWidget::material_reset() {
+    scene->resetMaterial();
+    update();
+}
+
 void MyOpenGLWidget::keyReleaseEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_E) {
         // qDebug() << "e released";

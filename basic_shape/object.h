@@ -20,6 +20,7 @@ public:
         colidable = colide;
         freeze = frez;
     }
+    virtual ~Object() {}
 
 protected:
     Eigen::Vector3f coordinate;

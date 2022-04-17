@@ -1,8 +1,8 @@
 #ifndef AVL_H
 #define AVL_H
 #include <eigen3/Eigen/Eigen>
-#include <float.h>
 #include <iostream>
+#include <limits>
 #include <vector>
 #define LEFT_CHILD 0
 #define RIGHT_CHILD 1
@@ -215,7 +215,8 @@ struct AVLNode {
                     value.lbreakpoint.x() = (ans1 < ans2) ? ans2 : ans1;
                 }
             }
-            value.rbreakpoint.x() = FLT_MAX;
+            value.rbreakpoint.x() =
+                std::numeric_limits<float>::max(); // FLT_MAX;
             // std::cout<<"no_succ_l="<<value.lbreakpoint.x()<<std::endl;
         } else if (succ_node && !prev_node) {
             Eigen::Vector3f f = succ_node->value.focus;
@@ -240,11 +241,14 @@ struct AVLNode {
                     value.rbreakpoint.x() = (ans1 < ans2) ? ans1 : ans2;
                 }
             }
-            value.lbreakpoint.x() = -FLT_MAX;
+            value.lbreakpoint.x() =
+                -std::numeric_limits<float>::max(); //-FLT_MAX;
             // std::cout<<"no_prev_r="<<value.rbreakpoint.x()<<std::endl;
         } else {
-            value.lbreakpoint.x() = -FLT_MAX;
-            value.rbreakpoint.x() = FLT_MAX;
+            value.lbreakpoint.x() =
+                -std::numeric_limits<float>::max(); //-FLT_MAX;
+            value.rbreakpoint.x() =
+                std::numeric_limits<float>::max(); // FLT_MAX;
             // std::cout<<"no_prev_no_succ"<<std::endl;
         }
     }

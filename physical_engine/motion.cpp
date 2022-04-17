@@ -11,35 +11,41 @@ void Motion::addRigidObject(Object *obj) {
     rigid_objects.emplace_back(rigid);
 }
 
+void Motion::addObject(Object *obj) {
+    Material *m = obj->get_mesh()->getMaterial();
+    m->sim_elem->initStatus();
+    //    switch (m->sim_elem->trait) {
+    //    case RIGID_BODY:
+    //    {
+    //        RigidBody *rigid = dynamic_cast<RigidBody *>(m->sim_elem);
+    //        rigid->recordInitState();
+    //        printf("rigid here\n");
+    //        break;
+    //    }
+    //    default:
+    //        break;
+    //    }
+    objects.emplace_back(m->sim_elem);
+}
+
 void Motion::reset() {
-    for (int i = 0; i < rigid_objects.size(); ++i) {
-        rigid_objects[i].obj->get_mesh()->updateVertex(
-            rigid_objects[i].init_particle);
-        rigid_objects[i].resetStatus();
-    }
-    for (int i = 0; i < cloth_objects.size(); ++i) {
-        cloth_objects[i].obj->get_mesh()->updateVertex(
-            cloth_objects[i].init_points);
-        cloth_objects[i].resetStatus();
+    for (int i = 0; i < objects.size(); ++i) {
+        objects[i]->resetStatus();
     }
 }
 
 void Motion::update() {
-    for (int i = 0; i < rigid_objects.size(); ++i) {
-        rigid_objects[i].updateStatus(frame_interval);
-        for (int j = 0; j < rigid_objects.size(); ++j) {
-            if (i != j) {
-                rigid_objects[i].rigidContact(rigid_objects[j], frame_interval);
-            }
-        }
-        // rigid_objects[i].updateStatus(frame_interval);
-        rigid_objects[i].updateParticle();
-        rigid_objects[i].obj->get_mesh()->updateVertex(
-            rigid_objects[i].particle);
+    for (int i = 0; i < objects.size(); ++i) {
+        objects[i]->preprocessStatus(frame_interval);
     }
-    for (int i = 0; i < cloth_objects.size(); ++i) {
-        cloth_objects[i].updateStatus(frame_interval);
-        cloth_objects[i].obj->get_mesh()->updateVertex(cloth_objects[i].points);
+    for (int i = 0; i < objects.size(); ++i) {
+        for (int j = i + 1; j < objects.size(); ++j) {
+            objects[i]->collisionHandle(objects[j], frame_interval);
+            objects[j]->collisionHandle(objects[i], frame_interval);
+        }
+    }
+    for (int i = 0; i < objects.size(); ++i) {
+        objects[i]->postprocessStatus();
     }
 }
 

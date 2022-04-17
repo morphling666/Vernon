@@ -1,35 +1,30 @@
 #include "cloth.h"
+#include "rigid_body.h"
 using namespace std;
 using namespace Eigen;
 
-Cloth::Cloth() {}
+Cloth::Cloth() { trait = CLOTH; }
 
 Cloth::Cloth(Object *o, SolverType st) {
     obj = o;
     solver_type = st;
+    trait = CLOTH;
+}
+
+void Cloth::initStatus() {
+    if (!obj) {
+        cerr << "object uninitialized" << endl;
+        return;
+    }
     Mesh *mesh = obj->get_mesh();
     mesh->getVertex(points);
     init_points = points;
     mesh->getEdges(edges);
-    // cout<<"clothinit"<<endl;
-    //    for(auto &edge: edges) {
-    //        cout<<"oneend:"<<edge.u<<endl;
-    //        cout<< points[edge.u]<<endl;
-    //        cout<<"otherend:"<<edge.v<<endl;
-    //        cout<< points[edge.v]<<endl;
-    //    }
     mesh->getNeighbourEdges(edges);
-    //    for(auto &edge: edges) {
-    //        cout<<"oneend:"<<edge.u<<endl;
-    //        cout<< points[edge.u]<<endl;
-    //        cout<<"otherend:"<<edge.v<<endl;
-    //        cout<< points[edge.v]<<endl;
-    //    }
-    // init_edges = edges;
     velocity.resize(points.size(), Vector3f::Zero());
 }
 
-void Cloth::updateStatus(float delt_t) {
+void Cloth::preprocessStatus(float delt_t) {
     // solver_type = PBD;
     switch (solver_type) {
     case IMPLICIT:
@@ -43,9 +38,31 @@ void Cloth::updateStatus(float delt_t) {
     }
 }
 
+void Cloth::collisionHandle(PhysicalElement *pe, float delta_t) {
+    if (pe->trait == RIGID_BODY) {
+        RigidBody *rigid = dynamic_cast<RigidBody *>(pe);
+        unordered_set<int> fixed_index;
+        fixed_index.insert(0);
+        fixed_index.insert(2);
+        float r = 0.6;
+        Vector3f centroid = obj->get_mesh()->getCentriod();
+        for (int i = 0; i < points.size(); ++i) {
+            if (fixed_index.find(i) == fixed_index.end()) {
+                velocity[i] +=
+                    (centroid + r * (points[i] - centroid).normalized() -
+                     points[i]) /
+                    delta_t;
+                points[i] = centroid + r * (points[i] - centroid).normalized();
+            }
+        }
+    }
+}
+
+void Cloth::postprocessStatus() { obj->get_mesh()->updateVertex(points); }
+
 void Cloth::resetStatus() {
     points = init_points;
-    // edges = init_edges;
+    obj->get_mesh()->updateVertex(init_points);
     for (int i = 0; i < points.size(); ++i)
         velocity[i].setZero();
 }
