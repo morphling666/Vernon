@@ -58,6 +58,8 @@ public:
     void simulation_reset();
     void material_apply();
     void material_reset();
+    void property_apply();
+    void property_reset();
     void setUI(Ui::MainWindow *main_ui) { ui = main_ui; }
     Ui::MainWindow *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }

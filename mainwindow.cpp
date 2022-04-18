@@ -33,28 +33,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->Plane, SIGNAL(clicked()), this, SLOT(generate_plane()));
     connect(ui->tabWidget, SIGNAL(tabBarClicked(int)), this,
             SLOT(on_tabWidget_tabBarClicked(int)));
-    connect(ui->pos_x, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->pos_y, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->pos_z, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->scale_x, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->scale_y, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->scale_z, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->angle_x, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->angle_y, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->angle_z, SIGNAL(valueChanged(double)), this,
-            SLOT(status_update()));
-    connect(ui->colidable, SIGNAL(stateChanged(int)), this,
-            SLOT(status_update()));
-    connect(ui->freezed, SIGNAL(stateChanged(int)), this,
-            SLOT(status_update()));
 
     connect(ui->sim_start, SIGNAL(clicked()), this, SLOT(simulation_start()));
     connect(ui->sim_reset, SIGNAL(clicked()), this, SLOT(simulation_reset()));
@@ -63,6 +41,11 @@ MainWindow::MainWindow(QWidget *parent)
             SLOT(material_apply()));
     connect(ui->material_reset, SIGNAL(clicked()), this,
             SLOT(material_reset()));
+
+    connect(ui->property_apply, SIGNAL(clicked()), this,
+            SLOT(property_apply()));
+    connect(ui->property_reset, SIGNAL(clicked()), this,
+            SLOT(property_reset()));
 
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
@@ -138,6 +121,10 @@ void MainWindow::simulation_reset() { ui->openGLWidget->simulation_reset(); }
 void MainWindow::material_apply() { ui->openGLWidget->material_apply(); }
 
 void MainWindow::material_reset() { ui->openGLWidget->material_reset(); }
+
+void MainWindow::property_apply() { ui->openGLWidget->property_apply(); }
+
+void MainWindow::property_reset() { ui->openGLWidget->property_reset(); }
 
 MainWindow::~MainWindow() { delete ui; }
 

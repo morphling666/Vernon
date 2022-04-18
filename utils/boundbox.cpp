@@ -3,20 +3,20 @@
 using namespace std;
 using namespace Eigen;
 
-BoundBox::BoundBox() {
-    isInit = false;
-}
+BoundBox::BoundBox() { isInit = false; }
 
-BoundBox::BoundBox(float min_x, float min_y, float min_z, float max_x, float max_y,
-         float max_z) {
+BoundBox::BoundBox(float min_x, float min_y, float min_z, float max_x,
+                   float max_y, float max_z) {
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
+    centroid = (minVertex + maxVertex) / 2.0f;
     isInit = true;
 }
 
 BoundBox::BoundBox(Eigen::Vector3f &min_v, Eigen::Vector3f &max_v) {
     minVertex = min_v;
     maxVertex = max_v;
+    centroid = (minVertex + maxVertex) / 2.0f;
     isInit = true;
 }
 
@@ -37,18 +37,21 @@ BoundBox::BoundBox(std::vector<Eigen::Vector3f> &points) {
     }
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
+    centroid = (minVertex + maxVertex) / 2.0f;
     isInit = true;
 }
 
 BoundBox::BoundBox(const BoundBox &box) {
     minVertex = box.minVertex;
     maxVertex = box.maxVertex;
+    centroid = box.centroid;
     isInit = box.isInit;
 }
 
 BoundBox &BoundBox::operator=(const BoundBox &box) {
     minVertex = box.minVertex;
     maxVertex = box.maxVertex;
+    centroid = box.centroid;
     isInit = box.isInit;
     return *this;
 }
@@ -70,32 +73,40 @@ void BoundBox::buildBox(std::vector<Eigen::Vector3f> &points) {
     }
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
+    centroid = (minVertex + maxVertex) / 2.0f;
+    isInit = true;
 }
 
 void BoundBox::Union(BoundBox &box) {
-    if(isInit == false) {
+    if (isInit == false) {
         minVertex = box.minVertex;
         maxVertex = box.maxVertex;
         isInit = true;
     }
-    minVertex.x() = (minVertex.x() < box.minVertex.x())?minVertex.x():box.minVertex.x();
-    minVertex.y() = (minVertex.y() < box.minVertex.y())?minVertex.y():box.minVertex.y();
-    minVertex.z() = (minVertex.z() < box.minVertex.z())?minVertex.z():box.minVertex.z();
-    maxVertex.x() = (maxVertex.x() > box.maxVertex.x())?maxVertex.x():box.maxVertex.x();
-    maxVertex.y() = (maxVertex.y() > box.maxVertex.y())?maxVertex.y():box.maxVertex.y();
-    maxVertex.z() = (maxVertex.z() > box.maxVertex.z())?maxVertex.z():box.maxVertex.z();
+    minVertex.x() =
+        (minVertex.x() < box.minVertex.x()) ? minVertex.x() : box.minVertex.x();
+    minVertex.y() =
+        (minVertex.y() < box.minVertex.y()) ? minVertex.y() : box.minVertex.y();
+    minVertex.z() =
+        (minVertex.z() < box.minVertex.z()) ? minVertex.z() : box.minVertex.z();
+    maxVertex.x() =
+        (maxVertex.x() > box.maxVertex.x()) ? maxVertex.x() : box.maxVertex.x();
+    maxVertex.y() =
+        (maxVertex.y() > box.maxVertex.y()) ? maxVertex.y() : box.maxVertex.y();
+    maxVertex.z() =
+        (maxVertex.z() > box.maxVertex.z()) ? maxVertex.z() : box.maxVertex.z();
+    centroid = (minVertex + maxVertex) / 2.0f;
 }
 
 float BoundBox::surfaceArea() {
-    if(isInit == false)
+    if (isInit == false)
         return 0.0f;
     float delta_x = maxVertex.x() - minVertex.x();
     float delta_y = maxVertex.y() - minVertex.y();
     float delta_z = maxVertex.z() - minVertex.z();
-    return 2 * delta_x * delta_y + 2 * delta_x * delta_z + 2 * delta_y * delta_z;
+    return 2 * delta_x * delta_y + 2 * delta_x * delta_z +
+           2 * delta_y * delta_z;
 }
-
-Eigen::Vector3f BoundBox::getCenter() { return (minVertex + maxVertex) / 2.0f; }
 
 bool BoundBox::isInBox(Eigen::Vector3f &point) {
     if (point.x() >= minVertex.x() && point.x() <= maxVertex.x() &&
@@ -125,8 +136,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             if (hitpoint.y() >= minVertex.y() &&
                 hitpoint.y() <= maxVertex.y() &&
                 hitpoint.z() >= minVertex.z() &&
-                hitpoint.z() <= maxVertex.z() &&
-                (!hit || t < lowt)) {
+                hitpoint.z() <= maxVertex.z() && (!hit || t < lowt)) {
                 hit = true;
                 lowt = t;
             }
@@ -141,8 +151,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             if (hitpoint.y() >= minVertex.y() &&
                 hitpoint.y() <= maxVertex.y() &&
                 hitpoint.z() >= minVertex.z() &&
-                hitpoint.z() <= maxVertex.z() &&
-                (!hit || t < lowt)) {
+                hitpoint.z() <= maxVertex.z() && (!hit || t < lowt)) {
                 hit = true;
                 lowt = t;
             }
@@ -157,8 +166,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             if (hitpoint.x() >= minVertex.x() &&
                 hitpoint.x() <= maxVertex.x() &&
                 hitpoint.z() >= minVertex.z() &&
-                hitpoint.z() <= maxVertex.z() &&
-                (!hit || t < lowt)) {
+                hitpoint.z() <= maxVertex.z() && (!hit || t < lowt)) {
                 hit = true;
                 lowt = t;
             }
@@ -173,8 +181,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             if (hitpoint.x() >= minVertex.x() &&
                 hitpoint.x() <= maxVertex.x() &&
                 hitpoint.z() >= minVertex.z() &&
-                hitpoint.z() <= maxVertex.z() &&
-                (!hit || t < lowt)) {
+                hitpoint.z() <= maxVertex.z() && (!hit || t < lowt)) {
                 hit = true;
                 lowt = t;
             }
@@ -189,8 +196,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             if (hitpoint.x() >= minVertex.x() &&
                 hitpoint.x() <= maxVertex.x() &&
                 hitpoint.y() >= minVertex.y() &&
-                hitpoint.y() <= maxVertex.y() &&
-                (!hit || t < lowt)) {
+                hitpoint.y() <= maxVertex.y() && (!hit || t < lowt)) {
                 hit = true;
                 lowt = t;
             }
@@ -205,8 +211,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             if (hitpoint.x() >= minVertex.x() &&
                 hitpoint.x() <= maxVertex.x() &&
                 hitpoint.y() >= minVertex.y() &&
-                hitpoint.y() <= maxVertex.y() &&
-                (!hit || t < lowt)) {
+                hitpoint.y() <= maxVertex.y() && (!hit || t < lowt)) {
                 hit = true;
                 lowt = t;
             }
@@ -225,21 +230,21 @@ float BoundBox::innerIntersection(Ray &ray, Eigen::Vector3f &normal) {
     t[5] = (minVertex.z() - ray.position.z()) / ray.direction.z();
     int index = 0;
     float minT = std::numeric_limits<float>::max();
-    for(int i = 0; i < 6; ++i) {
-        if(std::abs(t[i]) < minT) {
+    for (int i = 0; i < 6; ++i) {
+        if (std::abs(t[i]) < minT) {
             index = i;
             minT = abs(t[i]);
         }
     }
-    if(index % 3 == 0) {
-        normal = (index / 3)? Eigen::Vector3f(-1.0f, 0.0f, 0.0f) : Eigen::Vector3f(1.0f, 0.0f, 0.0f);
+    if (index % 3 == 0) {
+        normal = (index / 3) ? Eigen::Vector3f(-1.0f, 0.0f, 0.0f)
+                             : Eigen::Vector3f(1.0f, 0.0f, 0.0f);
     } else if (index % 3 == 1) {
-        normal = (index / 3)? Eigen::Vector3f(0.0f, -1.0f, 0.0f) : Eigen::Vector3f(0.0f, 1.0f, 0.0f);
+        normal = (index / 3) ? Eigen::Vector3f(0.0f, -1.0f, 0.0f)
+                             : Eigen::Vector3f(0.0f, 1.0f, 0.0f);
     } else {
-        normal = (index / 3)? Eigen::Vector3f(0.0f, 0.0f, -1.0f) : Eigen::Vector3f(0.0f, 0.0f, 1.0f);
+        normal = (index / 3) ? Eigen::Vector3f(0.0f, 0.0f, -1.0f)
+                             : Eigen::Vector3f(0.0f, 0.0f, 1.0f);
     }
     return (t[index] * ray.direction).lpNorm<1>();
 }
-
-
-

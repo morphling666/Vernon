@@ -41,12 +41,14 @@ public:
     Scene() {
         current_window = nullptr;
         renderMode = FACES_MODE;
+        selected_objects = nullptr;
     }
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
         renderMode = FACES_MODE;
         screenWidth = scr_width;
         screenHeight = scr_height;
+        selected_objects = nullptr;
     }
     void AddObject(Object *obj);
     void hitObject(QPointF &pos);
@@ -84,7 +86,7 @@ private:
     int renderMode;
     MyOpenGLWidget *current_window;
     std::vector<Object *> objects;
-    std::vector<BoundBox> boxes;
+    // std::vector<BoundBox> boxes;
     Object *selected_objects;
     Camera camera;
     Motion motion;

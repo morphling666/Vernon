@@ -68,12 +68,12 @@ void Scene::objectUpdate() {
     vector<Vector3f> points;
     mesh->getVertex(points);
     Vector3f centroid = mesh->getCentriod();
-    if (abs(scale_x) < 1e-6)
-        scale_x = 1.0;
-    if (abs(scale_y) < 1e-6)
-        scale_y = 1.0;
-    if (abs(scale_z) < 1e-6)
-        scale_z = 1.0;
+    //    if (abs(scale_x) < 1e-6)
+    //        scale_x = 1.0;
+    //    if (abs(scale_y) < 1e-6)
+    //        scale_y = 1.0;
+    //    if (abs(scale_z) < 1e-6)
+    //        scale_z = 1.0;
     // cout<<scale_x<<" "<<scale_y<<" "<<scale_z<<endl;
     for (int i = 0; i < points.size(); ++i) {
         points[i].x() += (x - centroid.x());
@@ -292,7 +292,6 @@ void Scene::initMotion(float fps) {
         // motion.addRigidObject(obj);
         // motion.addCloth(obj);
         Material *m = obj->get_mesh()->getMaterial();
-        printf("material pointer=%x\n", m->sim_elem);
         if (m->sim_elem)
             motion.addObject(obj);
     }
@@ -327,9 +326,14 @@ void Scene::applyMaterial() {
     else if (current_window->getUI()->rigid_body->isChecked())
         trait = RIGID_BODY;
 
+    BoundBoxType box_type = AXIS_ALIGNED_BOX;
+    if (current_window->getUI()->sphere_box->isChecked())
+        box_type = SPHERE_BOX;
+
     Mesh *mesh = selected_objects->get_mesh();
 
-    mesh->applyMaterial(ambient, diffuse, specular, trait, selected_objects);
+    mesh->applyMaterial(ambient, diffuse, specular, trait, box_type,
+                        selected_objects);
 }
 
 void Scene::resetMaterial() {
