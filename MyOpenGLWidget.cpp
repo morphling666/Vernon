@@ -206,6 +206,10 @@ void MyOpenGLWidget::material_reset() {
     update();
 }
 
+void MyOpenGLWidget::property_apply() { status_update(); }
+
+void MyOpenGLWidget::property_reset() { update(); }
+
 void MyOpenGLWidget::keyReleaseEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_E) {
         // qDebug() << "e released";

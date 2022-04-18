@@ -15,7 +15,7 @@ public:
     Cloth(Object *o, SolverType st = IMPLICIT);
     void initStatus();
     void resetStatus();
-    void preprocessStatus(float delt_t);
+    void preprocessStatus(float delta_t);
     void setElaticity(float k) { elasticity = k; }
     void implicitClothSolver(float delta_t);
     void PBDSolver(float delta_t);
@@ -27,10 +27,10 @@ public:
     float mass = 0.1;
     SolverType solver_type = IMPLICIT;
     std::vector<EdgePair> edges;
-    // std::vector<EdgePair> init_edges;
     std::vector<Eigen::Vector3f> points;
     std::vector<Eigen::Vector3f> init_points;
     std::vector<Eigen::Vector3f> velocity;
+    std::unordered_set<int> fixed_points;
 };
 
 #endif

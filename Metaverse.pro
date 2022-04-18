@@ -26,6 +26,7 @@ SOURCES += \
     utils/kdtree.cpp \
     utils/boundbox.cpp \
     utils/marching_cubes.cpp \
+    utils/sphere_boundbox.cpp \
     voronoi/voronoi.cpp \
     voronoi/AVL.cpp \
     utils/octree.cpp
@@ -43,6 +44,7 @@ HEADERS += \
     utils/kdtree.h \
     utils/marching_cubes.h \
     utils/octree.h \
+    utils/sphere_boundbox.h \
     voronoi/AVL.h \
     voronoi/voronoi.h \
     basic_shape/object.h \

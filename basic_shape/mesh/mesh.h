@@ -294,7 +294,7 @@ public:
     void MeanCurvature(int mode);
     void applyMaterial(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
                        Eigen::Vector3f &specular, PhysicalTraits trait,
-                       Object *obj);
+                       BoundBoxType box_type, Object *obj);
     void resetMaterial();
     void initShader();
     std::vector<HalfEdgeVertex *> *getMeshBoundry(int index);

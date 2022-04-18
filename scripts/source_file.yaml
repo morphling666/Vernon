@@ -4,6 +4,8 @@ utils/marching_cubes.cpp
 utils/graph.cpp
 utils/octree.cpp
 utils/kdtree.cpp
+utils/boundbox.cpp
+utils/sphere_boundbox.cpp
 Shader.cpp
 mainwindow.cpp
 voronoi/voronoi.cpp
@@ -26,6 +28,8 @@ utils/octree.h
 utils/graph.h
 utils/marching_cubes.h
 utils/BVH.h
+utils/boundbox.h
+utils/sphere_boundbox.h
 voronoi/AVL.h
 voronoi/voronoi.h
 MyOpenGLWidget.h

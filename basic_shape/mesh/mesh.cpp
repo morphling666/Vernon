@@ -247,7 +247,7 @@ void Mesh::render_face() {
 
 void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
                          Vector3f &specular, PhysicalTraits trait,
-                         Object *obj) {
+                         BoundBoxType box_type, Object *obj) {
     material->ka = ambient;
     material->kd = diffuse;
     material->ks = specular;
@@ -266,6 +266,7 @@ void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
         cerr << "invalid material" << endl;
         break;
     }
+    material->sim_elem->box_type = box_type;
 }
 
 void Mesh::resetMaterial() {

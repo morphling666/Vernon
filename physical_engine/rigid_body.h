@@ -16,10 +16,9 @@ struct RigidBody : public PhysicalElement {
     void addGraviton(float g, Eigen::Vector3f &dir);
     Eigen::Matrix3f Star(Eigen::Vector3f &a);
     void resetStatus();
-    void preprocessStatus(float delt_t);
+    void preprocessStatus(float delta_t);
     void postprocessStatus();
-    void collisionHandle(PhysicalElement *pe, float delt_t);
-    void rigidContact(RigidBody &rigid, float delt_t);
+    void collisionHandle(PhysicalElement *pe, float delta_t);
     ~RigidBody() {}
     float mass;
     Eigen::Matrix3f Ibody;
@@ -40,7 +39,7 @@ struct RigidBody : public PhysicalElement {
     std::vector<Eigen::Vector3f> F;
     std::vector<Eigen::Vector3f> particle;
     std::vector<Eigen::Vector3f> init_particle;
-    BoundBox box;
+    // BoundBox box;
     Object *obj;
 };
 
