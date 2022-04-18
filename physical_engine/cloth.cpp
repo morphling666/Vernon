@@ -27,7 +27,7 @@ void Cloth::initStatus() {
 }
 
 void Cloth::preprocessStatus(float delta_t) {
-    // solver_type = PBD;
+    solver_type = PBD;
     switch (solver_type) {
     case IMPLICIT:
         implicitClothSolver(delta_t);
@@ -41,6 +41,7 @@ void Cloth::preprocessStatus(float delta_t) {
 }
 
 void Cloth::collisionHandle(PhysicalElement *pe, float delta_t) {
+    float dampling = 0.5;
     if (pe->trait == RIGID_BODY) {
         RigidBody *rigid = dynamic_cast<RigidBody *>(pe);
         if (rigid->box_type == SPHERE_BOX) {
@@ -49,15 +50,14 @@ void Cloth::collisionHandle(PhysicalElement *pe, float delta_t) {
             for (int i = 0; i < points.size(); ++i) {
                 if (fixed_points.find(i) == fixed_points.end() &&
                     rigid->sbb.isInBox(points[i])) {
-                    cout << "collide handle with sphere, centroid" << centroid
-                         << endl;
-                    cout << "radius=" << r << endl;
-                    velocity[i] +=
-                        (centroid + r * ((points[i] - centroid).normalized()) -
+                    Vector3f delta_v =
+                        (centroid + r * (points[i] - centroid).normalized() -
                          points[i]) /
                         delta_t;
+                    delta_v *= dampling;
+                    velocity[i] += delta_v;
                     points[i] =
-                        centroid + r * ((points[i] - centroid).normalized());
+                        centroid + r * (points[i] - centroid).normalized();
                 }
             }
         }

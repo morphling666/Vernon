@@ -285,8 +285,8 @@ void Scene::render() {
 }
 
 void Scene::initMotion(float fps) {
-    if (motion.isInit())
-        return;
+    //    if (motion.isInit())
+    //        return;
     motion.setFrame(fps);
     for (auto &obj : objects) {
         // motion.addRigidObject(obj);
@@ -295,7 +295,7 @@ void Scene::initMotion(float fps) {
         if (m->sim_elem)
             motion.addObject(obj);
     }
-    motion.initDone();
+    // motion.initDone();
 }
 
 void Scene::resetMotion() { motion.reset(); }

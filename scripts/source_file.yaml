@@ -35,7 +35,7 @@ voronoi/voronoi.h
 MyOpenGLWidget.h
 basic_shape/mesh/mesh.h
 basic_shape/mesh/HalfEdge.h
-basic_shape/Plane.h
+basic_shape/plane.h
 basic_shape/cube.h
 basic_shape/curve.h
 basic_shape/object.h
