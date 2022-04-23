@@ -1,0 +1,32 @@
+#ifndef ELASTIC_BODY_H
+#define ELASTIC_BODY_H
+
+#include "basic_shape/object.h"
+
+enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL};
+
+class ElasticBody: public PhysicalElement {
+public:
+    ElasticBody();
+    ElasticBody(Object *o, float m = 1.0f);
+    void initStatus();
+    void resetStatus();
+    void preprocessStatus(float delta_t);
+    void postprocessStatus();
+    void collisionHandle(PhysicalElement *pe, float delta_t);
+    void StVKSolver(float delta_t);
+    Object *obj;
+    float mass;
+    float gravity = 9.8f;
+    FEMBasicElement basic_elem;
+    std::vector<std::vector<int>> faces_index;
+    std::vector<float> A_ref;
+    std::vector<Eigen::MatrixXf> dim_inv;
+    std::vector<Eigen::MatrixXf> X_ref;
+    std::vector<Eigen::Vector3f> force;
+    std::vector<Eigen::Vector3f> velocity;
+    std::vector<Eigen::Vector3f> particle;
+    std::vector<Eigen::Vector3f> init_particle;
+};
+
+#endif

@@ -116,6 +116,41 @@ bool BoundBox::isInBox(Eigen::Vector3f &point) {
     return false;
 }
 
+pair<Vector3f, Vector3f> BoundBox::getNormal(Vector3f &point) {
+    Vector3f normal_x(minVertex.x() - point.x(), 0.0f, 0.0f);
+    Vector3f normal_y(0.0f, minVertex.y() - point.y(), 0.0f);
+    Vector3f normal_z(0.0f, 0.0f, minVertex.z() - point.z());
+    Vector3f normal;
+    float min_x = abs(point.x() - minVertex.x());
+    float min_y = abs(point.y() - minVertex.y());
+    float min_z = abs(point.z() - minVertex.z());
+    float x = abs(point.x() - maxVertex.x());
+    float y = abs(point.y() - maxVertex.y());
+    float z = abs(point.z() - maxVertex.z());
+    if (x < min_x) {
+        min_x = x;
+        normal_x = Vector3f(maxVertex.x() - point.x(), 0.0f, 0.0f);
+    }
+    if (y < min_y) {
+        min_y = y;
+        normal_y = Vector3f(0.0f, maxVertex.y() - point.y(), 0.0f);
+    }
+    if(z < min_z) {
+        min_z = z;
+        normal_z = Vector3f(0.0f, 0.0f, maxVertex.z() - point.z());
+    }
+    normal = normal_x;
+    if (min_y < min_x) {
+        normal = normal_y;
+        min_x = min_y;
+    }
+    if (min_z < min_x) {
+        normal = normal_z;
+        min_x = min_z;
+    }
+    return pair<Vector3f, Vector3f>(normal, normal.normalized());
+}
+
 std::pair<bool, float> BoundBox::intersection(Ray &ray) {
     float lowt = 0.0f;
     float t;

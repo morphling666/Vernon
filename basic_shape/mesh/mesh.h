@@ -321,6 +321,7 @@ public:
     }
     void getEdges(std::vector<EdgePair> &edge_pair);
     void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
+    void getFaces(std::vector<std::vector<int>> &faces_index);
     Material *getMaterial() { return material; }
     BoundBox &getBoundBox() {
         //        if(box.isInit)

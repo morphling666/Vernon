@@ -16,7 +16,6 @@
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QGridLayout>
-#include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QMenu>
@@ -83,14 +82,16 @@ public:
     QDoubleSpinBox *specular_z;
     QPushButton *material_apply;
     QPushButton *material_reset;
-    QWidget *horizontalLayoutWidget;
-    QHBoxLayout *horizontalLayout;
-    QRadioButton *cloth;
-    QRadioButton *rigid_body;
     QWidget *verticalLayoutWidget;
     QVBoxLayout *verticalLayout;
     QRadioButton *axis_aligned_box;
     QRadioButton *sphere_box;
+    QWidget *gridLayoutWidget_2;
+    QGridLayout *gridLayout_2;
+    QRadioButton *cloth;
+    QRadioButton *rigid_body;
+    QRadioButton *elastic_body;
+    QRadioButton *fluid;
     QWidget *Simulation;
     QDoubleSpinBox *gravity_acc;
     QLabel *label_16;
@@ -308,33 +309,16 @@ public:
         specular_z->setValue(0.796300000000000);
         material_apply = new QPushButton(Material);
         material_apply->setObjectName(QString::fromUtf8("material_apply"));
-        material_apply->setGeometry(QRect(0, 430, 91, 32));
+        material_apply->setGeometry(QRect(0, 450, 91, 32));
         material_apply->setCheckable(false);
         material_apply->setAutoDefault(false);
         material_apply->setFlat(false);
         material_reset = new QPushButton(Material);
         material_reset->setObjectName(QString::fromUtf8("material_reset"));
-        material_reset->setGeometry(QRect(100, 430, 91, 32));
-        horizontalLayoutWidget = new QWidget(Material);
-        horizontalLayoutWidget->setObjectName(QString::fromUtf8("horizontalLayoutWidget"));
-        horizontalLayoutWidget->setGeometry(QRect(10, 310, 181, 31));
-        horizontalLayout = new QHBoxLayout(horizontalLayoutWidget);
-        horizontalLayout->setObjectName(QString::fromUtf8("horizontalLayout"));
-        horizontalLayout->setContentsMargins(0, 0, 0, 0);
-        cloth = new QRadioButton(horizontalLayoutWidget);
-        cloth->setObjectName(QString::fromUtf8("cloth"));
-
-        horizontalLayout->addWidget(cloth);
-
-        rigid_body = new QRadioButton(horizontalLayoutWidget);
-        rigid_body->setObjectName(QString::fromUtf8("rigid_body"));
-        rigid_body->setChecked(false);
-
-        horizontalLayout->addWidget(rigid_body);
-
+        material_reset->setGeometry(QRect(100, 450, 91, 32));
         verticalLayoutWidget = new QWidget(Material);
         verticalLayoutWidget->setObjectName(QString::fromUtf8("verticalLayoutWidget"));
-        verticalLayoutWidget->setGeometry(QRect(10, 340, 181, 81));
+        verticalLayoutWidget->setGeometry(QRect(10, 380, 181, 61));
         verticalLayout = new QVBoxLayout(verticalLayoutWidget);
         verticalLayout->setObjectName(QString::fromUtf8("verticalLayout"));
         verticalLayout->setContentsMargins(0, 0, 0, 0);
@@ -348,6 +332,33 @@ public:
         sphere_box->setObjectName(QString::fromUtf8("sphere_box"));
 
         verticalLayout->addWidget(sphere_box);
+
+        gridLayoutWidget_2 = new QWidget(Material);
+        gridLayoutWidget_2->setObjectName(QString::fromUtf8("gridLayoutWidget_2"));
+        gridLayoutWidget_2->setGeometry(QRect(0, 310, 209, 61));
+        gridLayout_2 = new QGridLayout(gridLayoutWidget_2);
+        gridLayout_2->setObjectName(QString::fromUtf8("gridLayout_2"));
+        gridLayout_2->setContentsMargins(0, 0, 0, 0);
+        cloth = new QRadioButton(gridLayoutWidget_2);
+        cloth->setObjectName(QString::fromUtf8("cloth"));
+
+        gridLayout_2->addWidget(cloth, 0, 0, 1, 1);
+
+        rigid_body = new QRadioButton(gridLayoutWidget_2);
+        rigid_body->setObjectName(QString::fromUtf8("rigid_body"));
+        rigid_body->setChecked(false);
+
+        gridLayout_2->addWidget(rigid_body, 0, 1, 1, 1);
+
+        elastic_body = new QRadioButton(gridLayoutWidget_2);
+        elastic_body->setObjectName(QString::fromUtf8("elastic_body"));
+
+        gridLayout_2->addWidget(elastic_body, 1, 0, 1, 1);
+
+        fluid = new QRadioButton(gridLayoutWidget_2);
+        fluid->setObjectName(QString::fromUtf8("fluid"));
+
+        gridLayout_2->addWidget(fluid, 1, 1, 1, 1);
 
         tabWidget->addTab(Material, QString());
         Simulation = new QWidget();
@@ -635,10 +646,12 @@ public:
         label_25->setText(QCoreApplication::translate("MainWindow", "Specular", nullptr));
         material_apply->setText(QCoreApplication::translate("MainWindow", "Apply", nullptr));
         material_reset->setText(QCoreApplication::translate("MainWindow", "Reset", nullptr));
-        cloth->setText(QCoreApplication::translate("MainWindow", "Cloth", nullptr));
-        rigid_body->setText(QCoreApplication::translate("MainWindow", "Rigid Body", nullptr));
         axis_aligned_box->setText(QCoreApplication::translate("MainWindow", "Axis Aligned BoundBox", nullptr));
         sphere_box->setText(QCoreApplication::translate("MainWindow", "Sphere BoundBox", nullptr));
+        cloth->setText(QCoreApplication::translate("MainWindow", "Cloth", nullptr));
+        rigid_body->setText(QCoreApplication::translate("MainWindow", "Rigid Body", nullptr));
+        elastic_body->setText(QCoreApplication::translate("MainWindow", "Elastic Body", nullptr));
+        fluid->setText(QCoreApplication::translate("MainWindow", "Fluid", nullptr));
         tabWidget->setTabText(tabWidget->indexOf(Material), QCoreApplication::translate("MainWindow", "\351\241\265", nullptr));
         label_16->setText(QCoreApplication::translate("MainWindow", "Gravity:", nullptr));
         label_17->setText(QCoreApplication::translate("MainWindow", "g", nullptr));

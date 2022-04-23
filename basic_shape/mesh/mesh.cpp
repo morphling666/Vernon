@@ -260,6 +260,9 @@ void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
     case CLOTH:
         material->sim_elem = new Cloth(obj);
         break;
+    case ELASTIC_BODY:
+        material->sim_elem = new ElasticBody(obj);
+        break;
     case FLUID:
         break;
     default:
@@ -275,6 +278,21 @@ void Mesh::resetMaterial() {
     material->ks = Vector3f(0.7937, 0.7937, 0.7937);
     if (material->sim_elem)
         delete material->sim_elem;
+}
+
+void Mesh::getFaces(std::vector<std::vector<int>> &faces_index) {
+    size_t n = face_map.size();
+    faces_index.resize(n);
+    for(auto face_it = face_map.begin(); face_it != face_map.end(); ++face_it) {
+        vector<int> vert_index;
+        HalfEdgeFace *face = face_it->second;
+        HalfEdgeEdge *edge = face->edge;
+        do {
+            vert_index.emplace_back(edge->vertex->vertex_id);
+            edge = edge->next;
+        } while (edge != face->edge);
+        faces_index[face_it->first] = vert_index;
+    }
 }
 
 void insertVertex(Eigen::Vector3f &v, vector<float> &vertex_vector) {

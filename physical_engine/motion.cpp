@@ -14,17 +14,6 @@ void Motion::addRigidObject(Object *obj) {
 void Motion::addObject(Object *obj) {
     Material *m = obj->get_mesh()->getMaterial();
     m->sim_elem->initStatus();
-    //    switch (m->sim_elem->trait) {
-    //    case RIGID_BODY:
-    //    {
-    //        RigidBody *rigid = dynamic_cast<RigidBody *>(m->sim_elem);
-    //        rigid->recordInitState();
-    //        printf("rigid here\n");
-    //        break;
-    //    }
-    //    default:
-    //        break;
-    //    }
     objects.emplace_back(m->sim_elem);
 }
 

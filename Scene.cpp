@@ -325,7 +325,10 @@ void Scene::applyMaterial() {
         trait = CLOTH;
     else if (current_window->getUI()->rigid_body->isChecked())
         trait = RIGID_BODY;
-
+    else if (current_window->getUI()->elastic_body->isChecked())
+        trait = ELASTIC_BODY;
+    else if (current_window->getUI()->fluid->isChecked())
+        trait = FLUID;
     BoundBoxType box_type = AXIS_ALIGNED_BOX;
     if (current_window->getUI()->sphere_box->isChecked())
         box_type = SPHERE_BOX;
