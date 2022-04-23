@@ -63,6 +63,12 @@ bool SphereBoundBox::isInBox(Vector3f &point) {
     return is_in_box;
 }
 
+pair<Vector3f, Vector3f> SphereBoundBox::getNormal(Vector3f &point) {
+    Vector3f normal = (point - centroid).normalized();
+    Vector3f dist = centroid + radius * normal - point;
+    return pair<Vector3f, Vector3f>(dist, normal);
+}
+
 pair<bool, float> SphereBoundBox::intersection(Ray &ray) {
     if (isInBox(ray.position)) {
         return pair<bool, float>(true, 0);

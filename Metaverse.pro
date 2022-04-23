@@ -18,9 +18,12 @@ SOURCES += \
     basic_shape/cube.cpp \
     basic_shape/plane.cpp \
     basic_shape/mesh/mesh.cpp \
+    basic_shape/mesh/tetrahedral_mesh.cpp \
     physical_engine/motion.cpp \
     physical_engine/rigid_body.cpp \
     physical_engine/cloth.cpp \
+    physical_engine/elastic_body.cpp \
+    utils/utils.cpp \
     utils/BVH.cpp \
     utils/graph.cpp \
     utils/kdtree.cpp \
@@ -38,6 +41,7 @@ HEADERS += \
     Shader.h \
     physical_engine/motion.h \
     physical_engine/physical_element.h \
+    utils/utils.h \
     utils/boundbox.h \
     utils/BVH.h \
     utils/graph.h \
@@ -52,11 +56,13 @@ HEADERS += \
     basic_shape/plane.h \
     basic_shape/triangle.h \
     basic_shape/mesh/mesh.h \
+    basic_shape/mesh/tetrahedral_mesh.h \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
     light/light.h \
     physical_engine/rigid_body.h \
     physical_engine/cloth.h \
+    physical_engine/elastic_body.h \
     types/types.h
 
 FORMS += \

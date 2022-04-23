@@ -3,7 +3,7 @@
 
 #include "utils/sphere_boundbox.h"
 
-enum PhysicalTraits { NONE_TRAIT, RIGID_BODY, CLOTH, FLUID };
+enum PhysicalTraits { NONE_TRAIT, RIGID_BODY, CLOTH, ELASTIC_BODY, FLUID };
 
 enum BoundBoxType { AXIS_ALIGNED_BOX, SPHERE_BOX };
 
