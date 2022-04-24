@@ -3,6 +3,8 @@
 class Plane : public Object {
 public:
     Plane();
+    void resize(size_t m, size_t n);
+    void constructPlane();
     void render_vertex();
     void render_edge();
     void render_face();
@@ -12,4 +14,6 @@ public:
     void genLOD(int level);
     void addScene(Scene *scene);
     ~Plane() { delete mesh; }
+    size_t M;
+    size_t N;
 };

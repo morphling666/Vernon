@@ -23,6 +23,7 @@ SOURCES += \
     physical_engine/rigid_body.cpp \
     physical_engine/cloth.cpp \
     physical_engine/elastic_body.cpp \
+    physical_engine/fluid.cpp \
     utils/utils.cpp \
     utils/BVH.cpp \
     utils/graph.cpp \
@@ -63,6 +64,7 @@ HEADERS += \
     physical_engine/rigid_body.h \
     physical_engine/cloth.h \
     physical_engine/elastic_body.h \
+    physical_engine/fluid.h \
     types/types.h
 
 FORMS += \

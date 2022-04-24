@@ -4,6 +4,7 @@ using namespace std;
 
 Cube::Cube() {
     mesh = new Mesh();
+    trait = CUBE;
     for (int i = 0; i < 8; ++i)
         mesh->addVertex(i, cube_vertex[i]);
     int face_idx = 0;

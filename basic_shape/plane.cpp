@@ -3,34 +3,48 @@ using namespace std;
 using namespace Eigen;
 
 Plane::Plane() {
+    M = N = 10;
+    trait = PLANE;
+    constructPlane();
+}
+
+void Plane::constructPlane() {
     mesh = new Mesh();
     int vertex_index = 0;
     int face_index = 0;
-    float stride = 0.1f;
-    int N = static_cast<int>(1.0f / stride) + 1;
-    int M = N;
-    for (float z = -0.5; z < 0.51; z += stride) {
-        for (float x = -0.5; x < 0.51; x += stride) {
-            Vector3f point(x, 0.1f, z);
+    //M - z, N - x
+    float m_stride = 1.0f / M;
+    float n_stride = 1.0f / N;
+    for (size_t i = 0; i <= M; ++i) {
+        for (size_t j = 0; j <= N; ++j) {
+            Vector3f point(-0.5 + j * n_stride, 0.1f, -0.5 + i * m_stride);
+            //cout<<"p="<<point<<endl;
             mesh->addVertex(vertex_index++, point);
         }
     }
-    // cout<<"vertex idx="<<vertex_index<<endl;
-    for (int i = 0; i < M - 1; ++i) {
-        for (int j = 0; j < N - 1; ++j) {
+    //cout<<"vertex idx="<<vertex_index<<endl;
+    for (size_t i = 0; i < M; ++i) {
+        for (size_t j = 0; j < N; ++j) {
             vector<int> vert_idx(3, 0);
-            vert_idx[0] = i * N + j;
-            vert_idx[1] = (i + 1) * N + j;
-            vert_idx[2] = i * N + j + 1;
+            vert_idx[0] = i * (N + 1) + j;
+            vert_idx[1] = (i + 1) * (N + 1) + j;
+            vert_idx[2] = i * (N + 1) + j + 1;
             mesh->addFace(face_index++, vert_idx);
-            vert_idx[0] = i * N + j + 1;
-            vert_idx[1] = (i + 1) * N + j;
-            vert_idx[2] = (i + 1) * N + j + 1;
+            vert_idx[0] = i * (N + 1) + j + 1;
+            vert_idx[1] = (i + 1) * (N + 1) + j;
+            vert_idx[2] = (i + 1) * (N + 1) + j + 1;
             mesh->addFace(face_index++, vert_idx);
         }
     }
-    // cout<<"face idx="<<face_index<<endl;
+    //cout<<"face idx="<<face_index<<endl;
     mesh->ComputeVertexNormal();
+}
+
+void Plane::resize(size_t m, size_t n) {
+    delete mesh;
+    M = m;
+    N = n;
+    constructPlane();
 }
 
 void Plane::render_vertex() { mesh->render_vertex(); }
