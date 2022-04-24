@@ -3,6 +3,8 @@
 
 #include "mesh/mesh.h"
 
+enum ObjectTrait {TRIANGLE, CUBE, PLANE, _3D_CURVE};
+
 class Object {
 public:
     virtual void render_vertex() = 0;
@@ -21,7 +23,7 @@ public:
         freeze = frez;
     }
     virtual ~Object() {}
-
+    ObjectTrait trait;
 protected:
     Eigen::Vector3f coordinate;
     Mesh *mesh;

@@ -7,8 +7,8 @@
 
 class Triangle : public Object {
 public:
-    Triangle() { mesh = new Mesh(); }
-    Triangle(std::string objectFilePath) { mesh = new Mesh(objectFilePath); }
+    Triangle();
+    Triangle(std::string objectFilePath);
     void loadObjectFile(std::string objectFilePath) {
         mesh->addMesh(objectFilePath);
     }

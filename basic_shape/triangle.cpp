@@ -4,6 +4,16 @@
 using namespace std;
 using namespace Eigen;
 
+Triangle::Triangle() {
+    mesh = new Mesh();
+    trait = TRIANGLE;
+}
+
+Triangle::Triangle(std::string objectFilePath) {
+    mesh = new Mesh(objectFilePath);
+    trait = TRIANGLE;
+}
+
 void Triangle::render_vertex() { mesh->render_vertex(); }
 
 void Triangle::render_edge() { mesh->render_edge(); }

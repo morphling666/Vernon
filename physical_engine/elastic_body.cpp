@@ -68,8 +68,8 @@ void ElasticBody::preprocessStatus(float delta_t) {
 
 
 void ElasticBody::StVKSolver(float delta_t) {
-    float lambda = 10.0;
-    float miu = 10.0f;
+    float lambda = 1000.0;
+    float miu = 1000.0f;
     switch(basic_elem) {
     case TRIANGULAR:
     {
@@ -94,9 +94,9 @@ void ElasticBody::StVKSolver(float delta_t) {
             Vector3f f1 = f.col(0);
             Vector3f f2 = f.col(1);
             Vector3f f0 = -f1 - f2;
-//            cout<<"f1="<<f1<<endl;
-//            cout<<"f2="<<f2<<endl;
-//            cout<<"f0="<<f0<<endl;
+            cout<<"f1="<<f1<<endl;
+            cout<<"f2="<<f2<<endl;
+            cout<<"f0="<<f0<<endl;
             force[particle[i][0]] += f0;
             force[particle[i][1]] += f1;
             force[particle[i][2]] += f2;
