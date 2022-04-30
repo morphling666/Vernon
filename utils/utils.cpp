@@ -26,3 +26,8 @@ MatrixXf pinv(MatrixXf &A)
     return A_inv;
 
 }
+
+void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b) {
+    X = pinv(A) * b;
+    //X = A.inverse() * b;
+}

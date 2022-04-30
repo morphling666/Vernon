@@ -3,8 +3,9 @@
 
 //#include "basic_shape/object.h"
 #include "cloth.h"
-#include "rigid_body.h"
 #include "elastic_body.h"
+#include "fluid.h"
+#include "rigid_body.h"
 
 class Motion {
 public:

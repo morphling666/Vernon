@@ -3,7 +3,7 @@
 
 #include "mesh/mesh.h"
 
-enum ObjectTrait {TRIANGLE, CUBE, PLANE, _3D_CURVE};
+enum ObjectTrait { TRIANGLE, CUBE, PLANE, _3D_CURVE };
 
 class Object {
 public:
@@ -24,6 +24,7 @@ public:
     }
     virtual ~Object() {}
     ObjectTrait trait;
+
 protected:
     Eigen::Vector3f coordinate;
     Mesh *mesh;

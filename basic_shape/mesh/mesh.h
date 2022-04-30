@@ -139,124 +139,57 @@ struct Vector3iHash {
     }
 };
 
-#define ThinPlateSpline 0
-#define Multiquad 1
-#define Biharmonic 2
-#define Triharmonic 3
-
-inline float RBFfunction(int mode, float r) {
-    float res = 0.0f;
-    switch (mode) {
-    case ThinPlateSpline:
-        res = pow(r, 2) * log(r);
-        break;
-    case Multiquad:
-        res = sqrt(pow(r, 2) * pow(0.1, 2));
-        break;
-    case Biharmonic:
-        res = r;
-        break;
-    case Triharmonic:
-        res = pow(r, 3);
-        break;
-    default:
-        std::cout << "undefined rbf" << std::endl;
-        break;
+struct MaterialDescriptor {
+    MaterialDescriptor() {}
+    MaterialDescriptor(const MaterialDescriptor &md) {
+        face_range = md.face_range;
+        material_name = md.material_name;
     }
-    return res;
-}
-
-#define PI 3.1415926
-
-class RBFSurface : public ImplicitSurface {
-public:
-    RBFSurface(int m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x,
-               std::vector<Eigen::Vector3f> &n) {
-        mode = m;
-        lambda = l;
-        points = x;
-        normals = n;
+    MaterialDescriptor &operator=(const MaterialDescriptor &md) {
+        face_range = md.face_range;
+        material_name = md.material_name;
+        return *this;
     }
-    float compute(Eigen::Vector3f &v) {
-        int idx = 0;
-        float minDist = (v - points[0]).lpNorm<1>();
-        for (size_t i = 1; i < normals.size(); ++i) {
-            float dist = (v - points[i]).lpNorm<1>();
-            if (dist < minDist) {
-                minDist = dist;
-                idx = i;
-            }
-        }
-        if (minDist > 0.2) {
-            return NAN;
-        }
-        size_t n = lambda.size();
-        float px = lambda[n - 4] + lambda[n - 3] * v(0) + lambda[n - 2] * v(1) +
-                   lambda[n - 1] * v(2);
-        float rbf_sum = 0;
-        for (size_t i = 0; i < points.size(); ++i) {
-            float r = (v - points[i]).lpNorm<1>();
-            rbf_sum += lambda[i] * RBFfunction(mode, r);
-        }
-        return rbf_sum + px;
-    }
-
-private:
-    float HausdorffDistance(Eigen::Vector3f &v) {
-        float minDist = (v - points[0]).lpNorm<1>();
-        for (size_t i = 1; i < normals.size(); ++i) {
-            float dist = abs((v - points[i]).lpNorm<1>());
-            minDist = (dist < minDist) ? dist : minDist;
-        }
-        return minDist;
-    }
-    Eigen::VectorXf lambda;
-    std::vector<Eigen::Vector3f> points;
-    std::vector<Eigen::Vector3f> normals;
-    int mode;
+    std::string material_name;
+    std::pair<int, int> face_range;
 };
 
-class SDFSurface : public ImplicitSurface {
-public:
-    SDFSurface(std::vector<Eigen::Vector3f> &c,
-               std::vector<Eigen::Vector3f> &n) {
-        centers = c;
-        normals = n;
+struct SmoothDescriptor {
+    SmoothDescriptor() {}
+    SmoothDescriptor(const SmoothDescriptor &sd) {
+        smooth = sd.smooth;
+        face_range = sd.face_range;
     }
-    float compute(Eigen::Vector3f &v) {
-        size_t n = centers.size();
-        int idx = 0;
-        float minDist = (v - centers[0]).lpNorm<1>();
-        for (size_t i = 1; i < n; ++i) {
-            float dist = (v - centers[i]).lpNorm<1>();
-            if (dist < minDist) {
-                minDist = dist;
-                idx = i;
-            }
-        }
-        float distance = (v - centers[idx]).dot(normals[idx]);
-        //        Eigen::Vector3f z = v - distance * normals[idx];
-        //        if(HausdorffDistance(z) < 0.2){
-        //            return distance;
-        //        }else
-        //            return NAN;
-        if (minDist < 0.2) {
-            return distance;
-        } else
-            return NAN;
+    SmoothDescriptor &operator=(const SmoothDescriptor &sd) {
+        face_range = sd.face_range;
+        smooth = sd.smooth;
+        return *this;
     }
+    int smooth = 0;
+    std::pair<int, int> face_range;
+};
 
-private:
-    float HausdorffDistance(Eigen::Vector3f &v) {
-        float minDist = (v - centers[0]).lpNorm<1>();
-        for (size_t i = 1; i < centers.size(); ++i) {
-            float dist = abs((v - centers[i]).lpNorm<1>());
-            minDist = (dist < minDist) ? dist : minDist;
-        }
-        return minDist;
+struct Component {
+    Component() {}
+    Component(const Component &c) {
+        vertex_range = c.vertex_range;
+        material_desc = c.material_desc;
+        smooth_desc = c.smooth_desc;
     }
-    std::vector<Eigen::Vector3f> normals;
-    std::vector<Eigen::Vector3f> centers;
+    Component &operator=(const Component &c) {
+        vertex_range = c.vertex_range;
+        material_desc = c.material_desc;
+        smooth_desc = c.smooth_desc;
+        return *this;
+    }
+    void reset() {
+        material_desc.clear();
+        smooth_desc.clear();
+        vertex_range = {0, 0};
+    }
+    std::pair<int, int> vertex_range;
+    std::vector<MaterialDescriptor> material_desc;
+    std::vector<SmoothDescriptor> smooth_desc;
 };
 
 class Mesh {
@@ -340,6 +273,7 @@ public:
         centriod /= vertex_map.size();
         ComputeVertexNormal();
     }
+    void materialParser(std::string &mtlFilePath);
     ~Mesh() {
         delete material;
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
@@ -368,6 +302,8 @@ private:
     UVInfo uv_map;
     Material *material;
     BoundBox box;
+    std::unordered_map<std::string, Material *> materials;
+    std::unordered_map<std::string, Component> component_map;
 
     std::unordered_map<int, Eigen::Matrix4f> error_map;
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;

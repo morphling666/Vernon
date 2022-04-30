@@ -4,6 +4,6 @@
 #include <eigen3/Eigen/Eigen>
 
 Eigen::MatrixXf pinv(Eigen::MatrixXf &A);
-
+void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b);
 
 #endif

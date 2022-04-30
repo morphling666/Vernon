@@ -1,9 +1,11 @@
 #ifndef FLUID_H
 #define FLUID_H
 
-#include "basic_shape/plane.h"
+#include "basic_shape/object.h"
 
 enum FluidSolver {SHALLOW_WAVE, SPH};
+
+class Plane;
 
 class Fluid: public PhysicalElement {
 public:

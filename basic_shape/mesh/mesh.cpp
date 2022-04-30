@@ -204,41 +204,97 @@ void Mesh::render_face() {
                                   "projection");
     faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
-    faceShader.SetUniformLocation(material->ka.data(), VECTOR3, 1, "ka");
-    faceShader.SetUniformLocation(material->kd.data(), VECTOR3, 1, "kd");
-    faceShader.SetUniformLocation(material->ks.data(), VECTOR3, 1, "ks");
-
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
-        int i = it->first;
-        vector<GLfloat> vertex_data;
-        HalfEdgeFace *face = face_map[i];
-        HalfEdgeEdge *edge = face->edge;
-        do {
-            edge = edge->next;
-            vertex_data.emplace_back(edge->vertex->position(0));
-            vertex_data.emplace_back(edge->vertex->position(1));
-            vertex_data.emplace_back(edge->vertex->position(2));
-            vertex_data.emplace_back(edge->vertex->normal(0));
-            vertex_data.emplace_back(edge->vertex->normal(1));
-            vertex_data.emplace_back(edge->vertex->normal(2));
-        } while (edge != face->edge);
-        // cout<<vertex_data.size()/6<<endl;
-        glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
-                     vertex_data.data(), GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (void *)0);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (void *)(3 * sizeof(float)));
-        glEnableVertexAttribArray(1);
-        // glDrawArrays(GL_TRIANGLES,0,3);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 6);
-        // glDrawArrays(GL_LINE_LOOP, 0, vertex_data.size()/6);
+    if (component_map.size()) {
+        for (auto comp = component_map.begin(); comp != component_map.end();
+             ++comp) {
+            for (size_t i = 0; i < comp->second.material_desc.size(); ++i) {
+                int start = comp->second.material_desc[i].face_range.first;
+                int end = comp->second.material_desc[i].face_range.second;
+                string mtl_name = comp->second.material_desc[i].material_name;
+                if (materials.find(mtl_name) != materials.end()) {
+                    cout << "ka=" << materials[mtl_name]->ka << endl;
+                    cout << "kd=" << materials[mtl_name]->kd << endl;
+                    cout << "ks=" << materials[mtl_name]->ks << endl;
+                    faceShader.SetUniformLocation(
+                        materials[mtl_name]->ka.data(), VECTOR3, 1, "ka");
+                    faceShader.SetUniformLocation(
+                        materials[mtl_name]->kd.data(), VECTOR3, 1, "kd");
+                    faceShader.SetUniformLocation(
+                        materials[mtl_name]->ks.data(), VECTOR3, 1, "ks");
+                } else {
+                    faceShader.SetUniformLocation(material->ka.data(), VECTOR3,
+                                                  1, "ka");
+                    faceShader.SetUniformLocation(material->kd.data(), VECTOR3,
+                                                  1, "kd");
+                    faceShader.SetUniformLocation(material->ks.data(), VECTOR3,
+                                                  1, "ks");
+                }
+                for (int j = start; j < end; ++j) {
+                    if (face_map.find(j) != face_map.end()) {
+                        vector<GLfloat> vertex_data;
+                        HalfEdgeFace *face = face_map[j];
+                        HalfEdgeEdge *edge = face->edge;
+                        do {
+                            edge = edge->next;
+                            vertex_data.emplace_back(edge->vertex->position(0));
+                            vertex_data.emplace_back(edge->vertex->position(1));
+                            vertex_data.emplace_back(edge->vertex->position(2));
+                            vertex_data.emplace_back(edge->vertex->normal(0));
+                            vertex_data.emplace_back(edge->vertex->normal(1));
+                            vertex_data.emplace_back(edge->vertex->normal(2));
+                        } while (edge != face->edge);
+
+                        glBufferData(GL_ARRAY_BUFFER,
+                                     vertex_data.size() * sizeof(GLfloat),
+                                     vertex_data.data(), GL_STATIC_DRAW);
+                        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
+                                              6 * sizeof(float), (void *)0);
+                        glEnableVertexAttribArray(0);
+                        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE,
+                                              6 * sizeof(float),
+                                              (void *)(3 * sizeof(float)));
+                        glEnableVertexAttribArray(1);
+                        // glDrawArrays(GL_TRIANGLES,0,3);
+                        glDrawArrays(GL_TRIANGLE_FAN, 0,
+                                     vertex_data.size() / 6);
+                    }
+                }
+            }
+        }
+    } else {
+        faceShader.SetUniformLocation(material->ka.data(), VECTOR3, 1, "ka");
+        faceShader.SetUniformLocation(material->kd.data(), VECTOR3, 1, "kd");
+        faceShader.SetUniformLocation(material->ks.data(), VECTOR3, 1, "ks");
+        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+            int i = it->first;
+            vector<GLfloat> vertex_data;
+            HalfEdgeFace *face = face_map[i];
+            HalfEdgeEdge *edge = face->edge;
+            do {
+                edge = edge->next;
+                vertex_data.emplace_back(edge->vertex->position(0));
+                vertex_data.emplace_back(edge->vertex->position(1));
+                vertex_data.emplace_back(edge->vertex->position(2));
+                vertex_data.emplace_back(edge->vertex->normal(0));
+                vertex_data.emplace_back(edge->vertex->normal(1));
+                vertex_data.emplace_back(edge->vertex->normal(2));
+            } while (edge != face->edge);
+            glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
+                         vertex_data.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                                  (void *)0);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                                  (void *)(3 * sizeof(float)));
+            glEnableVertexAttribArray(1);
+            // glDrawArrays(GL_TRIANGLES,0,3);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 6);
+        }
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
@@ -264,6 +320,7 @@ void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
         material->sim_elem = new ElasticBody(obj);
         break;
     case FLUID:
+        material->sim_elem = new Fluid(obj);
         break;
     default:
         cerr << "invalid material" << endl;
@@ -283,7 +340,8 @@ void Mesh::resetMaterial() {
 void Mesh::getFaces(std::vector<std::vector<int>> &faces_index) {
     size_t n = face_map.size();
     faces_index.resize(n);
-    for(auto face_it = face_map.begin(); face_it != face_map.end(); ++face_it) {
+    for (auto face_it = face_map.begin(); face_it != face_map.end();
+         ++face_it) {
         vector<int> vert_index;
         HalfEdgeFace *face = face_it->second;
         HalfEdgeEdge *edge = face->edge;
@@ -387,6 +445,83 @@ vector<int> &Mesh::getAdjacentVertex(int u, int v) {
     return *adjacent_vert;
 }
 
+void Mesh::materialParser(string &mtlFilePath) {
+    fstream mtl(mtlFilePath);
+    if (!mtl.is_open()) {
+        cerr << "mtl file " << mtlFilePath << " open fail" << endl;
+        return;
+    }
+    string line;
+    Material *m = NULL;
+    string name;
+    while (getline(mtl, line)) {
+        string value;
+        stringstream ss(line);
+        if (ss >> value) {
+            if (value == "newmtl") {
+                if (m) {
+                    materials[name] = m;
+                }
+                ss >> value;
+                name = value;
+                m = new Material();
+            }
+            if (value == "Ns") {
+                ss >> value;
+                m->Ns = stof(value);
+            }
+            if (value == "Ni") {
+                ss >> value;
+                m->Ni = stof(value);
+            }
+            if (value == "Ka") {
+                int i = 0;
+                while (ss >> value) {
+                    m->ka(i++) = stof(value);
+                }
+            }
+            if (value == "Kd") {
+                int i = 0;
+                while (ss >> value) {
+                    m->kd(i++) = stof(value);
+                }
+            }
+            if (value == "Ks") {
+                int i = 0;
+                while (ss >> value) {
+                    m->ks(i++) = stof(value);
+                }
+            }
+            if (value == "Ke") {
+                int i = 0;
+                while (ss >> value) {
+                    m->ke(i++) = stof(value);
+                }
+            }
+            if (value == "d") {
+                ss >> value;
+                m->d = stof(value);
+            }
+            if (value == "illum") {
+                ss >> value;
+                m->illum = stoi(value);
+            }
+            if (value == "map_Kd") {
+                ss >> value;
+                m->map_Kd = value;
+            }
+        }
+    }
+    if (m) {
+        materials[name] = m;
+    }
+    //    for(auto m = materials.begin(); m != materials.end(); ++m) {
+    //        cout<<"meterial name:" << m->first<<endl;
+    //        cout<<"map_kd" << m->second->map_Kd << endl;
+    //    }
+    mtl.close();
+}
+
 void Mesh::loadObjectFile(std::string &objFilePath) {
     ifstream file(objFilePath);
     if (!file.is_open()) {
@@ -396,6 +531,17 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
     int normal_idx = 0;
     int texture_idx = 0;
     string line;
+    vector<Vector3f> normals;
+    vector<Vector2f> textures;
+    int prev_vertex_idx = 0;
+    string current_component_name = "MetaDefaultComponent";
+    string current_material_name = "MetaDefaultMaterial";
+    int start_smooth_face_idx = 0;
+    int start_usemtl_face_idx = 0;
+    string start_smooth_component_name;
+    string start_material_component_name;
+    int current_smooth = 0;
+    Component current_component;
     while (getline(file, line)) {
         string value;
         stringstream ss(line);
@@ -416,33 +562,155 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
                 while (ss >> value) {
                     point(i++) = stof(value);
                 }
-                vertex_map[normal_idx++]->normal = point;
+                normals.emplace_back(point);
+                normal_idx++;
+                // vertex_map[normal_idx++]->normal = point;
             } else if (value == "vt") {
                 Vector3f point;
                 int i = 0;
                 while (ss >> value) {
                     point(i++) = stof(value);
                 }
-                VectorXf tex(i);
+                Vector2f tex(i);
                 for (int k = 0; k < i; ++k) {
                     tex(k) = point(k);
                 }
-                vertex_map[texture_idx++]->tex = tex;
+                textures.emplace_back(tex);
+                texture_idx++;
+                // vertex_map[texture_idx++]->tex = tex;
                 uv_map.texture.emplace_back(tex);
             } else if (value == "f") {
                 vector<int> idx;
                 while (ss >> value) {
-                    idx.emplace_back(stoi(value) - 1);
+                    string strs = value + "/";
+                    size_t pos = strs.find("/");
+                    vector<string> res;
+                    while (pos != strs.npos) {
+                        string temp = strs.substr(0, pos);
+                        res.emplace_back(temp);
+                        // split str
+                        strs = strs.substr(pos + 1, strs.size());
+                        pos = strs.find("/");
+                    }
+                    string v_idx;
+                    string vt_idx;
+                    string vn_idx;
+                    if (res.size() == 1)
+                        v_idx = res[0];
+                    else if (res.size() == 2) {
+                        v_idx = res[0];
+                        vt_idx = res[1];
+                        vertex_map[stoi(v_idx) - 1]->tex =
+                            textures[stoi(vt_idx) - 1];
+                    } else if (res.size() == 3) {
+                        v_idx = res[0];
+                        vt_idx = res[1];
+                        vn_idx = res[2];
+                        vertex_map[stoi(v_idx) - 1]->tex =
+                            textures[stoi(vt_idx) - 1];
+                        vertex_map[stoi(v_idx) - 1]->normal =
+                            normals[stoi(vn_idx) - 1];
+                    }
+                    idx.emplace_back(stoi(v_idx) - 1);
                 }
                 addFace(max_face_idx++, idx);
             } else if (value == "#") {
                 continue;
+            } else if (value == "usemtl") {
+                ss >> value;
+                if (max_face_idx) {
+                    MaterialDescriptor md;
+                    md.face_range = {start_usemtl_face_idx, max_face_idx};
+                    md.material_name = current_material_name;
+                    component_map[start_material_component_name]
+                        .material_desc.emplace_back(md);
+                }
+                current_material_name = value;
+                start_usemtl_face_idx = max_face_idx;
+                start_material_component_name = current_component_name;
+                // cout<<"usemtl="<<current_material_name <<", "<<
+                // max_face_idx<<endl;
+            } else if (value == "s") {
+                ss >> value;
+                if (max_face_idx) {
+                    SmoothDescriptor sd;
+                    sd.face_range = {start_smooth_face_idx, max_face_idx};
+                    sd.smooth = current_smooth;
+                    component_map[start_smooth_component_name]
+                        .smooth_desc.emplace_back(sd);
+                }
+                if (value != "off") {
+                    current_smooth = stoi(value);
+                } else
+                    current_smooth = 0;
+                start_smooth_face_idx = max_face_idx;
+                start_smooth_component_name = current_component_name;
+                // cout<<"smooth="<<current_smooth << ", " <<max_face_idx<<endl;
+            } else if (value == "mtllib") {
+                ss >> value;
+                string mtl_file;
+                string::size_type pos = objFilePath.find_last_of('/');
+                if (pos == string::npos)
+                    mtl_file += value;
+                else {
+                    mtl_file += objFilePath.substr(0, pos + 1) + value;
+                }
+                materialParser(mtl_file);
+            } else if (value == "o") {
+                ss >> value;
+                if (max_vert_idx) {
+                    component_map[current_component_name].vertex_range =
+                        pair<int, int>(prev_vertex_idx, max_vert_idx);
+                    // current_component.reset();
+                }
+                current_component_name = value;
+                prev_vertex_idx = max_vert_idx;
             } else {
                 cerr << "keyword " << value << " do not support yet" << endl;
                 continue;
             }
         }
     }
+    if (!start_smooth_component_name.size() &&
+        !start_material_component_name.size()) {
+        start_smooth_component_name = current_component_name;
+        start_material_component_name = current_component_name;
+    } else if (!start_smooth_component_name.size())
+        start_smooth_component_name = start_material_component_name;
+    else if (!start_material_component_name.size())
+        start_material_component_name = start_smooth_component_name;
+    if (max_face_idx) {
+        SmoothDescriptor sd;
+        sd.face_range = {start_smooth_face_idx, max_face_idx};
+        sd.smooth = current_smooth;
+        component_map[start_smooth_component_name].smooth_desc.emplace_back(sd);
+        MaterialDescriptor md;
+        md.face_range = {start_usemtl_face_idx, max_face_idx};
+        md.material_name = current_material_name;
+        component_map[start_material_component_name].material_desc.emplace_back(
+            md);
+    }
+    if (max_vert_idx) {
+        component_map[current_component_name].vertex_range =
+            pair<int, int>(prev_vertex_idx, max_vert_idx);
+    }
+    materials["MetaDefaultMaterial"] = material;
+    //    for(auto c = component_map.begin(); c != component_map.end(); ++c) {
+    //        cout<< "componet: " << c->first<<endl;
+    //        for(auto m = c->second.material_desc.begin(); m !=
+    //        c->second.material_desc.end(); ++m) {
+    //            cout<< "\tmaterial:" << m->material_name<<endl;
+    //            cout<<"\t\t" << m->face_range.first << ", "
+    //            <<m->face_range.second << endl;
+    //        }
+    //        for(auto s = c->second.smooth_desc.begin(); s !=
+    //        c->second.smooth_desc.end(); ++s) {
+    //            cout<< "\tsmooth:" << s->smooth<<endl;
+    //            cout<<"\t\t" << s->face_range.first << ", "
+    //            <<s->face_range.second << endl;
+    //        }
+    //        cout<<endl;
+    //    }
     centriod /= vertex_map.size();
     file.close();
     ComputeVertexNormal();

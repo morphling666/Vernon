@@ -1,4 +1,6 @@
+#include "basic_shape/plane.h"
 #include "fluid.h"
+#include "utils/utils.h"
 using namespace std;
 using namespace Eigen;
 
@@ -35,6 +37,8 @@ void Fluid::initStatus() {
     new_height = height;
 }
 
+int tt= 0;
+
 void Fluid::resetStatus() {
     particle = init_particle;
     obj->get_mesh()->updateVertex(particle);
@@ -45,6 +49,7 @@ void Fluid::resetStatus() {
         }
     }
     old_height = height;
+    tt = 0;
 }
 
 void Fluid::preprocessStatus(float delta_t) {
@@ -61,6 +66,26 @@ void Fluid::preprocessStatus(float delta_t) {
 void Fluid::PCGSolver(MatrixXf &b, vector<vector<bool>> &tags) {
     MatrixXf A(obj->M + 1, obj->M + 1);
     MatrixXf v(obj->M + 1, obj->N + 1);
+    for(size_t i = 0; i <= obj->M; ++i) {
+        for(size_t j = 0; j <= obj->M; ++j) {
+            if(i == j && (i == 0 || i == obj->M))
+                A(i, j) = 1.0f;
+            else if(i == j && i > 0 & i < obj->M)
+                A(i, j) = 2.0f;
+            else if((i - 1 == j || i == j - 1) && i > 0 & i < obj->M)
+                A(i, j) = -1.0f;
+            else
+                A(i, j) = 0.0f;
+        }
+    }
+    //cout<<A<<endl;
+    LinearEquationSolver(A, v, b);
+    cout<<v<<endl;
+    for(size_t i = 0; i <= obj->M; ++i) {
+        for(size_t j = 0; j <= obj->N; ++j) {
+            velocity[i][j] = v(i, j);
+        }
+    }
 }
 
 void Fluid::ShallowWaveSolver(float delta_t) {
@@ -69,7 +94,9 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     float gamma = 0.1;
     //srand((unsigned)time(NULL));
     vector<vector<bool>> tags(obj->M + 1, vector<bool>(obj->N + 1, false));
-    vector<vector<float>> low_height(obj->M + 1, vector<float>(obj->N + 1, 0.0f));
+    vector<vector<float>> low_height = height;
+    if(tt == 0)
+        low_height[5][5] = 0.8f;
     MatrixXf b(obj->M + 1, obj->N + 1);
     for(size_t i = 0; i <= obj->M; ++i) {
         for(size_t j = 0; j <= obj->N; ++j) {
@@ -82,14 +109,16 @@ void Fluid::ShallowWaveSolver(float delta_t) {
                 new_height[i][j] += rate * (height[i][j - 1] - height[i][j]);
             if(j < obj->N)
                 new_height[i][j] += rate * (height[i][j + 1] - height[i][j]);
-            low_height[i][j] = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
+            //low_height[i][j] = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
         }
     }
     for(size_t i = 0; i <= obj->M; ++i) {
         for(size_t j = 0; j <= obj->N; ++j) {
-            b(i,j) = (new_height[i][j] - low_height[i][j]) / rate;
+            b(i,j) = 0.0f;//(new_height[i][j] - low_height[i][j]) / rate;
         }
     }
+    b(5, 5) = (new_height[5][5] - low_height[5][5]) / rate;
+    tt++;
     PCGSolver(b, tags);
     for(size_t i = 0; i <= obj->M; ++i) {
         for(size_t j = 0; j <= obj->N; ++j) {
@@ -112,5 +141,10 @@ void Fluid::collisionHandle(PhysicalElement *pe, float delta_t) {
 }
 
 void Fluid::postprocessStatus() {
+    for(size_t i = 0; i <= obj->M; ++i) {
+        for(size_t j = 0; j <= obj->N; ++j) {
+            particle[i * (obj->N + 1) + j].y() = new_height[i][j] - 1.0f;
+        }
+    }
     obj->get_mesh()->updateVertex(particle);
 }

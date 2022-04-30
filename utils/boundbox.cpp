@@ -135,7 +135,7 @@ pair<Vector3f, Vector3f> BoundBox::getNormal(Vector3f &point) {
         min_y = y;
         normal_y = Vector3f(0.0f, maxVertex.y() - point.y(), 0.0f);
     }
-    if(z < min_z) {
+    if (z < min_z) {
         min_z = z;
         normal_z = Vector3f(0.0f, 0.0f, maxVertex.z() - point.z());
     }
