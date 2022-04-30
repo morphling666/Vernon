@@ -47,7 +47,8 @@ public:
     Eigen::Vector3f getCenter() { return centroid; }
     virtual bool isInBox(Eigen::Vector3f &point);
     virtual std::pair<bool, float> intersection(Ray &ray);
-    virtual std::pair<Eigen::Vector3f, Eigen::Vector3f> getNormal(Eigen::Vector3f &point);
+    virtual std::pair<Eigen::Vector3f, Eigen::Vector3f>
+    getNormal(Eigen::Vector3f &point);
     float innerIntersection(Ray &ray, Eigen::Vector3f &normal);
     ~BoundBox() {}
     Eigen::Vector3f minVertex;

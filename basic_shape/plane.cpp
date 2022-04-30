@@ -12,17 +12,17 @@ void Plane::constructPlane() {
     mesh = new Mesh();
     int vertex_index = 0;
     int face_index = 0;
-    //M - z, N - x
+    // M - z, N - x
     float m_stride = 1.0f / M;
     float n_stride = 1.0f / N;
     for (size_t i = 0; i <= M; ++i) {
         for (size_t j = 0; j <= N; ++j) {
             Vector3f point(-0.5 + j * n_stride, 0.1f, -0.5 + i * m_stride);
-            //cout<<"p="<<point<<endl;
+            // cout<<"p="<<point<<endl;
             mesh->addVertex(vertex_index++, point);
         }
     }
-    //cout<<"vertex idx="<<vertex_index<<endl;
+    // cout<<"vertex idx="<<vertex_index<<endl;
     for (size_t i = 0; i < M; ++i) {
         for (size_t j = 0; j < N; ++j) {
             vector<int> vert_idx(3, 0);
@@ -36,7 +36,7 @@ void Plane::constructPlane() {
             mesh->addFace(face_index++, vert_idx);
         }
     }
-    //cout<<"face idx="<<face_index<<endl;
+    // cout<<"face idx="<<face_index<<endl;
     mesh->ComputeVertexNormal();
 }
 
