@@ -19,7 +19,7 @@ void main()
 {
 	vec3 color;
 	if (textureSample == 1) {
-		color = pow(texture(sampler, texCoord).rgb, vec3(2.2));
+		color = pow(texture(sampler, texCoord).bgr, vec3(2.2));
 	} else {
 		color = kd;
 	}
