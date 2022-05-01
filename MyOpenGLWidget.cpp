@@ -98,8 +98,7 @@ void MyOpenGLWidget::set_level_of_detail(int level) {
 void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
-        qDebug() << "press: " << press_pos.x() << ", " << press_pos.y();
-        // Object *obj = NULL;
+        // qDebug() << "press: " << press_pos.x() << ", " << press_pos.y();
         scene->hitObject(press_pos);
     }
 }
