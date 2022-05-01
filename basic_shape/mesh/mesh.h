@@ -273,7 +273,7 @@ public:
         centriod /= vertex_map.size();
         ComputeVertexNormal();
     }
-    void materialParser(std::string &mtlFilePath);
+    void materialParser(std::string &mtl_dir, std::string &mtl_filename);
     ~Mesh() {
         delete material;
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)

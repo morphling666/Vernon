@@ -3,11 +3,11 @@
 
 #include "basic_shape/object.h"
 
-enum FluidSolver {SHALLOW_WAVE, SPH};
+enum FluidSolver { SHALLOW_WAVE, SPH };
 
 class Plane;
 
-class Fluid: public PhysicalElement {
+class Fluid : public PhysicalElement {
 public:
     Fluid();
     Fluid(Object *o, FluidSolver st = SHALLOW_WAVE);

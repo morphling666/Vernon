@@ -36,11 +36,12 @@ struct HalfEdgeVertex {
         vertex_id = index;
         edge = NULL;
         isBoundary = false;
+        tex = Eigen::Vector2f::Zero();
     }
     Eigen::Vector3f position;
     Eigen::Vector3f normal;
     Eigen::Vector3f dir;
-    Eigen::VectorXf tex;
+    Eigen::Vector2f tex;
     HalfEdgeEdge *edge;
     int vertex_id;
     float curvate;

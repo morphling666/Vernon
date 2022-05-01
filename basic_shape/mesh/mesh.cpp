@@ -197,13 +197,14 @@ void Mesh::render_face() {
                                       "lightPos");
         faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
                                       "cameraPos");
-        faceShader.SetUniformLocation(&light.intensity[0], SCALE, 1,
+        faceShader.SetUniformLocation(&light.intensity[0], SCALE_FLOAT, 1,
                                       "intensity");
     }
     faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
                                   "projection");
     faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    int textureSample = 0;
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -217,15 +218,19 @@ void Mesh::render_face() {
                 int end = comp->second.material_desc[i].face_range.second;
                 string mtl_name = comp->second.material_desc[i].material_name;
                 if (materials.find(mtl_name) != materials.end()) {
-                    cout << "ka=" << materials[mtl_name]->ka << endl;
-                    cout << "kd=" << materials[mtl_name]->kd << endl;
-                    cout << "ks=" << materials[mtl_name]->ks << endl;
                     faceShader.SetUniformLocation(
                         materials[mtl_name]->ka.data(), VECTOR3, 1, "ka");
                     faceShader.SetUniformLocation(
                         materials[mtl_name]->kd.data(), VECTOR3, 1, "kd");
                     faceShader.SetUniformLocation(
                         materials[mtl_name]->ks.data(), VECTOR3, 1, "ks");
+                    if (materials[mtl_name]->map_Kd.size()) {
+                        textureSample = 1;
+                        GLuint texId = faceShader.loadTexture(
+                            GL_TEXTURE_2D, materials[mtl_name]->map_Kd);
+                        faceShader.bindTexture(GL_TEXTURE_2D, texId);
+                    }
+
                 } else {
                     faceShader.SetUniformLocation(material->ka.data(), VECTOR3,
                                                   1, "ka");
@@ -234,6 +239,11 @@ void Mesh::render_face() {
                     faceShader.SetUniformLocation(material->ks.data(), VECTOR3,
                                                   1, "ks");
                 }
+                faceShader.SetUniformLocation(&textureSample, SCALE_INT, 1,
+                                              "textureSample");
+                int sampler = 0;
+                faceShader.SetUniformLocation(&sampler, SCALE_INT, 1,
+                                              "sampler");
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
                         vector<GLfloat> vertex_data;
@@ -247,21 +257,27 @@ void Mesh::render_face() {
                             vertex_data.emplace_back(edge->vertex->normal(0));
                             vertex_data.emplace_back(edge->vertex->normal(1));
                             vertex_data.emplace_back(edge->vertex->normal(2));
+                            vertex_data.emplace_back(edge->vertex->tex(0));
+                            vertex_data.emplace_back(edge->vertex->tex(1));
                         } while (edge != face->edge);
 
                         glBufferData(GL_ARRAY_BUFFER,
                                      vertex_data.size() * sizeof(GLfloat),
                                      vertex_data.data(), GL_STATIC_DRAW);
                         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-                                              6 * sizeof(float), (void *)0);
+                                              8 * sizeof(float), (void *)0);
                         glEnableVertexAttribArray(0);
                         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE,
-                                              6 * sizeof(float),
+                                              8 * sizeof(float),
                                               (void *)(3 * sizeof(float)));
                         glEnableVertexAttribArray(1);
+                        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE,
+                                              8 * sizeof(float),
+                                              (void *)(6 * sizeof(float)));
+                        glEnableVertexAttribArray(2);
                         // glDrawArrays(GL_TRIANGLES,0,3);
                         glDrawArrays(GL_TRIANGLE_FAN, 0,
-                                     vertex_data.size() / 6);
+                                     vertex_data.size() / 8);
                     }
                 }
             }
@@ -270,6 +286,8 @@ void Mesh::render_face() {
         faceShader.SetUniformLocation(material->ka.data(), VECTOR3, 1, "ka");
         faceShader.SetUniformLocation(material->kd.data(), VECTOR3, 1, "kd");
         faceShader.SetUniformLocation(material->ks.data(), VECTOR3, 1, "ks");
+        faceShader.SetUniformLocation(&textureSample, SCALE_INT, 1,
+                                      "textureSample");
         for (auto it = face_map.begin(); it != face_map.end(); ++it) {
             int i = it->first;
             vector<GLfloat> vertex_data;
@@ -283,17 +301,22 @@ void Mesh::render_face() {
                 vertex_data.emplace_back(edge->vertex->normal(0));
                 vertex_data.emplace_back(edge->vertex->normal(1));
                 vertex_data.emplace_back(edge->vertex->normal(2));
+                vertex_data.emplace_back(edge->vertex->tex(0));
+                vertex_data.emplace_back(edge->vertex->tex(1));
             } while (edge != face->edge);
             glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
                          vertex_data.data(), GL_STATIC_DRAW);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
                                   (void *)0);
             glEnableVertexAttribArray(0);
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
                                   (void *)(3 * sizeof(float)));
             glEnableVertexAttribArray(1);
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
+                                  (void *)(6 * sizeof(float)));
+            glEnableVertexAttribArray(2);
             // glDrawArrays(GL_TRIANGLES,0,3);
-            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 6);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 8);
         }
     }
     glDeleteVertexArrays(1, &VAO);
@@ -445,7 +468,8 @@ vector<int> &Mesh::getAdjacentVertex(int u, int v) {
     return *adjacent_vert;
 }
 
-void Mesh::materialParser(string &mtlFilePath) {
+void Mesh::materialParser(string &mtl_dir, string &mtl_filename) {
+    string mtlFilePath = mtl_dir + mtl_filename;
     fstream mtl(mtlFilePath);
     if (!mtl.is_open()) {
         cerr << "mtl file " << mtlFilePath << " open fail" << endl;
@@ -508,7 +532,7 @@ void Mesh::materialParser(string &mtlFilePath) {
             }
             if (value == "map_Kd") {
                 ss >> value;
-                m->map_Kd = value;
+                m->map_Kd = mtl_dir + value;
             }
         }
     }
@@ -648,14 +672,12 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
                 // cout<<"smooth="<<current_smooth << ", " <<max_face_idx<<endl;
             } else if (value == "mtllib") {
                 ss >> value;
-                string mtl_file;
+                string mtl_dir;
                 string::size_type pos = objFilePath.find_last_of('/');
-                if (pos == string::npos)
-                    mtl_file += value;
-                else {
-                    mtl_file += objFilePath.substr(0, pos + 1) + value;
+                if (pos != string::npos) {
+                    mtl_dir += objFilePath.substr(0, pos + 1);
                 }
-                materialParser(mtl_file);
+                materialParser(mtl_dir, value);
             } else if (value == "o") {
                 ss >> value;
                 if (max_vert_idx) {
