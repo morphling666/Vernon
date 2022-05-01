@@ -71,9 +71,9 @@ FORMS += \
     mainwindow.ui \
 
 INCLUDEPATH += /usr/local/include
-INCLUDEPATH += /usr/local/Cellar/opencv/4.5.4_1/include/opencv4/
+INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5/include/opencv4/
 LIBS+= -L/usr/local/lib  -lglfw
-LIBS+=-L/usr/local/Cellar/opencv/4.5.4_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
+LIBS+=-L/usr/local/Cellar/opencv/4.5.5/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin

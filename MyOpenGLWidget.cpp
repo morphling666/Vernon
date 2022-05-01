@@ -9,6 +9,7 @@ void MyOpenGLWidget::initializeGL() {
     glPointSize(5.0);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_LINE_SMOOTH);
+    // glEnable(GL_TEXTURE_2D);
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     scene->initScene();
