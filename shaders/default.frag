@@ -30,7 +30,7 @@ void main()
 	vec3 Ld = color * intensity/r_square * diff;
 	vec3 view_norm = normalize(cameraPos - outPos);
 	vec3 middle = normalize(view_norm + light_dir_norm);
-	vec3 La = 0.05 * color;
+	vec3 La = 0.4 * ka * color;
 	vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 35.0);
 	FragColor = vec4(pow((Ld + Ls + La), vec3(1.0/2.2)), 1.0);
 }

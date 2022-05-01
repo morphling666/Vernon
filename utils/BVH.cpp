@@ -19,9 +19,9 @@ std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node,
     if (!node) {
         return pair<Object *, float>(NULL, 0);
     }
-    cout << "before" << endl;
+    // cout << "before" << endl;
     pair<bool, float> res = node->box.intersection(ray);
-    cout << "atfer=" << res.first << ",t=" << res.second << endl;
+    // cout << "atfer=" << res.first << ",t=" << res.second << endl;
     if (!res.first)
         return pair<Object *, float>(NULL, 0);
     if (node->primtives == 1) {
@@ -106,7 +106,7 @@ void BVHTree::recursiveBuildBVHTree(int start, int end, BVHNode *node,
         return;
     BoundBox A, B;
     int index = partitionWithSAH(start, end, A, B);
-    printf("partition index=%d\n", index);
+    // printf("partition index=%d\n", index);
     if (index - start >= 1) {
         if (index - start > 1)
             node->left = new BVHNode(A, index - start);
@@ -157,10 +157,10 @@ void BVHTree::buildBVHTree(std::vector<Object *> &objs) {
         root = new BVHNode(res, objects.size(), objects[0]);
     else
         root = new BVHNode(res, objects.size());
-    cout << "minVert:" << endl;
-    cout << root->box.minVertex << endl;
-    cout << "maxVert:" << endl;
-    cout << root->box.maxVertex << endl;
+    //    cout << "minVert:" << endl;
+    //    cout << root->box.minVertex << endl;
+    //    cout << "maxVert:" << endl;
+    //    cout << root->box.maxVertex << endl;
     recursiveBuildBVHTree(0, objects.size(), root, axis);
 }
 

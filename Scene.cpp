@@ -28,14 +28,14 @@ void Scene::hitObject(QPointF &pos) {
         return;
     }
     Vector3f dir = (position - camera.position).normalized();
-    cout << dir << endl;
+    // cout << dir << endl;
     // Ray ray(position, camera.direction);
     Ray ray(camera.position, dir);
     if ((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
         return;
     Mesh *mesh = selected_objects->get_mesh();
     Vector3f centroid = mesh->getCentriod();
-    cout << "centroid=" << centroid << endl;
+    // cout << "centroid=" << centroid << endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
     current_window->getUI()->pos_z->setValue(centroid.z());
