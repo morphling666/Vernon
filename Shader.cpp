@@ -48,6 +48,7 @@ void Shader::SetUniformLocation(void *value, uniformType type, size_t count,
 
 GLuint Shader::loadTexture(GLenum texTarget, string &name) {
     Mat img = imread(name, IMREAD_COLOR);
+    cvtColor(img, img, COLOR_BGR2RGB);
     GLsizei width = img.cols;
     GLsizei height = img.rows;
     for (int i = 0; i < height / 2; ++i) {
