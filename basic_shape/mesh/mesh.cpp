@@ -197,7 +197,7 @@ void Mesh::render_face() {
                                       "lightPos");
         faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
                                       "cameraPos");
-        faceShader.SetUniformLocation(&light.intensity[0], SCALE_FLOAT, 1,
+        faceShader.SetUniformLocation(light.intensity.data(), VECTOR3, 1,
                                       "intensity");
     }
     faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
@@ -275,7 +275,8 @@ void Mesh::render_face() {
                                               8 * sizeof(float),
                                               (void *)(6 * sizeof(float)));
                         glEnableVertexAttribArray(2);
-                        // glDrawArrays(GL_TRIANGLES,0,3);
+                        // face could be polygon, so use GL_TRIANGLE_FAN draw
+                        // per face
                         glDrawArrays(GL_TRIANGLE_FAN, 0,
                                      vertex_data.size() / 8);
                     }
@@ -315,7 +316,7 @@ void Mesh::render_face() {
             glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
                                   (void *)(6 * sizeof(float)));
             glEnableVertexAttribArray(2);
-            // glDrawArrays(GL_TRIANGLES,0,3);
+            // face could be polygon, so use GL_TRIANGLE_FAN draw per face
             glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 8);
         }
     }
