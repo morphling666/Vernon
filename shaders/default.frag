@@ -5,7 +5,7 @@ uniform vec3 kd;
 uniform vec3 ks;
 uniform vec3 lightPos;
 uniform vec3 cameraPos;
-uniform float intensity;
+uniform vec3 intensity;
 uniform int textureSample;
 
 in vec3 outNormal;
