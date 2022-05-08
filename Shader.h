@@ -31,4 +31,6 @@ private:
     QOpenGLShaderProgram shader;
 };
 
+GLuint loadTexture(GLenum texTarget, std::string &name);
+
 #endif
