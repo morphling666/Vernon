@@ -187,24 +187,28 @@ void Mesh::render_normal() {
 }
 
 void Mesh::render_face() {
-    faceShader.shaderBind();
+    // faceShader.shaderBind();
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
-    Camera camera = viewers->getCamera();
-    for (auto &light : viewers->getLight()) {
-        faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
-                                      "lightPos");
-        faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
-                                      "cameraPos");
-        faceShader.SetUniformLocation(light.intensity.data(), VECTOR3, 1,
-                                      "intensity");
-    }
     faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
                                   "projection");
     faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+
+    Camera camera = viewers->getCamera();
+    Light light = viewers->getLight()[0];
+    faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
+                                  "lightPos");
+    faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
+                                  "cameraPos");
+    faceShader.SetUniformLocation(light.intensity.data(), VECTOR3, 1,
+                                  "intensity");
+    int sampler = 1;
+    faceShader.SetUniformLocation(&sampler, SCALE_INT, 1, "sampler");
+
     int textureSample = 0;
+    GLuint texId = 0;
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -226,9 +230,9 @@ void Mesh::render_face() {
                         materials[mtl_name]->ks.data(), VECTOR3, 1, "ks");
                     if (materials[mtl_name]->map_Kd.size()) {
                         textureSample = 1;
-                        GLuint texId = faceShader.loadTexture(
+                        texId = faceShader.loadTexture(
                             GL_TEXTURE_2D, materials[mtl_name]->map_Kd);
-                        faceShader.bindTexture(GL_TEXTURE_2D, texId);
+                        faceShader.bindTexture(GL_TEXTURE1, texId);
                     }
 
                 } else {
@@ -241,9 +245,6 @@ void Mesh::render_face() {
                 }
                 faceShader.SetUniformLocation(&textureSample, SCALE_INT, 1,
                                               "textureSample");
-                int sampler = 0;
-                faceShader.SetUniformLocation(&sampler, SCALE_INT, 1,
-                                              "sampler");
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
                         vector<GLfloat> vertex_data;
@@ -322,7 +323,9 @@ void Mesh::render_face() {
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    faceShader.shaderRelease();
+    if (texId)
+        glDeleteTextures(1, &texId);
+    // faceShader.shaderRelease();
 }
 
 void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
@@ -431,7 +434,7 @@ void Mesh::render_coordinate() {
 
 void Mesh::render(int renderMode) {
     // cout<<renderMode<<endl;
-    render_coordinate();
+    // render_coordinate();
     // cout<<"here"<<endl;
     if (renderMode & FACES_MODE)
         render_face();
@@ -439,6 +442,77 @@ void Mesh::render(int renderMode) {
         render_edge();
     if (renderMode & VERTEX_MODE)
         render_vertex();
+}
+
+void Mesh::getShadowMap(vector<GLfloat> &vertex_da) {
+    // GLuint texId = 0;
+    unsigned int VBO, VAO;
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    if (component_map.size()) {
+        for (auto comp = component_map.begin(); comp != component_map.end();
+             ++comp) {
+            for (size_t i = 0; i < comp->second.material_desc.size(); ++i) {
+                int start = comp->second.material_desc[i].face_range.first;
+                int end = comp->second.material_desc[i].face_range.second;
+                string mtl_name = comp->second.material_desc[i].material_name;
+                //                if (materials[mtl_name]->map_Kd.size()) {
+                //                    texId = loadTexture(
+                //                        GL_TEXTURE_2D,
+                //                        materials[mtl_name]->map_Kd);
+                //                    glActiveTexture(GL_TEXTURE0);
+                //                    glBindTexture(GL_TEXTURE_2D, texId);
+                //                }
+                for (int j = start; j < end; ++j) {
+                    if (face_map.find(j) != face_map.end()) {
+                        vector<GLfloat> vertex_data;
+                        HalfEdgeFace *face = face_map[j];
+                        HalfEdgeEdge *edge = face->edge;
+                        do {
+                            edge = edge->next;
+                            vertex_data.emplace_back(edge->vertex->position(0));
+                            vertex_data.emplace_back(edge->vertex->position(1));
+                            vertex_data.emplace_back(edge->vertex->position(2));
+                        } while (edge != face->edge);
+                        glBufferData(GL_ARRAY_BUFFER,
+                                     vertex_data.size() * sizeof(GLfloat),
+                                     vertex_data.data(), GL_STATIC_DRAW);
+                        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
+                                              3 * sizeof(float), (void *)0);
+                        glEnableVertexAttribArray(0);
+                        // face could be polygon, so use GL_TRIANGLE_FAN draw
+                        // per face
+                        glDrawArrays(GL_TRIANGLE_FAN, 0,
+                                     vertex_data.size() / 3);
+                    }
+                }
+            }
+        }
+    } else {
+        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+            int i = it->first;
+            vector<GLfloat> vertex_data;
+            HalfEdgeFace *face = face_map[i];
+            HalfEdgeEdge *edge = face->edge;
+            do {
+                edge = edge->next;
+                vertex_data.emplace_back(edge->vertex->position(0));
+                vertex_data.emplace_back(edge->vertex->position(1));
+                vertex_data.emplace_back(edge->vertex->position(2));
+            } while (edge != face->edge);
+            glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
+                         vertex_data.data(), GL_STATIC_DRAW);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                                  (void *)0);
+            glEnableVertexAttribArray(0);
+            // face could be polygon, so use GL_TRIANGLE_FAN draw per face
+            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 3);
+        }
+    }
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
 }
 
 vector<int> &Mesh::getAdjacentVertex(int u, int v) {

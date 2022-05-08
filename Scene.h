@@ -92,6 +92,7 @@ private:
     Motion motion;
     BVHTree bvh;
     Shader sceneShader;
+    Shader shadowShader;
     std::vector<Light> lights;
     glm::mat4x4 projection;
     glm::mat4x4 model;

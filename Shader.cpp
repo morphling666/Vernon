@@ -56,6 +56,40 @@ GLuint Shader::loadTexture(GLenum texTarget, string &name) {
         img.row(i) = img.row(height - 1 - i) + 0;
         img.row(height - 1 - i) = tmp + 0;
     }
+    GLint curTexId;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &curTexId);
+    // cout<<"prev="<<curTexId<<endl;
+    GLuint textureId;
+    glGenTextures(1, &textureId);
+    glBindTexture(texTarget, textureId);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    glTexImage2D(texTarget, 0, GL_RGB, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, img.data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(texTarget, curTexId);
+    return textureId;
+}
+
+void Shader::bindTexture(GLenum tex, GLuint texId) {
+    glActiveTexture(tex);
+    glBindTexture(GL_TEXTURE_2D, texId);
+}
+
+GLuint loadTexture(GLenum texTarget, string &name) {
+    Mat img = imread(name, IMREAD_COLOR);
+    cvtColor(img, img, COLOR_BGR2RGB);
+    GLsizei width = img.cols;
+    GLsizei height = img.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = img.row(i).clone();
+        img.row(i) = img.row(height - 1 - i) + 0;
+        img.row(height - 1 - i) = tmp + 0;
+    }
     GLuint textureId;
     glGenTextures(1, &textureId);
     glBindTexture(texTarget, textureId);
@@ -68,9 +102,4 @@ GLuint Shader::loadTexture(GLenum texTarget, string &name) {
                  GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
     return textureId;
-}
-
-void Shader::bindTexture(GLenum tex, GLuint texId) {
-    glActiveTexture(tex);
-    glBindTexture(tex, texId);
 }

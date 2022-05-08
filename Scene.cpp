@@ -107,8 +107,10 @@ void Scene::loadObject(std::string &objPath, objectType type) {
 }
 
 void Scene::initScene() {
-    Eigen::Vector3f pos(0, 20, 20);
-    Eigen::Vector3f intensity(500, 500, 500);
+    Eigen::Vector3f pos(0, 80, 80);
+    Eigen::Vector3f intensity(5000, 5000, 5000);
+    //    Eigen::Vector3f pos(0, 6, 10);
+    //    Eigen::Vector3f intensity(50, 50, 50);
     Light default_light(intensity, pos);
     AddLight(default_light);
 
@@ -118,13 +120,10 @@ void Scene::initScene() {
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
-    float ratio = 1.0f;
+    // float ratio = 1.0f;
+    float ratio = current_window->width() / current_window->height();
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.1f, 100.0f);
-    //    glm::mat4x4 orth = glm::ortho(0.0f,
-    //    static_cast<float>(current_window->width()),
-    //                                  0.0f,
-    //                                  static_cast<float>(current_window->height()));
-    //    projection *= orth;
+
     view = mat4x4(1.0f);
     view = glm::translate(view,
                           glm::vec3(-camera.position.x(), -camera.position.y(),
@@ -135,6 +134,13 @@ void Scene::initScene() {
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
+    vert = "./shaders/shadow_map.vert";
+    frag = "./shaders/shadow_map.frag";
+    shadowShader.shaderInit(vert, frag);
+    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
+    AddObject(obj1);
+    Triangle *obj2 = new Triangle("./models/floor/floor.obj");
+    AddObject(obj2);
 }
 
 void Scene::generateCameraRotate() {
@@ -278,10 +284,105 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
-    render_default();
-    for (auto &obj : objects) {
-        obj->render(renderMode);
+    int resolution = 2048;
+    GLint qt_buffer, qt_rbuffer;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &qt_rbuffer);
+
+    GLuint FramebufferName;
+    glGenFramebuffers(1, &FramebufferName);
+    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
+
+    GLuint depthTexture;
+    glGenTextures(1, &depthTexture);
+    glBindTexture(GL_TEXTURE_2D, depthTexture);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution, resolution,
+                 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthTexture, 0);
+
+    // Always check that our framebuffer is ok
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        cerr << "framebuffer not complete" << endl;
+        return;
     }
+    glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
+    glm::vec3 pos(lights[0].position.x(), lights[0].position.y(),
+                  lights[0].position.z());
+    mat4x4 modelview =
+        glm::lookAt(pos, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
+    vector<Vector3f> total_vertex;
+    for (auto &obj : objects) {
+        vector<Vector3f> tmp_vert;
+        obj->get_mesh()->getVertex(tmp_vert);
+        total_vertex.insert(total_vertex.end(), tmp_vert.begin(),
+                            tmp_vert.end());
+    }
+    vector<Vector3f> tt_vertex = total_vertex;
+    for (size_t i = 0; i < total_vertex.size(); ++i) {
+        glm::vec4 vert(total_vertex[i](0), total_vertex[i](1),
+                       total_vertex[i](2), 1.0f);
+        vert = modelview * vert;
+        total_vertex[i] = Vector3f(vert.x, vert.y, vert.z);
+    }
+    BoundBox aabb(total_vertex);
+    //    cout<<"min="<<aabb.minVertex<<endl;
+    //    cout<<"max="<<aabb.maxVertex<<endl;
+    mat4x4 prog = glm::ortho<float>(
+        aabb.minVertex.x(), aabb.maxVertex.x(), aabb.minVertex.y(),
+        aabb.maxVertex.y(), -aabb.maxVertex.z() - 30, -aabb.minVertex.z());
+    mat4x4 lightMVP = prog * modelview;
+
+    shadowShader.shaderBind();
+    shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
+                                    "lightMVP");
+    glViewport(0, 0, resolution, resolution);
+    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
+    // glClear(GL_DEPTH_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // glViewport(0, 0, resolution, resolution);
+    vector<GLfloat> vertex_data;
+    for (auto &obj : objects) {
+        obj->get_mesh()->getShadowMap(vertex_data);
+    }
+    shadowShader.shaderRelease();
+
+    glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
+    glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, qt_rbuffer);
+    // glViewport(0, 0, 2 * current_window->width(), 2 *
+    // current_window->height());
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    //    for(size_t i = 0; i < tt_vertex.size(); ++i) {
+    //        glm::vec4 vert(tt_vertex[i](0), tt_vertex[i](1),
+    //        tt_vertex[i](2), 1.0f); vert = lightMVP * vert; Vector4f
+    //        vv(vert.x, vert.y, vert.z, vert.w); cout<<"transPos="<<vv<<endl;
+    //    }
+    int i = 0;
+
+    for (auto &obj : objects) {
+        obj->get_mesh()->faceShader.shaderBind();
+        obj->get_mesh()->faceShader.SetUniformLocation(
+            glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
+        int shadowMap = 0;
+        obj->get_mesh()->faceShader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
+                                                       "shadowMap");
+        obj->get_mesh()->faceShader.bindTexture(GL_TEXTURE0, depthTexture);
+
+        obj->render(renderMode);
+        obj->get_mesh()->faceShader.shaderRelease();
+        i++;
+    }
+    glDeleteFramebuffers(1, &FramebufferName);
+    glDeleteTextures(1, &depthTexture);
+    // glDeleteRenderbuffers(1, &render_buffer);
+    // render_default();
 }
 
 void Scene::initMotion(float fps) {

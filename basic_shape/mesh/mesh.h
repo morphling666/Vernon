@@ -241,6 +241,7 @@ public:
     void render_face();
     void render_coordinate();
     void render(int renderMode);
+    void getShadowMap(std::vector<GLfloat> &vertex_da);
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(Mesh *voronoi);
     void ComputeVertexNormal();
@@ -284,7 +285,7 @@ public:
             delete it->second;
     }
 
-private:
+    // private:
     void boundryEdgeRepair(HalfEdgeEdge *edge, int index);
     void loadObjectFile(std::string &objFilePath);
     std::vector<HalfEdgeEdge *> *getAllAdjacentEdge(int index);
