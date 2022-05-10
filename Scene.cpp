@@ -130,6 +130,17 @@ void Scene::initScene() {
                                     -camera.position.z()));
     model = mat4x4(1.0f);
     generateCameraRotate();
+    vector<std::string> faces
+    {
+        "models/cubemap/Skybox/skybox/right.jpg",
+        "models/cubemap/Skybox/skybox/left.jpg",
+        "models/cubemap/Skybox/skybox/bottom.jpg",
+        "models/cubemap/Skybox/skybox/top.jpg",
+        "models/cubemap/Skybox/skybox/front.jpg",
+        "models/cubemap/Skybox/skybox/back.jpg",
+    };
+    Texture texture;
+    envTextureId = texture.loadCubeMapTexture(faces);
 
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
@@ -137,6 +148,9 @@ void Scene::initScene() {
     vert = "./shaders/shadow_map.vert";
     frag = "./shaders/shadow_map.frag";
     shadowShader.shaderInit(vert, frag);
+    vert = "./shaders/cube_map.vert";
+    frag = "./shaders/cube_map.frag";
+    envShader.shaderInit(vert, frag);
     Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
     AddObject(obj1);
     Triangle *obj2 = new Triangle("./models/floor/floor.obj");
@@ -254,6 +268,81 @@ void Scene::render_default() {
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     sceneShader.shaderRelease();
+}
+
+void Scene::renderEnvironment() {
+    GLfloat skyboxVertices[] = {
+         //posx
+         1.0f, -1.0f, -1.0f,
+         1.0f, -1.0f,  1.0f,
+         1.0f,  1.0f,  1.0f,
+         1.0f,  1.0f,  1.0f,
+         1.0f,  1.0f, -1.0f,
+         1.0f, -1.0f, -1.0f,
+        //negx
+        -1.0f, -1.0f,  1.0f,
+        -1.0f, -1.0f, -1.0f,
+        -1.0f,  1.0f, -1.0f,
+        -1.0f,  1.0f, -1.0f,
+        -1.0f,  1.0f,  1.0f,
+        -1.0f, -1.0f,  1.0f,
+        //posy
+        -1.0f,  1.0f, -1.0f,
+         1.0f,  1.0f, -1.0f,
+         1.0f,  1.0f,  1.0f,
+         1.0f,  1.0f,  1.0f,
+        -1.0f,  1.0f,  1.0f,
+        -1.0f,  1.0f, -1.0f,
+        //negy
+        -1.0f, -1.0f, -1.0f,
+        -1.0f, -1.0f,  1.0f,
+         1.0f, -1.0f, -1.0f,
+         1.0f, -1.0f, -1.0f,
+        -1.0f, -1.0f,  1.0f,
+         1.0f, -1.0f,  1.0f,
+        //posz
+        -1.0f, -1.0f,  1.0f,
+        -1.0f,  1.0f,  1.0f,
+         1.0f,  1.0f,  1.0f,
+         1.0f,  1.0f,  1.0f,
+         1.0f, -1.0f,  1.0f,
+        -1.0f, -1.0f,  1.0f,
+        //negz
+        -1.0f,  1.0f, -1.0f,
+        -1.0f, -1.0f, -1.0f,
+         1.0f, -1.0f, -1.0f,
+         1.0f, -1.0f, -1.0f,
+         1.0f,  1.0f, -1.0f,
+        -1.0f,  1.0f, -1.0f,
+    };
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    unsigned int skyboxVAO, skyboxVBO;
+    glGenVertexArrays(1, &skyboxVAO);
+    glGenBuffers(1, &skyboxVBO);
+    glBindVertexArray(skyboxVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), &skyboxVertices, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    //glDepthMask(GL_FALSE);
+    glDepthFunc(GL_LEQUAL);  // change depth function so depth test passes when values are equal to depth buffer's content
+    envShader.shaderBind();
+    glm::mat4x4 new_view = glm::mat4x4(glm::mat3(view));
+    envShader.SetUniformLocation(glm::value_ptr(new_view), MATRIX4x4, 1, "view");
+    envShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
+    envShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    int cube_map = 0;
+    envShader.SetUniformLocation(&cube_map, SCALE_INT, 1, "cubeMap");
+    // skybox cube
+    glBindVertexArray(skyboxVAO);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
+    glDrawArrays(GL_TRIANGLES, 0, 36);
+    glDepthFunc(GL_LESS);
+    //glDepthMask(GL_TRUE);
+    glDeleteBuffers(1, &skyboxVBO);
+    glDeleteVertexArrays(1, &skyboxVAO);
+    envShader.shaderRelease();
 }
 
 void Scene::get_uv() {
@@ -383,6 +472,7 @@ void Scene::render() {
     glDeleteTextures(1, &depthTexture);
     // glDeleteRenderbuffers(1, &render_buffer);
     // render_default();
+    renderEnvironment();
 }
 
 void Scene::initMotion(float fps) {

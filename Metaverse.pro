@@ -14,6 +14,7 @@ SOURCES += \
     mainwindow.cpp \
     Scene.cpp \
     Shader.cpp \
+    texture.cpp \
     basic_shape/triangle.cpp \
     basic_shape/cube.cpp \
     basic_shape/plane.cpp \
@@ -40,6 +41,7 @@ HEADERS += \
     mainwindow.h \
     Scene.h \
     Shader.h \
+    texture.h \
     physical_engine/motion.h \
     physical_engine/physical_element.h \
     utils/utils.h \
