@@ -5,6 +5,7 @@
 #include "basic_shape/triangle.h"
 #include "light/light.h"
 #include "physical_engine/motion.h"
+#include "texture.h"
 #include "utils/BVH.h"
 #include <QMatrix4x4>
 #include <QVector3D>
@@ -60,6 +61,7 @@ public:
     void updateWheelMove(QPointF &delta);
     void setCurrentWindow(MyOpenGLWidget *widget);
     void render_default();
+    void renderEnvironment();
     void render();
     void setRenderMode(int mode);
     void initScene();
@@ -92,7 +94,9 @@ private:
     Motion motion;
     BVHTree bvh;
     Shader sceneShader;
+    Shader envShader;
     Shader shadowShader;
+    GLuint envTextureId;
     std::vector<Light> lights;
     glm::mat4x4 projection;
     glm::mat4x4 model;
