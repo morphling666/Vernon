@@ -8,7 +8,7 @@ uniform mat4 model;
 uniform mat4 view;
 
 void main() {
-	TexCoord = vec3(aPos.x, -aPos.y, aPos.z);
+	TexCoord = aPos;
 	vec4 pos = projection * model * view * vec4(aPos, 1.0);
 	gl_Position = pos.xyww;
 }

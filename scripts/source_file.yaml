@@ -1,4 +1,5 @@
 Scene.cpp
+texture.cpp
 utils/BVH.cpp
 utils/marching_cubes.cpp
 utils/graph.cpp
@@ -49,3 +50,4 @@ physical_engine/cloth.h
 physical_engine/physical_element.h
 physical_engine/fluid.h
 Scene.h
+texture.h
