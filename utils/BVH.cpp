@@ -14,6 +14,14 @@ void BVHTree::deleteNode(BVHNode *node) {
 
 void BVHTree::clear() { deleteNode(root); }
 
+BoundBox BVHTree::getRootBoundbox() {
+    if(!root) {
+        Vector3f vert(0.0f, 0.0f, 0.0f);
+        return BoundBox(vert, vert);
+    }
+    return root->box;
+}
+
 std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node,
                                                            Ray &ray) {
     if (!node) {

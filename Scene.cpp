@@ -130,12 +130,11 @@ void Scene::initScene() {
                                     -camera.position.z()));
     model = mat4x4(1.0f);
     generateCameraRotate();
-    vector<std::string> faces
-    {
+    vector<std::string> faces{
         "models/cubemap/Skybox/skybox/right.jpg",
         "models/cubemap/Skybox/skybox/left.jpg",
-        "models/cubemap/Skybox/skybox/bottom.jpg",
         "models/cubemap/Skybox/skybox/top.jpg",
+        "models/cubemap/Skybox/skybox/bottom.jpg",
         "models/cubemap/Skybox/skybox/front.jpg",
         "models/cubemap/Skybox/skybox/back.jpg",
     };
@@ -272,65 +271,142 @@ void Scene::render_default() {
 
 void Scene::renderEnvironment() {
     GLfloat skyboxVertices[] = {
-         //posx
-         1.0f, -1.0f, -1.0f,
-         1.0f, -1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f, -1.0f,
-         1.0f, -1.0f, -1.0f,
-        //negx
-        -1.0f, -1.0f,  1.0f,
-        -1.0f, -1.0f, -1.0f,
-        -1.0f,  1.0f, -1.0f,
-        -1.0f,  1.0f, -1.0f,
-        -1.0f,  1.0f,  1.0f,
-        -1.0f, -1.0f,  1.0f,
-        //posy
-        -1.0f,  1.0f, -1.0f,
-         1.0f,  1.0f, -1.0f,
-         1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,
-        -1.0f,  1.0f,  1.0f,
-        -1.0f,  1.0f, -1.0f,
-        //negy
-        -1.0f, -1.0f, -1.0f,
-        -1.0f, -1.0f,  1.0f,
-         1.0f, -1.0f, -1.0f,
-         1.0f, -1.0f, -1.0f,
-        -1.0f, -1.0f,  1.0f,
-         1.0f, -1.0f,  1.0f,
-        //posz
-        -1.0f, -1.0f,  1.0f,
-        -1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,
-         1.0f, -1.0f,  1.0f,
-        -1.0f, -1.0f,  1.0f,
-        //negz
-        -1.0f,  1.0f, -1.0f,
-        -1.0f, -1.0f, -1.0f,
-         1.0f, -1.0f, -1.0f,
-         1.0f, -1.0f, -1.0f,
-         1.0f,  1.0f, -1.0f,
-        -1.0f,  1.0f, -1.0f,
+        // posx
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        // negx
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        // posy
+        -1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        // negy
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        // posz
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        // negz
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        -1.0f,
+        1.0f,
+        -1.0f,
     };
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
-    unsigned int skyboxVAO, skyboxVBO;
+    GLuint skyboxVAO, skyboxVBO;
     glGenVertexArrays(1, &skyboxVAO);
     glGenBuffers(1, &skyboxVBO);
     glBindVertexArray(skyboxVAO);
     glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), &skyboxVertices, GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), &skyboxVertices,
+                 GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-    //glDepthMask(GL_FALSE);
-    glDepthFunc(GL_LEQUAL);  // change depth function so depth test passes when values are equal to depth buffer's content
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                          (void *)0);
+    // glDepthMask(GL_FALSE);
+    glDepthFunc(GL_LEQUAL); // change depth function so depth test passes when
+                            // values are equal to depth buffer's content
     envShader.shaderBind();
     glm::mat4x4 new_view = glm::mat4x4(glm::mat3(view));
-    envShader.SetUniformLocation(glm::value_ptr(new_view), MATRIX4x4, 1, "view");
+    envShader.SetUniformLocation(glm::value_ptr(new_view), MATRIX4x4, 1,
+                                 "view");
     envShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    envShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    envShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                 "projection");
     int cube_map = 0;
     envShader.SetUniformLocation(&cube_map, SCALE_INT, 1, "cubeMap");
     // skybox cube
@@ -339,7 +415,7 @@ void Scene::renderEnvironment() {
     glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
     glDrawArrays(GL_TRIANGLES, 0, 36);
     glDepthFunc(GL_LESS);
-    //glDepthMask(GL_TRUE);
+    // glDepthMask(GL_TRUE);
     glDeleteBuffers(1, &skyboxVBO);
     glDeleteVertexArrays(1, &skyboxVAO);
     envShader.shaderRelease();
@@ -404,27 +480,28 @@ void Scene::render() {
                   lights[0].position.z());
     mat4x4 modelview =
         glm::lookAt(pos, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    vector<Vector3f> box_vertex;
+    BoundBox aabb_orig = bvh.getRootBoundbox();
+    glm::vec4 vert(aabb_orig.minVertex(0), aabb_orig.minVertex(1),
+                   aabb_orig.minVertex(2), 1.0f);
+    vert = modelview * vert;
+    box_vertex.emplace_back(Vector3f(vert.x, vert.y, vert.z));
+    vert = glm::vec4(aabb_orig.maxVertex(0), aabb_orig.maxVertex(1),
+                    aabb_orig.maxVertex(2), 1.0f);
+    vert = modelview * vert;
+    box_vertex.emplace_back(Vector3f(vert.x, vert.y, vert.z));
+    BoundBox aabb(box_vertex);
 
-    vector<Vector3f> total_vertex;
-    for (auto &obj : objects) {
-        vector<Vector3f> tmp_vert;
-        obj->get_mesh()->getVertex(tmp_vert);
-        total_vertex.insert(total_vertex.end(), tmp_vert.begin(),
-                            tmp_vert.end());
-    }
-    vector<Vector3f> tt_vertex = total_vertex;
-    for (size_t i = 0; i < total_vertex.size(); ++i) {
-        glm::vec4 vert(total_vertex[i](0), total_vertex[i](1),
-                       total_vertex[i](2), 1.0f);
-        vert = modelview * vert;
-        total_vertex[i] = Vector3f(vert.x, vert.y, vert.z);
-    }
-    BoundBox aabb(total_vertex);
-    //    cout<<"min="<<aabb.minVertex<<endl;
-    //    cout<<"max="<<aabb.maxVertex<<endl;
+    float range_x = aabb.maxVertex.x() - aabb.minVertex.x();
+    float range_y = aabb.maxVertex.y() - aabb.minVertex.y();
+    float range_z = aabb.maxVertex.z() - aabb.minVertex.z();
+    float box_scale = 0.25;
+    //cout<<range_x<<" "<<range_y<<" "<<range_z<<endl;
+
     mat4x4 prog = glm::ortho<float>(
-        aabb.minVertex.x(), aabb.maxVertex.x(), aabb.minVertex.y(),
-        aabb.maxVertex.y(), -aabb.maxVertex.z() - 30, -aabb.minVertex.z());
+        aabb.minVertex.x() - box_scale * range_x, aabb.maxVertex.x() + box_scale * range_x,
+        aabb.minVertex.y() - box_scale * range_y, aabb.maxVertex.y() + box_scale * range_y,
+        -aabb.maxVertex.z() - box_scale * range_z, -aabb.minVertex.z() + box_scale * range_z);
     mat4x4 lightMVP = prog * modelview;
 
     shadowShader.shaderBind();
