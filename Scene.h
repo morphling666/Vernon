@@ -55,6 +55,8 @@ public:
     void hitObject(QPointF &pos);
     void objectUpdate();
     void loadObject(std::string &objPath, objectType type = POLY_MESH);
+    void deleteObject(Object *obj);
+    Object *getSelectedObject() { return selected_objects;}
     void AddLight(Light &l) { lights.emplace_back(l); }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
@@ -80,6 +82,7 @@ public:
     void updateMotion();
     void applyMaterial();
     void resetMaterial();
+    void PrecomputeCubemapSH();
     void RayTracing() {}
     ~Scene();
 
@@ -103,6 +106,50 @@ private:
     glm::mat4x4 view;
     int screenWidth;
     int screenHeight;
+    GLfloat skyboxVertices[108] = {
+        // posx
+        1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f,
+        // negx
+        -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, -1.0f,
+        -1.0f, 1.0f, -1.0f,
+        -1.0f, 1.0f, -1.0f,
+        -1.0f, 1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f,
+        // posy
+        -1.0f, 1.0f, -1.0f,
+        1.0f, 1.0f, -1.0f,
+        1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f,
+        -1.0f, 1.0f, 1.0f,
+        -1.0f, 1.0f, -1.0f,
+        // negy
+        -1.0f, -1.0f, -1.0f,
+        -1.0f, -1.0f, 1.0f,
+        1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f,
+        -1.0f, -1.0f, 1.0f,
+        1.0f, -1.0f, 1.0f,
+        // posz
+        -1.0f, -1.0f, 1.0f,
+        -1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f,
+        1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f,
+        // negz
+        -1.0f, 1.0f, -1.0f,
+        -1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f,
+        1.0f, 1.0f, -1.0f,
+        -1.0f, 1.0f, -1.0f
+    };
 };
 
 #endif

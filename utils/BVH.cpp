@@ -12,7 +12,10 @@ void BVHTree::deleteNode(BVHNode *node) {
     delete node;
 }
 
-void BVHTree::clear() { deleteNode(root); }
+void BVHTree::clear() {
+    deleteNode(root);
+    root = NULL;
+}
 
 BoundBox BVHTree::getRootBoundbox() {
     if(!root) {
@@ -27,7 +30,7 @@ std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node,
     if (!node) {
         return pair<Object *, float>(NULL, 0);
     }
-    // cout << "before" << endl;
+    // cout << "before primtives=" << node->primtives << endl;
     pair<bool, float> res = node->box.intersection(ray);
     // cout << "atfer=" << res.first << ",t=" << res.second << endl;
     if (!res.first)
@@ -36,9 +39,9 @@ std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node,
         return pair<Object *, float>(node->obj, res.second);
     }
     pair<Object *, float> left_intersection =
-        intersectionWithObject(root->left, ray);
+        intersectionWithObject(node->left, ray);
     pair<Object *, float> right_intersection =
-        intersectionWithObject(root->right, ray);
+        intersectionWithObject(node->right, ray);
     if (left_intersection.first == NULL)
         return right_intersection;
     if (right_intersection.first == NULL)

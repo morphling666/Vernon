@@ -150,6 +150,10 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         scene->cameraMove(DOWN, move_rate);
         break;
     }
+    case Qt::Key_Delete: {
+        scene->deleteObject(scene->getSelectedObject());
+        break;
+    }
     }
     update();
 }
