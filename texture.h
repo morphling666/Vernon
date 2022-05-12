@@ -14,7 +14,7 @@ public:
     Texture();
     GLuint loadTexture(std::string &name);
     GLuint loadCubeMapTexture(std::vector<std::string> &cube_map);
-    void bindTexture();
+    void bindTexture(GLenum target, GLenum targeType, GLuint textureId);
 };
 
 #endif

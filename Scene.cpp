@@ -342,9 +342,8 @@ void Scene::genLOD(int level) {
 
 void Scene::render() {
     int resolution = 2048;
-    GLint qt_buffer, qt_rbuffer;
+    GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
-    glGetIntegerv(GL_RENDERBUFFER_BINDING, &qt_rbuffer);
 
     GLuint FramebufferName;
     glGenFramebuffers(1, &FramebufferName);
@@ -412,17 +411,10 @@ void Scene::render() {
 
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
-    glBindRenderbuffer(GL_RENDERBUFFER, qt_rbuffer);
+    //glBindRenderbuffer(GL_RENDERBUFFER, qt_rbuffer);
     // glViewport(0, 0, 2 * current_window->width(), 2 *
     // current_window->height());
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    //    for(size_t i = 0; i < tt_vertex.size(); ++i) {
-    //        glm::vec4 vert(tt_vertex[i](0), tt_vertex[i](1),
-    //        tt_vertex[i](2), 1.0f); vert = lightMVP * vert; Vector4f
-    //        vv(vert.x, vert.y, vert.z, vert.w); cout<<"transPos="<<vv<<endl;
-    //    }
-    int i = 0;
 
     for (auto &obj : objects) {
         obj->get_mesh()->faceShader.shaderBind();
@@ -435,7 +427,6 @@ void Scene::render() {
 
         obj->render(renderMode);
         obj->get_mesh()->faceShader.shaderRelease();
-        i++;
     }
     glDeleteFramebuffers(1, &FramebufferName);
     glDeleteTextures(1, &depthTexture);
