@@ -3,6 +3,7 @@
 
 #include "HalfEdge.h"
 #include "Shader.h"
+#include "texture.h"
 #include "material/material.h"
 #include "utils/BVH.h"
 #include "utils/graph.h"
@@ -19,11 +20,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-
-#include <QOpenGLFunctions>
-#include <QOpenGLShader>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLWidget>
 #include <iostream>
 
 #define LaplaceBeltrami 0

@@ -2,6 +2,10 @@
 #define MATERIAL_H
 
 #include "physical_engine/physical_element.h"
+#include <QOpenGLFunctions>
+#include <QOpenGLShader>
+#include <QOpenGLShaderProgram>
+#include <QOpenGLWidget>
 #include <eigen3/Eigen/Eigen>
 
 class Material {
@@ -44,6 +48,7 @@ public:
     int illum;
     std::string map_Kd; // color texture file to be applied to the diffuse
                         // reflectivity of the material
+    GLuint textureId = 0;
     PhysicalElement *sim_elem;
 };
 

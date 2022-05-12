@@ -25,6 +25,7 @@ GLuint Texture::loadTexture(string &name) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
                  GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
     return textureId;
 }
 
@@ -53,7 +54,12 @@ GLuint Texture::loadCubeMapTexture(vector<string> &cube_map) {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
+    glBindTexture(GL_TEXTURE_2D, 0);
+
     return textureID;
 }
 
-void Texture::bindTexture() {}
+void Texture::bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
+    glActiveTexture(target);
+    glBindTexture(targeType, textureId);
+}

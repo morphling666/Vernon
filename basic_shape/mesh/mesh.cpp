@@ -208,7 +208,7 @@ void Mesh::render_face() {
     faceShader.SetUniformLocation(&sampler, SCALE_INT, 1, "sampler");
 
     int textureSample = 0;
-    GLuint texId = 0;
+    //GLuint texId = 0;
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -230,9 +230,8 @@ void Mesh::render_face() {
                         materials[mtl_name]->ks.data(), VECTOR3, 1, "ks");
                     if (materials[mtl_name]->map_Kd.size()) {
                         textureSample = 1;
-                        texId = faceShader.loadTexture(
-                            GL_TEXTURE_2D, materials[mtl_name]->map_Kd);
-                        faceShader.bindTexture(GL_TEXTURE1, texId);
+                        Texture tex;
+                        tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, materials[mtl_name]->textureId);
                     }
 
                 } else {
@@ -323,8 +322,6 @@ void Mesh::render_face() {
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    if (texId)
-        glDeleteTextures(1, &texId);
     // faceShader.shaderRelease();
 }
 
@@ -601,6 +598,8 @@ void Mesh::materialParser(string &mtl_dir, string &mtl_filename) {
             if (value == "map_Kd") {
                 ss >> value;
                 m->map_Kd = mtl_dir + value;
+                Texture tex;
+                m->textureId = tex.loadTexture(m->map_Kd);
             }
         }
     }
