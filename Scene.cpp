@@ -1,6 +1,7 @@
 #include "MyOpenGLWidget.h"
 #include "ui_mainwindow.h"
 #include <iostream>
+#include <fstream>
 using namespace std;
 using namespace glm;
 using namespace Eigen;
@@ -45,8 +46,8 @@ void Scene::hitObject(QPointF &pos) {
     current_window->getUI()->angle_x->setValue(0.0);
     current_window->getUI()->angle_y->setValue(0.0);
     current_window->getUI()->angle_z->setValue(0.0);
-    //    current_window->getUI()->freezed->setChecked(selected_objects->is_freezed());
-    //    current_window->getUI()->colidable->setChecked(selected_objects->is_colidable());
+    current_window->getUI()->freezed->setChecked(selected_objects->is_freezed());
+    current_window->getUI()->colidable->setChecked(selected_objects->is_colidable());
 }
 
 void Scene::objectUpdate() {
@@ -68,13 +69,7 @@ void Scene::objectUpdate() {
     vector<Vector3f> points;
     mesh->getVertex(points);
     Vector3f centroid = mesh->getCentriod();
-    //    if (abs(scale_x) < 1e-6)
-    //        scale_x = 1.0;
-    //    if (abs(scale_y) < 1e-6)
-    //        scale_y = 1.0;
-    //    if (abs(scale_z) < 1e-6)
-    //        scale_z = 1.0;
-    // cout<<scale_x<<" "<<scale_y<<" "<<scale_z<<endl;
+
     for (int i = 0; i < points.size(); ++i) {
         points[i].x() += (x - centroid.x());
         points[i].y() += (y - centroid.y());
@@ -88,6 +83,10 @@ void Scene::objectUpdate() {
     bvh.buildBVHTree(objects);
 }
 
+void Scene::deleteObject(Object *obj) {
+
+}
+
 void Scene::AddObject(Object *obj) {
     objects.emplace_back(obj);
     obj->addScene(this);
@@ -96,6 +95,12 @@ void Scene::AddObject(Object *obj) {
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
+    ifstream file(objPath);
+    if (!file.is_open()) {
+        cerr << "object file " << objPath << " open failed" << endl;
+        return;
+    }
+    file.close();
     if (type == POLY_MESH) {
         Triangle *obj = new Triangle(objPath);
         AddObject(obj);
@@ -270,122 +275,6 @@ void Scene::render_default() {
 }
 
 void Scene::renderEnvironment() {
-    GLfloat skyboxVertices[] = {
-        // posx
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        // negx
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        // posy
-        -1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        // negy
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        // posz
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        // negz
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        1.0f,
-        -1.0f,
-        -1.0f,
-        1.0f,
-        -1.0f,
-    };
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     GLuint skyboxVAO, skyboxVBO;
     glGenVertexArrays(1, &skyboxVAO);
@@ -419,6 +308,9 @@ void Scene::renderEnvironment() {
     glDeleteBuffers(1, &skyboxVBO);
     glDeleteVertexArrays(1, &skyboxVAO);
     envShader.shaderRelease();
+}
+
+void Scene::PrecomputeCubemapSH() {
 }
 
 void Scene::get_uv() {

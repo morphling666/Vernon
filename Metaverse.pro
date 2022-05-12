@@ -15,6 +15,7 @@ SOURCES += \
     Scene.cpp \
     Shader.cpp \
     texture.cpp \
+    prt.cpp \
     basic_shape/triangle.cpp \
     basic_shape/cube.cpp \
     basic_shape/plane.cpp \
@@ -63,6 +64,7 @@ HEADERS += \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
     light/light.h \
+    prt.h \
     physical_engine/rigid_body.h \
     physical_engine/cloth.h \
     physical_engine/elastic_body.h \

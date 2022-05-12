@@ -458,13 +458,6 @@ void Mesh::getShadowMap(vector<GLfloat> &vertex_da) {
                 int start = comp->second.material_desc[i].face_range.first;
                 int end = comp->second.material_desc[i].face_range.second;
                 string mtl_name = comp->second.material_desc[i].material_name;
-                //                if (materials[mtl_name]->map_Kd.size()) {
-                //                    texId = loadTexture(
-                //                        GL_TEXTURE_2D,
-                //                        materials[mtl_name]->map_Kd);
-                //                    glActiveTexture(GL_TEXTURE0);
-                //                    glBindTexture(GL_TEXTURE_2D, texId);
-                //                }
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
                         vector<GLfloat> vertex_data;
