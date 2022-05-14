@@ -22,6 +22,13 @@ Vector3f ComputeNormal(Vector3f &p, vector<HalfEdgeEdge *> *edge_set) {
     return normal.normalized();
 }
 
+void Mesh::getNormal(std::vector<Eigen::Vector3f> &normal_vector) {
+    normal_vector.resize(face_map.size());
+    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+        normal_vector[it->first] = it->second->normal;
+    }
+}
+
 float voronoiAreaCompute(vector<HalfEdgeEdge *> *edge_set, Vector3f &p) {
     int n = edge_set->size();
     float A_mixed = 0.0f;
@@ -198,6 +205,11 @@ void Mesh::render_face() {
 
     Camera camera = viewers->getCamera();
     Light light = viewers->getLight()[0];
+    vector<vector<float>> light_transport_coeff = viewers->getLightTransportCoeff(this);
+    vector<Vector3f> light_coeff = viewers->getLightCoeff();
+
+    faceShader.SetUniformLocation(light_coeff.data(), VECTOR3, light_coeff.size(),
+                                  "light_coeff");
     faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
                                   "lightPos");
     faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
@@ -246,6 +258,10 @@ void Mesh::render_face() {
                                               "textureSample");
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
+//                        for(auto &coeff: light_transport_coeff[j])
+//                            cout<<"coeff="<<coeff<<endl;
+                        faceShader.SetUniformLocation(light_transport_coeff[j].data(), SCALE_FLOAT,
+                                                      light_transport_coeff[j].size(), "light_transport_coeff");
                         vector<GLfloat> vertex_data;
                         HalfEdgeFace *face = face_map[j];
                         HalfEdgeEdge *edge = face->edge;
@@ -291,6 +307,8 @@ void Mesh::render_face() {
                                       "textureSample");
         for (auto it = face_map.begin(); it != face_map.end(); ++it) {
             int i = it->first;
+            faceShader.SetUniformLocation(light_transport_coeff[i].data(), SCALE_FLOAT,
+                                          light_transport_coeff[i].size(), "light_transport_coeff");
             vector<GLfloat> vertex_data;
             HalfEdgeFace *face = face_map[i];
             HalfEdgeEdge *edge = face->edge;

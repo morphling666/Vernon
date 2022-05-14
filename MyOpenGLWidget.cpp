@@ -97,9 +97,12 @@ void MyOpenGLWidget::set_level_of_detail(int level) {
 
 void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
-        press_pos = event->position();
-        // qDebug() << "press: " << press_pos.x() << ", " << press_pos.y();
-        scene->hitObject(press_pos);
+        if(event->modifiers() == Qt::ShiftModifier) {
+            cout << "shift + left click" << endl;
+        } else if(event->modifiers() == Qt::NoModifier) {
+            press_pos = event->position();
+            scene->hitObject(press_pos);
+        }
     }
 }
 
@@ -121,6 +124,21 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
 
 void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     int key = event->key();
+    if(event->modifiers() == Qt::ControlModifier) {
+        switch (key) {
+        case Qt::Key_Z:
+            cout << "ctl-z press" <<endl;
+            break;
+        case Qt::Key_C:
+            cout << "ctl-c press" <<endl;
+            break;
+        case Qt::Key_V:
+            cout << "ctl-v press" <<endl;
+            break;
+        default:
+            cout << "unsupported ctl cmd" << endl;
+        }
+    }
     switch (key) {
     case Qt::Key_Y: {
         simulation_start();
