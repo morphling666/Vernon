@@ -8,7 +8,7 @@ const int kCacheSize = 16;
 
 class SphericalHarmonics {
 public:
-    SphericalHarmonics();
+    SphericalHarmonics() {}
     double HardcodedSH00(const Eigen::Vector3d& d) {
       // 0.5 * sqrt(1/pi)
       return 0.282095;
@@ -373,7 +373,11 @@ public:
 class PrecomputedRadianceTransfer {
 public:
     PrecomputedRadianceTransfer();
-    void PrecomputeCubemapSH(const int &width, const int &height);
+    PrecomputedRadianceTransfer(int &width, int &height, int order = 3);
+    std::vector<Eigen::Vector3f> PrecomputeCubemapSHStage1(const int &width, const int &height,
+                                                     std::vector<Eigen::Vector3f> &pixels);
+    std::vector<std::vector<float>> PrecomputeCubemapSHStage2(const int &width, const int &height,
+                                                           std::vector<Eigen::Vector3f> &normals);
     float CalcPreArea(const float &x, const float &y)
     {
         return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0));
@@ -410,6 +414,9 @@ public:
         {{-1, 0, 0}, {0, -1, 0}, {0, 0, -1}}, // negz
         {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}},   // posz
     };
+    std::vector<Eigen::Vector3f> cubemapDirs;
+    SphericalHarmonics sh;
+    int SHOrder = 3;
 };
 
 #endif

@@ -92,6 +92,17 @@ void Scene::AddObject(Object *obj) {
     obj->addScene(this);
     bvh.clear();
     bvh.buildBVHTree(objects);
+    PrecomputedRadianceTransfer prt(env_wh.first, env_wh.second);
+    light_coeff = prt.PrecomputeCubemapSHStage1(env_wh.first, env_wh.second, env_pixels);
+//    for(auto &coeff: light_coeff)
+//        cout<<"co="<<coeff<<endl;
+    light_transport_coeff.clear();
+    for (auto &obj : objects) {
+        vector<Vector3f> normals;
+        obj->get_mesh()->getNormal(normals);
+        light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first,
+                                                                               env_wh.second, normals);
+    }
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
@@ -143,9 +154,18 @@ void Scene::initScene() {
         "models/cubemap/Skybox/skybox/front.jpg",
         "models/cubemap/Skybox/skybox/back.jpg",
     };
+//    vector<std::string> faces{
+//        "models/cubemap/Skybox/posx.jpg",
+//        "models/cubemap/Skybox/negx.jpg",
+//        "models/cubemap/Skybox/posy.jpg",
+//        "models/cubemap/Skybox/negy.jpg",
+//        "models/cubemap/Skybox/posz.jpg",
+//        "models/cubemap/Skybox/negz.jpg",
+//    };
     Texture texture;
     envTextureId = texture.loadCubeMapTexture(faces);
-
+    env_pixels = texture.loadCubeMapPixels(faces);
+    env_wh = texture.getCubeMapWH(faces);
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
@@ -155,8 +175,8 @@ void Scene::initScene() {
     vert = "./shaders/cube_map.vert";
     frag = "./shaders/cube_map.frag";
     envShader.shaderInit(vert, frag);
-    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
-    AddObject(obj1);
+//    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
+//    AddObject(obj1);
     Triangle *obj2 = new Triangle("./models/floor/floor.obj");
     AddObject(obj2);
 }
@@ -189,7 +209,8 @@ void printMatrix(glm::mat4x4 mat) {
 
 void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     QPointF offset = cur_pos - prev_pos;
-    vec4 move(offset.x() / screenWidth, -offset.y() / screenHeight, 0.0f, 1.0f);
+    //vec4 move(offset.x(), -offset.y(), 0.0f, 1.0f);
+    vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight / 2, 0.0f, 1.0f);
     // printf("move x=%f, move y=%f\n",move.x, move.y);
     move = glm::transpose(model) * move;
     vec4 dir(camera.direction.x(), camera.direction.y(), camera.direction.z(),
@@ -300,8 +321,10 @@ void Scene::renderEnvironment() {
     envShader.SetUniformLocation(&cube_map, SCALE_INT, 1, "cubeMap");
     // skybox cube
     glBindVertexArray(skyboxVAO);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
+//    glActiveTexture(GL_TEXTURE0);
+//    glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
+    Texture texture;
+    texture.bindTexture(GL_TEXTURE0, GL_TEXTURE_CUBE_MAP, envTextureId);
     glDrawArrays(GL_TRIANGLES, 0, 36);
     glDepthFunc(GL_LESS);
     // glDepthMask(GL_TRUE);
@@ -411,9 +434,7 @@ void Scene::render() {
 
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
-    //glBindRenderbuffer(GL_RENDERBUFFER, qt_rbuffer);
-    // glViewport(0, 0, 2 * current_window->width(), 2 *
-    // current_window->height());
+
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {

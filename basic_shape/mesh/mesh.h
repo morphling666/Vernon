@@ -270,6 +270,7 @@ public:
         centriod /= vertex_map.size();
         ComputeVertexNormal();
     }
+    void getNormal(std::vector<Eigen::Vector3f> &normal_vector);
     void materialParser(std::string &mtl_dir, std::string &mtl_filename);
     ~Mesh() {
         delete material;
