@@ -374,10 +374,12 @@ class PrecomputedRadianceTransfer {
 public:
     PrecomputedRadianceTransfer();
     PrecomputedRadianceTransfer(int &width, int &height, int order = 3);
-    std::vector<Eigen::Vector3f> PrecomputeCubemapSHStage1(const int &width, const int &height,
+    double compute(double phi, double theta, Eigen::Vector3f &normal);
+    std::vector<float> &PrecomputeCubemapSHStage1(const int &width, const int &height,
                                                      std::vector<Eigen::Vector3f> &pixels);
-    std::vector<std::vector<float>> PrecomputeCubemapSHStage2(const int &width, const int &height,
+    std::vector<std::vector<float>> &PrecomputeCubemapSHStage2(const int &width, const int &height,
                                                            std::vector<Eigen::Vector3f> &normals);
+    std::vector<std::vector<float>> &ProjectionCubemapSH(std::vector<Eigen::Vector3f> &normals);
     float CalcPreArea(const float &x, const float &y)
     {
         return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0));
@@ -407,16 +409,21 @@ public:
         return angle;
     }
     const Eigen::Vector3f cubemapFaceDirections[6][3] = {
-        {{0, 0, 1}, {0, -1, 0}, {-1, 0, 0}},  // negx
+        //{{0, 0, 1}, {0, -1, 0}, {-1, 0, 0}},  // negx
         {{0, 0, 1}, {0, -1, 0}, {1, 0, 0}},   // posx
+        {{0, 0, 1}, {0, -1, 0}, {-1, 0, 0}},  // negx
         {{1, 0, 0}, {0, 0, -1}, {0, -1, 0}},  // negy
         {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}},    // posy
         {{-1, 0, 0}, {0, -1, 0}, {0, 0, -1}}, // negz
         {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}},   // posz
     };
     std::vector<Eigen::Vector3f> cubemapDirs;
+    std::vector<float> light_coeff;
+    std::vector<std::vector<float>> transport_coeff;
+    std::vector<std::vector<float>> coeff;
     SphericalHarmonics sh;
     int SHOrder = 3;
+    int samples = 100;
 };
 
 #endif

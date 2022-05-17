@@ -13,12 +13,11 @@ in highp vec3 outPos;
 in highp vec2 texCoord;
 in highp vec4 ShadowCoord;
 out vec4 FragColor;
+in vec3 outLa;
 
 uniform sampler2D sampler;
 uniform sampler2D shadowMap;
 
-uniform vec3 light_coeff[9];
-uniform float light_transport_coeff[9];
 #define NUM_SAMPLES 20
 #define BLOCKER_SEARCH_NUM_SAMPLES NUM_SAMPLES
 #define PCF_NUM_SAMPLES NUM_SAMPLES
@@ -161,12 +160,9 @@ vec3 blinnPhong() {
 	vec3 Ld = color * intensity/r_square * diff;
 	vec3 view_norm = normalize(cameraPos - outPos);
 	vec3 middle = normalize(view_norm + light_dir_norm);
-	vec3 La = vec3(0.0);
-	for(int i = 0; i < 9; ++i) {
-		La = ka * light_transport_coeff[i] * light_coeff[i] + La; 
-	}
 	//vec3 La = 0.05 * ka * color;
-	//vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 35.0);
+	vec3 La = 0.4*outLa;
+	vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 35.0);
 	//vec3 res_color = pow((Ld + Ls + La), vec3(1.0/2.2));
 	vec3 res_color = La;
 	return res_color;
@@ -180,12 +176,12 @@ vec3 calcProgCoord() {
 
 void main()
 {
-	float visibility;
+	float visibility = 1.0;
 	vec3 progCoord = calcProgCoord();
 	vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
 	//visibility = simpleShadowMap(progCoord);
 	//visibility = PCF(progCoord, texelSize.x);
-	visibility = PCSS(progCoord);
+	//visibility = PCSS(progCoord);
 	vec3 blinnPhongColor = blinnPhong();
 	FragColor = vec4(visibility * blinnPhongColor, 1.0);
 	/*float vis = 1.0f;

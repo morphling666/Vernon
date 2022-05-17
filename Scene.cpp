@@ -94,14 +94,13 @@ void Scene::AddObject(Object *obj) {
     bvh.buildBVHTree(objects);
     PrecomputedRadianceTransfer prt(env_wh.first, env_wh.second);
     light_coeff = prt.PrecomputeCubemapSHStage1(env_wh.first, env_wh.second, env_pixels);
-//    for(auto &coeff: light_coeff)
-//        cout<<"co="<<coeff<<endl;
     light_transport_coeff.clear();
     for (auto &obj : objects) {
         vector<Vector3f> normals;
         obj->get_mesh()->getNormal(normals);
-        light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first,
-                                                                               env_wh.second, normals);
+//        light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first,
+//                                                                               env_wh.second, normals);
+        light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
     }
 }
 
@@ -146,14 +145,14 @@ void Scene::initScene() {
                                     -camera.position.z()));
     model = mat4x4(1.0f);
     generateCameraRotate();
-    vector<std::string> faces{
-        "models/cubemap/Skybox/skybox/right.jpg",
-        "models/cubemap/Skybox/skybox/left.jpg",
-        "models/cubemap/Skybox/skybox/top.jpg",
-        "models/cubemap/Skybox/skybox/bottom.jpg",
-        "models/cubemap/Skybox/skybox/front.jpg",
-        "models/cubemap/Skybox/skybox/back.jpg",
-    };
+//    vector<std::string> faces{
+//        "models/cubemap/Skybox/skybox/right.jpg",
+//        "models/cubemap/Skybox/skybox/left.jpg",
+//        "models/cubemap/Skybox/skybox/top.jpg",
+//        "models/cubemap/Skybox/skybox/bottom.jpg",
+//        "models/cubemap/Skybox/skybox/front.jpg",
+//        "models/cubemap/Skybox/skybox/back.jpg",
+//    };
 //    vector<std::string> faces{
 //        "models/cubemap/Skybox/posx.jpg",
 //        "models/cubemap/Skybox/negx.jpg",
@@ -162,9 +161,26 @@ void Scene::initScene() {
 //        "models/cubemap/Skybox/posz.jpg",
 //        "models/cubemap/Skybox/negz.jpg",
 //    };
+//    vector<std::string> faces{
+//        "models/cubemap/Indoor/posx.jpg",
+//        "models/cubemap/Indoor/negx.jpg",
+//        "models/cubemap/Indoor/posy.jpg",
+//        "models/cubemap/Indoor/negy.jpg",
+//        "models/cubemap/Indoor/posz.jpg",
+//        "models/cubemap/Indoor/negz.jpg",
+//    };
+    vector<std::string> faces{
+        "models/cubemap/GraceCathedral/posx.jpg",
+        "models/cubemap/GraceCathedral/negx.jpg",
+        "models/cubemap/GraceCathedral/posy.jpg",
+        "models/cubemap/GraceCathedral/negy.jpg",
+        "models/cubemap/GraceCathedral/posz.jpg",
+        "models/cubemap/GraceCathedral/negz.jpg",
+    };
     Texture texture;
     envTextureId = texture.loadCubeMapTexture(faces);
-    env_pixels = texture.loadCubeMapPixels(faces);
+    texture.loadCubeMapPixels(faces, env_pixels);
+    //cout<<"env size="<<env_pixels.size()<<endl;
     env_wh = texture.getCubeMapWH(faces);
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
@@ -177,8 +193,8 @@ void Scene::initScene() {
     envShader.shaderInit(vert, frag);
 //    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
 //    AddObject(obj1);
-    Triangle *obj2 = new Triangle("./models/floor/floor.obj");
-    AddObject(obj2);
+//    Triangle *obj2 = new Triangle("./models/floor/floor.obj");
+//    AddObject(obj2);
 }
 
 void Scene::generateCameraRotate() {

@@ -23,8 +23,8 @@ Vector3f ComputeNormal(Vector3f &p, vector<HalfEdgeEdge *> *edge_set) {
 }
 
 void Mesh::getNormal(std::vector<Eigen::Vector3f> &normal_vector) {
-    normal_vector.resize(face_map.size());
-    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+    normal_vector.resize(max_vert_idx);
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         normal_vector[it->first] = it->second->normal;
     }
 }
@@ -205,11 +205,11 @@ void Mesh::render_face() {
 
     Camera camera = viewers->getCamera();
     Light light = viewers->getLight()[0];
-    vector<vector<float>> light_transport_coeff = viewers->getLightTransportCoeff(this);
-    vector<Vector3f> light_coeff = viewers->getLightCoeff();
+    vector<vector<float>> &light_transport_coeff = viewers->getLightTransportCoeff(this);
+    vector<float> &light_coeff = viewers->getLightCoeff();
 
-    faceShader.SetUniformLocation(light_coeff.data(), VECTOR3, light_coeff.size(),
-                                  "light_coeff");
+//    faceShader.SetUniformLocation(light_coeff.data(), VECTOR3, light_coeff.size(),
+//                                  "light_coeff");
     faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
                                   "lightPos");
     faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
@@ -258,13 +258,10 @@ void Mesh::render_face() {
                                               "textureSample");
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
-//                        for(auto &coeff: light_transport_coeff[j])
-//                            cout<<"coeff="<<coeff<<endl;
-                        faceShader.SetUniformLocation(light_transport_coeff[j].data(), SCALE_FLOAT,
-                                                      light_transport_coeff[j].size(), "light_transport_coeff");
                         vector<GLfloat> vertex_data;
                         HalfEdgeFace *face = face_map[j];
                         HalfEdgeEdge *edge = face->edge;
+                        //cout<<light_coeff.size()<<endl;
                         do {
                             edge = edge->next;
                             vertex_data.emplace_back(edge->vertex->position(0));
@@ -275,31 +272,46 @@ void Mesh::render_face() {
                             vertex_data.emplace_back(edge->vertex->normal(2));
                             vertex_data.emplace_back(edge->vertex->tex(0));
                             vertex_data.emplace_back(edge->vertex->tex(1));
+                            int v_id = edge->vertex->vertex_id;
+                            Vector3f La(0.0f, 0.0f, 0.0f);
+                            for(int order = 0; order < 9; ++order) {
+                                Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
+                                            light_coeff[3 * order + 2]);
+                                La += tmp * light_transport_coeff[v_id][order];
+                            }
+                            vertex_data.emplace_back(La(0));
+                            vertex_data.emplace_back(La(1));
+                            vertex_data.emplace_back(La(2));
                         } while (edge != face->edge);
 
                         glBufferData(GL_ARRAY_BUFFER,
                                      vertex_data.size() * sizeof(GLfloat),
                                      vertex_data.data(), GL_STATIC_DRAW);
                         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-                                              8 * sizeof(float), (void *)0);
+                                              11 * sizeof(float), (void *)0);
                         glEnableVertexAttribArray(0);
                         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE,
-                                              8 * sizeof(float),
+                                              11 * sizeof(float),
                                               (void *)(3 * sizeof(float)));
                         glEnableVertexAttribArray(1);
                         glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE,
-                                              8 * sizeof(float),
+                                              11 * sizeof(float),
                                               (void *)(6 * sizeof(float)));
                         glEnableVertexAttribArray(2);
+                        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE,
+                                              11 * sizeof(float),
+                                              (void *)(8 * sizeof(float)));
+                        glEnableVertexAttribArray(3);
                         // face could be polygon, so use GL_TRIANGLE_FAN draw
                         // per face
                         glDrawArrays(GL_TRIANGLE_FAN, 0,
-                                     vertex_data.size() / 8);
+                                     vertex_data.size() / 11);
                     }
                 }
             }
         }
     } else {
+        //cout<<"11"<<endl;
         faceShader.SetUniformLocation(material->ka.data(), VECTOR3, 1, "ka");
         faceShader.SetUniformLocation(material->kd.data(), VECTOR3, 1, "kd");
         faceShader.SetUniformLocation(material->ks.data(), VECTOR3, 1, "ks");
@@ -307,8 +319,8 @@ void Mesh::render_face() {
                                       "textureSample");
         for (auto it = face_map.begin(); it != face_map.end(); ++it) {
             int i = it->first;
-            faceShader.SetUniformLocation(light_transport_coeff[i].data(), SCALE_FLOAT,
-                                          light_transport_coeff[i].size(), "light_transport_coeff");
+//            faceShader.SetUniformLocation(light_transport_coeff[i].data(), SCALE_FLOAT,
+//                                          light_transport_coeff[i].size(), "light_transport_coeff");
             vector<GLfloat> vertex_data;
             HalfEdgeFace *face = face_map[i];
             HalfEdgeEdge *edge = face->edge;
@@ -322,20 +334,35 @@ void Mesh::render_face() {
                 vertex_data.emplace_back(edge->vertex->normal(2));
                 vertex_data.emplace_back(edge->vertex->tex(0));
                 vertex_data.emplace_back(edge->vertex->tex(1));
+                int v_id = edge->vertex->vertex_id;
+                Vector3f La(0.0f, 0.0f, 0.0f);
+                for(int order = 0; order < 9; ++order) {
+                    Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
+                                light_coeff[3 * order + 2]);
+                    La += tmp * light_transport_coeff[v_id][order];
+                }
+                //cout<<"la="<<La<<endl;
+                vertex_data.emplace_back(La(0));
+                vertex_data.emplace_back(La(1));
+                vertex_data.emplace_back(La(2));
             } while (edge != face->edge);
             glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
                          vertex_data.data(), GL_STATIC_DRAW);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                                   (void *)0);
             glEnableVertexAttribArray(0);
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                                   (void *)(3 * sizeof(float)));
             glEnableVertexAttribArray(1);
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
                                   (void *)(6 * sizeof(float)));
             glEnableVertexAttribArray(2);
+            glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE,
+                                  11 * sizeof(float),
+                                  (void *)(8 * sizeof(float)));
+            glEnableVertexAttribArray(3);
             // face could be polygon, so use GL_TRIANGLE_FAN draw per face
-            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 8);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 11);
         }
     }
     glDeleteVertexArrays(1, &VAO);
