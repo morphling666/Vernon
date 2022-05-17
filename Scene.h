@@ -75,8 +75,8 @@ public:
     int getScreenWidth() { return screenWidth; }
     int getScreenHeigth() { return screenHeight; }
     Camera &getCamera() { return camera; }
-    std::vector<std::vector<float>> getLightTransportCoeff(Mesh *mesh) { return light_transport_coeff[mesh]; }
-    std::vector<Eigen::Vector3f> getLightCoeff() { return light_coeff; }
+    std::vector<std::vector<float>> &getLightTransportCoeff(Mesh *mesh) { return light_transport_coeff[mesh]; }
+    std::vector<float> &getLightCoeff() { return light_coeff; }
     void get_uv();
     void smooth(int level, bool is_global);
     void genLOD(int level);
@@ -105,7 +105,7 @@ private:
     GLuint envTextureId;
     std::pair<int, int> env_wh;
     std::vector<Eigen::Vector3f> env_pixels;
-    std::vector<Eigen::Vector3f> light_coeff;
+    std::vector<float> light_coeff;
     std::unordered_map<Mesh *, std::vector<std::vector<float>>> light_transport_coeff;
     std::vector<Light> lights;
     glm::mat4x4 projection;
