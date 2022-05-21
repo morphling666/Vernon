@@ -87,6 +87,14 @@ void Scene::deleteObject(Object *obj) {
 
 }
 
+void Scene::loadGLTFScene(string &filename) {
+    fstream gltf(filename);
+    if(!gltf.is_open()) {
+        cerr << filename << " is not found!" <<endl;
+        return;
+    }
+}
+
 void Scene::AddObject(Object *obj) {
     objects.emplace_back(obj);
     obj->addScene(this);
@@ -97,10 +105,12 @@ void Scene::AddObject(Object *obj) {
     light_transport_coeff.clear();
     for (auto &obj : objects) {
         vector<Vector3f> normals;
+        vector<Vector3f> vertex;
         obj->get_mesh()->getNormal(normals);
-//        light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first,
-//                                                                               env_wh.second, normals);
-        light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
+        //light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first, env_wh.second, normals);
+        //light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
+        obj->get_mesh()->getVertex(vertex);
+        light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSHGlossy(normals, vertex, camera.position);
     }
 }
 
@@ -145,14 +155,14 @@ void Scene::initScene() {
                                     -camera.position.z()));
     model = mat4x4(1.0f);
     generateCameraRotate();
-//    vector<std::string> faces{
-//        "models/cubemap/Skybox/skybox/right.jpg",
-//        "models/cubemap/Skybox/skybox/left.jpg",
-//        "models/cubemap/Skybox/skybox/top.jpg",
-//        "models/cubemap/Skybox/skybox/bottom.jpg",
-//        "models/cubemap/Skybox/skybox/front.jpg",
-//        "models/cubemap/Skybox/skybox/back.jpg",
-//    };
+    vector<std::string> faces{
+        "models/cubemap/Skybox/skybox/right.jpg",
+        "models/cubemap/Skybox/skybox/left.jpg",
+        "models/cubemap/Skybox/skybox/top.jpg",
+        "models/cubemap/Skybox/skybox/bottom.jpg",
+        "models/cubemap/Skybox/skybox/front.jpg",
+        "models/cubemap/Skybox/skybox/back.jpg",
+    };
 //    vector<std::string> faces{
 //        "models/cubemap/Skybox/posx.jpg",
 //        "models/cubemap/Skybox/negx.jpg",
@@ -169,14 +179,22 @@ void Scene::initScene() {
 //        "models/cubemap/Indoor/posz.jpg",
 //        "models/cubemap/Indoor/negz.jpg",
 //    };
-    vector<std::string> faces{
-        "models/cubemap/GraceCathedral/posx.jpg",
-        "models/cubemap/GraceCathedral/negx.jpg",
-        "models/cubemap/GraceCathedral/posy.jpg",
-        "models/cubemap/GraceCathedral/negy.jpg",
-        "models/cubemap/GraceCathedral/posz.jpg",
-        "models/cubemap/GraceCathedral/negz.jpg",
-    };
+//    vector<std::string> faces{
+//        "models/cubemap/GraceCathedral/posx.jpg",
+//        "models/cubemap/GraceCathedral/negx.jpg",
+//        "models/cubemap/GraceCathedral/posy.jpg",
+//        "models/cubemap/GraceCathedral/negy.jpg",
+//        "models/cubemap/GraceCathedral/posz.jpg",
+//        "models/cubemap/GraceCathedral/negz.jpg",
+//    };
+//    vector<std::string> faces{
+//        "models/cubemap/CornellBox/posx.jpg",
+//        "models/cubemap/CornellBox/negx.jpg",
+//        "models/cubemap/CornellBox/posy.jpg",
+//        "models/cubemap/CornellBox/negy.jpg",
+//        "models/cubemap/CornellBox/posz.jpg",
+//        "models/cubemap/CornellBox/negz.jpg",
+//    };
     Texture texture;
     envTextureId = texture.loadCubeMapTexture(faces);
     texture.loadCubeMapPixels(faces, env_pixels);
@@ -274,6 +292,15 @@ void Scene::cameraMove(Direction dir, float move_rate) {
     view = glm::translate(view,
                           glm::vec3(-camera.position.x(), -camera.position.y(),
                                     -camera.position.z()));
+//    PrecomputedRadianceTransfer prt(env_wh.first, env_wh.second);
+//    light_transport_coeff.clear();
+//    for (auto &obj : objects) {
+//        vector<Vector3f> normals;
+//        vector<Vector3f> vertex;
+//        obj->get_mesh()->getNormal(normals);
+//        obj->get_mesh()->getVertex(vertex);
+//        light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSHGlossy(normals, vertex, camera.position);
+//    }
 }
 
 void Scene::render_default() {

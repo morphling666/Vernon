@@ -103,19 +103,19 @@ vector<vector<float>> &PrecomputedRadianceTransfer::PrecomputeCubemapSHStage2(co
                     int index = i * width * height + y * width + x;
                     Vector3d dir(cubemapDirs[index].x(), cubemapDirs[index].y(), cubemapDirs[index].z());
                     float diffuse = max(0.0f, cubemapDirs[index].dot(normals[k]));
-                    int coeff_index = 0;
                     float dw = CalcArea(x, y, width, height);
+                    int coeff_index = 0;
                     for(int l = 0; l < SHOrder; ++l) {
                         for(int m = -l; m <= l; ++m) {
-                            coeff[coeff_index] += sh.EvalSH(l, m, dir) * diffuse;
+                            coeff[coeff_index] += sh.EvalSH(l, m, dir) * diffuse * dw;
                             ++coeff_index;
                         }
                     }
                 }
             }
         }
-        for(auto &c: coeff) {
-            c /= 6 * width * height;
+        for (unsigned int j = 0; j < coeff.size(); j++) {
+            coeff[j] /= M_PI;
         }
         transport_coeff[k] = coeff;
     }
@@ -148,13 +148,61 @@ vector<vector<float>> &PrecomputedRadianceTransfer::ProjectionCubemapSH(vector<V
 
                 // evaluate the analytic function for the current spherical coords
                 double func_value = compute(phi, theta, normals[i]);
-
                 // evaluate the SH basis functions up to band O, scale them by the
                 // function's value and accumulate them over all generated samples
                 int index = 0;
                 for (int l = 0; l < SHOrder; l++) {
                     for (int m = -l; m <= l; m++) {
                         tmp_coeff[index] += func_value * sh.EvalSH(l, m, phi, theta);
+                        ++index;
+                    }
+                }
+            }
+        }
+        // scale by the probability of a particular sample, which is
+        // 4pi/sample_side^2. 4pi for the surface area of a unit sphere, and
+        // 1/sample_side^2 for the number of samples drawn uniformly.
+        double weight = 4.0 / (sample_side * sample_side);
+        for (unsigned int j = 0; j < tmp_coeff.size(); j++) {
+            tmp_coeff[j] *= weight;
+        }
+        coeff[i] = tmp_coeff;
+    }
+    return coeff;
+}
+
+vector<vector<float>> &PrecomputedRadianceTransfer::ProjectionCubemapSHGlossy(vector<Vector3f> &normals,
+                                                 vector<Vector3f> &vertex,
+                                                 Vector3f &view) {
+    const int sample_side = static_cast<int>(floor(sqrt(samples)));
+    coeff.resize(normals.size());
+    for(size_t i = 0; i < normals.size(); ++i){
+        vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
+        // generate sample_side^2 uniformly and stratified samples over the sphere
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::uniform_real_distribution<> rng(0.0, 1.0);
+        for (int t = 0; t < sample_side; t++) {
+            for (int p = 0; p < sample_side; p++) {
+                double alpha = (t + rng(gen)) / sample_side;
+                double beta = (p + rng(gen)) / sample_side;
+                // See http://www.bogotobogo.com/Algorithms/uniform_distribution_sphere.php
+                double phi = 2.0 * M_PI * beta;
+                double theta = acos(2.0 * alpha - 1.0);
+
+                // evaluate the analytic function for the current spherical coords
+                double func_value = compute(phi, theta, normals[i]);
+                Vector3d d = sh.ToVector(phi, theta);
+                Vector3f w(d.x(), d.y(), d.z());
+                Vector3f view_to_pos = (view - vertex[i]).normalized();
+                Vector3f middle = (view_to_pos + w.normalized()).normalized();
+                float specular = max(0.0, pow(middle.dot(normals[i]), 10.0));
+                // evaluate the SH basis functions up to band O, scale them by the
+                // function's value and accumulate them over all generated samples
+                int index = 0;
+                for (int l = 0; l < SHOrder; l++) {
+                    for (int m = -l; m <= l; m++) {
+                        tmp_coeff[index] += func_value * specular* sh.EvalSH(l, m, phi, theta);
                         ++index;
                     }
                 }
@@ -171,3 +219,5 @@ vector<vector<float>> &PrecomputedRadianceTransfer::ProjectionCubemapSH(vector<V
     }
     return coeff;
 }
+
+
