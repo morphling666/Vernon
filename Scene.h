@@ -52,6 +52,7 @@ public:
         screenHeight = scr_height;
         selected_objects = nullptr;
     }
+    void loadGLTFScene(std::string &filename);
     void AddObject(Object *obj);
     void hitObject(QPointF &pos);
     void objectUpdate();

@@ -274,7 +274,7 @@ void Mesh::render_face() {
                             vertex_data.emplace_back(edge->vertex->tex(1));
                             int v_id = edge->vertex->vertex_id;
                             Vector3f La(0.0f, 0.0f, 0.0f);
-                            for(int order = 0; order < 9; ++order) {
+                            for(int order = 0; order < light_coeff.size() / 3; ++order) {
                                 Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
                                             light_coeff[3 * order + 2]);
                                 La += tmp * light_transport_coeff[v_id][order];
@@ -336,7 +336,7 @@ void Mesh::render_face() {
                 vertex_data.emplace_back(edge->vertex->tex(1));
                 int v_id = edge->vertex->vertex_id;
                 Vector3f La(0.0f, 0.0f, 0.0f);
-                for(int order = 0; order < 9; ++order) {
+                for(int order = 0; order < light_coeff.size() / 3; ++order) {
                     Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
                                 light_coeff[3 * order + 2]);
                     La += tmp * light_transport_coeff[v_id][order];

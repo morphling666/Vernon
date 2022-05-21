@@ -369,6 +369,7 @@ public:
     }
 };
 
+enum AmbientType {DIFFUSE, GLOSSY};
 
 class PrecomputedRadianceTransfer {
 public:
@@ -380,6 +381,9 @@ public:
     std::vector<std::vector<float>> &PrecomputeCubemapSHStage2(const int &width, const int &height,
                                                            std::vector<Eigen::Vector3f> &normals);
     std::vector<std::vector<float>> &ProjectionCubemapSH(std::vector<Eigen::Vector3f> &normals);
+    std::vector<std::vector<float>> &ProjectionCubemapSHGlossy(std::vector<Eigen::Vector3f> &normals,
+                                                               std::vector<Eigen::Vector3f> &vertex,
+                                                               Eigen::Vector3f &view);
     float CalcPreArea(const float &x, const float &y)
     {
         return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0));
