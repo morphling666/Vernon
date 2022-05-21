@@ -106,6 +106,7 @@ private:
     GLuint envTextureId;
     std::pair<int, int> env_wh;
     std::vector<Eigen::Vector3f> env_pixels;
+    PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
     std::unordered_map<Mesh *, std::vector<std::vector<float>>> light_transport_coeff;
     std::vector<Light> lights;

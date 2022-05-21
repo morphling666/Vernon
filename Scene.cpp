@@ -100,18 +100,26 @@ void Scene::AddObject(Object *obj) {
     obj->addScene(this);
     bvh.clear();
     bvh.buildBVHTree(objects);
-    PrecomputedRadianceTransfer prt(env_wh.first, env_wh.second);
-    light_coeff = prt.PrecomputeCubemapSHStage1(env_wh.first, env_wh.second, env_pixels);
-    light_transport_coeff.clear();
-    for (auto &obj : objects) {
-        vector<Vector3f> normals;
-        vector<Vector3f> vertex;
-        obj->get_mesh()->getNormal(normals);
-        //light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first, env_wh.second, normals);
-        //light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
-        obj->get_mesh()->getVertex(vertex);
-        light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSHGlossy(normals, vertex, camera.position);
-    }
+
+    //light_transport_coeff.clear();
+    vector<Vector3f> normals;
+    vector<Vector3f> vertex;
+    obj->get_mesh()->getNormal(normals);
+    //light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first, env_wh.second, normals);
+    //light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
+    obj->get_mesh()->getVertex(vertex);
+    prt.ProjectionCubemapSHGlossy1(normals);
+    light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
+//    for (auto &obj : objects) {
+//        vector<Vector3f> normals;
+//        vector<Vector3f> vertex;
+//        obj->get_mesh()->getNormal(normals);
+//        //light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first, env_wh.second, normals);
+//        //light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
+//        obj->get_mesh()->getVertex(vertex);
+//        prt.ProjectionCubemapSHGlossy1(normals);
+//        light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
+//    }
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
@@ -200,6 +208,8 @@ void Scene::initScene() {
     texture.loadCubeMapPixels(faces, env_pixels);
     //cout<<"env size="<<env_pixels.size()<<endl;
     env_wh = texture.getCubeMapWH(faces);
+    prt.init(env_wh.first, env_wh.second);
+    light_coeff = prt.PrecomputeCubemapSHStage1(env_wh.first, env_wh.second, env_pixels);
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
@@ -292,15 +302,15 @@ void Scene::cameraMove(Direction dir, float move_rate) {
     view = glm::translate(view,
                           glm::vec3(-camera.position.x(), -camera.position.y(),
                                     -camera.position.z()));
-//    PrecomputedRadianceTransfer prt(env_wh.first, env_wh.second);
-//    light_transport_coeff.clear();
-//    for (auto &obj : objects) {
-//        vector<Vector3f> normals;
-//        vector<Vector3f> vertex;
-//        obj->get_mesh()->getNormal(normals);
-//        obj->get_mesh()->getVertex(vertex);
-//        light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSHGlossy(normals, vertex, camera.position);
-//    }
+
+    light_transport_coeff.clear();
+    for (auto &obj : objects) {
+        vector<Vector3f> normals;
+        vector<Vector3f> vertex;
+        obj->get_mesh()->getNormal(normals);
+        obj->get_mesh()->getVertex(vertex);
+        light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
+    }
 }
 
 void Scene::render_default() {
