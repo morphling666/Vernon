@@ -374,7 +374,7 @@ enum AmbientType {DIFFUSE, GLOSSY};
 class PrecomputedRadianceTransfer {
 public:
     PrecomputedRadianceTransfer();
-    PrecomputedRadianceTransfer(int &width, int &height, int order = 3);
+    void init(int &width, int &height, int order = 3);
     double compute(double phi, double theta, Eigen::Vector3f &normal);
     std::vector<float> &PrecomputeCubemapSHStage1(const int &width, const int &height,
                                                      std::vector<Eigen::Vector3f> &pixels);
@@ -384,6 +384,10 @@ public:
     std::vector<std::vector<float>> &ProjectionCubemapSHGlossy(std::vector<Eigen::Vector3f> &normals,
                                                                std::vector<Eigen::Vector3f> &vertex,
                                                                Eigen::Vector3f &view);
+    void ProjectionCubemapSHGlossy1(std::vector<Eigen::Vector3f> &normals);
+    std::vector<std::vector<float>> &evalLightTransport(std::vector<Eigen::Vector3f> &normals,
+                                                       std::vector<Eigen::Vector3f> &vertex,
+                                                       Eigen::Vector3f &view);
     float CalcPreArea(const float &x, const float &y)
     {
         return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0));
@@ -425,6 +429,7 @@ public:
     std::vector<float> light_coeff;
     std::vector<std::vector<float>> transport_coeff;
     std::vector<std::vector<float>> coeff;
+    std::vector<std::vector<std::vector<float>>> glossy_coeff;
     SphericalHarmonics sh;
     int SHOrder = 3;
     int samples = 100;
