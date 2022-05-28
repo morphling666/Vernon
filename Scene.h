@@ -38,6 +38,7 @@ struct Camera {
     Eigen::Vector3f u;
 };
 
+
 class Scene {
 public:
     Scene() {
@@ -52,6 +53,7 @@ public:
         screenHeight = scr_height;
         selected_objects = nullptr;
     }
+    void setName(std::string name) { scene_name = name; }
     void loadGLTFScene(std::string &filename);
     void AddObject(Object *obj);
     void hitObject(QPointF &pos);
@@ -86,7 +88,7 @@ public:
     void updateMotion();
     void applyMaterial();
     void resetMaterial();
-    void PrecomputeCubemapSH();
+    Intersection intersectionWithObject(Ray &ray);
     void RayTracing() {}
     ~Scene();
 
@@ -97,6 +99,7 @@ private:
     std::vector<Object *> objects;
     // std::vector<BoundBox> boxes;
     Object *selected_objects;
+    std::string scene_name;
     Camera camera;
     Motion motion;
     BVHTree bvh;
@@ -159,6 +162,14 @@ private:
         1.0f, 1.0f, -1.0f,
         -1.0f, 1.0f, -1.0f
     };
+};
+
+
+struct BRDF {
+    void setScene(Scene *s);
+    float computeDiffuse(Eigen::Vector3f &normal, Ray &ray);
+    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ray &ray);
+    Scene *scene;
 };
 
 #endif

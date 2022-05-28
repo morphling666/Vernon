@@ -6,6 +6,35 @@ using namespace std;
 using namespace glm;
 using namespace Eigen;
 
+void BRDF::setScene(Scene *s) {
+    scene = s;
+}
+
+float BRDF::computeSpecular(Vector3f &normal, Vector3f &middle, Ray &ray) {
+    float specular = pow(middle.dot(normal), 10.0);
+    if(specular < 0.0)
+        return 0.0;
+    Intersection sect = scene->intersectionWithObject(ray);
+    if(sect.is_hit)
+        return 0.0;
+    return specular;
+}
+
+float BRDF::computeDiffuse(Vector3f &normal, Ray &ray) {
+    float diffuse = ray.direction.dot(normal);
+    if(diffuse < 0.0)
+        return 0.0;
+    Intersection sect = scene->intersectionWithObject(ray);
+    if(sect.is_hit) {
+        return 0.0f;
+    }
+    return diffuse;
+}
+
+Intersection Scene::intersectionWithObject(Ray &ray) {
+    return bvh.rayIntersection(ray);
+}
+
 void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
     current_window = widget;
 }
@@ -105,21 +134,12 @@ void Scene::AddObject(Object *obj) {
     vector<Vector3f> normals;
     vector<Vector3f> vertex;
     obj->get_mesh()->getNormal(normals);
-    //light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first, env_wh.second, normals);
-    //light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
     obj->get_mesh()->getVertex(vertex);
-    prt.ProjectionCubemapSHGlossy1(normals);
-    light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
-//    for (auto &obj : objects) {
-//        vector<Vector3f> normals;
-//        vector<Vector3f> vertex;
-//        obj->get_mesh()->getNormal(normals);
-//        //light_transport_coeff[obj->get_mesh()] = prt.PrecomputeCubemapSHStage2(env_wh.first, env_wh.second, normals);
-//        //light_transport_coeff[obj->get_mesh()] = prt.ProjectionCubemapSH(normals);
-//        obj->get_mesh()->getVertex(vertex);
-//        prt.ProjectionCubemapSHGlossy1(normals);
-//        light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
-//    }
+    BRDF brdf;
+    brdf.setScene(this);
+    light_transport_coeff[obj->get_mesh()] = prt.PrecomputeLightTransportSH(normals, vertex, brdf);
+    //prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
+    //light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
@@ -206,10 +226,9 @@ void Scene::initScene() {
     Texture texture;
     envTextureId = texture.loadCubeMapTexture(faces);
     texture.loadCubeMapPixels(faces, env_pixels);
-    //cout<<"env size="<<env_pixels.size()<<endl;
     env_wh = texture.getCubeMapWH(faces);
     prt.init(env_wh.first, env_wh.second);
-    light_coeff = prt.PrecomputeCubemapSHStage1(env_wh.first, env_wh.second, env_pixels);
+    light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
@@ -303,14 +322,14 @@ void Scene::cameraMove(Direction dir, float move_rate) {
                           glm::vec3(-camera.position.x(), -camera.position.y(),
                                     -camera.position.z()));
 
-    light_transport_coeff.clear();
-    for (auto &obj : objects) {
-        vector<Vector3f> normals;
-        vector<Vector3f> vertex;
-        obj->get_mesh()->getNormal(normals);
-        obj->get_mesh()->getVertex(vertex);
-        light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
-    }
+//    light_transport_coeff.clear();
+//    for (auto &obj : objects) {
+//        vector<Vector3f> normals;
+//        vector<Vector3f> vertex;
+//        obj->get_mesh()->getNormal(normals);
+//        obj->get_mesh()->getVertex(vertex);
+//        light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
+//    }
 }
 
 void Scene::render_default() {
@@ -384,9 +403,6 @@ void Scene::renderEnvironment() {
     glDeleteBuffers(1, &skyboxVBO);
     glDeleteVertexArrays(1, &skyboxVAO);
     envShader.shaderRelease();
-}
-
-void Scene::PrecomputeCubemapSH() {
 }
 
 void Scene::get_uv() {

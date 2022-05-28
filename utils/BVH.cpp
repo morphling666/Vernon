@@ -36,7 +36,11 @@ std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node,
     if (!res.first)
         return pair<Object *, float>(NULL, 0);
     if (node->primtives == 1) {
-        return pair<Object *, float>(node->obj, res.second);
+        Intersection sect = node->obj->get_mesh()->rayIntersect(ray);
+        if(sect.is_hit)
+            return pair<Object *, float>(node->obj, sect.t);
+        else
+            return pair<Object *, float>(NULL, 0);
     }
     pair<Object *, float> left_intersection =
         intersectionWithObject(node->left, ray);
@@ -57,6 +61,19 @@ Object *BVHTree::intersectionWithObject(Ray &ray) {
     }
     pair<Object *, float> res = intersectionWithObject(root, ray);
     return res.first;
+}
+
+Intersection BVHTree::rayIntersection(Ray &ray) {
+    Intersection sect;
+    if (!root) {
+        return sect;
+    }
+    pair<Object *, float> res = intersectionWithObject(root, ray);
+    if(res.first == NULL)
+        return sect;
+    sect.is_hit = true;
+    sect.t = res.second;
+    return sect;
 }
 
 int BVHTree::partitionWithSAH(int start, int end, BoundBox &res_A,

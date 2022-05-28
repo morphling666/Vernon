@@ -1,0 +1,473 @@
+#include "gltf.h"
+#include <fstream>
+#include <iostream>
+using namespace std;
+using namespace Eigen;
+
+GLTFScene::GLTFScene() {}
+GLTFScene::GLTFScene(const GLTFScene &gs) {
+    name = gs.name;
+    nodes_index = gs.nodes_index;
+}
+
+GLTFScene &GLTFScene::operator=(const GLTFScene &gs) {
+    name = gs.name;
+    nodes_index = gs.nodes_index;
+    return *this;
+}
+
+GLTFNode::GLTFNode() {
+    rotation = Quaterniond::Identity();
+    scale.x() = 1.0f;
+    scale.y() = 1.0f;
+    scale.z() = 1.0f;
+    translation = Vector3d::Zero();
+}
+
+GLTFNode::GLTFNode(const GLTFNode &sn) {
+    name = sn.name;
+    rotation = sn.rotation;
+    scale = sn.scale;
+    translation = sn.translation;
+    children = sn.children;
+    mesh_index = sn.mesh_index;
+}
+
+GLTFNode &GLTFNode::operator=(const GLTFNode &sn) {
+    name = sn.name;
+    rotation = sn.rotation;
+    scale = sn.scale;
+    translation = sn.translation;
+    children = sn.children;
+    mesh_index = sn.mesh_index;
+    return *this;
+}
+
+PBRMetallicRoughness::PBRMetallicRoughness() {}
+PBRMetallicRoughness::PBRMetallicRoughness(const PBRMetallicRoughness &pmr) {
+    baseColorFactor = pmr.baseColorFactor;
+    baseColorTexture = pmr.baseColorTexture;
+    metallicFactor = pmr.metallicFactor;
+    roughnessFactor = pmr.roughnessFactor;
+}
+PBRMetallicRoughness &PBRMetallicRoughness::operator=(const PBRMetallicRoughness &pmr) {
+    baseColorFactor = pmr.baseColorFactor;
+    baseColorTexture = pmr.baseColorTexture;
+    metallicFactor = pmr.metallicFactor;
+    roughnessFactor = pmr.roughnessFactor;
+    return *this;
+}
+
+GLTFMaterial::GLTFMaterial() {}
+GLTFMaterial::GLTFMaterial(const GLTFMaterial &gm) {
+    doubleSided = gm.doubleSided;
+    name = gm.name;
+    normalTexture = gm.normalTexture;
+    pbrMetallicRoughness = gm.pbrMetallicRoughness;
+}
+
+GLTFMaterial &GLTFMaterial::operator=(const GLTFMaterial &gm) {
+    doubleSided = gm.doubleSided;
+    name = gm.name;
+    normalTexture = gm.normalTexture;
+    pbrMetallicRoughness = gm.pbrMetallicRoughness;
+    return *this;
+}
+
+GLTFMesh::GLTFMesh() {}
+
+GLTFMesh::GLTFMesh(const GLTFMesh &gm) {
+    name = gm.name;
+    primitives = gm.primitives;
+}
+
+GLTFMesh &GLTFMesh::operator=(const GLTFMesh &gm) {
+    name = gm.name;
+    primitives = gm.primitives;
+    return *this;
+}
+
+GLTFTexture::GLTFTexture() {}
+
+GLTFTexture::GLTFTexture(const GLTFTexture &gt) {
+    sampler = gt.sampler;
+    source = gt.source;
+}
+
+GLTFTexture &GLTFTexture::operator=(const GLTFTexture &gt) {
+    sampler = gt.sampler;
+    source = gt.source;
+    return *this;
+}
+
+GLTFAccessor::GLTFAccessor() {}
+
+GLTFAccessor::GLTFAccessor(const GLTFAccessor &ga) {
+    bufferView = ga.bufferView;
+    componentType = ga.componentType;
+    count = ga.count;
+    max_value = ga.max_value;
+    min_value = ga.min_value;
+    type = ga.type;
+}
+
+GLTFAccessor &GLTFAccessor::operator=(const GLTFAccessor &ga) {
+    bufferView = ga.bufferView;
+    componentType = ga.componentType;
+    count = ga.count;
+    max_value = ga.max_value;
+    min_value = ga.min_value;
+    type = ga.type;
+    return *this;
+}
+
+
+
+GLTF::GLTF() {
+
+}
+
+void GLTF::loadGLTF(std::string &filename) {
+    fstream gltf(filename);
+    if(!gltf.is_open()) {
+        cerr << "gltf file not found!" << endl;
+        return;
+    }
+    Json::Value root;
+    Json::Reader reader;
+    bool parsingSuccessful = reader.parse( gltf, root );
+    if ( !parsingSuccessful )
+    {
+        cout << "Error parsing the string" << endl;
+    }
+    const Json::Value asset = root["asset"];
+    const Json::Value scene = root["scene"];
+    const Json::Value scenes = root["scenes"];
+    const Json::Value nodes = root["nodes"];
+    const Json::Value materials = root["materials"];
+    const Json::Value meshes = root["meshes"];
+    const Json::Value textures = root["textures"];
+    const Json::Value images = root["images"];
+    const Json::Value accessors = root["accessors"];
+    const Json::Value bufferViews = root["bufferViews"];
+    const Json::Value samples = root["samples"];
+    const Json::Value buffers = root["buffers"];
+    if(asset.isMember("generator")) {
+        generator = asset["generator"].asString();
+    }
+    if(asset.isMember("version")) {
+        version = asset["version"].asString();
+    }
+    int scene_index = stoi(scene.asString());
+    cout << scene_index << endl;
+    int scenes_size = scenes.size();
+    for (int i = 0; i < scenes_size; ++i)
+    {
+        GLTFScene gs;
+        if(scenes[i].isMember("name")) {
+            cout << scenes[i]["name"].asString() << endl;
+            gs.name = scenes[i]["name"].asString();
+        }
+        if (scenes[i].isMember("nodes")) {
+            const Json::Value nodes_vec = scenes[i]["nodes"];
+            int nodes_size = nodes_vec.size();
+            for(int j = 0; j < nodes_size; ++j) {
+                gs.nodes_index.emplace_back(stoi(nodes_vec[j].asString()));
+            }
+        }
+        gltfScene.emplace_back(gs);
+    }
+
+    int nodes_size = nodes.size();
+    for(int i = 0; i < nodes_size; ++i) {
+        GLTFNode gn;
+        if(nodes[i].isMember("mesh")) {
+            cout << nodes[i]["mesh"].asString()<<endl;
+            gn.mesh_index = stoi(nodes[i]["mesh"].asString());
+        }
+        if(nodes[i].isMember("name")) {
+            cout << nodes[i]["name"].asString() << endl;
+            gn.name = nodes[i]["name"].asString();
+        }
+        if (nodes[i].isMember("rotation")) {
+            const Json::Value rotation_vec = nodes[i]["rotation"];
+            Quaterniond rotate;
+            rotate.x() = stod(rotation_vec[0].asString());
+            rotate.y() = stod(rotation_vec[1].asString());
+            rotate.z() = stod(rotation_vec[2].asString());
+            rotate.w() = stod(rotation_vec[3].asString());
+            gn.rotation = rotate;
+        }
+        if(nodes[i].isMember("scale")) {
+            const Json::Value scale_vec = nodes[i]["scale"];
+            Vector3d scale;
+            scale.x() = stod(scale_vec[0].asString());
+            scale.y() = stod(scale_vec[1].asString());
+            scale.z() = stod(scale_vec[2].asString());
+            gn.scale = scale;
+        }
+        if (nodes[i].isMember("translation")) {
+            const Json::Value translation_vec = nodes[i]["translation"];
+            Vector3d trans;
+            trans.x() = stod(translation_vec[0].asString());
+            trans.y() = stod(translation_vec[1].asString());
+            trans.z() = stod(translation_vec[2].asString());
+            gn.translation = trans;
+        }
+        gltfNode.emplace_back(gn);
+    }
+    int materials_size = materials.size();
+    for(int i = 0; i < materials_size; ++i) {
+        GLTFMaterial gm;
+        if(materials[i].isMember("doubleSided")) {
+            if(materials[i]["doubleSided"].asString() == "true")
+                gm.doubleSided = true;
+            else
+                gm.doubleSided = false;
+        }
+        if(materials[i].isMember("name")) {
+            cout << materials[i]["name"].asString() << endl;
+            gm.name = materials[i]["name"].asString();
+        }
+        if (materials[i].isMember("normalTexture")) {
+            const Json::Value norm_tex = materials[i]["normalTexture"];
+            if(norm_tex.isMember("index"))
+                gm.normalTexture.index = stoi(norm_tex["index"].asString());
+        }
+        if (materials[i].isMember("pbrMetallicRoughness")) {
+            const Json::Value pbr_rough = materials[i]["pbrMetallicRoughness"];
+            if(pbr_rough.isMember("baseColorTexture")) {
+                const Json::Value base_color_tex = pbr_rough["baseColorTexture"];
+                if(base_color_tex.isMember("index"))
+                    gm.pbrMetallicRoughness.baseColorTexture.index = stoi(base_color_tex["index"].asString());
+            }
+            if(pbr_rough.isMember("baseColorFactor")) {
+                const Json::Value base_color_factor = pbr_rough["baseColorFactor"];
+                gm.pbrMetallicRoughness.baseColorFactor.x() = stod(base_color_factor[0].asString());
+                gm.pbrMetallicRoughness.baseColorFactor.y() = stod(base_color_factor[1].asString());
+                gm.pbrMetallicRoughness.baseColorFactor.z() = stod(base_color_factor[2].asString());
+                gm.pbrMetallicRoughness.baseColorFactor.w() = stod(base_color_factor[3].asString());
+            }
+            if(pbr_rough.isMember("metallicFactor")) {
+                gm.pbrMetallicRoughness.metallicFactor = stod(pbr_rough["metallicFactor"].asString());
+            }
+            if(pbr_rough.isMember("roughnessFactor")) {
+                gm.pbrMetallicRoughness.roughnessFactor = stod(pbr_rough["roughnessFactor"].asString());
+            }
+        }
+        gltfMaterial.emplace_back(gm);
+    }
+    int meshes_size = meshes.size();
+    for(int i = 0; i < meshes_size; ++i) {
+        GLTFMesh gm;
+        if(meshes[i].isMember("name")) {
+            cout<<meshes[i]["name"].asString()<<endl;
+            gm.name = meshes[i]["name"].asString();
+        }
+        if(meshes[i].isMember("primitives")) {
+            const Json::Value primitive = meshes[i]["primitives"];
+            int p_size = primitive.size();
+            for(int j = 0; j < p_size; ++j) {
+                Primitive pri;
+                if(primitive[j].isMember("attributes")) {
+                    const Json::Value attr = primitive[j]["attributes"];
+                    if(attr.isMember("POSITION")) {
+                        cout<<attr["POSITION"].asString()<<endl;
+                        pri.attributes.POSITION = stoi(attr["POSITION"].asString());
+                    }
+                    if(attr.isMember("NORMAL")) {
+                        cout<<attr["NORMAL"].asString()<<endl;
+                        pri.attributes.NORMAL = stoi(attr["NORMAL"].asString());
+                    }
+                    if(attr.isMember("TEXCOORD_0")) {
+                        cout<<attr["TEXCOORD_0"].asString()<<endl;
+                        pri.attributes.TEXCOORD_0 = stoi(attr["TEXCOORD_0"].asString());
+                    }
+                }
+                if(primitive[j].isMember("indices")) {
+                    cout<<primitive[j]["indices"].asString()<<endl;
+                    pri.indices = stoi(primitive[j]["indices"].asString());
+                }
+                if(primitive[j].isMember("material")) {
+                    cout<<primitive[j]["material"].asString()<<endl;
+                    pri.material = stoi(primitive[j]["material"].asString());
+                }
+                gm.primitives.emplace_back(pri);
+            }
+        }
+        gltfMesh.emplace_back(gm);
+    }
+    int textures_size = textures.size();
+    for(int i = 0; i < textures_size; ++i) {
+        GLTFTexture gt;
+        if(textures[i].isMember("sampler")) {
+            cout<<textures[i]["sampler"].asString()<<endl;
+            gt.sampler = stoi(textures[i]["sampler"].asString());
+        }
+        if(textures[i].isMember("source")) {
+            cout<<textures[i]["source"].asString()<<endl;
+            gt.source = stoi(textures[i]["source"].asString());
+        }
+        gltfTexture.emplace_back(gt);
+    }
+    int images_size = images.size();
+    for(int i = 0; i < images_size; ++i) {
+        GLTFImage gi;
+        if(images[i].isMember("name")) {
+            cout<<images[i]["name"].asString()<<endl;
+            gi.name = images[i]["name"].asString();
+        }
+        if(images[i].isMember("bufferView")) {
+            cout<<images[i]["bufferView"].asString()<<endl;
+            gi.bufferView = stoi(images[i]["bufferView"].asString());
+        }
+        if(images[i].isMember("mimeType")) {
+            string mt = images[i]["mimeType"].asString();
+            if(mt == "image/png")
+                gi.mimeType = IMAGE_PNG;
+            else if (mt == "image/jpeg")
+                gi.mimeType = IMAGE_JPEG;
+        }
+        gltfImage.emplace_back(gi);
+    }
+    int accessors_size = accessors.size();
+    for(int i = 0; i < accessors_size; ++i) {
+        GLTFAccessor ga;
+        if(accessors[i].isMember("bufferView")) {
+            ga.bufferView = stoi(accessors[i]["bufferView"].asString());
+        }
+        if(accessors[i].isMember("componentType")) {
+            int ct = stoi(accessors[i]["componentType"].asString());
+            if(ct == 5120)
+                ga.componentType = BYTE;
+            else if (ct == 5121)
+                ga.componentType = UNSIGNED_BYTE;
+            else if (ct == 5122)
+                ga.componentType = SHORT;
+            else if (ct == 5123)
+                ga.componentType = UNSIGNED_SHORT;
+            else if (ct == 5125)
+                ga.componentType = UNSIGNED_INT;
+            else if (ct == 5126)
+                ga.componentType = FLOAT;
+        }
+        if(accessors[i].isMember("count")) {
+            ga.count = stoi(accessors[i]["count"].asString());
+        }
+        if(accessors[i].isMember("max")) {
+            const Json::Value max_val = accessors[i]["max"];
+            Vector3d max_vec;
+            max_vec.x() = stod(max_val[0].asString());
+            max_vec.y() = stod(max_val[1].asString());
+            max_vec.z() = stod(max_val[2].asString());
+            ga.max_value = max_vec;
+        }
+        if(accessors[i].isMember("min")) {
+            const Json::Value min_val = accessors[i]["min"];
+            Vector3d min_vec;
+            min_vec.x() = stod(min_val[0].asString());
+            min_vec.y() = stod(min_val[1].asString());
+            min_vec.z() = stod(min_val[2].asString());
+            ga.min_value = min_vec;
+        }
+        if(accessors[i].isMember("type")) {
+            string data_type = accessors[i]["type"].asString();
+            if(data_type == "SCALAR")
+                ga.type = SCALAR;
+            else if(data_type == "VEC2")
+                ga.type = VEC2;
+            else if(data_type == "VEC3")
+                ga.type = VEC3;
+            else if(data_type == "VEC4")
+                ga.type = VEC4;
+            else if(data_type == "MAT2")
+                ga.type = MAT2;
+            else if(data_type == "MAT3")
+                ga.type = MAT3;
+            else if(data_type == "MAT4")
+                ga.type = MAT4;
+        }
+        gltfAccessor.emplace_back(ga);
+    }
+    int bufferViews_size = bufferViews.size();
+    for(int i = 0; i < bufferViews_size; ++i) {
+        GLTFBufferView gb;
+        if(bufferViews[i].isMember("buffer")) {
+            gb.buffer = stoi(bufferViews[i]["buffer"].asString());
+        }
+        if(bufferViews[i].isMember("byteLength")) {
+            gb.byteLength = stoul(bufferViews[i]["byteLength"].asString());
+        }
+        if(bufferViews[i].isMember("byteOffset")) {
+            gb.byteOffset = stoul(bufferViews[i]["byteOffset"].asString());
+        }
+        gltfBufferView.emplace_back(gb);
+    }
+    int samplers_size = samples.size();
+    for(int i = 0; i < samplers_size; ++i) {
+        GLTFSampler gs;
+        if(samples[i].isMember("magFilter")) {
+            gs.texPname = GL_TEXTURE_MAG_FILTER;
+            int value = stoi(samples[i]["magFilter"].asString());
+            if(value == 9728)
+                gs.texParam = GL_NEAREST;
+            else if(value == 9729)
+                gs.texParam = GL_LINEAR;
+        }
+        if(samples[i].isMember("minFilter")) {
+            gs.texPname = GL_TEXTURE_MIN_FILTER;
+            int value = stoi(samples[i]["minFilter"].asString());
+            if(value == 9728)
+                gs.texParam = GL_NEAREST;
+            else if(value == 9729)
+                gs.texParam = GL_LINEAR;
+            else if(value == 9984)
+                gs.texParam = GL_NEAREST_MIPMAP_NEAREST;
+            else if(value == 9985)
+                gs.texParam = GL_LINEAR_MIPMAP_NEAREST;
+            else if(value == 9986)
+                gs.texParam = GL_NEAREST_MIPMAP_LINEAR;
+            else if(value == 9987)
+                gs.texParam = GL_LINEAR_MIPMAP_LINEAR;
+        }
+        gltfSampler.emplace_back(gs);
+    }
+    int buffers_size = buffers.size();
+    unique_ptr<vector<uint8_t>> buffer_data(new vector<uint8_t>());
+    string file_path;
+    size_t split_pos = filename.find_last_of('/');
+    if(split_pos != string::npos) {
+       file_path = filename.substr(0, split_pos + 1);
+    }
+    Base64 decoder;
+
+    for(int i = 0; i < buffers_size; ++i) {
+        if(buffers[i].isMember("byteLength")) {
+            cout << buffers[i]["byteLength"].asString() << endl;
+        }
+        if(buffers[i].isMember("uri")) {
+            string raw_data = buffers[i]["uri"].asString();
+            if(raw_data.find(".bin") != string::npos) {
+                string bin_file = file_path + raw_data;
+                ifstream bin(bin_file, ios::in | ios::binary);
+                if(!bin.is_open()) {
+                    cerr << "no data" << endl;
+                    return;
+                }
+                char ch;
+                while(bin.read(&ch, 1)) {
+                    buffer_data->emplace_back(ch);
+                }
+                bin.close();
+            }
+            size_t pos = raw_data.find("base64");
+            if (pos != string::npos) {
+                string enc_text = raw_data.substr(pos + 7);
+                buffer_data = decoder.decode(enc_text);
+            }
+        }
+    }
+    cout<< "dec=" << buffer_data->size() << endl;
+    gltf.close();
+}
+

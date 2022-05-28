@@ -3,8 +3,12 @@
 
 //#include "basic_shape/mesh/mesh.h"
 #include <vector>
+#include "boundbox.h"
+#include <eigen3/Eigen/Eigen>
 
+//TODO: use template to generalize value type
 struct OctreeNode {
+    OctreeNode() {}
     OctreeNode(std::pair<float, float> &x, std::pair<float, float> &y,
                std::pair<float, float> &z) {
         x_range = x;
@@ -16,6 +20,8 @@ struct OctreeNode {
     std::pair<float, float> x_range;
     std::pair<float, float> y_range;
     std::pair<float, float> z_range;
+    BoundBox box;
+    std::vector<int> value;
 };
 
 class Octree {
@@ -23,6 +29,7 @@ public:
     Octree();
     Octree(size_t dep);
     std::vector<OctreeNode *> *getLeefNode();
+    void buildHierarchy(std::vector<Eigen::Vector3f> &points, int max_level = 4);
     ~Octree() { delete root; }
 
 private:

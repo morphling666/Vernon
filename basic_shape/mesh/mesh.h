@@ -227,6 +227,7 @@ public:
     void resetMaterial();
     void initShader();
     std::vector<HalfEdgeVertex *> *getMeshBoundry(int index);
+    Intersection rayIntersect(Ray &ray);
     void genLOD(int level);
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
@@ -261,6 +262,7 @@ public:
         box.buildBox(points);
         return box;
     }
+    void buildHierachyBoundBox();
     void updateVertex(std::vector<Eigen::Vector3f> &vertex_vector) {
         centriod.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -316,6 +318,7 @@ public:
     bool isActive = false;
     bool isSelectMode = false;
     Scene *viewers;
+    Octree BoundBoxHierarchy;
     int max_vert_idx = 0;
     int max_edge_idx = 0;
     int max_face_idx = 0;

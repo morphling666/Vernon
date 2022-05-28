@@ -21,6 +21,7 @@ SOURCES += \
     basic_shape/plane.cpp \
     basic_shape/mesh/mesh.cpp \
     basic_shape/mesh/tetrahedral_mesh.cpp \
+    material/material.cpp \
     physical_engine/motion.cpp \
     physical_engine/rigid_body.cpp \
     physical_engine/cloth.cpp \
@@ -33,6 +34,8 @@ SOURCES += \
     utils/boundbox.cpp \
     utils/marching_cubes.cpp \
     utils/sphere_boundbox.cpp \
+    utils/gltf.cpp \
+    utils/base64.cpp \
     voronoi/voronoi.cpp \
     voronoi/AVL.cpp \
     utils/octree.cpp
@@ -53,6 +56,8 @@ HEADERS += \
     utils/marching_cubes.h \
     utils/octree.h \
     utils/sphere_boundbox.h \
+    utils/gltf.h \
+    utils/base64.h \
     voronoi/AVL.h \
     voronoi/voronoi.h \
     basic_shape/object.h \
@@ -76,7 +81,8 @@ FORMS += \
 
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5/include/opencv4/
-LIBS+= -L/usr/local/lib  -lglfw
+INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
+LIBS+= -L/usr/local/Cellar/jsoncpp/1.9.5/lib -ljsoncpp
 LIBS+=-L/usr/local/Cellar/opencv/4.5.5/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin
