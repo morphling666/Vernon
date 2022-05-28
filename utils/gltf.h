@@ -1,0 +1,142 @@
+#ifndef GLTF_H
+#define GLTF_H
+
+//#include "material/material.h"
+//#include "texture.h"
+//#include "basic_shape/mesh/mesh.h"
+#include "Scene.h"
+#include <string>
+#include <json/json.h>
+#include <eigen3/Eigen/Eigen>
+#include "base64.h"
+
+struct GLTFScene {
+    GLTFScene();
+    GLTFScene(const GLTFScene &gs);
+    GLTFScene &operator=(const GLTFScene &gs);
+    std::string name;
+    std::vector<int> nodes_index;
+};
+
+struct GLTFNode {
+    GLTFNode();
+    GLTFNode(const GLTFNode &sn);
+    GLTFNode &operator=(const GLTFNode &sn);
+    std::string name;
+    Eigen::Quaterniond rotation;
+    Eigen::Vector3d translation;
+    Eigen::Vector3d scale;
+    std::vector<GLTFNode *> children;
+    int mesh_index = -1;
+};
+
+struct BaseColorTexture {
+    int index;
+};
+
+struct PBRMetallicRoughness {
+    PBRMetallicRoughness();
+    PBRMetallicRoughness(const PBRMetallicRoughness &pmr);
+    PBRMetallicRoughness &operator=(const PBRMetallicRoughness &pmr);
+    BaseColorTexture baseColorTexture;
+    Eigen::Vector4f baseColorFactor;
+    double metallicFactor;
+    double roughnessFactor;
+};
+
+struct NormalTexture {
+    int index;
+};
+
+struct GLTFMaterial {
+    GLTFMaterial();
+    GLTFMaterial(const GLTFMaterial &gm);
+    GLTFMaterial &operator=(const GLTFMaterial &gm);
+    bool doubleSided;
+    std::string name;
+    NormalTexture normalTexture;
+    PBRMetallicRoughness pbrMetallicRoughness;
+};
+
+struct Attribute {
+    int POSITION;
+    int NORMAL;
+    int TEXCOORD_0;
+};
+
+struct Primitive {
+    Attribute attributes;
+    int indices;
+    int material;
+};
+
+struct GLTFMesh {
+    GLTFMesh();
+    GLTFMesh(const GLTFMesh &gm);
+    GLTFMesh &operator=(const GLTFMesh &gm);
+    std::string name;
+    std::vector<Primitive> primitives;
+};
+
+struct GLTFTexture {
+    GLTFTexture();
+    GLTFTexture(const GLTFTexture &gt);
+    GLTFTexture &operator=(const GLTFTexture &gt);
+    int sampler;
+    int source;
+};
+
+enum ImageType {IMAGE_JPEG, IMAGE_PNG};
+
+struct GLTFImage {
+    int bufferView;
+    ImageType mimeType;
+    std::string name;
+};
+
+enum AccessorDataType {SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4};
+enum AccessorComponentType {BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT, UNSIGNED_INT, FLOAT};
+
+struct GLTFAccessor {
+    GLTFAccessor();
+    GLTFAccessor(const GLTFAccessor &ga);
+    GLTFAccessor &operator=(const GLTFAccessor &ga);
+    int bufferView;
+    AccessorComponentType componentType;
+    int count;
+    Eigen::Vector3d max_value;
+    Eigen::Vector3d min_value;
+    AccessorDataType type;
+};
+
+struct GLTFBufferView {
+    int buffer;
+    size_t byteLength;
+    size_t byteOffset;
+};
+
+struct GLTFSampler {
+    GLenum texPname;
+    GLint texParam;
+};
+
+class GLTF {
+public:
+    GLTF();
+    void loadGLTF(std::string &filename);
+    std::list<std::unique_ptr<Scene>> scenes_list;
+    std::vector<GLTFScene> gltfScene;
+    std::vector<GLTFNode> gltfNode;
+    std::vector<GLTFMaterial> gltfMaterial;
+    std::vector<GLTFMesh> gltfMesh;
+    std::vector<GLTFAccessor> gltfAccessor;
+    std::vector<GLTFTexture> gltfTexture;
+    std::vector<GLTFImage> gltfImage;
+    std::vector<GLTFSampler> gltfSampler;
+    std::vector<GLTFBufferView> gltfBufferView;
+    std::string generator;
+    std::string version;
+};
+
+
+#endif

@@ -57,6 +57,45 @@ float voronoiAreaCompute(vector<HalfEdgeEdge *> *edge_set, Vector3f &p) {
     return A_mixed;
 }
 
+Intersection Mesh::rayIntersect(Ray &ray) {
+    Intersection intersect;
+    intersect.t = numeric_limits<float>::max();
+    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+        HalfEdgeEdge *edge = it->second->edge;
+        Vector3f v0 = edge->vertex->position;
+        Vector3f v1 = edge->next->vertex->position;
+        Vector3f v2 = edge->next->next->vertex->position;
+        Vector3f e1 = v1 - v0;
+        Vector3f e2 = v2 - v0;
+        Vector3f P = ray.direction.cross(e2);
+        Vector3f T;
+        float det = P.dot(e1);
+        if(det > 0)
+            T = ray.position - v0;
+        else {
+            T = v0 - ray.position;
+            det = -det;
+        }
+        if(det < 1e-4) {
+            continue;
+        }
+        float u = T.dot(P);
+        if(u < 0.0 || u > det)
+            continue;
+        Vector3f Q = T.cross(e1);
+        float v = ray.direction.dot(Q);
+        if(v < 0.0 || u + v > det)
+            continue;
+        float t = e2.dot(Q);
+        t /= det;
+        if(t < intersect.t && t > 0.01) {
+            intersect.is_hit = true;
+            intersect.t = t;
+        }
+    }
+    return intersect;
+}
+
 void Mesh::initShader() {
     QString vert = "./shaders/default_vertex.vert";
     QString frag = "./shaders/default_vertex.frag";
@@ -864,6 +903,14 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
             // cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
         }
     }
+}
+
+void Mesh::buildHierachyBoundBox() {
+    vector<Vector3f> all_points;
+    getVertex(all_points);
+    vector<vector<int>> face_index;
+    getFaces(face_index);
+    //BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {

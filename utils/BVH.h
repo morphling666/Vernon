@@ -43,6 +43,7 @@ public:
     std::pair<bool, float> intersection(BVHNode *node, Ray &ray);
     std::pair<bool, float> intersection(Ray &ray);
     Object *intersectionWithObject(Ray &ray);
+    Intersection rayIntersection(Ray &ray);
     std::pair<Object *, float> intersectionWithObject(BVHNode *node, Ray &ray);
     void flattenBVHTree();
     bool isIntersection(Ray &ray);

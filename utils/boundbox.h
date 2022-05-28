@@ -12,6 +12,11 @@ struct Ray {
     Eigen::Vector3f direction;
 };
 
+struct Intersection {
+    bool is_hit = false;
+    float t = 0.0f;
+};
+
 // struct BoundBox {
 //    BoundBox();
 //    BoundBox(float min_x, float min_y, float min_z, float max_x, float max_y,
