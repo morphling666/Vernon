@@ -9,6 +9,7 @@ MainWindow::MainWindow(QWidget *parent)
             SLOT(set_mesh()));
     connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this,
             SLOT(reconstruct_mesh()));
+    connect(ui->actionLoad_GLTF, SIGNAL(triggered()), this, SLOT(load_gltf()));
     connect(ui->actionUV_map, SIGNAL(triggered()), this, SLOT(get_uvmap()));
     connect(ui->Delaunay, SIGNAL(stateChanged(int)), this,
             SLOT(set_delaunay()));
@@ -74,6 +75,13 @@ void MainWindow::reconstruct_mesh() {
         NULL, "Open Points Cloud File", ".", "*.obj");
     string filename = objFilename.toStdString();
     ui->openGLWidget->reconstruct_mesh(filename);
+}
+
+void MainWindow::load_gltf() {
+    QString objFilename =
+        QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
+    string filename = objFilename.toStdString();
+    ui->openGLWidget->load_gltf(filename);
 }
 
 void MainWindow::set_delaunay() {

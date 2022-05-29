@@ -20,6 +20,7 @@ private:
 public slots:
     void set_mesh();
     void reconstruct_mesh();
+    void load_gltf();
     void get_uvmap();
     void set_delaunay();
     void set_voronoi();

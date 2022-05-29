@@ -1148,7 +1148,7 @@
      <x>0</x>
      <y>0</y>
      <width>1024</width>
-     <height>24</height>
+     <height>22</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuFile">
@@ -1157,6 +1157,7 @@
     </property>
     <addaction name="actionload_file_obj"/>
     <addaction name="actionLoad_Points_Cloud"/>
+    <addaction name="actionLoad_GLTF"/>
    </widget>
    <widget class="QMenu" name="menuMesh">
     <property name="title">
@@ -1222,6 +1223,11 @@
    </property>
    <property name="text">
     <string>Faces Mode</string>
+   </property>
+  </action>
+  <action name="actionLoad_GLTF">
+   <property name="text">
+    <string>Load GLTF</string>
    </property>
   </action>
  </widget>

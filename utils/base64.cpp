@@ -74,17 +74,18 @@ unique_ptr<vector<uint8_t>> Base64::encode(vector<uint8_t> &plain_str) {
     unique_ptr<vector<uint8_t>> p(new vector<uint8_t>());
     int padding_num = (24 - (plain_str.size() << 3) % 24) >> 3;
     padding_num %= 3;
-    for(int i = 0; i < padding_num; ++i)
+    for (int i = 0; i < padding_num; ++i)
         plain_str.emplace_back(0);
-    for(size_t i = 0; i < plain_str.size(); i += 3) {
-        uint32_t combine_value = (plain_str[i] << 16) | (plain_str[i+1] << 8) | plain_str[i + 2];
+    for (size_t i = 0; i < plain_str.size(); i += 3) {
+        uint32_t combine_value =
+            (plain_str[i] << 16) | (plain_str[i + 1] << 8) | plain_str[i + 2];
         uint8_t base64_mask = 0x3f;
         p->emplace_back(encode_map[(combine_value >> 18) & base64_mask]);
         p->emplace_back(encode_map[(combine_value >> 12) & base64_mask]);
         p->emplace_back(encode_map[(combine_value >> 6) & base64_mask]);
-        p->emplace_back(encode_map[(combine_value) & base64_mask]);
+        p->emplace_back(encode_map[(combine_value)&base64_mask]);
     }
-    for(int i = 0; i < padding_num; ++i)
+    for (int i = 0; i < padding_num; ++i)
         p->at(p->size() - 1 - i) = '=';
     return p;
 }
@@ -92,21 +93,23 @@ unique_ptr<vector<uint8_t>> Base64::encode(vector<uint8_t> &plain_str) {
 unique_ptr<vector<uint8_t>> Base64::decode(vector<uint8_t> &base64_str) {
     unique_ptr<vector<uint8_t>> p(new vector<uint8_t>());
     int padding_num = 0;
-    for(size_t i = 0; i < base64_str.size(); i += 4) {
-        uint32_t combine_value = (decode_map[base64_str[i]] << 18) | (decode_map[base64_str[i+1]] << 12) |
-                                (decode_map[base64_str[i + 2]] << 6) | decode_map[base64_str[i + 3]];
+    for (size_t i = 0; i < base64_str.size(); i += 4) {
+        uint32_t combine_value = (decode_map[base64_str[i]] << 18) |
+                                 (decode_map[base64_str[i + 1]] << 12) |
+                                 (decode_map[base64_str[i + 2]] << 6) |
+                                 decode_map[base64_str[i + 3]];
         uint8_t ascii_mask = 0xff;
         p->emplace_back((combine_value >> 16) & ascii_mask);
         p->emplace_back((combine_value >> 8) & ascii_mask);
-        p->emplace_back((combine_value) & ascii_mask);
+        p->emplace_back((combine_value)&ascii_mask);
     }
-    for(size_t i = base64_str.size() - 1; i >= 0; --i) {
-        if(base64_str[i] != '=')
+    for (size_t i = base64_str.size() - 1; i >= 0; --i) {
+        if (base64_str[i] != '=')
             break;
         else
             ++padding_num;
     }
-    for(int i = 0; i < padding_num; ++i)
+    for (int i = 0; i < padding_num; ++i)
         p->pop_back();
     return p;
 }
@@ -114,22 +117,23 @@ unique_ptr<vector<uint8_t>> Base64::decode(vector<uint8_t> &base64_str) {
 unique_ptr<vector<uint8_t>> Base64::decode(string &base64_str) {
     unique_ptr<vector<uint8_t>> p(new vector<uint8_t>());
     int padding_num = 0;
-    for(size_t i = 0; i < base64_str.size(); i += 4) {
-        uint32_t combine_value = (decode_map[base64_str[i]] << 18) | (decode_map[base64_str[i+1]] << 12) |
-                                (decode_map[base64_str[i + 2]] << 6) | decode_map[base64_str[i + 3]];
+    for (size_t i = 0; i < base64_str.size(); i += 4) {
+        uint32_t combine_value = (decode_map[base64_str[i]] << 18) |
+                                 (decode_map[base64_str[i + 1]] << 12) |
+                                 (decode_map[base64_str[i + 2]] << 6) |
+                                 decode_map[base64_str[i + 3]];
         uint8_t ascii_mask = 0xff;
         p->emplace_back((combine_value >> 16) & ascii_mask);
         p->emplace_back((combine_value >> 8) & ascii_mask);
-        p->emplace_back((combine_value) & ascii_mask);
+        p->emplace_back((combine_value)&ascii_mask);
     }
-    for(size_t i = base64_str.size() - 1; i >= 0; --i) {
-        if(base64_str[i] != '=')
+    for (size_t i = base64_str.size() - 1; i >= 0; --i) {
+        if (base64_str[i] != '=')
             break;
         else
             ++padding_num;
     }
-    for(int i = 0; i < padding_num; ++i)
+    for (int i = 0; i < padding_num; ++i)
         p->pop_back();
     return p;
 }
-

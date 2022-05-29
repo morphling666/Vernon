@@ -41,6 +41,7 @@ public:
     QAction *actionPoints_Mode;
     QAction *actionEdges_Mode;
     QAction *actionFaces_Mode;
+    QAction *actionLoad_GLTF;
     QWidget *centralwidget;
     QGridLayout *gridLayout_4;
     QGridLayout *gridLayout;
@@ -168,6 +169,8 @@ public:
         actionFaces_Mode->setObjectName(QString::fromUtf8("actionFaces_Mode"));
         actionFaces_Mode->setCheckable(true);
         actionFaces_Mode->setChecked(true);
+        actionLoad_GLTF = new QAction(MainWindow);
+        actionLoad_GLTF->setObjectName(QString::fromUtf8("actionLoad_GLTF"));
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
         gridLayout_4 = new QGridLayout(centralwidget);
@@ -609,7 +612,7 @@ public:
         MainWindow->setCentralWidget(centralwidget);
         menubar = new QMenuBar(MainWindow);
         menubar->setObjectName(QString::fromUtf8("menubar"));
-        menubar->setGeometry(QRect(0, 0, 1024, 24));
+        menubar->setGeometry(QRect(0, 0, 1024, 22));
         menuFile = new QMenu(menubar);
         menuFile->setObjectName(QString::fromUtf8("menuFile"));
         menuMesh = new QMenu(menubar);
@@ -626,6 +629,7 @@ public:
         menubar->addAction(menuView->menuAction());
         menuFile->addAction(actionload_file_obj);
         menuFile->addAction(actionLoad_Points_Cloud);
+        menuFile->addAction(actionLoad_GLTF);
         menuMesh->addAction(actionUV_map);
         menuView->addAction(actionPoints_Mode);
         menuView->addAction(actionEdges_Mode);
@@ -651,6 +655,7 @@ public:
         actionPoints_Mode->setText(QCoreApplication::translate("MainWindow", "Points Mode", nullptr));
         actionEdges_Mode->setText(QCoreApplication::translate("MainWindow", "Edges Mode", nullptr));
         actionFaces_Mode->setText(QCoreApplication::translate("MainWindow", "Faces Mode", nullptr));
+        actionLoad_GLTF->setText(QCoreApplication::translate("MainWindow", "Load GLTF", nullptr));
         label_2->setText(QCoreApplication::translate("MainWindow", "Mesh Improve", nullptr));
         Cube->setText(QCoreApplication::translate("MainWindow", "Cube", nullptr));
         Voronoi->setText(QCoreApplication::translate("MainWindow", "Voronoi", nullptr));

@@ -5,12 +5,12 @@
 #include "basic_shape/triangle.h"
 #include "light/light.h"
 #include "physical_engine/motion.h"
+#include "prt.h"
 #include "texture.h"
 #include "utils/BVH.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
-#include "prt.h"
 
 class MyOpenGLWidget;
 
@@ -38,7 +38,6 @@ struct Camera {
     Eigen::Vector3f u;
 };
 
-
 class Scene {
 public:
     Scene() {
@@ -60,7 +59,7 @@ public:
     void objectUpdate();
     void loadObject(std::string &objPath, objectType type = POLY_MESH);
     void deleteObject(Object *obj);
-    Object *getSelectedObject() { return selected_objects;}
+    Object *getSelectedObject() { return selected_objects; }
     void AddLight(Light &l) { lights.emplace_back(l); }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
@@ -78,7 +77,9 @@ public:
     int getScreenWidth() { return screenWidth; }
     int getScreenHeigth() { return screenHeight; }
     Camera &getCamera() { return camera; }
-    std::vector<std::vector<float>> &getLightTransportCoeff(Mesh *mesh) { return light_transport_coeff[mesh]; }
+    std::vector<std::vector<float>> &getLightTransportCoeff(Mesh *mesh) {
+        return light_transport_coeff[mesh];
+    }
     std::vector<float> &getLightCoeff() { return light_coeff; }
     void get_uv();
     void smooth(int level, bool is_global);
@@ -111,7 +112,8 @@ private:
     std::vector<Eigen::Vector3f> env_pixels;
     PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
-    std::unordered_map<Mesh *, std::vector<std::vector<float>>> light_transport_coeff;
+    std::unordered_map<Mesh *, std::vector<std::vector<float>>>
+        light_transport_coeff;
     std::vector<Light> lights;
     glm::mat4x4 projection;
     glm::mat4x4 model;
@@ -120,55 +122,30 @@ private:
     int screenHeight;
     GLfloat skyboxVertices[108] = {
         // posx
-        1.0f, -1.0f, -1.0f,
-        1.0f, -1.0f, 1.0f,
-        1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, -1.0f,
-        1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
         // negx
-        -1.0f, -1.0f, 1.0f,
-        -1.0f, -1.0f, -1.0f,
-        -1.0f, 1.0f, -1.0f,
-        -1.0f, 1.0f, -1.0f,
-        -1.0f, 1.0f, 1.0f,
-        -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
         // posy
-        -1.0f, 1.0f, -1.0f,
-        1.0f, 1.0f, -1.0f,
-        1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, 1.0f,
-        -1.0f, 1.0f, 1.0f,
-        -1.0f, 1.0f, -1.0f,
+        -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f,
         // negy
-        -1.0f, -1.0f, -1.0f,
-        -1.0f, -1.0f, 1.0f,
-        1.0f, -1.0f, -1.0f,
-        1.0f, -1.0f, -1.0f,
-        -1.0f, -1.0f, 1.0f,
-        1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f,
         // posz
-        -1.0f, -1.0f, 1.0f,
-        -1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, 1.0f,
-        1.0f, -1.0f, 1.0f,
-        -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
         // negz
-        -1.0f, 1.0f, -1.0f,
-        -1.0f, -1.0f, -1.0f,
-        1.0f, -1.0f, -1.0f,
-        1.0f, -1.0f, -1.0f,
-        1.0f, 1.0f, -1.0f,
-        -1.0f, 1.0f, -1.0f
-    };
+        -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f};
 };
-
 
 struct BRDF {
     void setScene(Scene *s);
     float computeDiffuse(Eigen::Vector3f &normal, Ray &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ray &ray);
+    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle,
+                          Ray &ray);
     Scene *scene;
 };
 

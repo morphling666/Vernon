@@ -18,7 +18,7 @@ void BVHTree::clear() {
 }
 
 BoundBox BVHTree::getRootBoundbox() {
-    if(!root) {
+    if (!root) {
         Vector3f vert(0.0f, 0.0f, 0.0f);
         return BoundBox(vert, vert);
     }
@@ -37,7 +37,7 @@ std::pair<Object *, float> BVHTree::intersectionWithObject(BVHNode *node,
         return pair<Object *, float>(NULL, 0);
     if (node->primtives == 1) {
         Intersection sect = node->obj->get_mesh()->rayIntersect(ray);
-        if(sect.is_hit)
+        if (sect.is_hit)
             return pair<Object *, float>(node->obj, sect.t);
         else
             return pair<Object *, float>(NULL, 0);
@@ -69,7 +69,7 @@ Intersection BVHTree::rayIntersection(Ray &ray) {
         return sect;
     }
     pair<Object *, float> res = intersectionWithObject(root, ray);
-    if(res.first == NULL)
+    if (res.first == NULL)
         return sect;
     sect.is_hit = true;
     sect.t = res.second;

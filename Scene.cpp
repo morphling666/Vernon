@@ -1,33 +1,31 @@
 #include "MyOpenGLWidget.h"
 #include "ui_mainwindow.h"
-#include <iostream>
 #include <fstream>
+#include <iostream>
 using namespace std;
 using namespace glm;
 using namespace Eigen;
 
-void BRDF::setScene(Scene *s) {
-    scene = s;
-}
+void BRDF::setScene(Scene *s) { scene = s; }
 
 float BRDF::computeSpecular(Vector3f &normal, Vector3f &middle, Ray &ray) {
     float specular = pow(middle.dot(normal), 10.0);
-    if(specular < 0.0)
+    if (specular < 0.0)
         return 0.0;
     Intersection sect = scene->intersectionWithObject(ray);
-    if(sect.is_hit)
+    if (sect.is_hit)
         return 0.0;
     return specular;
 }
 
 float BRDF::computeDiffuse(Vector3f &normal, Ray &ray) {
     float diffuse = ray.direction.dot(normal);
-    if(diffuse < 0.0)
+    if (diffuse < 0.0)
         return 0.0;
-    Intersection sect = scene->intersectionWithObject(ray);
-    if(sect.is_hit) {
-        return 0.0f;
-    }
+    //    Intersection sect = scene->intersectionWithObject(ray);
+    //    if(sect.is_hit) {
+    //        return 0.0f;
+    //    }
     return diffuse;
 }
 
@@ -75,8 +73,10 @@ void Scene::hitObject(QPointF &pos) {
     current_window->getUI()->angle_x->setValue(0.0);
     current_window->getUI()->angle_y->setValue(0.0);
     current_window->getUI()->angle_z->setValue(0.0);
-    current_window->getUI()->freezed->setChecked(selected_objects->is_freezed());
-    current_window->getUI()->colidable->setChecked(selected_objects->is_colidable());
+    current_window->getUI()->freezed->setChecked(
+        selected_objects->is_freezed());
+    current_window->getUI()->colidable->setChecked(
+        selected_objects->is_colidable());
 }
 
 void Scene::objectUpdate() {
@@ -112,14 +112,12 @@ void Scene::objectUpdate() {
     bvh.buildBVHTree(objects);
 }
 
-void Scene::deleteObject(Object *obj) {
-
-}
+void Scene::deleteObject(Object *obj) {}
 
 void Scene::loadGLTFScene(string &filename) {
     fstream gltf(filename);
-    if(!gltf.is_open()) {
-        cerr << filename << " is not found!" <<endl;
+    if (!gltf.is_open()) {
+        cerr << filename << " is not found!" << endl;
         return;
     }
 }
@@ -130,16 +128,18 @@ void Scene::AddObject(Object *obj) {
     bvh.clear();
     bvh.buildBVHTree(objects);
 
-    //light_transport_coeff.clear();
+    // light_transport_coeff.clear();
     vector<Vector3f> normals;
     vector<Vector3f> vertex;
     obj->get_mesh()->getNormal(normals);
     obj->get_mesh()->getVertex(vertex);
     BRDF brdf;
     brdf.setScene(this);
-    light_transport_coeff[obj->get_mesh()] = prt.PrecomputeLightTransportSH(normals, vertex, brdf);
-    //prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
-    //light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
+    light_transport_coeff[obj->get_mesh()] =
+        prt.PrecomputeLightTransportSH(normals, vertex, brdf);
+    // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
+    // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
+    // vertex, camera.position);
 }
 
 void Scene::loadObject(std::string &objPath, objectType type) {
@@ -191,44 +191,45 @@ void Scene::initScene() {
         "models/cubemap/Skybox/skybox/front.jpg",
         "models/cubemap/Skybox/skybox/back.jpg",
     };
-//    vector<std::string> faces{
-//        "models/cubemap/Skybox/posx.jpg",
-//        "models/cubemap/Skybox/negx.jpg",
-//        "models/cubemap/Skybox/posy.jpg",
-//        "models/cubemap/Skybox/negy.jpg",
-//        "models/cubemap/Skybox/posz.jpg",
-//        "models/cubemap/Skybox/negz.jpg",
-//    };
-//    vector<std::string> faces{
-//        "models/cubemap/Indoor/posx.jpg",
-//        "models/cubemap/Indoor/negx.jpg",
-//        "models/cubemap/Indoor/posy.jpg",
-//        "models/cubemap/Indoor/negy.jpg",
-//        "models/cubemap/Indoor/posz.jpg",
-//        "models/cubemap/Indoor/negz.jpg",
-//    };
-//    vector<std::string> faces{
-//        "models/cubemap/GraceCathedral/posx.jpg",
-//        "models/cubemap/GraceCathedral/negx.jpg",
-//        "models/cubemap/GraceCathedral/posy.jpg",
-//        "models/cubemap/GraceCathedral/negy.jpg",
-//        "models/cubemap/GraceCathedral/posz.jpg",
-//        "models/cubemap/GraceCathedral/negz.jpg",
-//    };
-//    vector<std::string> faces{
-//        "models/cubemap/CornellBox/posx.jpg",
-//        "models/cubemap/CornellBox/negx.jpg",
-//        "models/cubemap/CornellBox/posy.jpg",
-//        "models/cubemap/CornellBox/negy.jpg",
-//        "models/cubemap/CornellBox/posz.jpg",
-//        "models/cubemap/CornellBox/negz.jpg",
-//    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/Skybox/posx.jpg",
+    //        "models/cubemap/Skybox/negx.jpg",
+    //        "models/cubemap/Skybox/posy.jpg",
+    //        "models/cubemap/Skybox/negy.jpg",
+    //        "models/cubemap/Skybox/posz.jpg",
+    //        "models/cubemap/Skybox/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/Indoor/posx.jpg",
+    //        "models/cubemap/Indoor/negx.jpg",
+    //        "models/cubemap/Indoor/posy.jpg",
+    //        "models/cubemap/Indoor/negy.jpg",
+    //        "models/cubemap/Indoor/posz.jpg",
+    //        "models/cubemap/Indoor/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/GraceCathedral/posx.jpg",
+    //        "models/cubemap/GraceCathedral/negx.jpg",
+    //        "models/cubemap/GraceCathedral/posy.jpg",
+    //        "models/cubemap/GraceCathedral/negy.jpg",
+    //        "models/cubemap/GraceCathedral/posz.jpg",
+    //        "models/cubemap/GraceCathedral/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/CornellBox/posx.jpg",
+    //        "models/cubemap/CornellBox/negx.jpg",
+    //        "models/cubemap/CornellBox/posy.jpg",
+    //        "models/cubemap/CornellBox/negy.jpg",
+    //        "models/cubemap/CornellBox/posz.jpg",
+    //        "models/cubemap/CornellBox/negz.jpg",
+    //    };
     Texture texture;
     envTextureId = texture.loadCubeMapTexture(faces);
     texture.loadCubeMapPixels(faces, env_pixels);
     env_wh = texture.getCubeMapWH(faces);
     prt.init(env_wh.first, env_wh.second);
-    light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
+    light_coeff =
+        prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
     QString vert = "./shaders/scene.vert";
     QString frag = "./shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
@@ -238,10 +239,10 @@ void Scene::initScene() {
     vert = "./shaders/cube_map.vert";
     frag = "./shaders/cube_map.frag";
     envShader.shaderInit(vert, frag);
-//    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
-//    AddObject(obj1);
-//    Triangle *obj2 = new Triangle("./models/floor/floor.obj");
-//    AddObject(obj2);
+    //    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
+    //    AddObject(obj1);
+    //    Triangle *obj2 = new Triangle("./models/floor/floor.obj");
+    //    AddObject(obj2);
 }
 
 void Scene::generateCameraRotate() {
@@ -272,8 +273,9 @@ void printMatrix(glm::mat4x4 mat) {
 
 void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     QPointF offset = cur_pos - prev_pos;
-    //vec4 move(offset.x(), -offset.y(), 0.0f, 1.0f);
-    vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight / 2, 0.0f, 1.0f);
+    // vec4 move(offset.x(), -offset.y(), 0.0f, 1.0f);
+    vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight / 2,
+              0.0f, 1.0f);
     // printf("move x=%f, move y=%f\n",move.x, move.y);
     move = glm::transpose(model) * move;
     vec4 dir(camera.direction.x(), camera.direction.y(), camera.direction.z(),
@@ -322,14 +324,15 @@ void Scene::cameraMove(Direction dir, float move_rate) {
                           glm::vec3(-camera.position.x(), -camera.position.y(),
                                     -camera.position.z()));
 
-//    light_transport_coeff.clear();
-//    for (auto &obj : objects) {
-//        vector<Vector3f> normals;
-//        vector<Vector3f> vertex;
-//        obj->get_mesh()->getNormal(normals);
-//        obj->get_mesh()->getVertex(vertex);
-//        light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals, vertex, camera.position);
-//    }
+    //    light_transport_coeff.clear();
+    //    for (auto &obj : objects) {
+    //        vector<Vector3f> normals;
+    //        vector<Vector3f> vertex;
+    //        obj->get_mesh()->getNormal(normals);
+    //        obj->get_mesh()->getVertex(vertex);
+    //        light_transport_coeff[obj->get_mesh()] =
+    //        prt.evalLightTransport(normals, vertex, camera.position);
+    //    }
 }
 
 void Scene::render_default() {
@@ -393,8 +396,8 @@ void Scene::renderEnvironment() {
     envShader.SetUniformLocation(&cube_map, SCALE_INT, 1, "cubeMap");
     // skybox cube
     glBindVertexArray(skyboxVAO);
-//    glActiveTexture(GL_TEXTURE0);
-//    glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
+    //    glActiveTexture(GL_TEXTURE0);
+    //    glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
     Texture texture;
     texture.bindTexture(GL_TEXTURE0, GL_TEXTURE_CUBE_MAP, envTextureId);
     glDrawArrays(GL_TRIANGLES, 0, 36);
@@ -470,7 +473,7 @@ void Scene::render() {
     vert = modelview * vert;
     box_vertex.emplace_back(Vector3f(vert.x, vert.y, vert.z));
     vert = glm::vec4(aabb_orig.maxVertex(0), aabb_orig.maxVertex(1),
-                    aabb_orig.maxVertex(2), 1.0f);
+                     aabb_orig.maxVertex(2), 1.0f);
     vert = modelview * vert;
     box_vertex.emplace_back(Vector3f(vert.x, vert.y, vert.z));
     BoundBox aabb(box_vertex);
@@ -479,12 +482,14 @@ void Scene::render() {
     float range_y = aabb.maxVertex.y() - aabb.minVertex.y();
     float range_z = aabb.maxVertex.z() - aabb.minVertex.z();
     float box_scale = 0.25;
-    //cout<<range_x<<" "<<range_y<<" "<<range_z<<endl;
+    // cout<<range_x<<" "<<range_y<<" "<<range_z<<endl;
 
-    mat4x4 prog = glm::ortho<float>(
-        aabb.minVertex.x() - box_scale * range_x, aabb.maxVertex.x() + box_scale * range_x,
-        aabb.minVertex.y() - box_scale * range_y, aabb.maxVertex.y() + box_scale * range_y,
-        -aabb.maxVertex.z() - box_scale * range_z, -aabb.minVertex.z() + box_scale * range_z);
+    mat4x4 prog = glm::ortho<float>(aabb.minVertex.x() - box_scale * range_x,
+                                    aabb.maxVertex.x() + box_scale * range_x,
+                                    aabb.minVertex.y() - box_scale * range_y,
+                                    aabb.maxVertex.y() + box_scale * range_y,
+                                    -aabb.maxVertex.z() - box_scale * range_z,
+                                    -aabb.minVertex.z() + box_scale * range_z);
     mat4x4 lightMVP = prog * modelview;
 
     shadowShader.shaderBind();

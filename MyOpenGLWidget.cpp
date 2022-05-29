@@ -62,6 +62,13 @@ void MyOpenGLWidget::reconstruct_mesh(std::string &points_cloud_file) {
     update();
 }
 
+void MyOpenGLWidget::load_gltf(std::string &gltf_file) {
+    GLTF gltf;
+    gltf.loadGLTF(gltf_file);
+    gltf.addToScene(scene);
+    update();
+}
+
 void MyOpenGLWidget::get_uvmap() {
     scene->get_uv();
     update();
@@ -97,9 +104,9 @@ void MyOpenGLWidget::set_level_of_detail(int level) {
 
 void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
-        if(event->modifiers() == Qt::ShiftModifier) {
+        if (event->modifiers() == Qt::ShiftModifier) {
             cout << "shift + left click" << endl;
-        } else if(event->modifiers() == Qt::NoModifier) {
+        } else if (event->modifiers() == Qt::NoModifier) {
             press_pos = event->position();
             scene->hitObject(press_pos);
         }
@@ -124,16 +131,16 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
 
 void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     int key = event->key();
-    if(event->modifiers() == Qt::ControlModifier) {
+    if (event->modifiers() == Qt::ControlModifier) {
         switch (key) {
         case Qt::Key_Z:
-            cout << "ctl-z press" <<endl;
+            cout << "ctl-z press" << endl;
             break;
         case Qt::Key_C:
-            cout << "ctl-c press" <<endl;
+            cout << "ctl-c press" << endl;
             break;
         case Qt::Key_V:
-            cout << "ctl-v press" <<endl;
+            cout << "ctl-v press" << endl;
             break;
         default:
             cout << "unsupported ctl cmd" << endl;
