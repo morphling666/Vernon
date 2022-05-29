@@ -49,6 +49,7 @@ public:
     bool isIntersection(Ray &ray);
     void deleteNode(BVHNode *node);
     BoundBox getRootBoundbox();
+
 private:
     void recursiveBuildBVHTree(int start, int end, BVHNode *node, int axis);
     int partitionWithSAH(int start, int end, BoundBox &res_A, BoundBox &res_B);

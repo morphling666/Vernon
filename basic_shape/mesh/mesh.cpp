@@ -24,7 +24,7 @@ Vector3f ComputeNormal(Vector3f &p, vector<HalfEdgeEdge *> *edge_set) {
 
 void Mesh::getNormal(std::vector<Eigen::Vector3f> &normal_vector) {
     normal_vector.resize(max_vert_idx);
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         normal_vector[it->first] = it->second->normal;
     }
 }
@@ -60,7 +60,7 @@ float voronoiAreaCompute(vector<HalfEdgeEdge *> *edge_set, Vector3f &p) {
 Intersection Mesh::rayIntersect(Ray &ray) {
     Intersection intersect;
     intersect.t = numeric_limits<float>::max();
-    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         HalfEdgeEdge *edge = it->second->edge;
         Vector3f v0 = edge->vertex->position;
         Vector3f v1 = edge->next->vertex->position;
@@ -70,25 +70,25 @@ Intersection Mesh::rayIntersect(Ray &ray) {
         Vector3f P = ray.direction.cross(e2);
         Vector3f T;
         float det = P.dot(e1);
-        if(det > 0)
+        if (det > 0)
             T = ray.position - v0;
         else {
             T = v0 - ray.position;
             det = -det;
         }
-        if(det < 1e-4) {
+        if (det < 1e-4) {
             continue;
         }
         float u = T.dot(P);
-        if(u < 0.0 || u > det)
+        if (u < 0.0 || u > det)
             continue;
         Vector3f Q = T.cross(e1);
         float v = ray.direction.dot(Q);
-        if(v < 0.0 || u + v > det)
+        if (v < 0.0 || u + v > det)
             continue;
         float t = e2.dot(Q);
         t /= det;
-        if(t < intersect.t && t > 0.01) {
+        if (t < intersect.t && t > 0.01) {
             intersect.is_hit = true;
             intersect.t = t;
         }
@@ -244,11 +244,13 @@ void Mesh::render_face() {
 
     Camera camera = viewers->getCamera();
     Light light = viewers->getLight()[0];
-    vector<vector<float>> &light_transport_coeff = viewers->getLightTransportCoeff(this);
+    vector<vector<float>> &light_transport_coeff =
+        viewers->getLightTransportCoeff(this);
     vector<float> &light_coeff = viewers->getLightCoeff();
 
-//    faceShader.SetUniformLocation(light_coeff.data(), VECTOR3, light_coeff.size(),
-//                                  "light_coeff");
+    //    faceShader.SetUniformLocation(light_coeff.data(), VECTOR3,
+    //    light_coeff.size(),
+    //                                  "light_coeff");
     faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
                                   "lightPos");
     faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
@@ -259,7 +261,7 @@ void Mesh::render_face() {
     faceShader.SetUniformLocation(&sampler, SCALE_INT, 1, "sampler");
 
     int textureSample = 0;
-    //GLuint texId = 0;
+    // GLuint texId = 0;
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -282,7 +284,8 @@ void Mesh::render_face() {
                     if (materials[mtl_name]->map_Kd.size()) {
                         textureSample = 1;
                         Texture tex;
-                        tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, materials[mtl_name]->textureId);
+                        tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D,
+                                        materials[mtl_name]->textureId);
                     }
 
                 } else {
@@ -300,7 +303,7 @@ void Mesh::render_face() {
                         vector<GLfloat> vertex_data;
                         HalfEdgeFace *face = face_map[j];
                         HalfEdgeEdge *edge = face->edge;
-                        //cout<<light_coeff.size()<<endl;
+                        // cout<<light_coeff.size()<<endl;
                         do {
                             edge = edge->next;
                             vertex_data.emplace_back(edge->vertex->position(0));
@@ -313,9 +316,11 @@ void Mesh::render_face() {
                             vertex_data.emplace_back(edge->vertex->tex(1));
                             int v_id = edge->vertex->vertex_id;
                             Vector3f La(0.0f, 0.0f, 0.0f);
-                            for(int order = 0; order < light_coeff.size() / 3; ++order) {
-                                Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
-                                            light_coeff[3 * order + 2]);
+                            for (int order = 0; order < light_coeff.size() / 3;
+                                 ++order) {
+                                Vector3f tmp(light_coeff[3 * order],
+                                             light_coeff[3 * order + 1],
+                                             light_coeff[3 * order + 2]);
                                 La += tmp * light_transport_coeff[v_id][order];
                             }
                             vertex_data.emplace_back(La(0));
@@ -348,60 +353,6 @@ void Mesh::render_face() {
                     }
                 }
             }
-        }
-    } else {
-        //cout<<"11"<<endl;
-        faceShader.SetUniformLocation(material->ka.data(), VECTOR3, 1, "ka");
-        faceShader.SetUniformLocation(material->kd.data(), VECTOR3, 1, "kd");
-        faceShader.SetUniformLocation(material->ks.data(), VECTOR3, 1, "ks");
-        faceShader.SetUniformLocation(&textureSample, SCALE_INT, 1,
-                                      "textureSample");
-        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
-            int i = it->first;
-//            faceShader.SetUniformLocation(light_transport_coeff[i].data(), SCALE_FLOAT,
-//                                          light_transport_coeff[i].size(), "light_transport_coeff");
-            vector<GLfloat> vertex_data;
-            HalfEdgeFace *face = face_map[i];
-            HalfEdgeEdge *edge = face->edge;
-            do {
-                edge = edge->next;
-                vertex_data.emplace_back(edge->vertex->position(0));
-                vertex_data.emplace_back(edge->vertex->position(1));
-                vertex_data.emplace_back(edge->vertex->position(2));
-                vertex_data.emplace_back(edge->vertex->normal(0));
-                vertex_data.emplace_back(edge->vertex->normal(1));
-                vertex_data.emplace_back(edge->vertex->normal(2));
-                vertex_data.emplace_back(edge->vertex->tex(0));
-                vertex_data.emplace_back(edge->vertex->tex(1));
-                int v_id = edge->vertex->vertex_id;
-                Vector3f La(0.0f, 0.0f, 0.0f);
-                for(int order = 0; order < light_coeff.size() / 3; ++order) {
-                    Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
-                                light_coeff[3 * order + 2]);
-                    La += tmp * light_transport_coeff[v_id][order];
-                }
-                //cout<<"la="<<La<<endl;
-                vertex_data.emplace_back(La(0));
-                vertex_data.emplace_back(La(1));
-                vertex_data.emplace_back(La(2));
-            } while (edge != face->edge);
-            glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
-                         vertex_data.data(), GL_STATIC_DRAW);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
-                                  (void *)0);
-            glEnableVertexAttribArray(0);
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
-                                  (void *)(3 * sizeof(float)));
-            glEnableVertexAttribArray(1);
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
-                                  (void *)(6 * sizeof(float)));
-            glEnableVertexAttribArray(2);
-            glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE,
-                                  11 * sizeof(float),
-                                  (void *)(8 * sizeof(float)));
-            glEnableVertexAttribArray(3);
-            // face could be polygon, so use GL_TRIANGLE_FAN draw per face
-            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 11);
         }
     }
     glDeleteVertexArrays(1, &VAO);
@@ -563,26 +514,6 @@ void Mesh::getShadowMap(vector<GLfloat> &vertex_da) {
                     }
                 }
             }
-        }
-    } else {
-        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
-            int i = it->first;
-            vector<GLfloat> vertex_data;
-            HalfEdgeFace *face = face_map[i];
-            HalfEdgeEdge *edge = face->edge;
-            do {
-                edge = edge->next;
-                vertex_data.emplace_back(edge->vertex->position(0));
-                vertex_data.emplace_back(edge->vertex->position(1));
-                vertex_data.emplace_back(edge->vertex->position(2));
-            } while (edge != face->edge);
-            glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
-                         vertex_data.data(), GL_STATIC_DRAW);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                                  (void *)0);
-            glEnableVertexAttribArray(0);
-            // face could be polygon, so use GL_TRIANGLE_FAN draw per face
-            glDrawArrays(GL_TRIANGLE_FAN, 0, vertex_data.size() / 3);
         }
     }
     glDeleteVertexArrays(1, &VAO);
@@ -910,7 +841,7 @@ void Mesh::buildHierachyBoundBox() {
     getVertex(all_points);
     vector<vector<int>> face_index;
     getFaces(face_index);
-    //BoundBoxHierarchy.buildHierarchy(all_points, face_index);
+    // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
@@ -1217,136 +1148,13 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath) {
     //    }
 }
 
-// void Mesh::generateImplicitSurface(ImplicitSurface *surface){
-//    MarchingCubes *mc = new MarchingCubes(5);
-//    vector<OctreeNode *> *nodeList = mc->octree->getLeefNode();
-//    int vertex_idx = 0;
-//    int face_idx = 0;
-//    map<Vector3f, int, Vector3fCmp> v_map;
-//    //cout<<nodeList->size()<<endl;
-//    //nodeList->size()
-//    for(size_t i = 0; i < nodeList->size(); ++i){
-//        OctreeNode *node = nodeList->at(i);
-//        int cubeindex = 0;
-//        vector<Vector3f> v(8,Vector3f::Zero());
-//        v[0] = Vector3f(node->x_range.first, node->y_range.first,
-//        node->z_range.first); v[1] = Vector3f(node->x_range.second,
-//        node->y_range.first, node->z_range.first); v[2] =
-//        Vector3f(node->x_range.second, node->y_range.second,
-//        node->z_range.first); v[3] = Vector3f(node->x_range.first,
-//        node->y_range.second, node->z_range.first); v[4] =
-//        Vector3f(node->x_range.first, node->y_range.first,
-//        node->z_range.second); v[5] = Vector3f(node->x_range.second,
-//        node->y_range.first, node->z_range.second); v[6] =
-//        Vector3f(node->x_range.second, node->y_range.second,
-//        node->z_range.second); v[7] = Vector3f(node->x_range.first,
-//        node->y_range.second, node->z_range.second);
-//        //cout<<"point="<<node->x_range.first<<", "<<node->x_range.second<<",
-//        "<<node->y_range.first<<", "<<node->y_range.second<<",
-//        "<<node->z_range.first<<", "<<node->z_range.second<<endl;
-////        for(auto &point : v){
-////            cout<<"point="<<point.x()<<", "<<point.y()<<",
-///"<<point.z()<<endl; /        }
-//        if(surface->compute(v[0]) > 0)
-//            cubeindex |= 1;
-//        if(surface->compute(v[1]) > 0)
-//            cubeindex |= 2;
-//        if(surface->compute(v[2]) > 0)
-//            cubeindex |= 4;
-//        if(surface->compute(v[3]) > 0)
-//            cubeindex |= 8;
-//        if(surface->compute(v[4]) > 0)
-//            cubeindex |= 16;
-//        if(surface->compute(v[5]) > 0)
-//            cubeindex |= 32;
-//        if(surface->compute(v[6]) > 0)
-//            cubeindex |= 64;
-//        if(surface->compute(v[7]) > 0)
-//            cubeindex |= 128;
-////        if(cubeindex != 0 && cubeindex != 255){
-////            printf("i=%lu, cubeindex=%x\n",i,cubeindex);
-////        }
-//        for(int j = 0; j < 12; j += 3){
-//            if(mc->edgemap[cubeindex][j] == 0)
-//                break;
-
-//            pair<int,int> edge1 = mc->edgeMap[mc->edgemap[cubeindex][j]];
-//            pair<int,int> edge2 = mc->edgeMap[mc->edgemap[cubeindex][j+1]];
-//            pair<int,int> edge3 = mc->edgeMap[mc->edgemap[cubeindex][j+2]];
-//            Vector3f p1 = v[edge1.first] -
-//            surface->compute(v[edge1.first])*(v[edge1.second]-v[edge1.first])/(surface->compute(v[edge1.second])-surface->compute(v[edge1.first]));
-//            Vector3f p2 = v[edge2.first] -
-//            surface->compute(v[edge2.first])*(v[edge2.second]-v[edge2.first])/(surface->compute(v[edge2.second])-surface->compute(v[edge2.first]));
-//            Vector3f p3 = v[edge3.first] -
-//            surface->compute(v[edge3.first])*(v[edge3.second]-v[edge3.first])/(surface->compute(v[edge3.second])-surface->compute(v[edge3.first]));
-//            vector<int> vert_idx(3,0);
-////            cout<<"point="<<v[edge1.first].x()<<", "<<v[edge1.first].y()<<",
-///"<<v[edge1.first].z()<<endl; / cout<<"point="<<v[edge1.second].x()<<",
-///"<<v[edge1.second].y()<<", "<<v[edge1.second].z()<<endl; /
-/// cout<<"point="<<v[edge2.first].x()<<", "<<v[edge2.first].y()<<",
-///"<<v[edge2.first].z()<<endl; / cout<<"point="<<v[edge2.second].x()<<",
-///"<<v[edge2.second].y()<<", "<<v[edge2.second].z()<<endl; /
-/// cout<<"point="<<v[edge3.first].x()<<", "<<v[edge3.first].y()<<",
-///"<<v[edge3.first].z()<<endl; / cout<<"point="<<v[edge3.second].x()<<",
-///"<<v[edge3.second].y()<<", "<<v[edge3.second].z()<<endl; / cout<<p1.x()<<"
-///"<<p1.y()<<" "<<p1.z()<<endl; /            cout<<p2.x()<<" "<<p2.y()<<"
-///"<<p2.z()<<endl; /            cout<<p3.x()<<" "<<p3.y()<<" "<<p3.z()<<endl;
-//            vert_idx[0] = vertex_idx++;
-//            vert_idx[1] = vertex_idx++;
-//            vert_idx[2] = vertex_idx++;
-//            addVertex(vert_idx[0], p1);
-//            addVertex(vert_idx[1], p2);
-//            addVertex(vert_idx[2], p3);
-////            auto it1 = v_map.find(p1);
-////            if(it1 != v_map.end()){
-////                vert_idx[0] = it1->second;
-////                //cout<<"find, "<<vert_idx[0]<<endl;
-////            }else{
-////                vert_idx[0] = vertex_idx++;
-////                //cout<<"not find, "<<vert_idx[0]<<endl;
-////                v_map.insert({p1, vert_idx[0]});
-////                addVertex(vert_idx[0], p1);
-////            }
-////            auto it2 = v_map.find(p2);
-////            if(it2 != v_map.end()){
-////                vert_idx[1] = it2->second;
-////                //cout<<"find, "<<vert_idx[1]<<endl;
-////            }else{
-////                vert_idx[1] = vertex_idx++;
-////                //cout<<"not find, "<<vert_idx[1]<<endl;
-////                v_map.insert({p2, vert_idx[1]});
-////                addVertex(vert_idx[1], p2);
-////            }
-////            auto it3 = v_map.find(p3);
-////            if(it3 != v_map.end()){
-////                vert_idx[2] = it3->second;
-////                //cout<<"find, "<<vert_idx[2]<<endl;
-////            }else{
-////                vert_idx[2] = vertex_idx++;
-////                //cout<<"not find, "<<vert_idx[2]<<endl;
-////                v_map.insert({p3, vert_idx[2]});
-////                addVertex(vert_idx[2], p3);
-////            }
-//            unordered_set<int> vert_set;
-//            vert_set.insert(vert_idx[0]);
-//            vert_set.insert(vert_idx[1]);
-//            vert_set.insert(vert_idx[2]);
-//            //printf("i=%lu, cubeindex=%x\n",i,cubeindex);
-//            //cout<<vert_idx[0]<<" "<<vert_idx[1]<<" "<<vert_idx[2]<<endl;
-//            if(vert_set.size() == 3)
-//                addFace(face_idx++, vert_idx);
-//        }
-//    }
-//    ComputeVertexNormal();
-//    delete mc;
-//}
 void Mesh::generateImplicitSurface(ImplicitSurface *surface) {
     MarchingCubes *mc = new MarchingCubes(5);
     vector<OctreeNode *> *nodeList = mc->octree->getLeefNode();
     int vertex_idx = 0;
     int face_idx = 0;
-    // cout<<nodeList->size()<<endl;
-    // nodeList->size()
+    map<Vector3f, int, Vector3fCmp> v_map;
+
     for (size_t i = 0; i < nodeList->size(); ++i) {
         OctreeNode *node = nodeList->at(i);
         int cubeindex = 0;
@@ -1440,15 +1248,51 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface) {
 
         /* Create the triangle */
         for (int j = 0; mc->triTable[cubeindex][j] != -1; j += 3) {
-            vector<int> vert_idx;
-            vert_idx.emplace_back(vertex_idx);
-            vert_idx.emplace_back(vertex_idx + 1);
-            vert_idx.emplace_back(vertex_idx + 2);
-            addVertex(vertex_idx, vertlist[mc->triTable[cubeindex][j]]);
-            addVertex(vertex_idx + 1, vertlist[mc->triTable[cubeindex][j + 1]]);
-            addVertex(vertex_idx + 2, vertlist[mc->triTable[cubeindex][j + 2]]);
-            addFace(face_idx++, vert_idx);
-            vertex_idx += 3;
+            vector<int> vert_idx(3, 0);
+            //            vert_idx.emplace_back(vertex_idx);
+            //            vert_idx.emplace_back(vertex_idx + 1);
+            //            vert_idx.emplace_back(vertex_idx + 2);
+            //            addVertex(vertex_idx,
+            //            vertlist[mc->triTable[cubeindex][j]]);
+            //            addVertex(vertex_idx + 1,
+            //            vertlist[mc->triTable[cubeindex][j + 1]]);
+            //            addVertex(vertex_idx + 2,
+            //            vertlist[mc->triTable[cubeindex][j + 2]]);
+            Vector3f p1 = vertlist[mc->triTable[cubeindex][j]];
+            Vector3f p2 = vertlist[mc->triTable[cubeindex][j + 1]];
+            Vector3f p3 = vertlist[mc->triTable[cubeindex][j + 2]];
+            auto it1 = v_map.find(p1);
+            if (it1 != v_map.end()) {
+                vert_idx[0] = it1->second;
+            } else {
+                vert_idx[0] = vertex_idx++;
+                v_map.insert({p1, vert_idx[0]});
+                addVertex(vert_idx[0], p1);
+            }
+            auto it2 = v_map.find(p2);
+            if (it2 != v_map.end()) {
+                vert_idx[1] = it2->second;
+            } else {
+                vert_idx[1] = vertex_idx++;
+                v_map.insert({p2, vert_idx[1]});
+                addVertex(vert_idx[1], p2);
+            }
+            auto it3 = v_map.find(p3);
+            if (it3 != v_map.end()) {
+                vert_idx[2] = it3->second;
+            } else {
+                vert_idx[2] = vertex_idx++;
+                v_map.insert({p3, vert_idx[2]});
+                addVertex(vert_idx[2], p3);
+            }
+            unordered_set<int> vert_set;
+            vert_set.insert(vert_idx[0]);
+            vert_set.insert(vert_idx[1]);
+            vert_set.insert(vert_idx[2]);
+            if (vert_set.size() == 3)
+                addFace(face_idx++, vert_idx);
+            //            addFace(face_idx++, vert_idx);
+            //            vertex_idx += 3;
         }
     }
     max_vert_idx = vertex_idx;
@@ -1588,6 +1432,24 @@ void Mesh::MeanCurvature(int mode) {
 }
 
 void Mesh::ComputeVertexNormal() {
+    if (!component_map.size()) {
+        if (max_face_idx) {
+            SmoothDescriptor sd;
+            sd.face_range = {0, max_face_idx};
+            sd.smooth = 0;
+            component_map["MetaDefaultComponent"].smooth_desc.emplace_back(sd);
+            MaterialDescriptor md;
+            md.face_range = {0, max_face_idx};
+            md.material_name = "MetaDefaultMaterial";
+            component_map["MetaDefaultComponent"].material_desc.emplace_back(
+                md);
+        }
+        if (max_vert_idx) {
+            component_map["MetaDefaultComponent"].vertex_range =
+                pair<int, int>(0, max_vert_idx);
+        }
+        materials["MetaDefaultMaterial"] = material;
+    }
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         // cout<<"normal i="<<i<<endl;
@@ -1595,6 +1457,18 @@ void Mesh::ComputeVertexNormal() {
             ComputeNormal(it->second->position, getAllAdjacentEdge(i));
 
         vertex_map[i]->normal = normal;
+    }
+    render_buffer.resize(max_vert_idx * 11, 0.0f);
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        render_buffer[i * 11] = vertex_map[i]->position.x();
+        render_buffer[i * 11 + 1] = vertex_map[i]->position.y();
+        render_buffer[i * 11 + 2] = vertex_map[i]->position.z();
+        render_buffer[i * 11 + 3] = vertex_map[i]->normal.x();
+        render_buffer[i * 11 + 4] = vertex_map[i]->normal.y();
+        render_buffer[i * 11 + 5] = vertex_map[i]->normal.z();
+        render_buffer[i * 11 + 6] = vertex_map[i]->tex.x();
+        render_buffer[i * 11 + 7] = vertex_map[i]->tex.y();
     }
 }
 
@@ -1816,6 +1690,10 @@ void Mesh::addFace(int idx, vector<int> &vert_idx) {
     //    cout<<"pre end"<<endl;
     //    ComputeVertexNormal();
     //    cout<<"end"<<endl;
+    if (idx >= faces_index.size())
+        faces_index.resize(idx + 1);
+    faces_index[idx] = vert_idx;
+    max_face_idx = faces_index.size();
 }
 
 void Mesh::updateErrorMap(int idx, vector<HalfEdgeEdge *> *edge_set) {

@@ -160,11 +160,11 @@ vec3 blinnPhong() {
 	vec3 Ld = color * intensity/r_square * diff;
 	vec3 view_norm = normalize(cameraPos - outPos);
 	vec3 middle = normalize(view_norm + light_dir_norm);
-	//vec3 La = 0.05 * ka * color;
-	vec3 La = outLa;
+	vec3 La = 0.05 * ka * color;
+	//vec3 La = outLa;
 	vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 32.0);
-	//vec3 res_color = pow((Ld + Ls + La), vec3(1.0/2.2));
-	vec3 res_color = La;
+	vec3 res_color = pow((Ld + Ls + La), vec3(1.0/2.2));
+	//vec3 res_color = La;
 	return res_color;
 }
 
@@ -181,7 +181,7 @@ void main()
 	vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
 	//visibility = simpleShadowMap(progCoord);
 	//visibility = PCF(progCoord, texelSize.x);
-	//visibility = PCSS(progCoord);
+	visibility = PCSS(progCoord);
 	vec3 blinnPhongColor = blinnPhong();
 	FragColor = vec4(visibility * blinnPhongColor, 1.0);
 	/*float vis = 1.0f;

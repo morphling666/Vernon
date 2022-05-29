@@ -1,5 +1,6 @@
 Scene.cpp
 texture.cpp
+prt.cpp
 utils/BVH.cpp
 utils/marching_cubes.cpp
 utils/graph.cpp
@@ -7,6 +8,8 @@ utils/octree.cpp
 utils/kdtree.cpp
 utils/boundbox.cpp
 utils/sphere_boundbox.cpp
+utils/base64.cpp
+utils/gltf.cpp
 Shader.cpp
 mainwindow.cpp
 voronoi/voronoi.cpp
@@ -32,6 +35,8 @@ utils/marching_cubes.h
 utils/BVH.h
 utils/boundbox.h
 utils/sphere_boundbox.h
+utils/base64.h
+utils/gltf.h
 voronoi/AVL.h
 voronoi/voronoi.h
 MyOpenGLWidget.h
@@ -50,4 +55,5 @@ physical_engine/cloth.h
 physical_engine/physical_element.h
 physical_engine/fluid.h
 Scene.h
+prt.h
 texture.h

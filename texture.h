@@ -5,11 +5,10 @@
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
+#include <eigen3/Eigen/Eigen>
 #include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
-#include <eigen3/Eigen/Eigen>
-
 
 class Texture {
 public:
@@ -17,7 +16,8 @@ public:
     GLuint loadTexture(std::string &name);
     GLuint loadCubeMapTexture(std::vector<std::string> &cube_map);
     void bindTexture(GLenum target, GLenum targeType, GLuint textureId);
-    void loadCubeMapPixels(std::vector<std::string> &cube_map, std::vector<Eigen::Vector3f> &pixels);
+    void loadCubeMapPixels(std::vector<std::string> &cube_map,
+                           std::vector<Eigen::Vector3f> &pixels);
     std::pair<int, int> getCubeMapWH(std::vector<std::string> &cube_map);
 };
 

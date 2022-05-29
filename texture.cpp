@@ -60,27 +60,29 @@ void Texture::bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
     glBindTexture(targeType, textureId);
 }
 
-void Texture::loadCubeMapPixels(vector<string> &cube_map, vector<Vector3f> &pixels) {
+void Texture::loadCubeMapPixels(vector<string> &cube_map,
+                                vector<Vector3f> &pixels) {
     for (size_t i = 0; i < cube_map.size(); i++) {
         Mat img = imread(cube_map[i], IMREAD_COLOR);
         cvtColor(img, img, COLOR_BGR2RGB);
         GLsizei width = img.cols;
         GLsizei height = img.rows;
-        if(i == 0) {
+        if (i == 0) {
             pixels.resize(cube_map.size() * width * height);
         }
-        for(int j = 0; j < height; ++j) {
-            for(int k = 0; k < width; ++k) {
-                Vector3f rgb(static_cast<float>(img.at<Vec3b>(j, k)[0]) / 255.0f,
-                             static_cast<float>(img.at<Vec3b>(j, k)[1]) / 255.0f,
-                             static_cast<float>(img.at<Vec3b>(j, k)[2]) / 255.0f);
+        for (int j = 0; j < height; ++j) {
+            for (int k = 0; k < width; ++k) {
+                Vector3f rgb(
+                    static_cast<float>(img.at<Vec3b>(j, k)[0]) / 255.0f,
+                    static_cast<float>(img.at<Vec3b>(j, k)[1]) / 255.0f,
+                    static_cast<float>(img.at<Vec3b>(j, k)[2]) / 255.0f);
                 int index = i * height * width + j * width + k;
-                //pixels.emplace_back(rgb);
+                // pixels.emplace_back(rgb);
                 pixels[index] = rgb;
             }
         }
     }
-    //cout<<pixels.size()<<endl;
+    // cout<<pixels.size()<<endl;
 }
 
 pair<int, int> Texture::getCubeMapWH(vector<string> &cube_map) {

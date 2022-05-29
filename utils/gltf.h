@@ -5,10 +5,10 @@
 //#include "texture.h"
 //#include "basic_shape/mesh/mesh.h"
 #include "Scene.h"
-#include <string>
-#include <json/json.h>
-#include <eigen3/Eigen/Eigen>
 #include "base64.h"
+#include <eigen3/Eigen/Eigen>
+#include <json/json.h>
+#include <string>
 
 struct GLTFScene {
     GLTFScene();
@@ -68,6 +68,7 @@ struct Primitive {
     Attribute attributes;
     int indices;
     int material;
+    GLenum mode;
 };
 
 struct GLTFMesh {
@@ -86,16 +87,24 @@ struct GLTFTexture {
     int source;
 };
 
-enum ImageType {IMAGE_JPEG, IMAGE_PNG};
+enum ImageType { IMAGE_JPEG, IMAGE_PNG };
 
 struct GLTFImage {
     int bufferView;
     ImageType mimeType;
     std::string name;
+    std::string uri;
 };
 
-enum AccessorDataType {SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4};
-enum AccessorComponentType {BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT, UNSIGNED_INT, FLOAT};
+enum AccessorDataType { SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4 };
+enum AccessorComponentType {
+    BYTE,
+    UNSIGNED_BYTE,
+    SHORT,
+    UNSIGNED_SHORT,
+    UNSIGNED_INT,
+    FLOAT
+};
 
 struct GLTFAccessor {
     GLTFAccessor();
@@ -124,7 +133,8 @@ class GLTF {
 public:
     GLTF();
     void loadGLTF(std::string &filename);
-    std::list<std::unique_ptr<Scene>> scenes_list;
+    void addToScene(Scene *sc);
+    // std::list<std::unique_ptr<Scene>> scenes_list;
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;
@@ -134,9 +144,9 @@ public:
     std::vector<GLTFImage> gltfImage;
     std::vector<GLTFSampler> gltfSampler;
     std::vector<GLTFBufferView> gltfBufferView;
+    std::vector<std::unique_ptr<std::vector<uint8_t>>> gltfBufferData;
     std::string generator;
     std::string version;
 };
-
 
 #endif

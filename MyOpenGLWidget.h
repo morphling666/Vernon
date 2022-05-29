@@ -5,6 +5,7 @@
 #include "basic_shape/cube.h"
 #include "basic_shape/plane.h"
 #include "basic_shape/triangle.h"
+#include "utils/gltf.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
@@ -44,6 +45,7 @@ public:
     void loadObject(string &filename);
     void setRenderMode(int mode);
     void reconstruct_mesh(std::string &points_cloud_file);
+    void load_gltf(std::string &gltf_file);
     void get_uvmap();
     void set_delaunay(bool is_displayed);
     void set_voronoi(bool is_displayed);

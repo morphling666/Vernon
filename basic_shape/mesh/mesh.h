@@ -3,8 +3,8 @@
 
 #include "HalfEdge.h"
 #include "Shader.h"
-#include "texture.h"
 #include "material/material.h"
+#include "texture.h"
 #include "utils/BVH.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -13,6 +13,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <iostream>
 #include <map>
 #include <memory>
 #include <queue>
@@ -20,7 +21,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-#include <iostream>
 
 #define LaplaceBeltrami 0
 #define GaussBonnet 1
@@ -309,6 +309,8 @@ public:
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;
     std::map<EdgePair, std::vector<int>> quadric_error;
     // std::vector<Operation> operation_log;
+    std::vector<float> render_buffer;
+    std::vector<std::vector<int>> faces_index;
     Eigen::Vector3f centriod;
     coordinate coord;
     Shader coordShader;

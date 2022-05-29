@@ -2,11 +2,11 @@
 #define OCTREE_H
 
 //#include "basic_shape/mesh/mesh.h"
-#include <vector>
 #include "boundbox.h"
 #include <eigen3/Eigen/Eigen>
+#include <vector>
 
-//TODO: use template to generalize value type
+// TODO: use template to generalize value type
 struct OctreeNode {
     OctreeNode() {}
     OctreeNode(std::pair<float, float> &x, std::pair<float, float> &y,
@@ -29,7 +29,8 @@ public:
     Octree();
     Octree(size_t dep);
     std::vector<OctreeNode *> *getLeefNode();
-    void buildHierarchy(std::vector<Eigen::Vector3f> &points, int max_level = 4);
+    void buildHierarchy(std::vector<Eigen::Vector3f> &points,
+                        int max_level = 4);
     ~Octree() { delete root; }
 
 private:
