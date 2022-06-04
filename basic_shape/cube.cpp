@@ -57,7 +57,8 @@ Cube::Cube() {
     vert_idx[1] = 7;
     vert_idx[2] = 6;
     mesh->addFace(face_idx++, vert_idx);
-    mesh->ComputeVertexNormal();
+    // mesh->ComputeVertexNormal();
+    mesh->meshFinalized();
 }
 
 void Cube::render_vertex() { mesh->render_vertex(); }

@@ -541,7 +541,8 @@ void GLTF::addToScene(Scene *sc) {
                         }
                     }
                 }
-                obj->get_mesh()->ComputeVertexNormal();
+                // obj->get_mesh()->ComputeVertexNormal();
+                obj->get_mesh()->meshFinalized();
                 sc->AddObject(obj);
             }
         }

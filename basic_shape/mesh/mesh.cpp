@@ -261,12 +261,18 @@ void Mesh::render_face() {
     faceShader.SetUniformLocation(&sampler, SCALE_INT, 1, "sampler");
 
     int textureSample = 0;
-    // GLuint texId = 0;
-    unsigned int VBO, VAO;
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+    //    unsigned int VBO, VAO, EBO;
+    //    glGenVertexArrays(1, &VAO);
+    //    glGenBuffers(1, &VBO);
+    //    glGenBuffers(1, &EBO);
+    //    glBindVertexArray(VAO);
+    //    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    prepareForRender();
+    unsigned int EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    vector<int> triangle_index;
     if (component_map.size()) {
         for (auto comp = component_map.begin(); comp != component_map.end();
              ++comp) {
@@ -300,21 +306,20 @@ void Mesh::render_face() {
                                               "textureSample");
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
-                        vector<GLfloat> vertex_data;
-                        HalfEdgeFace *face = face_map[j];
-                        HalfEdgeEdge *edge = face->edge;
-                        // cout<<light_coeff.size()<<endl;
-                        do {
-                            edge = edge->next;
-                            vertex_data.emplace_back(edge->vertex->position(0));
-                            vertex_data.emplace_back(edge->vertex->position(1));
-                            vertex_data.emplace_back(edge->vertex->position(2));
-                            vertex_data.emplace_back(edge->vertex->normal(0));
-                            vertex_data.emplace_back(edge->vertex->normal(1));
-                            vertex_data.emplace_back(edge->vertex->normal(2));
-                            vertex_data.emplace_back(edge->vertex->tex(0));
-                            vertex_data.emplace_back(edge->vertex->tex(1));
-                            int v_id = edge->vertex->vertex_id;
+                        size_t poly_num = faces_index[j].size();
+                        if (poly_num == 3) {
+                            triangle_index.insert(triangle_index.end(),
+                                                  faces_index[j].begin(),
+                                                  faces_index[j].end());
+                        } else {
+                            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                         faces_index[j].size() * sizeof(int),
+                                         faces_index[j].data(), GL_STATIC_DRAW);
+                            glDrawElements(GL_TRIANGLE_FAN,
+                                           faces_index[j].size(),
+                                           GL_UNSIGNED_INT, 0);
+                        }
+                        for (auto &v_id : faces_index[j]) {
                             Vector3f La(0.0f, 0.0f, 0.0f);
                             for (int order = 0; order < light_coeff.size() / 3;
                                  ++order) {
@@ -323,41 +328,45 @@ void Mesh::render_face() {
                                              light_coeff[3 * order + 2]);
                                 La += tmp * light_transport_coeff[v_id][order];
                             }
-                            vertex_data.emplace_back(La(0));
-                            vertex_data.emplace_back(La(1));
-                            vertex_data.emplace_back(La(2));
-                        } while (edge != face->edge);
-
-                        glBufferData(GL_ARRAY_BUFFER,
-                                     vertex_data.size() * sizeof(GLfloat),
-                                     vertex_data.data(), GL_STATIC_DRAW);
-                        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-                                              11 * sizeof(float), (void *)0);
-                        glEnableVertexAttribArray(0);
-                        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE,
-                                              11 * sizeof(float),
-                                              (void *)(3 * sizeof(float)));
-                        glEnableVertexAttribArray(1);
-                        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE,
-                                              11 * sizeof(float),
-                                              (void *)(6 * sizeof(float)));
-                        glEnableVertexAttribArray(2);
-                        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE,
-                                              11 * sizeof(float),
-                                              (void *)(8 * sizeof(float)));
-                        glEnableVertexAttribArray(3);
-                        // face could be polygon, so use GL_TRIANGLE_FAN draw
-                        // per face
-                        glDrawArrays(GL_TRIANGLE_FAN, 0,
-                                     vertex_data.size() / 11);
+                            render_buffer[11 * v_id + 8] = La.x();
+                            render_buffer[11 * v_id + 9] = La.y();
+                            render_buffer[11 * v_id + 10] = La.z();
+                        }
                     }
                 }
             }
         }
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index.size() * sizeof(int), triangle_index.data(),
+                     GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index.size(), GL_UNSIGNED_INT, 0);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
+    glDeleteBuffers(1, &EBO);
     // faceShader.shaderRelease();
+}
+
+void Mesh::prepareForRender() {
+    // unsigned int VBO, VAO;
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
+                 render_buffer.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+                          (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+                          (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+                          (void *)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+                          (void *)(8 * sizeof(float)));
+    glEnableVertexAttribArray(3);
 }
 
 void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
@@ -396,7 +405,7 @@ void Mesh::resetMaterial() {
         delete material->sim_elem;
 }
 
-void Mesh::getFaces(std::vector<std::vector<int>> &faces_index) {
+void Mesh::getFaces() {
     size_t n = face_map.size();
     faces_index.resize(n);
     for (auto face_it = face_map.begin(); face_it != face_map.end();
@@ -476,13 +485,18 @@ void Mesh::render(int renderMode) {
         render_vertex();
 }
 
-void Mesh::getShadowMap(vector<GLfloat> &vertex_da) {
-    // GLuint texId = 0;
-    unsigned int VBO, VAO;
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+void Mesh::getShadowMap() {
+    Camera camera = viewers->getCamera();
+    prepareForRender();
+    unsigned int EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    //    unsigned int VBO, VAO;
+    //    glGenVertexArrays(1, &VAO);
+    //    glGenBuffers(1, &VBO);
+    //    glBindVertexArray(VAO);
+    //    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    vector<int> triangle_index;
     if (component_map.size()) {
         for (auto comp = component_map.begin(); comp != component_map.end();
              ++comp) {
@@ -492,32 +506,31 @@ void Mesh::getShadowMap(vector<GLfloat> &vertex_da) {
                 string mtl_name = comp->second.material_desc[i].material_name;
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
-                        vector<GLfloat> vertex_data;
-                        HalfEdgeFace *face = face_map[j];
-                        HalfEdgeEdge *edge = face->edge;
-                        do {
-                            edge = edge->next;
-                            vertex_data.emplace_back(edge->vertex->position(0));
-                            vertex_data.emplace_back(edge->vertex->position(1));
-                            vertex_data.emplace_back(edge->vertex->position(2));
-                        } while (edge != face->edge);
-                        glBufferData(GL_ARRAY_BUFFER,
-                                     vertex_data.size() * sizeof(GLfloat),
-                                     vertex_data.data(), GL_STATIC_DRAW);
-                        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-                                              3 * sizeof(float), (void *)0);
-                        glEnableVertexAttribArray(0);
-                        // face could be polygon, so use GL_TRIANGLE_FAN draw
-                        // per face
-                        glDrawArrays(GL_TRIANGLE_FAN, 0,
-                                     vertex_data.size() / 3);
+                        size_t poly_num = faces_index[j].size();
+                        if (poly_num == 3) {
+                            triangle_index.insert(triangle_index.end(),
+                                                  faces_index[j].begin(),
+                                                  faces_index[j].end());
+                        } else {
+                            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                         faces_index[j].size() * sizeof(int),
+                                         faces_index[j].data(), GL_STATIC_DRAW);
+                            glDrawElements(GL_TRIANGLE_FAN,
+                                           faces_index[j].size(),
+                                           GL_UNSIGNED_INT, 0);
+                        }
                     }
                 }
             }
         }
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index.size() * sizeof(int), triangle_index.data(),
+                     GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index.size(), GL_UNSIGNED_INT, 0);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
+    glDeleteBuffers(1, &EBO);
 }
 
 vector<int> &Mesh::getAdjacentVertex(int u, int v) {
@@ -817,7 +830,8 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
     //    }
     centriod /= vertex_map.size();
     file.close();
-    ComputeVertexNormal();
+    meshFinalized();
+    // ComputeVertexNormal();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         updateErrorMap(i, getAllAdjacentEdge(i));
@@ -839,8 +853,7 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
 void Mesh::buildHierachyBoundBox() {
     vector<Vector3f> all_points;
     getVertex(all_points);
-    vector<vector<int>> face_index;
-    getFaces(face_index);
+    getFaces();
     // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
@@ -1069,7 +1082,8 @@ void Mesh::reconstruct_mesh(string &pointsCloudFilePath) {
     generateGrids(bb, surface, grid_len, grids);
     for (size_t j = 0; j < grids.size(); ++j)
         generateImplicitSurface(surface, 0.0f, grids[j]);
-    ComputeVertexNormal();
+    // ComputeVertexNormal();
+    meshFinalized();
     //    for(int i = 0; i<points.size();++i){
     //        addVertex(i, points[i]);
     //        vertex_map[i]->normal = normals[i];
@@ -1296,7 +1310,8 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface) {
         }
     }
     max_vert_idx = vertex_idx;
-    ComputeVertexNormal();
+    // ComputeVertexNormal();
+    meshFinalized();
     delete mc;
 }
 
@@ -1432,6 +1447,17 @@ void Mesh::MeanCurvature(int mode) {
 }
 
 void Mesh::ComputeVertexNormal() {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        // cout<<"normal i="<<i<<endl;
+        Vector3f normal =
+            ComputeNormal(it->second->position, getAllAdjacentEdge(i));
+
+        vertex_map[i]->normal = normal;
+    }
+}
+
+void Mesh::meshFinalized() {
     if (!component_map.size()) {
         if (max_face_idx) {
             SmoothDescriptor sd;
@@ -1450,14 +1476,7 @@ void Mesh::ComputeVertexNormal() {
         }
         materials["MetaDefaultMaterial"] = material;
     }
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        int i = it->first;
-        // cout<<"normal i="<<i<<endl;
-        Vector3f normal =
-            ComputeNormal(it->second->position, getAllAdjacentEdge(i));
-
-        vertex_map[i]->normal = normal;
-    }
+    ComputeVertexNormal();
     render_buffer.resize(max_vert_idx * 11, 0.0f);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
@@ -1470,6 +1489,7 @@ void Mesh::ComputeVertexNormal() {
         render_buffer[i * 11 + 6] = vertex_map[i]->tex.x();
         render_buffer[i * 11 + 7] = vertex_map[i]->tex.y();
     }
+    prepareForRender();
 }
 
 void Mesh::addVertex(int idx, Eigen::Vector3f &vert) {
