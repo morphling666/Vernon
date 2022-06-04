@@ -233,7 +233,14 @@ void Mesh::render_normal() {
 }
 
 void Mesh::render_face() {
-    // faceShader.shaderBind();
+    faceShader.shaderBind();
+    // enable shadowmap
+    faceShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
+                                  "depthMVP");
+    int shadowMap = 0;
+    faceShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "shadowMap");
+    faceShader.bindTexture(GL_TEXTURE0, depthTexture);
+
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = viewers->getModel();
     glm::mat4x4 view = viewers->getView();
@@ -244,13 +251,7 @@ void Mesh::render_face() {
 
     Camera camera = viewers->getCamera();
     Light light = viewers->getLight()[0];
-    vector<vector<float>> &light_transport_coeff =
-        viewers->getLightTransportCoeff(this);
-    vector<float> &light_coeff = viewers->getLightCoeff();
 
-    //    faceShader.SetUniformLocation(light_coeff.data(), VECTOR3,
-    //    light_coeff.size(),
-    //                                  "light_coeff");
     faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
                                   "lightPos");
     faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
@@ -319,19 +320,6 @@ void Mesh::render_face() {
                                            faces_index[j].size(),
                                            GL_UNSIGNED_INT, 0);
                         }
-                        for (auto &v_id : faces_index[j]) {
-                            Vector3f La(0.0f, 0.0f, 0.0f);
-                            for (int order = 0; order < light_coeff.size() / 3;
-                                 ++order) {
-                                Vector3f tmp(light_coeff[3 * order],
-                                             light_coeff[3 * order + 1],
-                                             light_coeff[3 * order + 2]);
-                                La += tmp * light_transport_coeff[v_id][order];
-                            }
-                            render_buffer[11 * v_id + 8] = La.x();
-                            render_buffer[11 * v_id + 9] = La.y();
-                            render_buffer[11 * v_id + 10] = La.z();
-                        }
                     }
                 }
             }
@@ -344,7 +332,7 @@ void Mesh::render_face() {
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     glDeleteBuffers(1, &EBO);
-    // faceShader.shaderRelease();
+    faceShader.shaderRelease();
 }
 
 void Mesh::prepareForRender() {
@@ -1263,15 +1251,6 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface) {
         /* Create the triangle */
         for (int j = 0; mc->triTable[cubeindex][j] != -1; j += 3) {
             vector<int> vert_idx(3, 0);
-            //            vert_idx.emplace_back(vertex_idx);
-            //            vert_idx.emplace_back(vertex_idx + 1);
-            //            vert_idx.emplace_back(vertex_idx + 2);
-            //            addVertex(vertex_idx,
-            //            vertlist[mc->triTable[cubeindex][j]]);
-            //            addVertex(vertex_idx + 1,
-            //            vertlist[mc->triTable[cubeindex][j + 1]]);
-            //            addVertex(vertex_idx + 2,
-            //            vertlist[mc->triTable[cubeindex][j + 2]]);
             Vector3f p1 = vertlist[mc->triTable[cubeindex][j]];
             Vector3f p2 = vertlist[mc->triTable[cubeindex][j + 1]];
             Vector3f p3 = vertlist[mc->triTable[cubeindex][j + 2]];
@@ -1489,7 +1468,40 @@ void Mesh::meshFinalized() {
         render_buffer[i * 11 + 6] = vertex_map[i]->tex.x();
         render_buffer[i * 11 + 7] = vertex_map[i]->tex.y();
     }
-    prepareForRender();
+}
+
+void Mesh::updateRenderBuffer(int update_mode) {
+    vector<vector<float>> &light_transport_coeff =
+        viewers->getLightTransportCoeff(this);
+    vector<float> &light_coeff = viewers->getLightCoeff();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        if (update_mode & 0x1) {
+            render_buffer[i * 11] = vertex_map[i]->position.x();
+            render_buffer[i * 11 + 1] = vertex_map[i]->position.y();
+            render_buffer[i * 11 + 2] = vertex_map[i]->position.z();
+        }
+        if (update_mode & 0x2) {
+            render_buffer[i * 11 + 3] = vertex_map[i]->normal.x();
+            render_buffer[i * 11 + 4] = vertex_map[i]->normal.y();
+            render_buffer[i * 11 + 5] = vertex_map[i]->normal.z();
+        }
+        if (update_mode & 0x4) {
+            render_buffer[i * 11 + 6] = vertex_map[i]->tex.x();
+            render_buffer[i * 11 + 7] = vertex_map[i]->tex.y();
+        }
+        if (update_mode & 0x8) {
+            Vector3f La(0.0f, 0.0f, 0.0f);
+            for (int order = 0; order < light_coeff.size() / 3; ++order) {
+                Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
+                             light_coeff[3 * order + 2]);
+                La += tmp * light_transport_coeff[i][order];
+            }
+            render_buffer[11 * i + 8] = La.x();
+            render_buffer[11 * i + 9] = La.y();
+            render_buffer[11 * i + 10] = La.z();
+        }
+    }
 }
 
 void Mesh::addVertex(int idx, Eigen::Vector3f &vert) {
@@ -1541,80 +1553,6 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
     } while (tmp != NULL && tmp != edge);
     return prev_edge;
 }
-
-// void Mesh::addFace(int idx, vector<int> &vert_idx){
-//    int size = vert_idx.size();
-//    int i = 0;
-//    HalfEdgeFace *face = nullptr;
-//    vector<HalfEdgeEdge *> end_edge_vector;
-//    while(i < size){
-//        int u = vert_idx[i];
-//        int v = vert_idx[(i + 1) % size];
-//        HalfEdgeVertex *vertex0 = vertex_map[u];
-//        HalfEdgeVertex *vertex1 = vertex_map[v];
-//        HalfEdgeEdge *edge = nullptr;
-//        auto it = edge_map.find(pair<int,int>(u, v));
-//        if(it != edge_map.end()){
-//            if(it->second->face != nullptr){
-//                cout<<" edge exist" <<endl;
-//                return;
-//            }
-//            edge = edge_map[pair<int,int>(u, v)];
-//            edge_map[pair<int,int>(u, v)]->isBoundary = false;
-//            vertex_map[u]->isBoundary = false;
-//            vertex_map[v]->isBoundary = false;
-//            //HalfEdgeEdge *end_edge = getEndEdge(edge);
-//            HalfEdgeEdge *end_edge = edge->prev;
-//            end_edge->next = NULL;
-////            edge->next->prev = NULL;
-//            //end_edge_vector.emplace_back(end_edge);
-
-//        }else{
-//            edge = new HalfEdgeEdge(vertex1);
-//        }
-//        edge_map[pair<int,int>(u, v)] = edge;
-//        vertex0->edge = edge;
-//        if(i == 0){
-//            face = new HalfEdgeFace(idx, edge_map[pair<int,int>(u, v)]);
-//            face_map[idx] = face;
-//        }
-//        edge_map[pair<int,int>(u, v)]->face = face;
-//        ++i;
-//    }
-////    for(i = 0; i < end_edge_vector.size(); ++i)
-////        end_edge_vector[i]->next = NULL;
-//    i = 0;
-//    while(i < size){
-//        int u = vert_idx[i];
-//        int v = vert_idx[(i + 1) % size];
-//        int w = vert_idx[(i + 2) % size];
-//        edge_map[pair<int,int>(u, v)]->next = edge_map[pair<int,int>(v, w)];
-//        edge_map[pair<int,int>(v, w)]->prev = edge_map[pair<int,int>(u, v)];
-//        if(edge_map.find(pair<int,int>(v, u)) != edge_map.end()){
-//            edge_map[pair<int,int>(u, v)]->pair = edge_map[pair<int,int>(v,
-//            u)]; edge_map[pair<int,int>(v, u)]->pair =
-//            edge_map[pair<int,int>(u, v)];
-//        }
-//        ++i;
-//    }
-//    for(i = 0; i < size; ++i){
-//        int index = vert_idx[i];
-//        HalfEdgeVertex *vertex = vertex_map[index];
-//        HalfEdgeEdge *edge = vertex->edge;
-//        do{
-//            while(edge->pair == NULL){
-//                //cout<<"4"<<endl;
-//                boundryEdgeRepair(edge, index);
-//            }
-//            while(edge->pair->next == NULL){
-//                //cout<<"3"<<endl;
-//                boundryEdgeRepair(edge, index);
-//            }
-//            edge = edge->pair->next;
-//        }while(edge!=vertex->edge);
-//    }
-//    //ComputeVertexNormal();
-//}
 
 #define NO_EDGE 0
 #define HAVE_EDGE 1

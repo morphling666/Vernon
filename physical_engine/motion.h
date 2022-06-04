@@ -9,23 +9,17 @@
 
 class Motion {
 public:
-    Motion() { is_init = false; }
+    Motion() {}
     void setFrame(float fps);
-    void addRigidObject(Object *obj);
-    void addCloth(Object *obj);
     void addObject(Object *obj);
     void collisionHanlde(PhysicalElement *pe1, PhysicalElement *pe2);
-    bool isInit() { return is_init; }
-    void initDone() { is_init = true; }
     void reset();
     void update();
 
 private:
-    std::vector<RigidBody> rigid_objects;
-    std::vector<Cloth> cloth_objects;
+    std::unordered_set<Object *> obj_set;
     std::vector<PhysicalElement *> objects;
     float frame_interval;
-    bool is_init;
 };
 
 #endif // MOTION_H

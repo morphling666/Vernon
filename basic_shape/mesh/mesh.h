@@ -43,6 +43,11 @@
 #define EDGES_MODE 2
 #define VERTEX_MODE 4
 
+#define VERTEX_UPDATE 1
+#define NORMAL_UPDATE 2
+#define TEX_COORD_UPDATE 4
+#define AMBIENT_UPDATE 8
+
 class Scene;
 
 struct UVInfo {
@@ -240,6 +245,10 @@ public:
     void render_coordinate();
     void render(int renderMode);
     void getShadowMap();
+    void setShadowMap(glm::mat4x4 &MVP, GLuint tex) {
+        lightMVP = MVP;
+        depthTexture = tex;
+    }
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(Mesh *voronoi);
     void ComputeVertexNormal();
@@ -269,11 +278,16 @@ public:
         centriod.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             it->second->position = vertex_vector[it->first];
+            render_buffer[11 * it->first] = vertex_vector[it->first].x();
+            render_buffer[11 * it->first + 1] = vertex_vector[it->first].y();
+            render_buffer[11 * it->first + 2] = vertex_vector[it->first].z();
             centriod += vertex_vector[it->first];
         }
         centriod /= vertex_map.size();
         ComputeVertexNormal();
+        updateRenderBuffer(NORMAL_UPDATE);
     }
+    void updateRenderBuffer(int update_mode);
     void getNormal(std::vector<Eigen::Vector3f> &normal_vector);
     void materialParser(std::string &mtl_dir, std::string &mtl_filename);
     ~Mesh() {
@@ -327,11 +341,13 @@ public:
     int max_vert_idx = 0;
     int max_edge_idx = 0;
     int max_face_idx = 0;
-    float angleY = 0.0f;
-    float angleX = 0.0f;
-    float scale = 1.0f;
-    float pos_X = 0.0f;
-    float pos_Y = 0.0f;
+    glm::mat4x4 lightMVP;
+    GLuint depthTexture;
+    //    float angleY = 0.0f;
+    //    float angleX = 0.0f;
+    //    float scale = 1.0f;
+    //    float pos_X = 0.0f;
+    //    float pos_Y = 0.0f;
 };
 
 #endif
