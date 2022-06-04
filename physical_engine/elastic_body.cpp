@@ -26,7 +26,7 @@ void ElasticBody::initStatus() {
     int size = particle.size();
     force.resize(size, Vector3f(0.0f, -mass * gravity, 0.0f));
     velocity.resize(size, Vector3f::Zero());
-    obj->get_mesh()->getFaces(faces_index);
+    faces_index = obj->get_mesh()->faces_index;
     size_t faces = faces_index.size();
     cout<<"p="<<size<<",f="<<faces<<endl;
     for(size_t i = 0; i < faces; ++i) {

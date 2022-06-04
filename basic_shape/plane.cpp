@@ -37,7 +37,8 @@ void Plane::constructPlane() {
         }
     }
     // cout<<"face idx="<<face_index<<endl;
-    mesh->ComputeVertexNormal();
+    // mesh->ComputeVertexNormal();
+    mesh->meshFinalized();
 }
 
 void Plane::resize(size_t m, size_t n) {

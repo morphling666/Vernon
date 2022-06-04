@@ -232,16 +232,18 @@ public:
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
     void smooth(int level, bool is_global);
+    void prepareForRender();
     void render_vertex();
     void render_edge();
     void render_normal();
     void render_face();
     void render_coordinate();
     void render(int renderMode);
-    void getShadowMap(std::vector<GLfloat> &vertex_da);
+    void getShadowMap();
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(Mesh *voronoi);
     void ComputeVertexNormal();
+    void meshFinalized();
     void meshImprove(std::map<Eigen::Vector3f, int, VectorCmp> &points_map);
     void scalePoints(int width, int height);
     Eigen::Vector3f &getCentriod() { return centriod; }
@@ -252,7 +254,7 @@ public:
     }
     void getEdges(std::vector<EdgePair> &edge_pair);
     void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
-    void getFaces(std::vector<std::vector<int>> &faces_index);
+    void getFaces();
     Material *getMaterial() { return material; }
     BoundBox &getBoundBox() {
         //        if(box.isInit)
@@ -319,6 +321,7 @@ public:
     Shader faceShader;
     bool isActive = false;
     bool isSelectMode = false;
+    GLuint VAO, VBO;
     Scene *viewers;
     Octree BoundBoxHierarchy;
     int max_vert_idx = 0;

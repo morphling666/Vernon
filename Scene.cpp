@@ -499,10 +499,9 @@ void Scene::render() {
     glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
     // glClear(GL_DEPTH_BUFFER_BIT);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // glViewport(0, 0, resolution, resolution);
-    vector<GLfloat> vertex_data;
+
     for (auto &obj : objects) {
-        obj->get_mesh()->getShadowMap(vertex_data);
+        obj->get_mesh()->getShadowMap();
     }
     shadowShader.shaderRelease();
 
@@ -525,8 +524,7 @@ void Scene::render() {
     }
     glDeleteFramebuffers(1, &FramebufferName);
     glDeleteTextures(1, &depthTexture);
-    // glDeleteRenderbuffers(1, &render_buffer);
-    // render_default();
+
     renderEnvironment();
 }
 
