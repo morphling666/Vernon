@@ -128,7 +128,6 @@ void Scene::AddObject(Object *obj) {
     bvh.clear();
     bvh.buildBVHTree(objects);
 
-    // light_transport_coeff.clear();
     vector<Vector3f> normals;
     vector<Vector3f> vertex;
     obj->get_mesh()->getNormal(normals);
@@ -137,6 +136,8 @@ void Scene::AddObject(Object *obj) {
     brdf.setScene(this);
     light_transport_coeff[obj->get_mesh()] =
         prt.PrecomputeLightTransportSH(normals, vertex, brdf);
+    obj->get_mesh()->updateRenderBuffer(AMBIENT_UPDATE);
+
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
@@ -481,7 +482,7 @@ void Scene::render() {
     float range_x = aabb.maxVertex.x() - aabb.minVertex.x();
     float range_y = aabb.maxVertex.y() - aabb.minVertex.y();
     float range_z = aabb.maxVertex.z() - aabb.minVertex.z();
-    float box_scale = 0.25;
+    float box_scale = 0.1;
     // cout<<range_x<<" "<<range_y<<" "<<range_z<<endl;
 
     mat4x4 prog = glm::ortho<float>(aabb.minVertex.x() - box_scale * range_x,
@@ -511,16 +512,8 @@ void Scene::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
-        obj->get_mesh()->faceShader.shaderBind();
-        obj->get_mesh()->faceShader.SetUniformLocation(
-            glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
-        int shadowMap = 0;
-        obj->get_mesh()->faceShader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
-                                                       "shadowMap");
-        obj->get_mesh()->faceShader.bindTexture(GL_TEXTURE0, depthTexture);
-
+        obj->get_mesh()->setShadowMap(lightMVP, depthTexture);
         obj->render(renderMode);
-        obj->get_mesh()->faceShader.shaderRelease();
     }
     glDeleteFramebuffers(1, &FramebufferName);
     glDeleteTextures(1, &depthTexture);
@@ -529,17 +522,12 @@ void Scene::render() {
 }
 
 void Scene::initMotion(float fps) {
-    //    if (motion.isInit())
-    //        return;
     motion.setFrame(fps);
     for (auto &obj : objects) {
-        // motion.addRigidObject(obj);
-        // motion.addCloth(obj);
         Material *m = obj->get_mesh()->getMaterial();
         if (m->sim_elem)
             motion.addObject(obj);
     }
-    // motion.initDone();
 }
 
 void Scene::resetMotion() { motion.reset(); }

@@ -73,6 +73,7 @@ void RigidBody::basicInit() {
     size_t n = particle.size();
     v.setZero();
     v = Eigen::Vector3f(0.0f, 1.0f, 1.0f);
+    force.setZero();
     //    int index = 0; // static_cast<int>(arc4random()) % n;
     //    Vector3f extern_force(0.0f, 100.0f, 10.0f);
     //    addForce(extern_force, index);
