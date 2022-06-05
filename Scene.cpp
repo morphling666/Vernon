@@ -441,27 +441,44 @@ void Scene::render() {
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
 
-    GLuint FramebufferName;
-    glGenFramebuffers(1, &FramebufferName);
-    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
+    //    GLuint FramebufferName;
+    //    glGenFramebuffers(1, &FramebufferName);
+    //    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
 
-    GLuint depthTexture;
-    glGenTextures(1, &depthTexture);
-    glBindTexture(GL_TEXTURE_2D, depthTexture);
+    //    GLuint depthTexture;
+    //    glGenTextures(1, &depthTexture);
+    //    glBindTexture(GL_TEXTURE_2D, depthTexture);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution, resolution,
-                 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthTexture, 0);
-
+    //    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution,
+    //    resolution,
+    //                 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
+    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    //    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+    //    depthTexture, 0);
     // Always check that our framebuffer is ok
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        cerr << "framebuffer not complete" << endl;
+    //    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) !=
+    //    GL_FRAMEBUFFER_COMPLETE) {
+    //        cerr << "framebuffer not complete" << endl;
+    //        return;
+    //    }
+
+    GBuffer buffer;
+    GLuint FramebufferName;
+    GBufferStatus status = buffer.prepareGBufferTexture(
+        FramebufferName, resolution, resolution, SHADOW_TEXTURE);
+    if (status != GBufferSuccess) {
         return;
     }
+    //    status = buffer.prepareGBufferTexture(2 * current_window->width(),
+    //                                          2 * current_window->height(),
+    //                                          NORMAL_TEXTURE | DIFFUSE_TEXTURE
+    //                                          | DEPTH_TEXTURE | POS_TEXTURE);
+    //    if(status != GBufferSuccess) {
+    //        return;
+    //    }
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
     glm::vec3 pos(lights[0].position.x(), lights[0].position.y(),
                   lights[0].position.z());
@@ -492,12 +509,13 @@ void Scene::render() {
                                     -aabb.maxVertex.z() - box_scale * range_z,
                                     -aabb.minVertex.z() + box_scale * range_z);
     mat4x4 lightMVP = prog * modelview;
-
+    // shadow pass
     shadowShader.shaderBind();
     shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
                                     "lightMVP");
     glViewport(0, 0, resolution, resolution);
     glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
+    // glBindFramebuffer(GL_FRAMEBUFFER, buffer.frameBufferID);
     // glClear(GL_DEPTH_BUFFER_BIT);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -505,19 +523,22 @@ void Scene::render() {
         obj->get_mesh()->getShadowMap();
     }
     shadowShader.shaderRelease();
+    // gbuffer pass
 
+    // camera pass
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
-        obj->get_mesh()->setShadowMap(lightMVP, depthTexture);
+        // obj->get_mesh()->setShadowMap(lightMVP, depthTexture);
+        obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
         obj->render(renderMode);
     }
-    glDeleteFramebuffers(1, &FramebufferName);
-    glDeleteTextures(1, &depthTexture);
-
+    //    glDeleteFramebuffers(1, &FramebufferName);
+    //    glDeleteTextures(1, &depthTexture);
+    buffer.release();
     renderEnvironment();
 }
 

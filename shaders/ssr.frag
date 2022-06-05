@@ -18,14 +18,14 @@ in vec4 vPosWorld;
 #define INV_TWO_PI 0.15915494309
 
 float Rand1(inout float p) {
-  p = fract(p * .1031);
-  p *= p + 33.33;
-  p *= p + p;
-  return fract(p);
+    p = fract(p * .1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
 }
 
 vec2 Rand2(inout float p) {
-  return vec2(Rand1(p), Rand1(p));
+    return vec2(Rand1(p), Rand1(p));
 }
 
 float InitRand(vec2 uv) {
@@ -121,6 +121,9 @@ vec3 GetGBufferDiffuse(vec2 uv) {
  */
 vec3 EvalDiffuse(vec3 wi, vec3 wo, vec2 uv) {
     vec3 L = vec3(0.0);
+    vec3 outNormal = normalize(GetGBufferNormalWorld(uv));
+    float diff = max(dot(wi, outNormal), 0);
+    L = GetGBufferDiffuse(uv) * diff;
     return L;
 }
 
@@ -131,10 +134,25 @@ vec3 EvalDiffuse(vec3 wi, vec3 wo, vec2 uv) {
  */
 vec3 EvalDirectionalLight(vec2 uv) {
     vec3 Le = vec3(0.0);
-    return Le;
+    Le = uLightRadiance;
+    float vis = GetGBufferuShadow(uv);
+    return vis * Le;
 }
 
 bool RayMarch(vec3 ori, vec3 dir, out vec3 hitPos) {
+    float march_step = 0.1;
+    vec2 uv;
+    int k = 0;
+    while(uv.x >= 0 && uv.y >= 0 && uv.x <= 1.0 && uv.y <= 1.0) {
+        vec3 march_pos = ori + k * dir;
+        uv = GetScreenCoordinate(march_pos);
+        float depth = GetGBufferDepth(uv);
+        if(depth > GetDepth(march_pos)) {
+            hitPos = march_pos;
+            return true;
+        }
+        k += 1;
+    }
     return false;
 }
 
@@ -144,7 +162,26 @@ void main() {
     float s = InitRand(gl_FragCoord.xy);
 
     vec3 L = vec3(0.0);
-    L = GetGBufferDiffuse(GetScreenCoordinate(vPosWorld.xyz));
+    //L = GetGBufferDiffuse(GetScreenCoordinate(vPosWorld.xyz));
+    vec2 uv = GetScreenCoordinate(vPosWorld.xyz);
+    vec3 wi = normalize(-uLightDir);
+    vec3 wo = normalize(uCameraPos - vPosWorld.xyz);
+    //L += EvalDiffuse(wi, wo, uv) * EvalDirectionalLight(uv);
+    vec3 L_indir = vec3(0.0);
+    for(int i = 0; i < SAMPLE_NUM; ++i) {
+        float pdf;
+        //vec3 dir = SampleHemisphereUniform(s, pdf);
+        vec3 dir = SampleHemisphereCos(s, pdf);
+        vec3 b1,b2;
+        LocalBasis(GetGBufferNormalWorld(uv), b1, b2);
+        vec3 hit_pos;
+        if(RayMarch(vPosWorld.xyz, dir, hit_pos)) {
+            L_indir += (EvalDiffuse(wi, wo, uv) / pdf) * EvalDiffuse(dir, wo, GetScreenCoordinate(hit_pos)) *
+                       EvalDirectionalLight(GetScreenCoordinate(hit_pos));
+        }
+    }
+    L_indir /= SAMPLE_NUM;
+    L += L_indir;
     vec3 color = pow(clamp(L, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
     gl_FragColor = vec4(vec3(color.rgb), 1.0);
 }

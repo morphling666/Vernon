@@ -3,8 +3,8 @@
 
 #include "HalfEdge.h"
 #include "Shader.h"
+#include "gbuffer.h"
 #include "material/material.h"
-#include "texture.h"
 #include "utils/BVH.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -261,13 +261,18 @@ public:
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
             vertex_vector[it->first] = it->second->position;
     }
+    std::unique_ptr<std::vector<Eigen::Vector3f>> getVertex() {
+        std::unique_ptr<std::vector<Eigen::Vector3f>> vertex_vector(
+            new std::vector<Eigen::Vector3f>(max_vert_idx));
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
+            vertex_vector->at(it->first) = it->second->position;
+        return vertex_vector;
+    }
     void getEdges(std::vector<EdgePair> &edge_pair);
     void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
     void getFaces();
     Material *getMaterial() { return material; }
     BoundBox &getBoundBox() {
-        //        if(box.isInit)
-        //            return box;
         std::vector<Eigen::Vector3f> points;
         getVertex(points);
         box.buildBox(points);
@@ -343,11 +348,7 @@ public:
     int max_face_idx = 0;
     glm::mat4x4 lightMVP;
     GLuint depthTexture;
-    //    float angleY = 0.0f;
-    //    float angleX = 0.0f;
-    //    float scale = 1.0f;
-    //    float pos_X = 0.0f;
-    //    float pos_Y = 0.0f;
+    GBuffer gBuffer;
 };
 
 #endif
