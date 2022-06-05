@@ -107,6 +107,7 @@ private:
     Shader sceneShader;
     Shader envShader;
     Shader shadowShader;
+    Shader gbufferShader;
     GLuint envTextureId;
     std::pair<int, int> env_wh;
     std::vector<Eigen::Vector3f> env_pixels;

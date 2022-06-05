@@ -97,7 +97,6 @@ DISTFILES += \
     shaders/coordinate.vert \
     shaders/cube_map.frag \
     shaders/cube_map.vert \
-    shaders/cube_vertex.shader \
     shaders/default.frag \
     shaders/default.vert \
     shaders/default_edge.frag \
@@ -108,5 +107,7 @@ DISTFILES += \
     shaders/scene.vert \
     shaders/shadow_map.frag \
     shaders/shadow_map.vert \
+    shaders/gbuffer.frag \
+    shaders/gbuffer.vert \
     shaders/ssr.frag \
     shaders/ssr.vert

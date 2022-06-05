@@ -163,7 +163,7 @@ vec3 blinnPhong() {
     vec3 La = 0.05 * ka * color;
     //vec3 La = outLa;
     vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 32.0);
-    vec3 res_color = pow((Ld + Ls + La), vec3(1.0/2.2));
+    vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
     //vec3 res_color = La;
     return res_color;
 }

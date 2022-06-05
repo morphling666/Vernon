@@ -176,7 +176,7 @@ void Scene::initScene() {
     camera.u = camera.v.cross(camera.direction);
     // float ratio = 1.0f;
     float ratio = current_window->width() / current_window->height();
-    projection = glm::perspective(glm::radians(45.0f), ratio, 0.1f, 100.0f);
+    projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
 
     view = mat4x4(1.0f);
     view = glm::translate(view,
@@ -240,10 +240,9 @@ void Scene::initScene() {
     vert = "./shaders/cube_map.vert";
     frag = "./shaders/cube_map.frag";
     envShader.shaderInit(vert, frag);
-    //    Triangle *obj1 = new Triangle("./models/mary/Marry.obj");
-    //    AddObject(obj1);
-    //    Triangle *obj2 = new Triangle("./models/floor/floor.obj");
-    //    AddObject(obj2);
+    vert = "./shaders/gbuffer.vert";
+    frag = "./shaders/gbuffer.frag";
+    gbufferShader.shaderInit(vert, frag);
 }
 
 void Scene::generateCameraRotate() {
@@ -441,44 +440,21 @@ void Scene::render() {
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
 
-    //    GLuint FramebufferName;
-    //    glGenFramebuffers(1, &FramebufferName);
-    //    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
-
-    //    GLuint depthTexture;
-    //    glGenTextures(1, &depthTexture);
-    //    glBindTexture(GL_TEXTURE_2D, depthTexture);
-
-    //    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution,
-    //    resolution,
-    //                 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
-    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    //    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
-    //    depthTexture, 0);
-    // Always check that our framebuffer is ok
-    //    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) !=
-    //    GL_FRAMEBUFFER_COMPLETE) {
-    //        cerr << "framebuffer not complete" << endl;
-    //        return;
-    //    }
-
     GBuffer buffer;
-    GLuint FramebufferName;
+    GLuint shadowMapFrameBuffer;
     GBufferStatus status = buffer.prepareGBufferTexture(
-        FramebufferName, resolution, resolution, SHADOW_TEXTURE);
+        shadowMapFrameBuffer, resolution, resolution, SHADOW_TEXTURE);
     if (status != GBufferSuccess) {
         return;
     }
-    //    status = buffer.prepareGBufferTexture(2 * current_window->width(),
-    //                                          2 * current_window->height(),
-    //                                          NORMAL_TEXTURE | DIFFUSE_TEXTURE
-    //                                          | DEPTH_TEXTURE | POS_TEXTURE);
-    //    if(status != GBufferSuccess) {
-    //        return;
-    //    }
+    GLuint gbufferFrameBuffer;
+    status = buffer.prepareGBufferTexture(
+        gbufferFrameBuffer, 2 * current_window->width(),
+        2 * current_window->height(),
+        NORMAL_TEXTURE | DIFFUSE_TEXTURE | DEPTH_TEXTURE | POS_TEXTURE);
+    if (status != GBufferSuccess) {
+        return;
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
     glm::vec3 pos(lights[0].position.x(), lights[0].position.y(),
                   lights[0].position.z());
@@ -499,24 +475,24 @@ void Scene::render() {
     float range_x = aabb.maxVertex.x() - aabb.minVertex.x();
     float range_y = aabb.maxVertex.y() - aabb.minVertex.y();
     float range_z = aabb.maxVertex.z() - aabb.minVertex.z();
-    float box_scale = 0.1;
+    float box_scale = 0.5;
     // cout<<range_x<<" "<<range_y<<" "<<range_z<<endl;
 
     mat4x4 prog = glm::ortho<float>(aabb.minVertex.x() - box_scale * range_x,
                                     aabb.maxVertex.x() + box_scale * range_x,
                                     aabb.minVertex.y() - box_scale * range_y,
                                     aabb.maxVertex.y() + box_scale * range_y,
-                                    -aabb.maxVertex.z() - box_scale * range_z,
+                                    -aabb.maxVertex.z(),
                                     -aabb.minVertex.z() + box_scale * range_z);
+
     mat4x4 lightMVP = prog * modelview;
     // shadow pass
     shadowShader.shaderBind();
     shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
                                     "lightMVP");
     glViewport(0, 0, resolution, resolution);
-    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferName);
-    // glBindFramebuffer(GL_FRAMEBUFFER, buffer.frameBufferID);
-    // glClear(GL_DEPTH_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFrameBuffer);
+
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
@@ -524,7 +500,18 @@ void Scene::render() {
     }
     shadowShader.shaderRelease();
     // gbuffer pass
+    gbufferShader.shaderBind();
+    gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
+                                     "lightMVP");
+    glViewport(0, 0, resolution, resolution);
+    glBindFramebuffer(GL_FRAMEBUFFER, gbufferFrameBuffer);
 
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    for (auto &obj : objects) {
+        obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
+    }
+    gbufferShader.shaderRelease();
     // camera pass
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
@@ -532,12 +519,10 @@ void Scene::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
-        // obj->get_mesh()->setShadowMap(lightMVP, depthTexture);
-        obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
+        // obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
         obj->render(renderMode);
     }
-    //    glDeleteFramebuffers(1, &FramebufferName);
-    //    glDeleteTextures(1, &depthTexture);
+
     buffer.release();
     renderEnvironment();
 }
