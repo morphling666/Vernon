@@ -13,5 +13,5 @@ vec4 pack (float depth) {
 }
 
 void main() {
-	FragColor = pack(gl_FragCoord.z);
+    FragColor = pack(gl_FragCoord.z);
 }

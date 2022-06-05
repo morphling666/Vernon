@@ -7,6 +7,6 @@ in vec3 TexCoord;
 uniform samplerCube cubeMap;
 
 void main() {
-	FragColor = texture(cubeMap, TexCoord);
+    FragColor = texture(cubeMap, TexCoord);
 }
 

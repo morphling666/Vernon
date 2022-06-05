@@ -6,6 +6,6 @@ out vec2 outTexcoord;
 uniform mat4 transform;
 void main()
 {
-	gl_Position = transform*vec4(aPos.x, aPos.y, aPos.z, 1.0);
-	outTexcoord = vec2(inTexcoord.x, inTexcoord.y);
+    gl_Position = transform*vec4(aPos.x, aPos.y, aPos.z, 1.0);
+    outTexcoord = vec2(inTexcoord.x, inTexcoord.y);
 }
