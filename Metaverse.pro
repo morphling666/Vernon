@@ -92,7 +92,6 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 DISTFILES += \
     shaders/coordinate.frag \
     shaders/coordinate.vert \
-    shaders/cube_fragment.shader \
     shaders/cube_map.frag \
     shaders/cube_map.vert \
     shaders/cube_vertex.shader \
