@@ -4,6 +4,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++11
 
+QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 # You can make your code fail to compile if it uses deprecated APIs.
 # In order to do so, uncomment the following line.
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
@@ -20,6 +21,7 @@ SOURCES += \
     basic_shape/cube.cpp \
     basic_shape/plane.cpp \
     basic_shape/mesh/mesh.cpp \
+    basic_shape/mesh/gbuffer.cpp \
     basic_shape/mesh/tetrahedral_mesh.cpp \
     material/material.cpp \
     physical_engine/motion.cpp \
@@ -65,6 +67,7 @@ HEADERS += \
     basic_shape/plane.h \
     basic_shape/triangle.h \
     basic_shape/mesh/mesh.h \
+    basic_shape/mesh/gbuffer.h \
     basic_shape/mesh/tetrahedral_mesh.h \
     basic_shape/mesh/HalfEdge.h \
     material/material.h \
