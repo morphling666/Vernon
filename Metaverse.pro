@@ -88,3 +88,23 @@ LIBS+=-L/usr/local/Cellar/opencv/4.5.5/lib -lopencv_calib3d -lopencv_core -lopen
 qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
+
+DISTFILES += \
+    shaders/coordinate.frag \
+    shaders/coordinate.vert \
+    shaders/cube_fragment.shader \
+    shaders/cube_map.frag \
+    shaders/cube_map.vert \
+    shaders/cube_vertex.shader \
+    shaders/default.frag \
+    shaders/default.vert \
+    shaders/default_edge.frag \
+    shaders/default_edge.vert \
+    shaders/default_vertex.frag \
+    shaders/default_vertex.vert \
+    shaders/scene.frag \
+    shaders/scene.vert \
+    shaders/shadow_map.frag \
+    shaders/shadow_map.vert \
+    shaders/ssr.frag \
+    shaders/ssr.vert
