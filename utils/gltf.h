@@ -31,7 +31,7 @@ struct GLTFNode {
 };
 
 struct BaseColorTexture {
-    int index;
+    int index = -1;
 };
 
 struct PBRMetallicRoughness {
@@ -45,7 +45,7 @@ struct PBRMetallicRoughness {
 };
 
 struct NormalTexture {
-    int index;
+    int index = -1;
 };
 
 struct GLTFMaterial {
@@ -87,13 +87,13 @@ struct GLTFTexture {
     int source;
 };
 
-enum ImageType { IMAGE_JPEG, IMAGE_PNG };
+// enum ImageType { IMAGE_JPEG, IMAGE_PNG };
 
 struct GLTFImage {
-    int bufferView;
+    int bufferView = -1;
     ImageType mimeType;
     std::string name;
-    std::string uri;
+    std::string uri = "";
 };
 
 enum AccessorDataType { SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4 };
@@ -125,8 +125,12 @@ struct GLTFBufferView {
 };
 
 struct GLTFSampler {
-    GLenum texPname;
-    GLint texParam;
+    GLTFSampler();
+    GLTFSampler(const GLTFSampler &gs);
+    GLTFSampler &operator=(const GLTFSampler &gs);
+    std::vector<std::pair<GLenum, GLuint>> texParams;
+    //    GLenum texPname;
+    //    GLint texParam;
 };
 
 class GLTF {
@@ -134,7 +138,7 @@ public:
     GLTF();
     void loadGLTF(std::string &filename);
     void addToScene(Scene *sc);
-    // std::list<std::unique_ptr<Scene>> scenes_list;
+    Texture texture;
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;

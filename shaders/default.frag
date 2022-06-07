@@ -7,6 +7,7 @@ uniform vec3 lightPos;
 uniform vec3 cameraPos;
 uniform vec3 intensity;
 uniform int textureSample;
+uniform int normalSample;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
@@ -17,7 +18,7 @@ in vec3 outLa;
 
 uniform sampler2D sampler;
 uniform sampler2D shadowMap;
-
+uniform sampler2D normalMap;
 #define NUM_SAMPLES 20
 #define BLOCKER_SEARCH_NUM_SAMPLES NUM_SAMPLES
 #define PCF_NUM_SAMPLES NUM_SAMPLES
@@ -148,6 +149,7 @@ float PCSS(vec3 progCoord) {
 
 vec3 blinnPhong() {
     vec3 light_dir = lightPos - outPos;
+    //vec3 light_dir = vec3(0.39048811, -0.89896828, 0.19843153);
     vec3 light_dir_norm = normalize(light_dir);
 
     vec3 color;
@@ -155,14 +157,21 @@ vec3 blinnPhong() {
         color = pow(texture(sampler, texCoord).rgb, vec3(2.2));
     } else
         color = kd;
+    vec3 pos_normal;
+    if(normalSample == 1) {
+        pos_normal = normalize(texture(normalMap, texCoord).rgb);
+    } else {
+        pos_normal = outNormal;
+        //pos_normal = texture(normalMap, texCoord).rgb;
+    }
     float r_square = dot(light_dir, light_dir);
-    float diff = max(dot(light_dir_norm, outNormal), 0);
+    float diff = max(dot(light_dir_norm, pos_normal), 0);
     vec3 Ld = color * intensity/r_square * diff;
     vec3 view_norm = normalize(cameraPos - outPos);
     vec3 middle = normalize(view_norm + light_dir_norm);
     vec3 La = 0.05 * ka * color;
     //vec3 La = outLa;
-    vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, outNormal), 0), 32.0);
+    vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, pos_normal), 0), 32.0);
     vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
     //vec3 res_color = La;
     return res_color;

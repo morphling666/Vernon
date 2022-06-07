@@ -225,6 +225,12 @@ public:
     void addFace(int idx, std::vector<int> &vert_idx);
     void addScene(Scene *scene) { viewers = scene; }
     void deleteFace(int idx);
+    void setVertexTextureCoord(int idx, Eigen::Vector2f &tex) {
+        vertex_map[idx]->tex = tex;
+    }
+    void setVertexNormal(int idx, Eigen::Vector3f &normal) {
+        vertex_map[idx]->normal = normal;
+    }
     void MeanCurvature(int mode);
     void applyMaterial(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
                        Eigen::Vector3f &specular, PhysicalTraits trait,
@@ -245,6 +251,7 @@ public:
     void render_coordinate();
     void render(int renderMode);
     void getShadowMap();
+    void getGBuffers();
     void setShadowMap(glm::mat4x4 &MVP, GLuint tex) {
         lightMVP = MVP;
         depthTexture = tex;
