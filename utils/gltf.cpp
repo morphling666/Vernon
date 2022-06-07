@@ -122,6 +122,15 @@ GLTFAccessor &GLTFAccessor::operator=(const GLTFAccessor &ga) {
     return *this;
 }
 
+GLTFSampler::GLTFSampler() { texParams.reserve(2); }
+
+GLTFSampler::GLTFSampler(const GLTFSampler &gs) { texParams = gs.texParams; }
+
+GLTFSampler &GLTFSampler::operator=(const GLTFSampler &gs) {
+    texParams = gs.texParams;
+    return *this;
+}
+
 GLTF::GLTF() {}
 
 void GLTF::loadGLTF(std::string &filename) {
@@ -146,7 +155,7 @@ void GLTF::loadGLTF(std::string &filename) {
     const Json::Value images = root["images"];
     const Json::Value accessors = root["accessors"];
     const Json::Value bufferViews = root["bufferViews"];
-    const Json::Value samples = root["samples"];
+    const Json::Value samples = root["samplers"];
     const Json::Value buffers = root["buffers"];
     if (asset.isMember("generator")) {
         generator = asset["generator"].asString();
@@ -422,28 +431,32 @@ void GLTF::loadGLTF(std::string &filename) {
     for (int i = 0; i < samplers_size; ++i) {
         GLTFSampler gs;
         if (samples[i].isMember("magFilter")) {
-            gs.texPname = GL_TEXTURE_MAG_FILTER;
+            pair<GLenum, GLuint> tex_param;
+            tex_param.first = GL_TEXTURE_MAG_FILTER;
             int value = stoi(samples[i]["magFilter"].asString());
             if (value == 9728)
-                gs.texParam = GL_NEAREST;
+                tex_param.second = GL_NEAREST;
             else if (value == 9729)
-                gs.texParam = GL_LINEAR;
+                tex_param.second = GL_LINEAR;
+            gs.texParams.emplace_back(tex_param);
         }
         if (samples[i].isMember("minFilter")) {
-            gs.texPname = GL_TEXTURE_MIN_FILTER;
+            pair<GLenum, GLuint> tex_param;
+            tex_param.first = GL_TEXTURE_MIN_FILTER;
             int value = stoi(samples[i]["minFilter"].asString());
             if (value == 9728)
-                gs.texParam = GL_NEAREST;
+                tex_param.second = GL_NEAREST;
             else if (value == 9729)
-                gs.texParam = GL_LINEAR;
+                tex_param.second = GL_LINEAR;
             else if (value == 9984)
-                gs.texParam = GL_NEAREST_MIPMAP_NEAREST;
+                tex_param.second = GL_NEAREST_MIPMAP_NEAREST;
             else if (value == 9985)
-                gs.texParam = GL_LINEAR_MIPMAP_NEAREST;
+                tex_param.second = GL_LINEAR_MIPMAP_NEAREST;
             else if (value == 9986)
-                gs.texParam = GL_NEAREST_MIPMAP_LINEAR;
+                tex_param.second = GL_NEAREST_MIPMAP_LINEAR;
             else if (value == 9987)
-                gs.texParam = GL_LINEAR_MIPMAP_LINEAR;
+                tex_param.second = GL_LINEAR_MIPMAP_LINEAR;
+            gs.texParams.emplace_back(tex_param);
         }
         gltfSampler.emplace_back(gs);
     }
@@ -518,6 +531,7 @@ void GLTF::addToScene(Scene *sc) {
                             pos_data += 3;
                         }
                     }
+                    // face index fill
                     int indices_buffer_view =
                         gltfAccessor[indices_idx].bufferView;
                     int indices_buffer =
@@ -540,8 +554,87 @@ void GLTF::addToScene(Scene *sc) {
                             obj->get_mesh()->addFace(face_idx++, vert);
                         }
                     }
+                    // tex coord data fill
+                    int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
+                    int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
+                    size_t tex_byte_len =
+                        gltfBufferView[tex_buffer_view].byteLength;
+                    size_t tex_offset =
+                        gltfBufferView[tex_buffer_view].byteOffset;
+                    float *tex_data = reinterpret_cast<float *>(
+                        gltfBufferData[tex_buffer]->data() + tex_offset);
+                    vert_idx = 0;
+                    for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
+                        if (gltfAccessor[tex_idx].type == VEC2) {
+                            Vector2f tex(tex_data[0], tex_data[1]);
+                            obj->get_mesh()->setVertexTextureCoord(vert_idx++,
+                                                                   tex);
+                            tex_data += 2;
+                        }
+                    }
+                    // material data fill
+                    int norm_tex_id =
+                        gltfMaterial[material_idx].normalTexture.index;
+                    int base_color_id =
+                        gltfMaterial[material_idx]
+                            .pbrMetallicRoughness.baseColorTexture.index;
+                    if (norm_tex_id == -1) {
+
+                    } else {
+                        int normSampler = gltfTexture[norm_tex_id].sampler;
+
+                        int source = gltfTexture[norm_tex_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        if (image_buffer_view != -1) {
+                            int image_buffer =
+                                gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes =
+                                gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset =
+                                gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data = reinterpret_cast<uint8_t *>(
+                                gltfBufferData[image_buffer]->data() +
+                                image_offset);
+                            obj->get_mesh()->material->normTextureId =
+                                texture.loadTexture(
+                                    image_data, image_bytes, IMAGE_JPEG,
+                                    gltfSampler[normSampler].texParams);
+                        } else if (gltfImage[source].uri.size()) {
+                            obj->get_mesh()->material->normTextureId =
+                                texture.loadTexture(
+                                    gltfImage[source].uri,
+                                    gltfSampler[normSampler].texParams);
+                        }
+                    }
+                    if (base_color_id == -1) {
+
+                    } else {
+                        int diffuseSampler = gltfTexture[base_color_id].sampler;
+
+                        int source = gltfTexture[base_color_id].source;
+                        int image_buffer_view = gltfImage[source].bufferView;
+                        if (image_buffer_view != -1) {
+                            int image_buffer =
+                                gltfBufferView[image_buffer_view].buffer;
+                            size_t image_bytes =
+                                gltfBufferView[image_buffer_view].byteLength;
+                            size_t image_offset =
+                                gltfBufferView[image_buffer_view].byteOffset;
+                            uint8_t *image_data = reinterpret_cast<uint8_t *>(
+                                gltfBufferData[image_buffer]->data() +
+                                image_offset);
+                            obj->get_mesh()->material->diffuseTextureId =
+                                texture.loadTexture(
+                                    image_data, image_bytes, IMAGE_JPEG,
+                                    gltfSampler[diffuseSampler].texParams);
+                        } else if (gltfImage[source].uri.size()) {
+                            obj->get_mesh()->material->diffuseTextureId =
+                                texture.loadTexture(
+                                    gltfImage[source].uri,
+                                    gltfSampler[diffuseSampler].texParams);
+                        }
+                    }
                 }
-                // obj->get_mesh()->ComputeVertexNormal();
                 obj->get_mesh()->meshFinalized();
                 sc->AddObject(obj);
             }

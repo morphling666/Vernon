@@ -49,6 +49,11 @@ public:
     std::string map_Kd; // color texture file to be applied to the diffuse
                         // reflectivity of the material
     GLuint textureId = 0;
+
+    GLuint normTextureId = 0;
+
+    GLuint diffuseTextureId = 0;
+
     PhysicalElement *sim_elem;
 };
 

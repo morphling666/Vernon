@@ -5,6 +5,59 @@ using namespace Eigen;
 
 Texture::Texture() {}
 
+GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
+                            ImageType type) {
+    vector<uint8_t> data(image_data, image_data + bytes_size);
+    cv::Mat img = imdecode(cv::Mat(data), IMREAD_COLOR);
+    cvtColor(img, img, COLOR_BGR2RGB);
+    GLsizei width = img.cols;
+    GLsizei height = img.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = img.row(i).clone();
+        img.row(i) = img.row(height - 1 - i) + 0;
+        img.row(height - 1 - i) = tmp + 0;
+    }
+    GLuint textureId;
+    glGenTextures(1, &textureId);
+    glBindTexture(GL_TEXTURE_2D, textureId);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, img.data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return textureId;
+}
+
+GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
+                            ImageType type,
+                            vector<pair<GLenum, GLuint>> &texParam) {
+    vector<uint8_t> data(image_data, image_data + bytes_size);
+    cv::Mat img = imdecode(cv::Mat(data), IMREAD_COLOR);
+    cvtColor(img, img, COLOR_BGR2RGB);
+    GLsizei width = img.cols;
+    GLsizei height = img.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = img.row(i).clone();
+        img.row(i) = img.row(height - 1 - i) + 0;
+        img.row(height - 1 - i) = tmp + 0;
+    }
+    GLuint textureId;
+    glGenTextures(1, &textureId);
+    glBindTexture(GL_TEXTURE_2D, textureId);
+    for (auto &param : texParam) {
+        glTexParameteri(GL_TEXTURE_2D, param.first, param.second);
+    }
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, img.data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return textureId;
+}
+
 GLuint Texture::loadTexture(string &name) {
     Mat img = imread(name, IMREAD_COLOR);
     cvtColor(img, img, COLOR_BGR2RGB);
@@ -23,6 +76,30 @@ GLuint Texture::loadTexture(string &name) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                     GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, img.data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return textureId;
+}
+
+GLuint Texture::loadTexture(string &name,
+                            vector<pair<GLenum, GLuint>> &texParam) {
+    Mat img = imread(name, IMREAD_COLOR);
+    cvtColor(img, img, COLOR_BGR2RGB);
+    GLsizei width = img.cols;
+    GLsizei height = img.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = img.row(i).clone();
+        img.row(i) = img.row(height - 1 - i) + 0;
+        img.row(height - 1 - i) = tmp + 0;
+    }
+    GLuint textureId;
+    glGenTextures(1, &textureId);
+    glBindTexture(GL_TEXTURE_2D, textureId);
+    for (auto &param : texParam) {
+        glTexParameteri(GL_TEXTURE_2D, param.first, param.second);
+    }
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
                  GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);

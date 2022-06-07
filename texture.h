@@ -6,14 +6,22 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 #include <eigen3/Eigen/Eigen>
+#include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
+
+enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
 
 class Texture {
 public:
     Texture();
     GLuint loadTexture(std::string &name);
+    GLuint loadTexture(std::string &name,
+                       std::vector<std::pair<GLenum, GLuint>> &texParam);
+    GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type);
+    GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type,
+                       std::vector<std::pair<GLenum, GLuint>> &texParam);
     GLuint loadCubeMapTexture(std::vector<std::string> &cube_map);
     void bindTexture(GLenum target, GLenum targeType, GLuint textureId);
     void loadCubeMapPixels(std::vector<std::string> &cube_map,

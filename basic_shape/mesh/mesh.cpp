@@ -261,8 +261,10 @@ void Mesh::render_face() {
     int sampler = 1;
     faceShader.SetUniformLocation(&sampler, SCALE_INT, 1, "sampler");
 
+    int normalMap = 2;
+    faceShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "normalMap");
     int textureSample = 0;
-
+    int normalSample = 0;
     //    unsigned int VBO, VAO, EBO;
     //    glGenVertexArrays(1, &VAO);
     //    glGenBuffers(1, &VBO);
@@ -282,6 +284,7 @@ void Mesh::render_face() {
                 int end = comp->second.material_desc[i].face_range.second;
                 string mtl_name = comp->second.material_desc[i].material_name;
                 if (materials.find(mtl_name) != materials.end()) {
+                    Texture tex;
                     faceShader.SetUniformLocation(
                         materials[mtl_name]->ka.data(), VECTOR3, 1, "ka");
                     faceShader.SetUniformLocation(
@@ -292,19 +295,38 @@ void Mesh::render_face() {
                         textureSample = 1;
                         Texture tex;
                         tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D,
-                                        materials[mtl_name]->textureId);
+                                        materials[mtl_name]->diffuseTextureId);
+                    } else if (materials[mtl_name]->diffuseTextureId != 0) {
+                        // printf("tex id=%d, sampler=%d\n",
+                        // materials[mtl_name]->diffuseTextureId,
+                        //                                materials[mtl_name]->diffuseSampler);
+                        textureSample = 1;
+                        tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D,
+                                        materials[mtl_name]->diffuseTextureId);
                     }
-
-                } else {
-                    faceShader.SetUniformLocation(material->ka.data(), VECTOR3,
-                                                  1, "ka");
-                    faceShader.SetUniformLocation(material->kd.data(), VECTOR3,
-                                                  1, "kd");
-                    faceShader.SetUniformLocation(material->ks.data(), VECTOR3,
-                                                  1, "ks");
+                    if (materials[mtl_name]->normTextureId != 0) {
+                        normalSample = 1;
+                        // printf("tex id=%d\n",
+                        // materials[mtl_name]->normTextureId);
+                        tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D,
+                                        materials[mtl_name]->normTextureId);
+                    }
                 }
+                //                else {
+                //                    faceShader.SetUniformLocation(material->ka.data(),
+                //                    VECTOR3,
+                //                                                  1, "ka");
+                //                    faceShader.SetUniformLocation(material->kd.data(),
+                //                    VECTOR3,
+                //                                                  1, "kd");
+                //                    faceShader.SetUniformLocation(material->ks.data(),
+                //                    VECTOR3,
+                //                                                  1, "ks");
+                //                }
                 faceShader.SetUniformLocation(&textureSample, SCALE_INT, 1,
                                               "textureSample");
+                faceShader.SetUniformLocation(&normalSample, SCALE_INT, 1,
+                                              "normalSample");
                 for (int j = start; j < end; ++j) {
                     if (face_map.find(j) != face_map.end()) {
                         size_t poly_num = faces_index[j].size();
@@ -521,6 +543,48 @@ void Mesh::getShadowMap() {
     glDeleteBuffers(1, &EBO);
 }
 
+void Mesh::getGBuffers() {
+    prepareForRender();
+    unsigned int EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    vector<int> triangle_index;
+    if (component_map.size()) {
+        for (auto comp = component_map.begin(); comp != component_map.end();
+             ++comp) {
+            for (size_t i = 0; i < comp->second.material_desc.size(); ++i) {
+                int start = comp->second.material_desc[i].face_range.first;
+                int end = comp->second.material_desc[i].face_range.second;
+                string mtl_name = comp->second.material_desc[i].material_name;
+                for (int j = start; j < end; ++j) {
+                    if (face_map.find(j) != face_map.end()) {
+                        size_t poly_num = faces_index[j].size();
+                        if (poly_num == 3) {
+                            triangle_index.insert(triangle_index.end(),
+                                                  faces_index[j].begin(),
+                                                  faces_index[j].end());
+                        } else {
+                            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                         faces_index[j].size() * sizeof(int),
+                                         faces_index[j].data(), GL_STATIC_DRAW);
+                            glDrawElements(GL_TRIANGLE_FAN,
+                                           faces_index[j].size(),
+                                           GL_UNSIGNED_INT, 0);
+                        }
+                    }
+                }
+            }
+        }
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index.size() * sizeof(int), triangle_index.data(),
+                     GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index.size(), GL_UNSIGNED_INT, 0);
+    }
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    glDeleteBuffers(1, &EBO);
+}
+
 vector<int> &Mesh::getAdjacentVertex(int u, int v) {
     vector<int> *adjacent_vert = new vector<int>();
     unordered_set<int> outer_edge;
@@ -615,7 +679,7 @@ void Mesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 ss >> value;
                 m->map_Kd = mtl_dir + value;
                 Texture tex;
-                m->textureId = tex.loadTexture(m->map_Kd);
+                m->diffuseTextureId = tex.loadTexture(m->map_Kd);
             }
         }
     }

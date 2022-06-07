@@ -161,8 +161,12 @@ void Scene::loadObject(std::string &objPath, objectType type) {
 }
 
 void Scene::initScene() {
-    Eigen::Vector3f pos(0, 80, 80);
-    Eigen::Vector3f intensity(5000, 5000, 5000);
+    //    Eigen::Vector3f pos(0, 80, 80);
+    //    Eigen::Vector3f intensity(5000, 5000, 5000);
+
+    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    Eigen::Vector3f intensity(20, 20, 20);
+    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
     //    Eigen::Vector3f pos(0, 6, 10);
     //    Eigen::Vector3f intensity(50, 50, 50);
     Light default_light(intensity, pos);
@@ -507,9 +511,17 @@ void Scene::render() {
     glBindFramebuffer(GL_FRAMEBUFFER, gbufferFrameBuffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
+    int shadowMap = 0;
+    gbufferShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "shadowMap");
+    gbufferShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                     "projection");
+    gbufferShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+                                     "model");
+    gbufferShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
+                                     "view");
     for (auto &obj : objects) {
         obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
+        obj->get_mesh()->getGBuffers();
     }
     gbufferShader.shaderRelease();
     // camera pass
