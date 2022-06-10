@@ -201,6 +201,9 @@ public:
         Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
         centriod.setZero();
         material = new Material(ka, kd, ks);
+        translation = glm::mat4(1.0);
+        scale = glm::mat4(1.0);
+        rotation = glm::mat4(1.0);
         initShader();
     }
     Mesh(std::string objFilePath) {
@@ -209,6 +212,9 @@ public:
         Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
         material = new Material(ka, kd, ks);
         centriod.setZero();
+        translation = glm::mat4(1.0);
+        scale = glm::mat4(1.0);
+        rotation = glm::mat4(1.0);
         loadObjectFile(objFilePath);
         initShader();
     }
@@ -345,6 +351,7 @@ public:
     Shader vertexShader;
     Shader edgeShader;
     Shader faceShader;
+    Shader GlobalIllumionShader; // ssr
     bool isActive = false;
     bool isSelectMode = false;
     GLuint VAO, VBO;
@@ -356,6 +363,9 @@ public:
     glm::mat4x4 lightMVP;
     GLuint depthTexture;
     GBuffer gBuffer;
+    glm::mat4 translation;
+    glm::mat4 scale;
+    glm::mat4 rotation;
 };
 
 #endif
