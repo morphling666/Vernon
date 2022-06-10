@@ -45,7 +45,7 @@ void Scene::hitObject(QPointF &pos) {
                      (current_window->height() >> 1);
     position_glm.z = 0.1f;
     position_glm.w = 1.0f;
-    position_glm = glm::inverse(view) * glm::transpose(model) *
+    position_glm = glm::transpose(model) * glm::inverse(view) *
                    glm::inverse(projection) * position_glm;
     Vector3f position(position_glm.x / position_glm.w,
                       position_glm.y / position_glm.w,
@@ -161,12 +161,12 @@ void Scene::loadObject(std::string &objPath, objectType type) {
 }
 
 void Scene::initScene() {
-    //    Eigen::Vector3f pos(0, 80, 80);
-    //    Eigen::Vector3f intensity(5000, 5000, 5000);
+    Eigen::Vector3f pos(0, 80, 80);
+    Eigen::Vector3f intensity(5000, 5000, 5000);
 
-    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    Eigen::Vector3f intensity(20, 20, 20);
-    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    //    Eigen::Vector3f intensity(20, 20, 20);
+    //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
     //    Eigen::Vector3f pos(0, 6, 10);
     //    Eigen::Vector3f intensity(50, 50, 50);
     Light default_light(intensity, pos);
@@ -178,16 +178,18 @@ void Scene::initScene() {
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
-    // float ratio = 1.0f;
+
     float ratio = current_window->width() / current_window->height();
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
 
-    view = mat4x4(1.0f);
-    view = glm::translate(view,
-                          glm::vec3(-camera.position.x(), -camera.position.y(),
-                                    -camera.position.z()));
-    model = mat4x4(1.0f);
+    translation = mat4x4(1.0f);
+    translation = glm::translate(translation, glm::vec3(-camera.position.x(),
+                                                        -camera.position.y(),
+                                                        -camera.position.z()));
+    rotation = mat4x4(1.0f);
     generateCameraRotate();
+    view = rotation * translation;
+
     vector<std::string> faces{
         "models/cubemap/Skybox/skybox/right.jpg",
         "models/cubemap/Skybox/skybox/left.jpg",
@@ -250,15 +252,24 @@ void Scene::initScene() {
 }
 
 void Scene::generateCameraRotate() {
-    model[0][0] = -camera.u.x();
-    model[0][1] = camera.v.x();
-    model[0][2] = -camera.direction.x();
-    model[1][0] = -camera.u.y();
-    model[1][1] = camera.v.y();
-    model[1][2] = -camera.direction.y();
-    model[2][0] = -camera.u.z();
-    model[2][1] = camera.v.z();
-    model[2][2] = -camera.direction.z();
+    //    model[0][0] = -camera.u.x();
+    //    model[0][1] = camera.v.x();
+    //    model[0][2] = -camera.direction.x();
+    //    model[1][0] = -camera.u.y();
+    //    model[1][1] = camera.v.y();
+    //    model[1][2] = -camera.direction.y();
+    //    model[2][0] = -camera.u.z();
+    //    model[2][1] = camera.v.z();
+    //    model[2][2] = -camera.direction.z();
+    rotation[0][0] = -camera.u.x();
+    rotation[0][1] = camera.v.x();
+    rotation[0][2] = -camera.direction.x();
+    rotation[1][0] = -camera.u.y();
+    rotation[1][1] = camera.v.y();
+    rotation[1][2] = -camera.direction.y();
+    rotation[2][0] = -camera.u.z();
+    rotation[2][1] = camera.v.z();
+    rotation[2][2] = -camera.direction.z();
 }
 
 void Scene::setRenderMode(int mode) {
@@ -277,32 +288,49 @@ void printMatrix(glm::mat4x4 mat) {
 
 void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     QPointF offset = cur_pos - prev_pos;
-    // vec4 move(offset.x(), -offset.y(), 0.0f, 1.0f);
     vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight / 2,
               0.0f, 1.0f);
-    // printf("move x=%f, move y=%f\n",move.x, move.y);
-    move = glm::transpose(model) * move;
+
+    move = glm::transpose(rotation) * move;
     vec4 dir(camera.direction.x(), camera.direction.y(), camera.direction.z(),
              1.0f);
     vec3 newdir(dir.x + move.x, dir.y + move.y, dir.z + move.z);
     Vector3f newDir(newdir.x, newdir.y, newdir.z);
     camera.direction = newDir.normalized();
+
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction).normalized();
     generateCameraRotate();
+    view = rotation * translation;
+    // based on sphere coordinates
+    //    float phi = (offset.x() * M_PI_2 / screenWidth);
+    //    float theta = M_PI / 2.0 + M_PI * ( offset.y() / screenHeight) / 4.0;
+
+    //    vec4 d(sin(theta) * sin(phi), cos(theta), -sin(theta) *
+    //    cos(phi), 1.0);
+
+    //    d = glm::transpose(rotation) * d;
+    //    Vector3f newDir(d.x, d.y, d.z);
+    //    camera.direction = newDir.normalized();
+
+    //    Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
+    //    camera.v = (up - up.dot(camera.direction) *
+    //    camera.direction).normalized(); camera.u =
+    //    camera.v.cross(camera.direction).normalized(); generateCameraRotate();
 }
 
 void Scene::updateWheelMove(QPointF &delta) {
     camera.position += (delta.y() / 100.0) * camera.direction;
-    view = mat4x4(1.0f);
-    view = glm::translate(view,
-                          glm::vec3(-camera.position.x(), -camera.position.y(),
-                                    -camera.position.z()));
+
+    translation = mat4x4(1.0f);
+    translation = glm::translate(translation, glm::vec3(-camera.position.x(),
+                                                        -camera.position.y(),
+                                                        -camera.position.z()));
+    view = rotation * translation;
 }
 
 void Scene::cameraMove(Direction dir, float move_rate) {
-    // cout<<camera.direction<<endl;
     switch (dir) {
     case FORWARD:
         camera.position += move_rate * camera.direction;
@@ -323,11 +351,12 @@ void Scene::cameraMove(Direction dir, float move_rate) {
         camera.position -= move_rate * camera.v;
         break;
     }
-    view = mat4x4(1.0f);
-    view = glm::translate(view,
-                          glm::vec3(-camera.position.x(), -camera.position.y(),
-                                    -camera.position.z()));
 
+    translation = mat4x4(1.0f);
+    translation = glm::translate(translation, glm::vec3(-camera.position.x(),
+                                                        -camera.position.y(),
+                                                        -camera.position.z()));
+    view = rotation * translation;
     //    light_transport_coeff.clear();
     //    for (auto &obj : objects) {
     //        vector<Vector3f> normals;
@@ -343,6 +372,7 @@ void Scene::render_default() {
     if (!current_window)
         return;
     sceneShader.shaderBind();
+
     sceneShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
                                    "projection");
     sceneShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
@@ -393,6 +423,7 @@ void Scene::renderEnvironment() {
     glm::mat4x4 new_view = glm::mat4x4(glm::mat3(view));
     envShader.SetUniformLocation(glm::value_ptr(new_view), MATRIX4x4, 1,
                                  "view");
+
     envShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     envShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
                                  "projection");
@@ -400,8 +431,7 @@ void Scene::renderEnvironment() {
     envShader.SetUniformLocation(&cube_map, SCALE_INT, 1, "cubeMap");
     // skybox cube
     glBindVertexArray(skyboxVAO);
-    //    glActiveTexture(GL_TEXTURE0);
-    //    glBindTexture(GL_TEXTURE_CUBE_MAP, envTextureId);
+
     Texture texture;
     texture.bindTexture(GL_TEXTURE0, GL_TEXTURE_CUBE_MAP, envTextureId);
     glDrawArrays(GL_TRIANGLES, 0, 36);
@@ -462,6 +492,7 @@ void Scene::render() {
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
     glm::vec3 pos(lights[0].position.x(), lights[0].position.y(),
                   lights[0].position.z());
+
     mat4x4 modelview =
         glm::lookAt(pos, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
     vector<Vector3f> box_vertex;
@@ -486,7 +517,7 @@ void Scene::render() {
                                     aabb.maxVertex.x() + box_scale * range_x,
                                     aabb.minVertex.y() - box_scale * range_y,
                                     aabb.maxVertex.y() + box_scale * range_y,
-                                    -aabb.maxVertex.z(),
+                                    -aabb.maxVertex.z() - box_scale * range_z,
                                     -aabb.minVertex.z() + box_scale * range_z);
 
     mat4x4 lightMVP = prog * modelview;
@@ -519,9 +550,13 @@ void Scene::render() {
                                      "model");
     gbufferShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
                                      "view");
+    int Kd = 1;
+    gbufferShader.SetUniformLocation(&Kd, SCALE_INT, 1, "Kd");
+    int Nt = 2;
+    gbufferShader.SetUniformLocation(&Nt, SCALE_INT, 1, "Nt");
     for (auto &obj : objects) {
         obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
-        obj->get_mesh()->getGBuffers();
+        // obj->get_mesh()->getGBuffers();
     }
     gbufferShader.shaderRelease();
     // camera pass
@@ -537,6 +572,7 @@ void Scene::render() {
 
     buffer.release();
     renderEnvironment();
+    // render_default();
 }
 
 void Scene::initMotion(float fps) {

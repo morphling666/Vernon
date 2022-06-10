@@ -17,11 +17,12 @@ out highp float outDepth;
 
 
 void main() {
-    outPos = vec4(aPos, 1.0);
-    outNormal = inNormal;
+    outPos = model * vec4(aPos, 1.0);
+    outNormal = vec4(model * vec4(inNormal, 1.0)).xyz;
+    //outNormal = inNormal;
     TextureCoord = inTex;
     outLightMVP = lightMVP;
 
-    gl_Position = projection * model * view * vec4(aPos, 1.0);
+    gl_Position = projection * view * model * vec4(aPos, 1.0);
     outDepth = gl_Position.w;
 }

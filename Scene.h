@@ -44,6 +44,9 @@ public:
         current_window = nullptr;
         renderMode = FACES_MODE;
         selected_objects = nullptr;
+        model = glm::mat4x4(1.0);
+        translation = glm::mat4x4(1.0);
+        rotation = glm::mat4x4(1.0);
     }
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
@@ -51,6 +54,9 @@ public:
         screenWidth = scr_width;
         screenHeight = scr_height;
         selected_objects = nullptr;
+        model = glm::mat4x4(1.0);
+        translation = glm::mat4x4(1.0);
+        rotation = glm::mat4x4(1.0);
     }
     void setName(std::string name) { scene_name = name; }
     void loadGLTFScene(std::string &filename);
@@ -119,6 +125,8 @@ private:
     glm::mat4x4 projection;
     glm::mat4x4 model;
     glm::mat4x4 view;
+    glm::mat4x4 translation;
+    glm::mat4x4 rotation;
     int screenWidth;
     int screenHeight;
     GLfloat skyboxVertices[108] = {

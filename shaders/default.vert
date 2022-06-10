@@ -20,10 +20,10 @@ uniform mat4 depthMVP;
 
 void main()
 {
-    gl_Position = projection * model * view * vec4(aPos, 1.0);
-    //outNormal = (model * vec4(inNormal, 0.0)).xyz;
-    outNormal = inNormal;
-    outPos = aPos;
+    gl_Position = projection * view * model * vec4(aPos, 1.0);
+    outNormal = vec4(model * vec4(inNormal, 0.0)).xyz;
+    //outNormal = inNormal;
+    outPos = vec4(model * vec4(aPos, 1.0)).xyz;
     texCoord = inTex;
     ShadowCoord = depthMVP * vec4(aPos, 1.0);
     outLa = inLa;

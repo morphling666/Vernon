@@ -87,7 +87,7 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
 float simpleShadowMap(vec3 progCoord) {
     vec3 light_dir = lightPos - outPos;
     vec3 light_dir_norm = normalize(light_dir);
-    //float bias = 0.003;
+    //float bias = 0.001;
     float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
     float visibility = 1.0;
 
@@ -173,6 +173,7 @@ vec3 blinnPhong() {
     //vec3 La = outLa;
     vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, pos_normal), 0), 32.0);
     vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
+    //vec3 res_color = pow(clamp(color, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
     //vec3 res_color = La;
     return res_color;
 }

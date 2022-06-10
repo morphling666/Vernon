@@ -45,6 +45,6 @@ void main() {
     FragData[0] = vec4(kd, 1.0);
     FragData[1] = vec4(vec3(outDepth), 1.0);
     FragData[2] = vec4(ApplyTangentNormalMap(), 1.0);
-    FragData[3] = vec4(vec3(SimpleShadowMap(outPos.xyz, 5e-3)), 1.0);
+    FragData[3] = vec4(vec3(SimpleShadowMap(outPos.xyz, 1e-2)), 1.0);
     FragData[4] = outPos;
 }
