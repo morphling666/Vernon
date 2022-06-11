@@ -635,6 +635,28 @@ void GLTF::addToScene(Scene *sc) {
                         }
                     }
                 }
+                Matrix3d rot = gltfNode[node_idx].rotation.toRotationMatrix();
+                // cout<<"rot="<<rot<<endl;
+                glm::mat4 scale(1.0);
+                glm::mat4 translation(1.0);
+                glm::mat4 rotation(1.0);
+                scale =
+                    glm::scale(scale, glm::vec3(gltfNode[node_idx].scale.x(),
+                                                gltfNode[node_idx].scale.y(),
+                                                gltfNode[node_idx].scale.z()));
+                translation = glm::translate(
+                    translation, glm::vec3(gltfNode[node_idx].translation.x(),
+                                           gltfNode[node_idx].translation.y(),
+                                           gltfNode[node_idx].translation.z()));
+                // cout<<"trans="<<gltfNode[node_idx].translation<<endl;
+                for (int i = 0; i < 3; ++i) {
+                    for (int j = 0; j < 3; ++j) {
+                        rotation[i][j] = rot(j, i);
+                    }
+                }
+                obj->get_mesh()->translation = translation;
+                obj->get_mesh()->scale = scale;
+                obj->get_mesh()->rotation = rotation;
                 obj->get_mesh()->meshFinalized();
                 sc->AddObject(obj);
             }

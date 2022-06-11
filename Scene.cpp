@@ -161,11 +161,11 @@ void Scene::loadObject(std::string &objPath, objectType type) {
 }
 
 void Scene::initScene() {
-    Eigen::Vector3f pos(0, 80, 80);
-    Eigen::Vector3f intensity(5000, 5000, 5000);
+    //    Eigen::Vector3f pos(0, 80, 80);
+    //    Eigen::Vector3f intensity(5000, 5000, 5000);
 
-    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    //    Eigen::Vector3f intensity(20, 20, 20);
+    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    Eigen::Vector3f intensity(20, 20, 20);
     //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
     //    Eigen::Vector3f pos(0, 6, 10);
     //    Eigen::Vector3f intensity(50, 50, 50);
@@ -173,8 +173,11 @@ void Scene::initScene() {
     AddLight(default_light);
 
     projection = glm::mat4(1.0f);
-    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
-    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    //    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
+    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    camera.direction = (target - camera.position).normalized();
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
@@ -474,27 +477,57 @@ void Scene::render() {
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
 
-    GBuffer buffer;
     GLuint shadowMapFrameBuffer;
-    GBufferStatus status = buffer.prepareGBufferTexture(
-        shadowMapFrameBuffer, resolution, resolution, SHADOW_TEXTURE);
-    if (status != GBufferSuccess) {
+    glGenFramebuffers(1, &shadowMapFrameBuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFrameBuffer);
+    GLuint shadowTexture;
+    glGenTextures(1, &shadowTexture);
+    glBindTexture(GL_TEXTURE_2D, shadowTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, resolution, resolution, 0,
+                 GL_RGBA, GL_FLOAT, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, shadowTexture,
+                         0);
+    GLuint attachments[1] = {GL_COLOR_ATTACHMENT0};
+    glDrawBuffers(1, attachments);
+    GLuint rboDepth;
+    glGenRenderbuffers(1, &rboDepth);
+    glBindRenderbuffer(GL_RENDERBUFFER, rboDepth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, resolution,
+                          resolution);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                              GL_RENDERBUFFER, rboDepth);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        std::cout << "shadow map framebuffer not complete!" << std::endl;
+        glDeleteTextures(1, &shadowTexture);
+        glDeleteFramebuffers(1, &shadowMapFrameBuffer);
         return;
     }
+    GBuffer buffer;
     GLuint gbufferFrameBuffer;
-    status = buffer.prepareGBufferTexture(
+    GBufferStatus status = buffer.prepareGBufferTexture(
         gbufferFrameBuffer, 2 * current_window->width(),
-        2 * current_window->height(),
-        NORMAL_TEXTURE | DIFFUSE_TEXTURE | DEPTH_TEXTURE | POS_TEXTURE);
+        2 * current_window->height());
+    //    GBufferStatus status = buffer.prepareGBufferTexture(
+    //        gbufferFrameBuffer, resolution, resolution);
     if (status != GBufferSuccess) {
         return;
     }
+    //    cout<<"create:"<<endl;
+    //    cout<<buffer.diffuseTextureID<<" "<<buffer.depthTextureID<<"
+    //    "<<buffer.normalTextureID<<" "<<
+    //          buffer.shadowTextureID<<" "<<buffer.posTextureID<<endl;
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
     glm::vec3 pos(lights[0].position.x(), lights[0].position.y(),
                   lights[0].position.z());
-
-    mat4x4 modelview =
-        glm::lookAt(pos, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    // glm::vec3 target(0.0);
+    glm::vec3 target(pos.x + lightDir.x(), pos.y + lightDir.y(),
+                     pos.z + lightDir.z());
+    mat4x4 modelview = glm::lookAt(pos, target, glm::vec3(0.0f, 1.0f, 0.0f));
     vector<Vector3f> box_vertex;
     BoundBox aabb_orig = bvh.getRootBoundbox();
     glm::vec4 vert(aabb_orig.minVertex(0), aabb_orig.minVertex(1),
@@ -511,7 +544,6 @@ void Scene::render() {
     float range_y = aabb.maxVertex.y() - aabb.minVertex.y();
     float range_z = aabb.maxVertex.z() - aabb.minVertex.z();
     float box_scale = 0.5;
-    // cout<<range_x<<" "<<range_y<<" "<<range_z<<endl;
 
     mat4x4 prog = glm::ortho<float>(aabb.minVertex.x() - box_scale * range_x,
                                     aabb.maxVertex.x() + box_scale * range_x,
@@ -520,25 +552,28 @@ void Scene::render() {
                                     -aabb.maxVertex.z() - box_scale * range_z,
                                     -aabb.minVertex.z() + box_scale * range_z);
 
-    mat4x4 lightMVP = prog * modelview;
+    mat4x4 lightVP = prog * modelview;
     // shadow pass
     shadowShader.shaderBind();
-    shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
-                                    "lightMVP");
     glViewport(0, 0, resolution, resolution);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFrameBuffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
+        glm::mat4 obj_model = obj->get_mesh()->translation *
+                              obj->get_mesh()->rotation *
+                              obj->get_mesh()->scale;
+        mat4x4 lightMVP = lightVP * obj_model;
+        shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
+                                        "lightMVP");
         obj->get_mesh()->getShadowMap();
     }
     shadowShader.shaderRelease();
     // gbuffer pass
     gbufferShader.shaderBind();
-    gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
-                                     "lightMVP");
-    glViewport(0, 0, resolution, resolution);
+    glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
+    // glViewport(0, 0, resolution, resolution);
     glBindFramebuffer(GL_FRAMEBUFFER, gbufferFrameBuffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -546,8 +581,6 @@ void Scene::render() {
     gbufferShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "shadowMap");
     gbufferShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
                                      "projection");
-    gbufferShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                     "model");
     gbufferShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
                                      "view");
     int Kd = 1;
@@ -555,8 +588,15 @@ void Scene::render() {
     int Nt = 2;
     gbufferShader.SetUniformLocation(&Nt, SCALE_INT, 1, "Nt");
     for (auto &obj : objects) {
-        obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
-        // obj->get_mesh()->getGBuffers();
+        glm::mat obj_model = obj->get_mesh()->translation *
+                             obj->get_mesh()->rotation * obj->get_mesh()->scale;
+        gbufferShader.SetUniformLocation(glm::value_ptr(obj_model), MATRIX4x4,
+                                         1, "model");
+        mat4x4 lightMVP = lightVP * obj_model;
+        gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1,
+                                         "lightMVP");
+        obj->get_mesh()->setShadowMap(lightMVP, shadowTexture);
+        obj->get_mesh()->getGBuffers();
     }
     gbufferShader.shaderRelease();
     // camera pass
@@ -566,11 +606,14 @@ void Scene::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
-        // obj->get_mesh()->setShadowMap(lightMVP, buffer.shadowTextureID);
+        obj->get_mesh()->setGBuffer(buffer);
+        obj->get_mesh()->enableGlobalIllumination = true;
         obj->render(renderMode);
     }
 
     buffer.release();
+    glDeleteTextures(1, &shadowTexture);
+    glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
     // render_default();
 }

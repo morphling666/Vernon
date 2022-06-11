@@ -5,18 +5,20 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 
-#define NORMAL_TEXTURE 0x00001
-#define DIFFUSE_TEXTURE 0x00010
-#define SHADOW_TEXTURE 0x00100
-#define DEPTH_TEXTURE 0x01000
+#define DIFFUSE_TEXTURE 0x00001
+#define DEPTH_TEXTURE 0x00010
+#define NORMAL_TEXTURE 0x00100
+#define SHADOW_TEXTURE 0x01000
 #define POS_TEXTURE 0x10000
 
 enum GBufferStatus { GBufferSuccess, GBufferFail };
 class GBuffer {
 public:
     GBuffer();
+    GBuffer(const GBuffer &buffer);
+    GBuffer &operator=(const GBuffer &buffer);
     GBufferStatus prepareGBufferTexture(GLuint &frameBufferID, int width,
-                                        int height, unsigned tex_type);
+                                        int height);
     void release();
     Texture texture;
     GLuint normalTextureID;
@@ -25,6 +27,7 @@ public:
     GLuint depthTextureID;
     GLuint posTextureID;
     std::vector<GLuint> activeTextureID;
+    std::vector<GLenum> tex_attach;
     std::vector<GLuint> frameBuffers;
 };
 
