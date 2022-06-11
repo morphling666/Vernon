@@ -262,6 +262,7 @@ public:
         lightMVP = MVP;
         depthTexture = tex;
     }
+    void setGBuffer(GBuffer &buffer) { gBuffer = buffer; }
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(Mesh *voronoi);
     void ComputeVertexNormal();
@@ -343,8 +344,18 @@ public:
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;
     std::map<EdgePair, std::vector<int>> quadric_error;
     // std::vector<Operation> operation_log;
+    // accelarate render, so we prepare vertex information and face index when
+    // mesh finalize
     std::vector<float> render_buffer;
+    std::unordered_map<std::string,
+                       std::unordered_map<std::string, std::vector<int>>>
+        triangle_index_buffer;
+    std::unordered_map<std::string,
+                       std::unordered_map<std::string, std::vector<int>>>
+        non_triangle_face_index;
     std::vector<std::vector<int>> faces_index;
+
+    bool enableGlobalIllumination = false;
     Eigen::Vector3f centriod;
     coordinate coord;
     Shader coordShader;

@@ -87,8 +87,8 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
 float simpleShadowMap(vec3 progCoord) {
     vec3 light_dir = lightPos - outPos;
     vec3 light_dir_norm = normalize(light_dir);
-    //float bias = 0.001;
-    float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
+    float bias = 0.005;
+    //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
     float visibility = 1.0;
 
     if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
@@ -157,23 +157,18 @@ vec3 blinnPhong() {
         color = pow(texture(sampler, texCoord).rgb, vec3(2.2));
     } else
         color = kd;
-    vec3 pos_normal;
-    if(normalSample == 1) {
-        pos_normal = normalize(texture(normalMap, texCoord).rgb);
-    } else {
-        pos_normal = outNormal;
-        //pos_normal = texture(normalMap, texCoord).rgb;
-    }
+    vec3 pos_normal = outNormal;
     float r_square = dot(light_dir, light_dir);
     float diff = max(dot(light_dir_norm, pos_normal), 0);
     vec3 Ld = color * intensity/r_square * diff;
+    //vec3 Ld = color * intensity * diff;
     vec3 view_norm = normalize(cameraPos - outPos);
     vec3 middle = normalize(view_norm + light_dir_norm);
     vec3 La = 0.05 * ka * color;
     //vec3 La = outLa;
     vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, pos_normal), 0), 32.0);
-    vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
-    //vec3 res_color = pow(clamp(color, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
+    //vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
+    vec3 res_color = pow(clamp(color, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
     //vec3 res_color = La;
     return res_color;
 }
@@ -189,9 +184,9 @@ void main()
     float visibility = 1.0;
     vec3 progCoord = calcProgCoord();
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
-    //visibility = simpleShadowMap(progCoord);
+    visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    visibility = PCSS(progCoord);
+    //visibility = PCSS(progCoord);
     vec3 blinnPhongColor = blinnPhong();
     FragColor = vec4(visibility * blinnPhongColor, 1.0);
     /*float vis = 1.0f;

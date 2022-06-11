@@ -8,7 +8,7 @@ uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
 
-out mat4 outLightMVP;
+out vec4 ShadowCoord;
 
 out highp vec2 TextureCoord;
 out highp vec3 outNormal;
@@ -19,10 +19,9 @@ out highp float outDepth;
 void main() {
     outPos = model * vec4(aPos, 1.0);
     outNormal = vec4(model * vec4(inNormal, 1.0)).xyz;
-    //outNormal = inNormal;
+    outNormal = normalize(outNormal);
     TextureCoord = inTex;
-    outLightMVP = lightMVP;
-
+    ShadowCoord = lightMVP * vec4(aPos, 1.0);
     gl_Position = projection * view * model * vec4(aPos, 1.0);
     outDepth = gl_Position.w;
 }
