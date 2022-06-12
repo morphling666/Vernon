@@ -1,5 +1,4 @@
 #include "gltf.h"
-#include <fstream>
 #include <iostream>
 using namespace std;
 using namespace Eigen;
@@ -133,18 +132,36 @@ GLTFSampler &GLTFSampler::operator=(const GLTFSampler &gs) {
 
 GLTF::GLTF() {}
 
-void GLTF::loadGLTF(std::string &filename) {
-    fstream gltf(filename);
-    if (!gltf.is_open()) {
-        cerr << "gltf file not found!" << endl;
-        return;
+void GLTF::parserBinaryFormat(std::string &filename, fstream &gltf) {
+    size_t chunk_bytes = header.length - sizeof(GLTFHeader);
+    size_t chunk_pos = 0;
+    while (chunk_pos < chunk_bytes) {
+        uint32_t chunk_header[2];
+        gltf.read((char *)chunk_header, sizeof(chunk_header));
+        chunk_pos += sizeof(chunk_header);
+        size_t chunkLength = chunk_header[0];
+        char *content = new char[chunkLength];
+        gltf.read(content, chunkLength);
+        if (chunk_header[1] == GLTF_CHUNK_JSON_TYPE) {
+            cout << "json" << endl;
+            Json::Value root;
+            Json::Reader reader;
+            bool parsingSuccessful =
+                reader.parse(content, content + chunkLength, root);
+            if (!parsingSuccessful) {
+                cout << "Error parsing the string" << endl;
+                return;
+            }
+            jsonParser(filename, root);
+        } else if (chunk_header[1] == GLTF_CHUNK_BIN_TYPE) {
+            cout << "bin" << endl;
+        }
+        chunk_pos += chunkLength;
+        delete[] content;
     }
-    Json::Value root;
-    Json::Reader reader;
-    bool parsingSuccessful = reader.parse(gltf, root);
-    if (!parsingSuccessful) {
-        cout << "Error parsing the string" << endl;
-    }
+}
+
+void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     const Json::Value asset = root["asset"];
     const Json::Value scene = root["scene"];
     const Json::Value scenes = root["scenes"];
@@ -492,7 +509,32 @@ void GLTF::loadGLTF(std::string &filename) {
         gltfBufferData.emplace_back(std::move(buffer_data));
         // cout<< "dec=" << buffer_data->size() << endl;
     }
+}
+
+void GLTF::loadGLTF(std::string &filename) {
+    fstream gltf(filename);
+    if (!gltf.is_open()) {
+        cerr << "gltf file not found!" << endl;
+        return;
+    }
+    gltf.read((char *)&header, sizeof(GLTFHeader));
+    if (header.magic == GLTF_MAGIC_NUMBER) {
+        parserBinaryFormat(filename, gltf);
+        return;
+    } else {
+        gltf.seekg(0, ios::beg);
+    }
+    Json::Value root;
+    Json::Reader reader;
+    bool parsingSuccessful = reader.parse(gltf, root);
+
+    if (!parsingSuccessful) {
+        cout << "Error parsing the string" << endl;
+        return;
+    }
     gltf.close();
+    jsonParser(filename, root);
+
 }
 
 void GLTF::addToScene(Scene *sc) {
