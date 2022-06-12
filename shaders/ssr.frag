@@ -165,7 +165,7 @@ bool RayMarch(vec3 ori, vec3 dir, out vec3 hitPos) {
     return false;
 }
 
-#define SAMPLE_NUM 12
+#define SAMPLE_NUM 8
 
 void main() {
     float s = InitRand(gl_FragCoord.xy);
@@ -178,13 +178,13 @@ void main() {
     L = EvalDiffuse(wi, wo, uv) * EvalDirectionalLight(uv);
     vec3 g_normal = GetGBufferNormalWorld(uv);
     g_normal = normalize(g_normal);
+    vec3 b1,b2;
+    LocalBasis(g_normal, b1, b2);
     vec3 L_indir = vec3(0.0);
     for(int i = 0; i < SAMPLE_NUM; ++i) {
         float pdf;
         vec3 dir = SampleHemisphereUniform(s, pdf);
         //vec3 dir = SampleHemisphereCos(s, pdf);
-        vec3 b1,b2;
-        LocalBasis(g_normal, b1, b2);
         //dir = dir.x * b1 + dir.y * b2 + dir.z * g_normal;
         dir = normalize(mat3(b1, b2, g_normal) * dir);
         vec3 hit_pos;
