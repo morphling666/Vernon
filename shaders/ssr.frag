@@ -124,7 +124,7 @@ vec3 EvalDiffuse(vec3 wi, vec3 wo, vec2 uv) {
     vec3 outNormal = normalize(GetGBufferNormalWorld(uv));
     float diff = max(dot(wi, outNormal), 0);
     vec3 L = GetGBufferDiffuse(uv);
-    return L * diff;
+    return L * diff * INV_PI;
 }
 
 /*
@@ -133,7 +133,7 @@ vec3 EvalDiffuse(vec3 wi, vec3 wo, vec2 uv) {
  *
  */
 vec3 EvalDirectionalLight(vec2 uv) {
-    vec3 L = vec3(1.0);//uLightRadiance;
+    vec3 L = uLightRadiance;
     float vis = GetGBufferuShadow(uv);
     return vis * L;
 }

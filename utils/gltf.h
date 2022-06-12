@@ -7,6 +7,7 @@
 #include "Scene.h"
 #include "base64.h"
 #include <eigen3/Eigen/Eigen>
+#include <fstream>
 #include <json/json.h>
 #include <string>
 
@@ -133,12 +134,35 @@ struct GLTFSampler {
     //    GLint texParam;
 };
 
+// gltf format details see
+// https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html#glb-file-format-specification
+
+#define GLTF_MAGIC_NUMBER 0x46546C67 // ascii "glTF"
+#define GLTF_CHUNK_JSON_TYPE 0x4E4F534A
+#define GLTF_CHUNK_BIN_TYPE 0x004E4942
+
+struct GLTFHeader {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t length;
+};
+
+struct GLTFChunk {
+    uint32_t chunkLength;
+    uint32_t chunkType;
+    uint8_t *chunkData;
+};
+
 class GLTF {
 public:
     GLTF();
     void loadGLTF(std::string &filename);
+    void parserBinaryFormat(std::string &filename, std::fstream &gltf);
     void addToScene(Scene *sc);
+    void jsonParser(std::string &filename, Json::Value &root);
+
     Texture texture;
+    GLTFHeader header;
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;
