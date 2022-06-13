@@ -8,6 +8,41 @@
 #include <QOpenGLWidget>
 #include <eigen3/Eigen/Eigen>
 
+struct NormalDistributionFunction {
+    virtual double compute(Eigen::Vector3f &n, Eigen::Vector3f &h,
+                           double rough) = 0;
+};
+
+struct GGX : public NormalDistributionFunction {
+    double compute(Eigen::Vector3f &n, Eigen::Vector3f &h, double rough) {
+        double alpha_2 = pow(rough, 4);
+        return alpha_2 / (M_PI * pow(n.dot(h), 2) * pow(alpha_2 - 1 + 1, 2));
+    }
+};
+
+class MicrofacetBRDF {
+public:
+    MicrofacetBRDF();
+    MicrofacetBRDF(float above, float below, double rough,
+                   NormalDistributionFunction *f);
+    double computeBRDF(Eigen::Vector3f &incident, Eigen::Vector3f &outgoing,
+                       Eigen::Vector3f &normal);
+    double computeFresnelTerm(Eigen::Vector3f &incident,
+                              Eigen::Vector3f &outgoing);
+    double computeShadowMaskingTerm(Eigen::Vector3f &incident,
+                                    Eigen::Vector3f &outgoing);
+    double computeNormalDistribution(Eigen::Vector3f &n, Eigen::Vector3f &h);
+
+protected:
+    float n1 = 1.0;
+    float n2 = 1.0;
+    double roughness = 1.0;
+    double R0;
+    NormalDistributionFunction *NDF;
+};
+
+class DisneyBRDF {};
+
 class Material {
 public:
     Material() {}

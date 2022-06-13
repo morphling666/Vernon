@@ -4,10 +4,14 @@ uniform vec3 ka;
 uniform vec3 kd;
 uniform vec3 ks;
 uniform vec3 lightPos;
+uniform vec3 lightDir;
 uniform vec3 cameraPos;
 uniform vec3 intensity;
-uniform int textureSample;
+uniform vec3 lightRadiance;
+uniform int albedoSample;
 uniform int normalSample;
+uniform float metallic;
+uniform float roughness;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
@@ -16,7 +20,7 @@ in highp vec4 ShadowCoord;
 out vec4 FragColor;
 in vec3 outLa;
 
-uniform sampler2D sampler;
+uniform sampler2D albedoMap;
 uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
 #define NUM_SAMPLES 20
@@ -92,7 +96,7 @@ float simpleShadowMap(vec3 progCoord) {
     float visibility = 1.0;
 
     if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
-        visibility = 0.5;
+        visibility = 0.2;
     return visibility;
 }
 
@@ -153,8 +157,8 @@ vec3 blinnPhong() {
     vec3 light_dir_norm = normalize(light_dir);
 
     vec3 color;
-    if(textureSample == 1) {
-        color = pow(texture(sampler, texCoord).rgb, vec3(2.2));
+    if(albedoSample == 1) {
+        color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
     } else
         color = kd;
     vec3 pos_normal = outNormal;
@@ -165,10 +169,12 @@ vec3 blinnPhong() {
     vec3 view_norm = normalize(cameraPos - outPos);
     vec3 middle = normalize(view_norm + light_dir_norm);
     //vec3 La = 0.05 * ka * color;
-    vec3 La = outLa * 0.2;
+    vec3 La = outLa;
     vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, pos_normal), 0), 32.0);
-    vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
-    //vec3 res_color = pow(clamp(color, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
+    color = Ld + Ls + La;
+    color = color / (color + vec3(1.0));
+    //vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
+    vec3 res_color = pow(color, vec3(1.0 / 2.2));
     //vec3 res_color = La;
     return res_color;
 }
@@ -179,19 +185,80 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 
-void main()
+float DistributionGGX(vec3 N, vec3 H, float roughness)
 {
-    float visibility = 1.0;
-    vec3 progCoord = calcProgCoord();
-    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
-    //visibility = simpleShadowMap(progCoord);
-    //visibility = PCF(progCoord, texelSize.x);
-    visibility = PCSS(progCoord);
-    vec3 blinnPhongColor = blinnPhong();
-    FragColor = vec4(visibility * blinnPhongColor, 1.0);
-    /*float vis = 1.0f;
-    if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
-        vis = 0.5;
-    float depthValue = unpack(texture(shadowMap, progCoord.xy));
-    FragColor = vis * vec4(vec3(depthValue), 1.0);*/
+   // TODO: To calculate GGX NDF here
+    float alpha_2 = pow(roughness, 2);
+    return alpha_2 / (PI * pow(dot(N, H), 2) * pow(alpha_2 - 1 + 1, 2));
 }
+
+float GeometrySchlickGGX(float NdotV, float roughness)
+{
+    // TODO: To calculate Smith G1 here
+    float k = pow(roughness + 1, 2) / 8.0;
+    return NdotV / (NdotV * (1.0 - k) + k);
+}
+
+float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
+{
+    // TODO: To calculate Smith G here
+
+    return GeometrySchlickGGX(dot(N, V), roughness) * GeometrySchlickGGX(dot(N, L), roughness);
+}
+
+vec3 fresnelSchlick(vec3 F0, vec3 V, vec3 H)
+{
+    // TODO: To calculate Schlick F here
+    return F0 + (vec3(1.0) - F0) * pow(1.0 - cos(dot(V, H)), 5);
+}
+
+void main(void) {
+    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+
+    vec3 N = normalize(outNormal);
+    vec3 V = normalize(cameraPos - outPos);
+    float NdotV = max(dot(N, V), 0.0);
+
+    vec3 F0 = vec3(0.04);
+    F0 = mix(F0, albedo, metallic);
+
+    vec3 Lo = vec3(0.0);
+
+    vec3 L = normalize(lightDir);
+    vec3 H = normalize(V + L);
+    float NdotL = max(dot(N, L), 0.0);
+
+    vec3 radiance = vec3(20.0);
+
+    float NDF = DistributionGGX(N, H, roughness);
+    float G   = GeometrySmith(N, V, L, roughness);
+    vec3 F = fresnelSchlick(F0, V, H);
+
+    vec3 numerator    = NDF * G * F;
+    float denominator = max((4.0 * NdotL * NdotV), 0.001);
+    vec3 BRDF = numerator / denominator;
+
+    Lo += BRDF * radiance * NdotL;
+    vec3 color = Lo;
+
+    color = color / (color + vec3(1.0));
+    color = pow(color, vec3(1.0/2.2));
+    FragColor = vec4(color, 1.0);
+}
+
+//void main()
+//{
+//    float visibility = 1.0;
+//    vec3 progCoord = calcProgCoord();
+//    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
+//    //visibility = simpleShadowMap(progCoord);
+//    //visibility = PCF(progCoord, texelSize.x);
+//    visibility = PCSS(progCoord);
+//    vec3 blinnPhongColor = blinnPhong();
+//    FragColor = vec4(visibility * blinnPhongColor, 1.0);
+//    /*float vis = 1.0f;
+//    if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
+//        vis = 0.5;
+//    float depthValue = unpack(texture(shadowMap, progCoord.xy));
+//    FragColor = vis * vec4(vec3(depthValue), 1.0);*/
+//}

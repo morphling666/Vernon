@@ -161,23 +161,27 @@ void Scene::loadObject(std::string &objPath, objectType type) {
 }
 
 void Scene::initScene() {
+    // default light
     //    Eigen::Vector3f pos(0, 80, 80);
     //    Eigen::Vector3f intensity(5000, 5000, 5000);
-
-    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    Eigen::Vector3f intensity(20, 20, 20);
+    // cave light
+    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    //    Eigen::Vector3f intensity(20, 20, 20);
     //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-    //    Eigen::Vector3f pos(0, 6, 10);
-    //    Eigen::Vector3f intensity(50, 50, 50);
+    // pbr light
+    Eigen::Vector3f pos(100, 0, 100);
+    Eigen::Vector3f intensity(1, 1, 1);
     Light default_light(intensity, pos);
     AddLight(default_light);
 
     projection = glm::mat4(1.0f);
-    //    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
-    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
-    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
-    camera.direction = (target - camera.position).normalized();
+    // default camera
+    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
+    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    // cave camera
+    //    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    //    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    //    camera.direction = (target - camera.position).normalized();
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
