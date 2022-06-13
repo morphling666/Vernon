@@ -143,7 +143,7 @@ void GLTF::parserBinaryFormat(std::string &filename, fstream &gltf) {
         char *content = new char[chunkLength];
         gltf.read(content, chunkLength);
         if (chunk_header[1] == GLTF_CHUNK_JSON_TYPE) {
-            cout << "json" << endl;
+            // cout << "json" << endl;
             Json::Value root;
             Json::Reader reader;
             bool parsingSuccessful =
@@ -154,11 +154,15 @@ void GLTF::parserBinaryFormat(std::string &filename, fstream &gltf) {
             }
             jsonParser(filename, root);
         } else if (chunk_header[1] == GLTF_CHUNK_BIN_TYPE) {
-            cout << "bin" << endl;
+            // cout << "bin=" << chunkLength << endl;
+            unique_ptr<vector<uint8_t>> bin_data(
+                new vector<uint8_t>(content, content + chunkLength));
+            gltfBufferData[0] = std::move(bin_data);
         }
         chunk_pos += chunkLength;
         delete[] content;
     }
+    gltf.close();
 }
 
 void GLTF::jsonParser(std::string &filename, Json::Value &root) {
@@ -234,6 +238,14 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             trans.y() = stod(translation_vec[1].asString());
             trans.z() = stod(translation_vec[2].asString());
             gn.translation = trans;
+        }
+        if (nodes[i].isMember("children")) {
+            const Json::Value children_nodes = nodes[i]["children"];
+            int nodes_size = children_nodes.size();
+            for (int j = 0; j < nodes_size; ++j) {
+                int node_id = stoi(children_nodes[j].asString());
+                gn.children.emplace_back(node_id);
+            }
         }
         gltfNode.emplace_back(gn);
     }
@@ -479,7 +491,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     }
     int buffers_size = buffers.size();
     Base64 decoder;
-
+    // cout<<"buffer size=" << buffers_size<<endl;
     for (int i = 0; i < buffers_size; ++i) {
         unique_ptr<vector<uint8_t>> buffer_data(new vector<uint8_t>());
         if (buffers[i].isMember("byteLength")) {
@@ -534,174 +546,177 @@ void GLTF::loadGLTF(std::string &filename) {
     }
     gltf.close();
     jsonParser(filename, root);
+}
 
+void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node) {
+    int node_size = node.children.size();
+    if (!node_size) {
+        if (node.mesh_index != -1) {
+            Triangle *obj = new Triangle();
+            int mesh_idx = node.mesh_index;
+            for (size_t k = 0; k < gltfMesh[mesh_idx].primitives.size(); ++k) {
+                int pos_idx =
+                    gltfMesh[mesh_idx].primitives[k].attributes.POSITION;
+                int norm_idx =
+                    gltfMesh[mesh_idx].primitives[k].attributes.NORMAL;
+                int tex_idx =
+                    gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD_0;
+                int indices_idx = gltfMesh[mesh_idx].primitives[k].indices;
+                int material_idx = gltfMesh[mesh_idx].primitives[k].material;
+                // position data fill
+                int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
+                int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
+                size_t pos_byte_len =
+                    gltfBufferView[pos_buffer_view].byteLength;
+                size_t pos_offset = gltfBufferView[pos_buffer_view].byteOffset;
+                float *pos_data = reinterpret_cast<float *>(
+                    gltfBufferData[pos_buffer]->data() + pos_offset);
+                int vert_idx = 0;
+                for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
+                    if (gltfAccessor[pos_idx].type == VEC3) {
+                        Vector3f position(pos_data[0], pos_data[1],
+                                          pos_data[2]);
+                        obj->get_mesh()->addVertex(vert_idx++, position);
+                        pos_data += 3;
+                    }
+                }
+                // face index fill
+                int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
+                int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
+                size_t indices_offset =
+                    gltfBufferView[indices_buffer_view].byteOffset;
+                unsigned short *indices_data =
+                    reinterpret_cast<unsigned short *>(
+                        gltfBufferData[indices_buffer]->data() +
+                        indices_offset);
+                int face_idx = 0;
+
+                for (int l = 0; l < gltfAccessor[indices_idx].count; l += 3) {
+                    if (gltfAccessor[indices_idx].type == SCALAR) {
+                        vector<int> vert(3, 0);
+                        vert[0] = indices_data[l];
+                        vert[1] = indices_data[l + 1];
+                        vert[2] = indices_data[l + 2];
+                        obj->get_mesh()->addFace(face_idx++, vert);
+                    }
+                }
+                // tex coord data fill
+                int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
+                int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
+                size_t tex_byte_len =
+                    gltfBufferView[tex_buffer_view].byteLength;
+                size_t tex_offset = gltfBufferView[tex_buffer_view].byteOffset;
+                float *tex_data = reinterpret_cast<float *>(
+                    gltfBufferData[tex_buffer]->data() + tex_offset);
+                vert_idx = 0;
+                for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
+                    if (gltfAccessor[tex_idx].type == VEC2) {
+                        Vector2f tex(tex_data[0], tex_data[1]);
+                        obj->get_mesh()->setVertexTextureCoord(vert_idx++, tex);
+                        tex_data += 2;
+                    }
+                }
+                // material data fill
+                int norm_tex_id =
+                    gltfMaterial[material_idx].normalTexture.index;
+                int base_color_id =
+                    gltfMaterial[material_idx]
+                        .pbrMetallicRoughness.baseColorTexture.index;
+                if (norm_tex_id == -1) {
+
+                } else {
+                    int normSampler = gltfTexture[norm_tex_id].sampler;
+
+                    int source = gltfTexture[norm_tex_id].source;
+                    int image_buffer_view = gltfImage[source].bufferView;
+                    if (image_buffer_view != -1) {
+                        int image_buffer =
+                            gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes =
+                            gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset =
+                            gltfBufferView[image_buffer_view].byteOffset;
+                        uint8_t *image_data = reinterpret_cast<uint8_t *>(
+                            gltfBufferData[image_buffer]->data() +
+                            image_offset);
+                        obj->get_mesh()->material->normTextureId =
+                            texture.loadTexture(
+                                image_data, image_bytes, IMAGE_JPEG,
+                                gltfSampler[normSampler].texParams);
+                    } else if (gltfImage[source].uri.size()) {
+                        obj->get_mesh()->material->normTextureId =
+                            texture.loadTexture(
+                                gltfImage[source].uri,
+                                gltfSampler[normSampler].texParams);
+                    }
+                }
+                if (base_color_id == -1) {
+
+                } else {
+                    int diffuseSampler = gltfTexture[base_color_id].sampler;
+
+                    int source = gltfTexture[base_color_id].source;
+                    int image_buffer_view = gltfImage[source].bufferView;
+                    if (image_buffer_view != -1) {
+                        int image_buffer =
+                            gltfBufferView[image_buffer_view].buffer;
+                        size_t image_bytes =
+                            gltfBufferView[image_buffer_view].byteLength;
+                        size_t image_offset =
+                            gltfBufferView[image_buffer_view].byteOffset;
+                        uint8_t *image_data = reinterpret_cast<uint8_t *>(
+                            gltfBufferData[image_buffer]->data() +
+                            image_offset);
+                        obj->get_mesh()->material->diffuseTextureId =
+                            texture.loadTexture(
+                                image_data, image_bytes, IMAGE_JPEG,
+                                gltfSampler[diffuseSampler].texParams);
+                    } else if (gltfImage[source].uri.size()) {
+                        obj->get_mesh()->material->diffuseTextureId =
+                            texture.loadTexture(
+                                gltfImage[source].uri,
+                                gltfSampler[diffuseSampler].texParams);
+                    }
+                }
+            }
+            Matrix3d rot = node.rotation.toRotationMatrix();
+            // cout<<"rot="<<rot<<endl;
+            glm::mat4 scale(1.0);
+            glm::mat4 translation(1.0);
+            glm::mat4 rotation(1.0);
+            scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(),
+                                                node.scale.z()));
+            translation =
+                glm::translate(translation, glm::vec3(node.translation.x(),
+                                                      node.translation.y(),
+                                                      node.translation.z()));
+            // cout<<"trans="<<node.translation<<endl;
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    rotation[i][j] = rot(j, i);
+                }
+            }
+            obj->get_mesh()->translation = translation;
+            obj->get_mesh()->scale = scale;
+            obj->get_mesh()->rotation = rotation;
+            obj->get_mesh()->meshFinalized();
+            sc->AddObject(obj);
+        }
+    } else {
+        for (int i = 0; i < node_size; ++i) {
+            int node_idx = node.children[i];
+            recursiveGLTFNodeHandle(sc, gltfNode[node_idx]);
+        }
+    }
 }
 
 void GLTF::addToScene(Scene *sc) {
     for (size_t i = 0; i < gltfScene.size(); ++i) {
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
-            if (gltfNode[node_idx].mesh_index != -1) {
-                Triangle *obj = new Triangle();
-                int mesh_idx = gltfNode[node_idx].mesh_index;
-                for (size_t k = 0; k < gltfMesh[mesh_idx].primitives.size();
-                     ++k) {
-                    int pos_idx =
-                        gltfMesh[mesh_idx].primitives[k].attributes.POSITION;
-                    int norm_idx =
-                        gltfMesh[mesh_idx].primitives[k].attributes.NORMAL;
-                    int tex_idx =
-                        gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD_0;
-                    int indices_idx = gltfMesh[mesh_idx].primitives[k].indices;
-                    int material_idx =
-                        gltfMesh[mesh_idx].primitives[k].material;
-                    // position data fill
-                    int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
-                    int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
-                    size_t pos_byte_len =
-                        gltfBufferView[pos_buffer_view].byteLength;
-                    size_t pos_offset =
-                        gltfBufferView[pos_buffer_view].byteOffset;
-                    float *pos_data = reinterpret_cast<float *>(
-                        gltfBufferData[pos_buffer]->data() + pos_offset);
-                    int vert_idx = 0;
-                    for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
-                        if (gltfAccessor[pos_idx].type == VEC3) {
-                            Vector3f position(pos_data[0], pos_data[1],
-                                              pos_data[2]);
-                            obj->get_mesh()->addVertex(vert_idx++, position);
-                            pos_data += 3;
-                        }
-                    }
-                    // face index fill
-                    int indices_buffer_view =
-                        gltfAccessor[indices_idx].bufferView;
-                    int indices_buffer =
-                        gltfBufferView[indices_buffer_view].buffer;
-                    size_t indices_offset =
-                        gltfBufferView[indices_buffer_view].byteOffset;
-                    unsigned short *indices_data =
-                        reinterpret_cast<unsigned short *>(
-                            gltfBufferData[indices_buffer]->data() +
-                            indices_offset);
-                    int face_idx = 0;
-
-                    for (int l = 0; l < gltfAccessor[indices_idx].count;
-                         l += 3) {
-                        if (gltfAccessor[indices_idx].type == SCALAR) {
-                            vector<int> vert(3, 0);
-                            vert[0] = indices_data[l];
-                            vert[1] = indices_data[l + 1];
-                            vert[2] = indices_data[l + 2];
-                            obj->get_mesh()->addFace(face_idx++, vert);
-                        }
-                    }
-                    // tex coord data fill
-                    int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
-                    int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
-                    size_t tex_byte_len =
-                        gltfBufferView[tex_buffer_view].byteLength;
-                    size_t tex_offset =
-                        gltfBufferView[tex_buffer_view].byteOffset;
-                    float *tex_data = reinterpret_cast<float *>(
-                        gltfBufferData[tex_buffer]->data() + tex_offset);
-                    vert_idx = 0;
-                    for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
-                        if (gltfAccessor[tex_idx].type == VEC2) {
-                            Vector2f tex(tex_data[0], tex_data[1]);
-                            obj->get_mesh()->setVertexTextureCoord(vert_idx++,
-                                                                   tex);
-                            tex_data += 2;
-                        }
-                    }
-                    // material data fill
-                    int norm_tex_id =
-                        gltfMaterial[material_idx].normalTexture.index;
-                    int base_color_id =
-                        gltfMaterial[material_idx]
-                            .pbrMetallicRoughness.baseColorTexture.index;
-                    if (norm_tex_id == -1) {
-
-                    } else {
-                        int normSampler = gltfTexture[norm_tex_id].sampler;
-
-                        int source = gltfTexture[norm_tex_id].source;
-                        int image_buffer_view = gltfImage[source].bufferView;
-                        if (image_buffer_view != -1) {
-                            int image_buffer =
-                                gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes =
-                                gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset =
-                                gltfBufferView[image_buffer_view].byteOffset;
-                            uint8_t *image_data = reinterpret_cast<uint8_t *>(
-                                gltfBufferData[image_buffer]->data() +
-                                image_offset);
-                            obj->get_mesh()->material->normTextureId =
-                                texture.loadTexture(
-                                    image_data, image_bytes, IMAGE_JPEG,
-                                    gltfSampler[normSampler].texParams);
-                        } else if (gltfImage[source].uri.size()) {
-                            obj->get_mesh()->material->normTextureId =
-                                texture.loadTexture(
-                                    gltfImage[source].uri,
-                                    gltfSampler[normSampler].texParams);
-                        }
-                    }
-                    if (base_color_id == -1) {
-
-                    } else {
-                        int diffuseSampler = gltfTexture[base_color_id].sampler;
-
-                        int source = gltfTexture[base_color_id].source;
-                        int image_buffer_view = gltfImage[source].bufferView;
-                        if (image_buffer_view != -1) {
-                            int image_buffer =
-                                gltfBufferView[image_buffer_view].buffer;
-                            size_t image_bytes =
-                                gltfBufferView[image_buffer_view].byteLength;
-                            size_t image_offset =
-                                gltfBufferView[image_buffer_view].byteOffset;
-                            uint8_t *image_data = reinterpret_cast<uint8_t *>(
-                                gltfBufferData[image_buffer]->data() +
-                                image_offset);
-                            obj->get_mesh()->material->diffuseTextureId =
-                                texture.loadTexture(
-                                    image_data, image_bytes, IMAGE_JPEG,
-                                    gltfSampler[diffuseSampler].texParams);
-                        } else if (gltfImage[source].uri.size()) {
-                            obj->get_mesh()->material->diffuseTextureId =
-                                texture.loadTexture(
-                                    gltfImage[source].uri,
-                                    gltfSampler[diffuseSampler].texParams);
-                        }
-                    }
-                }
-                Matrix3d rot = gltfNode[node_idx].rotation.toRotationMatrix();
-                // cout<<"rot="<<rot<<endl;
-                glm::mat4 scale(1.0);
-                glm::mat4 translation(1.0);
-                glm::mat4 rotation(1.0);
-                scale =
-                    glm::scale(scale, glm::vec3(gltfNode[node_idx].scale.x(),
-                                                gltfNode[node_idx].scale.y(),
-                                                gltfNode[node_idx].scale.z()));
-                translation = glm::translate(
-                    translation, glm::vec3(gltfNode[node_idx].translation.x(),
-                                           gltfNode[node_idx].translation.y(),
-                                           gltfNode[node_idx].translation.z()));
-                // cout<<"trans="<<gltfNode[node_idx].translation<<endl;
-                for (int i = 0; i < 3; ++i) {
-                    for (int j = 0; j < 3; ++j) {
-                        rotation[i][j] = rot(j, i);
-                    }
-                }
-                obj->get_mesh()->translation = translation;
-                obj->get_mesh()->scale = scale;
-                obj->get_mesh()->rotation = rotation;
-                obj->get_mesh()->meshFinalized();
-                sc->AddObject(obj);
-            }
+            // cout<<"node
+            // id="<<node_idx<<"mesh="<<gltfNode[node_idx].mesh_index<<endl;
+            recursiveGLTFNodeHandle(sc, gltfNode[node_idx]);
         }
     }
     gltfScene.clear();
