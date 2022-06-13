@@ -37,6 +37,7 @@ struct HalfEdgeVertex {
         edge = NULL;
         isBoundary = false;
         tex = Eigen::Vector2f::Zero();
+        normal = Eigen::Vector3f::Zero();
     }
     Eigen::Vector3f position;
     Eigen::Vector3f normal;
