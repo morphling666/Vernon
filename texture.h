@@ -22,6 +22,7 @@ public:
     GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type);
     GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type,
                        std::vector<std::pair<GLenum, GLuint>> &texParam);
+    GLuint createTexture(Eigen::Vector3f &color);
     GLuint loadCubeMapTexture(std::vector<std::string> &cube_map);
     void bindTexture(GLenum target, GLenum targeType, GLuint textureId);
     void loadCubeMapPixels(std::vector<std::string> &cube_map,

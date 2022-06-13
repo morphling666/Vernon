@@ -262,18 +262,31 @@ void Mesh::render_face() {
         faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
                                       "view");
 
+        Vector3f light_dir = Vector3f(0, 0, -1);
+        Vector3f light_intensity(1, 1, 1);
+        //    Vector3f light_dir(0.39048811, -0.89896828, 0.19843153);
+        //    Vector3f light_intensity(20, 20, 20);
+        //    Vector3f light_pos(-0.45, 5.40507, 0.637043);
+        faceShader.SetUniformLocation(light_dir.data(), VECTOR3, 1, "lightDir");
+        faceShader.SetUniformLocation(light_intensity.data(), VECTOR3, 1,
+                                      "lightRadiance");
+
         faceShader.SetUniformLocation(light.position.data(), VECTOR3, 1,
                                       "lightPos");
         faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
                                       "cameraPos");
         faceShader.SetUniformLocation(light.intensity.data(), VECTOR3, 1,
                                       "intensity");
-        int sampler = 1;
-        faceShader.SetUniformLocation(&sampler, SCALE_INT, 1, "sampler");
+        float metallic = 1.0;
+        float roughness = 0.75;
+        faceShader.SetUniformLocation(&metallic, SCALE_FLOAT, 1, "metallic");
+        faceShader.SetUniformLocation(&roughness, SCALE_FLOAT, 1, "roughness");
+        int albedoMap = 1;
+        faceShader.SetUniformLocation(&albedoMap, SCALE_INT, 1, "albedoMap");
 
         int normalMap = 2;
         faceShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "normalMap");
-        int textureSample = 0;
+        int albedoSample = 0;
         int normalSample = 0;
 
         prepareForRender();
@@ -298,13 +311,12 @@ void Mesh::render_face() {
                         faceShader.SetUniformLocation(
                             materials[mtl_name]->ks.data(), VECTOR3, 1, "ks");
                         if (materials[mtl_name]->map_Kd.size()) {
-                            textureSample = 1;
-                            Texture tex;
+                            albedoSample = 1;
                             tex.bindTexture(
                                 GL_TEXTURE1, GL_TEXTURE_2D,
                                 materials[mtl_name]->diffuseTextureId);
                         } else if (materials[mtl_name]->diffuseTextureId != 0) {
-                            textureSample = 1;
+                            albedoSample = 1;
                             tex.bindTexture(
                                 GL_TEXTURE1, GL_TEXTURE_2D,
                                 materials[mtl_name]->diffuseTextureId);
@@ -315,8 +327,8 @@ void Mesh::render_face() {
                                             materials[mtl_name]->normTextureId);
                         }
                     }
-                    faceShader.SetUniformLocation(&textureSample, SCALE_INT, 1,
-                                                  "textureSample");
+                    faceShader.SetUniformLocation(&albedoSample, SCALE_INT, 1,
+                                                  "albedoSample");
                     faceShader.SetUniformLocation(&normalSample, SCALE_INT, 1,
                                                   "normalSample");
                     glBufferData(

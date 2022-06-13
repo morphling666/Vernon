@@ -132,6 +132,26 @@ GLuint Texture::loadCubeMapTexture(vector<string> &cube_map) {
     return textureID;
 }
 
+GLuint Texture::createTexture(Eigen::Vector3f &color) {
+    uint8_t single_color[4] = {static_cast<uint8_t>(color.x() * 255),
+                               static_cast<uint8_t>(color.y() * 255),
+                               static_cast<uint8_t>(color.z() * 255), 255};
+    GLuint textureId;
+    glGenTextures(1, &textureId);
+    glBindTexture(GL_TEXTURE_2D, textureId);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                 single_color);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return textureId;
+}
+
 void Texture::bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
     glActiveTexture(target);
     glBindTexture(targeType, textureId);
