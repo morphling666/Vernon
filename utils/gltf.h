@@ -27,7 +27,7 @@ struct GLTFNode {
     Eigen::Quaterniond rotation;
     Eigen::Vector3d translation;
     Eigen::Vector3d scale;
-    std::vector<GLTFNode *> children;
+    std::vector<int> children;
     int mesh_index = -1;
 };
 
@@ -160,7 +160,7 @@ public:
     void parserBinaryFormat(std::string &filename, std::fstream &gltf);
     void addToScene(Scene *sc);
     void jsonParser(std::string &filename, Json::Value &root);
-
+    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes);
     Texture texture;
     GLTFHeader header;
     std::vector<GLTFScene> gltfScene;

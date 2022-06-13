@@ -607,7 +607,7 @@ void Scene::render() {
 
     for (auto &obj : objects) {
         obj->get_mesh()->setGBuffer(buffer);
-        obj->get_mesh()->enableGlobalIllumination = true;
+        // obj->get_mesh()->enableGlobalIllumination = true;
         obj->render(renderMode);
     }
 
