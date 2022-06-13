@@ -616,6 +616,22 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node) {
                         tex_data += 2;
                     }
                 }
+                int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
+                int norm_buffer = gltfBufferView[norm_buffer_view].buffer;
+                size_t norm_byte_len =
+                    gltfBufferView[norm_buffer_view].byteLength;
+                size_t norm_offset =
+                    gltfBufferView[norm_buffer_view].byteOffset;
+                float *norm_data = reinterpret_cast<float *>(
+                    gltfBufferData[norm_buffer]->data() + norm_offset);
+                vert_idx = 0;
+                for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
+                    if (gltfAccessor[norm_idx].type == VEC3) {
+                        Vector3f norm(norm_data[0], norm_data[1], norm_data[2]);
+                        obj->get_mesh()->setVertexNormal(vert_idx++, norm);
+                        norm_data += 3;
+                    }
+                }
                 // material data fill
                 int norm_tex_id =
                     gltfMaterial[material_idx].normalTexture.index;

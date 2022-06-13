@@ -278,7 +278,7 @@ void Mesh::render_face() {
         faceShader.SetUniformLocation(light.intensity.data(), VECTOR3, 1,
                                       "intensity");
         float metallic = 1.0;
-        float roughness = 0.75;
+        float roughness = 0.2;
         faceShader.SetUniformLocation(&metallic, SCALE_FLOAT, 1, "metallic");
         faceShader.SetUniformLocation(&roughness, SCALE_FLOAT, 1, "roughness");
         int albedoMap = 1;
@@ -1600,11 +1600,13 @@ void Mesh::MeanCurvature(int mode) {
 void Mesh::ComputeVertexNormal() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        // cout<<"normal i="<<i<<endl;
-        Vector3f normal =
-            ComputeNormal(it->second->position, getAllAdjacentEdge(i));
+        if (it->second->normal == Vector3f::Zero()) {
+            // cout<<"should not here"<<endl;
+            Vector3f normal =
+                ComputeNormal(it->second->position, getAllAdjacentEdge(i));
 
-        vertex_map[i]->normal = normal;
+            vertex_map[i]->normal = normal;
+        }
     }
 }
 

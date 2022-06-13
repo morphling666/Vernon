@@ -189,7 +189,7 @@ float DistributionGGX(vec3 N, vec3 H, float roughness)
 {
    // TODO: To calculate GGX NDF here
     float alpha_2 = pow(roughness, 2);
-    return alpha_2 / (PI * pow(dot(N, H), 2) * pow(alpha_2 - 1 + 1, 2));
+    return alpha_2 / (PI * pow(pow(dot(N, H), 2) * (alpha_2 - 1) + 1, 2));
 }
 
 float GeometrySchlickGGX(float NdotV, float roughness)
