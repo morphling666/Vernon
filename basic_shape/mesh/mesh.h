@@ -349,6 +349,7 @@ public:
                        std::unordered_map<std::string, std::vector<int>>>
         non_triangle_face_index;
     std::vector<std::vector<int>> faces_index;
+    std::vector<Eigen::Vector3f> true_vertex_position;
 
     bool enableGlobalIllumination = false;
     Eigen::Vector3f centriod;

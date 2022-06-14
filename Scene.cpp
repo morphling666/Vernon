@@ -38,19 +38,17 @@ void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
 }
 
 void Scene::hitObject(QPointF &pos) {
-    glm::vec4 position_glm;
-    position_glm.x = (pos.x() - (current_window->width() >> 1)) /
-                     (current_window->width() >> 1);
-    position_glm.y = -(pos.y() - (current_window->height() >> 1)) /
-                     (current_window->height() >> 1);
-    position_glm.z = 0.1f;
-    position_glm.w = 1.0f;
-    position_glm = glm::transpose(model) * glm::inverse(view) *
-                   glm::inverse(projection) * position_glm;
-    Vector3f position(position_glm.x / position_glm.w,
-                      position_glm.y / position_glm.w,
-                      position_glm.z / position_glm.w);
-    // cout << position << endl;
+    glm::vec4 screen_pos;
+    screen_pos.x = (pos.x() - (current_window->width() >> 1)) /
+                   (current_window->width() >> 1);
+    screen_pos.y = -(pos.y() - (current_window->height() >> 1)) /
+                   (current_window->height() >> 1);
+    screen_pos.z = 0.01f;
+    screen_pos.w = 1.0f;
+    glm::vec4 world_pos = glm::inverse(projection * view) * screen_pos;
+
+    Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
+                      world_pos.z / world_pos.w);
     if (!objects.size()) {
         selected_objects = NULL;
         return;
@@ -265,15 +263,6 @@ void Scene::initScene() {
 }
 
 void Scene::generateCameraRotate() {
-    //    model[0][0] = -camera.u.x();
-    //    model[0][1] = camera.v.x();
-    //    model[0][2] = -camera.direction.x();
-    //    model[1][0] = -camera.u.y();
-    //    model[1][1] = camera.v.y();
-    //    model[1][2] = -camera.direction.y();
-    //    model[2][0] = -camera.u.z();
-    //    model[2][1] = camera.v.z();
-    //    model[2][2] = -camera.direction.z();
     rotation[0][0] = -camera.u.x();
     rotation[0][1] = camera.v.x();
     rotation[0][2] = -camera.direction.x();
