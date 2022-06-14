@@ -62,9 +62,9 @@ Intersection Mesh::rayIntersect(Ray &ray) {
     intersect.t = numeric_limits<float>::max();
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         HalfEdgeEdge *edge = it->second->edge;
-        Vector3f v0 = edge->vertex->position;
-        Vector3f v1 = edge->next->vertex->position;
-        Vector3f v2 = edge->next->next->vertex->position;
+        Vector3f v0 = true_vertex_position[edge->vertex->vertex_id];
+        Vector3f v1 = true_vertex_position[edge->next->vertex->vertex_id];
+        Vector3f v2 = true_vertex_position[edge->next->next->vertex->vertex_id];
         Vector3f e1 = v1 - v0;
         Vector3f e2 = v2 - v0;
         Vector3f P = ray.direction.cross(e2);
@@ -1029,7 +1029,7 @@ void Mesh::loadObjectFile(std::string &objFilePath) {
 }
 
 void Mesh::buildHierachyBoundBox() {
-    vector<Vector3f> vertex_position(max_vert_idx, Vector3f::Zero());
+    true_vertex_position.resize(max_vert_idx, Vector3f::Zero());
     float min_x = numeric_limits<float>::max();
     float min_y = numeric_limits<float>::max();
     float min_z = numeric_limits<float>::max();
@@ -1040,15 +1040,18 @@ void Mesh::buildHierachyBoundBox() {
         glm::vec4 tmp_vertex(it->second->position(0), it->second->position(1),
                              it->second->position(2), 1.0);
         tmp_vertex = model * tmp_vertex;
+        true_vertex_position[it->first] =
+            Vector3f(tmp_vertex.x, tmp_vertex.y, tmp_vertex.z);
         min_x = tmp_vertex.x < min_x ? tmp_vertex.x : min_x;
         min_y = tmp_vertex.y < min_y ? tmp_vertex.y : min_y;
-        min_z = tmp_vertex.z < min_x ? tmp_vertex.z : min_z;
+        min_z = tmp_vertex.z < min_z ? tmp_vertex.z : min_z;
 
         max_x = tmp_vertex.x > max_x ? tmp_vertex.x : max_x;
         max_y = tmp_vertex.y > max_y ? tmp_vertex.y : max_y;
         max_z = tmp_vertex.z > max_z ? tmp_vertex.z : max_z;
     }
     topBoundBox.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
+
     // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
@@ -1688,12 +1691,12 @@ void Mesh::meshFinalized() {
             int end = comp->second.material_desc[i].face_range.second;
             string mtl_name = comp->second.material_desc[i].material_name;
             if (materials[mtl_name]->diffuseTextureId == 0) {
-                cout << "no diff" << endl;
+                // cout << "no diff" << endl;
                 materials[mtl_name]->diffuseTextureId =
                     tex.createTexture(materials[mtl_name]->kd);
             }
             if (materials[mtl_name]->normTextureId == 0) {
-                cout << "no normal" << endl;
+                // cout << "no normal" << endl;
                 Vector3f default_normal(0.5, 0.5, 1.0);
                 materials[mtl_name]->normTextureId =
                     tex.createTexture(default_normal);

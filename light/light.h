@@ -46,28 +46,6 @@ public:
     ~PointLight() {}
 };
 
-// class Light {
-// public:
-//    Light() {
-//        intensity = Eigen::Vector3f::Zero();
-//        position = Eigen::Vector3f::Zero();
-//        type = POINT_LIGHT;
-//    }
-//    Light(Eigen::Vector3f &inten, Eigen::Vector3f &pos) {
-//        intensity = inten;
-//        position = pos;
-//        type = POINT_LIGHT;
-//    }
-//    Light(const Light &l) {
-//        intensity = l.intensity;
-//        position = l.position;
-//        type = l.type;
-//    }
-//    Eigen::Vector3f intensity;
-//    Eigen::Vector3f position;
-//    LightType type;
-//};
-
 class DirectionalLight : public Light {
 public:
     DirectionalLight() {
