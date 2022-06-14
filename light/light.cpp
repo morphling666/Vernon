@@ -41,7 +41,7 @@ mat4 PointLight::getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f 
         max_y = aabb[i].y > max_y ? aabb[i].y : max_y;
         max_z = aabb[i].z > max_z ? aabb[i].z : max_z;
     }
-    float box_scale = 0.5;
+    float box_scale = 0.0;
     float range_x = max_x - min_x;
     float range_y = max_y - min_y;
     float range_z = max_z - min_z;

@@ -128,7 +128,7 @@ vec3 EvalDiffuse(vec3 wi, vec3 wo, vec2 uv) {
     vec3 outNormal = normalize(GetGBufferNormalWorld(uv));
     float diff = max(dot(wi, outNormal), 0);
     vec3 L = GetGBufferDiffuse(uv);
-    return L * diff;// * INV_PI;
+    return L * diff * INV_PI;
 }
 
 #define POINT_LIGHT             0
@@ -171,7 +171,7 @@ bool RayMarch(vec3 ori, vec3 dir, out vec3 hitPos) {
     return false;
 }
 
-#define SAMPLE_NUM 2
+#define SAMPLE_NUM 8
 
 void main() {
     float s = InitRand(gl_FragCoord.xy);

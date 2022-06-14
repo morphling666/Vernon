@@ -95,12 +95,15 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
 float simpleShadowMap(vec3 progCoord) {
     vec3 light_dir = lightPos - outPos;
     vec3 light_dir_norm = normalize(light_dir);
-    float bias = 0.005;
+    //float bias = 0.005;
+    float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
+    bias = clamp(bias, 0, 0.01);
     //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
+
     float visibility = 1.0;
 
     if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
-        visibility = 0.2;
+        visibility = 0.5;
     return visibility;
 }
 
@@ -109,8 +112,10 @@ float findBlocker(vec3 progCoord) {
     int blockers = 0;
     vec3 light_dir = lightPos - outPos;
     vec3 light_dir_norm = normalize(light_dir);
-    //float bias = 0.003;
-    float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
+
+    float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
+    bias = clamp(bias, 0, 0.01);
+    //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
 
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     for(int x = -1; x <= 1; ++x)
@@ -133,8 +138,10 @@ float findBlocker(vec3 progCoord) {
 float PCF(vec3 progCoord, float filter_size) {
     vec3 light_dir = lightPos - outPos;
     vec3 light_dir_norm = normalize(light_dir);
-    //float bias = 0.003;
-    float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
+
+    float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
+    bias = clamp(bias, 0, 0.01);
+    //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
     //uniformDiskSamples(progCoord.xy);
     poissonDiskSamples(progCoord.xy);
     float curDepth = progCoord.z;
