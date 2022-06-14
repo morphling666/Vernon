@@ -43,6 +43,7 @@ public:
     Scene() {
         current_window = nullptr;
         renderMode = FACES_MODE;
+        enableGlobalIllumination = false;
         selected_objects = nullptr;
         model = glm::mat4x4(1.0);
         translation = glm::mat4x4(1.0);
@@ -51,6 +52,7 @@ public:
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
         renderMode = FACES_MODE;
+        enableGlobalIllumination = false;
         screenWidth = scr_width;
         screenHeight = scr_height;
         selected_objects = nullptr;
@@ -66,7 +68,9 @@ public:
     void loadObject(std::string &objPath, objectType type = POLY_MESH);
     void deleteObject(Object *obj);
     Object *getSelectedObject() { return selected_objects; }
-    void AddLight(Light &l) { lights.emplace_back(l); }
+    void AddLight(std::unique_ptr<Light> &&l) {
+        lights.emplace_back(std::move(l));
+    }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
     void updateWheelMove(QPointF &delta);
@@ -75,11 +79,14 @@ public:
     void renderEnvironment();
     void render();
     void setRenderMode(int mode);
+    void setRenderOption(bool enable_GI) {
+        enableGlobalIllumination = enable_GI;
+    }
     void initScene();
     glm::mat4x4 &getProjection() { return projection; }
     glm::mat4x4 &getModel() { return model; }
     glm::mat4x4 &getView() { return view; }
-    std::vector<Light> &getLight() { return lights; }
+    std::vector<std::unique_ptr<Light>> &getLight() { return lights; }
     int getScreenWidth() { return screenWidth; }
     int getScreenHeigth() { return screenHeight; }
     Camera &getCamera() { return camera; }
@@ -102,6 +109,7 @@ public:
 private:
     void generateCameraRotate();
     int renderMode;
+    bool enableGlobalIllumination;
     MyOpenGLWidget *current_window;
     std::vector<Object *> objects;
     // std::vector<BoundBox> boxes;
@@ -121,7 +129,8 @@ private:
     std::vector<float> light_coeff;
     std::unordered_map<Mesh *, std::vector<std::vector<float>>>
         light_transport_coeff;
-    std::vector<Light> lights;
+    // std::vector<Light> lights;
+    std::vector<std::unique_ptr<Light>> lights;
     glm::mat4x4 projection;
     glm::mat4x4 model;
     glm::mat4x4 view;

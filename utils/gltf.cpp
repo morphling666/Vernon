@@ -639,7 +639,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node) {
                     gltfMaterial[material_idx]
                         .pbrMetallicRoughness.baseColorTexture.index;
                 if (norm_tex_id == -1) {
-                    Vector3f default_normal(0.0, 0.0, 1.0);
+                    Vector3f default_normal(0.5, 0.5, 1.0);
                     obj->get_mesh()->material->normTextureId =
                         texture.createTexture(default_normal);
                 } else {

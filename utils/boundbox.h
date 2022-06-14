@@ -47,6 +47,8 @@ public:
     BoundBox(const BoundBox &box);
     BoundBox &operator=(const BoundBox &box);
     virtual void buildBox(std::vector<Eigen::Vector3f> &points);
+    void buildBox(float min_x, float min_y, float min_z, float max_x,
+                  float max_y, float max_z);
     virtual void Union(BoundBox &box);
     virtual float surfaceArea();
     Eigen::Vector3f getCenter() { return centroid; }

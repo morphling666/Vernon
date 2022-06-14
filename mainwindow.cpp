@@ -48,6 +48,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->property_reset, SIGNAL(clicked()), this,
             SLOT(property_reset()));
 
+    connect(ui->actionGlobal_Illumination, SIGNAL(triggered()), this,
+            SLOT(set_render_option()));
+
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
     ui->tabWidget->setTabText(2, "Animation");
@@ -133,6 +136,12 @@ void MainWindow::material_reset() { ui->openGLWidget->material_reset(); }
 void MainWindow::property_apply() { ui->openGLWidget->property_apply(); }
 
 void MainWindow::property_reset() { ui->openGLWidget->property_reset(); }
+
+void MainWindow::set_render_option() {
+    bool enable_global_illumination =
+        ui->actionGlobal_Illumination->isChecked();
+    ui->openGLWidget->set_render_option(enable_global_illumination);
+}
 
 MainWindow::~MainWindow() { delete ui; }
 

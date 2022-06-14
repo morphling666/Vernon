@@ -226,6 +226,11 @@ void MyOpenGLWidget::property_apply() { status_update(); }
 
 void MyOpenGLWidget::property_reset() { update(); }
 
+void MyOpenGLWidget::set_render_option(bool enable_GI) {
+    scene->setRenderOption(enable_GI);
+    update();
+}
+
 void MyOpenGLWidget::keyReleaseEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_E) {
         // qDebug() << "e released";

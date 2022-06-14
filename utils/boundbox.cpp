@@ -77,6 +77,14 @@ void BoundBox::buildBox(std::vector<Eigen::Vector3f> &points) {
     isInit = true;
 }
 
+void BoundBox::buildBox(float min_x, float min_y, float min_z, float max_x,
+                        float max_y, float max_z) {
+    isInit = true;
+    minVertex = Eigen::Vector3f(min_x, min_y, min_z);
+    maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
+    centroid = (minVertex + maxVertex) / 2.0f;
+}
+
 void BoundBox::Union(BoundBox &box) {
     if (isInit == false) {
         minVertex = box.minVertex;

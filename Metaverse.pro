@@ -24,6 +24,7 @@ SOURCES += \
     basic_shape/mesh/gbuffer.cpp \
     basic_shape/mesh/tetrahedral_mesh.cpp \
     material/material.cpp \
+    light/light.cpp \
     physical_engine/motion.cpp \
     physical_engine/rigid_body.cpp \
     physical_engine/cloth.cpp \

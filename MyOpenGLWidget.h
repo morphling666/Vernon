@@ -62,6 +62,7 @@ public:
     void material_reset();
     void property_apply();
     void property_reset();
+    void set_render_option(bool enable_GI);
     void setUI(Ui::MainWindow *main_ui) { ui = main_ui; }
     Ui::MainWindow *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
