@@ -286,12 +286,7 @@ public:
     void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
     void getFaces();
     Material *getMaterial() { return material; }
-    BoundBox &getBoundBox() {
-        std::vector<Eigen::Vector3f> points;
-        getVertex(points);
-        box.buildBox(points);
-        return box;
-    }
+    BoundBox &getBoundBox() { return topBoundBox; }
     void buildHierachyBoundBox();
     void updateVertex(std::vector<Eigen::Vector3f> &vertex_vector) {
         centriod.setZero();
@@ -305,6 +300,7 @@ public:
         centriod /= vertex_map.size();
         ComputeVertexNormal();
         updateRenderBuffer(NORMAL_UPDATE);
+        buildHierachyBoundBox();
     }
     void updateRenderBuffer(int update_mode);
     void getNormal(std::vector<Eigen::Vector3f> &normal_vector);
@@ -336,7 +332,6 @@ public:
     std::unordered_map<int, HalfEdgeFace *> face_map;
     UVInfo uv_map;
     Material *material;
-    BoundBox box;
     std::unordered_map<std::string, Material *> materials;
     std::unordered_map<std::string, Component> component_map;
 
@@ -367,6 +362,7 @@ public:
     bool isSelectMode = false;
     GLuint VAO, VBO;
     Scene *viewers;
+    BoundBox topBoundBox;
     Octree BoundBoxHierarchy;
     int max_vert_idx = 0;
     int max_edge_idx = 0;
@@ -374,6 +370,7 @@ public:
     glm::mat4x4 lightMVP;
     GLuint depthTexture;
     GBuffer gBuffer;
+    glm::mat4 model;
     glm::mat4 translation;
     glm::mat4 scale;
     glm::mat4 rotation;

@@ -8,8 +8,7 @@ uniform vec3 lightDir;
 uniform vec3 cameraPos;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
-uniform int albedoSample;
-uniform int normalSample;
+uniform int lightType;
 uniform float metallic;
 uniform float roughness;
 
@@ -23,6 +22,10 @@ in vec3 outLa;
 uniform sampler2D albedoMap;
 uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
+
+#define POINT_LIGHT             0
+#define DIRECTIONAL_LIGHT       1
+
 #define NUM_SAMPLES 20
 #define BLOCKER_SEARCH_NUM_SAMPLES NUM_SAMPLES
 #define PCF_NUM_SAMPLES NUM_SAMPLES
@@ -31,6 +34,7 @@ uniform sampler2D normalMap;
 #define EPS 1e-3
 #define PI 3.141592653589793
 #define PI2 6.283185307179586
+#define INV_PI 0.31830988618
 #define LIGHT_WIDTH	0.04
 
 highp float rand_1to1(highp float x ) { 
@@ -151,30 +155,50 @@ float PCSS(vec3 progCoord) {
     return PCF(progCoord, penumbra);
 }
 
-vec3 blinnPhong() {
-    vec3 light_dir = lightPos - outPos;
-    //vec3 light_dir = vec3(0.39048811, -0.89896828, 0.19843153);
-    vec3 light_dir_norm = normalize(light_dir);
+void LocalBasis(vec3 n, out vec3 b1, out vec3 b2) {
+    float sign_ = sign(n.z);
+    if (n.z == 0.0) {
+        sign_ = 1.0;
+    }
+    float a = -1.0 / (sign_ + n.z);
+    float b = n.x * n.y * a;
+    b1 = vec3(1.0 + sign_ * n.x * n.x * a, sign_ * b, -sign_ * n.x);
+    b2 = vec3(b, sign_ + n.y * n.y * a, -n.y);
+}
 
-    vec3 color;
-    if(albedoSample == 1) {
-        color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
-    } else
-        color = kd;
-    vec3 pos_normal = outNormal;
-    float r_square = dot(light_dir, light_dir);
+vec3 ApplyTangentNormalMap() {
+    vec3 t, b;
+    LocalBasis(outNormal, t, b);
+    vec3 nt = texture(normalMap, texCoord).xyz * 2.0 - 1.0;
+    nt = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
+    return nt;
+}
+
+vec3 blinnPhong() {
+    vec3 light_dir_norm = vec3(0, 0, -1);
+    vec3 radiance = vec3(1.0);
+    if(lightType == POINT_LIGHT) {
+        vec3 light_dir = lightPos - outPos;
+        light_dir_norm = normalize(light_dir);
+        float r_square = dot(light_dir, light_dir);
+        radiance = intensity / r_square;
+    }
+    else if(lightType == DIRECTIONAL_LIGHT) {
+        light_dir_norm = normalize(lightDir);
+        radiance = lightRadiance;
+    }
+    vec3 color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    vec3 pos_normal = ApplyTangentNormalMap();
+    //vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);
-    vec3 Ld = color * intensity/r_square * diff;
+    vec3 Ld = color * radiance * diff;
     //vec3 Ld = color * intensity * diff;
     vec3 view_norm = normalize(cameraPos - outPos);
     vec3 middle = normalize(view_norm + light_dir_norm);
-    //vec3 La = 0.05 * ka * color;
-    vec3 La = outLa;
-    vec3 Ls = ks * intensity/r_square * pow(max(dot(middle, pos_normal), 0), 32.0);
-    color = Ld + Ls + La;
-    color = color / (color + vec3(1.0));
-    //vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
-    vec3 res_color = pow(color, vec3(1.0 / 2.2));
+    vec3 La = 0.05 * ka * color;
+    //vec3 La = outLa;
+    vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
+    vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
     //vec3 res_color = La;
     return res_color;
 }
@@ -212,7 +236,7 @@ vec3 fresnelSchlick(vec3 F0, vec3 V, vec3 H)
     return F0 + (vec3(1.0) - F0) * pow(1.0 - cos(dot(V, H)), 5);
 }
 
-void main(void) {
+/*void main(void) {
     vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
 
     vec3 N = normalize(outNormal);
@@ -223,8 +247,11 @@ void main(void) {
     F0 = mix(F0, albedo, metallic);
 
     vec3 Lo = vec3(0.0);
-
-    vec3 L = normalize(lightDir);
+    vec3 L = vec3(0, 0 , -1);
+    if(lightType == POINT_LIGHT)
+        L = normalize(lightPos - outPos);
+    else if(lightType == DIRECTIONAL_LIGHT)
+        L = normalize(lightDir);
     vec3 H = normalize(V + L);
     float NdotL = max(dot(N, L), 0.0);
 
@@ -244,21 +271,21 @@ void main(void) {
     color = color / (color + vec3(1.0));
     color = pow(color, vec3(1.0/2.2));
     FragColor = vec4(color, 1.0);
-}
+}*/
 
-//void main()
-//{
-//    float visibility = 1.0;
-//    vec3 progCoord = calcProgCoord();
-//    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
-//    //visibility = simpleShadowMap(progCoord);
-//    //visibility = PCF(progCoord, texelSize.x);
-//    visibility = PCSS(progCoord);
-//    vec3 blinnPhongColor = blinnPhong();
-//    FragColor = vec4(visibility * blinnPhongColor, 1.0);
-//    /*float vis = 1.0f;
-//    if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
-//        vis = 0.5;
-//    float depthValue = unpack(texture(shadowMap, progCoord.xy));
-//    FragColor = vis * vec4(vec3(depthValue), 1.0);*/
-//}
+void main()
+{
+    float visibility = 1.0;
+    vec3 progCoord = calcProgCoord();
+    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
+    //visibility = simpleShadowMap(progCoord);
+    //visibility = PCF(progCoord, texelSize.x);
+    visibility = PCSS(progCoord);
+    vec3 blinnPhongColor = blinnPhong();
+    FragColor = vec4(visibility * blinnPhongColor, 1.0);
+    /*float vis = 1.0f;
+    if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
+        vis = 0.5;
+    float depthValue = unpack(texture(shadowMap, progCoord.xy));
+    FragColor = vis * vec4(vec3(depthValue), 1.0);*/
+}

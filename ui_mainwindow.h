@@ -42,6 +42,7 @@ public:
     QAction *actionEdges_Mode;
     QAction *actionFaces_Mode;
     QAction *actionLoad_GLTF;
+    QAction *actionGlobal_Illumination;
     QWidget *centralwidget;
     QGridLayout *gridLayout_4;
     QGridLayout *gridLayout;
@@ -138,6 +139,7 @@ public:
     QMenu *menuFile;
     QMenu *menuMesh;
     QMenu *menuView;
+    QMenu *menuRender;
     QStatusBar *statusbar;
 
     void setupUi(QMainWindow *MainWindow)
@@ -171,6 +173,9 @@ public:
         actionFaces_Mode->setChecked(true);
         actionLoad_GLTF = new QAction(MainWindow);
         actionLoad_GLTF->setObjectName(QString::fromUtf8("actionLoad_GLTF"));
+        actionGlobal_Illumination = new QAction(MainWindow);
+        actionGlobal_Illumination->setObjectName(QString::fromUtf8("actionGlobal_Illumination"));
+        actionGlobal_Illumination->setCheckable(true);
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
         gridLayout_4 = new QGridLayout(centralwidget);
@@ -612,13 +617,15 @@ public:
         MainWindow->setCentralWidget(centralwidget);
         menubar = new QMenuBar(MainWindow);
         menubar->setObjectName(QString::fromUtf8("menubar"));
-        menubar->setGeometry(QRect(0, 0, 1024, 22));
+        menubar->setGeometry(QRect(0, 0, 1024, 21));
         menuFile = new QMenu(menubar);
         menuFile->setObjectName(QString::fromUtf8("menuFile"));
         menuMesh = new QMenu(menubar);
         menuMesh->setObjectName(QString::fromUtf8("menuMesh"));
         menuView = new QMenu(menubar);
         menuView->setObjectName(QString::fromUtf8("menuView"));
+        menuRender = new QMenu(menubar);
+        menuRender->setObjectName(QString::fromUtf8("menuRender"));
         MainWindow->setMenuBar(menubar);
         statusbar = new QStatusBar(MainWindow);
         statusbar->setObjectName(QString::fromUtf8("statusbar"));
@@ -627,6 +634,7 @@ public:
         menubar->addAction(menuFile->menuAction());
         menubar->addAction(menuMesh->menuAction());
         menubar->addAction(menuView->menuAction());
+        menubar->addAction(menuRender->menuAction());
         menuFile->addAction(actionload_file_obj);
         menuFile->addAction(actionLoad_Points_Cloud);
         menuFile->addAction(actionLoad_GLTF);
@@ -634,6 +642,7 @@ public:
         menuView->addAction(actionPoints_Mode);
         menuView->addAction(actionEdges_Mode);
         menuView->addAction(actionFaces_Mode);
+        menuRender->addAction(actionGlobal_Illumination);
 
         retranslateUi(MainWindow);
 
@@ -656,6 +665,7 @@ public:
         actionEdges_Mode->setText(QCoreApplication::translate("MainWindow", "Edges Mode", nullptr));
         actionFaces_Mode->setText(QCoreApplication::translate("MainWindow", "Faces Mode", nullptr));
         actionLoad_GLTF->setText(QCoreApplication::translate("MainWindow", "Load GLTF", nullptr));
+        actionGlobal_Illumination->setText(QCoreApplication::translate("MainWindow", "Global Illumination", nullptr));
         label_2->setText(QCoreApplication::translate("MainWindow", "Mesh Improve", nullptr));
         Cube->setText(QCoreApplication::translate("MainWindow", "Cube", nullptr));
         Voronoi->setText(QCoreApplication::translate("MainWindow", "Voronoi", nullptr));
@@ -709,6 +719,7 @@ public:
         menuFile->setTitle(QCoreApplication::translate("MainWindow", "File", nullptr));
         menuMesh->setTitle(QCoreApplication::translate("MainWindow", "Mesh", nullptr));
         menuView->setTitle(QCoreApplication::translate("MainWindow", "View", nullptr));
+        menuRender->setTitle(QCoreApplication::translate("MainWindow", "Render", nullptr));
     } // retranslateUi
 
 };

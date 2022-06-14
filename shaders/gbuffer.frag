@@ -30,7 +30,7 @@ float SimpleShadowMap(vec3 posWorld,float bias){
     float depth = progCoord.z;// * 100.0;
     float vis = 1.0;
     if(depthSM < depth - bias)
-        vis = 0.1;
+        vis = 0.0;
     return vis;
 }
 

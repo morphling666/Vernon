@@ -2,7 +2,11 @@
 
 uniform vec3 uLightDir;
 uniform vec3 uCameraPos;
+uniform vec3 lightPos;
+uniform vec3 intensity;
 uniform vec3 uLightRadiance;
+uniform int lightType;
+
 uniform sampler2D uGDiffuse;
 uniform sampler2D uGDepth;
 uniform sampler2D uGNormalWorld;
@@ -124,16 +128,24 @@ vec3 EvalDiffuse(vec3 wi, vec3 wo, vec2 uv) {
     vec3 outNormal = normalize(GetGBufferNormalWorld(uv));
     float diff = max(dot(wi, outNormal), 0);
     vec3 L = GetGBufferDiffuse(uv);
-    return L * diff * INV_PI;
+    return L * diff;// * INV_PI;
 }
 
+#define POINT_LIGHT             0
+#define DIRECTIONAL_LIGHT       1
 /*
  * Evaluate directional light with shadow map
  * uv is in screen space, [0, 1] x [0, 1].
  *
  */
 vec3 EvalDirectionalLight(vec2 uv) {
-    vec3 L = uLightRadiance;
+    vec3 L = vec3(1.0);
+    if(lightType == POINT_LIGHT) {
+        vec3 light_dir = lightPos - worldPos.xyz;
+        float r_square = dot(light_dir, light_dir);
+        L = intensity / r_square;
+    } else if(lightType == DIRECTIONAL_LIGHT)
+        L = uLightRadiance;
     float vis = GetGBufferuShadow(uv);
     return vis * L;
 }
@@ -154,18 +166,12 @@ bool RayMarch(vec3 ori, vec3 dir, out vec3 hitPos) {
             hitPos = march_pos;
             return true;
         }
-//        float depth = GetDepth(march_pos);
-//        float gdepth = GetGBufferDepth(GetScreenCoordinate(march_pos));
-//        if(depth >= gdepth) {
-//            hitPos = march_pos;
-//            return true;
-//        }
         k += 1;
     }
     return false;
 }
 
-#define SAMPLE_NUM 8
+#define SAMPLE_NUM 2
 
 void main() {
     float s = InitRand(gl_FragCoord.xy);
@@ -173,7 +179,11 @@ void main() {
     vec3 L = vec3(0.0);
     //L = GetGBufferDiffuse(GetScreenCoordinate(worldPos.xyz));
     vec2 uv = GetScreenCoordinate(worldPos.xyz);
-    vec3 wi = normalize(-uLightDir);
+    vec3 wi = vec3(0, 1, 0);
+    if(lightType == POINT_LIGHT) {
+        wi = normalize(lightPos - worldPos.xyz);
+    } else if(lightType == DIRECTIONAL_LIGHT)
+        wi = normalize(-uLightDir);
     vec3 wo = normalize(uCameraPos - worldPos.xyz);
     L = EvalDiffuse(wi, wo, uv) * EvalDirectionalLight(uv);
     vec3 g_normal = GetGBufferNormalWorld(uv);

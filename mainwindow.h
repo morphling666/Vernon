@@ -39,6 +39,7 @@ public slots:
     void material_reset();
     void property_apply();
     void property_reset();
+    void set_render_option();
 private slots:
     void on_tabWidget_tabBarClicked(int index);
 };

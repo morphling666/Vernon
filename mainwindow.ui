@@ -1148,7 +1148,7 @@
      <x>0</x>
      <y>0</y>
      <width>1024</width>
-     <height>22</height>
+     <height>21</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuFile">
@@ -1173,9 +1173,16 @@
     <addaction name="actionEdges_Mode"/>
     <addaction name="actionFaces_Mode"/>
    </widget>
+   <widget class="QMenu" name="menuRender">
+    <property name="title">
+     <string>Render</string>
+    </property>
+    <addaction name="actionGlobal_Illumination"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuMesh"/>
    <addaction name="menuView"/>
+   <addaction name="menuRender"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <action name="actionload_file_obj">
@@ -1228,6 +1235,14 @@
   <action name="actionLoad_GLTF">
    <property name="text">
     <string>Load GLTF</string>
+   </property>
+  </action>
+  <action name="actionGlobal_Illumination">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Global Illumination</string>
    </property>
   </action>
  </widget>
