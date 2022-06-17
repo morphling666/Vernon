@@ -295,6 +295,11 @@ void Mesh::render_face() {
             faceShader.SetUniformLocation(&normalMap, SCALE_INT, 1,
                                           "normalMap");
 
+            int EmuMap = 3;
+            faceShader.SetUniformLocation(&EmuMap, SCALE_INT, 1, "EmuMap");
+            int EavgMap = 4;
+            faceShader.SetUniformLocation(&EavgMap, SCALE_INT, 1, "EavgMap");
+
             prepareForRender();
             unsigned int EBO;
             glGenBuffers(1, &EBO);
@@ -327,6 +332,10 @@ void Mesh::render_face() {
                                 materials[mtl_name]->diffuseTextureId);
                             tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D,
                                             materials[mtl_name]->normTextureId);
+                            tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D,
+                                            materials[mtl_name]->EmuTextureId);
+                            tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D,
+                                            materials[mtl_name]->EavgTextureId);
                         }
                         glBufferData(
                             GL_ELEMENT_ARRAY_BUFFER,

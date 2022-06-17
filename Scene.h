@@ -4,6 +4,7 @@
 #include "Shader.h"
 #include "basic_shape/triangle.h"
 #include "light/light.h"
+#include "material/pbr_precompute.h"
 #include "physical_engine/motion.h"
 #include "prt.h"
 #include "texture.h"

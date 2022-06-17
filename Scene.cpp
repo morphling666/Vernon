@@ -164,17 +164,17 @@ void Scene::initScene() {
     //    Eigen::Vector3f intensity(5000, 5000, 5000);
     //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // cave light
-    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    Eigen::Vector3f radiance(20, 20, 20);
-    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    //    Eigen::Vector3f radiance(20, 20, 20);
+    //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    //    unique_ptr<DirectionalLight> default_light(
+    //        new DirectionalLight(radiance, lightDir, pos));
+    // pbr light
+    Eigen::Vector3f pos(100, 0, -100);
+    Eigen::Vector3f radiance(1, 1, 1);
+    Eigen::Vector3f lightDir(0, 0, 1);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
-    // pbr light
-    //    Eigen::Vector3f pos(100, 0, 100);
-    //    Eigen::Vector3f radiance(1, 1, 1);
-    //    Eigen::Vector3f lightDir(0, 0, -1);
-    //    unique_ptr<DirectionalLight> default_light(new
-    //    DirectionalLight(radiance, lightDir, pos));
     // Light default_light(intensity, pos);
     AddLight(std::move(default_light));
 
@@ -183,9 +183,12 @@ void Scene::initScene() {
     //    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
     //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     // cave camera
-    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
-    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
-    camera.direction = (target - camera.position).normalized();
+    //    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    //    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    //    camera.direction = (target - camera.position).normalized();
+    // pbr camera
+    camera.position = Eigen::Vector3f(0.0f, 0.2f, -1.0f);
+    camera.direction = Eigen::Vector3f(0.0f, 0.0f, 1.0f);
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
@@ -260,6 +263,11 @@ void Scene::initScene() {
     vert = "./shaders/gbuffer.vert";
     frag = "./shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
+    cout << "init picture" << endl;
+    string filename = "models/pbr/Eu.png";
+    PBRPrecompute::preComputeEnergy(filename, 128);
+    filename = "models/pbr/Eavg.png";
+    PBRPrecompute::preComputeEnergyAverage(filename, 128);
 }
 
 void Scene::generateCameraRotate() {

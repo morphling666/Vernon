@@ -5,5 +5,6 @@
 
 Eigen::MatrixXf pinv(Eigen::MatrixXf &A);
 void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b);
+float sign_utils(float x);
 
 #endif
