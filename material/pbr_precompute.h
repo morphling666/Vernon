@@ -1,0 +1,21 @@
+#ifndef PBRPRECOMPUTE_H
+#define PBRPRECOMPUTE_H
+
+#include "material.h"
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/opencv.hpp>
+#include <string>
+//#include "utils/sample_algorithm.h"
+
+class PBRPrecompute
+{
+public:
+    PBRPrecompute();
+    static void preComputeEnergy(std::string &picture, int resolute);
+    static void preComputeEnergyAverage(std::string &picture, int resolute);
+
+private:
+    static Eigen::Vector3f computeIntegrate(float o_dot_n, float roughness);
+};
+
+#endif // PBRPRECOMPUTE_H

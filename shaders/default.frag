@@ -23,6 +23,9 @@ uniform sampler2D albedoMap;
 uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
 
+uniform sampler2D BRDFMap;
+uniform sampler2D EavgMap;
+
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
 
@@ -219,8 +222,9 @@ vec3 calcProgCoord() {
 float DistributionGGX(vec3 N, vec3 H, float roughness)
 {
    // TODO: To calculate GGX NDF here
-    float alpha_2 = pow(roughness, 2);
-    return alpha_2 / (PI * pow(pow(dot(N, H), 2) * (alpha_2 - 1) + 1, 2));
+    float alpha_2 = pow(roughness, 4);
+    float NdotH = max(dot(N, H), 0.0);
+    return alpha_2 / (PI * pow(pow(NdotH, 2) * (alpha_2 - 1) + 1, 2));
 }
 
 float GeometrySchlickGGX(float NdotV, float roughness)
@@ -233,20 +237,49 @@ float GeometrySchlickGGX(float NdotV, float roughness)
 float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
 {
     // TODO: To calculate Smith G here
-
-    return GeometrySchlickGGX(dot(N, V), roughness) * GeometrySchlickGGX(dot(N, L), roughness);
+    float NdotV = max(dot(N, V), 0.0);
+    float NdotL = max(dot(N, L), 0.0);
+    return GeometrySchlickGGX(NdotV, roughness) * GeometrySchlickGGX(NdotL, roughness);
 }
 
 vec3 fresnelSchlick(vec3 F0, vec3 V, vec3 H)
 {
     // TODO: To calculate Schlick F here
-    return F0 + (vec3(1.0) - F0) * pow(1.0 - cos(dot(V, H)), 5);
+    float VdotH = max(dot(V, H), 0.0);
+    return F0 + (vec3(1.0) - F0) * pow(1.0 - VdotH, 5);
 }
 
-/*void main(void) {
+vec3 AverageFresnel(vec3 r, vec3 g)
+{
+    return vec3(0.087237) + 0.0230685*g - 0.0864902*g*g + 0.0774594*g*g*g
+           + 0.782654*r - 0.136432*r*r + 0.278708*r*r*r
+           + 0.19744*g*r + 0.0360605*g*g*r - 0.2586*g*r*r;
+}
+
+vec3 MultiScatterBRDF(float NdotL, float NdotV)
+{
     vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
 
-    vec3 N = normalize(outNormal);
+    vec3 E_o = texture(BRDFMap, vec2(NdotL, roughness)).xyz;
+    vec3 E_i = texture(BRDFMap, vec2(NdotV, roughness)).xyz;
+
+    vec3 E_avg = texture(EavgMap, vec2(0, roughness)).xyz;
+    // copper
+    vec3 edgetint = vec3(0.827, 0.792, 0.678);
+    vec3 F_avg = AverageFresnel(albedo, edgetint);
+
+    // TODO: To calculate fms and missing energy here
+    vec3 fms = vec3((1.0 - E_o) * (1.0 - E_i) / (PI * (1.0 - E_avg)));
+    vec3 fadd = F_avg * E_avg / (1 - F_avg * (1 - E_avg));
+    return fms * fadd;
+    //return vec3(0.0);
+
+}
+
+void main(void) {
+    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    //vec3 N = normalize(outNormal);
+    vec3 N = ApplyTangentNormalMap();
     vec3 V = normalize(cameraPos - outPos);
     float NdotV = max(dot(N, V), 0.0);
 
@@ -255,14 +288,56 @@ vec3 fresnelSchlick(vec3 F0, vec3 V, vec3 H)
 
     vec3 Lo = vec3(0.0);
     vec3 L = vec3(0, 0 , -1);
-    if(lightType == POINT_LIGHT)
-        L = normalize(lightPos - outPos);
-    else if(lightType == DIRECTIONAL_LIGHT)
-        L = normalize(lightDir);
+    vec3 radiance = vec3(1.0);
+    if(lightType == POINT_LIGHT) {
+        vec3 light_dir = lightPos - outPos;
+        L = normalize(light_dir);
+        float r_square = dot(light_dir, light_dir);
+        radiance = intensity / r_square;
+    }
+    else if(lightType == DIRECTIONAL_LIGHT) {
+        L = normalize(-lightDir);
+        radiance = lightRadiance;
+    }
+
     vec3 H = normalize(V + L);
     float NdotL = max(dot(N, L), 0.0);
 
-    vec3 radiance = vec3(20.0);
+    float NDF = DistributionGGX(N, H, roughness);
+    float G   = GeometrySmith(N, V, L, roughness);
+    vec3 F = fresnelSchlick(F0, V, H);
+
+    vec3 numerator    = NDF * G * F;
+    float denominator = max((4.0 * NdotL * NdotV), 0.001);
+    vec3 fmicro = numerator / denominator;
+    vec3 fms = MultiScatterBRDF(NdotL, NdotV);
+    vec3 BRDF = fmicro + fms;
+    Lo += BRDF * radiance * NdotL;
+    vec3 color = Lo;
+
+    color = color / (color + vec3(1.0));
+    color = pow(color, vec3(1.0/2.2));
+    FragColor = vec4(color, 1.0);
+}
+
+/*void main(void) {
+    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+
+    vec3 N = normalize(outNormal);
+    //vec3 N = ApplyTangentNormalMap();
+    vec3 V = normalize(cameraPos - outPos);
+    float NdotV = max(dot(N, V), 0.0);
+
+    vec3 F0 = vec3(0.04);
+    F0 = mix(F0, albedo, metallic);
+
+    vec3 Lo = vec3(0.0);
+
+    vec3 L = normalize(-lightDir);
+    vec3 H = normalize(V + L);
+    float NdotL = max(dot(N, L), 0.0);
+
+    vec3 radiance = lightRadiance;
 
     float NDF = DistributionGGX(N, H, roughness);
     float G   = GeometrySmith(N, V, L, roughness);
@@ -280,7 +355,7 @@ vec3 fresnelSchlick(vec3 F0, vec3 V, vec3 H)
     FragColor = vec4(color, 1.0);
 }*/
 
-void main()
+/*void main()
 {
     float visibility = 1.0;
     vec3 progCoord = calcProgCoord();
@@ -290,9 +365,4 @@ void main()
     visibility = PCSS(progCoord);
     vec3 blinnPhongColor = blinnPhong();
     FragColor = vec4(visibility * blinnPhongColor, 1.0);
-    /*float vis = 1.0f;
-    if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
-        vis = 0.5;
-    float depthValue = unpack(texture(shadowMap, progCoord.xy));
-    FragColor = vis * vec4(vec3(depthValue), 1.0);*/
-}
+}*/

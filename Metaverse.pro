@@ -15,6 +15,7 @@ SOURCES += \
     mainwindow.cpp \
     Scene.cpp \
     Shader.cpp \
+    material/pbr_precompute.cpp \
     texture.cpp \
     prt.cpp \
     basic_shape/triangle.cpp \
@@ -30,6 +31,7 @@ SOURCES += \
     physical_engine/cloth.cpp \
     physical_engine/elastic_body.cpp \
     physical_engine/fluid.cpp \
+    utils/samplealgorithm.cpp \
     utils/utils.cpp \
     utils/BVH.cpp \
     utils/graph.cpp \
@@ -48,9 +50,11 @@ HEADERS += \
     mainwindow.h \
     Scene.h \
     Shader.h \
+    material/pbr_precompute.h \
     texture.h \
     physical_engine/motion.h \
     physical_engine/physical_element.h \
+    utils/sample_algorithm.h \
     utils/utils.h \
     utils/boundbox.h \
     utils/BVH.h \
