@@ -141,6 +141,19 @@ void Scene::AddObject(Object *obj) {
     // vertex, camera.position);
 }
 
+mat4 setTransform(float t_x, float t_y, float t_z, float s_x, float s_y,
+                  float s_z, float r_x, float r_y, float r_z) {
+    mat4 trans(1.0);
+    mat4 sc(1.0);
+    mat4 rot(1.0);
+    trans = glm::translate(trans, vec3(t_x, t_y, t_z));
+    sc = glm::scale(sc, vec3(s_x, s_y, s_z));
+    rot = glm::rotate(rot, r_x, vec3(1.0, 0.0, 0.0));
+    rot = glm::rotate(rot, r_y, vec3(0.0, 1.0, 0.0));
+    rot = glm::rotate(rot, r_z, vec3(1.0, 0.0, 1.0));
+    return trans * rot * sc;
+}
+
 void Scene::loadObject(std::string &objPath, objectType type) {
     ifstream file(objPath);
     if (!file.is_open()) {
@@ -170,9 +183,9 @@ void Scene::initScene() {
     //    unique_ptr<DirectionalLight> default_light(
     //        new DirectionalLight(radiance, lightDir, pos));
     // pbr light
-    Eigen::Vector3f pos(100, 0, -100);
+    Eigen::Vector3f pos(100, 0, 100);
     Eigen::Vector3f radiance(1, 1, 1);
-    Eigen::Vector3f lightDir(0, 0, 1);
+    Eigen::Vector3f lightDir(0, 0, -1);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
     // Light default_light(intensity, pos);
@@ -187,8 +200,8 @@ void Scene::initScene() {
     //    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
     //    camera.direction = (target - camera.position).normalized();
     // pbr camera
-    camera.position = Eigen::Vector3f(0.0f, 0.2f, -1.0f);
-    camera.direction = Eigen::Vector3f(0.0f, 0.0f, 1.0f);
+    camera.position = Eigen::Vector3f(0.0f, 80, 300);
+    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
@@ -263,11 +276,54 @@ void Scene::initScene() {
     vert = "./shaders/gbuffer.vert";
     frag = "./shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
-    cout << "init picture" << endl;
+    //    cout << "init picture" << endl;
     string filename = "models/pbr/Eu.png";
     PBRPrecompute::preComputeEnergy(filename, 128);
     filename = "models/pbr/Eavg.png";
     PBRPrecompute::preComputeEnergyAverage(filename, 128);
+    string name = "models/ball/ball.gltf";
+    GLTF gltf;
+    gltf.loadGLTF(name);
+    gltf.addToScene(this);
+    int i = 0;
+    mat4 tra = setTransform(180, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    for (i; i < objects.size(); ++i) {
+        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
+            0.15;
+        objects[i]->get_mesh()->model *= tra;
+    }
+    gltf.loadGLTF(name);
+    gltf.addToScene(this);
+    tra = setTransform(100, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    for (i; i < objects.size(); ++i) {
+        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
+            0.35;
+        objects[i]->get_mesh()->model *= tra;
+    }
+    gltf.loadGLTF(name);
+    gltf.addToScene(this);
+    tra = setTransform(20, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    for (i; i < objects.size(); ++i) {
+        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
+            0.55;
+        objects[i]->get_mesh()->model *= tra;
+    }
+    gltf.loadGLTF(name);
+    gltf.addToScene(this);
+    tra = setTransform(-60, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    for (i; i < objects.size(); ++i) {
+        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
+            0.75;
+        objects[i]->get_mesh()->model *= tra;
+    }
+    gltf.loadGLTF(name);
+    gltf.addToScene(this);
+    tra = setTransform(-140, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    for (i; i < objects.size(); ++i) {
+        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
+            0.95;
+        objects[i]->get_mesh()->model *= tra;
+    }
 }
 
 void Scene::generateCameraRotate() {
@@ -596,6 +652,7 @@ void Scene::render() {
     for (auto &obj : objects) {
         obj->get_mesh()->setGBuffer(buffer);
         obj->get_mesh()->enableGlobalIllumination = enableGlobalIllumination;
+        // obj->get_mesh()->model = tvec[i++] * model;
         obj->render(renderMode);
     }
     // release resource

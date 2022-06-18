@@ -281,12 +281,6 @@ void Mesh::render_face() {
             faceShader.SetUniformLocation(&(light->type), SCALE_INT, 1,
                                           "lightType");
 
-            float metallic = 1.0;
-            float roughness = 0.2;
-            faceShader.SetUniformLocation(&metallic, SCALE_FLOAT, 1,
-                                          "metallic");
-            faceShader.SetUniformLocation(&roughness, SCALE_FLOAT, 1,
-                                          "roughness");
             int albedoMap = 1;
             faceShader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
                                           "albedoMap");
@@ -327,6 +321,12 @@ void Mesh::render_face() {
                             faceShader.SetUniformLocation(
                                 materials[mtl_name]->ks.data(), VECTOR3, 1,
                                 "ks");
+                            faceShader.SetUniformLocation(
+                                &materials[mtl_name]->metallic, SCALE_FLOAT, 1,
+                                "metallic");
+                            faceShader.SetUniformLocation(
+                                &materials[mtl_name]->roughness, SCALE_FLOAT, 1,
+                                "roughness");
                             tex.bindTexture(
                                 GL_TEXTURE1, GL_TEXTURE_2D,
                                 materials[mtl_name]->diffuseTextureId);

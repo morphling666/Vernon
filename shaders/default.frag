@@ -23,7 +23,7 @@ uniform sampler2D albedoMap;
 uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
 
-uniform sampler2D BRDFMap;
+uniform sampler2D EmuMap;
 uniform sampler2D EavgMap;
 
 #define POINT_LIGHT             0
@@ -231,6 +231,7 @@ float GeometrySchlickGGX(float NdotV, float roughness)
 {
     // TODO: To calculate Smith G1 here
     float k = pow(roughness + 1, 2) / 8.0;
+    //float k = roughness * roughness /2.0;
     return NdotV / (NdotV * (1.0 - k) + k);
 }
 
@@ -260,8 +261,8 @@ vec3 MultiScatterBRDF(float NdotL, float NdotV)
 {
     vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
 
-    vec3 E_o = texture(BRDFMap, vec2(NdotL, roughness)).xyz;
-    vec3 E_i = texture(BRDFMap, vec2(NdotV, roughness)).xyz;
+    vec3 E_o = texture(EmuMap, vec2(NdotV, roughness)).xyz;
+    vec3 E_i = texture(EmuMap, vec2(NdotL, roughness)).xyz;
 
     vec3 E_avg = texture(EavgMap, vec2(0, roughness)).xyz;
     // copper
@@ -269,8 +270,8 @@ vec3 MultiScatterBRDF(float NdotL, float NdotV)
     vec3 F_avg = AverageFresnel(albedo, edgetint);
 
     // TODO: To calculate fms and missing energy here
-    vec3 fms = vec3((1.0 - E_o) * (1.0 - E_i) / (PI * (1.0 - E_avg)));
-    vec3 fadd = F_avg * E_avg / (1 - F_avg * (1 - E_avg));
+    vec3 fms = vec3((vec3(1.0) - E_o) * (vec3(1.0) - E_i) / (PI * (vec3(1.0) - E_avg)));
+    vec3 fadd = F_avg * E_avg / (vec3(1.0) - F_avg * (vec3(1.0) - E_avg));
     return fms * fadd;
     //return vec3(0.0);
 

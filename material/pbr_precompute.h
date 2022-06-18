@@ -16,6 +16,7 @@ public:
 
 private:
     static Eigen::Vector3f computeIntegrate(float o_dot_n, float roughness);
+    static Eigen::Vector3f IntegrateEmu(Eigen::Vector3f &outgoing, float roughness, float o_dot_n, Eigen::Vector3f &Ei);
 };
 
 #endif // PBRPRECOMPUTE_H
