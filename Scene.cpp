@@ -185,7 +185,7 @@ void Scene::initScene() {
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
     Eigen::Vector3f radiance(10, 10, 10);
-    Eigen::Vector3f lightDir(0, 0, -1);
+    Eigen::Vector3f lightDir(0, 1, 1);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
     // Light default_light(intensity, pos);
@@ -202,19 +202,10 @@ void Scene::initScene() {
     // pbr camera
     //    camera.position = Eigen::Vector3f(0.0f, 80, 300);
     //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-    Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
-    camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
-    camera.u = camera.v.cross(camera.direction);
-
     float ratio = current_window->width() / current_window->height();
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
-
-    translation = mat4x4(1.0f);
-    translation = glm::translate(translation, glm::vec3(-camera.position.x(),
-                                                        -camera.position.y(),
-                                                        -camera.position.z()));
-    rotation = mat4x4(1.0f);
-    generateCameraRotate();
+    translation = camera.getTranslationMatrix();
+    rotation = camera.getRotateMatrix();
     view = rotation * translation;
 
     vector<std::string> faces{
@@ -331,16 +322,32 @@ void Scene::initScene() {
     //    }
 }
 
-void Scene::generateCameraRotate() {
-    rotation[0][0] = -camera.u.x();
-    rotation[0][1] = camera.v.x();
-    rotation[0][2] = -camera.direction.x();
-    rotation[1][0] = -camera.u.y();
-    rotation[1][1] = camera.v.y();
-    rotation[1][2] = -camera.direction.y();
-    rotation[2][0] = -camera.u.z();
-    rotation[2][1] = camera.v.z();
-    rotation[2][2] = -camera.direction.z();
+glm::mat4 Camera::getRotateMatrix() {
+    glm::mat4 rotation(1.0);
+    float cosine_theta = abs(direction.dot(up));
+    if (abs(cosine_theta - 1.0) < 1e-4) {
+        // enable cross head and bottom
+        up = -up;
+    }
+    v = (up - up.dot(direction) * direction).normalized();
+    u = v.cross(direction);
+    rotation[0][0] = -u.x();
+    rotation[0][1] = v.x();
+    rotation[0][2] = -direction.x();
+    rotation[1][0] = -u.y();
+    rotation[1][1] = v.y();
+    rotation[1][2] = -direction.y();
+    rotation[2][0] = -u.z();
+    rotation[2][1] = v.z();
+    rotation[2][2] = -direction.z();
+    return rotation;
+}
+
+glm::mat4 Camera::getTranslationMatrix() {
+    mat4 translation(1.0f);
+    translation = glm::translate(
+        translation, glm::vec3(-position.x(), -position.y(), -position.z()));
+    return translation;
 }
 
 void Scene::setRenderMode(int mode) {
@@ -369,11 +376,6 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     Vector3f newDir(newdir.x, newdir.y, newdir.z);
     camera.direction = newDir.normalized();
 
-    Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
-    camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
-    camera.u = camera.v.cross(camera.direction).normalized();
-    generateCameraRotate();
-    view = rotation * translation;
     // based on sphere coordinates
     //    float phi = (offset.x() * M_PI_2 / screenWidth);
     //    float theta = M_PI / 2.0 + M_PI * ( offset.y() / screenHeight) / 4.0;
@@ -385,10 +387,8 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     //    Vector3f newDir(d.x, d.y, d.z);
     //    camera.direction = newDir.normalized();
 
-    //    Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
-    //    camera.v = (up - up.dot(camera.direction) *
-    //    camera.direction).normalized(); camera.u =
-    //    camera.v.cross(camera.direction).normalized(); generateCameraRotate();
+    rotation = camera.getRotateMatrix();
+    view = rotation * translation;
 }
 
 void Scene::updateWheelMove(QPointF &delta) {
@@ -423,10 +423,7 @@ void Scene::cameraMove(Direction dir, float move_rate) {
         break;
     }
 
-    translation = mat4x4(1.0f);
-    translation = glm::translate(translation, glm::vec3(-camera.position.x(),
-                                                        -camera.position.y(),
-                                                        -camera.position.z()));
+    translation = camera.getTranslationMatrix();
     view = rotation * translation;
     //    light_transport_coeff.clear();
     //    for (auto &obj : objects) {
