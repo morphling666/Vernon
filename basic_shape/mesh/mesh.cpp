@@ -376,7 +376,6 @@ void Mesh::render_face() {
 
             glm::mat4x4 projection = viewers->getProjection();
 
-            glm::mat4x4 model = translation * rotation * scale;
             glm::mat4x4 view = viewers->getView();
             GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection),
                                                     MATRIX4x4, 1, "projection");

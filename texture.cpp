@@ -89,11 +89,11 @@ GLuint Texture::loadTexture(string &name,
     cvtColor(img, img, COLOR_BGR2RGB);
     GLsizei width = img.cols;
     GLsizei height = img.rows;
-    for (int i = 0; i < height / 2; ++i) {
-        Mat tmp = img.row(i).clone();
-        img.row(i) = img.row(height - 1 - i) + 0;
-        img.row(height - 1 - i) = tmp + 0;
-    }
+    //    for (int i = 0; i < height / 2; ++i) {
+    //        Mat tmp = img.row(i).clone();
+    //        img.row(i) = img.row(height - 1 - i) + 0;
+    //        img.row(height - 1 - i) = tmp + 0;
+    //    }
     GLuint textureId;
     glGenTextures(1, &textureId);
     glBindTexture(GL_TEXTURE_2D, textureId);
