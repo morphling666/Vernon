@@ -19,22 +19,27 @@ enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 
 struct Camera {
-    Camera() {}
+    Camera() { up = Eigen::Vector3f(0.0, 1.0, 0.0); }
     Camera(const Camera &camera) {
         position = camera.position;
         direction = camera.direction;
+        up = camera.up;
         v = camera.v;
         u = camera.u;
     }
     Camera &operator=(Camera &camera) {
         position = camera.position;
         direction = camera.direction;
+        up = camera.up;
         v = camera.v;
         u = camera.u;
         return *this;
     }
+    glm::mat4 getRotateMatrix();
+    glm::mat4 getTranslationMatrix();
     Eigen::Vector3f position;
     Eigen::Vector3f direction;
+    Eigen::Vector3f up;
     Eigen::Vector3f v;
     Eigen::Vector3f u;
 };
@@ -108,7 +113,6 @@ public:
     ~Scene();
 
 private:
-    void generateCameraRotate();
     int renderMode;
     bool enableGlobalIllumination;
     MyOpenGLWidget *current_window;
