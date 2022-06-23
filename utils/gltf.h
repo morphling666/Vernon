@@ -27,8 +27,10 @@ struct GLTFNode {
     Eigen::Quaterniond rotation;
     Eigen::Vector3d translation;
     Eigen::Vector3d scale;
+    Eigen::Matrix4d transform;
     std::vector<int> children;
     int mesh_index = -1;
+    int skin = -1;
 };
 
 struct BaseColorTexture {
@@ -63,6 +65,9 @@ struct Attribute {
     int POSITION;
     int NORMAL;
     int TEXCOORD_0;
+    int JOINTS = -1;
+    int WEIGHTS = -1;
+    int TAGENT = -1;
 };
 
 struct Primitive {
@@ -114,15 +119,17 @@ struct GLTFAccessor {
     int bufferView;
     AccessorComponentType componentType;
     int count;
-    Eigen::Vector3d max_value;
-    Eigen::Vector3d min_value;
+    Eigen::MatrixXd max_value;
+    Eigen::MatrixXd min_value;
+    size_t byteOffset = 0;
     AccessorDataType type;
 };
 
 struct GLTFBufferView {
     int buffer;
     size_t byteLength;
-    size_t byteOffset;
+    size_t byteOffset = 0;
+    int byteStride = -1; //-1 means tighly pack
 };
 
 struct GLTFSampler {
@@ -130,8 +137,47 @@ struct GLTFSampler {
     GLTFSampler(const GLTFSampler &gs);
     GLTFSampler &operator=(const GLTFSampler &gs);
     std::vector<std::pair<GLenum, GLuint>> texParams;
-    //    GLenum texPname;
-    //    GLint texParam;
+};
+
+struct GLTFSkin {
+    GLTFSkin();
+    GLTFSkin(const GLTFSkin &gs);
+    GLTFSkin &operator=(const GLTFSkin &gs);
+    int inverseBindMatrices;
+    std::vector<int> joints;
+    int skeleton;
+};
+
+struct AnimationChannel {
+    int sampler;
+    int node = -1;
+    std::string path;
+};
+
+enum InterpolationType { LINEAR, STEP, CUBICSPLINE };
+
+struct AnimationSampler {
+    int input;
+    InterpolationType interpolation = LINEAR;
+    int output;
+};
+
+struct GLTFAnimation {
+    GLTFAnimation();
+    GLTFAnimation(const GLTFAnimation &ga);
+    GLTFAnimation &operator=(const GLTFAnimation &ga);
+    std::vector<AnimationChannel> channels;
+    std::vector<AnimationSampler> samplers;
+    std::string name;
+};
+
+enum TransformType { TRANSLATION, SCALE, ROTATION };
+
+struct KeyFrame {
+    InterpolationType interpolation = LINEAR;
+    TransformType type;
+    std::vector<float> timeStamp;
+    std::vector<Eigen::VectorXf> transform;
 };
 
 // gltf format details see
@@ -160,7 +206,17 @@ public:
     void parserBinaryFormat(std::string &filename, std::fstream &gltf);
     void addToScene(Scene *sc);
     void jsonParser(std::string &filename, Json::Value &root);
-    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes);
+    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes,
+                                 glm::mat4 &parent_trans);
+    void fillPositionData(int pos_idx, Triangle *obj);
+    void fillFaceIndex(int indices_idx, Triangle *obj);
+    void fillJointData(int joint_idx, int skin_idx, Triangle *obj);
+    void fillTexCoordData(int tex_idx, Triangle *obj);
+    void fillNormalData(int norm_idx, Triangle *obj);
+    void fillWeightData(int weight_idx, Triangle *obj);
+    void fillSkinData(int skin_idx);
+    void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
+    void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
     Texture texture;
     GLTFHeader header;
     std::vector<GLTFScene> gltfScene;
@@ -171,6 +227,12 @@ public:
     std::vector<GLTFTexture> gltfTexture;
     std::vector<GLTFImage> gltfImage;
     std::vector<GLTFSampler> gltfSampler;
+    std::vector<GLTFSkin> gltfSkin;
+    std::unordered_map<int,
+                       std::pair<int, std::unordered_map<int, Eigen::Matrix4f>>>
+        gltfJoint;
+    std::vector<GLTFAnimation> gltfAnimation;
+    std::vector<KeyFrame> gltfKeyFrame;
     std::vector<GLTFBufferView> gltfBufferView;
     std::vector<std::unique_ptr<std::vector<uint8_t>>> gltfBufferData;
     std::string generator;

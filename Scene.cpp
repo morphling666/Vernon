@@ -184,7 +184,7 @@ void Scene::initScene() {
     //        new DirectionalLight(radiance, lightDir, pos));
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
-    Eigen::Vector3f radiance(1, 1, 1);
+    Eigen::Vector3f radiance(10, 10, 10);
     Eigen::Vector3f lightDir(0, 0, -1);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
@@ -193,15 +193,15 @@ void Scene::initScene() {
 
     projection = glm::mat4(1.0f);
     // default camera
-    //    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
-    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
+    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     // cave camera
     //    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
     //    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
     //    camera.direction = (target - camera.position).normalized();
     // pbr camera
-    camera.position = Eigen::Vector3f(0.0f, 80, 300);
-    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    //    camera.position = Eigen::Vector3f(0.0f, 80, 300);
+    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     Eigen::Vector3f up(0.0f, 1.0f, 0.0f);
     camera.v = (up - up.dot(camera.direction) * camera.direction).normalized();
     camera.u = camera.v.cross(camera.direction);
@@ -276,54 +276,59 @@ void Scene::initScene() {
     vert = "./shaders/gbuffer.vert";
     frag = "./shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
-    //    cout << "init picture" << endl;
-    string filename = "models/pbr/Eu.png";
-    PBRPrecompute::preComputeEnergy(filename, 128);
-    filename = "models/pbr/Eavg.png";
-    PBRPrecompute::preComputeEnergyAverage(filename, 128);
-    string name = "models/ball/ball.gltf";
-    GLTF gltf;
-    gltf.loadGLTF(name);
-    gltf.addToScene(this);
-    int i = 0;
-    mat4 tra = setTransform(180, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    for (i; i < objects.size(); ++i) {
-        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
-            0.15;
-        objects[i]->get_mesh()->model *= tra;
-    }
-    gltf.loadGLTF(name);
-    gltf.addToScene(this);
-    tra = setTransform(100, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    for (i; i < objects.size(); ++i) {
-        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
-            0.35;
-        objects[i]->get_mesh()->model *= tra;
-    }
-    gltf.loadGLTF(name);
-    gltf.addToScene(this);
-    tra = setTransform(20, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    for (i; i < objects.size(); ++i) {
-        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
-            0.55;
-        objects[i]->get_mesh()->model *= tra;
-    }
-    gltf.loadGLTF(name);
-    gltf.addToScene(this);
-    tra = setTransform(-60, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    for (i; i < objects.size(); ++i) {
-        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
-            0.75;
-        objects[i]->get_mesh()->model *= tra;
-    }
-    gltf.loadGLTF(name);
-    gltf.addToScene(this);
-    tra = setTransform(-140, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    for (i; i < objects.size(); ++i) {
-        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness =
-            0.95;
-        objects[i]->get_mesh()->model *= tra;
-    }
+    // pbr test
+    //    string filename = "models/pbr/Eu.png";
+    //    PBRPrecompute::preComputeEnergy(filename, 128);
+    //    filename = "models/pbr/Eavg.png";
+    //    PBRPrecompute::preComputeEnergyAverage(filename, 128);
+    //    string name = "models/ball/ball.gltf";
+    //    GLTF gltf;
+    //    gltf.loadGLTF(name);
+    //    gltf.addToScene(this);
+    //    int i = 0;
+    //    mat4 tra = setTransform(180, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    //    for (i; i < objects.size(); ++i) {
+    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
+    //        =
+    //            0.15;
+    //        objects[i]->get_mesh()->model *= tra;
+    //    }
+    //    gltf.loadGLTF(name);
+    //    gltf.addToScene(this);
+    //    tra = setTransform(100, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    //    for (i; i < objects.size(); ++i) {
+    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
+    //        =
+    //            0.35;
+    //        objects[i]->get_mesh()->model *= tra;
+    //    }
+    //    gltf.loadGLTF(name);
+    //    gltf.addToScene(this);
+    //    tra = setTransform(20, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    //    for (i; i < objects.size(); ++i) {
+    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
+    //        =
+    //            0.55;
+    //        objects[i]->get_mesh()->model *= tra;
+    //    }
+    //    gltf.loadGLTF(name);
+    //    gltf.addToScene(this);
+    //    tra = setTransform(-60, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    //    for (i; i < objects.size(); ++i) {
+    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
+    //        =
+    //            0.75;
+    //        objects[i]->get_mesh()->model *= tra;
+    //    }
+    //    gltf.loadGLTF(name);
+    //    gltf.addToScene(this);
+    //    tra = setTransform(-140, 60, 0, 180, 180, 180, 0, M_PI, 0);
+    //    for (i; i < objects.size(); ++i) {
+    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
+    //        =
+    //            0.95;
+    //        objects[i]->get_mesh()->model *= tra;
+    //    }
 }
 
 void Scene::generateCameraRotate() {

@@ -11,6 +11,7 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 
 SOURCES += \
     MyOpenGLWidget.cpp \
+    basic_shape/mesh/skin.cpp \
     main.cpp \
     mainwindow.cpp \
     Scene.cpp \
@@ -47,6 +48,7 @@ SOURCES += \
 
 HEADERS += \
     MyOpenGLWidget.h \
+    basic_shape/mesh/skin.h \
     mainwindow.h \
     Scene.h \
     Shader.h \

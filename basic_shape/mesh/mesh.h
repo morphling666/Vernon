@@ -193,6 +193,8 @@ struct Component {
     std::vector<SmoothDescriptor> smooth_desc;
 };
 
+enum MeshResult { MeshSuccess, MeshFail };
+
 class Mesh {
 public:
     Mesh() {
@@ -204,6 +206,7 @@ public:
         translation = glm::mat4(1.0);
         scale = glm::mat4(1.0);
         rotation = glm::mat4(1.0);
+        model = glm::mat4(1.0);
         initShader();
     }
     Mesh(std::string objFilePath) {
@@ -215,6 +218,7 @@ public:
         translation = glm::mat4(1.0);
         scale = glm::mat4(1.0);
         rotation = glm::mat4(1.0);
+        model = glm::mat4(1.0);
         loadObjectFile(objFilePath);
         initShader();
     }
@@ -228,7 +232,7 @@ public:
     void deleteVertex(int idx);
     void edgeContraction(int u, int v, Eigen::Vector3f &newPos,
                          std::vector<int> &adjacent_vert);
-    void addFace(int idx, std::vector<int> &vert_idx);
+    MeshResult addFace(int idx, std::vector<int> &vert_idx);
     void addScene(Scene *scene) { viewers = scene; }
     void deleteFace(int idx);
     void setVertexTextureCoord(int idx, Eigen::Vector2f &tex) {
@@ -237,6 +241,13 @@ public:
     void setVertexNormal(int idx, Eigen::Vector3f &normal) {
         vertex_map[idx]->normal = normal;
     }
+    void setVertexWeight(int idx, std::vector<float> &weights) {
+        vertex_map[idx]->skin.weights = weights;
+    }
+    void setVertexJoint(int idx, std::vector<Joint *> &joints) {
+        vertex_map[idx]->skin.joints = joints;
+    }
+    void setTransform(glm::mat4 &transform) { model = transform * model; }
     void MeanCurvature(int mode);
     void applyMaterial(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
                        Eigen::Vector3f &specular, PhysicalTraits trait,

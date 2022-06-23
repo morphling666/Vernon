@@ -21,6 +21,7 @@ GLTFNode::GLTFNode() {
     scale.y() = 1.0f;
     scale.z() = 1.0f;
     translation = Vector3d::Zero();
+    transform = Matrix4d::Identity();
 }
 
 GLTFNode::GLTFNode(const GLTFNode &sn) {
@@ -28,8 +29,10 @@ GLTFNode::GLTFNode(const GLTFNode &sn) {
     rotation = sn.rotation;
     scale = sn.scale;
     translation = sn.translation;
+    transform = sn.transform;
     children = sn.children;
     mesh_index = sn.mesh_index;
+    skin = sn.skin;
 }
 
 GLTFNode &GLTFNode::operator=(const GLTFNode &sn) {
@@ -37,8 +40,10 @@ GLTFNode &GLTFNode::operator=(const GLTFNode &sn) {
     rotation = sn.rotation;
     scale = sn.scale;
     translation = sn.translation;
+    transform = sn.transform;
     children = sn.children;
     mesh_index = sn.mesh_index;
+    skin = sn.skin;
     return *this;
 }
 
@@ -108,6 +113,7 @@ GLTFAccessor::GLTFAccessor(const GLTFAccessor &ga) {
     count = ga.count;
     max_value = ga.max_value;
     min_value = ga.min_value;
+    byteOffset = ga.byteOffset;
     type = ga.type;
 }
 
@@ -117,6 +123,7 @@ GLTFAccessor &GLTFAccessor::operator=(const GLTFAccessor &ga) {
     count = ga.count;
     max_value = ga.max_value;
     min_value = ga.min_value;
+    byteOffset = ga.byteOffset;
     type = ga.type;
     return *this;
 }
@@ -127,6 +134,35 @@ GLTFSampler::GLTFSampler(const GLTFSampler &gs) { texParams = gs.texParams; }
 
 GLTFSampler &GLTFSampler::operator=(const GLTFSampler &gs) {
     texParams = gs.texParams;
+    return *this;
+}
+
+GLTFSkin::GLTFSkin() {}
+
+GLTFSkin::GLTFSkin(const GLTFSkin &gs) {
+    inverseBindMatrices = gs.inverseBindMatrices;
+    joints = gs.joints;
+    skeleton = gs.skeleton;
+}
+
+GLTFSkin &GLTFSkin::operator=(const GLTFSkin &gs) {
+    inverseBindMatrices = gs.inverseBindMatrices;
+    joints = gs.joints;
+    skeleton = gs.skeleton;
+    return *this;
+}
+
+GLTFAnimation::GLTFAnimation() {}
+GLTFAnimation::GLTFAnimation(const GLTFAnimation &ga) {
+    channels = ga.channels;
+    samplers = ga.samplers;
+    name = ga.name;
+}
+
+GLTFAnimation &GLTFAnimation::operator=(const GLTFAnimation &ga) {
+    channels = ga.channels;
+    samplers = ga.samplers;
+    name = ga.name;
     return *this;
 }
 
@@ -178,6 +214,8 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     const Json::Value bufferViews = root["bufferViews"];
     const Json::Value samples = root["samplers"];
     const Json::Value buffers = root["buffers"];
+    const Json::Value skins = root["skins"];
+    const Json::Value animations = root["animations"];
     if (asset.isMember("generator")) {
         generator = asset["generator"].asString();
     }
@@ -202,7 +240,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         }
         gltfScene.emplace_back(gs);
     }
-
+    cout << "node begin " << endl;
     int nodes_size = nodes.size();
     for (int i = 0; i < nodes_size; ++i) {
         GLTFNode gn;
@@ -239,6 +277,17 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             trans.z() = stod(translation_vec[2].asString());
             gn.translation = trans;
         }
+        if (nodes[i].isMember("matrix")) {
+            const Json::Value matrix_val = nodes[i]["matrix"];
+            for (int j = 0; j < 4; ++j) {
+                for (int k = 0; k < 4; ++k) {
+                    gn.transform(k, j) = stod(matrix_val[j * 4 + k].asString());
+                }
+            }
+        }
+        if (nodes[i].isMember("skin")) {
+            gn.skin = stoi(nodes[i]["skin"].asString());
+        }
         if (nodes[i].isMember("children")) {
             const Json::Value children_nodes = nodes[i]["children"];
             int nodes_size = children_nodes.size();
@@ -249,6 +298,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         }
         gltfNode.emplace_back(gn);
     }
+    cout << "material begin" << endl;
     int materials_size = materials.size();
     for (int i = 0; i < materials_size; ++i) {
         GLTFMaterial gm;
@@ -300,6 +350,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         gltfMaterial.emplace_back(gm);
     }
     int meshes_size = meshes.size();
+    cout << "mesh begin " << endl;
     for (int i = 0; i < meshes_size; ++i) {
         GLTFMesh gm;
         if (meshes[i].isMember("name")) {
@@ -341,6 +392,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         }
         gltfMesh.emplace_back(gm);
     }
+    cout << "texture begin " << endl;
     int textures_size = textures.size();
     for (int i = 0; i < textures_size; ++i) {
         GLTFTexture gt;
@@ -360,6 +412,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     if (split_pos != string::npos) {
         file_path = filename.substr(0, split_pos + 1);
     }
+    cout << "image begin" << endl;
     for (int i = 0; i < images_size; ++i) {
         GLTFImage gi;
         if (images[i].isMember("name")) {
@@ -384,10 +437,14 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         gltfImage.emplace_back(gi);
     }
     int accessors_size = accessors.size();
+    cout << "accessor begin" << endl;
     for (int i = 0; i < accessors_size; ++i) {
         GLTFAccessor ga;
         if (accessors[i].isMember("bufferView")) {
             ga.bufferView = stoi(accessors[i]["bufferView"].asString());
+        }
+        if (accessors[i].isMember("byteOffset")) {
+            ga.byteOffset = stoul(accessors[i]["byteOffset"].asString());
         }
         if (accessors[i].isMember("componentType")) {
             int ct = stoi(accessors[i]["componentType"].asString());
@@ -407,22 +464,6 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         if (accessors[i].isMember("count")) {
             ga.count = stoi(accessors[i]["count"].asString());
         }
-        if (accessors[i].isMember("max")) {
-            const Json::Value max_val = accessors[i]["max"];
-            Vector3d max_vec;
-            max_vec.x() = stod(max_val[0].asString());
-            max_vec.y() = stod(max_val[1].asString());
-            max_vec.z() = stod(max_val[2].asString());
-            ga.max_value = max_vec;
-        }
-        if (accessors[i].isMember("min")) {
-            const Json::Value min_val = accessors[i]["min"];
-            Vector3d min_vec;
-            min_vec.x() = stod(min_val[0].asString());
-            min_vec.y() = stod(min_val[1].asString());
-            min_vec.z() = stod(min_val[2].asString());
-            ga.min_value = min_vec;
-        }
         if (accessors[i].isMember("type")) {
             string data_type = accessors[i]["type"].asString();
             if (data_type == "SCALAR")
@@ -440,8 +481,69 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             else if (data_type == "MAT4")
                 ga.type = MAT4;
         }
+        if (accessors[i].isMember("max")) {
+            const Json::Value max_val = accessors[i]["max"];
+            int m = 0;
+            int n = 0;
+            if (ga.type == SCALAR) {
+                m = n = 1;
+            } else if (ga.type == VEC2) {
+                m = 2;
+            } else if (ga.type == VEC3) {
+                m = 3;
+                n = 1;
+            } else if (ga.type == VEC4) {
+                m = 4;
+                n = 1;
+            } else if (ga.type == MAT2) {
+                m = n = 2;
+            } else if (ga.type == MAT3) {
+                m = n = 3;
+            } else if (ga.type == MAT4) {
+                m = n = 4;
+            }
+            MatrixXd max_vec(m, n);
+            for (int row = 0; row < m; ++row) {
+                for (int col = 0; col < n; ++col) {
+                    int linear_index = n * row + col;
+                    max_vec(row, col) = stod(max_val[linear_index].asString());
+                }
+            }
+            ga.max_value = max_vec;
+        }
+        if (accessors[i].isMember("min")) {
+            const Json::Value min_val = accessors[i]["min"];
+            int m = 0;
+            int n = 0;
+            if (ga.type == SCALAR) {
+                m = n = 1;
+            } else if (ga.type == VEC2) {
+                m = 2;
+            } else if (ga.type == VEC3) {
+                m = 3;
+                n = 1;
+            } else if (ga.type == VEC4) {
+                m = 4;
+                n = 1;
+            } else if (ga.type == MAT2) {
+                m = n = 2;
+            } else if (ga.type == MAT3) {
+                m = n = 3;
+            } else if (ga.type == MAT4) {
+                m = n = 4;
+            }
+            MatrixXd min_vec(m, n);
+            for (int row = 0; row < m; ++row) {
+                for (int col = 0; col < n; ++col) {
+                    int linear_index = n * row + col;
+                    min_vec(row, col) = stod(min_val[linear_index].asString());
+                }
+            }
+            ga.min_value = min_vec;
+        }
         gltfAccessor.emplace_back(ga);
     }
+    cout << "buffer view begin" << endl;
     int bufferViews_size = bufferViews.size();
     for (int i = 0; i < bufferViews_size; ++i) {
         GLTFBufferView gb;
@@ -454,8 +556,12 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         if (bufferViews[i].isMember("byteOffset")) {
             gb.byteOffset = stoul(bufferViews[i]["byteOffset"].asString());
         }
+        if (bufferViews[i].isMember("byteStride")) {
+            gb.byteStride = stoi(bufferViews[i]["byteStride"].asString());
+        }
         gltfBufferView.emplace_back(gb);
     }
+    cout << "sample begin" << endl;
     int samplers_size = samples.size();
     for (int i = 0; i < samplers_size; ++i) {
         GLTFSampler gs;
@@ -489,9 +595,81 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         }
         gltfSampler.emplace_back(gs);
     }
+    cout << "skin begin" << endl;
+    int skins_size = skins.size();
+    for (int i = 0; i < skins_size; ++i) {
+        GLTFSkin gs;
+        if (skins[i].isMember("inverseBindMatrices")) {
+            gs.inverseBindMatrices =
+                stoi(skins[i]["inverseBindMatrices"].asString());
+        }
+        if (skins[i].isMember("joints")) {
+            const Json::Value joints = skins[i]["joints"];
+            int joints_size = joints.size();
+            for (int j = 0; j < joints_size; ++j) {
+                gs.joints.emplace_back(stoi(joints[i].asString()));
+            }
+        }
+        if (skins[i].isMember("skeleton")) {
+            gs.skeleton = stoi(skins[i]["skeleton"].asString());
+        }
+        gltfSkin.emplace_back(gs);
+    }
+    cout << "animation begin" << endl;
+    int animations_size = animations.size();
+    for (int i = 0; i < animations_size; ++i) {
+        GLTFAnimation ga;
+        if (animations[i].isMember("channels")) {
+            const Json::Value channels = animations[i]["channels"];
+            int channels_size = channels.size();
+
+            for (int j = 0; j < channels_size; ++j) {
+                AnimationChannel ac;
+                if (channels[j].isMember("sampler")) {
+                    ac.sampler = stoi(channels[j]["sampler"].asString());
+                }
+                if (channels[j].isMember("target")) {
+                    if (channels[j]["target"].isMember("node")) {
+                        ac.node =
+                            stoi(channels[j]["target"]["node"].asString());
+                    }
+                    if (channels[j]["target"].isMember("path")) {
+                        ac.path = channels[j]["target"]["path"].asString();
+                    }
+                }
+                ga.channels.emplace_back(ac);
+            }
+        }
+        if (animations[i].isMember("samplers")) {
+            const Json::Value samplers = animations[i]["samplers"];
+            int samplers_size = samplers.size();
+            for (int j = 0; j < samplers_size; ++j) {
+                AnimationSampler as;
+                if (samplers[j].isMember("input")) {
+                    as.input = stoi(samplers[j]["input"].asString());
+                }
+                if (samplers[j].isMember("output")) {
+                    as.output = stoi(samplers[j]["output"].asString());
+                }
+                as.interpolation = LINEAR;
+                if (samplers[j].isMember("interpolation")) {
+                    string interpolation =
+                        samplers[j]["interpolation"].asString();
+                    if (interpolation == "LINEAR")
+                        as.interpolation = LINEAR;
+                    else if (interpolation == "CUBICSPLINE")
+                        as.interpolation = CUBICSPLINE;
+                    else if (interpolation == "STEP")
+                        as.interpolation = STEP;
+                }
+                ga.samplers.emplace_back(as);
+            }
+        }
+        gltfAnimation.emplace_back(ga);
+    }
     int buffers_size = buffers.size();
     Base64 decoder;
-    // cout<<"buffer size=" << buffers_size<<endl;
+    cout << "buffer begin" << endl;
     for (int i = 0; i < buffers_size; ++i) {
         unique_ptr<vector<uint8_t>> buffer_data(new vector<uint8_t>());
         if (buffers[i].isMember("byteLength")) {
@@ -548,12 +726,354 @@ void GLTF::loadGLTF(std::string &filename) {
     jsonParser(filename, root);
 }
 
-void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node) {
+void GLTF::fillPositionData(int pos_idx, Triangle *obj) {
+    int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
+    int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
+    int pos_byte_stride = gltfBufferView[pos_buffer_view].byteStride;
+    size_t pos_offset = gltfAccessor[pos_idx].byteOffset +
+                        gltfBufferView[pos_buffer_view].byteOffset;
+    assert(gltfAccessor[pos_idx].componentType == FLOAT);
+
+    float *pos_data = reinterpret_cast<float *>(
+        gltfBufferData[pos_buffer]->data() + pos_offset);
+    int vert_idx = 0;
+    cout << "pos stride=" << pos_byte_stride << endl;
+    int stride = 3;
+    if (pos_byte_stride != -1)
+        stride = pos_byte_stride / sizeof(float);
+    for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
+        assert(gltfAccessor[pos_idx].type == VEC3);
+        Vector3f position(pos_data[0], pos_data[1], pos_data[2]);
+        obj->get_mesh()->addVertex(vert_idx++, position);
+        pos_data += stride;
+    }
+    cout << "total vert=" << vert_idx << endl;
+}
+
+void GLTF::fillFaceIndex(int indices_idx, Triangle *obj) {
+    int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
+    int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
+    int indices_byte_stride = gltfBufferView[indices_buffer_view].byteStride;
+    size_t indices_offset = gltfAccessor[indices_idx].byteOffset +
+                            gltfBufferView[indices_buffer_view].byteOffset;
+
+    cout << "face stride=" << indices_byte_stride
+         << ",acc off=" << gltfAccessor[indices_idx].byteOffset << endl;
+    int stride = 3;
+    if (gltfAccessor[indices_idx].componentType == UNSIGNED_SHORT) {
+        unsigned short *indices_data = reinterpret_cast<unsigned short *>(
+            gltfBufferData[indices_buffer]->data() + indices_offset);
+        int face_idx = 0;
+        if (indices_byte_stride != -1)
+            stride = indices_byte_stride / sizeof(unsigned short);
+        for (int l = 0; l < gltfAccessor[indices_idx].count; l += 3) {
+            if (gltfAccessor[indices_idx].type == SCALAR) {
+                vector<int> vert(3, 0);
+                vert[0] = indices_data[0];
+                vert[1] = indices_data[1];
+                vert[2] = indices_data[2];
+                if (obj->get_mesh()->addFace(face_idx, vert) == MeshSuccess)
+                    ++face_idx;
+                indices_data += stride;
+            }
+        }
+    } else if (gltfAccessor[indices_idx].componentType == UNSIGNED_INT) {
+        unsigned int *indices_data = reinterpret_cast<unsigned int *>(
+            gltfBufferData[indices_buffer]->data() + indices_offset);
+        cout << "size=" << gltfBufferView[indices_buffer_view].byteLength
+             << ",off=" << indices_offset << endl;
+        int face_idx = 0;
+        if (indices_byte_stride != -1)
+            stride = indices_byte_stride / sizeof(unsigned int);
+        for (int l = 0; l < gltfAccessor[indices_idx].count; l += 3) {
+            if (gltfAccessor[indices_idx].type == SCALAR) {
+                vector<int> vert(3, 0);
+                vert[0] = indices_data[0];
+                vert[1] = indices_data[1];
+                vert[2] = indices_data[2];
+                // cout<<vert[0]<<" "<<vert[1]<<" "<<vert[2]<<endl;
+                if (obj->get_mesh()->addFace(face_idx, vert) == MeshSuccess)
+                    ++face_idx;
+                indices_data += stride;
+            } else {
+                cout << "not scalar" << endl;
+            }
+        }
+    } else {
+        cout << "unsupported type" << endl;
+    }
+}
+
+void GLTF::fillTexCoordData(int tex_idx, Triangle *obj) {
+    int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
+    int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
+    int tex_byte_stride = gltfBufferView[tex_buffer_view].byteStride;
+    size_t tex_offset = gltfAccessor[tex_idx].byteOffset +
+                        gltfBufferView[tex_buffer_view].byteOffset;
+    assert(gltfAccessor[tex_idx].componentType == FLOAT);
+    float *tex_data = reinterpret_cast<float *>(
+        gltfBufferData[tex_buffer]->data() + tex_offset);
+    int vert_idx = 0;
+    int stride = 2;
+    if (tex_byte_stride != -1)
+        stride = tex_byte_stride / sizeof(float);
+    for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
+        if (gltfAccessor[tex_idx].type == VEC2) {
+            Vector2f tex(tex_data[0], tex_data[1]);
+            obj->get_mesh()->setVertexTextureCoord(vert_idx++, tex);
+            tex_data += stride;
+        }
+    }
+}
+
+void GLTF::fillNormalData(int norm_idx, Triangle *obj) {
+    int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
+    int norm_buffer = gltfBufferView[norm_buffer_view].buffer;
+    int norm_byte_stride = gltfBufferView[norm_buffer_view].byteStride;
+    size_t norm_offset = gltfAccessor[norm_idx].byteOffset +
+                         gltfBufferView[norm_buffer_view].byteOffset;
+    assert(gltfAccessor[norm_idx].componentType == FLOAT);
+    float *norm_data = reinterpret_cast<float *>(
+        gltfBufferData[norm_buffer]->data() + norm_offset);
+    int vert_idx = 0;
+    int stride = 3;
+    if (norm_byte_stride != -1)
+        stride = norm_byte_stride / sizeof(float);
+    for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
+        if (gltfAccessor[norm_idx].type == VEC3) {
+            Vector3f norm(norm_data[0], norm_data[1], norm_data[2]);
+            obj->get_mesh()->setVertexNormal(vert_idx++, norm);
+            norm_data += stride;
+        }
+    }
+}
+
+void GLTF::fillJointData(int joint_idx, int skin_idx, Triangle *obj) {
+    if (joint_idx == -1)
+        return;
+    int joint_buffer_view = gltfAccessor[joint_idx].bufferView;
+    int joint_buffer = gltfBufferView[joint_buffer_view].buffer;
+    int joint_byte_stride = gltfBufferView[joint_buffer_view].byteStride;
+    size_t joint_offset = gltfAccessor[joint_idx].byteOffset +
+                          gltfBufferView[joint_buffer_view].byteOffset;
+    if (gltfAccessor[joint_idx].componentType == UNSIGNED_SHORT) {
+        unsigned short *joint_data = reinterpret_cast<unsigned short *>(
+            gltfBufferData[joint_buffer]->data() + joint_offset);
+        int vert_idx = 0;
+        for (int l = 0; l < gltfAccessor[joint_idx].count; ++l) {
+            vector<int> joint;
+            int stride = 0;
+            if (gltfAccessor[joint_idx].type == SCALAR) {
+                joint.emplace_back(joint_data[0]);
+                stride = 1;
+            } else if (gltfAccessor[joint_idx].type == VEC2) {
+                joint.emplace_back(joint_data[0]);
+                joint.emplace_back(joint_data[1]);
+                stride = 2;
+            } else if (gltfAccessor[joint_idx].type == VEC3) {
+                joint.emplace_back(joint_data[0]);
+                joint.emplace_back(joint_data[1]);
+                joint.emplace_back(joint_data[2]);
+                stride = 3;
+            } else if (gltfAccessor[joint_idx].type == VEC4) {
+                joint.emplace_back(joint_data[0]);
+                joint.emplace_back(joint_data[1]);
+                joint.emplace_back(joint_data[2]);
+                joint.emplace_back(joint_data[3]);
+                stride = 4;
+            } else {
+                cout << "unexpcted type" << endl;
+            }
+            if (joint_byte_stride != -1)
+                stride = joint_byte_stride / sizeof(unsigned short);
+            joint_data += stride;
+            vector<Joint *> mesh_joint;
+            for (auto &jo : joint) {
+                Joint *new_joint = new Joint();
+                new_joint->invBindPosMatrix = gltfJoint[skin_idx].second[jo];
+                mesh_joint.emplace_back(new_joint);
+            }
+            obj->get_mesh()->setVertexJoint(vert_idx++, mesh_joint);
+        }
+    }
+}
+
+void GLTF::fillWeightData(int weight_idx, Triangle *obj) {
+    if (weight_idx == -1)
+        return;
+    int weight_buffer_view = gltfAccessor[weight_idx].bufferView;
+    int weight_buffer = gltfBufferView[weight_buffer_view].buffer;
+    int weight_stride = gltfBufferView[weight_buffer_view].byteStride;
+    size_t weight_offset = gltfAccessor[weight_idx].byteOffset +
+                           gltfBufferView[weight_buffer_view].byteOffset;
+    if (gltfAccessor[weight_idx].componentType == FLOAT) {
+        float *weight_data = reinterpret_cast<float *>(
+            gltfBufferData[weight_buffer]->data() + weight_offset);
+        int vert_idx = 0;
+        for (int l = 0; l < gltfAccessor[weight_idx].count; ++l) {
+            vector<float> weights;
+            int stride = 0;
+            if (gltfAccessor[weight_idx].type == SCALAR) {
+                weights.emplace_back(weight_data[0]);
+                stride = 1;
+            } else if (gltfAccessor[weight_idx].type == VEC2) {
+                weights.emplace_back(weight_data[0]);
+                weights.emplace_back(weight_data[1]);
+                stride = 2;
+            } else if (gltfAccessor[weight_idx].type == VEC3) {
+                weights.emplace_back(weight_data[0]);
+                weights.emplace_back(weight_data[1]);
+                weights.emplace_back(weight_data[2]);
+                stride = 3;
+            } else if (gltfAccessor[weight_idx].type == VEC4) {
+                weights.emplace_back(weight_data[0]);
+                weights.emplace_back(weight_data[1]);
+                weights.emplace_back(weight_data[2]);
+                weights.emplace_back(weight_data[3]);
+                stride = 4;
+            } else {
+                cout << "unexpcted type" << endl;
+            }
+            if (weight_stride != -1)
+                stride = weight_stride / sizeof(float);
+            weight_data += stride;
+            obj->get_mesh()->setVertexWeight(vert_idx++, weights);
+        }
+    }
+}
+
+void GLTF::fillSkinData(int skin_idx) {
+    if (skin_idx == -1)
+        return;
+    int invBindMatrices_idx = gltfSkin[skin_idx].inverseBindMatrices;
+    int invBindMatrices_buffer_view =
+        gltfAccessor[invBindMatrices_idx].bufferView;
+    int invBindMatrices_buffer =
+        gltfBufferView[invBindMatrices_buffer_view].buffer;
+    int invBindMatrices_stride =
+        gltfBufferView[invBindMatrices_buffer_view].byteStride;
+    size_t invBindMatrices_offset =
+        gltfAccessor[invBindMatrices_idx].byteOffset +
+        gltfBufferView[invBindMatrices_buffer_view].byteOffset;
+    assert(gltfAccessor[invBindMatrices_idx].componentType == FLOAT);
+    float *invBindMatrices_data = reinterpret_cast<float *>(
+        gltfBufferData[invBindMatrices_buffer]->data() +
+        invBindMatrices_offset);
+    vector<Matrix4f> invBindMatrices;
+    int stride = 16;
+    if (invBindMatrices_stride != -1)
+        stride = invBindMatrices_stride / sizeof(float);
+    for (int l = 0; l < gltfAccessor[invBindMatrices_idx].count; ++l) {
+        if (gltfAccessor[invBindMatrices_idx].type == MAT4) {
+            Matrix4f invBindMatrix;
+            for (int i = 0; i < 4; ++i) {
+                for (int j = 0; j < 4; ++j) {
+                    invBindMatrix(j, i) = invBindMatrices_data[i * 4 + j];
+                }
+            }
+            invBindMatrices.emplace_back(invBindMatrix);
+            invBindMatrices_data += stride;
+        }
+    }
+    int joints_size = gltfSkin[skin_idx].joints.size();
+    int skeleton = gltfSkin[skin_idx].skeleton;
+    for (int i = 0; i < joints_size; ++i) {
+        gltfJoint[skin_idx].first = skeleton;
+        gltfJoint[skin_idx].second[gltfSkin[skin_idx].joints[i]] =
+            invBindMatrices[i];
+    }
+}
+
+void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
+    int input_buffer_view = gltfAccessor[input_idx].bufferView;
+    int input_buffer = gltfBufferView[input_buffer_view].buffer;
+    int input_byte_stride = gltfBufferView[input_buffer_view].byteStride;
+    size_t input_offset = gltfAccessor[input_idx].byteOffset +
+                          gltfBufferView[input_buffer_view].byteOffset;
+    cout << "input type=" << gltfAccessor[input_idx].componentType << " "
+         << gltfAccessor[input_idx].type << endl;
+    assert(gltfAccessor[input_idx].componentType == FLOAT);
+    int stride = 1;
+    if (input_byte_stride != -1)
+        stride = input_byte_stride / sizeof(float);
+    float *input_data = reinterpret_cast<float *>(
+        gltfBufferData[input_buffer]->data() + input_offset);
+    keyFrame.timeStamp.resize(gltfAccessor[input_idx].count);
+    for (int l = 0; l < gltfAccessor[input_idx].count; ++l) {
+        if (gltfAccessor[input_idx].type == SCALAR) {
+            float timestamp = input_data[0];
+            keyFrame.timeStamp[l] = timestamp;
+            input_data += stride;
+        }
+    }
+}
+
+void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
+    int output_buffer_view = gltfAccessor[output_idx].bufferView;
+    int output_buffer = gltfBufferView[output_buffer_view].buffer;
+    int output_byte_stride = gltfBufferView[output_buffer_view].byteStride;
+    size_t output_offset = gltfAccessor[output_idx].byteOffset +
+                           gltfBufferView[output_buffer_view].byteOffset;
+    cout << "output type=" << gltfAccessor[output_idx].componentType << " "
+         << gltfAccessor[output_idx].type << endl;
+    assert(gltfAccessor[output_idx].componentType == FLOAT);
+
+    float *output_data = reinterpret_cast<float *>(
+        gltfBufferData[output_buffer]->data() + output_offset);
+    keyFrame.transform.resize(gltfAccessor[output_idx].count);
+    for (int l = 0; l < gltfAccessor[output_idx].count; ++l) {
+        int stride = 0;
+        if (gltfAccessor[output_idx].type == VEC3) {
+            Vector3f output_frame(output_data[0], output_data[1],
+                                  output_data[2]);
+            keyFrame.transform[l] = output_frame;
+            stride = 3;
+        } else if (gltfAccessor[output_idx].type == VEC4) {
+            Vector4f output_frame(output_data[0], output_data[1],
+                                  output_data[2], output_data[3]);
+            keyFrame.transform[l] = output_frame;
+            stride = 4;
+        }
+        if (output_byte_stride != -1)
+            stride = output_byte_stride / sizeof(float);
+        output_data += stride;
+    }
+}
+
+void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
+                                   glm::mat4 &parent_trans) {
     int node_size = node.children.size();
+    Matrix3d rot = node.rotation.toRotationMatrix();
+    // cout<<"rot="<<rot<<endl;
+    glm::mat4 scale(1.0);
+    glm::mat4 translation(1.0);
+    glm::mat4 rotation(1.0);
+    scale = glm::scale(
+        scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
+    translation = glm::translate(translation, glm::vec3(node.translation.x(),
+                                                        node.translation.y(),
+                                                        node.translation.z()));
+    // cout<<"trans="<<node.translation<<endl;
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation[i][j] = rot(j, i);
+        }
+    }
+    glm::mat4 transform(1.0);
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) {
+            transform[i][j] = node.transform(j, i);
+        }
+    }
+    // cout<<"trans="<<node.transform<<endl;
+    // parent_trans * transform
+    transform = parent_trans * transform * translation * rotation * scale;
     if (!node_size) {
         if (node.mesh_index != -1) {
             Triangle *obj = new Triangle();
             int mesh_idx = node.mesh_index;
+            int skin_idx = node.skin;
+            fillSkinData(skin_idx);
             for (size_t k = 0; k < gltfMesh[mesh_idx].primitives.size(); ++k) {
                 int pos_idx =
                     gltfMesh[mesh_idx].primitives[k].attributes.POSITION;
@@ -561,78 +1081,31 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node) {
                     gltfMesh[mesh_idx].primitives[k].attributes.NORMAL;
                 int tex_idx =
                     gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD_0;
+                int joint_idx =
+                    gltfMesh[mesh_idx].primitives[k].attributes.JOINTS;
+                int weight_idx =
+                    gltfMesh[mesh_idx].primitives[k].attributes.WEIGHTS;
                 int indices_idx = gltfMesh[mesh_idx].primitives[k].indices;
                 int material_idx = gltfMesh[mesh_idx].primitives[k].material;
                 // position data fill
-                int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
-                int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
-                size_t pos_byte_len =
-                    gltfBufferView[pos_buffer_view].byteLength;
-                size_t pos_offset = gltfBufferView[pos_buffer_view].byteOffset;
-                float *pos_data = reinterpret_cast<float *>(
-                    gltfBufferData[pos_buffer]->data() + pos_offset);
-                int vert_idx = 0;
-                for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
-                    if (gltfAccessor[pos_idx].type == VEC3) {
-                        Vector3f position(pos_data[0], pos_data[1],
-                                          pos_data[2]);
-                        obj->get_mesh()->addVertex(vert_idx++, position);
-                        pos_data += 3;
-                    }
-                }
+                cout << "pos data" << endl;
+                fillPositionData(pos_idx, obj);
                 // face index fill
-                int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
-                int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
-                size_t indices_offset =
-                    gltfBufferView[indices_buffer_view].byteOffset;
-                unsigned short *indices_data =
-                    reinterpret_cast<unsigned short *>(
-                        gltfBufferData[indices_buffer]->data() +
-                        indices_offset);
-                int face_idx = 0;
-
-                for (int l = 0; l < gltfAccessor[indices_idx].count; l += 3) {
-                    if (gltfAccessor[indices_idx].type == SCALAR) {
-                        vector<int> vert(3, 0);
-                        vert[0] = indices_data[l];
-                        vert[1] = indices_data[l + 1];
-                        vert[2] = indices_data[l + 2];
-                        obj->get_mesh()->addFace(face_idx++, vert);
-                    }
-                }
+                cout << "face data"
+                     << ", index=" << indices_idx << endl;
+                fillFaceIndex(indices_idx, obj);
                 // tex coord data fill
-                int tex_buffer_view = gltfAccessor[tex_idx].bufferView;
-                int tex_buffer = gltfBufferView[tex_buffer_view].buffer;
-                size_t tex_byte_len =
-                    gltfBufferView[tex_buffer_view].byteLength;
-                size_t tex_offset = gltfBufferView[tex_buffer_view].byteOffset;
-                float *tex_data = reinterpret_cast<float *>(
-                    gltfBufferData[tex_buffer]->data() + tex_offset);
-                vert_idx = 0;
-                for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
-                    if (gltfAccessor[tex_idx].type == VEC2) {
-                        Vector2f tex(tex_data[0], tex_data[1]);
-                        obj->get_mesh()->setVertexTextureCoord(vert_idx++, tex);
-                        tex_data += 2;
-                    }
-                }
-                int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
-                int norm_buffer = gltfBufferView[norm_buffer_view].buffer;
-                size_t norm_byte_len =
-                    gltfBufferView[norm_buffer_view].byteLength;
-                size_t norm_offset =
-                    gltfBufferView[norm_buffer_view].byteOffset;
-                float *norm_data = reinterpret_cast<float *>(
-                    gltfBufferData[norm_buffer]->data() + norm_offset);
-                vert_idx = 0;
-                for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
-                    if (gltfAccessor[norm_idx].type == VEC3) {
-                        Vector3f norm(norm_data[0], norm_data[1], norm_data[2]);
-                        obj->get_mesh()->setVertexNormal(vert_idx++, norm);
-                        norm_data += 3;
-                    }
-                }
+                cout << "tex data" << endl;
+                fillTexCoordData(tex_idx, obj);
+                // normal data fill
+                cout << "normal data" << endl;
+                fillNormalData(norm_idx, obj);
+                cout << "joint data" << endl;
+                fillJointData(joint_idx, skin_idx, obj);
+                cout << "weight data" << endl;
+                fillWeightData(weight_idx, obj);
                 // material data fill
+                cout << "material data" << endl;
                 int norm_tex_id =
                     gltfMaterial[material_idx].normalTexture.index;
                 int base_color_id =
@@ -699,46 +1172,53 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node) {
                     }
                 }
             }
-            Matrix3d rot = node.rotation.toRotationMatrix();
-            // cout<<"rot="<<rot<<endl;
-            glm::mat4 scale(1.0);
-            glm::mat4 translation(1.0);
-            glm::mat4 rotation(1.0);
-            scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(),
-                                                node.scale.z()));
-            translation =
-                glm::translate(translation, glm::vec3(node.translation.x(),
-                                                      node.translation.y(),
-                                                      node.translation.z()));
-            // cout<<"trans="<<node.translation<<endl;
-            for (int i = 0; i < 3; ++i) {
-                for (int j = 0; j < 3; ++j) {
-                    rotation[i][j] = rot(j, i);
-                }
-            }
-            obj->get_mesh()->translation = translation;
-            obj->get_mesh()->scale = scale;
-            obj->get_mesh()->rotation = rotation;
             obj->get_mesh()->meshFinalized();
+            obj->get_mesh()->setTransform(transform);
             sc->AddObject(obj);
         }
     } else {
         for (int i = 0; i < node_size; ++i) {
             int node_idx = node.children[i];
-            recursiveGLTFNodeHandle(sc, gltfNode[node_idx]);
+            // cout<<"node idx="<<node_idx<<endl;
+            recursiveGLTFNodeHandle(sc, gltfNode[node_idx], transform);
         }
     }
 }
 
 void GLTF::addToScene(Scene *sc) {
+    cout << "start add" << endl;
     for (size_t i = 0; i < gltfScene.size(); ++i) {
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
-            // cout<<"node
-            // id="<<node_idx<<"mesh="<<gltfNode[node_idx].mesh_index<<endl;
-            recursiveGLTFNodeHandle(sc, gltfNode[node_idx]);
+            // cout<<"node idx="<<node_idx<<endl;
+            glm::mat4 transform(1.0);
+            recursiveGLTFNodeHandle(sc, gltfNode[node_idx], transform);
         }
     }
+    //    for(size_t i = 0; i < gltfAnimation.size(); ++i) {
+    //        for(size_t j = 0; j < gltfAnimation[i].samplers.size(); ++j) {
+    //            int input_idx = gltfAnimation[i].samplers[j].input;
+    //            int output_idx = gltfAnimation[i].samplers[j].output;
+    //            KeyFrame keyFrame;
+    //            keyFrame.interpolation =
+    //            gltfAnimation[i].samplers[j].interpolation;
+    //            fillAnimationSamperInputData(input_idx, keyFrame);
+    //            fillAnimationSamperOutputData(output_idx, keyFrame);
+    //            gltfKeyFrame.emplace_back(keyFrame);
+    //        }
+    //        for(size_t j = 0; j < gltfAnimation[i].channels.size(); ++j) {
+    //            int node_idx = gltfAnimation[i].channels[j].node;
+    //            int sampler_idx = gltfAnimation[i].channels[j].sampler;
+    //            string path = gltfAnimation[i].channels[j].path;
+    //            if (path == "translation") {
+    //                gltfKeyFrame[sampler_idx].type = TRANSLATION;
+    //            } else if (path == "scale") {
+    //                gltfKeyFrame[sampler_idx].type = SCALE;
+    //            } else if (path == "rotation") {
+    //                gltfKeyFrame[sampler_idx].type = ROTATION;
+    //            }
+    //        }
+    //    }
     gltfScene.clear();
     gltfNode.clear();
     gltfMaterial.clear();
@@ -748,6 +1228,17 @@ void GLTF::addToScene(Scene *sc) {
     gltfImage.clear();
     gltfSampler.clear();
     gltfBufferView.clear();
+    gltfSkin.clear();
+    gltfAnimation.clear();
+    for (auto it = gltfJoint.begin(); it != gltfJoint.end(); ++it) {
+        it->second.second.clear();
+    }
+    for (auto &frame : gltfKeyFrame) {
+        frame.timeStamp.clear();
+        frame.transform.clear();
+    }
+    gltfKeyFrame.clear();
+    gltfJoint.clear();
     for (auto &bd : gltfBufferData)
         bd.reset();
     gltfBufferData.clear();
