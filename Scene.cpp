@@ -177,28 +177,28 @@ void Scene::initScene() {
     //    Eigen::Vector3f intensity(5000, 5000, 5000);
     //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // cave light
-    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    //    Eigen::Vector3f radiance(20, 20, 20);
-    //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-    //    unique_ptr<DirectionalLight> default_light(
-    //        new DirectionalLight(radiance, lightDir, pos));
-    // pbr light
-    Eigen::Vector3f pos(100, 0, 100);
-    Eigen::Vector3f radiance(10, 10, 10);
-    Eigen::Vector3f lightDir(0, 1, 1);
+    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    Eigen::Vector3f radiance(20, 20, 20);
+    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
+    // pbr light
+    //    Eigen::Vector3f pos(100, 0, 100);
+    //    Eigen::Vector3f radiance(10, 10, 10);
+    //    Eigen::Vector3f lightDir(0, 1, 1);
+    //    unique_ptr<DirectionalLight> default_light(
+    //        new DirectionalLight(radiance, lightDir, pos));
     // Light default_light(intensity, pos);
     AddLight(std::move(default_light));
 
     projection = glm::mat4(1.0f);
     // default camera
-    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
-    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    //    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
+    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     // cave camera
-    //    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
-    //    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
-    //    camera.direction = (target - camera.position).normalized();
+    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    camera.direction = (target - camera.position).normalized();
     // pbr camera
     //    camera.position = Eigen::Vector3f(0.0f, 80, 300);
     //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
@@ -394,10 +394,7 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 void Scene::updateWheelMove(QPointF &delta) {
     camera.position += (delta.y() / 100.0) * camera.direction;
 
-    translation = mat4x4(1.0f);
-    translation = glm::translate(translation, glm::vec3(-camera.position.x(),
-                                                        -camera.position.y(),
-                                                        -camera.position.z()));
+    translation = camera.getTranslationMatrix();
     view = rotation * translation;
 }
 

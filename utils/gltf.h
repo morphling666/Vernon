@@ -33,47 +33,71 @@ struct GLTFNode {
     int skin = -1;
 };
 
-struct BaseColorTexture {
+struct TextureInfo {
     int index = -1;
+    int texCoord = 0;
 };
 
 struct PBRMetallicRoughness {
     PBRMetallicRoughness();
     PBRMetallicRoughness(const PBRMetallicRoughness &pmr);
     PBRMetallicRoughness &operator=(const PBRMetallicRoughness &pmr);
-    BaseColorTexture baseColorTexture;
+    TextureInfo baseColorTexture;
     Eigen::Vector4f baseColorFactor;
-    double metallicFactor;
-    double roughnessFactor;
+    double metallicFactor = 1.0;
+    double roughnessFactor = 1.0;
+    TextureInfo metallicRoughnessTexture;
 };
 
-struct NormalTexture {
-    int index = -1;
+struct NormalTextureInfo : public TextureInfo {
+    float scale = 1.0;
 };
+
+struct OcclusionTextureInfo : public TextureInfo {
+    float strength = 1.0;
+};
+
+enum AlphaModeType { OPAQUE, MASK, BLEND };
 
 struct GLTFMaterial {
     GLTFMaterial();
     GLTFMaterial(const GLTFMaterial &gm);
     GLTFMaterial &operator=(const GLTFMaterial &gm);
-    bool doubleSided;
     std::string name;
-    NormalTexture normalTexture;
     PBRMetallicRoughness pbrMetallicRoughness;
+    NormalTextureInfo normalTexture;
+    OcclusionTextureInfo occlusionTexture;
+    TextureInfo emissiveTexture;
+    Eigen::Vector3f emissiveFactor;
+    AlphaModeType alphaMode = OPAQUE;
+    float alphaCutoff = 0.5;
+    bool doubleSided = false;
 };
+
+#define MAX_ATTR_NUM 4
 
 struct Attribute {
     int POSITION;
     int NORMAL;
-    int TEXCOORD_0;
-    int JOINTS = -1;
-    int WEIGHTS = -1;
-    int TAGENT = -1;
+    int TANGENT = -1;
+    std::vector<int> TEXCOORD;
+    std::vector<int> COLOR;
+    std::vector<int> JOINTS;
+    std::vector<int> WEIGHTS;
 };
 
 struct Primitive {
     Attribute attributes;
     int indices;
     int material;
+    /* smae as OpenGL Draw
+     0 POINTS
+     1 LINES
+     2 LINE_LOOP
+     3 LINE_STRIP
+     4 TRIANGLES
+     5 TRIANGLE_STRIP
+     6 TRIANGLE_FAN */
     GLenum mode;
 };
 
@@ -83,6 +107,7 @@ struct GLTFMesh {
     GLTFMesh &operator=(const GLTFMesh &gm);
     std::string name;
     std::vector<Primitive> primitives;
+    std::vector<float> weights;
 };
 
 struct GLTFTexture {
@@ -210,10 +235,11 @@ public:
                                  glm::mat4 &parent_trans);
     void fillPositionData(int pos_idx, Triangle *obj);
     void fillFaceIndex(int indices_idx, Triangle *obj);
-    void fillJointData(int joint_idx, int skin_idx, Triangle *obj);
-    void fillTexCoordData(int tex_idx, Triangle *obj);
+    void fillJointData(std::vector<int> &joint_idx, int skin_idx,
+                       Triangle *obj);
+    void fillTexCoordData(std::vector<int> &tex_idx, Triangle *obj);
     void fillNormalData(int norm_idx, Triangle *obj);
-    void fillWeightData(int weight_idx, Triangle *obj);
+    void fillWeightData(std::vector<int> &weight_idx, Triangle *obj);
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
