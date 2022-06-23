@@ -1676,7 +1676,7 @@ void Mesh::meshFinalized() {
         materials["MetaDefaultMaterial"] = material;
     }
     ComputeVertexNormal();
-    model = translation * rotation * scale;
+    // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 11, 0.0f);
     centriod.setZero();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -1817,7 +1817,7 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
 #define NO_EDGE 0
 #define HAVE_EDGE 1
 
-void Mesh::addFace(int idx, vector<int> &vert_idx) {
+MeshResult Mesh::addFace(int idx, vector<int> &vert_idx) {
     // cout<<idx<<endl;
     unordered_map<int, HalfEdgeEdge *> vert_to_neg_edge;
     unordered_map<int, HalfEdgeEdge *> vert_to_pos_edge;
@@ -1828,11 +1828,21 @@ void Mesh::addFace(int idx, vector<int> &vert_idx) {
         int u = vert_idx[i];
         int v = vert_idx[j];
         auto edge_it = edge_map.find(pair<int, int>(v, u));
+        if (edge_it != edge_map.end() && edge_it->second->face != NULL) {
+            cout << "edge dup, could lead to unmanifold" << endl;
+            return MeshFail;
+        }
+    }
+    for (int i = size - 1; i >= 0; --i) {
+        int j = (i - 1 < 0) ? (size - 1) : (i - 1);
+        int u = vert_idx[i];
+        int v = vert_idx[j];
+        auto edge_it = edge_map.find(pair<int, int>(v, u));
         auto vert_it = vertex_map.find(u);
         if (edge_it != edge_map.end()) {
             if (edge_it->second->face != NULL) {
                 cout << "dup edge" << endl;
-                return;
+                return MeshFail;
             }
             edge_it->second->isBoundary = false;
             vert_to_neg_edge[u] = edge_map[pair<int, int>(u, v)];
@@ -1842,7 +1852,7 @@ void Mesh::addFace(int idx, vector<int> &vert_idx) {
         } else {
             if (vert_it == vertex_map.end()) {
                 cout << "vertex " << u << " is not added" << endl;
-                return;
+                return MeshFail;
             }
             HalfEdgeEdge *pos_edge = new HalfEdgeEdge(vertex_map[u]);
             HalfEdgeEdge *neg_edge = new HalfEdgeEdge(vertex_map[v]);
@@ -1912,6 +1922,7 @@ void Mesh::addFace(int idx, vector<int> &vert_idx) {
         faces_index.resize(idx + 1);
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
+    return MeshSuccess;
 }
 
 void Mesh::updateErrorMap(int idx, vector<HalfEdgeEdge *> *edge_set) {

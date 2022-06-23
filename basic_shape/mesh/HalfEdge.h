@@ -1,3 +1,4 @@
+#include "skin.h"
 #include <eigen3/Eigen/Eigen>
 
 struct HalfEdgeVertex;
@@ -43,6 +44,7 @@ struct HalfEdgeVertex {
     Eigen::Vector3f normal;
     Eigen::Vector3f dir;
     Eigen::Vector2f tex;
+    Skin skin;
     HalfEdgeEdge *edge;
     int vertex_id;
     float curvate;

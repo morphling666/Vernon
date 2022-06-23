@@ -6,3 +6,4 @@ Makefile
 *.pro.user
 log
 *.vscode
+.qtc_clangd
