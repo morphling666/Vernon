@@ -181,6 +181,10 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         scene->deleteObject(scene->getSelectedObject());
         break;
     }
+    case Qt::Key_L: {
+        scene->animationStart();
+        break;
+    }
     }
     update();
 }

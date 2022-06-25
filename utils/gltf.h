@@ -170,7 +170,7 @@ struct GLTFSkin {
     GLTFSkin &operator=(const GLTFSkin &gs);
     int inverseBindMatrices;
     std::vector<int> joints;
-    int skeleton;
+    int skeleton = -1;
 };
 
 struct AnimationChannel {
@@ -178,8 +178,6 @@ struct AnimationChannel {
     int node = -1;
     std::string path;
 };
-
-enum InterpolationType { LINEAR, STEP, CUBICSPLINE };
 
 struct AnimationSampler {
     int input;
@@ -194,15 +192,6 @@ struct GLTFAnimation {
     std::vector<AnimationChannel> channels;
     std::vector<AnimationSampler> samplers;
     std::string name;
-};
-
-enum TransformType { TRANSLATION, SCALE, ROTATION };
-
-struct KeyFrame {
-    InterpolationType interpolation = LINEAR;
-    TransformType type;
-    std::vector<float> timeStamp;
-    std::vector<Eigen::VectorXf> transform;
 };
 
 // gltf format details see
@@ -233,6 +222,10 @@ public:
     void jsonParser(std::string &filename, Json::Value &root);
     void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes,
                                  glm::mat4 &parent_trans);
+    void recursiveBuildSkeleton(std::unique_ptr<Skeleton> &skeleton,
+                                Joint *node,
+                                std::unordered_map<int, Joint *> &joints,
+                                int index);
     void fillPositionData(int pos_idx, Triangle *obj);
     void fillFaceIndex(int indices_idx, Triangle *obj);
     void fillJointData(std::vector<int> &joint_idx, int skin_idx,
@@ -254,9 +247,8 @@ public:
     std::vector<GLTFImage> gltfImage;
     std::vector<GLTFSampler> gltfSampler;
     std::vector<GLTFSkin> gltfSkin;
-    std::unordered_map<int,
-                       std::pair<int, std::unordered_map<int, Eigen::Matrix4f>>>
-        gltfJoint;
+    std::vector<std::unordered_map<int, Joint *>> gltfJoint;
+    std::vector<std::unique_ptr<Skeleton>> gltfSkeleton;
     std::vector<GLTFAnimation> gltfAnimation;
     std::vector<KeyFrame> gltfKeyFrame;
     std::vector<GLTFBufferView> gltfBufferView;

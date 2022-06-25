@@ -303,9 +303,9 @@ public:
         centriod.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             it->second->position = vertex_vector[it->first];
-            render_buffer[11 * it->first] = vertex_vector[it->first].x();
-            render_buffer[11 * it->first + 1] = vertex_vector[it->first].y();
-            render_buffer[11 * it->first + 2] = vertex_vector[it->first].z();
+            render_buffer[16 * it->first] = vertex_vector[it->first].x();
+            render_buffer[16 * it->first + 1] = vertex_vector[it->first].y();
+            render_buffer[16 * it->first + 2] = vertex_vector[it->first].z();
             centriod += vertex_vector[it->first];
         }
         centriod /= vertex_map.size();
@@ -353,6 +353,7 @@ public:
     // accelarate render, so we prepare vertex information and face index when
     // mesh finalize
     std::vector<float> render_buffer;
+    std::vector<float> uniform_buffer;
     std::unordered_map<std::string,
                        std::unordered_map<std::string, std::vector<int>>>
         triangle_index_buffer;
@@ -373,6 +374,7 @@ public:
     bool isActive = false;
     bool isSelectMode = false;
     GLuint VAO, VBO;
+    GLuint uniformBlock;
     Scene *viewers;
     BoundBox topBoundBox;
     Octree BoundBoxHierarchy;

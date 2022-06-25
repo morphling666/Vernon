@@ -46,6 +46,12 @@ void Shader::SetUniformLocation(void *value, uniformType type, size_t count,
     }
 }
 
+void Shader::bindUniformBlock(const char *name) {
+    unsigned int uniformBlockIndex =
+        glGetUniformBlockIndex(shader.programId(), name);
+    glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
+}
+
 GLuint Shader::loadTexture(GLenum texTarget, string &name) {
     Mat img = imread(name, IMREAD_COLOR);
     cvtColor(img, img, COLOR_BGR2RGB);

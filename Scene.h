@@ -2,6 +2,7 @@
 #define SCENE_H
 
 #include "Shader.h"
+#include "animation/animation.h"
 #include "basic_shape/triangle.h"
 #include "light/light.h"
 #include "material/pbr_precompute.h"
@@ -72,6 +73,10 @@ public:
     void hitObject(QPointF &pos);
     void objectUpdate();
     void loadObject(std::string &objPath, objectType type = POLY_MESH);
+    void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) {
+        animation = std::move(anim);
+    }
+    void animationStart() { animation_init = true; }
     void deleteObject(Object *obj);
     Object *getSelectedObject() { return selected_objects; }
     void AddLight(std::unique_ptr<Light> &&l) {
@@ -122,6 +127,9 @@ private:
     std::string scene_name;
     Camera camera;
     Motion motion;
+    std::unique_ptr<SkinAnimation> animation;
+    bool animation_init = false;
+    float time_stamp = 0.0;
     BVHTree bvh;
     Shader sceneShader;
     Shader envShader;

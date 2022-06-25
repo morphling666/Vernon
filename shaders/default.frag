@@ -277,7 +277,7 @@ vec3 MultiScatterBRDF(float NdotL, float NdotV)
 
 }
 
-void main(void) {
+vec3 physicalBasedRender(void) {
     vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
     //vec3 N = normalize(outNormal);
     vec3 N = ApplyTangentNormalMap();
@@ -318,52 +318,18 @@ void main(void) {
 
     color = color / (color + vec3(1.0));
     color = pow(color, vec3(1.0/2.2));
-    FragColor = vec4(color, 1.0);
+    return color;
 }
 
-/*void main(void) {
-    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
-
-    vec3 N = normalize(outNormal);
-    //vec3 N = ApplyTangentNormalMap();
-    vec3 V = normalize(cameraPos - outPos);
-    float NdotV = max(dot(N, V), 0.0);
-
-    vec3 F0 = vec3(0.04);
-    F0 = mix(F0, albedo, metallic);
-
-    vec3 Lo = vec3(0.0);
-
-    vec3 L = normalize(-lightDir);
-    vec3 H = normalize(V + L);
-    float NdotL = max(dot(N, L), 0.0);
-
-    vec3 radiance = lightRadiance;
-
-    float NDF = DistributionGGX(N, H, roughness);
-    float G   = GeometrySmith(N, V, L, roughness);
-    vec3 F = fresnelSchlick(F0, V, H);
-
-    vec3 numerator    = NDF * G * F;
-    float denominator = max((4.0 * NdotL * NdotV), 0.001);
-    vec3 BRDF = numerator / denominator;
-
-    Lo += BRDF * radiance * NdotL;
-    vec3 color = Lo;
-
-    color = color / (color + vec3(1.0));
-    color = pow(color, vec3(1.0/2.2));
-    FragColor = vec4(color, 1.0);
-}*/
-
-/*void main()
+void main()
 {
     float visibility = 1.0;
     vec3 progCoord = calcProgCoord();
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    visibility = PCSS(progCoord);
-    vec3 blinnPhongColor = blinnPhong();
-    FragColor = vec4(visibility * blinnPhongColor, 1.0);
-}*/
+    //visibility = PCSS(progCoord);
+    //vec3 color = blinnPhong();
+    vec3 color = physicalBasedRender();
+    FragColor = vec4(visibility * color, 1.0);
+}
