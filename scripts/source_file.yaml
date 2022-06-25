@@ -26,6 +26,7 @@ physical_engine/motion.cpp
 physical_engine/rigid_body.cpp
 physical_engine/cloth.cpp
 physical_engine/fluid.cpp
+animation/animation.cpp
 types/types.h
 Shader.h
 mainwindow.h
@@ -59,3 +60,4 @@ physical_engine/fluid.h
 Scene.h
 prt.h
 texture.h
+animation/animation.h

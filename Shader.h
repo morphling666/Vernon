@@ -26,6 +26,7 @@ public:
                             const char *name);
     GLuint loadTexture(GLenum texTarget, std::string &name);
     void bindTexture(GLenum tex, GLuint texId);
+    void bindUniformBlock(const char *name);
 
 private:
     QOpenGLShaderProgram shader;

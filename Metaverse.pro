@@ -44,7 +44,8 @@ SOURCES += \
     utils/base64.cpp \
     voronoi/voronoi.cpp \
     voronoi/AVL.cpp \
-    utils/octree.cpp
+    utils/octree.cpp \
+    animation/animation.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
@@ -84,7 +85,8 @@ HEADERS += \
     physical_engine/cloth.h \
     physical_engine/elastic_body.h \
     physical_engine/fluid.h \
-    types/types.h
+    types/types.h \
+    animation/animation.h
 
 FORMS += \
     mainwindow.ui \

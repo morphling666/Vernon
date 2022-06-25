@@ -241,9 +241,22 @@ void Mesh::render_normal() {
 
 void Mesh::render_face() {
     Camera camera = viewers->getCamera();
+    //    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    //        int joint_size = it->second->skin.joints.size();
+    //        int weight_size = it->second->skin.weights.size();
+    //        cout <<"idx="<<it->first <<", joint_size="<<joint_size<<",
+    //        weight_size="<<weight_size<<endl; for(int i = 0; i < joint_size;
+    //        ++i) {
+    //            printMatrix(it->second->skin.joints[i]->translation);
+    //            printMatrix(it->second->skin.joints[i]->rotation);
+    //            printMatrix(it->second->skin.joints[i]->scale);
+    //            cout << "weight=" <<it->second->skin.weights[i]<<endl;
+    //        }
+    //    }
     for (auto &light : viewers->getLight()) {
         if (!enableGlobalIllumination) {
             faceShader.shaderBind();
+            faceShader.bindUniformBlock("Matrices");
             // enable shadowmap
             faceShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
                                           1, "depthMVP");
@@ -368,6 +381,7 @@ void Mesh::render_face() {
             glDeleteVertexArrays(1, &VAO);
             glDeleteBuffers(1, &VBO);
             glDeleteBuffers(1, &EBO);
+            glDeleteBuffers(1, &uniformBlock);
             faceShader.shaderRelease();
         } else {
             GlobalIllumionShader.shaderBind();
@@ -493,18 +507,38 @@ void Mesh::prepareForRender() {
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
                  render_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
                           (void *)0);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
                           (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
                           (void *)(6 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 11 * sizeof(float),
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
                           (void *)(8 * sizeof(float)));
     glEnableVertexAttribArray(3);
+    // weight
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                          (void *)(11 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    // joint size
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                          (void *)(15 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+
+    glGenBuffers(1, &uniformBlock);
+    glBindBuffer(GL_UNIFORM_BUFFER, uniformBlock);
+    glBufferData(GL_UNIFORM_BUFFER, uniform_buffer.size() * sizeof(GLfloat),
+                 NULL, GL_STATIC_DRAW);
+    // define the range of the buffer that links to a uniform binding point
+    glBindBufferRange(GL_UNIFORM_BUFFER, 0, uniformBlock, 0,
+                      uniform_buffer.size() * sizeof(GLfloat));
+    glBufferSubData(GL_UNIFORM_BUFFER, 0,
+                    uniform_buffer.size() * sizeof(GLfloat),
+                    uniform_buffer.data());
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }
 
 void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,
@@ -1676,19 +1710,46 @@ void Mesh::meshFinalized() {
     }
     ComputeVertexNormal();
     // model = translation * rotation * scale;
-    render_buffer.resize(max_vert_idx * 11, 0.0f);
+    render_buffer.resize(max_vert_idx * 16, 0.0f);
+    uniform_buffer.resize(max_vert_idx * 64, 0.0f);
     centriod.setZero();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         centriod += it->second->position;
-        render_buffer[i * 11] = vertex_map[i]->position.x();
-        render_buffer[i * 11 + 1] = vertex_map[i]->position.y();
-        render_buffer[i * 11 + 2] = vertex_map[i]->position.z();
-        render_buffer[i * 11 + 3] = vertex_map[i]->normal.x();
-        render_buffer[i * 11 + 4] = vertex_map[i]->normal.y();
-        render_buffer[i * 11 + 5] = vertex_map[i]->normal.z();
-        render_buffer[i * 11 + 6] = vertex_map[i]->tex.x();
-        render_buffer[i * 11 + 7] = vertex_map[i]->tex.y();
+        render_buffer[i * 16] = vertex_map[i]->position.x();
+        render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
+        render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
+        render_buffer[i * 16 + 3] = vertex_map[i]->normal.x();
+        render_buffer[i * 16 + 4] = vertex_map[i]->normal.y();
+        render_buffer[i * 16 + 5] = vertex_map[i]->normal.z();
+        render_buffer[i * 16 + 6] = vertex_map[i]->tex.x();
+        render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
+        // weight
+        int joint_size = it->second->skin.joints.size();
+        render_buffer[i * 16 + 11] =
+            joint_size ? it->second->skin.weights[0] : 0.25;
+        render_buffer[i * 16 + 12] =
+            joint_size ? it->second->skin.weights[1] : 0.25;
+        render_buffer[i * 16 + 13] =
+            joint_size ? it->second->skin.weights[2] : 0.25;
+        render_buffer[i * 16 + 14] =
+            joint_size ? it->second->skin.weights[3] : 0.25;
+        // joint size
+        render_buffer[i * 16 + 15] = (float)joint_size;
+        glm::mat4 identity_mat(1.0);
+        for (int j = 0; j < 4; ++j) {
+            for (int k = 0; k < 16; ++k) {
+                uniform_buffer[i * 64 + j * 16 + k] =
+                    *(glm::value_ptr(identity_mat) + k);
+            }
+        }
+        //        for(int j = 0; j < joint_size; ++j) {
+        //            for(int k = 0; k < 16; ++k) {
+        //                uniform_buffer[i * 64 + j * 16 + k] =
+        //                *(glm::value_ptr(it->second->skin.joints[j]->jointMatrix)
+        //                + k);
+        //            }
+        //        }
     }
     centriod /= vertex_map.size();
     Texture tex;
@@ -1736,18 +1797,18 @@ void Mesh::updateRenderBuffer(int update_mode) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         if (update_mode & 0x1) {
-            render_buffer[i * 11] = vertex_map[i]->position.x();
-            render_buffer[i * 11 + 1] = vertex_map[i]->position.y();
-            render_buffer[i * 11 + 2] = vertex_map[i]->position.z();
+            render_buffer[i * 16] = vertex_map[i]->position.x();
+            render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
+            render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
         }
         if (update_mode & 0x2) {
-            render_buffer[i * 11 + 3] = vertex_map[i]->normal.x();
-            render_buffer[i * 11 + 4] = vertex_map[i]->normal.y();
-            render_buffer[i * 11 + 5] = vertex_map[i]->normal.z();
+            render_buffer[i * 16 + 3] = vertex_map[i]->normal.x();
+            render_buffer[i * 16 + 4] = vertex_map[i]->normal.y();
+            render_buffer[i * 16 + 5] = vertex_map[i]->normal.z();
         }
         if (update_mode & 0x4) {
-            render_buffer[i * 11 + 6] = vertex_map[i]->tex.x();
-            render_buffer[i * 11 + 7] = vertex_map[i]->tex.y();
+            render_buffer[i * 16 + 6] = vertex_map[i]->tex.x();
+            render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
         }
         if (update_mode & 0x8) {
             Vector3f La(0.0f, 0.0f, 0.0f);
@@ -1756,9 +1817,9 @@ void Mesh::updateRenderBuffer(int update_mode) {
                              light_coeff[3 * order + 2]);
                 La += tmp * light_transport_coeff[i][order];
             }
-            render_buffer[11 * i + 8] = La.x();
-            render_buffer[11 * i + 9] = La.y();
-            render_buffer[11 * i + 10] = La.z();
+            render_buffer[16 * i + 8] = La.x();
+            render_buffer[16 * i + 9] = La.y();
+            render_buffer[16 * i + 10] = La.z();
         }
     }
 }

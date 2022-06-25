@@ -463,13 +463,13 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
                         prefix = "JOINTS_";
                         val_name = prefix + suffix;
                         if (attr.isMember(val_name)) {
-                            pri.attributes.COLOR.emplace_back(
+                            pri.attributes.JOINTS.emplace_back(
                                 stoi(attr[val_name].asString()));
                         }
                         prefix = "WEIGHTS_";
                         val_name = prefix + suffix;
                         if (attr.isMember(val_name)) {
-                            pri.attributes.COLOR.emplace_back(
+                            pri.attributes.WEIGHTS.emplace_back(
                                 stoi(attr[val_name].asString()));
                         }
                     }
@@ -709,7 +709,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             const Json::Value joints = skins[i]["joints"];
             int joints_size = joints.size();
             for (int j = 0; j < joints_size; ++j) {
-                gs.joints.emplace_back(stoi(joints[i].asString()));
+                gs.joints.emplace_back(stoi(joints[j].asString()));
             }
         }
         if (skins[i].isMember("skeleton")) {
@@ -994,16 +994,22 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
                 }
                 if (joint_byte_stride != -1)
                     stride = joint_byte_stride / sizeof(unsigned short);
+                // cout<<"type="<<gltfAccessor[joint_idx].type<<",stride="<<stride<<endl;
                 joint_data += stride;
+
                 vector<Joint *> mesh_joint;
+                // cout<<"gltf vert="<<vert_idx<<endl;
                 for (auto &jo : joint) {
-                    Joint *new_joint = new Joint();
-                    new_joint->invBindPosMatrix =
-                        gltfJoint[skin_idx].second[jo];
-                    mesh_joint.emplace_back(new_joint);
+                    Joint *tmp =
+                        gltfJoint[skin_idx][gltfSkin[skin_idx].joints[jo]];
+                    mesh_joint.emplace_back(tmp);
                 }
+                // cout<<"gltf vert="<<vert_idx<<endl;
                 obj->get_mesh()->setVertexJoint(vert_idx++, mesh_joint);
             }
+        } else {
+            cout << "joint type=" << gltfAccessor[joint_idx].componentType
+                 << endl;
         }
     }
 }
@@ -1050,7 +1056,31 @@ void GLTF::fillWeightData(vector<int> &weight_indices, Triangle *obj) {
                 weight_data += stride;
                 obj->get_mesh()->setVertexWeight(vert_idx++, weights);
             }
+        } else {
+            cout << "weight type=" << gltfAccessor[weight_idx].componentType
+                 << endl;
         }
+    }
+}
+
+void GLTF::recursiveBuildSkeleton(std::unique_ptr<Skeleton> &skeleton,
+                                  Joint *node,
+                                  unordered_map<int, Joint *> &joints,
+                                  int index) {
+    int children_size = gltfNode[index].children.size();
+    if (!children_size)
+        return;
+    vector<Joint *> children;
+    for (int i = 0; i < children_size; ++i) {
+        int node_index = gltfNode[index].children[i];
+        children.emplace_back(joints[node_index]);
+    }
+    skeleton->insertChildrenJoints(node, children);
+    for (int i = 0; i < children_size; ++i) {
+        int node_index = gltfNode[index].children[i];
+        // cout<<"index="<<node_index<<endl;
+        recursiveBuildSkeleton(skeleton, joints[node_index], joints,
+                               node_index);
     }
 }
 
@@ -1088,12 +1118,22 @@ void GLTF::fillSkinData(int skin_idx) {
         }
     }
     int joints_size = gltfSkin[skin_idx].joints.size();
-    int skeleton = gltfSkin[skin_idx].skeleton;
+    int root_node = gltfSkin[skin_idx].skeleton;
+    unordered_map<int, Joint *> joints;
     for (int i = 0; i < joints_size; ++i) {
-        gltfJoint[skin_idx].first = skeleton;
-        gltfJoint[skin_idx].second[gltfSkin[skin_idx].joints[i]] =
-            invBindMatrices[i];
+        Joint *joint =
+            new Joint(gltfSkin[skin_idx].joints[i], invBindMatrices[i]);
+        joints[gltfSkin[skin_idx].joints[i]] = joint;
     }
+    if (root_node == -1)
+        root_node = gltfSkin[skin_idx].joints[0];
+    unique_ptr<Skeleton> skeleton(new Skeleton(joints[root_node]));
+    recursiveBuildSkeleton(skeleton, skeleton->root, joints, root_node);
+    skeleton->printHierarchy();
+    gltfSkeleton.resize(gltfSkin.size());
+    gltfJoint.resize(gltfSkin.size());
+    gltfSkeleton[skin_idx] = std::move(skeleton);
+    gltfJoint[skin_idx] = joints;
 }
 
 void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
@@ -1102,8 +1142,8 @@ void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
     int input_byte_stride = gltfBufferView[input_buffer_view].byteStride;
     size_t input_offset = gltfAccessor[input_idx].byteOffset +
                           gltfBufferView[input_buffer_view].byteOffset;
-    cout << "input type=" << gltfAccessor[input_idx].componentType << " "
-         << gltfAccessor[input_idx].type << endl;
+    // cout << "input type=" << gltfAccessor[input_idx].componentType << " "
+    //     << gltfAccessor[input_idx].type << endl;
     assert(gltfAccessor[input_idx].componentType == FLOAT);
     int stride = 1;
     if (input_byte_stride != -1)
@@ -1116,6 +1156,7 @@ void GLTF::fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame) {
             float timestamp = input_data[0];
             keyFrame.timeStamp[l] = timestamp;
             input_data += stride;
+            // cout<<"frame="<<timestamp<<endl;
         }
     }
 }
@@ -1126,8 +1167,8 @@ void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
     int output_byte_stride = gltfBufferView[output_buffer_view].byteStride;
     size_t output_offset = gltfAccessor[output_idx].byteOffset +
                            gltfBufferView[output_buffer_view].byteOffset;
-    cout << "output type=" << gltfAccessor[output_idx].componentType << " "
-         << gltfAccessor[output_idx].type << endl;
+    // cout << "output type=" << gltfAccessor[output_idx].componentType << " "
+    //     << gltfAccessor[output_idx].type << endl;
     assert(gltfAccessor[output_idx].componentType == FLOAT);
 
     float *output_data = reinterpret_cast<float *>(
@@ -1146,6 +1187,7 @@ void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
             keyFrame.transform[l] = output_frame;
             stride = 4;
         }
+        // cout<<"trans="<<keyFrame.transform[l]<<endl;
         if (output_byte_stride != -1)
             stride = output_byte_stride / sizeof(float);
         output_data += stride;
@@ -1303,7 +1345,6 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
 }
 
 void GLTF::addToScene(Scene *sc) {
-    cout << "start add" << endl;
     for (size_t i = 0; i < gltfScene.size(); ++i) {
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
@@ -1312,30 +1353,42 @@ void GLTF::addToScene(Scene *sc) {
             recursiveGLTFNodeHandle(sc, gltfNode[node_idx], transform);
         }
     }
-    //    for(size_t i = 0; i < gltfAnimation.size(); ++i) {
-    //        for(size_t j = 0; j < gltfAnimation[i].samplers.size(); ++j) {
-    //            int input_idx = gltfAnimation[i].samplers[j].input;
-    //            int output_idx = gltfAnimation[i].samplers[j].output;
-    //            KeyFrame keyFrame;
-    //            keyFrame.interpolation =
-    //            gltfAnimation[i].samplers[j].interpolation;
-    //            fillAnimationSamperInputData(input_idx, keyFrame);
-    //            fillAnimationSamperOutputData(output_idx, keyFrame);
-    //            gltfKeyFrame.emplace_back(keyFrame);
-    //        }
-    //        for(size_t j = 0; j < gltfAnimation[i].channels.size(); ++j) {
-    //            int node_idx = gltfAnimation[i].channels[j].node;
-    //            int sampler_idx = gltfAnimation[i].channels[j].sampler;
-    //            string path = gltfAnimation[i].channels[j].path;
-    //            if (path == "translation") {
-    //                gltfKeyFrame[sampler_idx].type = TRANSLATION;
-    //            } else if (path == "scale") {
-    //                gltfKeyFrame[sampler_idx].type = SCALE;
-    //            } else if (path == "rotation") {
-    //                gltfKeyFrame[sampler_idx].type = ROTATION;
-    //            }
-    //        }
-    //    }
+    cout << "start animation" << endl;
+    for (size_t i = 0; i < gltfAnimation.size(); ++i) {
+        for (size_t j = 0; j < gltfAnimation[i].samplers.size(); ++j) {
+            int input_idx = gltfAnimation[i].samplers[j].input;
+            int output_idx = gltfAnimation[i].samplers[j].output;
+            KeyFrame keyFrame;
+            keyFrame.interpolation = gltfAnimation[i].samplers[j].interpolation;
+            fillAnimationSamperInputData(input_idx, keyFrame);
+            fillAnimationSamperOutputData(output_idx, keyFrame);
+            gltfKeyFrame.emplace_back(keyFrame);
+        }
+
+        cout << "animation: " << i << endl;
+        for (size_t j = 0; j < gltfAnimation[i].channels.size(); ++j) {
+            // cout<<"    channel: "<<j<<endl;
+            vector<float> timestamp;
+            int node_idx = gltfAnimation[i].channels[j].node;
+            int sampler_idx = gltfAnimation[i].channels[j].sampler;
+            string path = gltfAnimation[i].channels[j].path;
+            gltfKeyFrame[sampler_idx].node = node_idx;
+            timestamp = gltfKeyFrame[sampler_idx].timeStamp;
+            if (path == "translation") {
+                gltfKeyFrame[sampler_idx].type = TRANSLATION;
+            } else if (path == "scale") {
+                gltfKeyFrame[sampler_idx].type = SCALE;
+            } else if (path == "rotation") {
+                gltfKeyFrame[sampler_idx].type = ROTATION;
+            }
+            //            for(auto &t : timestamp)
+            //                cout<<"    timestamp="<<t<<endl;
+        }
+    }
+    unique_ptr<SkinAnimation> animation(new SkinAnimation());
+    animation->loadSkeleton(gltfSkeleton);
+    animation->loadSkinAnimation(gltfKeyFrame, gltfJoint);
+    sc->loadGLTFAnimation(animation);
     gltfScene.clear();
     gltfNode.clear();
     gltfMaterial.clear();
@@ -1348,14 +1401,15 @@ void GLTF::addToScene(Scene *sc) {
     gltfSkin.clear();
     gltfAnimation.clear();
     for (auto it = gltfJoint.begin(); it != gltfJoint.end(); ++it) {
-        it->second.second.clear();
+        it->clear();
     }
+    gltfJoint.clear();
+
     for (auto &frame : gltfKeyFrame) {
         frame.timeStamp.clear();
         frame.transform.clear();
     }
     gltfKeyFrame.clear();
-    gltfJoint.clear();
     for (auto &bd : gltfBufferData)
         bd.reset();
     gltfBufferData.clear();

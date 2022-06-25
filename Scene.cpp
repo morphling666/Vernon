@@ -177,17 +177,17 @@ void Scene::initScene() {
     //    Eigen::Vector3f intensity(5000, 5000, 5000);
     //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // cave light
-    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    Eigen::Vector3f radiance(20, 20, 20);
-    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-    unique_ptr<DirectionalLight> default_light(
-        new DirectionalLight(radiance, lightDir, pos));
-    // pbr light
-    //    Eigen::Vector3f pos(100, 0, 100);
-    //    Eigen::Vector3f radiance(10, 10, 10);
-    //    Eigen::Vector3f lightDir(0, 1, 1);
+    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    //    Eigen::Vector3f radiance(20, 20, 20);
+    //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
     //    unique_ptr<DirectionalLight> default_light(
     //        new DirectionalLight(radiance, lightDir, pos));
+    // pbr light
+    Eigen::Vector3f pos(100, 0, 100);
+    Eigen::Vector3f radiance(10, 10, 10);
+    Eigen::Vector3f lightDir(0, 1, 1);
+    unique_ptr<DirectionalLight> default_light(
+        new DirectionalLight(radiance, lightDir, pos));
     // Light default_light(intensity, pos);
     AddLight(std::move(default_light));
 
@@ -353,15 +353,6 @@ glm::mat4 Camera::getTranslationMatrix() {
 void Scene::setRenderMode(int mode) {
     renderMode = mode;
     // cout<<renderMode<<endl;
-}
-
-void printMatrix(glm::mat4x4 mat) {
-    for (int i = 0; i < 4; ++i) {
-        for (int j = 0; j < 4; ++j) {
-            cout << mat[i][j] << " ";
-        }
-        cout << endl;
-    }
 }
 
 void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
@@ -535,6 +526,14 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
+    auto now = chrono::system_clock::now();
+    auto ms =
+        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
+    // animation_init = false;
+    if (animation_init) {
+        animation->update(time_stamp);
+        cout << "render time=" << time_stamp << endl;
+    }
     int resolution = 2048;
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
@@ -660,6 +659,12 @@ void Scene::render() {
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
     // render_default();
+    auto end = chrono::system_clock::now();
+    auto end_ms =
+        chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
+    if (animation_init) {
+        time_stamp += (end_ms.count() - ms.count()) / 1000.0;
+    }
 }
 
 void Scene::initMotion(float fps) {
