@@ -2,6 +2,7 @@
 #define ANIMATION_H
 
 #include "basic_shape/mesh/skin.h"
+#include "utils/utils.h"
 #include <unordered_map>
 
 enum InterpolationType { LINEAR, STEP, CUBICSPLINE };

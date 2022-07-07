@@ -76,6 +76,7 @@ private:
     Shader faceShader;
     bool active = false;
     unsigned long long timestamp = 0;
+    float time_stamp = 0.0f;
     unsigned long long prev_timpstamp = 0;
     Scene *scene;
     Voronoi *voro;

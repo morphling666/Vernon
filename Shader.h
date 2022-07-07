@@ -24,8 +24,6 @@ public:
     void shaderRelease();
     void SetUniformLocation(void *value, uniformType type, size_t count,
                             const char *name);
-    GLuint loadTexture(GLenum texTarget, std::string &name);
-    void bindTexture(GLenum tex, GLuint texId);
     void bindUniformBlock(const char *name);
 
 private:

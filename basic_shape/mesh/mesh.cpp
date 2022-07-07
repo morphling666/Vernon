@@ -241,21 +241,52 @@ void Mesh::render_normal() {
 
 void Mesh::render_face() {
     Camera camera = viewers->getCamera();
-    //    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-    //        int joint_size = it->second->skin.joints.size();
-    //        int weight_size = it->second->skin.weights.size();
-    //        cout <<"idx="<<it->first <<", joint_size="<<joint_size<<",
-    //        weight_size="<<weight_size<<endl; for(int i = 0; i < joint_size;
-    //        ++i) {
-    //            printMatrix(it->second->skin.joints[i]->translation);
-    //            printMatrix(it->second->skin.joints[i]->rotation);
-    //            printMatrix(it->second->skin.joints[i]->scale);
-    //            cout << "weight=" <<it->second->skin.weights[i]<<endl;
-    //        }
-    //    }
     for (auto &light : viewers->getLight()) {
         if (!enableGlobalIllumination) {
             faceShader.shaderBind();
+            for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+                int i = it->first;
+                // weight
+                int joint_size = it->second->skin.joints.size();
+                if (joint_size) {
+                    glm::vec4 s_pos = glm::vec4(it->second->position.x(),
+                                                it->second->position.y(),
+                                                it->second->position.z(), 1.0);
+                    glm::vec4 s_norm = glm::vec4(it->second->normal.x(),
+                                                 it->second->normal.y(),
+                                                 it->second->normal.z(), 1.0);
+                    glm::mat4 skinMatrix(0.0);
+                    for (int j = 0; j < joint_size; ++j) {
+                        skinMatrix += it->second->skin.weights[j] *
+                                      it->second->skin.joints[j]->jointMatrix;
+                    }
+                    s_pos = skinMatrix * s_pos;
+                    // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
+                    // s_norm = skinMatrix * s_norm;
+                    render_buffer[i * 16] = s_pos.x;
+                    render_buffer[i * 16 + 1] = s_pos.y;
+                    render_buffer[i * 16 + 2] = s_pos.z;
+                    render_buffer[i * 16 + 3] = s_norm.x;
+                    render_buffer[i * 16 + 4] = s_norm.y;
+                    render_buffer[i * 16 + 5] = s_norm.z;
+                }
+            }
+            // prepareForRender();
+            //            for(auto it = vertex_map.begin(); it !=
+            //            vertex_map.end(); ++it) {
+            //                int joint_size = it->second->skin.joints.size();
+            //                int weight_size = it->second->skin.weights.size();
+            //                cout <<"idx="<<it->first <<",
+            //                joint_size="<<joint_size<<",
+            //                weight_size="<<weight_size<<endl; for(int i = 0; i
+            //                < joint_size; ++i) {
+            //                    cout <<"joint pointer =
+            //                    "<<it->second->skin.joints[i]<<endl;
+            //                    printMatrix(it->second->skin.joints[i]->jointMatrix);
+            //                    cout << "weight="
+            //                    <<it->second->skin.weights[i]<<endl;
+            //                }
+            //            }
             faceShader.bindUniformBlock("Matrices");
             // enable shadowmap
             faceShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
@@ -263,7 +294,8 @@ void Mesh::render_face() {
             int shadowMap = 0;
             faceShader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
                                           "shadowMap");
-            faceShader.bindTexture(GL_TEXTURE0, depthTexture);
+            Texture tex;
+            tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, depthTexture);
 
             glm::mat4x4 projection = viewers->getProjection();
 
@@ -324,7 +356,7 @@ void Mesh::render_face() {
                         string mtl_name =
                             comp->second.material_desc[i].material_name;
                         if (materials.find(mtl_name) != materials.end()) {
-                            Texture tex;
+
                             faceShader.SetUniformLocation(
                                 materials[mtl_name]->ka.data(), VECTOR3, 1,
                                 "ka");
@@ -419,29 +451,29 @@ void Mesh::render_face() {
             int diffuseMap = 0;
             GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1,
                                                     "uGDiffuse");
-            GlobalIllumionShader.bindTexture(GL_TEXTURE0,
-                                             gBuffer.diffuseTextureID);
+            Texture tex;
+            tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D,
+                            gBuffer.diffuseTextureID);
 
             int depthMap = 1;
             GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1,
                                                     "uGDepth");
-            GlobalIllumionShader.bindTexture(GL_TEXTURE1,
-                                             gBuffer.depthTextureID);
+            tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, gBuffer.depthTextureID);
             int normalMap = 2;
             GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1,
                                                     "uGNormalWorld");
-            GlobalIllumionShader.bindTexture(GL_TEXTURE2,
-                                             gBuffer.normalTextureID);
+            tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D,
+                            gBuffer.normalTextureID);
             int shadowMap = 3;
             GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
                                                     "uGShadow");
-            GlobalIllumionShader.bindTexture(GL_TEXTURE3,
-                                             gBuffer.shadowTextureID);
+            tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D,
+                            gBuffer.shadowTextureID);
 
             int posMap = 4;
             GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1,
                                                     "uGPosWorld");
-            GlobalIllumionShader.bindTexture(GL_TEXTURE4, gBuffer.posTextureID);
+            tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, gBuffer.posTextureID);
             //    cout<<gBuffer.diffuseTextureID<<" "<<gBuffer.depthTextureID<<"
             //    "<<gBuffer.normalTextureID<<" "<<
             //          gBuffer.shadowTextureID<<"
@@ -1743,13 +1775,13 @@ void Mesh::meshFinalized() {
                     *(glm::value_ptr(identity_mat) + k);
             }
         }
-        //        for(int j = 0; j < joint_size; ++j) {
-        //            for(int k = 0; k < 16; ++k) {
-        //                uniform_buffer[i * 64 + j * 16 + k] =
-        //                *(glm::value_ptr(it->second->skin.joints[j]->jointMatrix)
-        //                + k);
-        //            }
-        //        }
+        for (int j = 0; j < joint_size; ++j) {
+            for (int k = 0; k < 16; ++k) {
+                uniform_buffer[i * 64 + j * 16 + k] =
+                    *(glm::value_ptr(it->second->skin.joints[j]->jointMatrix) +
+                      k);
+            }
+        }
     }
     centriod /= vertex_map.size();
     Texture tex;

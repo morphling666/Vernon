@@ -182,7 +182,18 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         break;
     }
     case Qt::Key_L: {
-        scene->animationStart();
+        while (time_stamp < 12) {
+            auto now = chrono::system_clock::now();
+            auto ms = chrono::duration_cast<chrono::milliseconds>(
+                now.time_since_epoch());
+            printf("time=%f\n", time_stamp);
+            scene->animation->update(time_stamp);
+            repaint();
+            auto end = chrono::system_clock::now();
+            auto end_ms = chrono::duration_cast<chrono::milliseconds>(
+                end.time_since_epoch());
+            time_stamp += (end_ms.count() - ms.count()) / 1000.0;
+        }
         break;
     }
     }
