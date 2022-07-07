@@ -10,7 +10,10 @@ enum TransformType { TRANSLATION, SCALE, ROTATION };
 
 struct Joint {
     Joint();
-    Joint(int index, Eigen::Matrix4f &mat);
+    //Joint(index, bindMatrix)
+    Joint(int index, glm::mat4 &mat);
+    //bind invbind
+    Joint(int index, glm::mat4 &mat, glm::mat4 &invmat);
     Joint(const Joint &joint);
     Joint &operator=(const Joint &joint);
     glm::mat4 TRS();
@@ -29,7 +32,9 @@ struct Joint {
     glm::mat4 translation;
     glm::mat4 rotation;
     glm::mat4 scale;
+    glm::mat4 transform;
     glm::mat4 jointMatrix;
+    glm::mat4 bindMatrix;
     glm::mat4 invBindMatrix;
 };
 
@@ -47,6 +52,7 @@ class Skeleton {
 public:
     Skeleton();
     Skeleton(Joint *node);
+    void set_skeleton(Joint *node);
     void insertChildrenJoints(Joint *joint, std::vector<Joint *> &joints);
     void deleteJoint(Joint *joint);
     void buildHeirachy();

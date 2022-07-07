@@ -116,6 +116,7 @@ public:
     Intersection intersectionWithObject(Ray &ray);
     void RayTracing() {}
     ~Scene();
+    std::unique_ptr<SkinAnimation> animation;
 
 private:
     int renderMode;
@@ -127,7 +128,7 @@ private:
     std::string scene_name;
     Camera camera;
     Motion motion;
-    std::unique_ptr<SkinAnimation> animation;
+    // std::unique_ptr<SkinAnimation> animation;
     bool animation_init = false;
     float time_stamp = 0.0;
     BVHTree bvh;

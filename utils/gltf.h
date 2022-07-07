@@ -78,7 +78,7 @@ struct GLTFMaterial {
 
 struct Attribute {
     int POSITION;
-    int NORMAL;
+    int NORMAL = -1;
     int TANGENT = -1;
     std::vector<int> TEXCOORD;
     std::vector<int> COLOR;
@@ -89,7 +89,7 @@ struct Attribute {
 struct Primitive {
     Attribute attributes;
     int indices;
-    int material;
+    int material = -1;
     /* smae as OpenGL Draw
      0 POINTS
      1 LINES
@@ -222,10 +222,8 @@ public:
     void jsonParser(std::string &filename, Json::Value &root);
     void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes,
                                  glm::mat4 &parent_trans);
-    void recursiveBuildSkeleton(std::unique_ptr<Skeleton> &skeleton,
-                                Joint *node,
-                                std::unordered_map<int, Joint *> &joints,
-                                int index);
+    void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index,
+                                GLTFNode &node, glm::mat4 &parent_trans);
     void fillPositionData(int pos_idx, Triangle *obj);
     void fillFaceIndex(int indices_idx, Triangle *obj);
     void fillJointData(std::vector<int> &joint_idx, int skin_idx,
@@ -248,6 +246,8 @@ public:
     std::vector<GLTFSampler> gltfSampler;
     std::vector<GLTFSkin> gltfSkin;
     std::vector<std::unordered_map<int, Joint *>> gltfJoint;
+    std::unordered_map<int, Joint *> joints;
+    std::unique_ptr<Skeleton> skeleton;
     std::vector<std::unique_ptr<Skeleton>> gltfSkeleton;
     std::vector<GLTFAnimation> gltfAnimation;
     std::vector<KeyFrame> gltfKeyFrame;

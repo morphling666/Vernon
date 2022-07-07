@@ -185,7 +185,7 @@ void Scene::initScene() {
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
     Eigen::Vector3f radiance(10, 10, 10);
-    Eigen::Vector3f lightDir(0, 1, 1);
+    Eigen::Vector3f lightDir(0, -1, -1);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
     // Light default_light(intensity, pos);
@@ -526,14 +526,7 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
-    auto now = chrono::system_clock::now();
-    auto ms =
-        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
-    // animation_init = false;
-    if (animation_init) {
-        animation->update(time_stamp);
-        cout << "render time=" << time_stamp << endl;
-    }
+
     int resolution = 2048;
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
@@ -637,7 +630,7 @@ void Scene::render() {
             gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP),
                                              MATRIX4x4, 1, "lightMVP");
             obj->get_mesh()->setShadowMap(lightMVP, shadowTexture);
-            obj->get_mesh()->getGBuffers();
+            // obj->get_mesh()->getGBuffers();
         }
     }
     gbufferShader.shaderRelease();
@@ -659,12 +652,6 @@ void Scene::render() {
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
     // render_default();
-    auto end = chrono::system_clock::now();
-    auto end_ms =
-        chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
-    if (animation_init) {
-        time_stamp += (end_ms.count() - ms.count()) / 1000.0;
-    }
 }
 
 void Scene::initMotion(float fps) {

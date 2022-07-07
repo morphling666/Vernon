@@ -36,16 +36,20 @@ glm::mat4 interpolationTransform(InterpolationType i_type, TransformType t_type,
         if (abs(next_fs - prev_fs) > 1e-4)
             interpolationValue = (cur_fs - prev_fs) / (next_fs - prev_fs);
         if (t_type == ROTATION) {
-            Quaternionf prev_qua(prev_trans.x(), prev_trans.y(), prev_trans.z(),
-                                 prev_trans.w());
-            Quaternionf next_qua(next_trans.x(), next_trans.y(), next_trans.z(),
-                                 next_trans.w());
+            Quaternionf prev_qua(prev_trans.w(), prev_trans.x(), prev_trans.y(),
+                                 prev_trans.z());
+            Quaternionf next_qua(next_trans.w(), next_trans.x(), next_trans.y(),
+                                 next_trans.z());
             Quaternionf res = prev_qua.slerp(interpolationValue, next_qua);
+            // cout<<"interpolation="<<res<<endl;
+            // res = next_qua.slerp(interpolationValue, prev_qua);
+            // cout<<"another interpolation="<<res<<endl;
             Matrix3f trans = res.toRotationMatrix();
             for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j)
-                    transform[i][j] = trans(j, i);
+                    transform[j][i] = trans(i, j);
             }
+            // printMatrix(transform);
         } else {
             Vector3f res =
                 prev_trans + interpolationValue * (next_trans - prev_trans);
@@ -56,6 +60,8 @@ glm::mat4 interpolationTransform(InterpolationType i_type, TransformType t_type,
                 transform = glm::translate(
                     transform, glm::vec3(res.x(), res.y(), res.z()));
             }
+            //            cout<<"interpolation="<<res<<endl;
+            //            printMatrix(transform);
         }
         break;
     }
@@ -71,7 +77,7 @@ void SkinAnimation::update(float time_stamp) {
     int frame_size = keyFrames.size();
     int skin_size = joints.size();
     for (int i = 0; i < frame_size; ++i) {
-        auto up = std::lower_bound(keyFrames[i].timeStamp.begin(),
+        auto up = std::upper_bound(keyFrames[i].timeStamp.begin(),
                                    keyFrames[i].timeStamp.end(), time_stamp);
         int pos = up - keyFrames[i].timeStamp.begin();
         int timeStamp_size = keyFrames[i].timeStamp.size();
@@ -79,28 +85,35 @@ void SkinAnimation::update(float time_stamp) {
             pos = timeStamp_size - 1;
         float prev_ts = keyFrames[i].timeStamp[pos];
         VectorXf prev_trans = keyFrames[i].transform[pos];
+        //        cout<<"type="<<keyFrames[i].type<<",node="<<keyFrames[i].node<<endl;
+        //        cout<<"prev ts="<<prev_ts<<", prev trans="<<prev_trans<<endl;
         float next_ts = prev_ts;
         VectorXf next_trans = prev_trans;
         if (pos + 1 < timeStamp_size) {
             next_ts = keyFrames[i].timeStamp[pos + 1];
             next_trans = keyFrames[i].transform[pos + 1];
+            // cout<<"next ts="<<next_ts<<",next trans="<<next_trans<<endl;
         }
         glm::mat4 transform = interpolationTransform(
             keyFrames[i].interpolation, keyFrames[i].type, time_stamp, prev_ts,
             next_ts, prev_trans, next_trans);
+
         for (int j = 0; j < skin_size; ++j) {
-            if (joints[j].find(keyFrames[i].node) != joints[j].end()) {
-                joints[j][keyFrames[i].node]->setTransform(transform,
-                                                           keyFrames[i].type);
-                break;
-            }
+            joints[j][keyFrames[i].node]->setTransform(transform,
+                                                       keyFrames[i].type);
+            // cout<<"joint="<<j<<", node="<<keyFrames[i].node<<endl;
+            break;
         }
     }
     for (int i = 0; i < skin_size; ++i) {
         for (auto it = joints[i].begin(); it != joints[i].end(); ++it) {
-            it->second->jointMatrix = it->second->calcJointMatrix();
             it->second->jointMatrix =
-                it->second->jointMatrix * it->second->invBindMatrix;
+                it->second->calcJointMatrix() * it->second->invBindMatrix;
+            //            cout<<"invbind mat"<<endl;
+            //            printMatrix(it->second->invBindMatrix);
+            // cout<<"joint mat"<<endl;
+            // printMatrix(it->second->jointMatrix);
+            cout << endl;
         }
     }
 }
