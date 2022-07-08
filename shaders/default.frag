@@ -11,6 +11,9 @@ uniform vec3 lightRadiance;
 uniform int lightType;
 uniform float metallic;
 uniform float roughness;
+uniform float strength;
+uniform vec3 emissive_factor;
+uniform vec4 base_color_factor;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
@@ -22,6 +25,8 @@ in vec3 outLa;
 uniform sampler2D albedoMap;
 uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
+uniform sampler2D emissiveMap;
+uniform sampler2D occlusionMap;
 
 uniform sampler2D EmuMap;
 uniform sampler2D EavgMap;
@@ -278,7 +283,7 @@ vec3 MultiScatterBRDF(float NdotL, float NdotV)
 }
 
 vec3 physicalBasedRender(void) {
-    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    vec3 albedo = pow(texture(albedoMap, texCoord).rgb * base_color_factor.rgb, vec3(2.2));
     //vec3 N = normalize(outNormal);
     vec3 N = ApplyTangentNormalMap();
     vec3 V = normalize(cameraPos - outPos);
@@ -331,5 +336,9 @@ void main()
     //visibility = PCSS(progCoord);
     //vec3 color = blinnPhong();
     vec3 color = physicalBasedRender();
+    vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
+    float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
+    //SSAO + Reflective + Emissive
+    color = occlusion_color * (color + emissive_color);
     FragColor = vec4(visibility * color, 1.0);
 }

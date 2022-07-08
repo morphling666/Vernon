@@ -113,7 +113,7 @@ void SkinAnimation::update(float time_stamp) {
             //            printMatrix(it->second->invBindMatrix);
             // cout<<"joint mat"<<endl;
             // printMatrix(it->second->jointMatrix);
-            cout << endl;
+            // cout << endl;
         }
     }
 }

@@ -51,6 +51,8 @@ Material::Material() {
     ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
     roughness = 0.95;
     metallic = 1.0;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
     sim_elem = NULL;
     Texture tex;
     string name = "models/pbr/Eu.png";
@@ -70,6 +72,8 @@ Material::Material(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
     ks = specular;
     roughness = 0.95;
     metallic = 1.0;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
     sim_elem = pe;
     Texture tex;
     string name = "models/pbr/Eu.png";
