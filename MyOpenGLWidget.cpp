@@ -182,11 +182,12 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         break;
     }
     case Qt::Key_L: {
-        while (time_stamp < 12) {
+        time_stamp = 0;
+        while (time_stamp < 22) {
             auto now = chrono::system_clock::now();
             auto ms = chrono::duration_cast<chrono::milliseconds>(
                 now.time_since_epoch());
-            printf("time=%f\n", time_stamp);
+            // printf("time=%f\n", time_stamp);
             scene->animation->update(time_stamp);
             repaint();
             auto end = chrono::system_clock::now();

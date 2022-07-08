@@ -244,50 +244,6 @@ void Mesh::render_face() {
     for (auto &light : viewers->getLight()) {
         if (!enableGlobalIllumination) {
             faceShader.shaderBind();
-            for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-                int i = it->first;
-                // weight
-                int joint_size = it->second->skin.joints.size();
-                if (joint_size) {
-                    glm::vec4 s_pos = glm::vec4(it->second->position.x(),
-                                                it->second->position.y(),
-                                                it->second->position.z(), 1.0);
-                    glm::vec4 s_norm = glm::vec4(it->second->normal.x(),
-                                                 it->second->normal.y(),
-                                                 it->second->normal.z(), 1.0);
-                    glm::mat4 skinMatrix(0.0);
-                    for (int j = 0; j < joint_size; ++j) {
-                        skinMatrix += it->second->skin.weights[j] *
-                                      it->second->skin.joints[j]->jointMatrix;
-                    }
-                    s_pos = skinMatrix * s_pos;
-                    // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
-                    // s_norm = skinMatrix * s_norm;
-                    render_buffer[i * 16] = s_pos.x;
-                    render_buffer[i * 16 + 1] = s_pos.y;
-                    render_buffer[i * 16 + 2] = s_pos.z;
-                    render_buffer[i * 16 + 3] = s_norm.x;
-                    render_buffer[i * 16 + 4] = s_norm.y;
-                    render_buffer[i * 16 + 5] = s_norm.z;
-                }
-            }
-            // prepareForRender();
-            //            for(auto it = vertex_map.begin(); it !=
-            //            vertex_map.end(); ++it) {
-            //                int joint_size = it->second->skin.joints.size();
-            //                int weight_size = it->second->skin.weights.size();
-            //                cout <<"idx="<<it->first <<",
-            //                joint_size="<<joint_size<<",
-            //                weight_size="<<weight_size<<endl; for(int i = 0; i
-            //                < joint_size; ++i) {
-            //                    cout <<"joint pointer =
-            //                    "<<it->second->skin.joints[i]<<endl;
-            //                    printMatrix(it->second->skin.joints[i]->jointMatrix);
-            //                    cout << "weight="
-            //                    <<it->second->skin.weights[i]<<endl;
-            //                }
-            //            }
-            faceShader.bindUniformBlock("Matrices");
             // enable shadowmap
             faceShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
                                           1, "depthMVP");
@@ -334,9 +290,15 @@ void Mesh::render_face() {
             faceShader.SetUniformLocation(&normalMap, SCALE_INT, 1,
                                           "normalMap");
 
-            int EmuMap = 3;
+            int emissiveMap = 3;
+            faceShader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
+                                          "emissiveMap");
+            int occlusionMap = 4;
+            faceShader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
+                                          "occlusionMap");
+            int EmuMap = 5;
             faceShader.SetUniformLocation(&EmuMap, SCALE_INT, 1, "EmuMap");
-            int EavgMap = 4;
+            int EavgMap = 6;
             faceShader.SetUniformLocation(&EavgMap, SCALE_INT, 1, "EavgMap");
 
             prepareForRender();
@@ -372,14 +334,29 @@ void Mesh::render_face() {
                             faceShader.SetUniformLocation(
                                 &materials[mtl_name]->roughness, SCALE_FLOAT, 1,
                                 "roughness");
+                            faceShader.SetUniformLocation(
+                                &materials[mtl_name]->strength, SCALE_FLOAT, 1,
+                                "strength");
+                            faceShader.SetUniformLocation(
+                                &materials[mtl_name]->emissive_factor, VECTOR3,
+                                1, "emissive_factor");
+                            faceShader.SetUniformLocation(
+                                &materials[mtl_name]->base_color_factor,
+                                VECTOR4, 1, "base_color_factor");
                             tex.bindTexture(
                                 GL_TEXTURE1, GL_TEXTURE_2D,
                                 materials[mtl_name]->diffuseTextureId);
                             tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D,
                                             materials[mtl_name]->normTextureId);
-                            tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D,
+                            tex.bindTexture(
+                                GL_TEXTURE3, GL_TEXTURE_2D,
+                                materials[mtl_name]->emissiveTextureId);
+                            tex.bindTexture(
+                                GL_TEXTURE4, GL_TEXTURE_2D,
+                                materials[mtl_name]->occlusionTextureId);
+                            tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D,
                                             materials[mtl_name]->EmuTextureId);
-                            tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D,
+                            tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D,
                                             materials[mtl_name]->EavgTextureId);
                         }
                         glBufferData(
@@ -413,7 +390,6 @@ void Mesh::render_face() {
             glDeleteVertexArrays(1, &VAO);
             glDeleteBuffers(1, &VBO);
             glDeleteBuffers(1, &EBO);
-            glDeleteBuffers(1, &uniformBlock);
             faceShader.shaderRelease();
         } else {
             GlobalIllumionShader.shaderBind();
@@ -532,7 +508,33 @@ void Mesh::render_face() {
 }
 
 void Mesh::prepareForRender() {
-    // unsigned int VBO, VAO;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        // weight
+        int joint_size = it->second->skin.joints.size();
+        if (joint_size) {
+            glm::vec4 s_pos =
+                glm::vec4(it->second->position.x(), it->second->position.y(),
+                          it->second->position.z(), 1.0);
+            glm::vec4 s_norm =
+                glm::vec4(it->second->normal.x(), it->second->normal.y(),
+                          it->second->normal.z(), 1.0);
+            glm::mat4 skinMatrix(0.0);
+            for (int j = 0; j < joint_size; ++j) {
+                skinMatrix += it->second->skin.weights[j] *
+                              it->second->skin.joints[j]->jointMatrix;
+            }
+            s_pos = skinMatrix * s_pos;
+            // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
+            // s_norm = skinMatrix * s_norm;
+            render_buffer[i * 16] = s_pos.x;
+            render_buffer[i * 16 + 1] = s_pos.y;
+            render_buffer[i * 16 + 2] = s_pos.z;
+            render_buffer[i * 16 + 3] = s_norm.x;
+            render_buffer[i * 16 + 4] = s_norm.y;
+            render_buffer[i * 16 + 5] = s_norm.z;
+        }
+    }
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
@@ -559,18 +561,6 @@ void Mesh::prepareForRender() {
     glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
                           (void *)(15 * sizeof(float)));
     glEnableVertexAttribArray(5);
-
-    glGenBuffers(1, &uniformBlock);
-    glBindBuffer(GL_UNIFORM_BUFFER, uniformBlock);
-    glBufferData(GL_UNIFORM_BUFFER, uniform_buffer.size() * sizeof(GLfloat),
-                 NULL, GL_STATIC_DRAW);
-    // define the range of the buffer that links to a uniform binding point
-    glBindBufferRange(GL_UNIFORM_BUFFER, 0, uniformBlock, 0,
-                      uniform_buffer.size() * sizeof(GLfloat));
-    glBufferSubData(GL_UNIFORM_BUFFER, 0,
-                    uniform_buffer.size() * sizeof(GLfloat),
-                    uniform_buffer.data());
-    glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }
 
 void Mesh::applyMaterial(Vector3f &ambient, Vector3f &diffuse,

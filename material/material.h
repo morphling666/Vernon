@@ -83,6 +83,13 @@ public:
     GLuint normTextureId = 0;
 
     GLuint diffuseTextureId = 0;
+    Eigen::Vector4f base_color_factor;
+
+    GLuint emissiveTextureId = 0;
+    Eigen::Vector3f emissive_factor;
+
+    GLuint occlusionTextureId = 0;
+    float strength = 1.0;
     // pbr traits
     float roughness;
     float metallic;

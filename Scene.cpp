@@ -184,7 +184,7 @@ void Scene::initScene() {
     //        new DirectionalLight(radiance, lightDir, pos));
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
-    Eigen::Vector3f radiance(10, 10, 10);
+    Eigen::Vector3f radiance(100, 100, 100);
     Eigen::Vector3f lightDir(0, -1, -1);
     unique_ptr<DirectionalLight> default_light(
         new DirectionalLight(radiance, lightDir, pos));
