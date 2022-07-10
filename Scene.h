@@ -10,6 +10,7 @@
 #include "prt.h"
 #include "texture.h"
 #include "utils/BVH.h"
+#include "procedual_generator/terrain.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>

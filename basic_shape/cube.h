@@ -1,3 +1,6 @@
+#ifndef CUBE_H
+#define CUBE_H
+
 #include "object.h"
 
 class Cube : public Object {
@@ -22,3 +25,5 @@ private:
         {0.5f, 0.5f, 0.5f},    {0.5f, 0.5f, -0.5f},
     };
 };
+
+#endif

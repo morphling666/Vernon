@@ -267,59 +267,10 @@ void Scene::initScene() {
     vert = "./shaders/gbuffer.vert";
     frag = "./shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
-    // pbr test
-    //    string filename = "models/pbr/Eu.png";
-    //    PBRPrecompute::preComputeEnergy(filename, 128);
-    //    filename = "models/pbr/Eavg.png";
-    //    PBRPrecompute::preComputeEnergyAverage(filename, 128);
-    //    string name = "models/ball/ball.gltf";
-    //    GLTF gltf;
-    //    gltf.loadGLTF(name);
-    //    gltf.addToScene(this);
-    //    int i = 0;
-    //    mat4 tra = setTransform(180, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    //    for (i; i < objects.size(); ++i) {
-    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
-    //        =
-    //            0.15;
-    //        objects[i]->get_mesh()->model *= tra;
-    //    }
-    //    gltf.loadGLTF(name);
-    //    gltf.addToScene(this);
-    //    tra = setTransform(100, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    //    for (i; i < objects.size(); ++i) {
-    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
-    //        =
-    //            0.35;
-    //        objects[i]->get_mesh()->model *= tra;
-    //    }
-    //    gltf.loadGLTF(name);
-    //    gltf.addToScene(this);
-    //    tra = setTransform(20, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    //    for (i; i < objects.size(); ++i) {
-    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
-    //        =
-    //            0.55;
-    //        objects[i]->get_mesh()->model *= tra;
-    //    }
-    //    gltf.loadGLTF(name);
-    //    gltf.addToScene(this);
-    //    tra = setTransform(-60, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    //    for (i; i < objects.size(); ++i) {
-    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
-    //        =
-    //            0.75;
-    //        objects[i]->get_mesh()->model *= tra;
-    //    }
-    //    gltf.loadGLTF(name);
-    //    gltf.addToScene(this);
-    //    tra = setTransform(-140, 60, 0, 180, 180, 180, 0, M_PI, 0);
-    //    for (i; i < objects.size(); ++i) {
-    //        objects[i]->get_mesh()->materials["MetaDefaultMaterial"]->roughness
-    //        =
-    //            0.95;
-    //        objects[i]->get_mesh()->model *= tra;
-    //    }
+    // terrain generating
+    Terrain terrain;
+    Plane *plane = terrain.perlinNoiseMathod(100);
+    AddObject(plane);
 }
 
 glm::mat4 Camera::getRotateMatrix() {
