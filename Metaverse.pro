@@ -32,6 +32,8 @@ SOURCES += \
     physical_engine/cloth.cpp \
     physical_engine/elastic_body.cpp \
     physical_engine/fluid.cpp \
+    utils/perlin.cpp \
+    utils/quad_tree.cpp \
     utils/samplealgorithm.cpp \
     utils/utils.cpp \
     utils/BVH.cpp \
@@ -45,7 +47,8 @@ SOURCES += \
     voronoi/voronoi.cpp \
     voronoi/AVL.cpp \
     utils/octree.cpp \
-    animation/animation.cpp
+    animation/animation.cpp \
+    procedual_generator/terrain.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
@@ -57,6 +60,8 @@ HEADERS += \
     texture.h \
     physical_engine/motion.h \
     physical_engine/physical_element.h \
+    utils/perlin.h \
+    utils/quad_tree.h \
     utils/sample_algorithm.h \
     utils/utils.h \
     utils/boundbox.h \
@@ -86,7 +91,8 @@ HEADERS += \
     physical_engine/elastic_body.h \
     physical_engine/fluid.h \
     types/types.h \
-    animation/animation.h
+    animation/animation.h \
+    procedual_generator/terrain.h
 
 FORMS += \
     mainwindow.ui \

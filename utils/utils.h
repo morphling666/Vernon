@@ -20,4 +20,9 @@ void printMatrix(glm::mat<row, col, float> &mat) {
     }
 }
 
+template<typename T>
+T lerp(T a, T b, T t) {
+    return a + t * (b - a);
+}
+
 #endif
