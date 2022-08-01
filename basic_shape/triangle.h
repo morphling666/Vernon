@@ -8,11 +8,11 @@
 class Triangle : public Object {
 public:
     Triangle();
-    Triangle(std::string objectFilePath);
-    void loadObjectFile(std::string objectFilePath) {
+    Triangle(const std::string &objectFilePath);
+    void loadObjectFile(const std::string &objectFilePath) {
         mesh->addMesh(objectFilePath);
     }
-    void reconstruct_mesh(std::string &pointsCloudFilePath);
+    void reconstruct_mesh(const std::string &pointsCloudFilePath);
     void generateShpere();
     void addScene(Scene *scene);
     void render_vertex();

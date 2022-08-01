@@ -193,7 +193,16 @@ struct Component {
     std::vector<SmoothDescriptor> smooth_desc;
 };
 
+struct MeshGroup {
+    std::vector<int> face_index;
+    std::vector<int> vector_index;
+    Material material;
+    int subdivision_level = 0;
+    int smooth_level = 0;
+};
+
 enum MeshResult { MeshSuccess, MeshFail };
+enum SubdivisionType {LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION};
 
 class Mesh {
 public:
@@ -209,7 +218,7 @@ public:
         model = glm::mat4(1.0);
         initShader();
     }
-    Mesh(std::string objFilePath) {
+    Mesh(const std::string &objFilePath) {
         Eigen::Vector3f ka(0.005, 0.005, 0.005);
         Eigen::Vector3f kd(0.5, 0.5, 0.5);
         Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
@@ -222,9 +231,14 @@ public:
         loadObjectFile(objFilePath);
         initShader();
     }
-    void addMesh(std::string objFilePath) { loadObjectFile(objFilePath); }
-    void reconstruct_mesh(std::string &pointsCloudFilePath);
+    void addMesh(const std::string &objFilePath) { loadObjectFile(objFilePath); }
+    void reconstruct_mesh(const std::string &pointsCloudFilePath);
     void generateShpere();
+    //subdivision
+    void CatmullClarkSubdivision();
+    void LoopSubdivision();
+    void Subdivision(SubdivisionType type, int level);
+
     void generateImplicitSurface(ImplicitSurface *surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
                                  Grid &grid);
@@ -328,9 +342,12 @@ public:
 
     // private:
     void boundryEdgeRepair(HalfEdgeEdge *edge, int index);
-    void loadObjectFile(std::string &objFilePath);
+    void loadObjectFile(const std::string &objFilePath);
     std::vector<HalfEdgeEdge *> *getAllAdjacentEdge(int index);
     std::vector<HalfEdgeFace *> *getAllAdjacentFace(int index);
+    //new version with smart pointer
+    std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
+    std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);
     void LaplaceBeltramiCompute();
     void GaussBonnetCompute();
     void updateQuadricError(int idx);
@@ -365,6 +382,7 @@ public:
 
     bool enableGlobalIllumination = false;
     Eigen::Vector3f centriod;
+    std::vector<MeshGroup> mesh_group;
     coordinate coord;
     Shader coordShader;
     Shader vertexShader;

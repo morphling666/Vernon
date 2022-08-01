@@ -19,7 +19,7 @@ enum uniformType {
 class Shader {
 public:
     Shader() {}
-    void shaderInit(QString &vert, QString &frag);
+    void shaderInit(const QString &vert, const QString &frag);
     void shaderBind();
     void shaderRelease();
     void SetUniformLocation(void *value, uniformType type, size_t count,
@@ -30,6 +30,5 @@ private:
     QOpenGLShaderProgram shader;
 };
 
-GLuint loadTexture(GLenum texTarget, std::string &name);
 
 #endif

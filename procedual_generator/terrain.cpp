@@ -43,6 +43,6 @@ Plane *Terrain::perlinNoiseMathod(size_t sz) {
         }
         x_offset += 0.1;
     }
-    Plane *terrain = new Plane(width, width, height_map);
+    Plane *terrain = new Plane(width, width, width, width, height_map);
     return terrain;
 }

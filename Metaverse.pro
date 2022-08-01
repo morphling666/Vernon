@@ -48,7 +48,8 @@ SOURCES += \
     voronoi/AVL.cpp \
     utils/octree.cpp \
     animation/animation.cpp \
-    procedual_generator/terrain.cpp
+    procedual_generator/terrain.cpp \
+    stroke/stroke.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
@@ -92,7 +93,8 @@ HEADERS += \
     physical_engine/fluid.h \
     types/types.h \
     animation/animation.h \
-    procedual_generator/terrain.h
+    procedual_generator/terrain.h \
+    stroke/stroke.h
 
 FORMS += \
     mainwindow.ui \

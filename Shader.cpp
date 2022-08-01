@@ -6,7 +6,7 @@
 using namespace std;
 using namespace cv;
 
-void Shader::shaderInit(QString &vert, QString &frag) {
+void Shader::shaderInit(const QString &vert, const QString &frag) {
     bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, vert);
     if (!success) {
         qDebug() << "shaderProgram addShaderFromSourceFile failed!"
