@@ -4,62 +4,49 @@ using namespace Eigen;
 
 Plane::Plane() {
     M = N = 10;
+    int m_res = 2;
+    int n_res = 2;
     trait = PLANE;
-    constructPlane();
+    height_map.resize(m_res + 1, vector<float>(n_res + 1, 0.0f));
+    constructPlane(m_res, n_res);
 }
 
-Plane::Plane(size_t m, size_t n, std::vector<std::vector<float>> &heights) {
-    mesh = new Mesh();
-    int vertex_index = 0;
-    int face_index = 0;
+Plane::Plane(size_t m, size_t n, size_t m_res, size_t n_res, const vector<vector<float>> &heights) {
     M = m;
     N = n;
     trait = PLANE;
-    // M - z, N - x
-    float m_stride = 100.0f / M;
-    float n_stride = 100.0f / N;
-
-    for (size_t i = 0; i <= M; ++i) {
-        for (size_t j = 0; j <= N; ++j) {
-            Vector3f point(-0.5 + j * n_stride, heights[i][j], -0.5 + i * m_stride);
-            // cout<<"p="<<point<<endl;
-            mesh->addVertex(vertex_index++, point);
-        }
-    }
-    // cout<<"vertex idx="<<vertex_index<<endl;
-    for (size_t i = 0; i < M; ++i) {
-        for (size_t j = 0; j < N; ++j) {
-            vector<int> vert_idx(3, 0);
-            vert_idx[0] = i * (N + 1) + j;
-            vert_idx[1] = (i + 1) * (N + 1) + j;
-            vert_idx[2] = i * (N + 1) + j + 1;
-            mesh->addFace(face_index++, vert_idx);
-            vert_idx[0] = i * (N + 1) + j + 1;
-            vert_idx[1] = (i + 1) * (N + 1) + j;
-            vert_idx[2] = (i + 1) * (N + 1) + j + 1;
-            mesh->addFace(face_index++, vert_idx);
-        }
-    }
-    mesh->meshFinalized();
+    height_map = heights;
+    constructPlane(m_res, n_res);
 }
 
-void Plane::constructPlane() {
+Plane::Plane(size_t m, size_t n, size_t m_res, size_t n_res) {
+    M = m;
+    N = n;
+    trait = PLANE;
+    height_map.resize(m_res + 1, vector<float>(n_res + 1, 0.0f));
+    constructPlane(m_res, n_res);
+}
+
+void Plane::constructPlane(size_t m_res, size_t n_res) {
     mesh = new Mesh();
+    // M - z, N - x
     int vertex_index = 0;
     int face_index = 0;
     // M - z, N - x
-    float m_stride = 1.0f / M;
-    float n_stride = 1.0f / N;
-    for (size_t i = 0; i <= M; ++i) {
-        for (size_t j = 0; j <= N; ++j) {
-            Vector3f point(-0.5 + j * n_stride, 0.1f, -0.5 + i * m_stride);
+    float m_stride = M / m_res;
+    float n_stride = N / n_res;
+    float x_min = -static_cast<float>(M) / 2.0f;
+    float z_min = -static_cast<float>(N) / 2.0f;
+    for (size_t i = 0; i <= m_res; ++i) {
+        for (size_t j = 0; j <= n_res; ++j) {
+            Vector3f point(x_min + j * n_stride, height_map[i][j], z_min + i * m_stride);
             // cout<<"p="<<point<<endl;
             mesh->addVertex(vertex_index++, point);
         }
     }
     // cout<<"vertex idx="<<vertex_index<<endl;
-    for (size_t i = 0; i < M; ++i) {
-        for (size_t j = 0; j < N; ++j) {
+    for (size_t i = 0; i < m_res; ++i) {
+        for (size_t j = 0; j < n_res; ++j) {
             vector<int> vert_idx(3, 0);
             vert_idx[0] = i * (N + 1) + j;
             vert_idx[1] = (i + 1) * (N + 1) + j;
@@ -78,9 +65,8 @@ void Plane::constructPlane() {
 
 void Plane::resize(size_t m, size_t n) {
     delete mesh;
-    M = m;
-    N = n;
-    constructPlane();
+    height_map.resize(m + 1, vector<float>(n + 1, 0.0f));
+    constructPlane(m, n);
 }
 
 void Plane::render_vertex() { mesh->render_vertex(); }

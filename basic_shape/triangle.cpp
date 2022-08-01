@@ -9,7 +9,7 @@ Triangle::Triangle() {
     trait = TRIANGLE;
 }
 
-Triangle::Triangle(std::string objectFilePath) {
+Triangle::Triangle(const std::string &objectFilePath) {
     mesh = new Mesh(objectFilePath);
     trait = TRIANGLE;
 }
@@ -22,7 +22,7 @@ void Triangle::render_face() { mesh->render_face(); }
 
 void Triangle::render(int renderMode) { mesh->render(renderMode); }
 
-void Triangle::reconstruct_mesh(string &pointsCloudFilePath) {
+void Triangle::reconstruct_mesh(const string &pointsCloudFilePath) {
     mesh->reconstruct_mesh(pointsCloudFilePath);
 }
 
