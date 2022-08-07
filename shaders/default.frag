@@ -284,8 +284,8 @@ vec3 MultiScatterBRDF(float NdotL, float NdotV)
 
 vec3 physicalBasedRender(void) {
     vec3 albedo = pow(texture(albedoMap, texCoord).rgb * base_color_factor.rgb, vec3(2.2));
-    //vec3 N = normalize(outNormal);
-    vec3 N = ApplyTangentNormalMap();
+    vec3 N = normalize(outNormal);
+    //vec3 N = ApplyTangentNormalMap();
     vec3 V = normalize(cameraPos - outPos);
     float NdotV = max(dot(N, V), 0.0);
 
@@ -337,6 +337,7 @@ void main()
     //vec3 color = blinnPhong();
     vec3 color = physicalBasedRender();
     vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
+
     float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
     //SSAO + Reflective + Emissive
     color = occlusion_color * (color + emissive_color);

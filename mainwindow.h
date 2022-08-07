@@ -26,6 +26,7 @@ public slots:
     void set_voronoi();
     void set_points_count();
     void set_smooth_level();
+    void set_subdivision_level();
     void set_level_of_detail();
     void generate_sphere();
     void generate_cube();

@@ -38,6 +38,7 @@ public:
     void initializeGL() override;
     void paintGL() override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
@@ -51,6 +52,7 @@ public:
     void set_voronoi(bool is_displayed);
     void set_points_count(int count);
     void set_smooth_level(int level, bool is_global);
+    void set_subdivision_level(int level);
     void set_level_of_detail(int level);
     void generate_sphere();
     void generate_cube();

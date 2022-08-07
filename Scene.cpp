@@ -43,22 +43,29 @@ void Scene::hitObject(QPointF &pos) {
                    (current_window->width() >> 1);
     screen_pos.y = -(pos.y() - (current_window->height() >> 1)) /
                    (current_window->height() >> 1);
-    screen_pos.z = 0.01f;
+    screen_pos.z = 1.0f;
     screen_pos.w = 1.0f;
     glm::vec4 world_pos = glm::inverse(projection * view) * screen_pos;
-
+    //    glm::vec4 world_pos = glm::inverse(projection) * screen_pos;
+    //    world_pos = glm::vec4(world_pos.x / world_pos.w, world_pos.y /
+    //    world_pos.w,
+    //                        world_pos.z / world_pos.w, 1.0);
+    //    world_pos = glm::inverse(view) * world_pos;
     Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
                       world_pos.z / world_pos.w);
+    //    cout<<"pos="<<position<<endl;
+    //    cout<<"camera="<<camera.position<<endl;
+    selected.clear();
     if (!objects.size()) {
         selected_objects = NULL;
         return;
     }
     Vector3f dir = (position - camera.position).normalized();
-    // cout << dir << endl;
     // Ray ray(position, camera.direction);
     Ray ray(camera.position, dir);
     if ((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
         return;
+    selected.emplace_back(selected_objects);
     Mesh *mesh = selected_objects->get_mesh();
     Vector3f centroid = mesh->getCentriod();
     // cout << "centroid=" << centroid << endl;
@@ -267,10 +274,12 @@ void Scene::initScene() {
     vert = "./shaders/gbuffer.vert";
     frag = "./shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
+
+    active_stroke.reset(new Stroke(this));
     // terrain generating
-    Terrain terrain;
-    Plane *plane = terrain.perlinNoiseMathod(100);
-    AddObject(plane);
+    //    Terrain terrain;
+    //    Plane *plane = terrain.perlinNoiseMathod(100);
+    //    AddObject(plane);
 }
 
 glm::mat4 Camera::getRotateMatrix() {
@@ -331,6 +340,17 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 
     rotation = camera.getRotateMatrix();
     view = rotation * translation;
+}
+
+void Scene::strokeSampleApply() {}
+
+void Scene::strokeSampleStart(QPointF &cur_pos, QPointF &prev_pos) {
+    //    QPointF offset = cur_pos - prev_pos;
+    //    vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight /
+    //    2,
+    //              0.0f, 1.0f);
+    Vector2f pos(cur_pos.x() / screenWidth / 2, cur_pos.y() / screenHeight / 2);
+    active_stroke->addSamplePoint(pos);
 }
 
 void Scene::updateWheelMove(QPointF &delta) {
@@ -467,6 +487,18 @@ void Scene::smooth(int level, bool is_global) {
     }
 }
 
+void Scene::subdivision(int level) {
+    for (auto &obj : selected) {
+        // obj->get_mesh()->Subdivision(CATNULLCLARK_SUBDIVISION, level);
+        obj->get_mesh()->Subdivision(LOOP_SUBDIVISION, level);
+    }
+
+    //    for (auto &obj : objects) {
+    //        obj->get_mesh()->Subdivision(CATNULLCLARK_SUBDIVISION, level);
+    //        //obj->get_mesh()->Subdivision(LOOP_SUBDIVISION, level);
+    //    }
+}
+
 void Scene::genLOD(int level) {
     if (!current_window)
         return;
@@ -477,7 +509,6 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
-
     int resolution = 2048;
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);

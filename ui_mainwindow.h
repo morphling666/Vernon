@@ -13,19 +13,24 @@
 #include <QtGui/QAction>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QDockWidget>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QGridLayout>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QHeaderView>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStatusBar>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QToolButton>
+#include <QtWidgets/QTreeView>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 #include "MyOpenGLWidget.h"
@@ -44,30 +49,55 @@ public:
     QAction *actionLoad_GLTF;
     QAction *actionGlobal_Illumination;
     QWidget *centralwidget;
-    QGridLayout *gridLayout_4;
-    QGridLayout *gridLayout;
-    QLabel *label_2;
-    QToolButton *Cube;
-    QSpinBox *smoothLevel;
-    QCheckBox *Voronoi;
-    QSpinBox *LOD;
-    QLabel *label_4;
-    QCheckBox *Delaunay;
-    QLabel *label;
-    QToolButton *Curve;
-    QToolButton *Plane;
-    QLabel *label_3;
-    QToolButton *Sphere;
-    QFrame *line_3;
-    QFrame *line;
-    QSpinBox *pointsCount;
-    QCheckBox *globalSmooth;
-    QLabel *label_6;
-    QLabel *label_5;
-    QFrame *line_4;
-    QFrame *line_5;
-    QGridLayout *gridLayout_3;
+    QHBoxLayout *horizontalLayout_2;
+    QHBoxLayout *horizontalLayout;
     MyOpenGLWidget *openGLWidget;
+    QVBoxLayout *verticalLayout_2;
+    QToolButton *viewStroke;
+    QToolButton *moveStroke;
+    QToolButton *engraveStroke;
+    QToolButton *ReliefStroke;
+    QToolButton *extrusionStroke;
+    QToolButton *creaveStroke;
+    QMenuBar *menubar;
+    QMenu *menuFile;
+    QMenu *menuMesh;
+    QMenu *menuView;
+    QMenu *menuRender;
+    QStatusBar *statusbar;
+    QDockWidget *toolWidget;
+    QWidget *dockWidgetContents_6;
+    QHBoxLayout *horizontalLayout_6;
+    QGridLayout *gridLayout_3;
+    QFrame *line_2;
+    QFrame *line;
+    QToolButton *createProject;
+    QFrame *line_4;
+    QToolButton *openProject;
+    QToolButton *Curve;
+    QSpinBox *smoothLevel;
+    QLabel *label_3;
+    QLabel *label_6;
+    QToolButton *Cube;
+    QSpinBox *LOD;
+    QFrame *line_8;
+    QCheckBox *globalSmooth;
+    QLabel *label_26;
+    QToolButton *Plane;
+    QToolButton *saveChange;
+    QFrame *line_6;
+    QFrame *line_7;
+    QToolButton *Sphere;
+    QFrame *line_5;
+    QSpinBox *Subdivsion;
+    QLabel *label_4;
+    QSpinBox *pointsCount;
+    QCheckBox *Delaunay;
+    QCheckBox *Voronoi;
+    QFrame *line_3;
+    QDockWidget *propertyWidget;
+    QWidget *dockWidgetContents_10;
+    QHBoxLayout *horizontalLayout_3;
     QTabWidget *tabWidget;
     QWidget *Basic;
     QLabel *label_7;
@@ -94,7 +124,6 @@ public:
     QPushButton *property_reset;
     QWidget *Material;
     QLabel *label_23;
-    QDoubleSpinBox *ambient_x;
     QDoubleSpinBox *ambient_y;
     QDoubleSpinBox *ambient_z;
     QLabel *label_24;
@@ -117,6 +146,7 @@ public:
     QRadioButton *rigid_body;
     QRadioButton *elastic_body;
     QRadioButton *fluid;
+    QDoubleSpinBox *ambient_x;
     QWidget *Simulation;
     QDoubleSpinBox *gravity_acc;
     QLabel *label_16;
@@ -134,13 +164,15 @@ public:
     QPushButton *sim_start;
     QPushButton *sim_cancel;
     QPushButton *sim_reset;
-    QFrame *line_2;
-    QMenuBar *menubar;
-    QMenu *menuFile;
-    QMenu *menuMesh;
-    QMenu *menuView;
-    QMenu *menuRender;
-    QStatusBar *statusbar;
+    QDockWidget *sceneNodeWidget;
+    QWidget *dockWidgetContents;
+    QHBoxLayout *horizontalLayout_5;
+    QTreeView *treeView;
+    QDockWidget *assetWidget;
+    QWidget *dockWidgetContents_2;
+    QHBoxLayout *horizontalLayout_4;
+    QScrollArea *scrollArea;
+    QWidget *scrollAreaWidgetContents;
 
     void setupUi(QMainWindow *MainWindow)
     {
@@ -178,182 +210,285 @@ public:
         actionGlobal_Illumination->setCheckable(true);
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
-        gridLayout_4 = new QGridLayout(centralwidget);
-        gridLayout_4->setObjectName(QString::fromUtf8("gridLayout_4"));
-        gridLayout = new QGridLayout();
-        gridLayout->setObjectName(QString::fromUtf8("gridLayout"));
-        label_2 = new QLabel(centralwidget);
-        label_2->setObjectName(QString::fromUtf8("label_2"));
-        QFont font1;
-        font1.setPointSize(10);
-        label_2->setFont(font1);
+        horizontalLayout_2 = new QHBoxLayout(centralwidget);
+        horizontalLayout_2->setObjectName(QString::fromUtf8("horizontalLayout_2"));
+        horizontalLayout = new QHBoxLayout();
+        horizontalLayout->setObjectName(QString::fromUtf8("horizontalLayout"));
+        openGLWidget = new MyOpenGLWidget(centralwidget);
+        openGLWidget->setObjectName(QString::fromUtf8("openGLWidget"));
+        openGLWidget->setFocusPolicy(Qt::StrongFocus);
 
-        gridLayout->addWidget(label_2, 0, 5, 1, 1);
+        horizontalLayout->addWidget(openGLWidget);
 
-        Cube = new QToolButton(centralwidget);
-        Cube->setObjectName(QString::fromUtf8("Cube"));
+        verticalLayout_2 = new QVBoxLayout();
+        verticalLayout_2->setObjectName(QString::fromUtf8("verticalLayout_2"));
+        viewStroke = new QToolButton(centralwidget);
+        viewStroke->setObjectName(QString::fromUtf8("viewStroke"));
+
+        verticalLayout_2->addWidget(viewStroke);
+
+        moveStroke = new QToolButton(centralwidget);
+        moveStroke->setObjectName(QString::fromUtf8("moveStroke"));
+
+        verticalLayout_2->addWidget(moveStroke);
+
+        engraveStroke = new QToolButton(centralwidget);
+        engraveStroke->setObjectName(QString::fromUtf8("engraveStroke"));
+
+        verticalLayout_2->addWidget(engraveStroke);
+
+        ReliefStroke = new QToolButton(centralwidget);
+        ReliefStroke->setObjectName(QString::fromUtf8("ReliefStroke"));
+
+        verticalLayout_2->addWidget(ReliefStroke);
+
+        extrusionStroke = new QToolButton(centralwidget);
+        extrusionStroke->setObjectName(QString::fromUtf8("extrusionStroke"));
+
+        verticalLayout_2->addWidget(extrusionStroke);
+
+        creaveStroke = new QToolButton(centralwidget);
+        creaveStroke->setObjectName(QString::fromUtf8("creaveStroke"));
+
+        verticalLayout_2->addWidget(creaveStroke);
+
+
+        horizontalLayout->addLayout(verticalLayout_2);
+
+
+        horizontalLayout_2->addLayout(horizontalLayout);
+
+        MainWindow->setCentralWidget(centralwidget);
+        menubar = new QMenuBar(MainWindow);
+        menubar->setObjectName(QString::fromUtf8("menubar"));
+        menubar->setGeometry(QRect(0, 0, 1024, 22));
+        menuFile = new QMenu(menubar);
+        menuFile->setObjectName(QString::fromUtf8("menuFile"));
+        menuMesh = new QMenu(menubar);
+        menuMesh->setObjectName(QString::fromUtf8("menuMesh"));
+        menuView = new QMenu(menubar);
+        menuView->setObjectName(QString::fromUtf8("menuView"));
+        menuRender = new QMenu(menubar);
+        menuRender->setObjectName(QString::fromUtf8("menuRender"));
+        MainWindow->setMenuBar(menubar);
+        statusbar = new QStatusBar(MainWindow);
+        statusbar->setObjectName(QString::fromUtf8("statusbar"));
+        MainWindow->setStatusBar(statusbar);
+        toolWidget = new QDockWidget(MainWindow);
+        toolWidget->setObjectName(QString::fromUtf8("toolWidget"));
+        toolWidget->setFeatures(QDockWidget::NoDockWidgetFeatures);
+        toolWidget->setAllowedAreas(Qt::LeftDockWidgetArea|Qt::RightDockWidgetArea|Qt::TopDockWidgetArea);
+        dockWidgetContents_6 = new QWidget();
+        dockWidgetContents_6->setObjectName(QString::fromUtf8("dockWidgetContents_6"));
+        horizontalLayout_6 = new QHBoxLayout(dockWidgetContents_6);
+        horizontalLayout_6->setObjectName(QString::fromUtf8("horizontalLayout_6"));
+        gridLayout_3 = new QGridLayout();
+        gridLayout_3->setObjectName(QString::fromUtf8("gridLayout_3"));
+        line_2 = new QFrame(dockWidgetContents_6);
+        line_2->setObjectName(QString::fromUtf8("line_2"));
+        line_2->setFrameShape(QFrame::VLine);
+        line_2->setFrameShadow(QFrame::Sunken);
+
+        gridLayout_3->addWidget(line_2, 0, 7, 1, 1);
+
+        line = new QFrame(dockWidgetContents_6);
+        line->setObjectName(QString::fromUtf8("line"));
+        line->setFrameShape(QFrame::VLine);
+        line->setFrameShadow(QFrame::Sunken);
+
+        gridLayout_3->addWidget(line, 0, 14, 1, 1);
+
+        createProject = new QToolButton(dockWidgetContents_6);
+        createProject->setObjectName(QString::fromUtf8("createProject"));
+
+        gridLayout_3->addWidget(createProject, 0, 0, 1, 1);
+
+        line_4 = new QFrame(dockWidgetContents_6);
+        line_4->setObjectName(QString::fromUtf8("line_4"));
+        line_4->setFrameShape(QFrame::VLine);
+        line_4->setFrameShadow(QFrame::Sunken);
+
+        gridLayout_3->addWidget(line_4, 0, 10, 1, 1);
+
+        openProject = new QToolButton(dockWidgetContents_6);
+        openProject->setObjectName(QString::fromUtf8("openProject"));
+
+        gridLayout_3->addWidget(openProject, 0, 1, 1, 1);
+
+        Curve = new QToolButton(dockWidgetContents_6);
+        Curve->setObjectName(QString::fromUtf8("Curve"));
         QSizePolicy sizePolicy1(QSizePolicy::Expanding, QSizePolicy::Fixed);
         sizePolicy1.setHorizontalStretch(0);
         sizePolicy1.setVerticalStretch(0);
-        sizePolicy1.setHeightForWidth(Cube->sizePolicy().hasHeightForWidth());
-        Cube->setSizePolicy(sizePolicy1);
-        Cube->setFont(font);
+        sizePolicy1.setHeightForWidth(Curve->sizePolicy().hasHeightForWidth());
+        Curve->setSizePolicy(sizePolicy1);
+        Curve->setFont(font);
 
-        gridLayout->addWidget(Cube, 0, 11, 1, 1);
+        gridLayout_3->addWidget(Curve, 0, 16, 1, 1);
 
-        smoothLevel = new QSpinBox(centralwidget);
+        smoothLevel = new QSpinBox(dockWidgetContents_6);
         smoothLevel->setObjectName(QString::fromUtf8("smoothLevel"));
         sizePolicy1.setHeightForWidth(smoothLevel->sizePolicy().hasHeightForWidth());
         smoothLevel->setSizePolicy(sizePolicy1);
 
-        gridLayout->addWidget(smoothLevel, 0, 2, 1, 1);
+        gridLayout_3->addWidget(smoothLevel, 0, 5, 1, 1);
 
-        Voronoi = new QCheckBox(centralwidget);
-        Voronoi->setObjectName(QString::fromUtf8("Voronoi"));
-        sizePolicy1.setHeightForWidth(Voronoi->sizePolicy().hasHeightForWidth());
-        Voronoi->setSizePolicy(sizePolicy1);
-        Voronoi->setFont(font);
+        label_3 = new QLabel(dockWidgetContents_6);
+        label_3->setObjectName(QString::fromUtf8("label_3"));
+        label_3->setFont(font);
+        label_3->setTextFormat(Qt::AutoText);
 
-        gridLayout->addWidget(Voronoi, 1, 7, 1, 1);
+        gridLayout_3->addWidget(label_3, 0, 4, 1, 1);
 
-        LOD = new QSpinBox(centralwidget);
+        label_6 = new QLabel(dockWidgetContents_6);
+        label_6->setObjectName(QString::fromUtf8("label_6"));
+        label_6->setFont(font);
+        label_6->setTextFormat(Qt::AutoText);
+
+        gridLayout_3->addWidget(label_6, 1, 4, 1, 1);
+
+        Cube = new QToolButton(dockWidgetContents_6);
+        Cube->setObjectName(QString::fromUtf8("Cube"));
+        sizePolicy1.setHeightForWidth(Cube->sizePolicy().hasHeightForWidth());
+        Cube->setSizePolicy(sizePolicy1);
+        Cube->setFont(font);
+
+        gridLayout_3->addWidget(Cube, 0, 15, 1, 1);
+
+        LOD = new QSpinBox(dockWidgetContents_6);
         LOD->setObjectName(QString::fromUtf8("LOD"));
         sizePolicy1.setHeightForWidth(LOD->sizePolicy().hasHeightForWidth());
         LOD->setSizePolicy(sizePolicy1);
         LOD->setMaximum(10000);
 
-        gridLayout->addWidget(LOD, 1, 2, 1, 1);
+        gridLayout_3->addWidget(LOD, 1, 5, 1, 1);
 
-        label_4 = new QLabel(centralwidget);
-        label_4->setObjectName(QString::fromUtf8("label_4"));
-        label_4->setFont(font);
+        line_8 = new QFrame(dockWidgetContents_6);
+        line_8->setObjectName(QString::fromUtf8("line_8"));
+        line_8->setFrameShape(QFrame::VLine);
+        line_8->setFrameShadow(QFrame::Sunken);
 
-        gridLayout->addWidget(label_4, 1, 5, 1, 1);
+        gridLayout_3->addWidget(line_8, 1, 3, 1, 1);
 
-        Delaunay = new QCheckBox(centralwidget);
-        Delaunay->setObjectName(QString::fromUtf8("Delaunay"));
-        sizePolicy1.setHeightForWidth(Delaunay->sizePolicy().hasHeightForWidth());
-        Delaunay->setSizePolicy(sizePolicy1);
-        Delaunay->setFont(font);
+        globalSmooth = new QCheckBox(dockWidgetContents_6);
+        globalSmooth->setObjectName(QString::fromUtf8("globalSmooth"));
+        globalSmooth->setFont(font);
 
-        gridLayout->addWidget(Delaunay, 0, 7, 1, 1);
+        gridLayout_3->addWidget(globalSmooth, 0, 6, 1, 1);
 
-        label = new QLabel(centralwidget);
-        label->setObjectName(QString::fromUtf8("label"));
-        QSizePolicy sizePolicy2(QSizePolicy::Fixed, QSizePolicy::Preferred);
-        sizePolicy2.setHorizontalStretch(0);
-        sizePolicy2.setVerticalStretch(0);
-        sizePolicy2.setHeightForWidth(label->sizePolicy().hasHeightForWidth());
-        label->setSizePolicy(sizePolicy2);
-        label->setFont(font1);
-        label->setTextFormat(Qt::AutoText);
+        label_26 = new QLabel(dockWidgetContents_6);
+        label_26->setObjectName(QString::fromUtf8("label_26"));
+        label_26->setFont(font);
+        label_26->setTextFormat(Qt::AutoText);
 
-        gridLayout->addWidget(label, 0, 0, 1, 1);
+        gridLayout_3->addWidget(label_26, 0, 8, 1, 1);
 
-        Curve = new QToolButton(centralwidget);
-        Curve->setObjectName(QString::fromUtf8("Curve"));
-        sizePolicy1.setHeightForWidth(Curve->sizePolicy().hasHeightForWidth());
-        Curve->setSizePolicy(sizePolicy1);
-        Curve->setFont(font);
-
-        gridLayout->addWidget(Curve, 0, 12, 1, 1);
-
-        Plane = new QToolButton(centralwidget);
+        Plane = new QToolButton(dockWidgetContents_6);
         Plane->setObjectName(QString::fromUtf8("Plane"));
         sizePolicy1.setHeightForWidth(Plane->sizePolicy().hasHeightForWidth());
         Plane->setSizePolicy(sizePolicy1);
         Plane->setFont(font);
 
-        gridLayout->addWidget(Plane, 1, 11, 1, 1);
+        gridLayout_3->addWidget(Plane, 1, 15, 1, 1);
 
-        label_3 = new QLabel(centralwidget);
-        label_3->setObjectName(QString::fromUtf8("label_3"));
-        label_3->setFont(font);
-        label_3->setTextFormat(Qt::AutoText);
+        saveChange = new QToolButton(dockWidgetContents_6);
+        saveChange->setObjectName(QString::fromUtf8("saveChange"));
 
-        gridLayout->addWidget(label_3, 0, 1, 1, 1);
+        gridLayout_3->addWidget(saveChange, 0, 2, 1, 1);
 
-        Sphere = new QToolButton(centralwidget);
+        line_6 = new QFrame(dockWidgetContents_6);
+        line_6->setObjectName(QString::fromUtf8("line_6"));
+        line_6->setFrameShape(QFrame::VLine);
+        line_6->setFrameShadow(QFrame::Sunken);
+
+        gridLayout_3->addWidget(line_6, 1, 14, 1, 1);
+
+        line_7 = new QFrame(dockWidgetContents_6);
+        line_7->setObjectName(QString::fromUtf8("line_7"));
+        line_7->setFrameShape(QFrame::VLine);
+        line_7->setFrameShadow(QFrame::Sunken);
+
+        gridLayout_3->addWidget(line_7, 0, 3, 1, 1);
+
+        Sphere = new QToolButton(dockWidgetContents_6);
         Sphere->setObjectName(QString::fromUtf8("Sphere"));
         sizePolicy1.setHeightForWidth(Sphere->sizePolicy().hasHeightForWidth());
         Sphere->setSizePolicy(sizePolicy1);
         Sphere->setFont(font);
 
-        gridLayout->addWidget(Sphere, 1, 12, 1, 1);
+        gridLayout_3->addWidget(Sphere, 1, 16, 1, 1);
 
-        line_3 = new QFrame(centralwidget);
-        line_3->setObjectName(QString::fromUtf8("line_3"));
-        line_3->setFrameShape(QFrame::VLine);
-        line_3->setFrameShadow(QFrame::Sunken);
+        line_5 = new QFrame(dockWidgetContents_6);
+        line_5->setObjectName(QString::fromUtf8("line_5"));
+        line_5->setFrameShape(QFrame::VLine);
+        line_5->setFrameShadow(QFrame::Sunken);
 
-        gridLayout->addWidget(line_3, 1, 9, 1, 1);
+        gridLayout_3->addWidget(line_5, 1, 10, 1, 1);
 
-        line = new QFrame(centralwidget);
-        line->setObjectName(QString::fromUtf8("line"));
-        line->setFrameShape(QFrame::VLine);
-        line->setFrameShadow(QFrame::Sunken);
+        Subdivsion = new QSpinBox(dockWidgetContents_6);
+        Subdivsion->setObjectName(QString::fromUtf8("Subdivsion"));
+        sizePolicy1.setHeightForWidth(Subdivsion->sizePolicy().hasHeightForWidth());
+        Subdivsion->setSizePolicy(sizePolicy1);
+        Subdivsion->setMaximum(10000);
 
-        gridLayout->addWidget(line, 0, 9, 1, 1);
+        gridLayout_3->addWidget(Subdivsion, 0, 9, 1, 1);
 
-        pointsCount = new QSpinBox(centralwidget);
+        label_4 = new QLabel(dockWidgetContents_6);
+        label_4->setObjectName(QString::fromUtf8("label_4"));
+        label_4->setFont(font);
+
+        gridLayout_3->addWidget(label_4, 0, 11, 1, 1);
+
+        pointsCount = new QSpinBox(dockWidgetContents_6);
         pointsCount->setObjectName(QString::fromUtf8("pointsCount"));
         sizePolicy1.setHeightForWidth(pointsCount->sizePolicy().hasHeightForWidth());
         pointsCount->setSizePolicy(sizePolicy1);
         pointsCount->setMaximum(999);
 
-        gridLayout->addWidget(pointsCount, 1, 6, 1, 1);
+        gridLayout_3->addWidget(pointsCount, 0, 12, 1, 1);
 
-        globalSmooth = new QCheckBox(centralwidget);
-        globalSmooth->setObjectName(QString::fromUtf8("globalSmooth"));
-        globalSmooth->setFont(font);
+        Delaunay = new QCheckBox(dockWidgetContents_6);
+        Delaunay->setObjectName(QString::fromUtf8("Delaunay"));
+        sizePolicy1.setHeightForWidth(Delaunay->sizePolicy().hasHeightForWidth());
+        Delaunay->setSizePolicy(sizePolicy1);
+        Delaunay->setFont(font);
 
-        gridLayout->addWidget(globalSmooth, 0, 3, 1, 1);
+        gridLayout_3->addWidget(Delaunay, 1, 11, 1, 1);
 
-        label_6 = new QLabel(centralwidget);
-        label_6->setObjectName(QString::fromUtf8("label_6"));
-        label_6->setFont(font);
-        label_6->setTextFormat(Qt::AutoText);
+        Voronoi = new QCheckBox(dockWidgetContents_6);
+        Voronoi->setObjectName(QString::fromUtf8("Voronoi"));
+        sizePolicy1.setHeightForWidth(Voronoi->sizePolicy().hasHeightForWidth());
+        Voronoi->setSizePolicy(sizePolicy1);
+        Voronoi->setFont(font);
 
-        gridLayout->addWidget(label_6, 1, 1, 1, 1);
+        gridLayout_3->addWidget(Voronoi, 1, 12, 1, 1);
 
-        label_5 = new QLabel(centralwidget);
-        label_5->setObjectName(QString::fromUtf8("label_5"));
-        label_5->setFont(font1);
+        line_3 = new QFrame(dockWidgetContents_6);
+        line_3->setObjectName(QString::fromUtf8("line_3"));
+        line_3->setFrameShape(QFrame::VLine);
+        line_3->setFrameShadow(QFrame::Sunken);
 
-        gridLayout->addWidget(label_5, 0, 10, 1, 1);
-
-        line_4 = new QFrame(centralwidget);
-        line_4->setObjectName(QString::fromUtf8("line_4"));
-        line_4->setFrameShape(QFrame::VLine);
-        line_4->setFrameShadow(QFrame::Sunken);
-
-        gridLayout->addWidget(line_4, 0, 4, 1, 1);
-
-        line_5 = new QFrame(centralwidget);
-        line_5->setObjectName(QString::fromUtf8("line_5"));
-        line_5->setFrameShape(QFrame::VLine);
-        line_5->setFrameShadow(QFrame::Sunken);
-
-        gridLayout->addWidget(line_5, 1, 4, 1, 1);
+        gridLayout_3->addWidget(line_3, 1, 7, 1, 1);
 
 
-        gridLayout_4->addLayout(gridLayout, 0, 0, 1, 1);
+        horizontalLayout_6->addLayout(gridLayout_3);
 
-        gridLayout_3 = new QGridLayout();
-        gridLayout_3->setObjectName(QString::fromUtf8("gridLayout_3"));
-        openGLWidget = new MyOpenGLWidget(centralwidget);
-        openGLWidget->setObjectName(QString::fromUtf8("openGLWidget"));
-
-        gridLayout_3->addWidget(openGLWidget, 0, 0, 1, 1);
-
-        tabWidget = new QTabWidget(centralwidget);
+        toolWidget->setWidget(dockWidgetContents_6);
+        MainWindow->addDockWidget(Qt::TopDockWidgetArea, toolWidget);
+        propertyWidget = new QDockWidget(MainWindow);
+        propertyWidget->setObjectName(QString::fromUtf8("propertyWidget"));
+        dockWidgetContents_10 = new QWidget();
+        dockWidgetContents_10->setObjectName(QString::fromUtf8("dockWidgetContents_10"));
+        horizontalLayout_3 = new QHBoxLayout(dockWidgetContents_10);
+        horizontalLayout_3->setObjectName(QString::fromUtf8("horizontalLayout_3"));
+        tabWidget = new QTabWidget(dockWidgetContents_10);
         tabWidget->setObjectName(QString::fromUtf8("tabWidget"));
         tabWidget->setEnabled(true);
-        QSizePolicy sizePolicy3(QSizePolicy::Maximum, QSizePolicy::Expanding);
-        sizePolicy3.setHorizontalStretch(0);
-        sizePolicy3.setVerticalStretch(0);
-        sizePolicy3.setHeightForWidth(tabWidget->sizePolicy().hasHeightForWidth());
-        tabWidget->setSizePolicy(sizePolicy3);
+        QSizePolicy sizePolicy2(QSizePolicy::Maximum, QSizePolicy::Expanding);
+        sizePolicy2.setHorizontalStretch(0);
+        sizePolicy2.setVerticalStretch(0);
+        sizePolicy2.setHeightForWidth(tabWidget->sizePolicy().hasHeightForWidth());
+        tabWidget->setSizePolicy(sizePolicy2);
         Basic = new QWidget();
         Basic->setObjectName(QString::fromUtf8("Basic"));
         label_7 = new QLabel(Basic);
@@ -438,11 +573,6 @@ public:
         label_23 = new QLabel(Material);
         label_23->setObjectName(QString::fromUtf8("label_23"));
         label_23->setGeometry(QRect(10, 20, 61, 16));
-        ambient_x = new QDoubleSpinBox(Material);
-        ambient_x->setObjectName(QString::fromUtf8("ambient_x"));
-        ambient_x->setGeometry(QRect(80, 20, 91, 22));
-        ambient_x->setDecimals(4);
-        ambient_x->setValue(0.005000000000000);
         ambient_y = new QDoubleSpinBox(Material);
         ambient_y->setObjectName(QString::fromUtf8("ambient_y"));
         ambient_y->setGeometry(QRect(80, 50, 91, 22));
@@ -542,6 +672,11 @@ public:
 
         gridLayout_2->addWidget(fluid, 1, 1, 1, 1);
 
+        ambient_x = new QDoubleSpinBox(Material);
+        ambient_x->setObjectName(QString::fromUtf8("ambient_x"));
+        ambient_x->setGeometry(QRect(80, 20, 91, 22));
+        ambient_x->setDecimals(4);
+        ambient_x->setValue(0.005000000000000);
         tabWidget->addTab(Material, QString());
         Simulation = new QWidget();
         Simulation->setObjectName(QString::fromUtf8("Simulation"));
@@ -602,34 +737,46 @@ public:
         sim_reset->setGeometry(QRect(10, 370, 181, 32));
         tabWidget->addTab(Simulation, QString());
 
-        gridLayout_3->addWidget(tabWidget, 0, 2, 1, 1);
+        horizontalLayout_3->addWidget(tabWidget);
 
-        line_2 = new QFrame(centralwidget);
-        line_2->setObjectName(QString::fromUtf8("line_2"));
-        line_2->setFrameShape(QFrame::VLine);
-        line_2->setFrameShadow(QFrame::Sunken);
+        propertyWidget->setWidget(dockWidgetContents_10);
+        MainWindow->addDockWidget(Qt::RightDockWidgetArea, propertyWidget);
+        sceneNodeWidget = new QDockWidget(MainWindow);
+        sceneNodeWidget->setObjectName(QString::fromUtf8("sceneNodeWidget"));
+        dockWidgetContents = new QWidget();
+        dockWidgetContents->setObjectName(QString::fromUtf8("dockWidgetContents"));
+        horizontalLayout_5 = new QHBoxLayout(dockWidgetContents);
+        horizontalLayout_5->setObjectName(QString::fromUtf8("horizontalLayout_5"));
+        treeView = new QTreeView(dockWidgetContents);
+        treeView->setObjectName(QString::fromUtf8("treeView"));
+        treeView->setFocusPolicy(Qt::ClickFocus);
 
-        gridLayout_3->addWidget(line_2, 0, 1, 1, 1);
+        horizontalLayout_5->addWidget(treeView);
 
+        sceneNodeWidget->setWidget(dockWidgetContents);
+        MainWindow->addDockWidget(Qt::LeftDockWidgetArea, sceneNodeWidget);
+        assetWidget = new QDockWidget(MainWindow);
+        assetWidget->setObjectName(QString::fromUtf8("assetWidget"));
+        assetWidget->setAcceptDrops(false);
+        assetWidget->setLayoutDirection(Qt::LeftToRight);
+        assetWidget->setFloating(false);
+        dockWidgetContents_2 = new QWidget();
+        dockWidgetContents_2->setObjectName(QString::fromUtf8("dockWidgetContents_2"));
+        horizontalLayout_4 = new QHBoxLayout(dockWidgetContents_2);
+        horizontalLayout_4->setObjectName(QString::fromUtf8("horizontalLayout_4"));
+        scrollArea = new QScrollArea(dockWidgetContents_2);
+        scrollArea->setObjectName(QString::fromUtf8("scrollArea"));
+        scrollArea->setFocusPolicy(Qt::ClickFocus);
+        scrollArea->setWidgetResizable(true);
+        scrollAreaWidgetContents = new QWidget();
+        scrollAreaWidgetContents->setObjectName(QString::fromUtf8("scrollAreaWidgetContents"));
+        scrollAreaWidgetContents->setGeometry(QRect(0, 0, 998, 72));
+        scrollArea->setWidget(scrollAreaWidgetContents);
 
-        gridLayout_4->addLayout(gridLayout_3, 1, 0, 1, 1);
+        horizontalLayout_4->addWidget(scrollArea);
 
-        MainWindow->setCentralWidget(centralwidget);
-        menubar = new QMenuBar(MainWindow);
-        menubar->setObjectName(QString::fromUtf8("menubar"));
-        menubar->setGeometry(QRect(0, 0, 1024, 21));
-        menuFile = new QMenu(menubar);
-        menuFile->setObjectName(QString::fromUtf8("menuFile"));
-        menuMesh = new QMenu(menubar);
-        menuMesh->setObjectName(QString::fromUtf8("menuMesh"));
-        menuView = new QMenu(menubar);
-        menuView->setObjectName(QString::fromUtf8("menuView"));
-        menuRender = new QMenu(menubar);
-        menuRender->setObjectName(QString::fromUtf8("menuRender"));
-        MainWindow->setMenuBar(menubar);
-        statusbar = new QStatusBar(MainWindow);
-        statusbar->setObjectName(QString::fromUtf8("statusbar"));
-        MainWindow->setStatusBar(statusbar);
+        assetWidget->setWidget(dockWidgetContents_2);
+        MainWindow->addDockWidget(Qt::BottomDockWidgetArea, assetWidget);
 
         menubar->addAction(menuFile->menuAction());
         menubar->addAction(menuMesh->menuAction());
@@ -646,7 +793,7 @@ public:
 
         retranslateUi(MainWindow);
 
-        tabWidget->setCurrentIndex(1);
+        tabWidget->setCurrentIndex(0);
         property_apply->setDefault(true);
         material_apply->setDefault(true);
         sim_start->setDefault(true);
@@ -666,19 +813,30 @@ public:
         actionFaces_Mode->setText(QCoreApplication::translate("MainWindow", "Faces Mode", nullptr));
         actionLoad_GLTF->setText(QCoreApplication::translate("MainWindow", "Load GLTF", nullptr));
         actionGlobal_Illumination->setText(QCoreApplication::translate("MainWindow", "Global Illumination", nullptr));
-        label_2->setText(QCoreApplication::translate("MainWindow", "Mesh Improve", nullptr));
-        Cube->setText(QCoreApplication::translate("MainWindow", "Cube", nullptr));
-        Voronoi->setText(QCoreApplication::translate("MainWindow", "Voronoi", nullptr));
-        label_4->setText(QCoreApplication::translate("MainWindow", "       Points ", nullptr));
-        Delaunay->setText(QCoreApplication::translate("MainWindow", "Delaunay", nullptr));
-        label->setText(QCoreApplication::translate("MainWindow", "Mesh Modify ", nullptr));
+        viewStroke->setText(QCoreApplication::translate("MainWindow", "Choose", nullptr));
+        moveStroke->setText(QCoreApplication::translate("MainWindow", "Move Stroke", nullptr));
+        engraveStroke->setText(QCoreApplication::translate("MainWindow", "Engrave Stroke", nullptr));
+        ReliefStroke->setText(QCoreApplication::translate("MainWindow", "Relief Stroke", nullptr));
+        extrusionStroke->setText(QCoreApplication::translate("MainWindow", "Extrusion Stroke", nullptr));
+        creaveStroke->setText(QCoreApplication::translate("MainWindow", "Creave Stroke", nullptr));
+        menuFile->setTitle(QCoreApplication::translate("MainWindow", "File", nullptr));
+        menuMesh->setTitle(QCoreApplication::translate("MainWindow", "Mesh", nullptr));
+        menuView->setTitle(QCoreApplication::translate("MainWindow", "View", nullptr));
+        menuRender->setTitle(QCoreApplication::translate("MainWindow", "Render", nullptr));
+        createProject->setText(QCoreApplication::translate("MainWindow", "New", nullptr));
+        openProject->setText(QCoreApplication::translate("MainWindow", "Open", nullptr));
         Curve->setText(QCoreApplication::translate("MainWindow", "Curve", nullptr));
-        Plane->setText(QCoreApplication::translate("MainWindow", "Plane", nullptr));
-        label_3->setText(QCoreApplication::translate("MainWindow", " Level", nullptr));
-        Sphere->setText(QCoreApplication::translate("MainWindow", "Sphere", nullptr));
+        label_3->setText(QCoreApplication::translate("MainWindow", "Smooth Level", nullptr));
+        label_6->setText(QCoreApplication::translate("MainWindow", "Simplify", nullptr));
+        Cube->setText(QCoreApplication::translate("MainWindow", "Cube", nullptr));
         globalSmooth->setText(QCoreApplication::translate("MainWindow", "Global Smooth", nullptr));
-        label_6->setText(QCoreApplication::translate("MainWindow", "Reduce", nullptr));
-        label_5->setText(QCoreApplication::translate("MainWindow", "Basic Shape", nullptr));
+        label_26->setText(QCoreApplication::translate("MainWindow", "Subdivision Level", nullptr));
+        Plane->setText(QCoreApplication::translate("MainWindow", "Plane", nullptr));
+        saveChange->setText(QCoreApplication::translate("MainWindow", "Save", nullptr));
+        Sphere->setText(QCoreApplication::translate("MainWindow", "Sphere", nullptr));
+        label_4->setText(QCoreApplication::translate("MainWindow", "Generate Points ", nullptr));
+        Delaunay->setText(QCoreApplication::translate("MainWindow", "Delaunay", nullptr));
+        Voronoi->setText(QCoreApplication::translate("MainWindow", "Voronoi", nullptr));
         label_7->setText(QCoreApplication::translate("MainWindow", "X", nullptr));
         label_8->setText(QCoreApplication::translate("MainWindow", "Y", nullptr));
         label_9->setText(QCoreApplication::translate("MainWindow", "Z", nullptr));
@@ -716,10 +874,6 @@ public:
         sim_cancel->setText(QCoreApplication::translate("MainWindow", "Cancel", nullptr));
         sim_reset->setText(QCoreApplication::translate("MainWindow", "Reset", nullptr));
         tabWidget->setTabText(tabWidget->indexOf(Simulation), QCoreApplication::translate("MainWindow", "Tab 2", nullptr));
-        menuFile->setTitle(QCoreApplication::translate("MainWindow", "File", nullptr));
-        menuMesh->setTitle(QCoreApplication::translate("MainWindow", "Mesh", nullptr));
-        menuView->setTitle(QCoreApplication::translate("MainWindow", "View", nullptr));
-        menuRender->setTitle(QCoreApplication::translate("MainWindow", "Render", nullptr));
     } // retranslateUi
 
 };

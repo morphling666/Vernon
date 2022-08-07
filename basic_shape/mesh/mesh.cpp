@@ -12,10 +12,11 @@ Vector3f ComputeNormal(Vector3f &p, vector<HalfEdgeEdge *> *edge_set) {
     for (int i = n - 1; i >= 0; --i) {
         if (edge_set->at(i)->face != NULL) {
             Vector3f direction0 = edge_set->at(i)->vertex->position - p;
-            Vector3f direction1 = edge_set->at(i)->next->vertex->position - p;
-            edge_set->at(i)->face->normal =
-                direction0.cross(direction1).normalized();
-            normal += edge_set->at(i)->face->normal;
+            Vector3f direction1 =
+                edge_set->at(i)->prev->prev->vertex->position - p;
+            Vector3f face_norm = direction0.cross(direction1);
+            normal += face_norm;
+            edge_set->at(i)->face->normal = face_norm.normalized();
         }
     }
     normal /= n;
@@ -76,18 +77,22 @@ Intersection Mesh::rayIntersect(Ray &ray) {
             T = v0 - ray.position;
             det = -det;
         }
-        if (det < 1e-4) {
-            continue;
-        }
+        // cout<<"det = "<<det<<endl;
+        //        if (det < 1e-4) {
+        //            continue;
+        //        }
         float u = T.dot(P);
+        // cout<<"u = "<<u<<endl;
         if (u < 0.0 || u > det)
             continue;
         Vector3f Q = T.cross(e1);
         float v = ray.direction.dot(Q);
+        // cout<<"v = "<<u<<endl;
         if (v < 0.0 || u + v > det)
             continue;
         float t = e2.dot(Q);
         t /= det;
+
         if (t < intersect.t && t > 0.01) {
             intersect.is_hit = true;
             intersect.t = t;
@@ -359,6 +364,7 @@ void Mesh::render_face() {
                             tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D,
                                             materials[mtl_name]->EavgTextureId);
                         }
+
                         glBufferData(
                             GL_ELEMENT_ARRAY_BUFFER,
                             triangle_index_buffer[comp->first][mtl_name]
@@ -370,6 +376,7 @@ void Mesh::render_face() {
                             GL_TRIANGLES,
                             triangle_index_buffer[comp->first][mtl_name].size(),
                             GL_UNSIGNED_INT, 0);
+
                         for (size_t k = 0;
                              k < non_triangle_face_index[comp->first][mtl_name]
                                      .size();
@@ -694,6 +701,8 @@ void Mesh::getShadowMap() {
                 int start = comp->second.material_desc[i].face_range.first;
                 int end = comp->second.material_desc[i].face_range.second;
                 string mtl_name = comp->second.material_desc[i].material_name;
+                // cout<<"triangle
+                // size="<<triangle_index_buffer[comp->first][mtl_name].size()<<endl;
                 glBufferData(
                     GL_ELEMENT_ARRAY_BUFFER,
                     triangle_index_buffer[comp->first][mtl_name].size() *
@@ -704,6 +713,8 @@ void Mesh::getShadowMap() {
                     GL_TRIANGLES,
                     triangle_index_buffer[comp->first][mtl_name].size(),
                     GL_UNSIGNED_INT, 0);
+                // cout<<"non triangle
+                // size="<<non_triangle_face_index[comp->first][mtl_name].size()<<endl;
                 for (size_t k = 0;
                      k < non_triangle_face_index[comp->first][mtl_name].size();
                      ++k) {
@@ -1074,22 +1085,23 @@ void Mesh::loadObjectFile(const std::string &objFilePath) {
     file.close();
     meshFinalized();
     // ComputeVertexNormal();
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        int i = it->first;
-        updateErrorMap(i, getAllAdjacentEdge(i));
-    }
-    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
-        int u = it->first.first;
-        int v = it->first.second;
-        EdgePair edgePair(u, v);
-        if (edge_pair.find(edgePair) == edge_pair.end()) {
-            updateEdgePair(edgePair);
-            edge_pair.insert(edgePair);
-            vector<int> adjacent_vert = getAdjacentVertex(u, v);
-            quadric_error.insert({edgePair, adjacent_vert});
-            // cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
-        }
-    }
+    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    //        int i = it->first;
+    //        updateErrorMap(i, getAllAdjacentEdge(i));
+    //    }
+    //    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+    //        int u = it->first.first;
+    //        int v = it->first.second;
+    //        EdgePair edgePair(u, v);
+    //        if (edge_pair.find(edgePair) == edge_pair.end()) {
+    //            updateEdgePair(edgePair);
+    //            edge_pair.insert(edgePair);
+    //            vector<int> adjacent_vert = getAdjacentVertex(u, v);
+    //            quadric_error.insert({edgePair, adjacent_vert});
+    //            //
+    //            cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
+    //        }
+    //    }
 }
 
 void Mesh::buildHierachyBoundBox() {
@@ -1558,8 +1570,6 @@ void Mesh::generateImplicitSurface(ImplicitSurface *surface) {
             vert_set.insert(vert_idx[2]);
             if (vert_set.size() == 3)
                 addFace(face_idx++, vert_idx);
-            //            addFace(face_idx++, vert_idx);
-            //            vertex_idx += 3;
         }
     }
     max_vert_idx = vertex_idx;
@@ -1723,11 +1733,65 @@ std::unique_ptr<std::vector<HalfEdgeFace *>> Mesh::getAdjacentFace(int index) {
     return face_set;
 }
 
+void Mesh::reset() {
+    delete material;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
+        delete it->second;
+    for (auto it = edge_map.begin(); it != edge_map.end(); ++it)
+        delete it->second;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it)
+        delete it->second;
+    vertex_map.clear();
+    edge_map.clear();
+    face_map.clear();
+    cout << "reset end" << endl;
+}
+
+void Mesh::deepCopyWithMesh(const Mesh &mesh) {
+    reset();
+    Eigen::Vector3f ka(0.005, 0.005, 0.005);
+    Eigen::Vector3f kd(0.5, 0.5, 0.5);
+    Eigen::Vector3f ks(0.7937, 0.7937, 0.7937);
+    material = new Material(ka, kd, ks);
+    for (auto it = mesh.vertex_map.begin(); it != mesh.vertex_map.end(); ++it) {
+        addVertex(it->first, it->second->position);
+    }
+    for (auto it = mesh.face_map.begin(); it != mesh.face_map.end(); ++it) {
+        vector<int> face_index;
+        HalfEdgeEdge *edge = it->second->edge;
+        HalfEdgeEdge *tmp = edge;
+        do {
+            face_index.emplace_back(tmp->vertex->vertex_id);
+            tmp = tmp->next;
+        } while (tmp != edge);
+        addFace(it->first, face_index);
+    }
+    materials = mesh.materials;
+    for (auto &m : materials) {
+        m.second = material;
+    }
+    component_map = mesh.component_map;
+    error_map = mesh.error_map;
+    edge_pair = mesh.edge_pair;
+    quadric_error = mesh.quadric_error;
+
+    render_buffer = mesh.render_buffer;
+    uniform_buffer = mesh.uniform_buffer;
+    triangle_index_buffer = mesh.triangle_index_buffer;
+    non_triangle_face_index = mesh.non_triangle_face_index;
+    faces_index = mesh.faces_index;
+    topBoundBox = mesh.topBoundBox;
+    centriod = mesh.centriod;
+}
+
 void Mesh::CatmullClarkSubdivision() {
     unordered_map<int, Vector3f> face_point;
+    unordered_map<int, int> face_point_index;
     map<pair<int, int>, Vector3f> edge_point;
+    map<pair<int, int>, int> edge_point_index;
     unordered_map<int, Vector3f> new_vertex_point;
-    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+    // cout<<"face point"<<endl;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         HalfEdgeFace *face = it->second;
         int vertex_num = 0;
         Vector3f point(Vector3f::Zero());
@@ -1737,39 +1801,48 @@ void Mesh::CatmullClarkSubdivision() {
             point += tmp->vertex->position;
             tmp = tmp->next;
             ++vertex_num;
-        }while(tmp != edge);
+        } while (tmp != edge);
         point /= vertex_num;
         face_point[it->first] = point;
+        face_point_index[it->first] = max_vert_idx++;
     }
-    for(auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+    // cout<<"edge point"<<endl;
+    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         HalfEdgeEdge *edge = it->second;
         Vector3f point = edge->pair->vertex->position + edge->vertex->position;
-        if(edge_point.find(it->first) != edge_point.end()) {
+        if (edge_point.find(it->first) != edge_point.end()) {
             continue;
         }
-        if (it->second->isBoundary) {
+        if (edge->face == NULL || edge->pair->face == NULL) {
+            // cout<<"2"<<endl;
             point /= 2.0;
         } else {
-            point += face_point[edge->face->face_id] + face_point[edge->pair->face->face_id];
+            // cout<<"3"<<endl;
+            point += face_point[edge->face->face_id] +
+                     face_point[edge->pair->face->face_id];
             point /= 4.0;
         }
         edge_point[it->first] = point;
+        edge_point_index[it->first] = max_vert_idx++;
         pair<int, int> edge_pair(it->first.second, it->first.first);
         edge_point[edge_pair] = point;
+        edge_point_index[edge_pair] = edge_point_index[it->first];
     }
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    // cout<<"new vertex point"<<endl;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int index = it->first;
         if (it->second->isBoundary) {
-            unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
+            unique_ptr<vector<HalfEdgeEdge *>> edge_set =
+                getAdjacentEdge(index);
             int degree = edge_set->size();
-            if(degree < 2)
+            if (degree < 2)
                 new_vertex_point[index] = it->second->position;
             else {
                 Vector3f v0;
                 Vector3f v1;
                 int boundry_num = 0;
-                for(int i = 0; i < degree; ++i) {
-                    if(edge_set->at(i)->vertex->isBoundary) {
+                for (int i = 0; i < degree; ++i) {
+                    if (edge_set->at(i)->vertex->isBoundary) {
                         if (boundry_num == 0)
                             v0 = edge_set->at(i)->vertex->position;
                         else if (boundry_num == 1) {
@@ -1779,46 +1852,164 @@ void Mesh::CatmullClarkSubdivision() {
                         ++boundry_num;
                     }
                 }
-                new_vertex_point[index] = 3 * it->second->position / 4 + (v0 + v1) / 8;
+                new_vertex_point[index] =
+                    3 * it->second->position / 4 + (v0 + v1) / 8;
             }
 
         } else {
-            unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
-            unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(index);
-            int degree = edge_set->size();
-            //face_points avergae
+            unique_ptr<vector<HalfEdgeEdge *>> edge_set =
+                getAdjacentEdge(index);
+            unique_ptr<vector<HalfEdgeFace *>> face_set =
+                getAdjacentFace(index);
+            int degree = std::min(edge_set->size(), face_set->size());
+            // face_points avergae
             Vector3f F(Vector3f::Zero());
-            //edge_points average
+            // edge_points average
             Vector3f R(Vector3f::Zero());
-            for(int i = 0; i < degree; ++i) {
+            for (int i = 0; i < degree; ++i) {
                 F += face_point[face_set->at(i)->face_id];
             }
             F /= degree;
-            for(int i = 0; i < degree; ++i) {
-                pair<int, int> edge_pair(edge_set->at(i)->vertex->vertex_id,
-                                         edge_set->at(i)->pair->vertex->vertex_id);
+            for (int i = 0; i < degree; ++i) {
+                pair<int, int> edge_pair(
+                    edge_set->at(i)->vertex->vertex_id,
+                    edge_set->at(i)->pair->vertex->vertex_id);
                 R += edge_point[edge_pair];
             }
             R /= degree;
-            new_vertex_point[index] = (F + 2 * R + (degree - 3) * it->second->position) / degree;
+            new_vertex_point[index] =
+                (F + 2 * R + (degree - 3) * it->second->position) / degree;
         }
-        Mesh *subdivision_mesh = new Mesh();
-        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-            index = it->first;
-            int face_point_vert_id = max_vert_idx;
-            addVertex(face_point_vert_id, face_point[index]);
-
-        }
-        subdivision_mesh->meshFinalized();
     }
+    // cout<<"subdivsion start"<<endl;
+    Mesh subdivision_mesh;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int index = it->first;
+        subdivision_mesh.addVertex(index, new_vertex_point[index]);
+    }
+    int face_idx = 0;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        int index = it->first;
+        subdivision_mesh.addVertex(face_point_index[index], face_point[index]);
+        HalfEdgeEdge *edge = it->second->edge;
+        HalfEdgeEdge *tmp = edge;
+        // cout<<"first add"<<endl;
+        do {
+            pair<int, int> endpoint(tmp->vertex->vertex_id,
+                                    tmp->pair->vertex->vertex_id);
+            subdivision_mesh.addVertex(edge_point_index[endpoint],
+                                       edge_point[endpoint]);
+            tmp = tmp->next;
+        } while (tmp != edge);
+        vector<int> edges_vector(4, 0);
+        edges_vector[0] = face_point_index[index];
+        // cout<<"second add"<<endl;
+        do {
+            pair<int, int> endpoint(tmp->vertex->vertex_id,
+                                    tmp->pair->vertex->vertex_id);
+            edges_vector[1] = edge_point_index[endpoint];
+            edges_vector[2] = tmp->vertex->vertex_id;
+            tmp = tmp->next;
+            endpoint = pair<int, int>(tmp->vertex->vertex_id,
+                                      tmp->pair->vertex->vertex_id);
+            edges_vector[3] = edge_point_index[endpoint];
+            subdivision_mesh.addFace(face_idx++, edges_vector);
+        } while (tmp != edge);
+    }
+    // cout<<"finalize"<<endl;
+    subdivision_mesh.meshFinalized();
+    deepCopyWithMesh(subdivision_mesh);
 }
 
 void Mesh::LoopSubdivision() {
-
+    // if(non_triangle_face_index.size())
+    //    CatmullClarkSubdivision();
+    map<pair<int, int>, Vector3f> edge_point;
+    map<pair<int, int>, int> edge_point_index;
+    unordered_map<int, Vector3f> new_vertex_point;
+    // cout<<"face point"<<endl;
+    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+        HalfEdgeEdge *edge = it->second;
+        Vector3f point = edge->pair->vertex->position + edge->vertex->position;
+        if (edge_point.find(it->first) != edge_point.end()) {
+            continue;
+        }
+        if (edge->face == NULL || edge->pair->face == NULL) {
+            // cout<<"2"<<endl;
+            point /= 2.0;
+        } else {
+            // cout<<"3"<<endl;
+            point = 3.0 * point / 8.0;
+            Vector3f cross_point = (edge->next->vertex->position +
+                                    edge->pair->next->vertex->position) /
+                                   8.0;
+            point += cross_point;
+        }
+        edge_point[it->first] = point;
+        edge_point_index[it->first] = max_vert_idx++;
+        pair<int, int> edge_pair(it->first.second, it->first.first);
+        edge_point[edge_pair] = point;
+        edge_point_index[edge_pair] = edge_point_index[it->first];
+    }
+    // cout<<"new vertex point"<<endl;
+    float an = 5.0 / 8.0;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int index = it->first;
+        unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
+        int degree = edge_set->size();
+        Vector3f F(Vector3f::Zero());
+        for (int i = 0; i < degree; ++i) {
+            F += edge_set->at(i)->vertex->position;
+        }
+        F /= degree;
+        new_vertex_point[index] = (1.0 - an) * F + an * it->second->position;
+    }
+    Mesh subdivision_mesh;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int index = it->first;
+        subdivision_mesh.addVertex(index, new_vertex_point[index]);
+    }
+    int face_idx = 0;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        // int index = it->first;
+        HalfEdgeEdge *edge = it->second->edge;
+        HalfEdgeEdge *tmp = edge;
+        vector<int> original_vertex_index;
+        vector<int> edge_vertex_index;
+        do {
+            pair<int, int> endpoint(tmp->vertex->vertex_id,
+                                    tmp->pair->vertex->vertex_id);
+            subdivision_mesh.addVertex(edge_point_index[endpoint],
+                                       edge_point[endpoint]);
+            edge_vertex_index.emplace_back(edge_point_index[endpoint]);
+            original_vertex_index.emplace_back(tmp->vertex->vertex_id);
+            tmp = tmp->next;
+        } while (tmp != edge);
+        vector<int> final_vert_index(3, 0);
+        final_vert_index[0] = edge_vertex_index[0];
+        final_vert_index[1] = original_vertex_index[0];
+        final_vert_index[2] = edge_vertex_index[1];
+        subdivision_mesh.addFace(face_idx++, final_vert_index);
+        final_vert_index[0] = edge_vertex_index[1];
+        final_vert_index[1] = original_vertex_index[1];
+        final_vert_index[2] = edge_vertex_index[2];
+        subdivision_mesh.addFace(face_idx++, final_vert_index);
+        final_vert_index[0] = edge_vertex_index[2];
+        final_vert_index[1] = original_vertex_index[2];
+        final_vert_index[2] = edge_vertex_index[0];
+        subdivision_mesh.addFace(face_idx++, final_vert_index);
+        final_vert_index[0] = edge_vertex_index[0];
+        final_vert_index[1] = edge_vertex_index[1];
+        final_vert_index[2] = edge_vertex_index[2];
+        subdivision_mesh.addFace(face_idx++, final_vert_index);
+    }
+    // cout<<"finalize"<<endl;
+    subdivision_mesh.meshFinalized();
+    deepCopyWithMesh(subdivision_mesh);
 }
 
 void Mesh::Subdivision(SubdivisionType type, int level) {
-    for(int i = 0; i < level; ++i) {
+    for (int i = 0; i < level; ++i) {
         switch (type) {
         case LOOP_SUBDIVISION:
             LoopSubdivision();
@@ -1827,6 +2018,136 @@ void Mesh::Subdivision(SubdivisionType type, int level) {
             CatmullClarkSubdivision();
             break;
         }
+    }
+}
+
+void Mesh::geodesicDistanceWithHeatFlow(int vertex_id) {
+    float m = 1.0f;
+
+    vector<Triplet<float>> A_coefficients;
+    vector<Triplet<float>> Lc_coefficients;
+    vector<Triplet<float>> tLc_coefficients;
+    SparseMatrix<float> A(max_vert_idx, max_vert_idx);
+    SparseMatrix<float> Lc(max_vert_idx, max_vert_idx);
+    // SparseMatrix<float> K = A - Lc;
+    VectorXf delta(max_vert_idx);
+    delta.setZero();
+    delta(vertex_id) = 1.0;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        HeatFlowBasedMethod hfbm;
+        unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(i);
+        float Ai = 0;
+        float h = 0;
+        int degree = edge_set->size();
+        for (int k = 0; k < degree; ++k) {
+            Vector3f e0 =
+                edge_set->at(k)->vertex->position - it->second->position;
+            Vector3f e1 = edge_set->at(k)->prev->prev->vertex->position -
+                          it->second->position;
+            float area = e0.cross(e1).lpNorm<1>() / 2.0;
+            h += e0.lpNorm<1>();
+            Ai += area;
+        }
+        h /= degree;
+        hfbm.time_step = m * h * h;
+        Ai /= 3;
+
+        Vector3f sum(0.0f, 0.0f, 0.0f);
+        for (int k = 0; k < degree; ++k) {
+            HalfEdgeEdge *neighbor = edge_set->at(k)->pair->next;
+            Vector3f right_vec = (vertex_map[i]->position -
+                                  edge_set->at(k)->next->vertex->position)
+                                     .normalized();
+            Vector3f left_vec =
+                (vertex_map[i]->position - neighbor->vertex->position)
+                    .normalized();
+            Vector3f left_vec_pair =
+                (neighbor->next->vertex->position - neighbor->vertex->position)
+                    .normalized();
+            Vector3f right_vec_pair = (edge_set->at(k)->vertex->position -
+                                       edge_set->at(k)->next->vertex->position)
+                                          .normalized();
+            float cos_alpha = left_vec.dot(left_vec_pair);
+            float cos_beta = right_vec.dot(right_vec_pair);
+            float sin_alpha = left_vec.cross(left_vec_pair).lpNorm<1>();
+            float sin_beta = right_vec.cross(right_vec_pair).lpNorm<1>();
+            // sum += (uj-ui) * (cos_alpha / sin_alpha + cos_beta / sin_beta);
+            int j = edge_set->at(k)->vertex->vertex_id;
+            float A_inv =
+                (cos_alpha / sin_alpha + cos_beta / sin_beta) / (2.0 * Ai);
+            A_coefficients.emplace_back(i, j, 1.0 / A_inv);
+            tLc_coefficients.emplace_back(i, i, -1.0 * hfbm.time_step);
+            tLc_coefficients.emplace_back(i, j, 1.0 * hfbm.time_step);
+            Lc_coefficients.emplace_back(i, i, -1.0);
+            Lc_coefficients.emplace_back(i, j, 1.0);
+            // cout<<"alpha="<<tanf(alpha)<<",beta="<<tanf(beta)<<endl;
+        }
+        heat[i] = hfbm;
+    }
+    A.setFromTriplets(A_coefficients.begin(), A_coefficients.end());
+    Lc.setFromTriplets(tLc_coefficients.begin(), tLc_coefficients.end());
+    SparseMatrix<float> L = A - Lc;
+    SparseLU<SparseMatrix<float>> SolverSparse;
+    SolverSparse.compute(L);
+    VectorXf miu = SolverSparse.solve(delta);
+    unordered_map<int, Vector3f> X;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        int index = it->first;
+        Vector3f gradient(0.0, 0.0, 0.0);
+        HalfEdgeEdge *edge = it->second->edge;
+        int v0 = edge->vertex->vertex_id;
+        int v1 = edge->next->vertex->vertex_id;
+        int v2 = edge->pair->vertex->vertex_id;
+        Vector3f e0 = vertex_map[v2]->position - vertex_map[v1]->position;
+        Vector3f e1 = vertex_map[v0]->position - vertex_map[v2]->position;
+        Vector3f e2 = vertex_map[v1]->position - vertex_map[v0]->position;
+        float Af = e2.cross(-e1).lpNorm<1>() / 2.0;
+        gradient += miu(v0) * it->second->normal.cross(e0);
+        gradient += miu(v1) * it->second->normal.cross(e1);
+        gradient += miu(v2) * it->second->normal.cross(e2);
+        gradient /= (2.0 * Af);
+        X[index] = -gradient.normalized();
+    }
+    VectorXf divergence_X(max_vert_idx);
+    divergence_X.setZero();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int index = it->first;
+        unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
+        int size = edge_set->size();
+        for (int i = 0; i < size; ++i) {
+            if (edge_set->at(i)->face) {
+                int v0 = edge_set->at(i)->pair->vertex->vertex_id;
+                int v1 = edge_set->at(i)->vertex->vertex_id;
+                int v2 = edge_set->at(i)->next->vertex->vertex_id;
+                Vector3f e0 =
+                    vertex_map[v2]->position - vertex_map[v1]->position;
+                Vector3f e1 =
+                    vertex_map[v2]->position - vertex_map[v0]->position;
+                Vector3f e2 =
+                    vertex_map[v1]->position - vertex_map[v0]->position;
+                float cosine_theta1 = e0.normalized().dot(-e2.normalized());
+                float sine_theta1 =
+                    e0.normalized().cross(-e2.normalized()).lpNorm<1>();
+                float cot_theta1 = cosine_theta1 / sine_theta1;
+                float cosine_theta2 = e0.normalized().dot(e1.normalized());
+                float sine_theta2 =
+                    e0.normalized().cross(e1.normalized()).lpNorm<1>();
+                float cot_theta2 = cosine_theta2 / sine_theta2;
+                int face_id = edge_set->at(i)->face->face_id;
+                divergence_X(index) += cot_theta1 * e1.dot(X[face_id]) +
+                                       cot_theta2 * e2.dot(X[face_id]);
+            }
+        }
+        divergence_X(index) /= 2.0;
+    }
+    Lc.setFromTriplets(Lc_coefficients.begin(), Lc_coefficients.end());
+    SolverSparse.compute(Lc);
+    VectorXf phi = SolverSparse.solve(divergence_X);
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int index = it->first;
+        heat[index].distance = phi(index);
+        heat[index].heat_miu = miu(index);
     }
 }
 
@@ -1844,6 +2165,23 @@ void Mesh::ComputeVertexNormal() {
 }
 
 void Mesh::meshFinalized() {
+    // use for mesh simplify (qudric error algorithm)
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        updateErrorMap(i, getAllAdjacentEdge(i));
+    }
+    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+        int u = it->first.first;
+        int v = it->first.second;
+        EdgePair edgePair(u, v);
+        if (edge_pair.find(edgePair) == edge_pair.end()) {
+            updateEdgePair(edgePair);
+            edge_pair.insert(edgePair);
+            vector<int> adjacent_vert = getAdjacentVertex(u, v);
+            quadric_error.insert({edgePair, adjacent_vert});
+            // cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
+        }
+    }
     if (!component_map.size()) {
         if (max_face_idx) {
             SmoothDescriptor sd;

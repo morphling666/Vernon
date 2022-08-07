@@ -4,12 +4,17 @@
 #include "Shader.h"
 #include "basic_shape/object.h"
 
+class Scene;
+
 class Stroke {
 public:
-    Stroke() {}
+    Stroke(Scene *sc);
+    void addSamplePoint(Eigen::Vector2f &pos);
     virtual void strokeDisplay() {}
     virtual void apply() {}
 protected:
+    Scene *scene;
+    std::vector<Eigen::Vector2f> sample_points;
     std::unique_ptr<Object> object;
     Shader shader;
     Eigen::Vector3f centroid;
@@ -18,66 +23,66 @@ protected:
 
 class SubdivisionStroke: public Stroke {
 public:
-    SubdivisionStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    SubdivisionStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class RelaxationStroke: public Stroke {
 public:
-    RelaxationStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    RelaxationStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class MoveStroke: public Stroke {
 public:
-    MoveStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    MoveStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class ExtrusionStroke: public Stroke {
 public:
-    ExtrusionStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    ExtrusionStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 
 class ReliefStroke: public Stroke {
 public:
-    ReliefStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    ReliefStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class EngraveStroke: public Stroke {
 public:
-    EngraveStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    EngraveStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class CreaseStroke: public Stroke {
 public:
-    CreaseStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    CreaseStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class SmoothStroke: public Stroke {
 public:
-    SmoothStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    SmoothStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 class FlattenStroke: public Stroke {
 public:
-    FlattenStroke() {}
-    void strokeDisplay() {}
-    void apply() {}
+    FlattenStroke(Scene *sc);
+    void strokeDisplay();
+    void apply();
 };
 
 #endif
