@@ -201,8 +201,14 @@ struct MeshGroup {
     int smooth_level = 0;
 };
 
+struct HeatFlowBasedMethod {
+    float time_step;
+    float heat_miu;
+    float distance;
+};
+
 enum MeshResult { MeshSuccess, MeshFail };
-enum SubdivisionType {LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION};
+enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
 class Mesh {
 public:
@@ -231,13 +237,20 @@ public:
         loadObjectFile(objFilePath);
         initShader();
     }
-    void addMesh(const std::string &objFilePath) { loadObjectFile(objFilePath); }
+    void addMesh(const std::string &objFilePath) {
+        loadObjectFile(objFilePath);
+    }
+    void deepCopyWithMesh(const Mesh &mesh);
     void reconstruct_mesh(const std::string &pointsCloudFilePath);
     void generateShpere();
-    //subdivision
+    // subdivision
     void CatmullClarkSubdivision();
     void LoopSubdivision();
     void Subdivision(SubdivisionType type, int level);
+    // geodesic distance
+    // refer to siggraph13 paper: A New Approach to Computing Distance Based on
+    // Heat Flow
+    void geodesicDistanceWithHeatFlow(int vertex_id);
 
     void generateImplicitSurface(ImplicitSurface *surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
@@ -330,22 +343,15 @@ public:
     void updateRenderBuffer(int update_mode);
     void getNormal(std::vector<Eigen::Vector3f> &normal_vector);
     void materialParser(std::string &mtl_dir, std::string &mtl_filename);
-    ~Mesh() {
-        delete material;
-        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
-            delete it->second;
-        for (auto it = edge_map.begin(); it != edge_map.end(); ++it)
-            delete it->second;
-        for (auto it = face_map.begin(); it != face_map.end(); ++it)
-            delete it->second;
-    }
+    void reset();
+    ~Mesh() { reset(); }
 
     // private:
     void boundryEdgeRepair(HalfEdgeEdge *edge, int index);
     void loadObjectFile(const std::string &objFilePath);
     std::vector<HalfEdgeEdge *> *getAllAdjacentEdge(int index);
     std::vector<HalfEdgeFace *> *getAllAdjacentFace(int index);
-    //new version with smart pointer
+    // new version with smart pointer
     std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
     std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);
     void LaplaceBeltramiCompute();
@@ -380,6 +386,7 @@ public:
     std::vector<std::vector<int>> faces_index;
     std::vector<Eigen::Vector3f> true_vertex_position;
 
+    std::unordered_map<int, HeatFlowBasedMethod> heat;
     bool enableGlobalIllumination = false;
     Eigen::Vector3f centriod;
     std::vector<MeshGroup> mesh_group;

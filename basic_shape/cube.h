@@ -14,6 +14,8 @@ public:
     void smooth(int level, bool is_global);
     void genLOD(int level);
     void addScene(Scene *scene);
+    void quadMesh();
+    void triangleMesh();
     ~Cube();
 
 private:

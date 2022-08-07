@@ -18,6 +18,8 @@ MainWindow::MainWindow(QWidget *parent)
             SLOT(set_points_count()));
     connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this,
             SLOT(set_smooth_level()));
+    connect(ui->Subdivsion, SIGNAL(valueChanged(int)), this,
+            SLOT(set_subdivision_level()));
     connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this,
             SLOT(set_smooth_level()));
     connect(ui->LOD, SIGNAL(valueChanged(int)), this,
@@ -54,6 +56,13 @@ MainWindow::MainWindow(QWidget *parent)
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
     ui->tabWidget->setTabText(2, "Animation");
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+
+    //    ui->sceneNodeWidget->setWindowTitle("Scene Nodes");
+    //    ui->toolWidget->setWindowTitle("Tools");
+    //    ui->assetWidget->setWindowTitle("Assets File");
+    //    ui->propertyWidget->setWindowTitle("Settings");
 
     ui->openGLWidget->setUI(ui);
 }
@@ -106,6 +115,11 @@ void MainWindow::set_smooth_level() {
     int level = ui->smoothLevel->value();
     bool is_global = ui->globalSmooth->isChecked();
     ui->openGLWidget->set_smooth_level(level, is_global);
+}
+
+void MainWindow::set_subdivision_level() {
+    int level = ui->Subdivsion->value();
+    ui->openGLWidget->set_subdivision_level(level);
 }
 
 void MainWindow::get_uvmap() { ui->openGLWidget->get_uvmap(); }

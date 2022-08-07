@@ -7,7 +7,8 @@ class Plane : public Object {
 public:
     Plane();
     Plane(size_t m, size_t n, size_t m_res = 1, size_t n_res = 1);
-    Plane(size_t m, size_t n, size_t m_res, size_t n_res, const std::vector<std::vector<float>> &heights);
+    Plane(size_t m, size_t n, size_t m_res, size_t n_res,
+          const std::vector<std::vector<float>> &heights);
     void resize(size_t m, size_t n);
     void constructPlane(size_t m_res, size_t n_res);
     void render_vertex();
@@ -23,6 +24,5 @@ public:
     size_t M;
     size_t N;
 };
-
 
 #endif

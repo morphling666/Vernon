@@ -99,8 +99,19 @@ void MyOpenGLWidget::set_smooth_level(int level, bool is_global) {
     update();
 }
 
+void MyOpenGLWidget::set_subdivision_level(int level) {
+    scene->subdivision(level);
+    cout << "before update" << endl;
+    update();
+}
+
 void MyOpenGLWidget::set_level_of_detail(int level) {
     scene->genLOD(level);
+    update();
+}
+
+void MyOpenGLWidget::status_update() {
+    scene->objectUpdate();
     update();
 }
 
@@ -115,20 +126,28 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     }
 }
 
-void MyOpenGLWidget::status_update() {
-    scene->objectUpdate();
+void MyOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->buttons() == Qt::LeftButton) {
+        scene->strokeSampleApply();
+    }
     update();
 }
 
 void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
-    if (event->buttons() == Qt::LeftButton) {
+    if (event->modifiers() == Qt::ControlModifier &&
+        event->buttons() == Qt::LeftButton) {
         QPointF cur_pos = event->position();
         QPointF prev_pos = press_pos;
         scene->updateCursorMove(cur_pos, prev_pos);
         press_pos = cur_pos;
         // cout<<"move"<<endl;
-        update();
+    } else if (event->buttons() == Qt::LeftButton) {
+        QPointF cur_pos = event->position();
+        QPointF prev_pos = press_pos;
+        scene->strokeSampleStart(cur_pos, prev_pos);
+        press_pos = cur_pos;
     }
+    update();
 }
 
 void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {

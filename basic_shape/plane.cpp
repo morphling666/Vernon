@@ -11,7 +11,8 @@ Plane::Plane() {
     constructPlane(m_res, n_res);
 }
 
-Plane::Plane(size_t m, size_t n, size_t m_res, size_t n_res, const vector<vector<float>> &heights) {
+Plane::Plane(size_t m, size_t n, size_t m_res, size_t n_res,
+             const vector<vector<float>> &heights) {
     M = m;
     N = n;
     trait = PLANE;
@@ -39,7 +40,8 @@ void Plane::constructPlane(size_t m_res, size_t n_res) {
     float z_min = -static_cast<float>(N) / 2.0f;
     for (size_t i = 0; i <= m_res; ++i) {
         for (size_t j = 0; j <= n_res; ++j) {
-            Vector3f point(x_min + j * n_stride, height_map[i][j], z_min + i * m_stride);
+            Vector3f point(x_min + j * n_stride, height_map[i][j],
+                           z_min + i * m_stride);
             // cout<<"p="<<point<<endl;
             mesh->addVertex(vertex_index++, point);
         }

@@ -7,10 +7,11 @@
 #include "light/light.h"
 #include "material/pbr_precompute.h"
 #include "physical_engine/motion.h"
+#include "procedual_generator/terrain.h"
 #include "prt.h"
+#include "stroke/stroke.h"
 #include "texture.h"
 #include "utils/BVH.h"
-#include "procedual_generator/terrain.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
@@ -84,6 +85,8 @@ public:
         lights.emplace_back(std::move(l));
     }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
+    void strokeSampleApply();
+    void strokeSampleStart(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
     void updateWheelMove(QPointF &delta);
     void setCurrentWindow(MyOpenGLWidget *widget);
@@ -108,6 +111,7 @@ public:
     std::vector<float> &getLightCoeff() { return light_coeff; }
     void get_uv();
     void smooth(int level, bool is_global);
+    void subdivision(int level);
     void genLOD(int level);
     void initMotion(float fps);
     void resetMotion();
@@ -126,6 +130,9 @@ private:
     std::vector<Object *> objects;
     // std::vector<BoundBox> boxes;
     Object *selected_objects;
+    std::vector<Object *> selected;
+    // stroke
+    std::unique_ptr<Stroke> active_stroke;
     std::string scene_name;
     Camera camera;
     Motion motion;
