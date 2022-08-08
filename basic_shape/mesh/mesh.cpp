@@ -2023,74 +2023,78 @@ void Mesh::Subdivision(SubdivisionType type, int level) {
 
 void Mesh::geodesicDistanceWithHeatFlow(int vertex_id) {
     float m = 1.0f;
-
+    float h = 0.1f;
+    float t = m * h * h;
     vector<Triplet<float>> A_coefficients;
     vector<Triplet<float>> Lc_coefficients;
-    vector<Triplet<float>> tLc_coefficients;
+
     SparseMatrix<float> A(max_vert_idx, max_vert_idx);
     SparseMatrix<float> Lc(max_vert_idx, max_vert_idx);
     // SparseMatrix<float> K = A - Lc;
-    VectorXf delta(max_vert_idx);
-    delta.setZero();
+    VectorXf delta = VectorXf::Zero(max_vert_idx);
     delta(vertex_id) = 1.0;
+    //step I compute per vertex miu
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         HeatFlowBasedMethod hfbm;
         unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(i);
         float Ai = 0;
-        float h = 0;
+        //float h = 0;
         int degree = edge_set->size();
         for (int k = 0; k < degree; ++k) {
-            Vector3f e0 =
-                edge_set->at(k)->vertex->position - it->second->position;
-            Vector3f e1 = edge_set->at(k)->prev->prev->vertex->position -
-                          it->second->position;
-            float area = e0.cross(e1).lpNorm<1>() / 2.0;
-            h += e0.lpNorm<1>();
-            Ai += area;
+            if(edge_set->at(k)->pair->face) {
+                Vector3f e0 =
+                    edge_set->at(k)->vertex->position - it->second->position;
+                Vector3f e1 = edge_set->at(k)->pair->next->vertex->position -
+                              it->second->position;
+                float area = e0.cross(e1).lpNorm<1>() / 2.0;
+                //h += e0.lpNorm<1>();
+                Ai += area;
+            }
         }
-        h /= degree;
+        //h /= degree;
         hfbm.time_step = m * h * h;
         Ai /= 3;
-
-        Vector3f sum(0.0f, 0.0f, 0.0f);
+        A_coefficients.emplace_back(i, i, Ai);
+        float sum = 0.0;
         for (int k = 0; k < degree; ++k) {
-            HalfEdgeEdge *neighbor = edge_set->at(k)->pair->next;
-            Vector3f right_vec = (vertex_map[i]->position -
-                                  edge_set->at(k)->next->vertex->position)
-                                     .normalized();
-            Vector3f left_vec =
-                (vertex_map[i]->position - neighbor->vertex->position)
-                    .normalized();
-            Vector3f left_vec_pair =
-                (neighbor->next->vertex->position - neighbor->vertex->position)
-                    .normalized();
-            Vector3f right_vec_pair = (edge_set->at(k)->vertex->position -
-                                       edge_set->at(k)->next->vertex->position)
-                                          .normalized();
-            float cos_alpha = left_vec.dot(left_vec_pair);
-            float cos_beta = right_vec.dot(right_vec_pair);
-            float sin_alpha = left_vec.cross(left_vec_pair).lpNorm<1>();
-            float sin_beta = right_vec.cross(right_vec_pair).lpNorm<1>();
-            // sum += (uj-ui) * (cos_alpha / sin_alpha + cos_beta / sin_beta);
-            int j = edge_set->at(k)->vertex->vertex_id;
-            float A_inv =
-                (cos_alpha / sin_alpha + cos_beta / sin_beta) / (2.0 * Ai);
-            A_coefficients.emplace_back(i, j, 1.0 / A_inv);
-            tLc_coefficients.emplace_back(i, i, -1.0 * hfbm.time_step);
-            tLc_coefficients.emplace_back(i, j, 1.0 * hfbm.time_step);
-            Lc_coefficients.emplace_back(i, i, -1.0);
-            Lc_coefficients.emplace_back(i, j, 1.0);
-            // cout<<"alpha="<<tanf(alpha)<<",beta="<<tanf(beta)<<endl;
+            if(edge_set->at(k)->pair->face && edge_set->at(k)->face) {
+                HalfEdgeEdge *neighbor = edge_set->at(k)->pair->next;
+                Vector3f right_vec = (vertex_map[i]->position -
+                                      edge_set->at(k)->next->vertex->position)
+                                         .normalized();
+                Vector3f left_vec =
+                    (vertex_map[i]->position - neighbor->vertex->position)
+                        .normalized();
+                Vector3f left_vec_pair =
+                    (neighbor->next->vertex->position - neighbor->vertex->position)
+                        .normalized();
+                Vector3f right_vec_pair = (edge_set->at(k)->vertex->position -
+                                           edge_set->at(k)->next->vertex->position)
+                                              .normalized();
+                float cos_alpha = left_vec.dot(left_vec_pair);
+                float cos_beta = right_vec.dot(right_vec_pair);
+                float sin_alpha = left_vec.cross(left_vec_pair).lpNorm<1>();
+                float sin_beta = right_vec.cross(right_vec_pair).lpNorm<1>();
+                //cout<<cos_alpha<<", "<<sin_alpha<<", "<<cos_beta<<", "<<sin_beta<<endl;
+                int j = edge_set->at(k)->vertex->vertex_id;
+                float cot_val =
+                    (cos_alpha / sin_alpha + cos_beta / sin_beta) / 2.0;
+                sum += cot_val;
+                Lc_coefficients.emplace_back(i, j, cot_val);
+            }
         }
+        Lc_coefficients.emplace_back(i, i, -sum);
         heat[i] = hfbm;
     }
     A.setFromTriplets(A_coefficients.begin(), A_coefficients.end());
-    Lc.setFromTriplets(tLc_coefficients.begin(), tLc_coefficients.end());
-    SparseMatrix<float> L = A - Lc;
-    SparseLU<SparseMatrix<float>> SolverSparse;
-    SolverSparse.compute(L);
-    VectorXf miu = SolverSparse.solve(delta);
+    Lc.setFromTriplets(Lc_coefficients.begin(), Lc_coefficients.end());
+
+    SparseMatrix<float> L = A - t * Lc;
+    SparseLU<SparseMatrix<float>> LinearSolver;
+    LinearSolver.compute(L);
+    VectorXf miu = LinearSolver.solve(delta);
+    //step II, compute per face X and per vertex divergence of X
     unordered_map<int, Vector3f> X;
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         int index = it->first;
@@ -2103,51 +2107,55 @@ void Mesh::geodesicDistanceWithHeatFlow(int vertex_id) {
         Vector3f e1 = vertex_map[v0]->position - vertex_map[v2]->position;
         Vector3f e2 = vertex_map[v1]->position - vertex_map[v0]->position;
         float Af = e2.cross(-e1).lpNorm<1>() / 2.0;
+
         gradient += miu(v0) * it->second->normal.cross(e0);
         gradient += miu(v1) * it->second->normal.cross(e1);
         gradient += miu(v2) * it->second->normal.cross(e2);
         gradient /= (2.0 * Af);
         X[index] = -gradient.normalized();
     }
-    VectorXf divergence_X(max_vert_idx);
-    divergence_X.setZero();
+    VectorXf divergence_X = VectorXf::Zero(max_vert_idx);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int index = it->first;
         unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
         int size = edge_set->size();
         for (int i = 0; i < size; ++i) {
-            if (edge_set->at(i)->face) {
+            if (edge_set->at(i)->pair->face) {
                 int v0 = edge_set->at(i)->pair->vertex->vertex_id;
                 int v1 = edge_set->at(i)->vertex->vertex_id;
-                int v2 = edge_set->at(i)->next->vertex->vertex_id;
+                int v2 = edge_set->at(i)->pair->next->vertex->vertex_id;
                 Vector3f e0 =
                     vertex_map[v2]->position - vertex_map[v1]->position;
                 Vector3f e1 =
                     vertex_map[v2]->position - vertex_map[v0]->position;
                 Vector3f e2 =
                     vertex_map[v1]->position - vertex_map[v0]->position;
-                float cosine_theta1 = e0.normalized().dot(-e2.normalized());
-                float sine_theta1 =
+                float cos_theta1 = e0.normalized().dot(-e2.normalized());
+                float sin_theta1 =
                     e0.normalized().cross(-e2.normalized()).lpNorm<1>();
-                float cot_theta1 = cosine_theta1 / sine_theta1;
-                float cosine_theta2 = e0.normalized().dot(e1.normalized());
-                float sine_theta2 =
+                float cot_theta1 = cos_theta1 / sin_theta1;
+                float cos_theta2 = e0.normalized().dot(e1.normalized());
+                float sin_theta2 =
                     e0.normalized().cross(e1.normalized()).lpNorm<1>();
-                float cot_theta2 = cosine_theta2 / sine_theta2;
-                int face_id = edge_set->at(i)->face->face_id;
+                float cot_theta2 = cos_theta2 / sin_theta2;
+                int face_id = edge_set->at(i)->pair->face->face_id;
                 divergence_X(index) += cot_theta1 * e1.dot(X[face_id]) +
                                        cot_theta2 * e2.dot(X[face_id]);
             }
         }
         divergence_X(index) /= 2.0;
     }
-    Lc.setFromTriplets(Lc_coefficients.begin(), Lc_coefficients.end());
-    SolverSparse.compute(Lc);
-    VectorXf phi = SolverSparse.solve(divergence_X);
+    //step III, compute per vertex geodesic distance
+    SparseLU<SparseMatrix<float>> LinearSolverIII;
+    //cout<<"Lc="<<Lc<<endl;
+    LinearSolverIII.compute(Lc);
+    cout<<"divergence_X="<<divergence_X<<endl;
+    VectorXf phi = LinearSolverIII.solve(divergence_X);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int index = it->first;
         heat[index].distance = phi(index);
         heat[index].heat_miu = miu(index);
+        cout<<"index="<<index<<", heat="<<miu(index)<<", dist="<<phi(index)<<endl;
     }
 }
 
