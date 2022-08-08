@@ -490,7 +490,7 @@ void Scene::smooth(int level, bool is_global) {
 void Scene::subdivision(int level) {
     for (auto &obj : selected) {
         // obj->get_mesh()->Subdivision(CATNULLCLARK_SUBDIVISION, level);
-        //obj->get_mesh()->Subdivision(LOOP_SUBDIVISION, level);
+        // obj->get_mesh()->Subdivision(LOOP_SUBDIVISION, level);
         obj->get_mesh()->geodesicDistanceWithHeatFlow(0);
     }
 
