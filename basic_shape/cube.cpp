@@ -7,8 +7,8 @@ Cube::Cube() {
     trait = CUBE;
     for (int i = 0; i < 8; ++i)
         mesh->addVertex(i, cube_vertex[i]);
-    quadMesh();
-    // triangleMesh();
+    // quadMesh();
+    triangleMesh();
 }
 
 void Cube::quadMesh() {

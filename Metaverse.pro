@@ -127,4 +127,6 @@ DISTFILES += \
     shaders/gbuffer.frag \
     shaders/gbuffer.vert \
     shaders/ssr.frag \
-    shaders/ssr.vert
+    shaders/ssr.vert \
+    shaders/geodesic.frag \
+    shaders/geodesic.vert
