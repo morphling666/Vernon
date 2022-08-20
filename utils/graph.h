@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace Vernon {
+
 struct EdgeNode {
     EdgeNode(int u, int v) {
         out_node = u;
@@ -50,5 +52,7 @@ public:
     // std::unordered_map<int, std::vector<EdgeNode *>> adjacent_table;
     std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;
 };
+
+}
 
 #endif // GRAPH_H

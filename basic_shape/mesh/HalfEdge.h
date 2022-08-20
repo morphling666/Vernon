@@ -1,5 +1,10 @@
+#ifndef HALF_EDGE_H
+#define HALF_EDGE_H
+
 #include "skin.h"
 #include <eigen3/Eigen/Eigen>
+
+namespace Vernon {
 
 struct HalfEdgeVertex;
 struct HalfEdgeFace;
@@ -50,3 +55,7 @@ struct HalfEdgeVertex {
     float curvate;
     bool isBoundary;
 };
+
+}
+
+#endif

@@ -5,6 +5,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 Graph::Graph() {}
 
 void Graph::addEdge(EdgeNode &node) {
@@ -196,4 +198,6 @@ void Graph::verifycost() {
                      << " " << neg << endl;
         }
     }
+}
+
 }

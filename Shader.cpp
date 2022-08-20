@@ -6,6 +6,8 @@
 using namespace std;
 using namespace cv;
 
+namespace Vernon {
+
 void Shader::shaderInit(const QString &vert, const QString &frag) {
     bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, vert);
     if (!success) {
@@ -50,4 +52,6 @@ void Shader::bindUniformBlock(const char *name) {
     unsigned int uniformBlockIndex =
         glGetUniformBlockIndex(shader.programId(), name);
     glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
+}
+
 }

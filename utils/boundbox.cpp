@@ -3,13 +3,19 @@
 using namespace std;
 using namespace Eigen;
 
-BoundBox::BoundBox() { isInit = false; }
+namespace Vernon {
+
+BoundBox::BoundBox() {
+    isInit = false;
+    box_type = AXIS_ALIGNED_BOX;
+}
 
 BoundBox::BoundBox(float min_x, float min_y, float min_z, float max_x,
                    float max_y, float max_z) {
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
     centroid = (minVertex + maxVertex) / 2.0f;
+    box_type = AXIS_ALIGNED_BOX;
     isInit = true;
 }
 
@@ -17,6 +23,7 @@ BoundBox::BoundBox(Eigen::Vector3f &min_v, Eigen::Vector3f &max_v) {
     minVertex = min_v;
     maxVertex = max_v;
     centroid = (minVertex + maxVertex) / 2.0f;
+    box_type = AXIS_ALIGNED_BOX;
     isInit = true;
 }
 
@@ -38,6 +45,7 @@ BoundBox::BoundBox(std::vector<Eigen::Vector3f> &points) {
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
     centroid = (minVertex + maxVertex) / 2.0f;
+    box_type = AXIS_ALIGNED_BOX;
     isInit = true;
 }
 
@@ -46,6 +54,7 @@ BoundBox::BoundBox(const BoundBox &box) {
     maxVertex = box.maxVertex;
     centroid = box.centroid;
     isInit = box.isInit;
+    box_type = box.box_type;
 }
 
 BoundBox &BoundBox::operator=(const BoundBox &box) {
@@ -53,6 +62,7 @@ BoundBox &BoundBox::operator=(const BoundBox &box) {
     maxVertex = box.maxVertex;
     centroid = box.centroid;
     isInit = box.isInit;
+    box_type = box.box_type;
     return *this;
 }
 
@@ -74,6 +84,7 @@ void BoundBox::buildBox(std::vector<Eigen::Vector3f> &points) {
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
     centroid = (minVertex + maxVertex) / 2.0f;
+    box_type = AXIS_ALIGNED_BOX;
     isInit = true;
 }
 
@@ -83,6 +94,7 @@ void BoundBox::buildBox(float min_x, float min_y, float min_z, float max_x,
     minVertex = Eigen::Vector3f(min_x, min_y, min_z);
     maxVertex = Eigen::Vector3f(max_x, max_y, max_z);
     centroid = (minVertex + maxVertex) / 2.0f;
+    box_type = AXIS_ALIGNED_BOX;
 }
 
 void BoundBox::Union(BoundBox &box) {
@@ -159,14 +171,14 @@ pair<Vector3f, Vector3f> BoundBox::getNormal(Vector3f &point) {
     return pair<Vector3f, Vector3f>(normal, normal.normalized());
 }
 
-std::pair<bool, float> BoundBox::intersection(Ray &ray) {
+Intersection BoundBox::intersection(Ray &ray) {
     float lowt = 0.0f;
     float t;
     bool hit = false;
     Eigen::Vector3f hitpoint;
 
     if (isInBox(ray.position)) {
-        return std::pair<bool, float>(true, 0);
+        return Intersection{true, 0};
     }
 
     // Check each face in turn, only check closest 3
@@ -260,7 +272,7 @@ std::pair<bool, float> BoundBox::intersection(Ray &ray) {
             }
         }
     }
-    return std::pair<bool, float>(hit, lowt);
+    return Intersection{hit, lowt};
 }
 
 float BoundBox::innerIntersection(Ray &ray, Eigen::Vector3f &normal) {
@@ -289,5 +301,7 @@ float BoundBox::innerIntersection(Ray &ray, Eigen::Vector3f &normal) {
         normal = (index / 3) ? Eigen::Vector3f(0.0f, 0.0f, -1.0f)
                              : Eigen::Vector3f(0.0f, 0.0f, 1.0f);
     }
-    return (t[index] * ray.direction).lpNorm<1>();
+    return (t[index] * ray.direction).norm();
+}
+
 }

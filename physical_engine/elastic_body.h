@@ -2,12 +2,16 @@
 #define ELASTIC_BODY_H
 
 #include "basic_shape/object.h"
+#include "physical_element.h"
+#include "basic_shape/mesh/mesh.h"
+
+namespace Vernon {
 
 enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL};
 
 class ElasticBody: public PhysicalElement {
 public:
-    ElasticBody();
+    ElasticBody(BoundBoxType type = AXIS_ALIGNED_BOX);
     ElasticBody(Object *o, float m = 1.0f);
     void initStatus();
     void resetStatus();
@@ -28,5 +32,7 @@ public:
     std::vector<Eigen::Vector3f> particle;
     std::vector<Eigen::Vector3f> init_particle;
 };
+
+}
 
 #endif

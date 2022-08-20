@@ -3,7 +3,12 @@
 using namespace std;
 using namespace Eigen;
 
-Cloth::Cloth() { trait = CLOTH; }
+namespace Vernon {
+
+Cloth::Cloth(BoundBoxType type) {
+    trait = CLOTH;
+    box_type = type;
+}
 
 Cloth::Cloth(Object *o, SolverType st) {
     obj = o;
@@ -16,14 +21,14 @@ void Cloth::initStatus() {
         cerr << "object uninitialized" << endl;
         return;
     }
-    Mesh *mesh = obj->get_mesh();
-    mesh->getVertex(points);
-    init_points = points;
-    mesh->getEdges(edges);
-    mesh->getNeighbourEdges(edges);
-    velocity.resize(points.size(), Vector3f::Zero());
-    fixed_points.insert(0);
-    fixed_points.insert(2);
+//    Mesh *mesh = obj->get_mesh();
+//    mesh->getVertex(points);
+//    init_points = points;
+//    mesh->getEdges(edges);
+//    mesh->getNeighbourEdges(edges);
+//    velocity.resize(points.size(), Vector3f::Zero());
+//    fixed_points.insert(0);
+//    fixed_points.insert(2);
 }
 
 void Cloth::preprocessStatus(float delta_t) {
@@ -41,36 +46,38 @@ void Cloth::preprocessStatus(float delta_t) {
 }
 
 void Cloth::collisionHandle(PhysicalElement *pe, float delta_t) {
-    float dampling = 0.5;
-    if (pe->trait == RIGID_BODY) {
-        RigidBody *rigid = dynamic_cast<RigidBody *>(pe);
-        if (rigid->box_type == SPHERE_BOX) {
-            Vector3f centroid = rigid->sbb.getCenter();
-            float r = rigid->sbb.radius;
-            for (int i = 0; i < points.size(); ++i) {
-                if (fixed_points.find(i) == fixed_points.end() &&
-                    rigid->sbb.isInBox(points[i])) {
-                    Vector3f delta_v =
-                        (centroid + r * (points[i] - centroid).normalized() -
-                         points[i]) /
-                        delta_t;
-                    delta_v *= dampling;
-                    velocity[i] += delta_v;
-                    points[i] =
-                        centroid + r * (points[i] - centroid).normalized();
-                }
-            }
-        }
-    }
+//    float dampling = 0.5;
+//    if (pe->trait == RIGID_BODY) {
+//        RigidBody *rigid = dynamic_cast<RigidBody *>(pe);
+//        if (rigid->box_type == SPHERE_BOX) {
+//            Vector3f centroid = rigid->sbb.getCenter();
+//            float r = rigid->sbb.radius;
+//            for (int i = 0; i < points.size(); ++i) {
+//                if (fixed_points.find(i) == fixed_points.end() &&
+//                    rigid->sbb.isInBox(points[i])) {
+//                    Vector3f delta_v =
+//                        (centroid + r * (points[i] - centroid).normalized() -
+//                         points[i]) /
+//                        delta_t;
+//                    delta_v *= dampling;
+//                    velocity[i] += delta_v;
+//                    points[i] =
+//                        centroid + r * (points[i] - centroid).normalized();
+//                }
+//            }
+//        }
+//    }
 }
 
-void Cloth::postprocessStatus() { obj->get_mesh()->updateVertex(points); }
+void Cloth::postprocessStatus() {
+//    obj->get_mesh()->updateVertex(points);
+}
 
 void Cloth::resetStatus() {
-    points = init_points;
-    obj->get_mesh()->updateVertex(init_points);
-    for (int i = 0; i < points.size(); ++i)
-        velocity[i].setZero();
+//    points = init_points;
+//    obj->get_mesh()->updateVertex(init_points);
+//    for (int i = 0; i < points.size(); ++i)
+//        velocity[i].setZero();
 }
 
 void Cloth::implicitClothSolver(float delta_t) {
@@ -165,4 +172,6 @@ void Cloth::PBDSolver(float delta_t) {
             }
         }
     }
+}
+
 }

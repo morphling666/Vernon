@@ -7,6 +7,8 @@
 #define LEFT_CHILD 0
 #define RIGHT_CHILD 1
 
+namespace Vernon {
+
 struct Parabola {
     Parabola() {}
     Parabola(Eigen::Vector3f &f, int i)
@@ -291,5 +293,7 @@ private:
     void deleteNode(AVLNode *node);
     AVLNode *root;
 };
+
+}
 
 #endif

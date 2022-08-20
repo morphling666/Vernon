@@ -11,6 +11,9 @@
 #include <json/json.h>
 #include <string>
 
+namespace Vernon {
+
+
 struct GLTFScene {
     GLTFScene();
     GLTFScene(const GLTFScene &gs);
@@ -224,13 +227,13 @@ public:
                                  glm::mat4 &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index,
                                 GLTFNode &node, glm::mat4 &parent_trans);
-    void fillPositionData(int pos_idx, Triangle *obj);
-    void fillFaceIndex(int indices_idx, Triangle *obj);
+    void fillPositionData(int pos_idx, std::shared_ptr<TriangleMesh> &obj);
+    void fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj);
     void fillJointData(std::vector<int> &joint_idx, int skin_idx,
-                       Triangle *obj);
-    void fillTexCoordData(std::vector<int> &tex_idx, Triangle *obj);
-    void fillNormalData(int norm_idx, Triangle *obj);
-    void fillWeightData(std::vector<int> &weight_idx, Triangle *obj);
+                       std::shared_ptr<TriangleMesh> &obj);
+    void fillTexCoordData(std::vector<int> &tex_idx, std::shared_ptr<TriangleMesh> &obj);
+    void fillNormalData(int norm_idx, std::shared_ptr<TriangleMesh> &obj);
+    void fillWeightData(std::vector<int> &weight_idx, std::shared_ptr<TriangleMesh> &obj);
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
@@ -256,5 +259,7 @@ public:
     std::string generator;
     std::string version;
 };
+
+}
 
 #endif

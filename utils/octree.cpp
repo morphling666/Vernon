@@ -4,6 +4,8 @@
 using namespace Eigen;
 using namespace std;
 
+namespace Vernon {
+
 Octree::Octree() {
     std::pair<float, float> x_range(-1.0f, 1.0f);
     std::pair<float, float> y_range(-1.0f, 1.0f);
@@ -20,6 +22,53 @@ Octree::Octree(size_t dep) {
     root = new OctreeNode(x_range, y_range, z_range);
     depth = dep;
     generateTree();
+}
+
+Octree::Octree(const BoundBox &box) {
+    root = new OctreeNode(box);
+}
+
+// boundbox layout: think as Tensor HWC
+std::unique_ptr<std::vector<BoundBox>> getChildrenNode(OctreeNode *node) {
+    unique_ptr<vector<BoundBox>> boxes;
+    float mid_x = (node->box.minVertex.x() + node->box.maxVertex.x()) / 2.0;
+    float mid_y = (node->box.minVertex.y() + node->box.maxVertex.y()) / 2.0;
+    float mid_z = (node->box.minVertex.z() + node->box.maxVertex.z()) / 2.0;
+    Vector3f minVertex;
+    Vector3f maxVertex;
+    // 0
+    minVertex = Vector3f(node->box.minVertex.x(), mid_y, mid_z);
+    maxVertex = Vector3f(mid_x, node->box.maxVertex.y(), node->box.maxVertex.z());
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 1
+    minVertex = Vector3f(node->box.minVertex.x(), mid_y, node->box.minVertex.z());
+    maxVertex = Vector3f(mid_x, node->box.maxVertex.y(), mid_z);
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 2
+    minVertex = Vector3f(mid_x, mid_y, mid_z);
+    maxVertex = Vector3f(node->box.maxVertex.x(), node->box.maxVertex.y(), node->box.maxVertex.z());
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 3
+    minVertex = Vector3f(mid_x, mid_y, node->box.minVertex.z());
+    maxVertex = Vector3f(node->box.maxVertex.x(), node->box.maxVertex.y(), mid_z);
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 4
+    minVertex = Vector3f(node->box.minVertex.x(), node->box.minVertex.y(), mid_z);
+    maxVertex = Vector3f(mid_x, mid_y, node->box.maxVertex.z());
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 5
+    minVertex = Vector3f(node->box.minVertex.x(), node->box.minVertex.y(), node->box.minVertex.z());
+    maxVertex = Vector3f(mid_x, mid_y, mid_z);
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 6
+    minVertex = Vector3f(mid_x, node->box.minVertex.y(), mid_z);
+    maxVertex = Vector3f(node->box.maxVertex.x(), mid_y, node->box.maxVertex.z());
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    // 7
+    minVertex = Vector3f(mid_x, node->box.minVertex.y(), node->box.minVertex.z());
+    maxVertex = Vector3f(node->box.maxVertex.x(), mid_y, mid_z);
+    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    return boxes;
 }
 
 void Octree::generateTree() {
@@ -178,4 +227,6 @@ void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
         }
         q = tmp;
     }
+}
+
 }

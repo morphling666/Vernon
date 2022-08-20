@@ -6,6 +6,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+namespace Vernon {
+
 enum TransformType { TRANSLATION, SCALE, ROTATION };
 
 struct Joint {
@@ -62,5 +64,7 @@ public:
     ~Skeleton();
     Joint *root;
 };
+
+}
 
 #endif // SKIN_H

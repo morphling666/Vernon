@@ -3,6 +3,8 @@
 
 #include "boundbox.h"
 
+namespace Vernon {
+
 class SphereBoundBox : public BoundBox {
 public:
     SphereBoundBox();
@@ -16,8 +18,12 @@ public:
     std::pair<Eigen::Vector3f, Eigen::Vector3f>
     getNormal(Eigen::Vector3f &point);
     ~SphereBoundBox() {}
-    std::pair<bool, float> intersection(Ray &ray);
-    float radius;
+    Intersection intersection(Ray &ray);
+    float radius() { return radius_; }
+private:
+    float radius_;
 };
+
+}
 
 #endif

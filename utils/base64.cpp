@@ -2,6 +2,8 @@
 #include <iostream>
 using namespace std;
 
+namespace Vernon {
+
 Base64::Base64() {
     decode_map['='] = 0;
     decode_map['A'] = 0;
@@ -136,4 +138,6 @@ unique_ptr<vector<uint8_t>> Base64::decode(string &base64_str) {
     for (int i = 0; i < padding_num; ++i)
         p->pop_back();
     return p;
+}
+
 }

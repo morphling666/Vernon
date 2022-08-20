@@ -3,6 +3,9 @@ using namespace std;
 using namespace cv;
 using namespace Eigen;
 
+namespace Vernon {
+
+
 Texture::Texture() {}
 
 GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
@@ -180,4 +183,6 @@ pair<int, int> Texture::getCubeMapWH(vector<string> &cube_map) {
     wh.first = img.cols;
     wh.second = img.rows;
     return wh;
+}
+
 }

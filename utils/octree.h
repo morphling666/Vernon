@@ -6,9 +6,13 @@
 #include <eigen3/Eigen/Eigen>
 #include <vector>
 
+namespace Vernon {
 // TODO: use template to generalize value type
 struct OctreeNode {
     OctreeNode() {}
+    OctreeNode(const BoundBox &bb) {
+        box = bb;
+    }
     OctreeNode(std::pair<float, float> &x, std::pair<float, float> &y,
                std::pair<float, float> &z) {
         x_range = x;
@@ -26,9 +30,11 @@ struct OctreeNode {
 
 class Octree {
 public:
-    Octree();
+    Octree(const BoundBox &box);
     Octree(size_t dep);
+    Octree();
     std::vector<OctreeNode *> *getLeefNode();
+    std::unique_ptr<std::vector<BoundBox>> getChildrenNode(OctreeNode *node);
     void buildHierarchy(std::vector<Eigen::Vector3f> &points,
                         int max_level = 4);
     ~Octree() { delete root; }
@@ -38,5 +44,7 @@ private:
     OctreeNode *root;
     size_t depth;
 };
+
+}
 
 #endif

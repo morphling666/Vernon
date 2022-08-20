@@ -6,6 +6,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+namespace Vernon {
+
 Eigen::MatrixXf pinv(Eigen::MatrixXf &A);
 void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b);
 float sign_utils(float x);
@@ -23,6 +25,8 @@ void printMatrix(glm::mat<row, col, float> &mat) {
 template<typename T>
 T lerp(T a, T b, T t) {
     return a + t * (b - a);
+}
+
 }
 
 #endif

@@ -1,5 +1,7 @@
 #include "perlin.h"
 
+namespace Vernon {
+
 Perlin::Perlin(int r) {
     p = new int[512];
     repeat = r;
@@ -70,4 +72,6 @@ double Perlin::OctavePerlin(double x, double y, double z, int octaves, double pe
     }
 
     return total / maxValue;
+}
+
 }

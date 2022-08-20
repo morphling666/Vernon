@@ -4,6 +4,8 @@
 #include <queue>
 #include <vector>
 
+namespace Vernon {
+
 struct KdTreeNode {
     KdTreeNode(Eigen::Vector3f &v, int idx, int sp) {
         value = v;
@@ -35,5 +37,7 @@ private:
     KdTreeNode *root;
     size_t size;
 };
+
+}
 
 #endif // KDTREE_H

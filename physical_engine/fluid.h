@@ -2,6 +2,10 @@
 #define FLUID_H
 
 #include "basic_shape/object.h"
+#include "physical_element.h"
+#include "basic_shape/mesh/mesh.h"
+
+namespace Vernon {
 
 enum FluidSolver { SHALLOW_WAVE, SPH };
 
@@ -9,7 +13,7 @@ class Plane;
 
 class Fluid : public PhysicalElement {
 public:
-    Fluid();
+    Fluid(BoundBoxType type = AXIS_ALIGNED_BOX);
     Fluid(Object *o, FluidSolver st = SHALLOW_WAVE);
     void initStatus();
     void resetStatus();
@@ -30,5 +34,7 @@ public:
     size_t M;
     size_t N;
 };
+
+}
 
 #endif

@@ -2,9 +2,9 @@
 #define MYOPENGLWIDGET_H
 
 #include "Scene.h"
-#include "basic_shape/cube.h"
-#include "basic_shape/plane.h"
-#include "basic_shape/triangle.h"
+//#include "basic_shape/cube.h"
+//#include "basic_shape/plane.h"
+//#include "basic_shape/sphere.h"
 #include "utils/gltf.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -30,7 +30,7 @@ QT_END_NAMESPACE
 class MyOpenGLWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
     explicit MyOpenGLWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
-        scene = new Scene(width(), height());
+        scene = new Vernon::Scene(width(), height());
         scene->setCurrentWindow(this);
         // voro = new Voronoi();
         setFocusPolicy(Qt::StrongFocus);
@@ -72,16 +72,12 @@ public:
 
 private:
     Ui::MainWindow *ui;
-    Shader sceneShader;
-    Shader vertexShader;
-    Shader edgeShader;
-    Shader faceShader;
     bool active = false;
     unsigned long long timestamp = 0;
     float time_stamp = 0.0f;
     unsigned long long prev_timpstamp = 0;
-    Scene *scene;
-    Voronoi *voro;
+    Vernon::Scene *scene;
+    Vernon::Voronoi *voro;
     QPointF press_pos;
     float move_rate = 0.1f;
 };

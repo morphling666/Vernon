@@ -4,6 +4,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 Animation::Animation() { interval = 1000.0 / 30; }
 
 void Animation::setFrame(float frame) { interval = 1000.0 / frame; }
@@ -123,4 +125,6 @@ void SkinAnimation::reset() {}
 SkinAnimation::~SkinAnimation() {
     for (auto it = skeletons.begin(); it != skeletons.end(); ++it)
         it->reset();
+}
+
 }

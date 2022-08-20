@@ -9,6 +9,8 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 
+namespace Vernon {
+
 struct NormalDistributionFunction {
     virtual double compute(Eigen::Vector3f &n, Eigen::Vector3f &h,
                            double rough) = 0;
@@ -44,12 +46,44 @@ protected:
 
 class DisneyBRDF {};
 
+enum MaterialType { BLINPHONG_MATERIAL, PBR_MATERIAL };
+enum IllumModel { CONSTANT_ILLUM, DIFFUSE_ILLUM, DIFFUSE_SPECULAR_ILLUM };
+
 class Material {
 public:
     Material();
-    Material(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
-             Eigen::Vector3f &specular, PhysicalElement *pe = NULL);
-    std::string name;
+    Material(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
+             const Eigen::Vector3f &specular);
+    Material(const Material &material);
+    Material &operator=(const Material &material);
+    void setNs(float ns) { Ns = ns; }
+    void setNi(float ni) { Ni = ni; }
+    void setAmbientFactor(const Eigen::Vector3f &Ka) { ka = Ka; }
+    void setDiffuseFactor(const Eigen::Vector3f &Kd) { kd = Kd; }
+    void setSpecularFactor(const Eigen::Vector3f &Ks) { ks = Ks; }
+    void setEmissiveFactor(const Eigen::Vector3f &Ke) { ke = Ke; }
+    void setTransparency(float alpha) { d = alpha; }
+    void setIllumModel(int illumin) { illum = static_cast<IllumModel>(illumin); }
+    void setDiffuseMap(const std::string &filename) {
+        map_Kd = filename;
+        Texture tex;
+        diffuseTextureId = tex.loadTexture(map_Kd);
+    }
+    Eigen::Vector3f &getKa() { return ka; }
+    Eigen::Vector3f &getKd() { return kd; }
+    Eigen::Vector3f &getKs() { return ks; }
+    int normTextureId = -1;
+
+    int diffuseTextureId = -1;
+    Eigen::Vector4f base_color_factor;
+
+    int emissiveTextureId = -1;
+    Eigen::Vector3f emissive_factor;
+
+    int occlusionTextureId = -1;
+    float strength = 1.0;
+    MaterialType type;
+private:
     Eigen::Vector3f ka;
     Eigen::Vector3f kd;
     Eigen::Vector3f ks;
@@ -76,27 +110,46 @@ public:
     Phong's specular illumination model, taking into account Ka, Kd, Ks, and the
     intensity and position of each light source and the angle at which it
     strikes the surface.   */
-    int illum;
+    IllumModel illum;
     std::string map_Kd; // color texture file to be applied to the diffuse
                         // reflectivity of the material
 
-    GLuint normTextureId = 0;
+};
 
-    GLuint diffuseTextureId = 0;
-    Eigen::Vector4f base_color_factor;
-
-    GLuint emissiveTextureId = 0;
-    Eigen::Vector3f emissive_factor;
-
-    GLuint occlusionTextureId = 0;
-    float strength = 1.0;
-    // pbr traits
+class PBRMaterial: public Material {
+public:
+    PBRMaterial();
+    PBRMaterial(float rough, float metallic);
+    PBRMaterial(const PBRMaterial &material);
+    PBRMaterial &operator=(const PBRMaterial &material);
+    void setNs(float ns) = delete;
+    void setNi(float ni) = delete;
+    void setAmbientFactor(const Eigen::Vector3f &Ka) = delete;
+    void setDiffuseFactor(const Eigen::Vector3f &Kd) = delete;
+    void setSpecularFactor(const Eigen::Vector3f &Ks) = delete;
+    void setEmissiveFactor(const Eigen::Vector3f &Ke) = delete;
+    void setTransparency(float alpha) = delete;
+    void setIllumModel(int illumin) = delete;
+    void setDiffuseMap(const std::string &filename) = delete;
+    float &getRoughness() { return roughness; }
+    float &getMetallic() { return metallic; }
+    GLuint &getEmuTextureId() { return EmuTextureId; }
+    GLuint &getEavgTextureId() { return EavgTextureId; }
+private:
     float roughness;
     float metallic;
     GLuint EmuTextureId;
     GLuint EavgTextureId;
-
-    PhysicalElement *sim_elem;
 };
+
+class MaterialFactory {
+public:
+    static void initMaterialFactory();
+    static void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
+    static void printMaterials();
+    static std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
+};
+
+}
 
 #endif

@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace Vernon {
+
 class Base64 {
 public:
     Base64();
@@ -24,5 +26,7 @@ private:
     };
     std::unordered_map<uint8_t, uint8_t> decode_map;
 };
+
+}
 
 #endif

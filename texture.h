@@ -11,6 +11,9 @@
 #include <string>
 #include <vector>
 
+namespace Vernon {
+
+
 enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
 
 class Texture {
@@ -29,5 +32,11 @@ public:
                            std::vector<Eigen::Vector3f> &pixels);
     std::pair<int, int> getCubeMapWH(std::vector<std::string> &cube_map);
 };
+
+class VirtualTexture {
+
+};
+
+}
 
 #endif

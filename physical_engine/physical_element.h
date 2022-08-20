@@ -2,23 +2,33 @@
 #define PHYSICAL_ELEMENT_H
 
 #include "utils/sphere_boundbox.h"
+#include <unordered_map>
+
+namespace Vernon {
 
 enum PhysicalTraits { NONE_TRAIT, RIGID_BODY, CLOTH, ELASTIC_BODY, FLUID };
 
-enum BoundBoxType { AXIS_ALIGNED_BOX, SPHERE_BOX };
-
 class PhysicalElement {
 public:
-    virtual void resetStatus() = 0;
-    virtual void preprocessStatus(float delta_t) = 0;
-    virtual void collisionHandle(PhysicalElement *pe, float delta_t) = 0;
-    virtual void postprocessStatus() = 0;
-    virtual void initStatus() = 0;
+    PhysicalElement() {}
+    virtual void resetStatus() {}
+    virtual void preprocessStatus(float delta_t) {}
+    virtual void collisionHandle(PhysicalElement *pe, float delta_t) {}
+    virtual void postprocessStatus() {}
+    virtual void initStatus() {}
     virtual ~PhysicalElement() {}
     PhysicalTraits trait;
     BoundBoxType box_type;
-    SphereBoundBox sbb;
-    BoundBox aabb;
+    std::unique_ptr<BoundBox> bound_box;
 };
+
+class PhysicalElementFactory {
+public:
+    void registerPhysicalElement(const std::string &name, const std::shared_ptr<PhysicalElement> &pe);
+    static void printPhysicalElements();
+    static std::unordered_map<std::string, std::shared_ptr<PhysicalElement>> physical_element_library;
+};
+
+}
 
 #endif

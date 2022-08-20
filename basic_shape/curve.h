@@ -1,5 +1,9 @@
-#include "object.h"
+#ifndef CURVE_H
+#define CURVE_H
+
 #include <vector>
+#include <eigen3/Eigen/Eigen>
+#include <QOpenGLFunctions>
 
 #define PolynomialMode 0
 #define GaussMode 1
@@ -18,28 +22,18 @@
 #define SquareChaikin 2
 #define CubicChaikin 3
 
-class Curve : public Object {
-public:
-    Curve() {
-        hit = false;
-        hit_index = 0;
-        // ControlPoint.push_back(0.0);
-        // ControlPoint.push_back(0.0);
-        // ControlPoint.push_back(0.0);
-        // ControlPoint.push_back(100.0);
-        // ControlPoint.push_back(100.0);
-        // ControlPoint.push_back(0.0);
-        // ControlPoint.push_back(200.0);
-        // ControlPoint.push_back(0.0);
-        // ControlPoint.push_back(0.0);
-    }
-    void MouseCallback(GLFWwindow *window, int button, int action, int mods,
-                       std::pair<double, double> &curPos,
-                       std::pair<double, double> &prevPos);
-    void draw(int mode, int submode = 0, int method = 0);
+namespace Vernon {
 
+
+class Curve {
+public:
+    Curve(std::vector<Eigen::Vector2f> &points);
+    Curve(std::vector<Eigen::Vector3f> &points);
+    void draw(int mode, int submode = 0, int method = 0);
+    std::vector<Eigen::Vector3f> &cubicSpineFit();
+    void renderCurve();
 private:
-    void draw(int idx, std::vector<GLfloat> point, int mode);
+    void draw(int idx, std::vector<GLfloat> &point, int mode);
     float CubicCompute(int i, float x, std::vector<float> &t,
                        Eigen::VectorXf &vec_M, Eigen::VectorXf &h, int x_y_z);
     void CubicSplineCurve(std::vector<float> &t);
@@ -59,6 +53,10 @@ private:
     void InterpolationSubvision(int n, float alpha, int level);
     std::vector<GLfloat> ControlPoint;
     std::vector<GLfloat> InterpolationPoint;
-    bool hit;
-    int hit_index;
+    int sample_size;
+    std::vector<Eigen::Vector3f> interpolation_points;
 };
+
+}
+
+#endif

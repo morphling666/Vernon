@@ -2,6 +2,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 SampleAlgorithm::SampleAlgorithm()
 {
 
@@ -80,4 +82,6 @@ Eigen::Vector2f SampleAlgorithm::Hammersley(uint32_t i, uint32_t N) { // 0-1
     bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
     float rdi = float(bits) * 2.3283064365386963e-10;
     return {float(i) / float(N), rdi};
+}
+
 }

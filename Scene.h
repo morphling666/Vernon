@@ -3,7 +3,7 @@
 
 #include "Shader.h"
 #include "animation/animation.h"
-#include "basic_shape/triangle.h"
+#include "basic_shape/sphere.h"
 #include "light/light.h"
 #include "material/pbr_precompute.h"
 #include "physical_engine/motion.h"
@@ -17,6 +17,8 @@
 #include <vector>
 
 class MyOpenGLWidget;
+
+namespace Vernon {
 
 enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
@@ -51,36 +53,34 @@ class Scene {
 public:
     Scene() {
         current_window = nullptr;
-        renderMode = FACES_MODE;
+        renderMode = ENABLE_FACE;
         enableGlobalIllumination = false;
-        selected_objects = nullptr;
         model = glm::mat4x4(1.0);
         translation = glm::mat4x4(1.0);
         rotation = glm::mat4x4(1.0);
     }
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
-        renderMode = FACES_MODE;
+        renderMode = ENABLE_FACE;
         enableGlobalIllumination = false;
         screenWidth = scr_width;
         screenHeight = scr_height;
-        selected_objects = nullptr;
         model = glm::mat4x4(1.0);
         translation = glm::mat4x4(1.0);
         rotation = glm::mat4x4(1.0);
     }
     void setName(std::string name) { scene_name = name; }
     void loadGLTFScene(std::string &filename);
-    void AddObject(Object *obj);
+    void AddObject(const std::shared_ptr<Object> &obj);
     void hitObject(QPointF &pos);
     void objectUpdate();
-    void loadObject(std::string &objPath, objectType type = POLY_MESH);
+    VernonResult loadObject(const std::string &objPath, objectType type = POLY_MESH);
     void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) {
         animation = std::move(anim);
     }
     void animationStart() { animation_init = true; }
-    void deleteObject(Object *obj);
-    Object *getSelectedObject() { return selected_objects; }
+    void deleteObject(std::shared_ptr<Object> &obj);
+    std::unordered_map<int, std::shared_ptr<Object>> &getSelectedObject() { return selected_objects; }
     void AddLight(std::unique_ptr<Light> &&l) {
         lights.emplace_back(std::move(l));
     }
@@ -105,8 +105,8 @@ public:
     int getScreenWidth() { return screenWidth; }
     int getScreenHeigth() { return screenHeight; }
     Camera &getCamera() { return camera; }
-    std::vector<std::vector<float>> &getLightTransportCoeff(Mesh *mesh) {
-        return light_transport_coeff[mesh];
+    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
+        return light_transport_coeff[obj];
     }
     std::vector<float> &getLightCoeff() { return light_coeff; }
     void get_uv();
@@ -118,7 +118,10 @@ public:
     void updateMotion();
     void applyMaterial();
     void resetMaterial();
-    Intersection intersectionWithObject(Ray &ray);
+    void applyPhysicalTrait();
+    void resetPhysicalTrait();
+    Intersection rayIntersect(Ray &ray);
+    void bvhRebuild();
     void RayTracing() {}
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
@@ -127,10 +130,11 @@ private:
     int renderMode;
     bool enableGlobalIllumination;
     MyOpenGLWidget *current_window;
-    std::vector<Object *> objects;
+    std::unordered_map<int, std::shared_ptr<Object>> objects;
+    std::unordered_map<std::shared_ptr<Object>, int> obj_ptr_to_id;
     // std::vector<BoundBox> boxes;
-    Object *selected_objects;
-    std::vector<Object *> selected;
+    //std::unique_ptr<Object> selected_objects;
+    std::unordered_map<int, std::shared_ptr<Object>> selected_objects;
     // stroke
     std::unique_ptr<Stroke> active_stroke;
     std::string scene_name;
@@ -139,7 +143,7 @@ private:
     // std::unique_ptr<SkinAnimation> animation;
     bool animation_init = false;
     float time_stamp = 0.0;
-    BVHTree bvh;
+    BVHTree<Object> bvh;
     Shader sceneShader;
     Shader envShader;
     Shader shadowShader;
@@ -149,8 +153,7 @@ private:
     std::vector<Eigen::Vector3f> env_pixels;
     PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
-    std::unordered_map<Mesh *, std::vector<std::vector<float>>>
-        light_transport_coeff;
+    std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
     // std::vector<Light> lights;
     std::vector<std::unique_ptr<Light>> lights;
     glm::mat4x4 projection;
@@ -188,5 +191,7 @@ struct BRDF {
                           Ray &ray);
     Scene *scene;
 };
+
+}
 
 #endif

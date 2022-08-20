@@ -7,6 +7,8 @@
 #include <QOpenGLWidget>
 #include <opencv2/opencv.hpp>
 
+namespace Vernon {
+
 enum uniformType {
     MATRIX4x4,
     MATRIX3x3,
@@ -29,5 +31,7 @@ public:
 private:
     QOpenGLShaderProgram shader;
 };
+
+}
 
 #endif

@@ -3,6 +3,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 MarchingCubes::MarchingCubes() {
     edgeMap[1] = {0, 1};
     edgeMap[2] = {1, 2};
@@ -33,4 +35,6 @@ MarchingCubes::MarchingCubes(int level) {
     edgeMap[11] = {3, 7};
     edgeMap[12] = {2, 6};
     octree = new Octree(level);
+}
+
 }

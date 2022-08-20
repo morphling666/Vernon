@@ -4,6 +4,8 @@
 #include "basic_shape/plane.h"
 #include "utils/perlin.h"
 
+namespace Vernon {
+
 class Terrain {
 public:
     //fractal method
@@ -15,5 +17,7 @@ public:
     //agent-based method
 
 };
+
+}
 
 #endif
