@@ -111,6 +111,8 @@ struct MeshIntersection: public Intersection {
 struct MeshGroup {
     MeshGroup();
     MeshGroup(PolygonMesh *p);
+    MeshGroup(const MeshGroup &mg);
+    MeshGroup &operator=(const MeshGroup &mg);
     BoundBox &getBoundBox() {
         return box;
     }

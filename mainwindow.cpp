@@ -78,7 +78,13 @@ void MainWindow::set_display_mode() {
     bool points_mode = ui->actionPoints_Mode->isChecked();
     bool edges_mode = ui->actionEdges_Mode->isChecked();
     bool faces_mode = ui->actionFaces_Mode->isChecked();
-    int render_mode = (points_mode << 2) | (edges_mode << 1) | faces_mode;
+    int render_mode = 0;
+    if (points_mode)
+        render_mode |= ENABLE_VERTEX;
+    if (edges_mode)
+        render_mode |= ENABLE_EDGE;
+    if (faces_mode)
+        render_mode |= ENABLE_FACE;
     ui->openGLWidget->setRenderMode(render_mode);
 }
 

@@ -797,7 +797,7 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
     vector<Vector2f> textures;
     string cur_mesh_group_name = "DefaultMeshGroup";
 
-    MeshGroup current_mesh_group;
+    MeshGroup current_mesh_group(this);
     while (getline(file, line)) {
         string value;
         stringstream ss(line);
@@ -964,16 +964,16 @@ void PolygonMesh::buildHierachyBoundBox() {
         max_z = tmp_vertex.z > max_z ? tmp_vertex.z : max_z;
     }
     topBoundBox.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
-    MeshGroup whole_mesh;
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        whole_mesh.vertex_index.insert(it->first);
-    }
-    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-        whole_mesh.face_index.insert(it->first);
-    }
-    whole_mesh.box = topBoundBox;
+//    MeshGroup whole_mesh;
+//    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+//        whole_mesh.vertex_index.insert(it->first);
+//    }
+//    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+//        whole_mesh.face_index.insert(it->first);
+//    }
+//    whole_mesh.box = topBoundBox;
 
-    buildHierachyMeshGroup(whole_mesh, 0);
+//    buildHierachyMeshGroup(whole_mesh, 0);
     // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
@@ -1968,10 +1968,12 @@ void PolygonMesh::ComputeVertexNormal() {
 
 void PolygonMesh::meshFinalized() {
     // use for PolygonMesh simplify (qudric error algorithm)
+    cout<<"phase 1"<<endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         updateErrorMap(i, getAdjacentEdge(i));
     }
+    cout<<"phase 2"<<endl;
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.first;
         int v = it->first.second;
@@ -1984,7 +1986,7 @@ void PolygonMesh::meshFinalized() {
             // cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
         }
     }
-
+    cout<<"phase 3"<<endl;
     ComputeVertexNormal();
     // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 16, 0.0f);
@@ -2015,6 +2017,7 @@ void PolygonMesh::meshFinalized() {
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
     coord.origin /= vertex_map.size();
+    cout<<"phase 4"<<endl;
     Texture tex;
     for (auto group = mesh_group.begin(); group != mesh_group.end(); ++group) {
         if (group->second.material->diffuseTextureId == -1) {
@@ -2027,16 +2030,20 @@ void PolygonMesh::meshFinalized() {
         }
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end(); ++face_iter) {
             int j = *face_iter;
+            cout<<"face id="<<j<<endl;
             if (faces_index[j].size() == 3) {
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][0]);
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][1]);
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][2]);
             } else {
+                cout<<"poly face here"<<endl;
                 non_triangle_face_index[group->first][group->second.material].emplace_back(j);
             }
         }
     }
+    cout<<"phase 5"<<endl;
     buildHierachyBoundBox();
+    cout<<"phase 6"<<endl;
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {

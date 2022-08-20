@@ -11,11 +11,11 @@
 #include "physical_engine/physical_element.h"
 
 #define ENABLE_COORD    0x00000001
-#define ENABLE_FACE     0x00000010
-#define ENABLE_EDGE     0x00000100
-#define ENABLE_NORMAL   0x00001000
-#define ENABLE_VERTEX   0x00010000
-#define ENABLE_GEODESIC 0x00100000
+#define ENABLE_FACE     0x00000002
+#define ENABLE_EDGE     0x00000004
+#define ENABLE_NORMAL   0x00000008
+#define ENABLE_VERTEX   0x00000010
+#define ENABLE_GEODESIC 0x00000020
 
 
 namespace Vernon {
