@@ -6,10 +6,37 @@ namespace Vernon {
 
 MeshGroup::MeshGroup() {
     parent = NULL;
+    material = MaterialFactory::material_library["VernonDefaultMaterial"];
+    sim_elem = make_unique<PhysicalElement>();
 }
 
 MeshGroup::MeshGroup(PolygonMesh *p) {
     parent = p;
+    material = MaterialFactory::material_library["VernonDefaultMaterial"];
+    sim_elem = make_unique<PhysicalElement>();
+}
+
+MeshGroup::MeshGroup(const MeshGroup &mg) {
+    face_index = mg.face_index;
+    vertex_index = mg.vertex_index;
+    box = mg.box;
+    material = mg.material;
+    sim_elem = mg.sim_elem;
+    subdivision_level = mg.subdivision_level;
+    smooth_level = mg.smooth_level;
+    parent = mg.parent;
+}
+
+MeshGroup &MeshGroup::operator=(const MeshGroup &mg) {
+    face_index = mg.face_index;
+    vertex_index = mg.vertex_index;
+    box = mg.box;
+    material = mg.material;
+    sim_elem = mg.sim_elem;
+    subdivision_level = mg.subdivision_level;
+    smooth_level = mg.smooth_level;
+    parent = mg.parent;
+    return *this;
 }
 
 MeshIntersection MeshGroup::rayIntersect(Ray &ray) {

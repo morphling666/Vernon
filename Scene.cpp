@@ -292,6 +292,8 @@ void Scene::initScene() {
     vert = "./shaders/gbuffer.vert";
     frag = "./shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
+    // initilized default materials
+    MaterialFactory::initMaterialFactory();
 
     active_stroke.reset(new Stroke(this));
     // terrain generating

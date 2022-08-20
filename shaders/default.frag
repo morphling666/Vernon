@@ -334,12 +334,12 @@ void main()
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
     //visibility = PCSS(progCoord);
-    //vec3 color = blinnPhong();
-    vec3 color = physicalBasedRender();
-    vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
+    vec3 color = blinnPhong();
+    //vec3 color = physicalBasedRender();
+    //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
-    float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
+    //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
     //SSAO + Reflective + Emissive
-    color = occlusion_color * (color + emissive_color);
+    //color = occlusion_color * (color + emissive_color);
     FragColor = vec4(visibility * color, 1.0);
 }
