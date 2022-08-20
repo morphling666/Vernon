@@ -5,6 +5,8 @@
 #include "utils.h"
 #include <random>
 
+namespace Vernon {
+
 struct SamplePoint{
     Eigen::Vector3f points;
     float pdf;
@@ -23,5 +25,7 @@ public:
     static Eigen::Vector2f Hammersley(uint32_t i, uint32_t N);
     static void LocalBasis(Eigen::Vector3f &n, Eigen::Vector3f &b1, Eigen::Vector3f &b2);
 };
+
+}
 
 #endif // SAMPLEALGORITHM_H

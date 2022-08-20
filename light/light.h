@@ -6,6 +6,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+namespace Vernon {
+
 enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT };
 
 class Light {
@@ -80,5 +82,7 @@ public:
     Eigen::Vector3f radiance;
     ~DirectionalLight() {}
 };
+
+}
 
 #endif

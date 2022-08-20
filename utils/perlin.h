@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include "utils.h"
 
+namespace Vernon {
+
 class Perlin
 {
 public:
@@ -59,5 +61,7 @@ public:
     int *p;
     int repeat;
 };
+
+}
 
 #endif // PERLIN_H

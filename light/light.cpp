@@ -5,6 +5,8 @@ using namespace std;
 using namespace Eigen;
 using namespace glm;
 
+namespace Vernon {
+
 mat4 PointLight::getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top) {
     vec3 light_pos(position.x(), position.y(), position.z());
     Vector3f direction = -position;
@@ -102,3 +104,4 @@ mat4 DirectionalLight::getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vec
     return projection * light_view;
 }
 
+}

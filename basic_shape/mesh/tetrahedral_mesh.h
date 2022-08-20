@@ -3,9 +3,14 @@
 
 #include "mesh.h"
 
-class TetrahedralMesh {
+namespace Vernon {
 
+class TetrahedralMesh {
+public:
+    TetrahedralMesh();
 };
+
+}
 
 
 #endif

@@ -1,21 +1,79 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
-#include "mesh/mesh.h"
+#include "utils/boundbox.h"
+#include "mesh/gbuffer.h"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include "types/types.h"
+#include "material/material.h"
+#include "physical_engine/physical_element.h"
 
-enum ObjectTrait { TRIANGLE, CUBE, PLANE, _3D_CURVE };
+#define ENABLE_COORD    0x00000001
+#define ENABLE_FACE     0x00000010
+#define ENABLE_EDGE     0x00000100
+#define ENABLE_NORMAL   0x00001000
+#define ENABLE_VERTEX   0x00010000
+#define ENABLE_GEODESIC 0x00100000
+
+
+namespace Vernon {
+
+class Scene;
+
+enum ObjectTrait { TRIANGLE_MESH, POLYGON_MESH, VOXEL_MESH };
+
+enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
+
+enum CoordinateMode { SELECT_MODE, SCALE_MODE, ROTATE_MODE };
+
+struct Coordinate {
+    Coordinate() {
+        mode = SELECT_MODE;
+        origin.setZero();
+    }
+    void render();
+    CoordinateMode mode;
+    Eigen::Vector3f origin;
+};
 
 class Object {
 public:
-    virtual void render_vertex() = 0;
-    virtual void render_edge() = 0;
-    virtual void render_face() = 0;
-    virtual void render(int renderMode) = 0;
-    virtual void get_uv() = 0;
-    virtual void smooth(int level, bool is_global) = 0;
-    virtual void genLOD(int level) = 0;
-    virtual void addScene(Scene *scene) = 0;
-    Mesh *get_mesh() const { return mesh; }
+    Object();
+    Object(const Object &obj);
+    Object &operator=(const Object &obj);
+    virtual void renderVertex();
+    virtual void renderEdge();
+    virtual void renderFace();
+    virtual void renderNormal();
+    virtual void renderCoordinates();
+    virtual void renderGeodesic();
+    void render(int renderMode);
+    void setShadowMap(glm::mat4x4 &MVP, GLuint tex) {
+        lightMVP = MVP;
+        shadowMapTexture = tex;
+    }
+    void setGBuffer(GBuffer &buffer) { gBuffer = buffer; }
+    void setRotationMatrix(glm::mat4x4 &rot) { rotation = rot; }
+    void setScaleMatrix(glm::mat4x4 &scale_) { scale = scale_; }
+    void setTranslationMatrix(glm::mat4x4 &trans) { translation = trans; }
+    virtual void generateUV();
+    virtual void smooth(int level, bool is_global);
+    virtual void subdivision(SubdivisionType type, int level);
+    virtual void generateLOD(int level);
+    void addToScene(Scene *scene);
+    virtual void applyMaterial(const std::shared_ptr<Material> &material);
+    virtual void resetMaterial();
+    virtual void applyPhysicalTrait(const std::shared_ptr<PhysicalElement> &pe);
+    virtual void resetPhysicalTrait();
+    virtual Intersection rayIntersect(Ray &ray) { return Intersection(); }
+    virtual BoundBox &getBoundBox() { return topBoundBox; }
+    glm::mat4 &getModel() { return model; }
+    glm::mat4 &getScale() { return scale; }
+    glm::mat4 &getRotation() { return rotation; }
+    glm::mat4 &getTranslation() { return translation; }
+    Eigen::Vector3f getCentriod() { return coord.origin; }
     bool is_colidable() { return colidable; }
     bool is_freezed() { return freeze; }
     void change_status(bool colide, bool frez) {
@@ -26,10 +84,19 @@ public:
     ObjectTrait trait;
 
 protected:
-    Eigen::Vector3f coordinate;
-    Mesh *mesh;
+    bool hasSelected = false;
+    Scene *viewers;
+    Coordinate coord;
+    BoundBox topBoundBox;
+    glm::mat4x4 lightMVP;
+    GLuint shadowMapTexture;
+    GBuffer gBuffer;
+    glm::mat4 model;
+    glm::mat4 translation;
+    glm::mat4 scale;
+    glm::mat4 rotation;
     bool colidable = false;
     bool freeze = true;
 };
-
+}
 #endif

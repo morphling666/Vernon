@@ -2,48 +2,38 @@
 #include <iostream>
 using namespace std;
 
-void Curve::MouseCallback(GLFWwindow *window, int button, int action, int mods,
-                          std::pair<double, double> &curPos,
-                          std::pair<double, double> &prevPos) {
-    if (action == GLFW_PRESS) {
-        switch (button) {
-        case GLFW_MOUSE_BUTTON_LEFT:
-            ControlPoint.push_back(curPos.first);
-            ControlPoint.push_back(curPos.second);
-            ControlPoint.push_back(0.0f);
-            cout << "idx:" << ControlPoint.size() / 3 << " x, y "
-                 << curPos.first << ", " << curPos.second << endl;
-            break;
-        case GLFW_MOUSE_BUTTON_RIGHT:
-            for (int i = 0; i < ControlPoint.size() / 3; ++i) {
-                if (abs(curPos.first - ControlPoint[3 * i]) < 10 &&
-                    abs(curPos.second - ControlPoint[3 * i + 1]) < 10) {
-                    cout << "hit" << endl;
-                    hit = true;
-                    hit_index = i;
-                }
-            }
-            break;
-        default:
-            break;
-        }
-    } else if (action == GLFW_RELEASE) {
-        switch (button) {
-        case GLFW_MOUSE_BUTTON_RIGHT:
-            cout << "release" << endl;
-            if (hit) {
-                cout << "change vertex" << endl;
-                ControlPoint[3 * hit_index] = curPos.first;
-                ControlPoint[3 * hit_index + 1] = curPos.second;
-                hit = false;
-            }
-            break;
-        default:
-            break;
-        }
+namespace Vernon {
+
+Curve::Curve(std::vector<Eigen::Vector2f> &points) {
+    sample_size = points.size();
+    for(auto &p : points) {
+        ControlPoint.emplace_back(p.x());
+        ControlPoint.emplace_back(p.y());
+        ControlPoint.emplace_back(0.0);
     }
 }
-void Curve::draw(int idx, vector<GLfloat> point, int mode) {
+
+Curve::Curve(std::vector<Eigen::Vector3f> &points) {
+    sample_size = points.size();
+    for(auto &p : points) {
+        ControlPoint.emplace_back(p.x());
+        ControlPoint.emplace_back(p.y());
+        ControlPoint.emplace_back(p.z());
+    }
+}
+
+std::vector<Eigen::Vector3f> &Curve::cubicSpineFit() {
+    std::vector<float> stride(sample_size, 0.0f);
+    ComputeStride(stride, Chordal);
+    CubicSplineCurve(stride);
+    return interpolation_points;
+}
+
+void Curve::renderCurve() {
+    draw(interpolation_points.size(), InterpolationPoint, GL_LINE_STRIP);
+}
+
+void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
     //顶点数组对象：Vertex Array Object，VAO
     //顶点缓冲对象：Vertex Buffer Object，VBO
     for (int i = 0; i < idx; ++i) {
@@ -210,16 +200,16 @@ void Curve::CubicSplineCurve(vector<float> &t) {
         vec_Mz = mat_x.inverse() * vz;
         for (int i = 0; i < n; ++i) {
             for (float s = t[i]; s <= t[i + 1]; s += 0.01f) {
-                InterpolationPoint.push_back(
-                    CubicCompute(i, s, t, vec_Mx, h, 0));
-                InterpolationPoint.push_back(
-                    CubicCompute(i, s, t, vec_My, h, 1));
-                InterpolationPoint.push_back(
-                    CubicCompute(i, s, t, vec_Mz, h, 2));
+                Eigen::Vector3f inter_point(CubicCompute(i, s, t, vec_Mx, h, 0), CubicCompute(i, s, t, vec_My, h, 1),
+                                     CubicCompute(i, s, t, vec_Mz, h, 2));
+                InterpolationPoint.push_back(inter_point.x());
+                InterpolationPoint.push_back(inter_point.y());
+                InterpolationPoint.push_back(inter_point.z());
+                interpolation_points.emplace_back(inter_point);
             }
         }
-        int size = InterpolationPoint.size() / 3;
-        draw(size, InterpolationPoint, GL_LINE_STRIP);
+//        int size = InterpolationPoint.size() / 3;
+//        draw(size, InterpolationPoint, GL_LINE_STRIP);
     }
 }
 
@@ -588,4 +578,6 @@ void Curve::InterpolationSubvision(int n, float alpha, int level) {
             }
         }
     }
+}
+
 }

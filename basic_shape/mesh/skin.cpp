@@ -4,6 +4,8 @@ using namespace std;
 using namespace Eigen;
 using namespace glm;
 
+namespace Vernon {
+
 Joint::Joint() {
     parent = NULL;
     node_index = -1;
@@ -177,5 +179,7 @@ Skeleton::~Skeleton() {
     if(!root)
         return;
     deleteJoint(root);
+
+}
 
 }

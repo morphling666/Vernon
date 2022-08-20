@@ -5,6 +5,8 @@
 #include "utils/utils.h"
 #include <unordered_map>
 
+namespace Vernon {
+
 enum InterpolationType { LINEAR, STEP, CUBICSPLINE };
 
 struct KeyFrame {
@@ -41,5 +43,7 @@ public:
     std::vector<KeyFrame> keyFrames;
     std::vector<std::unordered_map<int, Joint *>> joints;
 };
+
+}
 
 #endif

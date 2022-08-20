@@ -3,6 +3,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 MatrixXf pinv(MatrixXf &A)
 {
     /*
@@ -39,4 +41,6 @@ float sign_utils(float x) {
         return 1.0;
     else
         return -1.0;
+}
+
 }

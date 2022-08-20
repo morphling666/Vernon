@@ -3,6 +3,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 GLTFScene::GLTFScene() {}
 GLTFScene::GLTFScene(const GLTFScene &gs) {
     name = gs.name;
@@ -828,7 +830,7 @@ void GLTF::loadGLTF(std::string &filename) {
     jsonParser(filename, root);
 }
 
-void GLTF::fillPositionData(int pos_idx, Triangle *obj) {
+void GLTF::fillPositionData(int pos_idx, std::shared_ptr<TriangleMesh> &obj) {
     int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
     int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
     int pos_byte_stride = gltfBufferView[pos_buffer_view].byteStride;
@@ -846,13 +848,13 @@ void GLTF::fillPositionData(int pos_idx, Triangle *obj) {
     for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
         assert(gltfAccessor[pos_idx].type == VEC3);
         Vector3f position(pos_data[0], pos_data[1], pos_data[2]);
-        obj->get_mesh()->addVertex(vert_idx++, position);
+        obj->addVertex(vert_idx++, position);
         pos_data += stride;
     }
     cout << "total vert=" << vert_idx << endl;
 }
 
-void GLTF::fillFaceIndex(int indices_idx, Triangle *obj) {
+void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj) {
     int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
     int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
     int indices_byte_stride = gltfBufferView[indices_buffer_view].byteStride;
@@ -874,7 +876,7 @@ void GLTF::fillFaceIndex(int indices_idx, Triangle *obj) {
                 vert[0] = indices_data[0];
                 vert[1] = indices_data[1];
                 vert[2] = indices_data[2];
-                if (obj->get_mesh()->addFace(face_idx, vert) == MeshSuccess)
+                if (obj->addFace(face_idx, vert) == VERNON_SUCCESS)
                     ++face_idx;
                 indices_data += stride;
             }
@@ -894,7 +896,7 @@ void GLTF::fillFaceIndex(int indices_idx, Triangle *obj) {
                 vert[1] = indices_data[1];
                 vert[2] = indices_data[2];
                 // cout<<vert[0]<<" "<<vert[1]<<" "<<vert[2]<<endl;
-                if (obj->get_mesh()->addFace(face_idx, vert) == MeshSuccess)
+                if (obj->addFace(face_idx, vert) == VERNON_SUCCESS)
                     ++face_idx;
                 indices_data += stride;
             } else {
@@ -906,7 +908,7 @@ void GLTF::fillFaceIndex(int indices_idx, Triangle *obj) {
     }
 }
 
-void GLTF::fillTexCoordData(vector<int> &tex_indices, Triangle *obj) {
+void GLTF::fillTexCoordData(vector<int> &tex_indices, std::shared_ptr<TriangleMesh> &obj) {
     if (!tex_indices.size())
         return;
     for (auto &tex_idx : tex_indices) {
@@ -925,14 +927,14 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, Triangle *obj) {
         for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
             if (gltfAccessor[tex_idx].type == VEC2) {
                 Vector2f tex(tex_data[0], tex_data[1]);
-                obj->get_mesh()->setVertexTextureCoord(vert_idx++, tex);
+                obj->setVertexTextureCoord(vert_idx++, tex);
                 tex_data += stride;
             }
         }
     }
 }
 
-void GLTF::fillNormalData(int norm_idx, Triangle *obj) {
+void GLTF::fillNormalData(int norm_idx, std::shared_ptr<TriangleMesh> &obj) {
     if (norm_idx == -1)
         return;
     int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
@@ -950,14 +952,14 @@ void GLTF::fillNormalData(int norm_idx, Triangle *obj) {
     for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
         if (gltfAccessor[norm_idx].type == VEC3) {
             Vector3f norm(norm_data[0], norm_data[1], norm_data[2]);
-            obj->get_mesh()->setVertexNormal(vert_idx++, norm);
+            obj->setVertexNormal(vert_idx++, norm);
             norm_data += stride;
         }
     }
 }
 
 void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
-                         Triangle *obj) {
+                         std::shared_ptr<TriangleMesh> &obj) {
     if (!joint_indices.size())
         return;
     for (auto &joint_idx : joint_indices) {
@@ -1007,7 +1009,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
                     mesh_joint.emplace_back(tmp);
                 }
                 // cout<<"gltf vert="<<vert_idx<<endl;
-                obj->get_mesh()->setVertexJoint(vert_idx++, mesh_joint);
+                obj->setVertexJoint(vert_idx++, mesh_joint);
             }
         } else {
             cout << "joint type=" << gltfAccessor[joint_idx].componentType
@@ -1016,7 +1018,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
     }
 }
 
-void GLTF::fillWeightData(vector<int> &weight_indices, Triangle *obj) {
+void GLTF::fillWeightData(vector<int> &weight_indices, std::shared_ptr<TriangleMesh> &obj) {
     if (!weight_indices.size())
         return;
     for (auto &weight_idx : weight_indices) {
@@ -1056,7 +1058,7 @@ void GLTF::fillWeightData(vector<int> &weight_indices, Triangle *obj) {
                 if (weight_stride != -1)
                     stride = weight_stride / sizeof(float);
                 weight_data += stride;
-                obj->get_mesh()->setVertexWeight(vert_idx++, weights);
+                obj->setVertexWeight(vert_idx++, weights);
             }
         } else {
             cout << "weight type=" << gltfAccessor[weight_idx].componentType
@@ -1199,7 +1201,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
     transform = parent_trans * transform * translation * rotation * scale;
     if (!node_size) {
         if (node.mesh_index != -1) {
-            Triangle *obj = new Triangle();
+            shared_ptr<TriangleMesh> obj = make_shared<TriangleMesh>();
             int mesh_idx = node.mesh_index;
             int skin_idx = node.skin;
             fillSkinData(skin_idx);
@@ -1244,20 +1246,15 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                         gltfMaterial[material_idx].emissiveTexture.index;
                     int occlusion_tex_id =
                         gltfMaterial[material_idx].occlusionTexture.index;
-                    obj->get_mesh()->material->metallic =
-                        gltfMaterial[material_idx]
-                            .pbrMetallicRoughness.metallicFactor;
-                    obj->get_mesh()->material->roughness =
-                        gltfMaterial[material_idx]
-                            .pbrMetallicRoughness.roughnessFactor;
-                    obj->get_mesh()->material->base_color_factor =
-                        gltfMaterial[material_idx]
-                            .pbrMetallicRoughness.baseColorFactor;
-                    obj->get_mesh()->material->emissive_factor =
-                        gltfMaterial[material_idx].emissiveFactor;
+                    shared_ptr<PBRMaterial> pbr_material = make_shared<PBRMaterial>(
+                                            gltfMaterial[material_idx].pbrMetallicRoughness.roughnessFactor,
+                                            gltfMaterial[material_idx].pbrMetallicRoughness.metallicFactor);
+                    pbr_material->base_color_factor = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor;
+                    pbr_material->emissive_factor = gltfMaterial[material_idx].emissiveFactor;
+
                     if (norm_tex_id == -1) {
                         Vector3f default_normal(0.5, 0.5, 1.0);
-                        obj->get_mesh()->material->normTextureId =
+                        pbr_material->normTextureId =
                             texture.createTexture(default_normal);
                     } else {
                         int normSampler = gltfTexture[norm_tex_id].sampler;
@@ -1274,12 +1271,12 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                             uint8_t *image_data = reinterpret_cast<uint8_t *>(
                                 gltfBufferData[image_buffer]->data() +
                                 image_offset);
-                            obj->get_mesh()->material->normTextureId =
+                            pbr_material->normTextureId =
                                 texture.loadTexture(
                                     image_data, image_bytes, IMAGE_JPEG,
                                     gltfSampler[normSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            obj->get_mesh()->material->normTextureId =
+                            pbr_material->normTextureId =
                                 texture.loadTexture(
                                     gltfImage[source].uri,
                                     gltfSampler[normSampler].texParams);
@@ -1287,7 +1284,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                     }
                     if (base_color_id == -1) {
                         Vector3f kd(0.7216, 0.451, 0.2);
-                        obj->get_mesh()->material->diffuseTextureId =
+                        pbr_material->diffuseTextureId =
                             texture.createTexture(kd);
                     } else {
                         int diffuseSampler = gltfTexture[base_color_id].sampler;
@@ -1304,12 +1301,12 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                             uint8_t *image_data = reinterpret_cast<uint8_t *>(
                                 gltfBufferData[image_buffer]->data() +
                                 image_offset);
-                            obj->get_mesh()->material->diffuseTextureId =
+                            pbr_material->diffuseTextureId =
                                 texture.loadTexture(
                                     image_data, image_bytes, IMAGE_JPEG,
                                     gltfSampler[diffuseSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            obj->get_mesh()->material->diffuseTextureId =
+                            pbr_material->diffuseTextureId =
                                 texture.loadTexture(
                                     gltfImage[source].uri,
                                     gltfSampler[diffuseSampler].texParams);
@@ -1317,7 +1314,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                     }
                     if (emissive_tex_id == -1) {
                         Vector3f em(0.0, 0.0, 0.0);
-                        obj->get_mesh()->material->emissiveTextureId =
+                        pbr_material->emissiveTextureId =
                             texture.createTexture(em);
                     } else {
                         int emissiveSampler =
@@ -1335,12 +1332,12 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                             uint8_t *image_data = reinterpret_cast<uint8_t *>(
                                 gltfBufferData[image_buffer]->data() +
                                 image_offset);
-                            obj->get_mesh()->material->emissiveTextureId =
+                            pbr_material->emissiveTextureId =
                                 texture.loadTexture(
                                     image_data, image_bytes, IMAGE_JPEG,
                                     gltfSampler[emissiveSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            obj->get_mesh()->material->emissiveTextureId =
+                            pbr_material->emissiveTextureId =
                                 texture.loadTexture(
                                     gltfImage[source].uri,
                                     gltfSampler[emissiveSampler].texParams);
@@ -1348,10 +1345,10 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                     }
                     if (occlusion_tex_id == -1) {
                         Vector3f oc(0.0, 0.0, 0.0);
-                        obj->get_mesh()->material->occlusionTextureId =
+                        pbr_material->occlusionTextureId =
                             texture.createTexture(oc);
                     } else {
-                        obj->get_mesh()->material->strength =
+                       pbr_material->strength =
                             gltfMaterial[material_idx]
                                 .occlusionTexture.strength;
                         int occlusionSampler =
@@ -1369,21 +1366,22 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                             uint8_t *image_data = reinterpret_cast<uint8_t *>(
                                 gltfBufferData[image_buffer]->data() +
                                 image_offset);
-                            obj->get_mesh()->material->occlusionTextureId =
+                            pbr_material->occlusionTextureId =
                                 texture.loadTexture(
                                     image_data, image_bytes, IMAGE_JPEG,
                                     gltfSampler[occlusionSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            obj->get_mesh()->material->occlusionTextureId =
+                            pbr_material->occlusionTextureId =
                                 texture.loadTexture(
                                     gltfImage[source].uri,
                                     gltfSampler[occlusionSampler].texParams);
                         }
                     }
+                    obj->applyMaterial(pbr_material);
                 }
             }
-            obj->get_mesh()->meshFinalized();
-            obj->get_mesh()->setTransform(transform);
+            obj->meshFinalized();
+            obj->setTransform(transform);
             sc->AddObject(obj);
         }
     } else {
@@ -1529,4 +1527,6 @@ void GLTF::addToScene(Scene *sc) {
         bd.reset();
     gltfBufferData.clear();
     // sc->AddObject();
+}
+
 }

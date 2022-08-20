@@ -3,6 +3,9 @@
 
 #include "Shader.h"
 #include "basic_shape/object.h"
+#include "basic_shape/curve.h"
+
+namespace Vernon {
 
 class Scene;
 
@@ -15,6 +18,7 @@ public:
 protected:
     Scene *scene;
     std::vector<Eigen::Vector2f> sample_points;
+    std::unique_ptr<Curve> curve;
     std::unique_ptr<Object> object;
     Shader shader;
     Eigen::Vector3f centroid;
@@ -84,5 +88,7 @@ public:
     void strokeDisplay();
     void apply();
 };
+
+}
 
 #endif

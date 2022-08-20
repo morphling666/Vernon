@@ -2,6 +2,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 MicrofacetBRDF::MicrofacetBRDF() {
     F0 = Vector3f(0.04, 0.04, 0.04);
     NDF = NULL;
@@ -46,43 +48,115 @@ double MicrofacetBRDF::computeNormalDistribution(Vector3f &n, Vector3f &h) {
 }
 
 Material::Material() {
+    type = BLINPHONG_MATERIAL;
     ka = Eigen::Vector3f(0.005, 0.005, 0.005);
     kd = Eigen::Vector3f(0.5, 0.5, 0.5);
     ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
-    roughness = 0.95;
-    metallic = 1.0;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    sim_elem = NULL;
-    Texture tex;
-    string name = "models/pbr/Eu.png";
-    EmuTextureId = tex.loadTexture(name);
-    name = "models/pbr/Eavg.png";
-    EavgTextureId = tex.loadTexture(name);
-//    string name = "models/pbr/GGX_E_LUT.png";
-//    EmuTextureId = tex.loadTexture(name);
-//    name = "models/pbr/GGX_Eavg_LUT.png";
-//    EavgTextureId = tex.loadTexture(name);
 }
 
-Material::Material(Eigen::Vector3f &ambient, Eigen::Vector3f &diffuse,
-                   Eigen::Vector3f &specular, PhysicalElement *pe) {
+Material::Material(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
+                   const Eigen::Vector3f &specular) {
+    type = BLINPHONG_MATERIAL;
     ka = ambient;
     kd = diffuse;
     ks = specular;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+}
+
+Material::Material(const Material &material) {
+    type = material.type;
+    ka = material.ka;
+    kd = material.kd;
+    ks = material.ks;
+    ke = material.ke;
+    Ni = material.Ni;
+    Ns = material.Ns;
+    d = material.d;
+    illum = material.illum;
+    map_Kd = material.map_Kd;
+}
+
+Material &Material::operator=(const Material &material) {
+    type = material.type;
+    ka = material.ka;
+    kd = material.kd;
+    ks = material.ks;
+    ke = material.ke;
+    Ni = material.Ni;
+    Ns = material.Ns;
+    d = material.d;
+    illum = material.illum;
+    map_Kd = material.map_Kd;
+    return *this;
+}
+
+PBRMaterial::PBRMaterial() {
+    type = PBR_MATERIAL;
     roughness = 0.95;
     metallic = 1.0;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    sim_elem = pe;
     Texture tex;
     string name = "models/pbr/Eu.png";
     EmuTextureId = tex.loadTexture(name);
     name = "models/pbr/Eavg.png";
     EavgTextureId = tex.loadTexture(name);
-//    string name = "models/pbr/GGX_E_LUT.png";
-//    EmuTextureId = tex.loadTexture(name);
-//    name = "models/pbr/GGX_Eavg_LUT.png";
-//    EavgTextureId = tex.loadTexture(name);
 }
 
+PBRMaterial::PBRMaterial(float rough_, float metallic_) {
+    type = PBR_MATERIAL;
+    roughness = rough_;
+    metallic = metallic_;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+    Texture tex;
+    string name = "models/pbr/Eu.png";
+    EmuTextureId = tex.loadTexture(name);
+    name = "models/pbr/Eavg.png";
+    EavgTextureId = tex.loadTexture(name);
+}
+
+PBRMaterial::PBRMaterial(const PBRMaterial &material) {
+    type = material.type;
+    base_color_factor = material.base_color_factor;
+    emissive_factor = material.emissive_factor;
+    strength = material.strength;
+    roughness = material.roughness;
+    metallic = material.metallic;
+    EmuTextureId = material.EmuTextureId;
+    EavgTextureId = material.EavgTextureId;
+}
+
+PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
+    type = material.type;
+    base_color_factor = material.base_color_factor;
+    emissive_factor = material.emissive_factor;
+    strength = material.strength;
+    roughness = material.roughness;
+    metallic = material.metallic;
+    EmuTextureId = material.EmuTextureId;
+    EavgTextureId = material.EavgTextureId;
+    return *this;
+}
+
+std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
+
+void MaterialFactory::initMaterialFactory() {
+    material_library["VernonDefaultMaterial"] = make_shared<Material>();
+    material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
+}
+
+void MaterialFactory::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
+    material_library[name] = material;
+}
+
+void MaterialFactory::printMaterials() {
+    for(auto it = material_library.begin(); it != material_library.end(); ++it) {
+        cout<<"material name: "<<it->first<<", material type: "<<it->second->type<<endl;
+    }
+}
+
+}

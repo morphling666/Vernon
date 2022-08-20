@@ -3,7 +3,12 @@
 using namespace std;
 using namespace Eigen;
 
-SphereBoundBox::SphereBoundBox() : BoundBox() {}
+namespace Vernon {
+
+SphereBoundBox::SphereBoundBox() : BoundBox() {
+    box_type = SPHERE_BOX;
+}
+
 SphereBoundBox::SphereBoundBox(vector<Vector3f> &points) : BoundBox(points) {
     float diameter = maxVertex.x() - minVertex.x();
     float range_y = maxVertex.y() - minVertex.y();
@@ -12,23 +17,26 @@ SphereBoundBox::SphereBoundBox(vector<Vector3f> &points) : BoundBox(points) {
         diameter = range_y;
     if (diameter > range_z)
         diameter = range_z;
-    radius = diameter / 2.0f;
+    radius_ = diameter / 2.0f;
+    box_type = SPHERE_BOX;
 }
 
 SphereBoundBox::SphereBoundBox(const SphereBoundBox &sbb) {
     minVertex = sbb.minVertex;
     maxVertex = sbb.maxVertex;
     centroid = sbb.centroid;
-    radius = sbb.radius;
+    radius_ = sbb.radius_;
     isInit = sbb.isInit;
+    box_type = sbb.box_type;
 }
 
 SphereBoundBox &SphereBoundBox::operator=(const SphereBoundBox &sbb) {
     minVertex = sbb.minVertex;
     maxVertex = sbb.maxVertex;
     centroid = sbb.centroid;
-    radius = sbb.radius;
+    radius_ = sbb.radius_;
     isInit = sbb.isInit;
+    box_type = sbb.box_type;
     return *this;
 }
 
@@ -41,7 +49,8 @@ void SphereBoundBox::buildBox(vector<Vector3f> &points) {
         diameter = range_y;
     if (diameter > range_z)
         diameter = range_z;
-    radius = diameter / 2.0f;
+    radius_ = diameter / 2.0f;
+    box_type = SPHERE_BOX;
 }
 
 void SphereBoundBox::Union(BoundBox &box) {
@@ -53,25 +62,28 @@ void SphereBoundBox::Union(BoundBox &box) {
         diameter = range_y;
     if (diameter > range_z)
         diameter = range_z;
-    radius = diameter / 2.0f;
+    radius_ = diameter / 2.0f;
+    box_type = SPHERE_BOX;
 }
 
-float SphereBoundBox::surfaceArea() { return 4.0 * pow(radius, 2.0) * M_PI; }
+float SphereBoundBox::surfaceArea() { return 4.0 * pow(radius_, 2.0) * M_PI; }
 
 bool SphereBoundBox::isInBox(Vector3f &point) {
-    bool is_in_box = (point - centroid).lpNorm<1>() < radius;
+    bool is_in_box = (point - centroid).norm() < radius_;
     return is_in_box;
 }
 
 pair<Vector3f, Vector3f> SphereBoundBox::getNormal(Vector3f &point) {
     Vector3f normal = (point - centroid).normalized();
-    Vector3f dist = centroid + radius * normal - point;
+    Vector3f dist = centroid + radius_ * normal - point;
     return pair<Vector3f, Vector3f>(dist, normal);
 }
 
-pair<bool, float> SphereBoundBox::intersection(Ray &ray) {
+Intersection SphereBoundBox::intersection(Ray &ray) {
     if (isInBox(ray.position)) {
-        return pair<bool, float>(true, 0);
+        return Intersection{true, 0};
     }
-    return pair<bool, float>(true, 0);
+    return Intersection{true, 0};
+}
+
 }

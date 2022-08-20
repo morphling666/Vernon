@@ -11,6 +11,8 @@
 #define SHADOW_TEXTURE 0x01000
 #define POS_TEXTURE 0x10000
 
+namespace Vernon {
+
 enum GBufferStatus { GBufferSuccess, GBufferFail };
 class GBuffer {
 public:
@@ -30,5 +32,7 @@ public:
     std::vector<GLenum> tex_attach;
     std::vector<GLuint> frameBuffers;
 };
+
+}
 
 #endif

@@ -7,6 +7,9 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <memory>
 
-enum VernomResult { VernomSucess, VernomFail };
+namespace Vernon {
+
+enum VernonResult { VERNON_SUCCESS, VERNON_ERROR };
+}
 
 #endif

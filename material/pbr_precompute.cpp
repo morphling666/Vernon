@@ -3,6 +3,8 @@ using namespace std;
 using namespace Eigen;
 using namespace cv;
 
+namespace Vernon {
+
 Vector3f PBRPrecompute::computeIntegrate(float o_dot_n, float roughness) {
     Vector3f outgoing(sqrt(1.0 - o_dot_n * o_dot_n), 0.0, o_dot_n);
     int sample_num = 1024;
@@ -145,4 +147,4 @@ void PBRPrecompute::preComputeEnergyAverage(std::string &picture, int resolute) 
     cv::imwrite(picture, img);
 }
 
-
+}

@@ -4,6 +4,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 AVLNode *AVL::insertNode(Parabola &v) {
     if (!root) {
         root = new AVLNode(v);
@@ -418,4 +420,6 @@ vector<AVLNode *> &AVL::updateBeachLine(float BeachLine) {
         tmp->updateBreakpoints(BeachLine);
     }
     return *node_list;
+}
+
 }

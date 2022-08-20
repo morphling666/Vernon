@@ -1,10 +1,14 @@
 #include "MyOpenGLWidget.h"
 #include "ui_mainwindow.h"
+#include "basic_shape/mesh/polygon_mesh.h"
+#include "basic_shape/mesh/triangle_mesh.h"
 #include <fstream>
 #include <iostream>
 using namespace std;
 using namespace glm;
 using namespace Eigen;
+
+namespace Vernon {
 
 void BRDF::setScene(Scene *s) { scene = s; }
 
@@ -12,7 +16,7 @@ float BRDF::computeSpecular(Vector3f &normal, Vector3f &middle, Ray &ray) {
     float specular = pow(middle.dot(normal), 10.0);
     if (specular < 0.0)
         return 0.0;
-    Intersection sect = scene->intersectionWithObject(ray);
+    Intersection sect = scene->rayIntersect(ray);
     if (sect.is_hit)
         return 0.0;
     return specular;
@@ -22,15 +26,15 @@ float BRDF::computeDiffuse(Vector3f &normal, Ray &ray) {
     float diffuse = ray.direction.dot(normal);
     if (diffuse < 0.0)
         return 0.0;
-    //    Intersection sect = scene->intersectionWithObject(ray);
+    //    Intersection sect = scene->rayIntersect(ray);
     //    if(sect.is_hit) {
     //        return 0.0f;
     //    }
     return diffuse;
 }
 
-Intersection Scene::intersectionWithObject(Ray &ray) {
-    return bvh.rayIntersection(ray);
+Intersection Scene::rayIntersect(Ray &ray) {
+    return bvh.rayIntersect(ray);
 }
 
 void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
@@ -55,19 +59,20 @@ void Scene::hitObject(QPointF &pos) {
                       world_pos.z / world_pos.w);
     //    cout<<"pos="<<position<<endl;
     //    cout<<"camera="<<camera.position<<endl;
-    selected.clear();
+     selected_objects.clear();
+     BVHNode<Object> *selected = NULL;
     if (!objects.size()) {
-        selected_objects = NULL;
         return;
     }
     Vector3f dir = (position - camera.position).normalized();
     // Ray ray(position, camera.direction);
     Ray ray(camera.position, dir);
-    if ((selected_objects = bvh.intersectionWithObject(ray)) == NULL)
+    if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL)
         return;
-    selected.emplace_back(selected_objects);
-    Mesh *mesh = selected_objects->get_mesh();
-    Vector3f centroid = mesh->getCentriod();
+    int index = obj_ptr_to_id[selected->obj];
+    selected_objects[index] = objects[index];
+
+    Vector3f centroid = selected->obj->getCentriod();
     // cout << "centroid=" << centroid << endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
@@ -78,46 +83,57 @@ void Scene::hitObject(QPointF &pos) {
     current_window->getUI()->angle_x->setValue(0.0);
     current_window->getUI()->angle_y->setValue(0.0);
     current_window->getUI()->angle_z->setValue(0.0);
-    current_window->getUI()->freezed->setChecked(
-        selected_objects->is_freezed());
-    current_window->getUI()->colidable->setChecked(
-        selected_objects->is_colidable());
+    current_window->getUI()->freezed->setChecked(selected->obj->is_freezed());
+    current_window->getUI()->colidable->setChecked(selected->obj->is_colidable());
+}
+
+void Scene::bvhRebuild() {
+    bvh.clear();
+    std::vector<shared_ptr<Object>> bvh_nodes(objects.size());
+    int i = 0;
+    for(auto it = objects.begin(); it != objects.end(); ++it) {
+        bvh_nodes[i] = it->second;
+        ++i;
+    }
+    bvh.buildBVHTree(bvh_nodes);
 }
 
 void Scene::objectUpdate() {
-    if (!selected_objects)
+    if (!selected_objects.size())
         return;
-    double x = current_window->getUI()->pos_x->value();
-    double y = current_window->getUI()->pos_y->value();
-    double z = current_window->getUI()->pos_z->value();
-    double scale_x = current_window->getUI()->scale_x->value();
-    double scale_y = current_window->getUI()->scale_y->value();
-    double scale_z = current_window->getUI()->scale_z->value();
-    double angle_x = current_window->getUI()->angle_x->value();
-    double angle_y = current_window->getUI()->angle_y->value();
-    double angle_z = current_window->getUI()->angle_z->value();
-    Mesh *mesh = selected_objects->get_mesh();
-    bool colide = current_window->getUI()->colidable->isChecked();
-    bool freeze = current_window->getUI()->freezed->isChecked();
-    selected_objects->change_status(colide, freeze);
-    vector<Vector3f> points;
-    mesh->getVertex(points);
-    Vector3f centroid = mesh->getCentriod();
-
-    for (int i = 0; i < points.size(); ++i) {
-        points[i].x() += (x - centroid.x());
-        points[i].y() += (y - centroid.y());
-        points[i].z() += (z - centroid.z());
-        points[i].x() *= scale_x;
-        points[i].y() *= scale_y;
-        points[i].z() *= scale_z;
+    for(auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
+        shared_ptr<PolygonMesh> mesh_obj = dynamic_pointer_cast<PolygonMesh>(it->second);
+        double x = current_window->getUI()->pos_x->value();
+        double y = current_window->getUI()->pos_y->value();
+        double z = current_window->getUI()->pos_z->value();
+        double scale_x = current_window->getUI()->scale_x->value();
+        double scale_y = current_window->getUI()->scale_y->value();
+        double scale_z = current_window->getUI()->scale_z->value();
+        double angle_x = current_window->getUI()->angle_x->value();
+        double angle_y = current_window->getUI()->angle_y->value();
+        double angle_z = current_window->getUI()->angle_z->value();
+        bool colide = current_window->getUI()->colidable->isChecked();
+        bool freeze = current_window->getUI()->freezed->isChecked();
+        mesh_obj->change_status(colide, freeze);
+        unordered_map<int, HalfEdgeVertex *> points = mesh_obj->getVertices();
+        Vector3f centroid = mesh_obj->getCentriod();
+        int size = points.size();
+        for (int i = 0; i < size; ++i) {
+            points[i]->position.x() += (x - centroid.x());
+            points[i]->position.y() += (y - centroid.y());
+            points[i]->position.z() += (z - centroid.z());
+            points[i]->position.x() *= scale_x;
+            points[i]->position.y() *= scale_y;
+            points[i]->position.z() *= scale_z;
+        }
+        mesh_obj->updateVertex(points);
     }
-    mesh->updateVertex(points);
-    bvh.clear();
-    bvh.buildBVHTree(objects);
+    bvhRebuild();
 }
 
-void Scene::deleteObject(Object *obj) {}
+void Scene::deleteObject(std::shared_ptr<Object> &obj) {
+
+}
 
 void Scene::loadGLTFScene(string &filename) {
     fstream gltf(filename);
@@ -127,21 +143,22 @@ void Scene::loadGLTFScene(string &filename) {
     }
 }
 
-void Scene::AddObject(Object *obj) {
-    objects.emplace_back(obj);
-    obj->addScene(this);
-    bvh.clear();
-    bvh.buildBVHTree(objects);
+void Scene::AddObject(const std::shared_ptr<Object> &obj) {
+    int index = objects.size();
+    objects[index] = obj;
+    obj_ptr_to_id[obj] = index;
 
-    vector<Vector3f> normals;
-    vector<Vector3f> vertex;
-    obj->get_mesh()->getNormal(normals);
-    obj->get_mesh()->getVertex(vertex);
-    BRDF brdf;
-    brdf.setScene(this);
-    light_transport_coeff[obj->get_mesh()] =
-        prt.PrecomputeLightTransportSH(normals, vertex, brdf);
-    obj->get_mesh()->updateRenderBuffer(AMBIENT_UPDATE);
+    obj->addToScene(this);
+    bvhRebuild();
+
+    if (obj->trait != VOXEL_MESH) {
+        std::shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
+        unordered_map<int, HalfEdgeVertex *> vertex = poly->getVertices();
+        BRDF brdf;
+        brdf.setScene(this);
+        light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
+        poly->updateRenderBuffer(AMBIENT_UPDATE);
+    }
 
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
@@ -161,21 +178,22 @@ mat4 setTransform(float t_x, float t_y, float t_z, float s_x, float s_y,
     return trans * rot * sc;
 }
 
-void Scene::loadObject(std::string &objPath, objectType type) {
+VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
     ifstream file(objPath);
     if (!file.is_open()) {
         cerr << "object file " << objPath << " open failed" << endl;
-        return;
+        return VERNON_ERROR;
     }
     file.close();
     if (type == POLY_MESH) {
-        Triangle *obj = new Triangle(objPath);
+        shared_ptr<PolygonMesh> obj = make_shared<PolygonMesh>(objPath);
         AddObject(obj);
     } else if (type == POINTS_CLOUD) {
-        Triangle *obj = new Triangle();
-        obj->reconstruct_mesh(objPath);
+        shared_ptr<PolygonMesh> obj = make_shared<PolygonMesh>();
+        obj->reconstructMesh(objPath);
         AddObject(obj);
     }
+    return VERNON_SUCCESS;
 }
 
 void Scene::initScene() {
@@ -474,7 +492,7 @@ void Scene::get_uv() {
         return;
 
     for (auto &obj : objects) {
-        obj->get_uv();
+        obj.second->generateUV();
     }
 }
 
@@ -483,21 +501,16 @@ void Scene::smooth(int level, bool is_global) {
         return;
 
     for (auto &obj : objects) {
-        obj->smooth(level, is_global);
+        obj.second->smooth(level, is_global);
     }
 }
 
 void Scene::subdivision(int level) {
-    for (auto &obj : selected) {
-        // obj->get_mesh()->Subdivision(CATNULLCLARK_SUBDIVISION, level);
-        // obj->get_mesh()->Subdivision(LOOP_SUBDIVISION, level);
-        obj->get_mesh()->geodesicDistanceWithHeatFlow(0);
+    for (auto &obj : selected_objects) {
+        obj.second->subdivision(CATNULLCLARK_SUBDIVISION, level);
+        //shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
+        //poly->geodesicDistanceWithHeatFlow(0);
     }
-
-    //    for (auto &obj : objects) {
-    //        obj->get_mesh()->Subdivision(CATNULLCLARK_SUBDIVISION, level);
-    //        //obj->get_mesh()->Subdivision(LOOP_SUBDIVISION, level);
-    //    }
 }
 
 void Scene::genLOD(int level) {
@@ -505,7 +518,7 @@ void Scene::genLOD(int level) {
         return;
 
     for (auto &obj : objects) {
-        obj->genLOD(level);
+        obj.second->generateLOD(level);
     }
 }
 
@@ -568,11 +581,14 @@ void Scene::render() {
         lightVPs[i] = lights[i]->getLightVPMatrix(aabb_orig.minVertex,
                                                   aabb_orig.maxVertex);
         for (auto &obj : objects) {
-            glm::mat4 obj_model = obj->get_mesh()->model;
-            mat4x4 lightMVP = lightVPs[i] * obj_model;
-            shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
-                                            1, "lightMVP");
-            obj->get_mesh()->getShadowMap();
+            if (obj.second->trait != VOXEL_MESH) {
+                shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+                glm::mat4 obj_model = poly_obj->getModel();
+                mat4x4 lightMVP = lightVPs[i] * obj_model;
+                shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
+                                                1, "lightMVP");
+                poly_obj->renderShadowMap();
+            }
         }
     }
     shadowShader.shaderRelease();
@@ -606,14 +622,14 @@ void Scene::render() {
         gbufferShader.SetUniformLocation(&(lights[i]->type), SCALE_INT, 1,
                                          "lightType");
         for (auto &obj : objects) {
-            glm::mat obj_model = obj->get_mesh()->model;
+            glm::mat obj_model = obj.second->getModel();
             gbufferShader.SetUniformLocation(glm::value_ptr(obj_model),
                                              MATRIX4x4, 1, "model");
             mat4x4 lightMVP = lightVPs[i] * obj_model;
             gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP),
                                              MATRIX4x4, 1, "lightMVP");
-            obj->get_mesh()->setShadowMap(lightMVP, shadowTexture);
-            // obj->get_mesh()->getGBuffers();
+            obj.second->setShadowMap(lightMVP, shadowTexture);
+            // obj.second->renderGBuffers();
         }
     }
     gbufferShader.shaderRelease();
@@ -624,10 +640,12 @@ void Scene::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     for (auto &obj : objects) {
-        obj->get_mesh()->setGBuffer(buffer);
-        obj->get_mesh()->enableGlobalIllumination = enableGlobalIllumination;
-        // obj->get_mesh()->model = tvec[i++] * model;
-        obj->render(renderMode);
+        if (obj.second->trait != VOXEL_MESH) {
+            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+            poly_obj->setGBuffer(buffer);
+            poly_obj->enableGlobalIllumination();
+            poly_obj->render(renderMode);
+        }
     }
     // release resource
     buffer.release();
@@ -639,11 +657,11 @@ void Scene::render() {
 
 void Scene::initMotion(float fps) {
     motion.setFrame(fps);
-    for (auto &obj : objects) {
-        Material *m = obj->get_mesh()->getMaterial();
-        if (m->sim_elem)
-            motion.addObject(obj);
-    }
+//    for (auto &obj : objects) {
+//        Material *m = obj->get_mesh()->getMaterial();
+//        if (m->sim_elem)
+//            motion.addObject(obj);
+//    }
 }
 
 void Scene::resetMotion() { motion.reset(); }
@@ -651,7 +669,7 @@ void Scene::resetMotion() { motion.reset(); }
 void Scene::updateMotion() { motion.update(); }
 
 void Scene::applyMaterial() {
-    if (!selected_objects)
+    if (!selected_objects.size())
         return;
     Vector3f ambient(0.005, 0.005, 0.005);
     Vector3f diffuse(0.5, 0.5, 0.5);
@@ -668,34 +686,59 @@ void Scene::applyMaterial() {
     specular.y() = current_window->getUI()->specular_y->value();
     specular.z() = current_window->getUI()->specular_z->value();
 
+    for (auto &obj: selected_objects) {
+        shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+        poly_obj->applyMaterial(make_shared<Material>(ambient, diffuse, specular));
+    }
+}
+
+void Scene::applyPhysicalTrait() {
+    if (!selected_objects.size())
+        return;
     PhysicalTraits trait = NONE_TRAIT;
-    if (current_window->getUI()->cloth->isChecked())
-        trait = CLOTH;
-    else if (current_window->getUI()->rigid_body->isChecked())
-        trait = RIGID_BODY;
-    else if (current_window->getUI()->elastic_body->isChecked())
-        trait = ELASTIC_BODY;
-    else if (current_window->getUI()->fluid->isChecked())
-        trait = FLUID;
     BoundBoxType box_type = AXIS_ALIGNED_BOX;
     if (current_window->getUI()->sphere_box->isChecked())
         box_type = SPHERE_BOX;
 
-    Mesh *mesh = selected_objects->get_mesh();
+    for (auto &obj: selected_objects) {
+        shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+        if (current_window->getUI()->cloth->isChecked()) {
+            trait = CLOTH;
+            poly_obj->applyPhysicalTrait(make_shared<Cloth>(box_type));
+        }
+        else if (current_window->getUI()->rigid_body->isChecked()) {
+            trait = RIGID_BODY;
+            poly_obj->applyPhysicalTrait(make_shared<RigidBody>(box_type));
+        }
+        else if (current_window->getUI()->elastic_body->isChecked()) {
+            trait = ELASTIC_BODY;
+            poly_obj->applyPhysicalTrait(make_shared<ElasticBody>(box_type));
+        }
+        else if (current_window->getUI()->fluid->isChecked()) {
+            trait = FLUID;
+            poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
+        }
+    }
+}
 
-    mesh->applyMaterial(ambient, diffuse, specular, trait, box_type,
-                        selected_objects);
+void Scene::resetPhysicalTrait() {
+
 }
 
 void Scene::resetMaterial() {
-    if (!selected_objects)
+    if (!selected_objects.size())
         return;
-    Mesh *mesh = selected_objects->get_mesh();
-    mesh->resetMaterial();
+    for (auto &obj: selected_objects) {
+        shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+        poly_obj->resetMaterial();
+    }
 }
 
 Scene::~Scene() {
     for (auto &obj : objects) {
-        delete obj;
+        obj.second.reset();
     }
+    objects.clear();
+}
+
 }

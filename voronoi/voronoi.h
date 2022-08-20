@@ -2,7 +2,7 @@
 #define VORONOI_H
 
 #include "AVL.h"
-#include "basic_shape/mesh/mesh.h"
+#include "basic_shape/mesh/polygon_mesh.h"
 #include <functional>
 #include <queue>
 #include <vector>
@@ -12,6 +12,7 @@ using namespace Eigen;
 
 #define DELAUNAY 1
 #define VORONOI 2
+namespace Vernon {
 
 struct Event {
     Event() {}
@@ -56,8 +57,8 @@ class Voronoi {
 public:
     Voronoi() {
         BeachLine = new AVL();
-        DelaunayMesh = new Mesh();
-        VoronoiMesh = new Mesh();
+        DelaunayMesh = new PolygonMesh();
+        VoronoiMesh = new PolygonMesh();
         display_mode = 0;
     }
     void randomMovePoints();
@@ -96,10 +97,12 @@ private:
     std::priority_queue<Event> events;
     std::vector<AVLNode *> node_list;
     AVL *BeachLine;
-    Mesh *DelaunayMesh;
-    Mesh *VoronoiMesh;
+    PolygonMesh *DelaunayMesh;
+    PolygonMesh *VoronoiMesh;
     float guideline;
     int display_mode;
 };
+
+}
 
 #endif

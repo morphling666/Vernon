@@ -7,6 +7,8 @@
 #include "fluid.h"
 #include "rigid_body.h"
 
+namespace Vernon {
+
 class Motion {
 public:
     Motion() {}
@@ -21,5 +23,7 @@ private:
     std::vector<PhysicalElement *> objects;
     float frame_interval;
 };
+
+}
 
 #endif // MOTION_H

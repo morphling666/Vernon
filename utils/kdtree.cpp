@@ -7,6 +7,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 bool compareX(const Vector3f &a, const Vector3f &b) {
     if (abs(a.x() - b.x()) < 1e-6) {
         if (abs(a.y() - b.y()) < 1e-6) {
@@ -205,4 +207,6 @@ void KdTree::printNode() {
         q = tmp;
         cout << endl;
     }
+}
+
 }

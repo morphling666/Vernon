@@ -1,7 +1,12 @@
 #include "MyOpenGLWidget.h"
 #include "ui_mainwindow.h"
+#include "basic_shape/mesh/triangle_mesh.h"
+#include "basic_shape/cube.h"
+#include "basic_shape/plane.h"
+#include "basic_shape/sphere.h"
 #include <chrono>
 using namespace glm;
+using namespace Vernon;
 
 void MyOpenGLWidget::initializeGL() {
 
@@ -197,7 +202,7 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         break;
     }
     case Qt::Key_Delete: {
-        scene->deleteObject(scene->getSelectedObject());
+        //scene->deleteObject(scene->getSelectedObject());
         break;
     }
     case Qt::Key_L: {
@@ -280,20 +285,20 @@ void MyOpenGLWidget::wheelEvent(QWheelEvent *event) {
 }
 
 void MyOpenGLWidget::generate_sphere() {
-    Triangle *obj = new Triangle();
-    obj->generateShpere();
-    scene->AddObject(obj);
+    shared_ptr<Sphere> sphere = make_shared<Sphere>();
+    sphere->generateShpere();
+    scene->AddObject(sphere);
     update();
 }
 
 void MyOpenGLWidget::generate_cube() {
-    Cube *cube = new Cube();
+    shared_ptr<Cube> cube = make_shared<Cube>();
     scene->AddObject(cube);
     update();
 }
 
 void MyOpenGLWidget::generate_plane() {
-    Plane *plane = new Plane();
+    shared_ptr<Plane> plane = make_shared<Plane>();
     scene->AddObject(plane);
     update();
 }

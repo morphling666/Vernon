@@ -10,6 +10,8 @@
 #include <iostream>
 #include <unordered_map>
 
+namespace Vernon {
+
 class ImplicitSurface {
 public:
     virtual float compute(Eigen::Vector3f &v) = 0;
@@ -26,23 +28,6 @@ struct Vector3fCmp {
         } else
             return v1.z() > v2.z();
     }
-};
-
-class SphereSurface : public ImplicitSurface {
-public:
-    SphereSurface() { radius = 0.5f; }
-    SphereSurface(float r) { radius = r; }
-    float compute(Eigen::Vector3f &v) {
-        float value =
-            pow(v.x(), 2) + pow(v.y(), 2) + pow(v.z(), 2) - radius * radius;
-        // float value =  sqrt(pow(v.x(), 2) + pow(v.z(), 2)) + v.y();
-        // float value =  v.y() - pow(v.z(), 2) + pow(v.x(), 2);
-        // std::cout<<value<<std::endl;
-        return value;
-    }
-
-private:
-    float radius;
 };
 
 #define ThinPlateSpline 0
@@ -715,5 +700,7 @@ public:
         {0, 3, 8, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
         {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
 };
+
+}
 
 #endif // MARCHING_CUBES_H

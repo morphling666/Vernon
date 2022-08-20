@@ -3,10 +3,12 @@
 
 #include "basic_shape/object.h"
 #include "types/types.h"
-#include <iostream>
+#include "physical_element.h"
+
+namespace Vernon {
 
 struct RigidBody : public PhysicalElement {
-    RigidBody();
+    RigidBody(BoundBoxType type = AXIS_ALIGNED_BOX);
     RigidBody(Object *o, float m = 10.0f);
     void recordInitState();
     void basicInit();
@@ -42,5 +44,7 @@ struct RigidBody : public PhysicalElement {
     // BoundBox box;
     Object *obj;
 };
+
+}
 
 #endif

@@ -2,6 +2,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 std::unique_ptr<Plane> Terrain::diamondSquareMethod(size_t sz, vector<float> &heights) {
     size_t width = (1 << static_cast<size_t>(ceil(log2(sz))));
     std::unique_ptr<Plane> terrain(new Plane());
@@ -45,4 +47,6 @@ Plane *Terrain::perlinNoiseMathod(size_t sz) {
     }
     Plane *terrain = new Plane(width, width, width, width, height_map);
     return terrain;
+}
+
 }

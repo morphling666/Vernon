@@ -2,6 +2,10 @@
 #define PRT_H
 
 #include <eigen3/Eigen/Eigen>
+#include <unordered_map>
+#include "basic_shape/mesh/HalfEdge.h"
+
+namespace Vernon {
 
 const int kHardCodedOrderLimit = 4;
 const int kCacheSize = 16;
@@ -389,16 +393,13 @@ public:
     PrecomputeCubemapSH(const int &width, const int &height,
                         std::vector<Eigen::Vector3f> &pixels);
 
-    std::vector<std::vector<float>> &
-    PrecomputeLightTransportSH(std::vector<Eigen::Vector3f> &normals,
-                               std::vector<Eigen::Vector3f> &vertex,
+    std::unordered_map<int, std::vector<float>> &
+    PrecomputeLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex,
                                BRDF &brdf);
-    void PrecomputeGlossyLightTransportSH(std::vector<Eigen::Vector3f> &normals,
-                                          std::vector<Eigen::Vector3f> &vertex,
+    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex,
                                           BRDF &brdf);
-    std::vector<std::vector<float>> &
-    evalLightTransport(std::vector<Eigen::Vector3f> &normals,
-                       std::vector<Eigen::Vector3f> &vertex,
+    std::unordered_map<int, std::vector<float>> &
+    evalLightTransport(std::unordered_map<int, HalfEdgeVertex *> &vertex,
                        Eigen::Vector3f &view);
     float CalcPreArea(const float &x, const float &y) {
         return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0));
@@ -437,12 +438,14 @@ public:
     };
     std::vector<Eigen::Vector3f> cubemapDirs;
     std::vector<float> light_coeff;
-    std::vector<std::vector<float>> transport_coeff;
-    std::vector<std::vector<std::vector<float>>> glossy_coeff;
+    std::unordered_map<int, std::vector<float>> transport_coeff;
+    std::unordered_map<int, std::vector<std::vector<float>>> glossy_coeff;
     SphericalHarmonics sh;
     int SHOrder = 3;
     int envSamples = 64;
     int viewSamples = 64;
 };
+
+}
 
 #endif

@@ -1,6 +1,8 @@
 #include "gbuffer.h"
 using namespace std;
 
+namespace Vernon {
+
 GBuffer::GBuffer() {}
 
 GBuffer::GBuffer(const GBuffer &buffer) {
@@ -116,4 +118,6 @@ void GBuffer::release() {
     glDeleteTextures(activeTextureID.size(), activeTextureID.data());
     glDeleteFramebuffers(frameBuffers.size(), frameBuffers.data());
     activeTextureID.clear();
+}
+
 }

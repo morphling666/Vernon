@@ -7,6 +7,8 @@
 using namespace std;
 using namespace Eigen;
 
+namespace Vernon {
+
 void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     size_t n = points_map.size();
     GLfloat *point = new GLfloat[3 * n];
@@ -44,9 +46,9 @@ void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     DelaunayMesh->scalePoints(width, height);
     VoronoiMesh->scalePoints(width, height);
     if (display_mode & DELAUNAY)
-        DelaunayMesh->render_edge();
+        DelaunayMesh->renderEdge();
     if (display_mode & VORONOI)
-        VoronoiMesh->render_edge();
+        VoronoiMesh->renderEdge();
 }
 
 void Voronoi::setDisplay(bool is_displayed, int mode) {
@@ -391,8 +393,8 @@ void Voronoi::resetRuntimeResource() {
     delete BeachLine;
     delete DelaunayMesh;
     delete VoronoiMesh;
-    VoronoiMesh = new Mesh();
-    DelaunayMesh = new Mesh();
+    VoronoiMesh = new PolygonMesh();
+    DelaunayMesh = new PolygonMesh();
     BeachLine = new AVL();
 }
 
@@ -430,4 +432,6 @@ void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
         else
             continue;
     }
+}
+
 }

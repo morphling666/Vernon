@@ -1,19 +1,13 @@
 #ifndef CUBE_H
 #define CUBE_H
 
-#include "object.h"
+#include "mesh/polygon_mesh.h"
 
-class Cube : public Object {
+namespace Vernon {
+
+class Cube : public PolygonMesh {
 public:
     Cube();
-    void render_vertex();
-    void render_edge();
-    void render_face();
-    void render(int renderMode);
-    void get_uv();
-    void smooth(int level, bool is_global);
-    void genLOD(int level);
-    void addScene(Scene *scene);
     void quadMesh();
     void triangleMesh();
     ~Cube();
@@ -27,5 +21,7 @@ private:
         {0.5f, 0.5f, 0.5f},    {0.5f, 0.5f, -0.5f},
     };
 };
+
+}
 
 #endif

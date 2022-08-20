@@ -2,8 +2,10 @@
 #define CLOTH_H
 
 #include "basic_shape/object.h"
+#include "physical_element.h"
+#include "basic_shape/mesh/mesh.h"
 
-class Object;
+namespace Vernon {
 
 enum SolverType { IMPLICIT, PBD };
 
@@ -11,7 +13,7 @@ struct RigidBody;
 
 class Cloth : public PhysicalElement {
 public:
-    Cloth();
+    Cloth(BoundBoxType type = AXIS_ALIGNED_BOX);
     Cloth(Object *o, SolverType st = IMPLICIT);
     void initStatus();
     void resetStatus();
@@ -32,5 +34,7 @@ public:
     std::vector<Eigen::Vector3f> velocity;
     std::unordered_set<int> fixed_points;
 };
+
+}
 
 #endif
