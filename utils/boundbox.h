@@ -37,7 +37,7 @@ public:
     virtual float surfaceArea();
     Eigen::Vector3f getCenter() { return centroid; }
     std::unique_ptr<std::vector<BoundBox>> getOctNodes() {
-        std::unique_ptr<std::vector<BoundBox>> boxes;
+        std::unique_ptr<std::vector<BoundBox>> boxes(new std::vector<BoundBox>());
         float mid_x = (minVertex.x() + maxVertex.x()) / 2.0;
         float mid_y = (minVertex.y() + maxVertex.y()) / 2.0;
         float mid_z = (minVertex.z() + maxVertex.z()) / 2.0;

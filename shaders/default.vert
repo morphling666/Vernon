@@ -41,6 +41,7 @@ void main()
     outNormal = vec4(model * skinMatrix * vec4(inNormal, 0.0)).xyz;
     //outNormal = inNormal;
     outPos = vec4(model * skinMatrix * vec4(aPos, 1.0)).xyz;
+    outPos = aPos;
     texCoord = inTex;
     ShadowCoord = depthMVP * vec4(aPos, 1.0);
     outLa = inLa;

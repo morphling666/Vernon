@@ -85,8 +85,8 @@ public:
         lights.emplace_back(std::move(l));
     }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
-    void strokeSampleApply();
-    void strokeSampleStart(QPointF &cur_pos, QPointF &prev_pos);
+    void strokeTerminate();
+    void strokeSampling(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
     void updateWheelMove(QPointF &delta);
     void setCurrentWindow(MyOpenGLWidget *widget);

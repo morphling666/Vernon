@@ -139,4 +139,6 @@ DISTFILES += \
     shaders/ssr.frag \
     shaders/ssr.vert \
     shaders/geodesic.frag \
-    shaders/geodesic.vert
+    shaders/geodesic.vert \
+    shaders/stroke.frag \
+    shaders/stroke.vert
