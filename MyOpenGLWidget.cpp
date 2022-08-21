@@ -122,10 +122,11 @@ void MyOpenGLWidget::status_update() {
 
 void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
+        press_pos = event->position();
+        // cout << "left click" << endl;
         if (event->modifiers() == Qt::ShiftModifier) {
             cout << "shift + left click" << endl;
         } else if (event->modifiers() == Qt::NoModifier) {
-            press_pos = event->position();
             scene->hitObject(press_pos);
         }
     }
@@ -133,7 +134,7 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
 
 void MyOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
     if (event->buttons() == Qt::LeftButton) {
-        scene->strokeSampleApply();
+        scene->strokeTerminate();
     }
     update();
 }
@@ -149,7 +150,7 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
     } else if (event->buttons() == Qt::LeftButton) {
         QPointF cur_pos = event->position();
         QPointF prev_pos = press_pos;
-        scene->strokeSampleStart(cur_pos, prev_pos);
+        scene->strokeSampling(cur_pos, prev_pos);
         press_pos = cur_pos;
     }
     update();

@@ -23,6 +23,18 @@ void printMatrix(glm::mat<row, col, float> &mat) {
 }
 
 template<typename T>
+void downSampling(std::vector<T> &data, float freq) {
+    assert(freq > 0);
+    std::vector<T> tmp;
+    int data_size = data.size();
+    int stride = std::max(1, static_cast<int>(data_size * freq));
+    for(int i = 0; i < data_size; i += stride) {
+        tmp.emplace_back(data[i]);
+    }
+    data = tmp;
+}
+
+template<typename T>
 T lerp(T a, T b, T t) {
     return a + t * (b - a);
 }

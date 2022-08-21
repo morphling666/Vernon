@@ -2,7 +2,7 @@
 #define STROKE_H
 
 #include "Shader.h"
-#include "basic_shape/object.h"
+#include "basic_shape/mesh/voxel_mesh.h"
 #include "basic_shape/curve.h"
 
 namespace Vernon {
@@ -12,15 +12,22 @@ class Scene;
 class Stroke {
 public:
     Stroke(Scene *sc);
-    void addSamplePoint(Eigen::Vector2f &pos);
-    virtual void strokeDisplay() {}
-    virtual void apply() {}
+    void strokeSampling(Eigen::Vector2f &pos);
+    void strokePointDisplay();
+    void strokeFaceDisplay();
+    virtual void strokeDisplay();
+    virtual void strokeTerminate();
 protected:
     Scene *scene;
     std::vector<Eigen::Vector2f> sample_points;
     std::unique_ptr<Curve> curve;
-    std::unique_ptr<Object> object;
-    Shader shader;
+    std::shared_ptr<PolygonMesh> mesh;
+    std::vector<Eigen::Vector3f> mesh_points;
+    std::unordered_set<int> mesh_faces;
+    std::vector<float> mesh_points_buffer;
+    GLuint VAO, VBO;
+    Shader vertexShader;
+    Shader faceShader;
     Eigen::Vector3f centroid;
     float radius;
 };

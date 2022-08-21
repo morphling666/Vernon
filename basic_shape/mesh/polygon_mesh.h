@@ -67,7 +67,7 @@ public:
     void geodesicDistanceWithHeatFlow(int vertex_id);
     void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_map<int, bool> &boundry_vertex,
                                 int face_id, Eigen::Vector3f &center_point, float radius);
-    std::unordered_set<int> getNeighbourFaceRegion(int face_id, Eigen::Vector3f &center_point, float radius);
+    void getNeighbourFaceRegion(std::unordered_set<int> &faces, int face_id, Eigen::Vector3f &center_point, float radius);
     void generateImplicitSurface(ImplicitSurface *surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
                                  Grid &grid);
@@ -95,6 +95,7 @@ public:
     std::unique_ptr<std::vector<HalfEdgeVertex *>> getMeshBoundry(int index);
     // calculate intersection between mesh and ray
     Intersection rayIntersect(Ray &ray) override;
+    MeshIntersection rayIntersectWithMesh(Ray &ray);
 
     // rendering primitives prepare
     void prepareForRender();
@@ -105,6 +106,7 @@ public:
     void renderNormal() override;
     void renderCoordinates() override;
     void renderGeodesic() override;
+
     void enableGlobalIllumination() { globalIllumination = true; }
     void disableGlobalIllumination() { globalIllumination = false; }
     // render pass related data
@@ -124,7 +126,7 @@ public:
 
     void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
 
-    void buildHierachyMeshGroup(MeshGroup &parent_mesh, int level);
+    void buildHierachyMeshGroup(std::shared_ptr<MeshGroup> &parent_mesh, int level);
     void buildHierachyBoundBox();
     void updateVertex(std::unordered_map<int, HalfEdgeVertex *> &vertex) {
         vertex_map = vertex;
@@ -147,6 +149,7 @@ public:
     std::unordered_map<int, HalfEdgeVertex *> &getVertices();
     std::map<std::pair<int, int>, HalfEdgeEdge *> &getEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
+    std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
     Eigen::Vector3f &getCentriod() { return coord.origin; }
     BoundBox &getBoundBox() override { return topBoundBox; }
     // runtime modify vertex data
@@ -216,7 +219,7 @@ protected:
     bool globalIllumination = false;
     //Eigen::Vector3f centriod;
     std::unordered_map<std::string, MeshGroup> mesh_group;
-    std::vector<MeshGroup> hierarchy_mesh;
+    std::vector<std::shared_ptr<MeshGroup>> hierarchy_mesh;
     BVHTree<MeshGroup> bvh;
     Shader coordShader;
     Shader vertexShader;

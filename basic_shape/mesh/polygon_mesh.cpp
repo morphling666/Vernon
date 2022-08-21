@@ -86,47 +86,92 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
 }
 
 Intersection PolygonMesh::rayIntersect(Ray &ray) {
-    return bvh.rayIntersect(ray);
-//    Intersection intersect;
-//    intersect.t = numeric_limits<float>::max();
-//    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
-//        HalfEdgeEdge *edge = it->second->edge;
-//        Vector3f v0 = true_vertex_position[edge->vertex->vertex_id];
-//        Vector3f v1 = true_vertex_position[edge->next->vertex->vertex_id];
-//        Vector3f v2 = true_vertex_position[edge->next->next->vertex->vertex_id];
-//        Vector3f e1 = v1 - v0;
-//        Vector3f e2 = v2 - v0;
-//        Vector3f P = ray.direction.cross(e2);
-//        Vector3f T;
-//        float det = P.dot(e1);
-//        if (det > 0)
-//            T = ray.position - v0;
-//        else {
-//            T = v0 - ray.position;
-//            det = -det;
-//        }
-//        // cout<<"det = "<<det<<endl;
-//        //        if (det < 1e-4) {
-//        //            continue;
-//        //        }
-//        float u = T.dot(P);
-//        // cout<<"u = "<<u<<endl;
-//        if (u < 0.0 || u > det)
-//            continue;
-//        Vector3f Q = T.cross(e1);
-//        float v = ray.direction.dot(Q);
-//        // cout<<"v = "<<u<<endl;
-//        if (v < 0.0 || u + v > det)
-//            continue;
-//        float t = e2.dot(Q);
-//        t /= det;
+    //return bvh.rayIntersect(ray);
+    Intersection intersect;
+    intersect.t = numeric_limits<float>::max();
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        HalfEdgeEdge *edge = it->second->edge;
+        Vector3f v0 = true_vertex_position[edge->vertex->vertex_id];
+        Vector3f v1 = true_vertex_position[edge->next->vertex->vertex_id];
+        Vector3f v2 = true_vertex_position[edge->next->next->vertex->vertex_id];
+        Vector3f e1 = v1 - v0;
+        Vector3f e2 = v2 - v0;
+        Vector3f P = ray.direction.cross(e2);
+        Vector3f T;
+        float det = P.dot(e1);
+        if (det > 0)
+            T = ray.position - v0;
+        else {
+            T = v0 - ray.position;
+            det = -det;
+        }
+        // cout<<"det = "<<det<<endl;
+        //        if (det < 1e-4) {
+        //            continue;
+        //        }
+        float u = T.dot(P);
+        // cout<<"u = "<<u<<endl;
+        if (u < 0.0 || u > det)
+            continue;
+        Vector3f Q = T.cross(e1);
+        float v = ray.direction.dot(Q);
+        // cout<<"v = "<<u<<endl;
+        if (v < 0.0 || u + v > det)
+            continue;
+        float t = e2.dot(Q);
+        t /= det;
 
-//        if (t < intersect.t && t > 0.01) {
-//            intersect.is_hit = true;
-//            intersect.t = t;
-//        }
-//    }
-//    return intersect;
+        if (t < intersect.t && t > 0.01) {
+            intersect.is_hit = true;
+            intersect.t = t;
+        }
+    }
+    return intersect;
+}
+
+MeshIntersection PolygonMesh::rayIntersectWithMesh(Ray &ray) {
+    MeshIntersection intersect;
+    intersect.t = numeric_limits<float>::max();
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        HalfEdgeEdge *edge = it->second->edge;
+        Vector3f v0 = true_vertex_position[edge->vertex->vertex_id];
+        Vector3f v1 = true_vertex_position[edge->next->vertex->vertex_id];
+        Vector3f v2 = true_vertex_position[edge->next->next->vertex->vertex_id];
+        Vector3f e1 = v1 - v0;
+        Vector3f e2 = v2 - v0;
+        Vector3f P = ray.direction.cross(e2);
+        Vector3f T;
+        float det = P.dot(e1);
+        if (det > 0)
+            T = ray.position - v0;
+        else {
+            T = v0 - ray.position;
+            det = -det;
+        }
+        // cout<<"det = "<<det<<endl;
+        //        if (det < 1e-4) {
+        //            continue;
+        //        }
+        float u = T.dot(P);
+        // cout<<"u = "<<u<<endl;
+        if (u < 0.0 || u > det)
+            continue;
+        Vector3f Q = T.cross(e1);
+        float v = ray.direction.dot(Q);
+        // cout<<"v = "<<u<<endl;
+        if (v < 0.0 || u + v > det)
+            continue;
+        float t = e2.dot(Q);
+        t /= det;
+
+        if (t < intersect.t && t > 0.01) {
+            intersect.is_hit = true;
+            intersect.t = t;
+            intersect.face_index = it->first;
+            intersect.hit_pos = ray.position + t * ray.direction;
+        }
+    }
+    return intersect;
 }
 
 void PolygonMesh::initShader() {
@@ -795,7 +840,7 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
     string line;
     vector<Vector3f> normals;
     vector<Vector2f> textures;
-    string cur_mesh_group_name = "DefaultMeshGroup";
+    string cur_mesh_group_name = "VernonDefaultMeshGroup";
 
     MeshGroup current_mesh_group(this);
     while (getline(file, line)) {
@@ -914,27 +959,27 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
     return VERNON_SUCCESS;
 }
 
-void PolygonMesh::buildHierachyMeshGroup(MeshGroup &parent_mesh, int level) {
-    if(level > 3) {
+void PolygonMesh::buildHierachyMeshGroup(std::shared_ptr<MeshGroup> &parent_mesh, int level) {
+    if(level >= 3) {
         hierarchy_mesh.emplace_back(parent_mesh);
         return;
     }
-    unique_ptr<vector<BoundBox>> boxes = parent_mesh.box.getOctNodes();
+    unique_ptr<vector<BoundBox>> boxes = parent_mesh->box.getOctNodes();
     for(int i = 0; i < 8; ++i) {
-        MeshGroup group;
-        for(auto it = parent_mesh.vertex_index.begin(); it != parent_mesh.vertex_index.end(); ++it) {
+        std::shared_ptr<MeshGroup> group = make_shared<MeshGroup>(parent_mesh->parent);
+        for(auto it = parent_mesh->vertex_index.begin(); it != parent_mesh->vertex_index.end(); ++it) {
             HalfEdgeVertex *v = vertex_map[*it];
-            if(parent_mesh.box.isInBox(v->position)){
-                group.vertex_index.insert(v->vertex_id);
+            if(boxes->at(i).isInBox(v->position)){
+                group->vertex_index.insert(v->vertex_id);
                 unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(*it);
                 int sz = face_set->size();
                 for(int j = 0; j < sz; ++j) {
-                    group.face_index.insert(face_set->at(j)->face_id);
+                    group->face_index.insert(face_set->at(j)->face_id);
                 }
             }
         }
-        if(group.vertex_index.size()) {
-            group.box = boxes->at(i);
+        if(group->vertex_index.size()) {
+            group->box = boxes->at(i);
             buildHierachyMeshGroup(group, level + 1);
         }
 
@@ -964,16 +1009,18 @@ void PolygonMesh::buildHierachyBoundBox() {
         max_z = tmp_vertex.z > max_z ? tmp_vertex.z : max_z;
     }
     topBoundBox.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
-//    MeshGroup whole_mesh;
-//    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-//        whole_mesh.vertex_index.insert(it->first);
-//    }
-//    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-//        whole_mesh.face_index.insert(it->first);
-//    }
-//    whole_mesh.box = topBoundBox;
-
-//    buildHierachyMeshGroup(whole_mesh, 0);
+    std::shared_ptr<MeshGroup> whole_mesh = make_shared<MeshGroup>(this);
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        whole_mesh->vertex_index.insert(it->first);
+    }
+    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+        whole_mesh->face_index.insert(it->first);
+    }
+    whole_mesh->box = topBoundBox;
+    cout<<"start build"<<endl;
+    buildHierachyMeshGroup(whole_mesh, 0);
+    cout<<"start build bvh"<<endl;
+    bvh.buildBVHTree(hierarchy_mesh);
     // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
@@ -1920,24 +1967,29 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
     }
 }
 
-void PolygonMesh::getNeighbourFaceRegion(std::unordered_set<int> &faces, unordered_map<int, bool> &boundry_vertex, int face_id,
+void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_map<int, bool> &boundry_vertex, int face_id,
                                   Vector3f &center_point, float radius) {
     if (faces.find(face_id) != faces.end())
         return;
     faces.insert(face_id);
+    unordered_map<int, bool> increment_boundry;
     HalfEdgeFace *face = face_map[face_id];
     HalfEdgeEdge *edge = face->edge;
     HalfEdgeEdge *tmp = edge;
     do {
-        boundry_vertex.insert({tmp->vertex->vertex_id, false});
+        if (boundry_vertex.find(tmp->vertex->vertex_id) == boundry_vertex.end()) {
+            increment_boundry.insert({tmp->vertex->vertex_id, false});
+            boundry_vertex.insert({tmp->vertex->vertex_id, false});
+        }
         tmp = tmp->next;
     }while(tmp != edge);
-    for(auto it = boundry_vertex.begin(); it != boundry_vertex.end(); ++it) {
+    for(auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
         float dist = (vertex_map[it->first]->position - center_point).norm();
         if (dist >= radius)
             it->second = true;
     }
-    for(auto it = boundry_vertex.begin(); it != boundry_vertex.end(); ++it) {
+
+    for(auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
         if(!it->second) {
             unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(it->first);
             int sz = face_set->size();
@@ -1948,11 +2000,10 @@ void PolygonMesh::getNeighbourFaceRegion(std::unordered_set<int> &faces, unorder
     }
 }
 
-unordered_set<int> PolygonMesh::getNeighbourFaceRegion(int face_id, Eigen::Vector3f &center_point, float radius) {
-    unordered_set<int> faces;
+void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, int face_id, Vector3f &center_point, float radius)
+{
     unordered_map<int, bool> boundry_vertex;
     getNeighbourFaceRegion(faces, boundry_vertex, face_id, center_point, radius);
-    return faces;
 }
 
 void PolygonMesh::ComputeVertexNormal() {
@@ -1968,12 +2019,20 @@ void PolygonMesh::ComputeVertexNormal() {
 
 void PolygonMesh::meshFinalized() {
     // use for PolygonMesh simplify (qudric error algorithm)
-    cout<<"phase 1"<<endl;
+    if (!mesh_group.size()) {
+        MeshGroup whole_mesh(this);
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+            whole_mesh.vertex_index.insert(it->first);
+        }
+        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+            whole_mesh.face_index.insert(it->first);
+        }
+        mesh_group["VernonDefaultMeshGroup"] = whole_mesh;
+    }
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         updateErrorMap(i, getAdjacentEdge(i));
     }
-    cout<<"phase 2"<<endl;
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.first;
         int v = it->first.second;
@@ -1986,7 +2045,6 @@ void PolygonMesh::meshFinalized() {
             // cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
         }
     }
-    cout<<"phase 3"<<endl;
     ComputeVertexNormal();
     // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 16, 0.0f);
@@ -2017,7 +2075,6 @@ void PolygonMesh::meshFinalized() {
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
     coord.origin /= vertex_map.size();
-    cout<<"phase 4"<<endl;
     Texture tex;
     for (auto group = mesh_group.begin(); group != mesh_group.end(); ++group) {
         if (group->second.material->diffuseTextureId == -1) {
@@ -2030,7 +2087,6 @@ void PolygonMesh::meshFinalized() {
         }
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end(); ++face_iter) {
             int j = *face_iter;
-            cout<<"face id="<<j<<endl;
             if (faces_index[j].size() == 3) {
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][0]);
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][1]);
@@ -2041,9 +2097,7 @@ void PolygonMesh::meshFinalized() {
             }
         }
     }
-    cout<<"phase 5"<<endl;
     buildHierachyBoundBox();
-    cout<<"phase 6"<<endl;
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {

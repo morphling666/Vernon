@@ -66,9 +66,19 @@ void Scene::hitObject(QPointF &pos) {
     }
     Vector3f dir = (position - camera.position).normalized();
     // Ray ray(position, camera.direction);
+    auto now = chrono::system_clock::now();
+    auto ms = chrono::duration_cast<chrono::milliseconds>(
+        now.time_since_epoch());
+
     Ray ray(camera.position, dir);
     if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL)
         return;
+
+    auto end = chrono::system_clock::now();
+    auto end_ms = chrono::duration_cast<chrono::milliseconds>(
+        end.time_since_epoch());
+     cout<<"time="<<end_ms.count() - ms.count() <<endl;
+
     int index = obj_ptr_to_id[selected->obj];
     selected_objects[index] = objects[index];
 
@@ -362,15 +372,21 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
     view = rotation * translation;
 }
 
-void Scene::strokeSampleApply() {}
+void Scene::strokeTerminate() {
+    active_stroke->strokeTerminate();
+}
 
-void Scene::strokeSampleStart(QPointF &cur_pos, QPointF &prev_pos) {
+void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
     //    QPointF offset = cur_pos - prev_pos;
     //    vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight /
     //    2,
     //              0.0f, 1.0f);
-    Vector2f pos(cur_pos.x() / screenWidth / 2, cur_pos.y() / screenHeight / 2);
-    active_stroke->addSamplePoint(pos);
+    Vector2f pos;
+    pos.x() = (cur_pos.x() - (current_window->width() >> 1)) /
+                   (current_window->width() >> 1);
+    pos.y() = -(cur_pos.y() - (current_window->height() >> 1)) /
+                   (current_window->height() >> 1);
+    active_stroke->strokeSampling(pos);
 }
 
 void Scene::updateWheelMove(QPointF &delta) {
@@ -624,14 +640,18 @@ void Scene::render() {
         gbufferShader.SetUniformLocation(&(lights[i]->type), SCALE_INT, 1,
                                          "lightType");
         for (auto &obj : objects) {
-            glm::mat obj_model = obj.second->getModel();
-            gbufferShader.SetUniformLocation(glm::value_ptr(obj_model),
-                                             MATRIX4x4, 1, "model");
-            mat4x4 lightMVP = lightVPs[i] * obj_model;
-            gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP),
-                                             MATRIX4x4, 1, "lightMVP");
-            obj.second->setShadowMap(lightMVP, shadowTexture);
-            // obj.second->renderGBuffers();
+            if (obj.second->trait != VOXEL_MESH) {
+                shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+                glm::mat obj_model = poly_obj->getModel();
+                gbufferShader.SetUniformLocation(glm::value_ptr(obj_model),
+                                                 MATRIX4x4, 1, "model");
+                mat4x4 lightMVP = lightVPs[i] * obj_model;
+                gbufferShader.SetUniformLocation(glm::value_ptr(lightMVP),
+                                                 MATRIX4x4, 1, "lightMVP");
+                obj.second->setShadowMap(lightMVP, shadowTexture);
+                if (enableGlobalIllumination)
+                    poly_obj->renderGBuffers();
+            }
         }
     }
     gbufferShader.shaderRelease();
@@ -645,7 +665,10 @@ void Scene::render() {
         if (obj.second->trait != VOXEL_MESH) {
             shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
             poly_obj->setGBuffer(buffer);
-            poly_obj->enableGlobalIllumination();
+            if (enableGlobalIllumination)
+                poly_obj->enableGlobalIllumination();
+            else
+                poly_obj->disableGlobalIllumination();
             poly_obj->render(renderMode);
         }
     }
@@ -654,6 +677,7 @@ void Scene::render() {
     glDeleteTextures(1, &shadowTexture);
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
+    active_stroke->strokeDisplay();
     // render_default();
 }
 

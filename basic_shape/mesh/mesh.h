@@ -116,8 +116,8 @@ struct MeshGroup {
     BoundBox &getBoundBox() {
         return box;
     }
-    MeshIntersection rayIntersect(Ray &ray);
-
+    MeshIntersection rayIntersectWithMesh(Ray &ray);
+    Intersection rayIntersect(Ray &ray);
     std::unordered_set<int> face_index;
     std::unordered_set<int> vertex_index;
     BoundBox box;

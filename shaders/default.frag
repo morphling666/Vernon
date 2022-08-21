@@ -202,9 +202,10 @@ vec3 blinnPhong() {
         light_dir_norm = normalize(lightDir);
         radiance = lightRadiance;
     }
-    vec3 color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
-    vec3 pos_normal = ApplyTangentNormalMap();
-    //vec3 pos_normal = outNormal;
+    //vec3 color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    vec3 color = kd;
+    //vec3 pos_normal = ApplyTangentNormalMap();
+    vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);
     vec3 Ld = color * radiance * diff;
     //vec3 Ld = color * intensity * diff;
