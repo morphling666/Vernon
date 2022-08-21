@@ -123,7 +123,7 @@ void MyOpenGLWidget::status_update() {
 void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
-        // cout << "left click" << endl;
+
         if (event->modifiers() == Qt::ShiftModifier) {
             cout << "shift + left click" << endl;
         } else if (event->modifiers() == Qt::NoModifier) {
@@ -133,9 +133,7 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
 }
 
 void MyOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
-    if (event->buttons() == Qt::LeftButton) {
-        scene->strokeTerminate();
-    }
+    scene->strokeTerminate();
     update();
 }
 

@@ -21,7 +21,7 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
         return;
     }
     sample_points.emplace_back(pos);
-    //cout<<"pass"<<endl;
+
     downSampling(sample_points, 0.2);
     mesh_points.clear();
     mesh_faces.clear();
@@ -87,7 +87,7 @@ void Stroke::strokePointDisplay() {
 
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int),
                  vertex_index.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
+    glDrawElements(GL_LINE_STRIP, vertex_index.size(), GL_UNSIGNED_INT, 0);
     // glDrawArrays(GL_POINTS, 0, vertex_data.size() / 3);
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
