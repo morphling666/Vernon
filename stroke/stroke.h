@@ -12,9 +12,9 @@ class Scene;
 class Stroke {
 public:
     Stroke(Scene *sc);
-    void strokeSampling(Eigen::Vector2f &pos);
     void strokePointDisplay();
     void strokeFaceDisplay();
+    virtual void strokeSampling(Eigen::Vector2f &pos);
     virtual void strokeDisplay();
     virtual void strokeTerminate();
 protected:
@@ -25,6 +25,7 @@ protected:
     std::vector<Eigen::Vector3f> mesh_points;
     std::unordered_set<int> mesh_faces;
     std::vector<float> mesh_points_buffer;
+    std::unordered_map<int, bool> boundry_vertex;
     GLuint VAO, VBO;
     Shader vertexShader;
     Shader faceShader;
@@ -36,7 +37,7 @@ class SubdivisionStroke: public Stroke {
 public:
     SubdivisionStroke(Scene *sc);
     void strokeDisplay();
-    void apply();
+    void strokeSampling(Eigen::Vector2f &pos);
 };
 
 class RelaxationStroke: public Stroke {

@@ -305,7 +305,8 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
 
-    active_stroke.reset(new Stroke(this));
+    //active_stroke.reset(new Stroke(this));
+    active_stroke.reset(new SubdivisionStroke(this));
     // terrain generating
     //    Terrain terrain;
     //    Plane *plane = terrain.perlinNoiseMathod(100);
@@ -377,10 +378,6 @@ void Scene::strokeTerminate() {
 }
 
 void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
-    //    QPointF offset = cur_pos - prev_pos;
-    //    vec4 move(offset.x() / screenWidth / 2, -offset.y() / screenHeight /
-    //    2,
-    //              0.0f, 1.0f);
     Vector2f pos;
     pos.x() = (cur_pos.x() - (current_window->width() >> 1)) /
                    (current_window->width() >> 1);

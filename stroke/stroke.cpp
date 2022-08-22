@@ -25,6 +25,7 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
     downSampling(sample_points, 0.2);
     mesh_points.clear();
     mesh_faces.clear();
+    boundry_vertex.clear();
     if (sample_points.size() > 1) {
         curve.reset(new Curve(sample_points));
         vector<Vector3f> inter_points = curve->cubicSpineFit();
@@ -42,6 +43,7 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(intersect.hit_pos);
+                //mesh->getNeighbourFaceRegion(mesh_faces, boundry_vertex, intersect.face_index, intersect.hit_pos, radius);
                 mesh->getNeighbourFaceRegion(mesh_faces, intersect.face_index, intersect.hit_pos, radius);
                 //cout<<"region index="<<intersect.face_index<<endl;
             }
@@ -153,7 +155,7 @@ void Stroke::strokeFaceDisplay() {
 void Stroke::strokeDisplay() {
     if (sample_points.size() > 1) {
         strokePointDisplay();
-        strokeFaceDisplay();
+        //strokeFaceDisplay();
     }
 }
 
@@ -161,6 +163,7 @@ void Stroke::strokeTerminate() {
     sample_points.clear();
     mesh_points.clear();
     mesh_faces.clear();
+    boundry_vertex.clear();
 }
 
 SubdivisionStroke::SubdivisionStroke(Scene *sc)
@@ -169,10 +172,14 @@ SubdivisionStroke::SubdivisionStroke(Scene *sc)
 }
 
 void SubdivisionStroke::strokeDisplay() {
+    Stroke::strokeDisplay();
 }
 
-void SubdivisionStroke::apply() {
-
+void SubdivisionStroke::strokeSampling(Eigen::Vector2f &pos) {
+    Stroke::strokeSampling(pos);
+    if (sample_points.size() > 1) {
+        mesh->localSubdivision(mesh_faces, boundry_vertex);
+    }
 }
 
 RelaxationStroke::RelaxationStroke(Scene *sc)
