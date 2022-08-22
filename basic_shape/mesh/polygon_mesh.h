@@ -60,6 +60,7 @@ public:
     void subdivision(SubdivisionType type, int level) override;
     void generateUV() override;
     void smooth(int level, bool is_global) override;
+    void localSubdivision(std::unordered_set<int> &face_index, std::unordered_map<int, bool> &boundry_vertex);
     void generateLOD(int level) override;
     // geodesic distance
     // refer to siggraph13 paper: A New Approach to Computing Distance Based on
