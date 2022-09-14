@@ -8,10 +8,24 @@
 
 namespace Vernon {
 
+/// \brief get the pesedu inverse matrix
+/// \param A: m x n dimesion matrix
+/// \return pesedu inverse matrix of A
 Eigen::MatrixXf pinv(Eigen::MatrixXf &A);
-void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b);
-float sign_utils(float x);
 
+/// \brief solve AX = b
+/// \param A: already know m x n dimesion matrix
+/// \param X: to be determined
+/// \param b: result matrix
+void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b);
+
+/// \brief sign function, if x == 0, equal 0, if x > 0, equal 1, if x < 0, equal -1.
+/// \param x: input
+/// \return result of sign on x
+float sign(float x);
+
+/// \brief print helper function for gml::mat
+/// \param mat: glm matrix to be printed
 template<int row, int col>
 void printMatrix(glm::mat<row, col, float> &mat) {
     for (int i = 0; i < row; ++i) {
@@ -22,6 +36,9 @@ void printMatrix(glm::mat<row, col, float> &mat) {
     }
 }
 
+/// \brief dowmsamoling helper function
+/// \param data: full data to be down sampled
+/// \param freq: tsampling frequency
 template<typename T>
 void downSampling(std::vector<T> &data, float freq) {
     assert(freq > 0);
@@ -34,10 +51,29 @@ void downSampling(std::vector<T> &data, float freq) {
     data = tmp;
 }
 
+/// \brief lerp
+/// \param a: left value
+/// \param b: right value
+/// \param t: factor in [0, 1]
+/// \return result of (1 - t) * a + t * b
 template<typename T>
 T lerp(T a, T b, T t) {
     return a + t * (b - a);
 }
+
+/// \brief get the vector rotated along axis with theta in right-hand coord
+/// \param vec: origin vector
+/// \param axis: axis vector
+/// \param sin_tehta: sin value of rotate theta
+/// \param cos_theta: cos value of rotate theta
+/// \return result vector after rotation
+Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, float sin_theta, float cos_theta);
+
+/// \brief get the vector projection to the plane with normal
+/// \param normal: plane normal
+/// \param dir: vector dir
+/// \return vector projection on plane
+Eigen::Vector3f projection(Eigen::Vector3f &normal, Eigen::Vector3f &dir);
 
 }
 

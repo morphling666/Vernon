@@ -2,10 +2,10 @@
 #define POLYGON_MESH_H
 
 #include "HalfEdge.h"
-#include "Shader.h"
+#include "render/Shader.h"
 #include "gbuffer.h"
 #include "mesh.h"
-#include "basic_shape/object.h"
+#include "geometry/object.h"
 #include "utils/BVH.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -66,9 +66,12 @@ public:
     // refer to siggraph13 paper: A New Approach to Computing Distance Based on
     // estimate geodesic distance with Heat Flow method
     void geodesicDistanceWithHeatFlow(int vertex_id);
-    void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_map<int, bool> &boundry_vertex,
+    void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_set<int> &vertices,
+                                std::unordered_map<int, bool> &boundry_vertex,
                                 int face_id, Eigen::Vector3f &center_point, float radius);
-    void getNeighbourFaceRegion(std::unordered_set<int> &faces, int face_id, Eigen::Vector3f &center_point, float radius);
+    void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_set<int> &vertices,
+                                int face_id, Eigen::Vector3f &center_point, float radius);
+
     void generateImplicitSurface(ImplicitSurface *surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
                                  Grid &grid);
@@ -151,6 +154,10 @@ public:
     std::map<std::pair<int, int>, HalfEdgeEdge *> &getEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
+    // new version with smart pointer
+    std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
+    std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);
+
     Eigen::Vector3f &getCentriod() { return coord.origin; }
     BoundBox &getBoundBox() override { return topBoundBox; }
     // runtime modify vertex data
@@ -184,9 +191,6 @@ protected:
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
 
-    // new version with smart pointer
-    std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
-    std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);
     void LaplaceBeltramiCompute();
     void GaussBonnetCompute();
     void updateQuadricError(int idx);

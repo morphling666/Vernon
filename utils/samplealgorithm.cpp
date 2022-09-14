@@ -64,7 +64,7 @@ std::vector<SamplePoint> SampleAlgorithm::SampleHemisphereCos(int sample_num) {
 }
 
 void SampleAlgorithm::LocalBasis(Vector3f &n, Vector3f &b1, Vector3f &b2) {
-    float sign_ = sign_utils(n.z());
+    float sign_ = sign(n.z());
     if (n.z() == 0.0) {
         sign_ = 1.0;
     }

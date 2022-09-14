@@ -11,26 +11,30 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 
 SOURCES += \
     MyOpenGLWidget.cpp \
-    basic_shape/mesh/polygon_mesh.cpp \
-    basic_shape/mesh/skin.cpp \
-    basic_shape/mesh/triangle_mesh.cpp \
-    basic_shape/mesh/voxel_mesh.cpp \
-    basic_shape/sphere.cpp \
+    geometry/mesh/polygon_mesh.cpp \
+    geometry/mesh/skin.cpp \
+    geometry/mesh/triangle_mesh.cpp \
+    geometry/mesh/voxel_mesh.cpp \
+    geometry/sphere.cpp \
+    geometry/object.cpp \
+    geometry/cube.cpp \
+    geometry/plane.cpp \
+    geometry/curve.cpp \
+    geometry/mesh/mesh.cpp \
+    geometry/mesh/gbuffer.cpp \
+    geometry/mesh/tetrahedral_mesh.cpp \
+    geometry/voronoi/voronoi.cpp \
+    geometry/voronoi/AVL.cpp \
     main.cpp \
     mainwindow.cpp \
     Scene.cpp \
-    Shader.cpp \
-    material/pbr_precompute.cpp \
-    texture.cpp \
-    prt.cpp \
-    basic_shape/object.cpp \
-    basic_shape/cube.cpp \
-    basic_shape/plane.cpp \
-    basic_shape/mesh/mesh.cpp \
-    basic_shape/mesh/gbuffer.cpp \
-    basic_shape/mesh/tetrahedral_mesh.cpp \
-    material/material.cpp \
-    light/light.cpp \
+    render/Shader.cpp \
+    render/render.cpp \
+    render/material/pbr_precompute.cpp \
+    render/texture.cpp \
+    render/prt.cpp \
+    render/material/material.cpp \
+    render/light/light.cpp \
     physical_engine/motion.cpp \
     physical_engine/physical_element.cpp \
     physical_engine/rigid_body.cpp \
@@ -49,26 +53,37 @@ SOURCES += \
     utils/sphere_boundbox.cpp \
     utils/gltf.cpp \
     utils/base64.cpp \
-    voronoi/voronoi.cpp \
-    voronoi/AVL.cpp \
     utils/octree.cpp \
     animation/animation.cpp \
     procedual_generator/terrain.cpp \
-    stroke/stroke.cpp \
-    basic_shape/curve.cpp
+    stroke/stroke.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
-    basic_shape/mesh/polygon_mesh.h \
-    basic_shape/mesh/skin.h \
-    basic_shape/mesh/triangle_mesh.h \
-    basic_shape/mesh/voxel_mesh.h \
-    basic_shape/sphere.h \
+    geometry/mesh/polygon_mesh.h \
+    geometry/mesh/skin.h \
+    geometry/mesh/triangle_mesh.h \
+    geometry/mesh/voxel_mesh.h \
+    geometry/sphere.h \
+    geometry/voronoi/AVL.h \
+    geometry/voronoi/voronoi.h \
+    geometry/object.h \
+    geometry/cube.h \
+    geometry/plane.h \
+    geometry/curve.h \
+    geometry/mesh/mesh.h \
+    geometry/mesh/gbuffer.h \
+    geometry/mesh/tetrahedral_mesh.h \
+    geometry/mesh/HalfEdge.h \
     mainwindow.h \
     Scene.h \
-    Shader.h \
-    material/pbr_precompute.h \
-    texture.h \
+    render/Shader.h \
+    render/render.h \
+    render/material/pbr_precompute.h \
+    render/texture.h \
+    render/material/material.h \
+    render/light/light.h \
+    render/prt.h \
     physical_engine/motion.h \
     physical_engine/physical_element.h \
     utils/perlin.h \
@@ -84,18 +99,6 @@ HEADERS += \
     utils/sphere_boundbox.h \
     utils/gltf.h \
     utils/base64.h \
-    voronoi/AVL.h \
-    voronoi/voronoi.h \
-    basic_shape/object.h \
-    basic_shape/cube.h \
-    basic_shape/plane.h \
-    basic_shape/mesh/mesh.h \
-    basic_shape/mesh/gbuffer.h \
-    basic_shape/mesh/tetrahedral_mesh.h \
-    basic_shape/mesh/HalfEdge.h \
-    material/material.h \
-    light/light.h \
-    prt.h \
     physical_engine/rigid_body.h \
     physical_engine/cloth.h \
     physical_engine/elastic_body.h \
@@ -104,7 +107,7 @@ HEADERS += \
     animation/animation.h \
     procedual_generator/terrain.h \
     stroke/stroke.h \
-    basic_shape/curve.h
+    env.h
 
 FORMS += \
     mainwindow.ui \
@@ -141,4 +144,6 @@ DISTFILES += \
     shaders/geodesic.frag \
     shaders/geodesic.vert \
     shaders/stroke.frag \
-    shaders/stroke.vert
+    shaders/stroke.vert \
+    shaders/edit_mode/shading_stroke.vert \
+    shaders/edit_mode/shading_stroke.frag

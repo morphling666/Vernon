@@ -2,7 +2,7 @@
 #define VORONOI_H
 
 #include "AVL.h"
-#include "basic_shape/mesh/polygon_mesh.h"
+#include "geometry/mesh/polygon_mesh.h"
 #include <functional>
 #include <queue>
 #include <vector>

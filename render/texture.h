@@ -15,6 +15,13 @@ namespace Vernon {
 
 
 enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
+enum TextureType { COLOR_TEXTURE, NORMAL_TEXTURE};
+
+struct TextureEntry {
+    TextureType tex_type;
+    int tex_id;
+    std::string tex_path;
+};
 
 class Texture {
 public:

@@ -86,7 +86,7 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
 }
 
 Intersection PolygonMesh::rayIntersect(Ray &ray) {
-    //return bvh.rayIntersect(ray);
+    // return bvh.rayIntersect(ray);
     Intersection intersect;
     intersect.t = numeric_limits<float>::max();
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
@@ -175,20 +175,21 @@ MeshIntersection PolygonMesh::rayIntersectWithMesh(Ray &ray) {
 }
 
 void PolygonMesh::initShader() {
-    QString vert = "./shaders/default_vertex.vert";
-    QString frag = "./shaders/default_vertex.frag";
+    QString shader_base_dir(VERNON_BASE_DIR);
+    QString vert = shader_base_dir + "shaders/default_vertex.vert";
+    QString frag = shader_base_dir + "shaders/default_vertex.frag";
     vertexShader.shaderInit(vert, frag);
-    vert = "./shaders/default_edge.vert";
-    frag = "./shaders/default_edge.frag";
+    vert = shader_base_dir + "shaders/default_edge.vert";
+    frag = shader_base_dir + "shaders/default_edge.frag";
     edgeShader.shaderInit(vert, frag);
-    vert = "./shaders/default.vert";
-    frag = "./shaders/default.frag";
+    vert = shader_base_dir + "shaders/default.vert";
+    frag = shader_base_dir + "shaders/default.frag";
     faceShader.shaderInit(vert, frag);
-    vert = "./shaders/coordinate.vert";
-    frag = "./shaders/coordinate.frag";
+    vert = shader_base_dir + "shaders/coordinate.vert";
+    frag = shader_base_dir + "shaders/coordinate.frag";
     coordShader.shaderInit(vert, frag);
-    vert = "./shaders/ssr.vert";
-    frag = "./shaders/ssr.frag";
+    vert = shader_base_dir + "shaders/ssr.vert";
+    frag = shader_base_dir + "shaders/ssr.frag";
     GlobalIllumionShader.shaderInit(vert, frag);
 }
 
@@ -1009,16 +1010,31 @@ void PolygonMesh::buildHierachyBoundBox() {
         max_z = tmp_vertex.z > max_z ? tmp_vertex.z : max_z;
     }
     topBoundBox.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
-//    std::shared_ptr<MeshGroup> whole_mesh = make_shared<MeshGroup>(this);
-//    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-//        whole_mesh->vertex_index.insert(it->first);
-//    }
+
 //    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-//        whole_mesh->face_index.insert(it->first);
+//        std::shared_ptr<MeshGroup> sub_mesh = make_shared<MeshGroup>(this);
+//        sub_mesh->face_index.insert(it->first);
+//        min_x = numeric_limits<float>::max();
+//        min_y = numeric_limits<float>::max();
+//        min_z = numeric_limits<float>::max();
+//        max_x = -min_x;
+//        max_y = -min_y;
+//        max_z = -min_z;
+//        for(size_t i = 0; i < faces_index[it->first].size(); ++i) {
+//            Vector3f tmp_vertex = true_vertex_position[faces_index[it->first][i]];
+//            sub_mesh->vertex_index.insert(faces_index[it->first][i]);
+//            min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
+//            min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
+//            min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
+
+//            max_x = tmp_vertex.x() > max_x ? tmp_vertex.x() : max_x;
+//            max_y = tmp_vertex.y() > max_y ? tmp_vertex.y() : max_y;
+//            max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
+//        }
+//        sub_mesh->box.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
+//        hierarchy_mesh.emplace_back(sub_mesh);
 //    }
-//    whole_mesh->box = topBoundBox;
-//    cout<<"start build"<<endl;
-//    buildHierachyMeshGroup(whole_mesh, 0);
+
 //    cout<<"start build bvh"<<endl;
 //    bvh.buildBVHTree(hierarchy_mesh);
     // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
@@ -2080,7 +2096,8 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
     }
 }
 
-void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_map<int, bool> &boundry_vertex, int face_id,
+void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_set<int> &vertices,
+                                         unordered_map<int, bool> &boundry_vertex, int face_id,
                                   Vector3f &center_point, float radius) {
     if (faces.find(face_id) != faces.end())
         return;
@@ -2094,6 +2111,7 @@ void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_ma
             increment_boundry.insert({tmp->vertex->vertex_id, false});
             boundry_vertex.insert({tmp->vertex->vertex_id, false});
         }
+        vertices.insert(tmp->vertex->vertex_id);
         tmp = tmp->next;
     }while(tmp != edge);
     for(auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
@@ -2107,16 +2125,17 @@ void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_ma
             unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(it->first);
             int sz = face_set->size();
             for(int i = 0; i < sz; ++i) {
-                getNeighbourFaceRegion(faces, boundry_vertex, face_set->at(i)->face_id, center_point, radius);
+                getNeighbourFaceRegion(faces, vertices, boundry_vertex, face_set->at(i)->face_id, center_point, radius);
             }
         }
     }
 }
 
-void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, int face_id, Vector3f &center_point, float radius)
+void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_set<int> &vertices,
+                                         int face_id, Vector3f &center_point, float radius)
 {
     unordered_map<int, bool> boundry_vertex;
-    getNeighbourFaceRegion(faces, boundry_vertex, face_id, center_point, radius);
+    getNeighbourFaceRegion(faces, vertices, boundry_vertex, face_id, center_point, radius);
 }
 
 void PolygonMesh::ComputeVertexNormal() {
@@ -2124,9 +2143,10 @@ void PolygonMesh::ComputeVertexNormal() {
         int i = it->first;
         Vector3f normal =
             ComputeNormal(it->second->position, getAdjacentEdge(i));
-        if (it->second->normal == Vector3f::Zero()) {
-            vertex_map[i]->normal = normal;
-        }
+        vertex_map[i]->normal = normal;
+//        if (it->second->normal == Vector3f::Zero()) {
+//            vertex_map[i]->normal = normal;
+//        }
     }
 }
 

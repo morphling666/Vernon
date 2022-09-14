@@ -1,5 +1,5 @@
 #include "fluid.h"
-#include "basic_shape/plane.h"
+#include "geometry/plane.h"
 #include "utils/utils.h"
 using namespace std;
 using namespace Eigen;

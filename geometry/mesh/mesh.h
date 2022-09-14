@@ -2,7 +2,7 @@
 #define MESH_H
 
 #include "HalfEdge.h"
-#include "material/material.h"
+#include "render/material/material.h"
 #include "physical_engine/physical_element.h"
 #include "utils/BVH.h"
 #include <iostream>
@@ -100,6 +100,84 @@ struct Vector3iHash {
     }
 };
 
+struct LocalCoord {
+    LocalCoord() {
+        u = 0.0f;
+        v = 0.0f;
+    }
+    LocalCoord(float u1, float u2): u(u1), v(u2) {}
+    LocalCoord &operator+(const LocalCoord &lc) {
+        u += lc.u;
+        v += lc.v;
+        return *this;
+    }
+    LocalCoord &operator-(const LocalCoord &lc) {
+        u -= lc.u;
+        v -= lc.v;
+        return *this;
+    }
+    float u, v;
+};
+
+// normal coordinates
+struct NormalCoord {
+    NormalCoord() {
+        e1 = Eigen::Vector3f::Zero();
+        e2 = Eigen::Vector3f::Zero();
+        n = Eigen::Vector3f::Zero();
+    }
+    /// \brief rotate normal coord to target normal
+    /// \param coord: source coord
+    /// \param target_normal: rotate target
+    /// \return normal coord after rotation
+    static NormalCoord rotationToNormal(NormalCoord &coord, Eigen::Vector3f &target_normal) {
+        NormalCoord res;
+        Eigen::Vector3f axis = coord.n.cross(target_normal);
+        float cos_theta = coord.n.dot(target_normal) / (coord.n.norm()*target_normal.norm());
+        float sin_theta = sqrt(1.0 - cos_theta * cos_theta);
+        res.e1 = rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
+        res.n = target_normal.normalized();
+        res.e2 = coord.n.cross(coord.e1);
+        return res;
+    }
+    /// \brief calculate factor of e1 and e2
+    /// \param tangent: tangent plane vector
+    /// \return uv factor of tangent
+    Eigen::Vector2f uv(Eigen::Vector3f &tangent) {
+        float u = tangent.dot(e1);
+        float v = tangent.dot(e2);
+        return Eigen::Vector2f(u, v);
+    }
+    Eigen::Vector3f e1;
+    Eigen::Vector3f e2;
+    Eigen::Vector3f n;
+};
+
+struct PolarCoord {
+    PolarCoord() {
+       rou = 1.0;
+       theta = 0.0;
+    }
+    float rou;
+    float theta;
+};
+
+struct GeodesicCoord {
+    GeodesicCoord() {}
+    GeodesicCoord(const GeodesicCoord &gc) {
+        normal_coord = gc.normal_coord;
+        geodesic_coord = gc.geodesic_coord;
+    }
+    GeodesicCoord &operator=(const GeodesicCoord &gc) {
+        normal_coord = gc.normal_coord;
+        geodesic_coord = gc.geodesic_coord;
+        return *this;
+    }
+    // normal coordinates
+    NormalCoord normal_coord;
+    // geodesic polar coordinates
+    PolarCoord geodesic_coord;
+};
 
 class PolygonMesh;
 

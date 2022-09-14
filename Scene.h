@@ -1,17 +1,18 @@
 #ifndef SCENE_H
 #define SCENE_H
 
-#include "Shader.h"
+#include "render/Shader.h"
 #include "animation/animation.h"
-#include "basic_shape/sphere.h"
-#include "light/light.h"
-#include "material/pbr_precompute.h"
+#include "geometry/sphere.h"
+#include "render/light/light.h"
+#include "render/material/pbr_precompute.h"
 #include "physical_engine/motion.h"
 #include "procedual_generator/terrain.h"
-#include "prt.h"
+#include "render/prt.h"
 #include "stroke/stroke.h"
-#include "texture.h"
+#include "render/texture.h"
 #include "utils/BVH.h"
+#include "env.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
