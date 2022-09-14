@@ -1,7 +1,7 @@
 #ifndef GBUFFER_H
 #define GBUFFER_H
 
-#include "texture.h"
+#include "render/texture.h"
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 

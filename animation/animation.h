@@ -1,7 +1,7 @@
 #ifndef ANIMATION_H
 #define ANIMATION_H
 
-#include "basic_shape/mesh/skin.h"
+#include "geometry/mesh/skin.h"
 #include "utils/utils.h"
 #include <unordered_map>
 

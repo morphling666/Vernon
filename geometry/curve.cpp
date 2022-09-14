@@ -23,6 +23,10 @@ Curve::Curve(std::vector<Eigen::Vector3f> &points) {
 }
 
 std::vector<Eigen::Vector3f> &Curve::cubicSpineFit() {
+    if (sample_size == 1) {
+        interpolation_points.emplace_back(Eigen::Vector3f(ControlPoint[0], ControlPoint[1], ControlPoint[2]));
+        return interpolation_points;
+    }
     std::vector<float> stride(sample_size, 0.0f);
     ComputeStride(stride, Chordal);
     CubicSplineCurve(stride);

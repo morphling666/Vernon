@@ -9,7 +9,7 @@
 #include "utils/graph.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
-#include "voronoi/voronoi.h"
+#include "geometry/voronoi/voronoi.h"
 #include <QFileDialog>
 #include <QKeyEvent>
 #include <QOpenGLFunctions>

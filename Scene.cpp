@@ -1,7 +1,7 @@
 #include "MyOpenGLWidget.h"
 #include "ui_mainwindow.h"
-#include "basic_shape/mesh/polygon_mesh.h"
-#include "basic_shape/mesh/triangle_mesh.h"
+#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/mesh/triangle_mesh.h"
 #include <fstream>
 #include <iostream>
 using namespace std;
@@ -243,13 +243,14 @@ void Scene::initScene() {
     rotation = camera.getRotateMatrix();
     view = rotation * translation;
 
+    std::string vernon_base_dir(VERNON_BASE_DIR);
     vector<std::string> faces{
-        "models/cubemap/Skybox/skybox/right.jpg",
-        "models/cubemap/Skybox/skybox/left.jpg",
-        "models/cubemap/Skybox/skybox/top.jpg",
-        "models/cubemap/Skybox/skybox/bottom.jpg",
-        "models/cubemap/Skybox/skybox/front.jpg",
-        "models/cubemap/Skybox/skybox/back.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
     };
     //    vector<std::string> faces{
     //        "models/cubemap/Skybox/posx.jpg",
@@ -290,23 +291,24 @@ void Scene::initScene() {
     prt.init(env_wh.first, env_wh.second);
     light_coeff =
         prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
-    QString vert = "./shaders/scene.vert";
-    QString frag = "./shaders/scene.frag";
+    QString shader_base_dir(VERNON_BASE_DIR);
+    QString vert = shader_base_dir + "shaders/scene.vert";
+    QString frag = shader_base_dir + "shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
-    vert = "./shaders/shadow_map.vert";
-    frag = "./shaders/shadow_map.frag";
+    vert = shader_base_dir + "shaders/shadow_map.vert";
+    frag = shader_base_dir + "shaders/shadow_map.frag";
     shadowShader.shaderInit(vert, frag);
-    vert = "./shaders/cube_map.vert";
-    frag = "./shaders/cube_map.frag";
+    vert = shader_base_dir + "shaders/cube_map.vert";
+    frag = shader_base_dir + "shaders/cube_map.frag";
     envShader.shaderInit(vert, frag);
-    vert = "./shaders/gbuffer.vert";
-    frag = "./shaders/gbuffer.frag";
+    vert = shader_base_dir + "shaders/gbuffer.vert";
+    frag = shader_base_dir + "shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
     // initilized default materials
     MaterialFactory::initMaterialFactory();
 
-    //active_stroke.reset(new Stroke(this));
-    active_stroke.reset(new SubdivisionStroke(this));
+    active_stroke.reset(new Stroke(this));
+    //active_stroke.reset(new SubdivisionStroke(this));
     // terrain generating
     //    Terrain terrain;
     //    Plane *plane = terrain.perlinNoiseMathod(100);
@@ -374,7 +376,8 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 }
 
 void Scene::strokeTerminate() {
-    active_stroke->strokeTerminate();
+    if (active_stroke)
+        active_stroke->strokeTerminate();
 }
 
 void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {

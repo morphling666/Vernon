@@ -1,5 +1,5 @@
+#include "utils.h"
 #include <iostream>
-#include <eigen3/Eigen/Eigen>
 using namespace std;
 using namespace Eigen;
 
@@ -34,13 +34,25 @@ void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixX
     //X = A.inverse() * b;
 }
 
-float sign_utils(float x) {
-    if(x == 0.0)
+float sign(float x) {
+    if (x == 0.0)
         return 0.0f;
-    else if(x > 0.0)
+    else if (x > 0.0)
         return 1.0;
     else
         return -1.0;
+}
+
+Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, float sin_theta, float cos_theta) {
+    // Rodrigues’ Rotation Formula
+    // v′ = v cosθ + u × v * sinθ + (u . v) u (1 − cosθ)
+    return vec * cos_theta + axis.cross(vec) * sin_theta + axis.dot(vec) * (1.0 - cos_theta) * axis;
+}
+
+Eigen::Vector3f projection(Eigen::Vector3f &normal, Eigen::Vector3f &dir) {
+    float cos_theta = normal.dot(dir) / (normal.norm() * dir.norm());
+    Vector3f orth = (cos_theta * dir.norm()) * normal;
+    return dir - orth;
 }
 
 }

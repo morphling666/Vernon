@@ -7,13 +7,13 @@ namespace Vernon {
 MeshGroup::MeshGroup() {
     parent = NULL;
     material = MaterialFactory::material_library["VernonDefaultMaterial"];
-    sim_elem = make_unique<PhysicalElement>();
+    //sim_elem = make_unique<PhysicalElement>();
 }
 
 MeshGroup::MeshGroup(PolygonMesh *p) {
     parent = p;
     material = MaterialFactory::material_library["VernonDefaultMaterial"];
-    sim_elem = make_unique<PhysicalElement>();
+    //sim_elem = make_unique<PhysicalElement>();
 }
 
 MeshGroup::MeshGroup(const MeshGroup &mg) {

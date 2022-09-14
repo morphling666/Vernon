@@ -7,3 +7,4 @@ Makefile
 log
 *.vscode
 .qtc_clangd
+build

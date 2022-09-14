@@ -1,7 +1,7 @@
 #ifndef RIGID_BODY_H
 #define RIGID_BODY_H
 
-#include "basic_shape/object.h"
+#include "geometry/object.h"
 #include "types/types.h"
 #include "physical_element.h"
 

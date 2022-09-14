@@ -2,7 +2,7 @@
 #define MATERIAL_H
 
 #include "physical_engine/physical_element.h"
-#include "texture.h"
+#include "render/texture.h"
 #include "utils/sample_algorithm.h"
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>

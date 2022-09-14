@@ -1,9 +1,9 @@
 #include "MyOpenGLWidget.h"
 #include "ui_mainwindow.h"
-#include "basic_shape/mesh/triangle_mesh.h"
-#include "basic_shape/cube.h"
-#include "basic_shape/plane.h"
-#include "basic_shape/sphere.h"
+#include "geometry/mesh/triangle_mesh.h"
+#include "geometry/cube.h"
+#include "geometry/plane.h"
+#include "geometry/sphere.h"
 #include <chrono>
 using namespace glm;
 using namespace Vernon;

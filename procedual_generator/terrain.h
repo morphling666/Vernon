@@ -1,7 +1,7 @@
 #ifndef TERRAIN_H
 #define TERRAIN_H
 
-#include "basic_shape/plane.h"
+#include "geometry/plane.h"
 #include "utils/perlin.h"
 
 namespace Vernon {

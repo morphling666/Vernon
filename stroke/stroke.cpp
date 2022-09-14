@@ -8,11 +8,12 @@ namespace Vernon {
 Stroke::Stroke(Scene *sc) {
     scene = sc;
     radius = 0.1;
-    QString vert = "./shaders/stroke.vert";
-    QString frag = "./shaders/stroke.frag";
+    QString shader_base_dir(VERNON_BASE_DIR);
+    QString vert = shader_base_dir + "shaders/stroke.vert";
+    QString frag = shader_base_dir + "shaders/stroke.frag";
     faceShader.shaderInit(vert, frag);
-    vert = "./shaders/default_vertex.vert";
-    frag = "./shaders/default_vertex.frag";
+    vert = shader_base_dir + "shaders/default_vertex.vert";
+    frag = shader_base_dir + "shaders/default_vertex.frag";
     vertexShader.shaderInit(vert, frag);
 }
 
@@ -21,33 +22,34 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
         return;
     }
     sample_points.emplace_back(pos);
-
     downSampling(sample_points, 0.2);
     mesh_points.clear();
     mesh_faces.clear();
-    boundry_vertex.clear();
+    mesh_vertices.clear();
+    // boundry_vertex.clear();
     if (sample_points.size() > 1) {
         curve.reset(new Curve(sample_points));
-        vector<Vector3f> inter_points = curve->cubicSpineFit();
-        for(auto &p: inter_points) {
-            glm::vec4 screen_pos(p.x(), p.y(), 1.0f, 1.0f);
-            //cout<<"p="<<p.x()<<", "<<p.y()<<endl;
-            glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
+//        vector<Vector3f> inter_points = curve->cubicSpineFit();
+//        //downSampling(inter_points, 0.5);
+//        for(auto &p: inter_points) {
+//            glm::vec4 screen_pos(p.x(), p.y(), 1.0f, 1.0f);
+//            //cout<<"p="<<p.x()<<", "<<p.y()<<endl;
+//            glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
-            Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
-                              world_pos.z / world_pos.w);
-            Vector3f dir = (position - scene->getCamera().position).normalized();
+//            Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
+//                              world_pos.z / world_pos.w);
+//            Vector3f dir = (position - scene->getCamera().position).normalized();
 
-            Ray ray(scene->getCamera().position, dir);
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
-            MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
-            if (intersect.is_hit) {
-                mesh_points.emplace_back(intersect.hit_pos);
-                //mesh->getNeighbourFaceRegion(mesh_faces, boundry_vertex, intersect.face_index, intersect.hit_pos, radius);
-                mesh->getNeighbourFaceRegion(mesh_faces, intersect.face_index, intersect.hit_pos, radius);
-                //cout<<"region index="<<intersect.face_index<<endl;
-            }
-        }
+//            Ray ray(scene->getCamera().position, dir);
+//            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
+//            MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
+//            if (intersect.is_hit) {
+//                mesh_points.emplace_back(intersect.hit_pos);
+//                //mesh->getNeighbourFaceRegion(mesh_faces, boundry_vertex, intersect.face_index, intersect.hit_pos, radius);
+//                mesh->getNeighbourFaceRegion(mesh_faces, mesh_vertices, intersect.face_index, intersect.hit_pos, radius);
+//                //cout<<"region index="<<intersect.face_index<<endl;
+//            }
+//        }
     }
 }
 
@@ -154,16 +156,34 @@ void Stroke::strokeFaceDisplay() {
 
 void Stroke::strokeDisplay() {
     if (sample_points.size() > 1) {
-        strokePointDisplay();
-        //strokeFaceDisplay();
+        //strokePointDisplay();
+        strokeFaceDisplay();
     }
 }
 
 void Stroke::strokeTerminate() {
+    int ref_size = mesh_points.size();
+//    cout<<"terminate="<<ref_size<<",vertex="<<mesh_vertices.size()<<endl;
+//    for(auto it = mesh_vertices.begin(); it != mesh_vertices.end(); ++it) {
+//        float min_dist = std::numeric_limits<float>::max();
+//        float delta = 0.0;
+//        for(int i = 0; i < ref_size; ++i) {
+//            float dist = (mesh_points[i] - mesh->getVertices()[*it]->position).norm();
+//            min_dist = min_dist < dist ? min_dist : dist;
+//        }
+//        if (min_dist < radius) {
+//            delta = radius - min_dist;
+//        }
+//        mesh->getVertices()[*it]->position = mesh->getVertices()[*it]->position + delta * scene->getCamera().direction;
+//    }
+//    if (mesh)
+//        mesh->meshUpdate();
+
     sample_points.clear();
     mesh_points.clear();
     mesh_faces.clear();
-    boundry_vertex.clear();
+    mesh_vertices.clear();
+    // boundry_vertex.clear();
 }
 
 SubdivisionStroke::SubdivisionStroke(Scene *sc)
@@ -177,9 +197,9 @@ void SubdivisionStroke::strokeDisplay() {
 
 void SubdivisionStroke::strokeSampling(Eigen::Vector2f &pos) {
     Stroke::strokeSampling(pos);
-    if (sample_points.size() > 1) {
-        mesh->localSubdivision(mesh_faces, boundry_vertex);
-    }
+//    if (sample_points.size() > 1) {
+//        mesh->localSubdivision(mesh_faces, boundry_vertex);
+//    }
 }
 
 RelaxationStroke::RelaxationStroke(Scene *sc)
@@ -225,13 +245,16 @@ void ReliefStroke::strokeDisplay() {}
 void ReliefStroke::apply() {}
 
 EngraveStroke::EngraveStroke(Scene *sc)
-    : Stroke(sc) {
+    : SubdivisionStroke(sc) {
 
 }
 
-void EngraveStroke::strokeDisplay() {}
+void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
+    Stroke::strokeSampling(pos);
+    if (sample_points.size() > 1) {
 
-void EngraveStroke::apply() {}
+    }
+}
 
 CreaseStroke::CreaseStroke(Scene *sc)
     : Stroke(sc) {
@@ -260,6 +283,190 @@ void FlattenStroke::strokeDisplay() {}
 
 void FlattenStroke::apply() {}
 
+ShadingStroke::ShadingStroke(Scene *sc)
+    : Stroke(sc) {
+    u_range.x() = std::numeric_limits<float>::max();
+    u_range.y() = -std::numeric_limits<float>::max();
+    v_range.x() = std::numeric_limits<float>::max();
+    v_range.y() = -std::numeric_limits<float>::max();
+}
+
+ShadingStroke::ShadingStroke(Scene *sc, const std::string &tex_path)
+    : Stroke(sc) {
+    u_range.x() = std::numeric_limits<float>::max();
+    u_range.y() = -std::numeric_limits<float>::max();
+    v_range.x() = std::numeric_limits<float>::max();
+    v_range.y() = -std::numeric_limits<float>::max();
+}
+
+ShadingStroke::ShadingStroke(Scene *sc, const Color &color)
+    : Stroke(sc) {
+    u_range.x() = std::numeric_limits<float>::max();
+    u_range.y() = -std::numeric_limits<float>::max();
+    v_range.x() = std::numeric_limits<float>::max();
+    v_range.y() = -std::numeric_limits<float>::max();
+}
+
+void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
+    Stroke::strokeSampling(pos);
+    if (sample_points.size() > 0) {
+        vector<Vector3f> inter_points = curve->cubicSpineFit();
+        for(auto &p: inter_points) {
+            glm::vec4 screen_pos(p.x(), p.y(), 1.0f, 1.0f);
+            //cout<<"p="<<p.x()<<", "<<p.y()<<endl;
+            glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
+
+            Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
+                              world_pos.z / world_pos.w);
+            Vector3f dir = (position - scene->getCamera().position).normalized();
+
+            Ray ray(scene->getCamera().position, dir);
+            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
+            MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
+            if (intersect.is_hit) {
+                mesh_points.emplace_back(intersect.hit_pos);
+                mesh_faces.insert(intersect.face_index);
+                stroke_face_index.emplace_back(intersect.face_index);
+            }
+            strokeParameterize();
+        }
+
+    }
+}
+
+void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_vertex) {
+     unordered_map<int, HalfEdgeVertex *> &vertices = mesh->getVertices();
+     unordered_map<int, bool> vertex_boundry;
+     float epi = 0.0001;
+     float stop = true;
+    for (auto it = boundry_vertex.begin(); it != boundry_vertex.end(); ++it) {
+        if (it->second) {
+            stop = false;
+            unique_ptr<vector<HalfEdgeEdge *>> adj_edge  = mesh->getAdjacentEdge(it->first);
+            int size = adj_edge->size();
+            for (int i = 0; i < size; ++i) {
+                int adj_vert = adj_edge->at(i)->vertex->vertex_id;
+                if (mesh_vertices.find(adj_vert) == mesh_vertices.end()) {
+                    vertex_boundry[adj_vert] = true;
+                    mesh_vertices.insert(adj_vert);
+                }
+            }
+        }
+    }
+    if (stop)
+        return;
+    for (auto it = vertex_boundry.begin(); it != vertex_boundry.end(); ++it) {
+        unique_ptr<vector<HalfEdgeEdge *>> adj_edge  = mesh->getAdjacentEdge(it->first);
+        int size = adj_edge->size();
+        stroke_local_coord[it->first].local_coord.n = vertices[it->first]->normal;
+        stroke_local_coord[it->first].local_coord.e1 = Vector3f::Zero();
+        stroke_local_coord[it->first].uv = Vector2f::Zero();
+        for (int i = 0; i < size; ++i) {
+            int adj_vert = adj_edge->at(i)->vertex->vertex_id;
+            if (mesh_vertices.find(adj_vert) != mesh_vertices.end()) {
+                Vector3f dir = vertices[it->first]->position - vertices[adj_vert]->position;
+                float weight = 1.0 / (dir.norm() + epi);
+                Vector3f proj = projection(vertices[adj_vert]->normal, dir);
+                Vector3f tangent = proj * dir.norm() / proj.norm();
+                Vector2f uv = stroke_local_coord[adj_vert].local_coord.uv(tangent);
+                stroke_local_coord[it->first].uv += weight * (stroke_local_coord[adj_vert].uv + uv);
+                NormalCoord tmp_coord = NormalCoord::rotationToNormal(
+                            stroke_local_coord[adj_vert].local_coord, vertices[adj_vert]->normal);
+                stroke_local_coord[it->first].local_coord.e1 += weight * tmp_coord.e1;
+
+            }
+        }
+        u_range.x() = stroke_local_coord[it->first].uv.x() < u_range.x()? stroke_local_coord[it->first].uv.x(): u_range.x();
+        u_range.y() = stroke_local_coord[it->first].uv.x() > u_range.x()? stroke_local_coord[it->first].uv.x(): u_range.x();
+        v_range.x() = stroke_local_coord[it->first].uv.y() < v_range.y()? stroke_local_coord[it->first].uv.y(): v_range.y();
+        v_range.y() = stroke_local_coord[it->first].uv.y() > v_range.y()? stroke_local_coord[it->first].uv.y(): v_range.y();
+        if (stroke_local_coord[it->first].uv.norm() > radius) {
+            vertex_boundry[it->first] = false;
+        }
+        stroke_local_coord[it->first].local_coord.e1.normalize();
+        stroke_local_coord[it->first].local_coord.e2 = vertices[it->first]->normal.cross(
+                    stroke_local_coord[it->first].local_coord.e1);
+
+    }
+    updateParameterization(vertex_boundry);
+}
+
+void ShadingStroke::strokeParameterize() {
+    if (mesh) {
+        // {e1, e2, n} as a basis of surface
+        vector<Vector3f> e1(mesh_points.size(), -scene->getCamera().u);
+        vector<Vector3f> normal(mesh_points.size());
+        vector<Vector3f> e2(mesh_points.size());
+        unordered_map<int, int> min_dist_vert;
+        vector<LocalCoord> curve_coord(mesh_points.size());
+        int points_size = mesh_points.size();
+        unordered_map<int, HalfEdgeFace *> &faces = mesh->getFaces();
+        unordered_map<int, HalfEdgeVertex *> &vertices = mesh->getVertices();
+        for (int i = 0; i < points_size; ++i) {
+            if (i == 0 && i + 1 < points_size) {
+                e1[i] = (mesh_points[i+1] - mesh_points[i]).normalized();
+            } else if (i > 0 && i + 1 < points_size) {
+                e1[i] = ((mesh_points[i+1] - mesh_points[i-1]) / 2.0).normalized();
+            } else if (i == points_size - 1 && i - 1 >= 0) {
+                e1[i] = (mesh_points[i] - mesh_points[i-1]).normalized();
+            }
+            curve_coord[i].v = 0.0;
+            if (i == 0) {
+                curve_coord[i].u = 0.0;
+            } else if (i > 0) {
+                curve_coord[i].u = curve_coord[i - 1].u + (mesh_points[i] - mesh_points[i-1]).norm();
+            }
+            normal[i] = faces[stroke_face_index[i]]->normal;
+            e2[i] = normal[i].cross(e1[i]);
+            vector<int> &vert_ids = mesh->getFaceVertices(stroke_face_index[i]);
+            for(auto &v: vert_ids) {
+                mesh_vertices.insert(v);
+            }
+        }
+        // <vertex_id, can_be_extended> key-value
+        unordered_map<int, bool> boundry_vertex;
+        for (auto it = mesh_vertices.begin(); it != mesh_vertices.end(); ++it) {
+            float min_dist = std::numeric_limits<float>::max();
+            for (int i = 0; i < points_size; ++i) {
+                float dist = (mesh_points[i] - vertices[*it]->position).norm();
+                if (dist < min_dist) {
+                    min_dist = dist;
+                    min_dist_vert[*it] = i;
+                }
+            }
+            int nearest_point = min_dist_vert[*it];
+            Vector3f dist_vec = vertices[*it]->position - mesh_points[nearest_point];
+            NormalCoord coord;
+            coord.n = normal[nearest_point];
+            coord.e1 = e1[nearest_point];
+            coord.e2 = e2[nearest_point];
+            stroke_local_coord[*it].uv = coord.uv(dist_vec);
+            stroke_local_coord[*it].local_coord = NormalCoord::rotationToNormal(coord, vertices[*it]->normal);
+            boundry_vertex[*it] = true;
+        }
+        updateParameterization(boundry_vertex);
+        for (auto it = stroke_local_coord.begin(); it != stroke_local_coord.end(); ++it) {
+
+        }
+    }
+}
+
+void ShadingStroke::strokeDisplay() {
+    if (sample_points.size() > 1) {
+        //strokePointDisplay();
+        strokeFaceDisplay();
+    }
+}
+
+void ShadingStroke::strokeTerminate() {
+    Stroke::strokeTerminate();
+    stroke_face_index.clear();
+    stroke_local_coord.clear();
+}
+
+ShadingStroke::~ShadingStroke() {
+    Stroke::~Stroke();
+}
 
 }
 

@@ -7,7 +7,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include "types/types.h"
-#include "material/material.h"
+#include "render/material/material.h"
 #include "physical_engine/physical_element.h"
 
 #define ENABLE_COORD    0x00000001
