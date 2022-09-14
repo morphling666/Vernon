@@ -1,21 +1,34 @@
-Metaverse
+Vernon
 ===
-Another Universe you can build
+Powerful Graphics Engine
 
 ### Install the tools
+first make sure you have install qt
 ```
-$ brew install opencv
+$ brew install eigen opencv
 ```
 
 ### Download Qt Creator
+you can use qmake build system or cmake build system
+qmake:
 ```
 $ qmake Metaverse.pro
+$ make -j4
+```
+cmake:
+```
+$ mkdir build && cd build
+$ cmake ..
+$ make -j4
 ```
 
 
 ### Generate binary and run
-
+qmake build binary path
 ```
-$ make
 $ ./Metaverse.app/Contents/MacOS/Metaverse
+```
+cmake build binary path
+```
+$ build/Vernon
 ```
