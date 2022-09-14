@@ -2,13 +2,6 @@ cmake_minimum_required(VERSION 3.5)
 
 project(geometry)
 
-# include_directories(..)
-find_package(Qt6 REQUIRED COMPONENTS OpenGL)
-find_package(Qt6 REQUIRED COMPONENTS OpenGLWidgets)
-find_package(Qt6 REQUIRED COMPONENTS Core)
-find_package(Qt6 REQUIRED COMPONENTS Gui)
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
-
 file(GLOB BASE_SOURCE *.cpp)
 file(GLOB MESH_SOURCE mesh/*.cpp)
 file(GLOB VORONOI_SOURCE voronoi/*.cpp)
