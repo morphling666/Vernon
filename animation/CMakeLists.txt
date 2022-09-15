@@ -2,7 +2,9 @@ cmake_minimum_required(VERSION 3.5)
 
 project(animation)
 
-# include_directories(..)
+set(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTOMOC OFF)
+set(CMAKE_AUTORCC OFF)
 
 file(GLOB BASE_SOURCE *.cpp)
 
