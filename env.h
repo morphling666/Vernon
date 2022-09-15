@@ -3,7 +3,7 @@
 
 namespace Vernon {
 
-#define VERNON_BASE_DIR "/Users/yuanxinyu/Metaverse/"
+#define VERNON_BASE_DIR "/Users/yuanxinyu/Vernon/"
 
 }
 
