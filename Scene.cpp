@@ -307,7 +307,8 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
 
-    active_stroke.reset(new Stroke(this));
+    // active_stroke.reset(new Stroke(this));
+    active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
     //active_stroke.reset(new SubdivisionStroke(this));
     // terrain generating
     //    Terrain terrain;
@@ -541,6 +542,23 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
+    if (render_view == GAME_VIEW)
+        renderGameView();
+    else if (render_view == EDIT_VIEW)
+        renderEditView();
+}
+
+void Scene::renderEditView() {
+    for (auto &obj : objects) {
+        if (obj.second->trait != VOXEL_MESH) {
+            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+            poly_obj->render(renderMode);
+        }
+    }
+    active_stroke->strokeDisplay();
+}
+
+void Scene::renderGameView() {
     int resolution = 2048;
     GLint qt_buffer;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
@@ -678,7 +696,6 @@ void Scene::render() {
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
     active_stroke->strokeDisplay();
-    // render_default();
 }
 
 void Scene::initMotion(float fps) {

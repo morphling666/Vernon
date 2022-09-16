@@ -109,11 +109,21 @@ struct ExponentialMap {
     ExponentialMap() {
         uv = Eigen::Vector2f::Zero();
     }
+    ExponentialMap(const ExponentialMap &em) {
+        local_coord = em.local_coord;
+        uv = em.uv;
+    }
+    ExponentialMap &operator=(const ExponentialMap &em) {
+        local_coord = em.local_coord;
+        uv = em.uv;
+        return *this;
+    }
     NormalCoord local_coord;
     Eigen::Vector2f uv;
 };
 
 class ShadingStroke: public Stroke {
+public:
     ShadingStroke(Scene *sc);
     ShadingStroke(Scene *sc, const std::string &tex_path);
     ShadingStroke(Scene *sc, const Color &color);
@@ -125,6 +135,7 @@ protected:
     void strokeParameterize();
     void updateParameterization(std::unordered_map<int, bool> &boundry_vertex);
 private:
+    bool uvValid(Eigen::Vector2f &uv);
     TextureEntry texture;
     std::vector<int> stroke_face_index;
     std::unordered_map<int, ExponentialMap> stroke_local_coord;

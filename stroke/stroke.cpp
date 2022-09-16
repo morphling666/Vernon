@@ -289,14 +289,16 @@ ShadingStroke::ShadingStroke(Scene *sc)
     u_range.y() = -std::numeric_limits<float>::max();
     v_range.x() = std::numeric_limits<float>::max();
     v_range.y() = -std::numeric_limits<float>::max();
+    radius = 0.1;
 }
 
 ShadingStroke::ShadingStroke(Scene *sc, const std::string &tex_path)
-    : Stroke(sc) {
+    : Stroke(sc), texture(tex_path, COLOR_TEXTURE) {
     u_range.x() = std::numeric_limits<float>::max();
     u_range.y() = -std::numeric_limits<float>::max();
     v_range.x() = std::numeric_limits<float>::max();
     v_range.y() = -std::numeric_limits<float>::max();
+    radius = 0.1;
 }
 
 ShadingStroke::ShadingStroke(Scene *sc, const Color &color)
@@ -305,11 +307,23 @@ ShadingStroke::ShadingStroke(Scene *sc, const Color &color)
     u_range.y() = -std::numeric_limits<float>::max();
     v_range.x() = std::numeric_limits<float>::max();
     v_range.y() = -std::numeric_limits<float>::max();
+    radius = 0.1;
 }
 
 void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
-    Stroke::strokeSampling(pos);
-    if (sample_points.size() > 0) {
+    if(!scene->getSelectedObject().size()) {
+        return;
+    }
+    sample_points.emplace_back(pos);
+    downSampling(sample_points, 0.2);
+    mesh_points.clear();
+    mesh_faces.clear();
+    mesh_vertices.clear();
+    stroke_face_index.clear();
+    stroke_local_coord.clear();
+    // boundry_vertex.clear();
+    if (sample_points.size() > 1) {
+        curve.reset(new Curve(sample_points));
         vector<Vector3f> inter_points = curve->cubicSpineFit();
         for(auto &p: inter_points) {
             glm::vec4 screen_pos(p.x(), p.y(), 1.0f, 1.0f);
@@ -322,6 +336,7 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
 
             Ray ray(scene->getCamera().position, dir);
             mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
+            mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(intersect.hit_pos);
@@ -335,6 +350,7 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
 }
 
 void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_vertex) {
+    cout<<"stroke param iter"<<endl;
      unordered_map<int, HalfEdgeVertex *> &vertices = mesh->getVertices();
      unordered_map<int, bool> vertex_boundry;
      float epi = 0.0001;
@@ -348,7 +364,7 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
                 int adj_vert = adj_edge->at(i)->vertex->vertex_id;
                 if (mesh_vertices.find(adj_vert) == mesh_vertices.end()) {
                     vertex_boundry[adj_vert] = true;
-                    mesh_vertices.insert(adj_vert);
+                    //mesh_vertices.insert(adj_vert);
                 }
             }
         }
@@ -370,23 +386,31 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
                 Vector3f tangent = proj * dir.norm() / proj.norm();
                 Vector2f uv = stroke_local_coord[adj_vert].local_coord.uv(tangent);
                 stroke_local_coord[it->first].uv += weight * (stroke_local_coord[adj_vert].uv + uv);
+                cout<<"uv left="<<stroke_local_coord[adj_vert].uv <<endl;
+                cout<<"uv right="<<uv<<endl;
+//                cout<<"e1="<<stroke_local_coord[adj_vert].local_coord.e1<<endl;
+//                cout<<"e2="<<stroke_local_coord[adj_vert].local_coord.e2<<endl;
+//                cout<<"n="<<stroke_local_coord[adj_vert].local_coord.n<<endl;
+//                cout<<"local uv="<<stroke_local_coord[adj_vert].uv<<endl;
                 NormalCoord tmp_coord = NormalCoord::rotationToNormal(
-                            stroke_local_coord[adj_vert].local_coord, vertices[adj_vert]->normal);
+                            stroke_local_coord[adj_vert].local_coord, vertices[it->first]->normal);
                 stroke_local_coord[it->first].local_coord.e1 += weight * tmp_coord.e1;
-
+//                cout<<"weight="<<weight<<endl;
+//                cout<<"tmp e1="<<tmp_coord.e1<<endl;
             }
         }
-        u_range.x() = stroke_local_coord[it->first].uv.x() < u_range.x()? stroke_local_coord[it->first].uv.x(): u_range.x();
-        u_range.y() = stroke_local_coord[it->first].uv.x() > u_range.x()? stroke_local_coord[it->first].uv.x(): u_range.x();
-        v_range.x() = stroke_local_coord[it->first].uv.y() < v_range.y()? stroke_local_coord[it->first].uv.y(): v_range.y();
-        v_range.y() = stroke_local_coord[it->first].uv.y() > v_range.y()? stroke_local_coord[it->first].uv.y(): v_range.y();
-        if (stroke_local_coord[it->first].uv.norm() > radius) {
-            vertex_boundry[it->first] = false;
-        }
+        cout<<"weighted e1="<<stroke_local_coord[it->first].local_coord.e1<<endl;
+        cout<<"weighted uv="<<stroke_local_coord[it->first].uv<<endl;
+        if (!uvValid(stroke_local_coord[it->first].uv))
+            boundry_vertex[it->first] = false;
         stroke_local_coord[it->first].local_coord.e1.normalize();
         stroke_local_coord[it->first].local_coord.e2 = vertices[it->first]->normal.cross(
                     stroke_local_coord[it->first].local_coord.e1);
 
+    }
+    for (auto it = vertex_boundry.begin(); it != vertex_boundry.end(); ++it) {
+        if (it->second)
+            mesh_vertices.insert(it->first);
     }
     updateParameterization(vertex_boundry);
 }
@@ -418,12 +442,19 @@ void ShadingStroke::strokeParameterize() {
             }
             normal[i] = faces[stroke_face_index[i]]->normal;
             e2[i] = normal[i].cross(e1[i]);
+//            cout<<"e1="<<e1[i]<<endl;
+//            cout<<"e2="<<e2[i]<<endl;
+//            cout<<"n="<<normal[i]<<endl;
             vector<int> &vert_ids = mesh->getFaceVertices(stroke_face_index[i]);
             for(auto &v: vert_ids) {
                 mesh_vertices.insert(v);
             }
         }
         // <vertex_id, can_be_extended> key-value
+        u_range(0) = -radius;
+        u_range(1) = curve_coord[points_size - 1].u + radius;
+        v_range(0) = -radius;
+        v_range(1) = radius;
         unordered_map<int, bool> boundry_vertex;
         for (auto it = mesh_vertices.begin(); it != mesh_vertices.end(); ++it) {
             float min_dist = std::numeric_limits<float>::max();
@@ -440,15 +471,44 @@ void ShadingStroke::strokeParameterize() {
             coord.n = normal[nearest_point];
             coord.e1 = e1[nearest_point];
             coord.e2 = e2[nearest_point];
+
             stroke_local_coord[*it].uv = coord.uv(dist_vec);
             stroke_local_coord[*it].local_coord = NormalCoord::rotationToNormal(coord, vertices[*it]->normal);
-            boundry_vertex[*it] = true;
+            // cout<<"uv="<<stroke_local_coord[*it].uv<<endl;
+            if (uvValid(stroke_local_coord[*it].uv))
+                boundry_vertex[*it] = true;
+            else
+                boundry_vertex[*it] = false;
         }
         updateParameterization(boundry_vertex);
-        for (auto it = stroke_local_coord.begin(); it != stroke_local_coord.end(); ++it) {
-
+        float u_length = u_range(1) - u_range(0);
+        float v_length = v_range(1) - v_range(0);
+        GLsizei width = texture.img.cols;
+        GLsizei height = texture.img.rows;
+        cout<<"width="<<u_range<<",v_length="<<v_range<<endl;
+        for (auto it = mesh_vertices.begin(); it != mesh_vertices.end(); ++it) {
+            if (uvValid(stroke_local_coord[*it].uv)) {
+                float u = (stroke_local_coord[*it].uv.x() - u_range(0)) / u_length;
+                float v = (stroke_local_coord[*it].uv.y() - v_range(0)) / v_length;
+                cout<<"u="<<u<<",v="<<v<<endl;
+                vertices[*it]->tex.x() = u;
+                vertices[*it]->tex.y() = v;
+            }
         }
+        mesh->updateVertexTexCoord(vertices);
     }
+}
+
+bool ShadingStroke::uvValid(Eigen::Vector2f &uv) {
+    if (std::isinf(uv(0)) || std::isinf(uv(1)))
+        return false;
+    if (std::isnan(uv(0)) || std::isnan(uv(1)))
+        return false;
+    if (uv(0) < u_range(0) || uv(0) > u_range(1))
+        return false;
+    if (uv(1) < v_range(0) || uv(1) > v_range(1))
+        return false;
+    return true;
 }
 
 void ShadingStroke::strokeDisplay() {
@@ -462,6 +522,10 @@ void ShadingStroke::strokeTerminate() {
     Stroke::strokeTerminate();
     stroke_face_index.clear();
     stroke_local_coord.clear();
+    u_range.x() = std::numeric_limits<float>::max();
+    u_range.y() = -std::numeric_limits<float>::max();
+    v_range.x() = std::numeric_limits<float>::max();
+    v_range.y() = -std::numeric_limits<float>::max();
 }
 
 ShadingStroke::~ShadingStroke() {

@@ -110,7 +110,7 @@ HEADERS += \
     env.h
 
 FORMS += \
-    mainwindow.ui \
+    mainwindow.ui
 
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5_3/include/opencv4/

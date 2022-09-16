@@ -18,8 +18,17 @@ enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
 enum TextureType { COLOR_TEXTURE, NORMAL_TEXTURE};
 
 struct TextureEntry {
+    TextureEntry() { tex_id = 0xffffffff; }
+    TextureEntry(const std::string &path, TextureType type);
+    TextureEntry(const TextureEntry &te);
+    TextureEntry &operator=(const TextureEntry &te);
+    Eigen::Vector3f samplePixel(int i, int j);
+    void loadTexture(const std::string &path, TextureType type);
+    void generateTexture();
+    void bindTexture(GLenum target, GLenum targeType);
     TextureType tex_type;
-    int tex_id;
+    GLuint tex_id;
+    cv::Mat img;
     std::string tex_path;
 };
 

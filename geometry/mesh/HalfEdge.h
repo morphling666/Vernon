@@ -42,13 +42,15 @@ struct HalfEdgeVertex {
         vertex_id = index;
         edge = NULL;
         isBoundary = false;
-        tex = Eigen::Vector2f::Zero();
-        normal = Eigen::Vector3f::Zero();
+        tex.setZero();
+        normal.setZero();
+        color.setZero();
     }
     Eigen::Vector3f position;
     Eigen::Vector3f normal;
     Eigen::Vector3f dir;
     Eigen::Vector2f tex;
+    Eigen::Vector3f color;
     Skin skin;
     HalfEdgeEdge *edge;
     int vertex_id;
