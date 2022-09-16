@@ -396,7 +396,10 @@ void PolygonMesh::renderFace() {
                         &mg->second.material->emissive_factor, VECTOR3, 1, "emissive_factor");
                 faceShader.SetUniformLocation(
                         &mg->second.material->base_color_factor, VECTOR4, 1, "base_color_factor");
-                tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
+                if (extern_tex.tex_id != 0xffffffff)
+                    extern_tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D);
+                else
+                    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
                 tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, mg->second.material->normTextureId);
                 tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, mg->second.material->emissiveTextureId);
                 tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, mg->second.material->occlusionTextureId);

@@ -23,6 +23,7 @@ namespace Vernon {
 
 enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
+enum RenderView {EDIT_VIEW, GAME_VIEW};
 
 struct Camera {
     Camera() { up = Eigen::Vector3f(0.0, 1.0, 0.0); }
@@ -98,6 +99,10 @@ public:
     void setRenderOption(bool enable_GI) {
         enableGlobalIllumination = enable_GI;
     }
+    void renderEditView();
+    void renderGameView();
+    void enterEditMode() { render_view = EDIT_VIEW; }
+    void enterGameMode() { render_view = GAME_VIEW; }
     void initScene();
     glm::mat4x4 &getProjection() { return projection; }
     glm::mat4x4 &getModel() { return model; }
@@ -129,6 +134,7 @@ public:
 
 private:
     int renderMode;
+    RenderView render_view = GAME_VIEW;
     bool enableGlobalIllumination;
     MyOpenGLWidget *current_window;
     std::unordered_map<int, std::shared_ptr<Object>> objects;

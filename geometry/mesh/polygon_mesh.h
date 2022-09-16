@@ -138,6 +138,10 @@ public:
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE);
         buildHierachyBoundBox();
     }
+    void updateVertexTexCoord(std::unordered_map<int, HalfEdgeVertex *> &vertex) {
+        vertex_map = vertex;
+        updateRenderBuffer(TEX_COORD_UPDATE);
+    }
     void meshUpdate() {
         coord.origin.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -177,6 +181,7 @@ public:
     void setTransform(glm::mat4 &transform) { model = transform * model; }
     // release mesh occupied memory
     void reset();
+    void setExternalTexture(TextureEntry &tex) { extern_tex = tex; }
     ~PolygonMesh() { reset(); }
 
 protected:
@@ -239,6 +244,7 @@ protected:
     int max_vert_idx = 0;
     int max_edge_idx = 0;
     int max_face_idx = 0;
+    TextureEntry extern_tex;
 };
 
 }

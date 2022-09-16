@@ -106,6 +106,15 @@ struct LocalCoord {
         v = 0.0f;
     }
     LocalCoord(float u1, float u2): u(u1), v(u2) {}
+    LocalCoord(const LocalCoord &lc) {
+        u = lc.u;
+        v = lc.v;
+    }
+    LocalCoord &operator=(const LocalCoord &lc) {
+        u = lc.u;
+        v = lc.v;
+        return *this;
+    }
     LocalCoord &operator+(const LocalCoord &lc) {
         u += lc.u;
         v += lc.v;
@@ -126,6 +135,17 @@ struct NormalCoord {
         e2 = Eigen::Vector3f::Zero();
         n = Eigen::Vector3f::Zero();
     }
+    NormalCoord(const NormalCoord &nc) {
+        e1 = nc.e1;
+        e2 = nc.e2;
+        n = nc.n;
+    }
+    NormalCoord &operator=(const NormalCoord &nc) {
+        e1 = nc.e1;
+        e2 = nc.e2;
+        n = nc.n;
+        return *this;
+    }
     /// \brief rotate normal coord to target normal
     /// \param coord: source coord
     /// \param target_normal: rotate target
@@ -137,7 +157,7 @@ struct NormalCoord {
         float sin_theta = sqrt(1.0 - cos_theta * cos_theta);
         res.e1 = rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
         res.n = target_normal.normalized();
-        res.e2 = coord.n.cross(coord.e1);
+        res.e2 = res.n.cross(res.e1);
         return res;
     }
     /// \brief calculate factor of e1 and e2

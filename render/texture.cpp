@@ -5,6 +5,68 @@ using namespace Eigen;
 
 namespace Vernon {
 
+TextureEntry::TextureEntry(const std::string &path, TextureType type) {
+    loadTexture(path, type);
+    generateTexture();
+}
+
+TextureEntry::TextureEntry(const TextureEntry &te) {
+    tex_type = te.tex_type;
+    tex_id = te.tex_id;
+    tex_path = te.tex_path;
+    img = te.img;
+}
+
+TextureEntry &TextureEntry::operator=(const TextureEntry &te) {
+    tex_type = te.tex_type;
+    tex_id = te.tex_id;
+    tex_path = te.tex_path;
+    img = te.img;
+    return *this;
+}
+
+Eigen::Vector3f TextureEntry::samplePixel(int i, int j) {
+    return Vector3f(
+            static_cast<float>(img.at<Vec3b>(i, j)[0]) / 255.0f,
+            static_cast<float>(img.at<Vec3b>(i, j)[1]) / 255.0f,
+            static_cast<float>(img.at<Vec3b>(i, j)[2]) / 255.0f);
+}
+
+void TextureEntry::loadTexture(const std::string &path, TextureType type) {
+    tex_type = type;
+    tex_path = path;
+    img = imread(path, IMREAD_COLOR);
+    cvtColor(img, img, COLOR_BGR2RGB);
+    GLsizei height = img.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = img.row(i).clone();
+        img.row(i) = img.row(height - 1 - i) + 0;
+        img.row(height - 1 - i) = tmp + 0;
+    }
+}
+
+void TextureEntry::generateTexture() {
+    GLsizei width = img.cols;
+    GLsizei height = img.rows;
+    // create texture on GPU
+    glGenTextures(1, &tex_id);
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, img.data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    // restore texture status
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void TextureEntry::bindTexture(GLenum target, GLenum targeType) {
+    glActiveTexture(target);
+    glBindTexture(targeType, tex_id);
+}
 
 Texture::Texture() {}
 
