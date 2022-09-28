@@ -82,7 +82,7 @@ public:
     virtual std::pair<Eigen::Vector3f, Eigen::Vector3f>
     getNormal(Eigen::Vector3f &point);
     float innerIntersection(Ray &ray, Eigen::Vector3f &normal);
-    ~BoundBox() {}
+    virtual ~BoundBox() {}
     BoundBoxType box_type;
     Eigen::Vector3f centroid;
     bool isInit;

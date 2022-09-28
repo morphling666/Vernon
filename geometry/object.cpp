@@ -54,8 +54,10 @@ void Object::render(int renderMode) {
         renderCoordinates();
     if (renderMode & ENABLE_FACE)
         renderFace();
-    if (renderMode & ENABLE_EDGE)
+    if (renderMode & ENABLE_EDGE) {
         renderEdge();
+        // renderNormal();
+    }
     if (renderMode & ENABLE_NORMAL)
         renderNormal();
     if (renderMode & ENABLE_GEODESIC)

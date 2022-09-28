@@ -9,6 +9,8 @@ namespace Vernon {
 
 class Scene;
 
+enum StrokeType {VIEW_STROKE, ENGRAVE_STROKE, RELIEF_STROKE, CREASE_STROKE, SHADING_STROKE, EXTRUSION_STROKE, MOVE_STROKE};
+
 class Stroke {
 public:
     Stroke(Scene *sc);
@@ -21,7 +23,10 @@ public:
         curve.reset();
     }
 protected:
+    void calculateWorldRadius();
     Scene *scene;
+    std::vector<float> vertex_buffer;
+    std::vector<int> edge_index_buffer;
     std::vector<Eigen::Vector2f> sample_points;
     std::unique_ptr<Curve> curve;
     std::shared_ptr<PolygonMesh> mesh;
@@ -35,6 +40,7 @@ protected:
     Shader faceShader;
     Eigen::Vector3f centroid;
     float radius;
+    float scene_radius;
 };
 
 class SubdivisionStroke: public Stroke {
@@ -62,8 +68,8 @@ public:
 class ExtrusionStroke: public Stroke {
 public:
     ExtrusionStroke(Scene *sc);
-    void strokeDisplay();
-    void apply();
+    void strokeSampling(Eigen::Vector2f &pos) override;
+    void strokeTerminate() override;
 };
 
 
@@ -72,12 +78,6 @@ public:
     ReliefStroke(Scene *sc);
     void strokeDisplay();
     void apply();
-};
-
-class EngraveStroke: public SubdivisionStroke {
-public:
-    EngraveStroke(Scene *sc);
-    void strokeSampling(Eigen::Vector2f &pos);
 };
 
 class CreaseStroke: public Stroke {
@@ -101,40 +101,19 @@ public:
     void apply();
 };
 
-struct Color {
-    float r,g,b,a;
-};
-
-struct ExponentialMap {
-    ExponentialMap() {
-        uv = Eigen::Vector2f::Zero();
-    }
-    ExponentialMap(const ExponentialMap &em) {
-        local_coord = em.local_coord;
-        uv = em.uv;
-    }
-    ExponentialMap &operator=(const ExponentialMap &em) {
-        local_coord = em.local_coord;
-        uv = em.uv;
-        return *this;
-    }
-    NormalCoord local_coord;
-    Eigen::Vector2f uv;
-};
-
 class ShadingStroke: public Stroke {
 public:
     ShadingStroke(Scene *sc);
     ShadingStroke(Scene *sc, const std::string &tex_path);
-    ShadingStroke(Scene *sc, const Color &color);
+    ShadingStroke(Scene *sc, const Eigen::Vector3f &color);
     void strokeSampling(Eigen::Vector2f &pos) override;
     void strokeDisplay() override;
     void strokeTerminate() override;
     ~ShadingStroke();
 protected:
+    void display_valid_region();
     void strokeParameterize();
     void updateParameterization(std::unordered_map<int, bool> &boundry_vertex);
-private:
     bool uvValid(Eigen::Vector2f &uv);
     TextureEntry texture;
     std::vector<int> stroke_face_index;
@@ -143,6 +122,13 @@ private:
     Eigen::Vector2f u_range;
     // [min_v, max_v]
     Eigen::Vector2f v_range;
+};
+
+class EngraveStroke: public ShadingStroke {
+public:
+    EngraveStroke(Scene *sc);
+    void strokeSampling(Eigen::Vector2f &pos) override;
+    void strokeTerminate() override;
 };
 
 }

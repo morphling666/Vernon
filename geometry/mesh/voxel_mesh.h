@@ -9,6 +9,7 @@ class VoxelMesh: public Object
 {
 public:
     VoxelMesh();
+    ~VoxelMesh() {}
 protected:
     TriangleMesh triangular_mesh;
 

@@ -87,6 +87,7 @@ public:
         lights.emplace_back(std::move(l));
     }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
+    void recordCursorPos(const QPointF &cur_pos);
     void strokeTerminate();
     void strokeSampling(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir, float move_rate = 0.1f);
@@ -111,6 +112,7 @@ public:
     int getScreenWidth() { return screenWidth; }
     int getScreenHeigth() { return screenHeight; }
     Camera &getCamera() { return camera; }
+    Eigen::Vector3f &getCurrentCursorPos() { return screen_pos; }
     std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
         return light_transport_coeff[obj];
     }
@@ -129,6 +131,7 @@ public:
     Intersection rayIntersect(Ray &ray);
     void bvhRebuild();
     void RayTracing() {}
+    void activeStroke(StrokeType type);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
 
@@ -170,6 +173,7 @@ private:
     glm::mat4x4 rotation;
     int screenWidth;
     int screenHeight;
+    Eigen::Vector3f screen_pos;
     GLfloat skyboxVertices[108] = {
         // posx
         1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,

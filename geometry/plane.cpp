@@ -51,17 +51,16 @@ void Plane::constructPlane(size_t m_res, size_t n_res) {
     for (size_t i = 0; i < m_res; ++i) {
         for (size_t j = 0; j < n_res; ++j) {
             vector<int> vert_idx(3, 0);
-            vert_idx[0] = i * (N + 1) + j;
-            vert_idx[1] = (i + 1) * (N + 1) + j;
-            vert_idx[2] = i * (N + 1) + j + 1;
+            vert_idx[0] = i * (n_res + 1) + j;
+            vert_idx[1] = (i + 1) * (n_res + 1) + j;
+            vert_idx[2] = i * (n_res + 1) + j + 1;
             addFace(face_index++, vert_idx);
-            vert_idx[0] = i * (N + 1) + j + 1;
-            vert_idx[1] = (i + 1) * (N + 1) + j;
-            vert_idx[2] = (i + 1) * (N + 1) + j + 1;
+            vert_idx[0] = i * (n_res + 1) + j + 1;
+            vert_idx[1] = (i + 1) * (n_res + 1) + j;
+            vert_idx[2] = (i + 1) * (n_res + 1) + j + 1;
             addFace(face_index++, vert_idx);
         }
     }
-    // cout<<"face idx="<<face_index<<endl;
     // mesh->ComputeVertexNormal();
     meshFinalized();
 }
