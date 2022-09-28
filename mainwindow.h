@@ -41,6 +41,13 @@ public slots:
     void property_apply();
     void property_reset();
     void set_render_option();
+    void active_view_stroke();
+    void active_engrave_stroke();
+    void active_relief_stroke();
+    void active_creave_stroke();
+    void active_shading_stroke();
+    void active_extrusion_stroke();
+    void active_move_stroke();
 private slots:
     void on_tabWidget_tabBarClicked(int index);
 };

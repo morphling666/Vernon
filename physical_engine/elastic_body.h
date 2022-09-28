@@ -19,6 +19,7 @@ public:
     void postprocessStatus();
     void collisionHandle(PhysicalElement *pe, float delta_t);
     void StVKSolver(float delta_t);
+    ~ElasticBody() {}
     Object *obj;
     float mass;
     float gravity = 9.8f;

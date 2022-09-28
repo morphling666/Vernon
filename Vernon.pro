@@ -112,6 +112,9 @@ HEADERS += \
 FORMS += \
     mainwindow.ui
 
+RESOURCES += theme/dark/darkstyle.qrc \
+        theme/light/lightstyle.qrc
+
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5_3/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include

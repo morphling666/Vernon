@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include <QToolBar>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), ui(new Ui::MainWindow) {
@@ -53,6 +54,20 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->actionGlobal_Illumination, SIGNAL(triggered()), this,
             SLOT(set_render_option()));
 
+    connect(ui->viewStroke, SIGNAL(clicked()), this,
+            SLOT(active_view_stroke()));
+    connect(ui->engraveStroke, SIGNAL(clicked()), this,
+            SLOT(active_engrave_stroke()));
+    connect(ui->reliefStroke, SIGNAL(clicked()), this,
+            SLOT(active_relief_stroke()));
+    connect(ui->creaveStroke, SIGNAL(clicked()), this,
+            SLOT(active_creave_stroke()));
+    connect(ui->shadingStroke, SIGNAL(clicked()), this,
+            SLOT(active_shading_stroke()));
+    connect(ui->extrusionStroke, SIGNAL(clicked()), this,
+            SLOT(active_extrusion_stroke()));
+    connect(ui->moveStroke, SIGNAL(clicked()), this,
+            SLOT(active_move_stroke()));
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
     ui->tabWidget->setTabText(2, "Animation");
@@ -161,6 +176,34 @@ void MainWindow::set_render_option() {
     bool enable_global_illumination =
         ui->actionGlobal_Illumination->isChecked();
     ui->openGLWidget->set_render_option(enable_global_illumination);
+}
+
+void MainWindow::active_view_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::VIEW_STROKE);
+}
+
+void MainWindow::active_engrave_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::ENGRAVE_STROKE);
+}
+
+void MainWindow::active_relief_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::RELIEF_STROKE);
+}
+
+void MainWindow::active_creave_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::CREASE_STROKE);
+}
+
+void MainWindow::active_shading_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::SHADING_STROKE);
+}
+
+void MainWindow::active_extrusion_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::EXTRUSION_STROKE);
+}
+
+void MainWindow::active_move_stroke() {
+    ui->openGLWidget->active_stroke(Vernon::MOVE_STROKE);
 }
 
 MainWindow::~MainWindow() { delete ui; }

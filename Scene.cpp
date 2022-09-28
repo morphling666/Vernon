@@ -307,13 +307,44 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
 
-    // active_stroke.reset(new Stroke(this));
-    active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
-    //active_stroke.reset(new SubdivisionStroke(this));
+    active_stroke.reset(new Stroke(this));
+    // active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
+    // active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
+    // active_stroke.reset(new SubdivisionStroke(this));
+    // active_stroke.reset(new EngraveStroke(this));
     // terrain generating
     //    Terrain terrain;
     //    Plane *plane = terrain.perlinNoiseMathod(100);
     //    AddObject(plane);
+}
+
+void Scene::activeStroke(StrokeType type) {
+    switch (type) {
+    case VIEW_STROKE:
+        active_stroke.reset(new Stroke(this));
+        break;
+    case ENGRAVE_STROKE:
+        active_stroke.reset(new EngraveStroke(this));
+        break;
+    case SHADING_STROKE:
+        active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
+        break;
+    case CREASE_STROKE:
+        active_stroke.reset(new CreaseStroke(this));
+        break;
+    case RELIEF_STROKE:
+        active_stroke.reset(new ReliefStroke(this));
+        break;
+    case EXTRUSION_STROKE:
+        active_stroke.reset(new ExtrusionStroke(this));
+        break;
+    case MOVE_STROKE:
+        active_stroke.reset(new MoveStroke(this));
+        break;
+    default:
+        throw std::runtime_error("unknown stroke");
+        break;
+    }
 }
 
 glm::mat4 Camera::getRotateMatrix() {
@@ -374,6 +405,14 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 
     rotation = camera.getRotateMatrix();
     view = rotation * translation;
+}
+
+void Scene::recordCursorPos(const QPointF &cur_pos) {
+    if (current_window) {
+        float x = cur_pos.x() / current_window->width();
+        float y = cur_pos.y() / current_window->height();
+        screen_pos = Vector3f(2.0 * x - 1.0 , -(2.0 * y - 1.0), 0.0f);
+    }
 }
 
 void Scene::strokeTerminate() {
@@ -778,9 +817,9 @@ void Scene::resetMaterial() {
 }
 
 Scene::~Scene() {
-    for (auto &obj : objects) {
-        obj.second.reset();
-    }
+//    for (auto &obj : objects) {
+//        obj.second.reset();
+//    }
     objects.clear();
 }
 

@@ -131,9 +131,9 @@ struct LocalCoord {
 // normal coordinates
 struct NormalCoord {
     NormalCoord() {
-        e1 = Eigen::Vector3f::Zero();
-        e2 = Eigen::Vector3f::Zero();
-        n = Eigen::Vector3f::Zero();
+        e1 = Eigen::Vector3f(1.0, 0.0, 0.0);
+        e2 = Eigen::Vector3f(0.0, 1.0, 0.0);
+        n = Eigen::Vector3f(0.0, 0.0, 1.0);
     }
     NormalCoord(const NormalCoord &nc) {
         e1 = nc.e1;
@@ -150,16 +150,7 @@ struct NormalCoord {
     /// \param coord: source coord
     /// \param target_normal: rotate target
     /// \return normal coord after rotation
-    static NormalCoord rotationToNormal(NormalCoord &coord, Eigen::Vector3f &target_normal) {
-        NormalCoord res;
-        Eigen::Vector3f axis = coord.n.cross(target_normal);
-        float cos_theta = coord.n.dot(target_normal) / (coord.n.norm()*target_normal.norm());
-        float sin_theta = sqrt(1.0 - cos_theta * cos_theta);
-        res.e1 = rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
-        res.n = target_normal.normalized();
-        res.e2 = res.n.cross(res.e1);
-        return res;
-    }
+    static NormalCoord rotationToNormal(NormalCoord &coord, Eigen::Vector3f &target_normal);
     /// \brief calculate factor of e1 and e2
     /// \param tangent: tangent plane vector
     /// \return uv factor of tangent
@@ -197,6 +188,23 @@ struct GeodesicCoord {
     NormalCoord normal_coord;
     // geodesic polar coordinates
     PolarCoord geodesic_coord;
+};
+
+struct ExponentialMap {
+    ExponentialMap() {
+        uv = Eigen::Vector2f::Zero();
+    }
+    ExponentialMap(const ExponentialMap &em) {
+        local_coord = em.local_coord;
+        uv = em.uv;
+    }
+    ExponentialMap &operator=(const ExponentialMap &em) {
+        local_coord = em.local_coord;
+        uv = em.uv;
+        return *this;
+    }
+    NormalCoord local_coord;
+    Eigen::Vector2f uv;
 };
 
 class PolygonMesh;

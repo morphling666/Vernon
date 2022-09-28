@@ -31,9 +31,14 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-file(GLOB BASE_SOURCES Scene.cpp MyOpenGLWidget.cpp animation/*.cpp stroke/*.cpp procedual_generator/*.cpp utils/*.cpp)
+file(GLOB BASE_SOURCES Scene.cpp MyOpenGLWidget.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp)
+
+file(GLOB QRC_SOURCES theme/dark/*.qrc)
+
+qt_add_resources(QRC_FILES ${QRC_SOURCES})
 
 set(PROJECT_SOURCES
+        ${QRC_FILES}
         main.cpp
         mainwindow.cpp
         mainwindow.h

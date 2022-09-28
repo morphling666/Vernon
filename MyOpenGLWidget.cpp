@@ -151,6 +151,8 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
         scene->strokeSampling(cur_pos, prev_pos);
         press_pos = cur_pos;
     }
+    scene->recordCursorPos(event->position());
+
     update();
 }
 
@@ -300,6 +302,10 @@ void MyOpenGLWidget::generate_plane() {
     shared_ptr<Plane> plane = make_shared<Plane>();
     scene->AddObject(plane);
     update();
+}
+
+void MyOpenGLWidget::active_stroke(Vernon::StrokeType type) {
+    scene->activeStroke(type);
 }
 
 MyOpenGLWidget::~MyOpenGLWidget() {

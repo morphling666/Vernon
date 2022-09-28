@@ -65,6 +65,7 @@ public:
     void property_apply();
     void property_reset();
     void set_render_option(bool enable_GI);
+    void active_stroke(Vernon::StrokeType type);
     void setUI(Ui::MainWindow *main_ui) { ui = main_ui; }
     Ui::MainWindow *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }

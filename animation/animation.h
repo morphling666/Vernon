@@ -25,7 +25,7 @@ public:
     void setFrame(float frame);
     virtual void update(float time_stamp);
     virtual void reset();
-    ~Animation();
+    virtual ~Animation();
     float interval;
 };
 
