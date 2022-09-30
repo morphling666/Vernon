@@ -182,7 +182,7 @@ public:
     // release mesh occupied memory
     void reset();
     void setExternalTexture(TextureEntry &tex) { extern_tex = tex; }
-    ~PolygonMesh() { reset(); }
+    ~PolygonMesh();
 
 protected:
     void boundryEdgeRepair(HalfEdgeEdge *edge, int index);

@@ -43,6 +43,7 @@ void Stroke::calculateWorldRadius() {
 
 void Stroke::strokeSampling(Eigen::Vector2f &pos) {
     if(!scene->getSelectedObject().size()) {
+        mesh.reset();
         return;
     }
     sample_points.emplace_back(pos);

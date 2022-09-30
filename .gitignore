@@ -1,11 +1,13 @@
 .DS_Store
-Makefile
+Makefile*
 *.o
 *.app
 .qmake*
 *.pro.user
-log
+*log
 *.vscode
 .qtc_clangd
 build
+debug
+release
 *txt.user

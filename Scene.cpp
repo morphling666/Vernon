@@ -77,9 +77,10 @@ void Scene::hitObject(QPointF &pos) {
     auto end = chrono::system_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(
         end.time_since_epoch());
-     cout<<"time="<<end_ms.count() - ms.count() <<endl;
 
-    int index = obj_ptr_to_id[selected->obj];
+    VERNON_LOG(INFO) << "bvh ray intersection cost ="<< end_ms.count() - ms.count() <<endl;
+
+    int index = object_to_index[selected->obj];
     selected_objects[index] = objects[index];
 
     Vector3f centroid = selected->obj->getCentriod();
@@ -142,28 +143,31 @@ void Scene::objectUpdate() {
 }
 
 void Scene::deleteObject(std::shared_ptr<Object> &obj) {
-
+    if (object_to_index.find(obj) != object_to_index.end()) {
+        int index = object_to_index[obj];
+        VERNON_CHECK(objects.find(index) != objects.end());
+        objects.erase(index);
+        object_to_index.erase(obj);
+    }
 }
 
-void Scene::loadGLTFScene(string &filename) {
-    fstream gltf(filename);
-    if (!gltf.is_open()) {
-        cerr << filename << " is not found!" << endl;
-        return;
-    }
+void Scene::deleteSelectedObjects() {
+    for (auto it = selected_objects.begin(); it != selected_objects.end(); ++it)
+        deleteObject(it->second);
+    selected_objects.clear();
 }
 
 void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     int index = objects.size();
     objects[index] = obj;
-    obj_ptr_to_id[obj] = index;
+    object_to_index[obj] = index;
 
     obj->addToScene(this);
     bvhRebuild();
 
     if (obj->trait != VOXEL_MESH) {
         std::shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
-        unordered_map<int, HalfEdgeVertex *> vertex = poly->getVertices();
+        unordered_map<int, HalfEdgeVertex *> &vertex = poly->getVertices();
         BRDF brdf;
         brdf.setScene(this);
         light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
@@ -191,7 +195,7 @@ mat4 setTransform(float t_x, float t_y, float t_z, float s_x, float s_y,
 VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
     ifstream file(objPath);
     if (!file.is_open()) {
-        cerr << "object file " << objPath << " open failed" << endl;
+        VERNON_LOG(ERROR) << "object file " << objPath << " open failed" << endl;
         return VERNON_ERROR;
     }
     file.close();
@@ -208,35 +212,38 @@ VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
 
 void Scene::initScene() {
     // default light
-    //    Eigen::Vector3f pos(0, 80, 80);
-    //    Eigen::Vector3f intensity(5000, 5000, 5000);
-    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    /*Eigen::Vector3f pos(0, 80, 80);
+    Eigen::Vector3f intensity(5000, 5000, 5000);
+    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));*/
+
     // cave light
-    //    Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    //    Eigen::Vector3f radiance(20, 20, 20);
-    //    Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-    //    unique_ptr<DirectionalLight> default_light(
+    // Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    // Eigen::Vector3f radiance(20, 20, 20);
+    // Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    // unique_ptr<DirectionalLight> default_light(
     //        new DirectionalLight(radiance, lightDir, pos));
+
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
     Eigen::Vector3f radiance(100, 100, 100);
     Eigen::Vector3f lightDir(0, -1, -1);
-    unique_ptr<DirectionalLight> default_light(
-        new DirectionalLight(radiance, lightDir, pos));
-    // Light default_light(intensity, pos);
+    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+
     AddLight(std::move(default_light));
 
     projection = glm::mat4(1.0f);
     // default camera
-    //    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
-    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
+    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+
     // cave camera
-    camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
-    Eigen::Vector3f target(2.92191, 0.98, 1.55037);
-    camera.direction = (target - camera.position).normalized();
+    // camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    // Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    // camera.direction = (target - camera.position).normalized();
+
     // pbr camera
-    //    camera.position = Eigen::Vector3f(0.0f, 80, 300);
-    //    camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    // camera.position = Eigen::Vector3f(0.0f, 80, 300);
+    // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     float ratio = current_window->width() / current_window->height();
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
     translation = camera.getTranslationMatrix();
@@ -342,7 +349,7 @@ void Scene::activeStroke(StrokeType type) {
         active_stroke.reset(new MoveStroke(this));
         break;
     default:
-        throw std::runtime_error("unknown stroke");
+        VERNON_LOG(WARNING) << "unknown stroke type" << endl;
         break;
     }
 }
@@ -734,7 +741,9 @@ void Scene::renderGameView() {
     glDeleteTextures(1, &shadowTexture);
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
-    active_stroke->strokeDisplay();
+
+    if (active_stroke)
+        active_stroke->strokeDisplay();
 }
 
 void Scene::initMotion(float fps) {

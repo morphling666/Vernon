@@ -82,19 +82,16 @@ void MyOpenGLWidget::get_uvmap() {
 }
 
 void MyOpenGLWidget::set_delaunay(bool is_displayed) {
-    qDebug() << "set delaunay: " << is_displayed;
     voro->setDisplay(is_displayed, DELAUNAY);
     update();
 }
 
 void MyOpenGLWidget::set_voronoi(bool is_displayed) {
-    qDebug() << "set voronoi: " << is_displayed;
     voro->setDisplay(is_displayed, VORONOI);
     update();
 }
 
 void MyOpenGLWidget::set_points_count(int count) {
-    qDebug() << "set points number: " << count;
     voro->genRandomPoint(this, count);
     update();
 }
@@ -106,7 +103,6 @@ void MyOpenGLWidget::set_smooth_level(int level, bool is_global) {
 
 void MyOpenGLWidget::set_subdivision_level(int level) {
     scene->subdivision(level);
-    cout << "before update" << endl;
     update();
 }
 
@@ -125,7 +121,7 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
         press_pos = event->position();
 
         if (event->modifiers() == Qt::ShiftModifier) {
-            cout << "shift + left click" << endl;
+            Vernon::VERNON_LOG(Vernon::INFO) << "shift & left click" << endl;
         } else if (event->modifiers() == Qt::NoModifier) {
             scene->hitObject(press_pos);
         }
@@ -161,16 +157,16 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     if (event->modifiers() == Qt::ControlModifier) {
         switch (key) {
         case Qt::Key_Z:
-            cout << "ctl-z press" << endl;
+            Vernon::VERNON_LOG(Vernon::INFO) << "ctl-z press" << endl;
             break;
         case Qt::Key_C:
-            cout << "ctl-c press" << endl;
+            Vernon::VERNON_LOG(Vernon::INFO) << "ctl-c press" << endl;
             break;
         case Qt::Key_V:
-            cout << "ctl-v press" << endl;
+            Vernon::VERNON_LOG(Vernon::INFO) << "ctl-v press" << endl;
             break;
         default:
-            cout << "unsupported ctl cmd" << endl;
+            Vernon::VERNON_LOG(Vernon::INFO) << "unsupported ctl cmd" << endl;
         }
     }
     switch (key) {
@@ -202,8 +198,9 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         scene->cameraMove(DOWN, move_rate);
         break;
     }
-    case Qt::Key_Delete: {
-        //scene->deleteObject(scene->getSelectedObject());
+    case Qt::Key_Backspace:
+    {
+        scene->deleteSelectedObjects();
         break;
     }
     case Qt::Key_L: {
@@ -222,6 +219,8 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         }
         break;
     }
+    default:
+        Vernon::VERNON_LOG(Vernon::INFO) << "unknown key = 0x" << hex << key << endl;
     }
     update();
 }

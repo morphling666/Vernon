@@ -12,6 +12,7 @@
 #include "stroke/stroke.h"
 #include "render/texture.h"
 #include "utils/BVH.h"
+#include "utils/vernon_test.h"
 #include "env.h"
 #include <QMatrix4x4>
 #include <QVector3D>
@@ -72,7 +73,7 @@ public:
         rotation = glm::mat4x4(1.0);
     }
     void setName(std::string name) { scene_name = name; }
-    void loadGLTFScene(std::string &filename);
+
     void AddObject(const std::shared_ptr<Object> &obj);
     void hitObject(QPointF &pos);
     void objectUpdate();
@@ -82,6 +83,7 @@ public:
     }
     void animationStart() { animation_init = true; }
     void deleteObject(std::shared_ptr<Object> &obj);
+    void deleteSelectedObjects();
     std::unordered_map<int, std::shared_ptr<Object>> &getSelectedObject() { return selected_objects; }
     void AddLight(std::unique_ptr<Light> &&l) {
         lights.emplace_back(std::move(l));
@@ -141,7 +143,7 @@ private:
     bool enableGlobalIllumination;
     MyOpenGLWidget *current_window;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
-    std::unordered_map<std::shared_ptr<Object>, int> obj_ptr_to_id;
+    std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
     // std::vector<BoundBox> boxes;
     //std::unique_ptr<Object> selected_objects;
     std::unordered_map<int, std::shared_ptr<Object>> selected_objects;
