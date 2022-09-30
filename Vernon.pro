@@ -2,7 +2,7 @@ QT       += core gui opengl openglwidgets
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
-CONFIG += c++11
+CONFIG += c++11 debug_and_release
 
 QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 # You can make your code fail to compile if it uses deprecated APIs.
@@ -54,9 +54,11 @@ SOURCES += \
     utils/gltf.cpp \
     utils/base64.cpp \
     utils/octree.cpp \
+    utils/vernon_test.cpp \
     animation/animation.cpp \
     procedual_generator/terrain.cpp \
-    stroke/stroke.cpp
+    stroke/stroke.cpp \
+    logger/logger.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
@@ -99,6 +101,7 @@ HEADERS += \
     utils/sphere_boundbox.h \
     utils/gltf.h \
     utils/base64.h \
+    utils/vernon_test.h \
     physical_engine/rigid_body.h \
     physical_engine/cloth.h \
     physical_engine/elastic_body.h \
@@ -107,7 +110,8 @@ HEADERS += \
     animation/animation.h \
     procedual_generator/terrain.h \
     stroke/stroke.h \
-    env.h
+    env.h \
+    logger/logger.h
 
 FORMS += \
     mainwindow.ui
@@ -115,6 +119,7 @@ FORMS += \
 RESOURCES += theme/dark/darkstyle.qrc \
         theme/light/lightstyle.qrc
 
+#QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5_3/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include

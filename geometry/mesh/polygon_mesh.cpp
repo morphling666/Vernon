@@ -1631,7 +1631,11 @@ void PolygonMesh::reset() {
     vertex_map.clear();
     edge_map.clear();
     face_map.clear();
-    cout << "reset end" << endl;
+}
+
+PolygonMesh::~PolygonMesh() {
+    reset();
+    VERNON_LOG(INFO) << "polygon mesh deconstruction" << endl;
 }
 
 void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
@@ -1649,6 +1653,7 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
         } while (tmp != edge);
         addFace(it->first, face_index);
     }
+
     mesh_group = mesh.mesh_group;
     error_map = mesh.error_map;
     edge_pair = mesh.edge_pair;
@@ -2012,12 +2017,12 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
     // delta = A * delta;
     // cout<<Lc<<endl;
     SparseMatrix<float> L = A - t * Lc;
-    // cout<<L<<endl;
+    // <<L<<endl;
     SparseLU<SparseMatrix<float>> LinearSolver;
     // ConjugateGradient<SparseMatrix<float>> LinearSolver;
     LinearSolver.compute(L);
     VectorXf miu = LinearSolver.solve(delta);
-    // cout<<"miu="<<miu<<endl;
+    // <<"miu="<<miu<<endl;
     // step II, compute per face X and per vertex divergence of X
     unordered_map<int, Vector3f> X;
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
@@ -2037,8 +2042,8 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
         gradient += miu(v2) * it->second->normal.cross(e2);
         gradient /= (2.0 * Af);
         X[index] = -gradient.normalized();
-        //        cout<<miu(v0)<<" "<<miu(v1)<<" "<<miu(v2)<<endl;
-        //        cout<<"normal="<<it->second->normal<<endl;
+        //        <<miu(v0)<<" "<<miu(v1)<<" "<<miu(v2)<<endl;
+        //        <<"normal="<<it->second->normal<<endl;
     }
     VectorXf divergence_X = VectorXf::Zero(max_vert_idx);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -2070,11 +2075,11 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
                     cot_theta2 = 0.0;
                 const float eps = 1e-6f;
                 const float cotan_max = cos(eps) / sin(eps);
-                // cout<<"e0="<<e0<<",e1="<<e1<<",e2="<<e2<<endl;
+                // <<"e0="<<e0<<",e1="<<e1<<",e2="<<e2<<endl;
                 cot_theta1 = std::clamp(cot_theta1, -cotan_max, cotan_max);
                 cot_theta2 = std::clamp(cot_theta2, -cotan_max, cotan_max);
                 int face_id = edge_set->at(i)->pair->face->face_id;
-                // cout<<"X="<<X[face_id]<<endl;
+                // <<"X="<<X[face_id]<<endl;
                 divergence_X(index) += cot_theta1 * e1.dot(X[face_id]) +
                                        cot_theta2 * e2.dot(X[face_id]);
             }
@@ -2084,17 +2089,17 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
     // step III, compute per vertex geodesic distance
     // ConjugateGradient<SparseMatrix<float>> LinearSolverIII;
     SparseLU<SparseMatrix<float>> LinearSolverIII;
-    // cout<<"Lc="<<Lc<<endl;
+    // <<"Lc="<<Lc<<endl;
     LinearSolverIII.compute(Lc);
-    // cout<<"divergence_X="<<divergence_X<<endl;
+    // <<"divergence_X="<<divergence_X<<endl;
     VectorXf phi = LinearSolverIII.solve(divergence_X);
     float min_coff = phi.minCoeff();
-    // cout<<"phi="<<phi<<endl;
+    // <<"phi="<<phi<<endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int index = it->first;
         heat[index].distance = phi(index) - min_coff;
         heat[index].heat_miu = miu(index);
-        // cout<<"index="<<index<<", heat="<<miu(index)<<",
+        // <<"index="<<index<<", heat="<<miu(index)<<",
         // dist="<<heat[index].distance<<endl;
     }
 }
@@ -2178,7 +2183,7 @@ void PolygonMesh::meshFinalized() {
             edge_pair.insert(edgePair);
             vector<int> adjacent_vert = getAdjacentVertex(u, v);
             quadric_error.insert({edgePair, adjacent_vert});
-            // cout<<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
+            // <<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
         }
     }
     ComputeVertexNormal();
