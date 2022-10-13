@@ -240,6 +240,14 @@ struct HeatFlowBasedMethod {
     float distance;
 };
 
+struct Boundry {
+    Boundry();
+    Boundry(const Boundry &b);
+    Boundry &operator=(const Boundry &b);
+    std::vector<int> boundry;
+    float length;
+};
+
 }
 
 #endif

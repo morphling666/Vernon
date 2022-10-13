@@ -298,9 +298,9 @@ void Scene::initScene() {
     prt.init(env_wh.first, env_wh.second);
     light_coeff =
         prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
-    QString shader_base_dir(VERNON_BASE_DIR);
-    QString vert = shader_base_dir + "shaders/scene.vert";
-    QString frag = shader_base_dir + "shaders/scene.frag";
+    string shader_base_dir(VERNON_BASE_DIR);
+    string vert = shader_base_dir + "shaders/scene.vert";
+    string frag = shader_base_dir + "shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
     vert = shader_base_dir + "shaders/shadow_map.vert";
     frag = shader_base_dir + "shaders/shadow_map.frag";
@@ -323,6 +323,48 @@ void Scene::initScene() {
     //    Terrain terrain;
     //    Plane *plane = terrain.perlinNoiseMathod(100);
     //    AddObject(plane);
+}
+
+void Scene::initEditView() {
+    RenderNode *node = new RenderNode();
+    string shader_base_dir(VERNON_BASE_DIR);
+    string vert = shader_base_dir + "shaders/scene.vert";
+    string frag = shader_base_dir + "shaders/scene.frag";
+    // shader setting
+    node->attachShader(vert, frag);
+    UniformAttribute attr_proj(MATRIX4x4, 1, glm::value_ptr(projection));
+    UniformAttribute attr_model(MATRIX4x4, 1, glm::value_ptr(model));
+    UniformAttribute attr_view(MATRIX4x4, 1, glm::value_ptr(view));
+    // vertex buffer setting
+    const int width = 200;
+    const int height = 200;
+    node->allocateVertexBuffer(width * height, 3);
+    //node->commitToVertexBuffer();
+    // element buffer setting
+    unsigned int VBO, VAO;
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    GLfloat lines[12] = {0.0f};
+    for (float z = -1.0f; z < 1.1f; z += 0.1f) {
+        lines[0] = -1.0f;
+        lines[2] = z;
+        lines[3] = 1.0f;
+        lines[5] = z;
+        lines[6] = z;
+        lines[8] = -1.0f;
+        lines[9] = z;
+        lines[11] = 1.0f;
+        glBufferData(GL_ARRAY_BUFFER, sizeof(lines), lines, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                              (void *)0);
+        glEnableVertexAttribArray(0);
+        glDrawArrays(GL_LINES, 0, 4);
+    }
+
+    edit_graph.insertRenderNode(node);
+    active_stroke.reset(new Stroke(this));
 }
 
 void Scene::activeStroke(StrokeType type) {

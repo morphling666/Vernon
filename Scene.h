@@ -13,6 +13,7 @@
 #include "render/texture.h"
 #include "utils/BVH.h"
 #include "utils/vernon_test.h"
+#include "render/render.h"
 #include "env.h"
 #include <QMatrix4x4>
 #include <QVector3D>
@@ -107,6 +108,7 @@ public:
     void enterEditMode() { render_view = EDIT_VIEW; }
     void enterGameMode() { render_view = GAME_VIEW; }
     void initScene();
+    void initEditView();
     glm::mat4x4 &getProjection() { return projection; }
     glm::mat4x4 &getModel() { return model; }
     glm::mat4x4 &getView() { return view; }
@@ -156,6 +158,8 @@ private:
     bool animation_init = false;
     float time_stamp = 0.0;
     BVHTree<Object> bvh;
+    RenderGraph edit_graph;
+    RenderGraph game_graph;
     Shader sceneShader;
     Shader envShader;
     Shader shadowShader;

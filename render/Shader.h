@@ -6,10 +6,11 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 #include <opencv2/opencv.hpp>
+#include "utils/vernon_test.h"
 
 namespace Vernon {
 
-enum uniformType {
+enum UniformType {
     MATRIX4x4,
     MATRIX3x3,
     VECTOR4,
@@ -21,12 +22,12 @@ enum uniformType {
 class Shader {
 public:
     Shader() {}
-    void shaderInit(const QString &vert, const QString &frag);
+    void shaderInit(const std::string &vert, const std::string &frag);
     void shaderBind();
     void shaderRelease();
-    void SetUniformLocation(void *value, uniformType type, size_t count,
-                            const char *name);
-    void bindUniformBlock(const char *name);
+    void SetUniformLocation(void *value, UniformType type, size_t count,
+                            const std::string &name);
+    void bindUniformBlock(const std::string &name);
 
 private:
     QOpenGLShaderProgram shader;

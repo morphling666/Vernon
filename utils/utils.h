@@ -75,6 +75,17 @@ Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, floa
 /// \return vector projection on plane
 Eigen::Vector3f projection(Eigen::Vector3f &normal, Eigen::Vector3f &dir);
 
+/// \brief get the area of triangle
+/// \param v1: vertex1 of triangle
+/// \param v2: vertex2 of triangle
+/// \param v3: vertex3 of triangle
+/// \return area of triangle enclosed by three vertices
+template<int Dynamic>
+float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dynamic, 1> &v2,
+                   Eigen::Matrix<float, Dynamic, 1> &v3) {
+    return ((v2 - v1).cross(v3 - v1)).norm() / 2.0;
+}
+
 }
 
 #endif

@@ -18,5 +18,8 @@ int main() {
 	cout<<e1_rot.norm()<<endl;
 	cout<<e1_rot.dot(e1)<<" "<<normal.dot(target_normal)<<endl;
 	cout<<e1_rot.dot(target_normal)<<endl;
+
+	Vector2f vec2d = dir.head<2>();
+	cout<<vec2d<<endl;
 	return 0;
 }

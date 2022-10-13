@@ -9,9 +9,9 @@ Stroke::Stroke(Scene *sc) {
     scene = sc;
     radius = 0.1;
     scene_radius = 0.1;
-    QString shader_base_dir(VERNON_BASE_DIR);
-    QString vert = shader_base_dir + "shaders/stroke.vert";
-    QString frag = shader_base_dir + "shaders/stroke.frag";
+    string shader_base_dir(VERNON_BASE_DIR);
+    string vert = shader_base_dir + "shaders/stroke.vert";
+    string frag = shader_base_dir + "shaders/stroke.frag";
     faceShader.shaderInit(vert, frag);
     vert = shader_base_dir + "shaders/default_vertex.vert";
     frag = shader_base_dir + "shaders/default_vertex.frag";

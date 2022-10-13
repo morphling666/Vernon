@@ -26,6 +26,29 @@ PolygonMesh::PolygonMesh(const std::string &objFilePath) {
 
 }
 
+PolygonMesh::PolygonMesh(const PolygonMesh &pm) {
+    deepCopyWithMesh(pm);
+    translation = glm::mat4(1.0);
+    scale = glm::mat4(1.0);
+    rotation = glm::mat4(1.0);
+    model = glm::mat4(1.0);
+    viewers = pm.viewers;
+    initShader();
+    findBoundries();
+}
+
+PolygonMesh &PolygonMesh::operator=(const PolygonMesh &pm) {
+    deepCopyWithMesh(pm);
+    translation = glm::mat4(1.0);
+    scale = glm::mat4(1.0);
+    rotation = glm::mat4(1.0);
+    model = glm::mat4(1.0);
+    viewers = pm.viewers;
+    initShader();
+    findBoundries();
+    return *this;
+}
+
 Vector3f ComputeNormal(Vector3f &p, unique_ptr<vector<HalfEdgeEdge *>> edge_set) {
     Vector3f normal(0.0, 0.0, 0.0);
     int n = edge_set->size();
@@ -56,6 +79,7 @@ std::map<std::pair<int, int>, HalfEdgeEdge *> &PolygonMesh::getEdges() {
 std::unordered_map<int, HalfEdgeFace *> &PolygonMesh::getFaces() {
     return face_map;
 }
+
 
 float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &p) {
     int n = edge_set->size();
@@ -175,9 +199,9 @@ MeshIntersection PolygonMesh::rayIntersectWithMesh(Ray &ray) {
 }
 
 void PolygonMesh::initShader() {
-    QString shader_base_dir(VERNON_BASE_DIR);
-    QString vert = shader_base_dir + "shaders/default_vertex.vert";
-    QString frag = shader_base_dir + "shaders/default_vertex.frag";
+    string shader_base_dir(VERNON_BASE_DIR);
+    string vert = shader_base_dir + "shaders/default_vertex.vert";
+    string frag = shader_base_dir + "shaders/default_vertex.frag";
     vertexShader.shaderInit(vert, frag);
     vert = shader_base_dir + "shaders/default_edge.vert";
     frag = shader_base_dir + "shaders/default_edge.frag";
@@ -238,6 +262,18 @@ void PolygonMesh::renderEdge() {
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     vector<int> triangle_index;
+//    Boundry boud = getLongestBoundry();
+//    int size = boud.boundry.size();
+//    int index = 0;
+//    for(int i = 0; i < size; ++i) {
+//        if(index > 10)
+//            break;
+//        int cur_pos = boud.boundry[i];
+//        int next_pos = boud.boundry[(i + 1) % size];
+//        triangle_index.emplace_back(cur_pos);
+//        triangle_index.emplace_back(next_pos);
+//        ++index;
+//    }
     for (auto comp = mesh_group.begin(); comp != mesh_group.end(); ++comp) {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
             int j = *it;
@@ -310,6 +346,10 @@ void PolygonMesh::renderNormal() {
 }
 
 void PolygonMesh::renderFace() {
+    if (uv_mapping) {
+        uv_mapping->renderEdge();
+        return;
+    }
     Camera camera = viewers->getCamera();
     for (auto &light : viewers->getLight()) {
         if (!globalIllumination) {
@@ -924,7 +964,8 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
                 continue;
             } else if (value == "usemtl") {
                 ss >> value;
-                mesh_group[cur_mesh_group_name].material = MaterialFactory::material_library[value];
+                if (MaterialFactory::material_library.find(value) != MaterialFactory::material_library.end())
+                    mesh_group[cur_mesh_group_name].material = MaterialFactory::material_library[value];
                 // cout<<"usemtl="<<current_material_name <<", "<<
                 // max_face_idx<<endl;
             } else if (value == "s") {
@@ -1666,6 +1707,8 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
     faces_index = mesh.faces_index;
     topBoundBox = mesh.topBoundBox;
     coord = mesh.coord;
+    uv_map = mesh.uv_map;
+    boundries = mesh.boundries;
 }
 
 void PolygonMesh::CatmullClarkSubdivision() {
@@ -2183,7 +2226,6 @@ void PolygonMesh::meshFinalized() {
             edge_pair.insert(edgePair);
             vector<int> adjacent_vert = getAdjacentVertex(u, v);
             quadric_error.insert({edgePair, adjacent_vert});
-            // <<"u="<<edgePair.u<<",v="<<edgePair.v<<",error="<<edgePair.error<<endl;
         }
     }
     ComputeVertexNormal();
@@ -2239,6 +2281,7 @@ void PolygonMesh::meshFinalized() {
         }
     }
     buildHierachyBoundBox();
+    findBoundries();
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
@@ -2883,6 +2926,7 @@ void PolygonMesh::globalSmooth(int mode) {
             ++index;
         }
     }
+    cout<<"boundry num = " << boundry_count <<endl;
     int sz = vertex_map.size() - boundry_count;
     Eigen::VectorXf delta_x = VectorXf::Zero(sz);
     Eigen::VectorXf delta_y = VectorXf::Zero(sz);
@@ -2937,6 +2981,7 @@ void PolygonMesh::globalSmooth(int mode) {
             ++index;
         }
     }
+
     for (auto it = L_value.begin(); it != L_value.end(); ++it) {
         float val = it->second;
         coefficients.emplace_back(
@@ -2959,7 +3004,8 @@ void PolygonMesh::globalSmooth(int mode) {
             vertex_map[i]->position = uv_map.position[i];
         }
     }
-    ComputeVertexNormal();
+    meshUpdate();
+    // ComputeVertexNormal();
 }
 
 void PolygonMesh::smooth(int level, bool is_global) {
@@ -2999,6 +3045,399 @@ void PolygonMesh::getNeighbourEdges(vector<EdgePair> &edge_pair) {
             }
         }
     }
+}
+
+void PolygonMesh::findBoundries() {
+    unordered_set<int> exist_boundry_vertex;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        if (vertex_map[i]->isBoundary && exist_boundry_vertex.find(i) == exist_boundry_vertex.end()) {
+            Boundry tmp_boundry;
+            HalfEdgeVertex *vertex = it->second;
+            do {
+                HalfEdgeEdge *edge = vertex->edge;
+                while (edge->face != NULL) {
+                    edge = edge->pair->next;
+                }
+                tmp_boundry.length += (edge->vertex->position - vertex->position).norm();
+                vertex = edge->vertex;
+                vertex_map[vertex->vertex_id]->isBoundary = true;
+                tmp_boundry.boundry.emplace_back(vertex->vertex_id);
+                exist_boundry_vertex.insert(vertex->vertex_id);
+            } while (vertex != it->second);
+            boundries.emplace_back(tmp_boundry);
+        }
+    }
+}
+
+Boundry PolygonMesh::getLongestBoundry() {
+    float max_length = std::numeric_limits<float>::max();
+    int max_index = 0;
+    int size = boundries.size();
+    // mesh has no boundry
+    if (!size)
+        return Boundry();
+    for (int i = 0; i < size; ++i) {
+        if (boundries[i].length < max_length) {
+            max_index = i;
+            max_length = boundries[i].length;
+        }
+    }
+    return boundries[max_index];
+}
+
+void PolygonMesh::generateUVMap() {
+    // findBoundries();
+    Boundry boundry = getLongestBoundry();
+    int n = boundry.boundry.size();
+    cout<<"boundry="<<n<<endl;
+    if (!n) {
+        VERNON_LOG(INFO) << "PolygonMesh should be cut" << endl;
+        return;
+    }
+    // Tutte algorithm with fix boundry (circle)
+    uv_mapping = new PolygonMesh(*this);
+    cout<<"after clone"<<endl;
+    float boundryLen = 0.0;
+    vector<float> length;
+
+    for (int i = 0; i < n; ++i) {
+        int cur_pos = boundry.boundry[i];
+        int next_pos = boundry.boundry[(i + 1) % n];
+        HalfEdgeVertex *v0 = vertex_map[cur_pos];
+        HalfEdgeVertex *v1 = vertex_map[next_pos];
+
+        float len = (v1->position - v0->position).norm();
+        boundryLen += len;
+        length.emplace_back(boundryLen);
+    }
+    float radius = boundryLen / (2 * PI);
+    float scale_value = 2 * PI / boundryLen;
+    int k = length.size();
+
+    for (int i = 0; i < k; ++i) {
+        int idx = boundry.boundry[i];
+        // float angle = length[i] * scale_value;
+        float angle = length[i] / radius;
+        // uv_mapping->uv_map.position[idx] = {0.5 + std::cos(angle) / 2.0, 0.5 - std::sin(angle) / 2.0, 0.0f};
+        uv_mapping->uv_map.position[idx] = {radius * std::cos(angle), -radius * std::sin(angle), 0.0f};
+        // uv_map.position[idx] = {0.5 + std::cos(angle) / 2.0, 0.5 - std::sin(angle) / 2.0, 0.0f};
+    }
+    //meshUpdate();
+    uv_mapping->globalSmooth(CotangentWeight);
+    //globalSmooth(CotangentWeight);
+    // Efficient Bijective Parameterizations Section 5.1
+    float epsilon = scale_value * boundryLen / (n * 16.0);
+    float lambda_barrier = 1e-8;
+    int size = max_vert_idx;
+    VectorXf gradient(size * 2);
+    gradient.setZero();
+    VectorXf uv_coord(size * 2);
+    for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+        uv_coord(2 * it->first, 0) = it->second->position.x();
+        uv_coord(2 * it->first + 1, 0) = it->second->position.y();
+    }
+    float total_energy = 0.0;
+    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+        Vector3f p1 = vertex_map[faces_index[it->first][0]]->position;
+        Vector3f p2 = vertex_map[faces_index[it->first][1]]->position;
+        Vector3f p3 = vertex_map[faces_index[it->first][2]]->position;
+        Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
+        Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
+        Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
+        Vector3f U1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position;
+        Vector3f U2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position;
+        Vector3f U3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position;
+        // symmetric Dirichlet energy
+        // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
+        float orig_area = triangleArea<3>(p1, p2, p3);
+        float param_area = triangleArea<3>(U1, U2, U3);
+
+        float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
+        float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
+                                                 (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
+                                                ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
+        total_energy += term1 * term2;
+        //cout<<"term1="<<term1<<",term2="<<term2<<endl;
+//        Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
+//        Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
+//        Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
+        Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
+        Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
+        Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
+        Vector2f derive_u1_term1 = -pow(orig_area, 2.0) * u2_minus_u3_rot90 / pow(param_area, 3.0);
+        Vector2f derive_u2_term1 = -pow(orig_area, 2.0) * u3_minus_u1_rot90 / pow(param_area, 3.0);
+        Vector2f derive_u3_term1 = -pow(orig_area, 2.0) * u1_minus_u2_rot90 / pow(param_area, 3.0);
+        float cot_theta1 = (p3 - p1).dot(p2 - p1) / (p2 - p1).cross(p3 - p1).norm();
+        float cot_theta2 = (p3 - p2).dot(p1 - p2) / (p3 - p2).cross(p1 - p2).norm();
+        float cot_theta3 = (p1 - p3).dot(p2 - p3) / (p1 - p3).cross(p2 - p3).norm();
+        Vector2f derive_u1_term2 = -cot_theta2 * u3 - cot_theta3 * u2 + (cot_theta2 + cot_theta3) * u1;
+        Vector2f derive_u2_term2 = -cot_theta3 * u1 - cot_theta1 * u3 + (cot_theta3 + cot_theta1) * u2;
+        Vector2f derive_u3_term2 = -cot_theta2 * u1 - cot_theta1 * u2 + (cot_theta2 + cot_theta1) * u3;
+        Vector2f derive_u1 = derive_u1_term1 * term2 + derive_u1_term2 * term1;
+        Vector2f derive_u2 = derive_u2_term1 * term2 + derive_u2_term2 * term1;
+        Vector2f derive_u3 = derive_u3_term1 * term2 + derive_u3_term2 * term1;
+        gradient(2 * faces_index[it->first][0], 0) += derive_u1.x();
+        gradient(2 * faces_index[it->first][0] + 1, 0) += derive_u1.y();
+        gradient(2 * faces_index[it->first][1], 0) += derive_u2.x();
+        gradient(2 * faces_index[it->first][1] + 1, 0) += derive_u2.y();
+        gradient(2 * faces_index[it->first][2], 0) += derive_u3.x();
+        gradient(2 * faces_index[it->first][2] + 1, 0) += derive_u3.y();
+    }
+    cout<<"energy1="<<total_energy<<endl;
+//    for (int i = 0; i < n; ++i) {
+//        int cur_pos = boundry.boundry[i];
+//        int next_pos = boundry.boundry[(i + 1) % n];
+//        // boundry barrier function
+//        float E_ev = 0;
+//        float edge_len = (uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[next_pos]->position).norm();
+//        for(int j = 0; j < n; ++j) {
+//            if(j != cur_pos && j != next_pos) {
+//                float tmp = ((uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[j]->position).norm() +
+//                        (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm() - edge_len) / 2.0;
+//                float energy = pow(std::max(epsilon / tmp - 1.0, 0.0), 2.0);
+//                if (abs(energy) > 1e-4) {
+//                    float dist1 = (uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[j]->position).norm();
+//                    float dist2 = (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm();
+//                    gradient(2 * cur_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
+//                    gradient(2 * cur_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
+//                    gradient(2 * next_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len) / 2.0;
+//                    gradient(2 * next_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len) / 2.0;
+//                    gradient(2 * j, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2) / 2.0;
+//                    gradient(2 * j + 1, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2) / 2.0;
+//                }
+//                E_ev += energy;
+//            }
+//        }
+//        total_energy += lambda_barrier * E_ev;
+//    }
+    cout<<"energy2="<<total_energy<<endl;
+    // L-BFGS algorithm
+    int M = 10;
+    int iter = 1;
+    deque<VectorXf> s_k;
+    deque<VectorXf> y_k;
+    deque<float> rou_k;
+    vector<float> alpha_k(M);
+    VectorXf r = gradient;
+    float error = 1e-4;
+    float prev_energy = 0.0f;
+    float energy_gap = total_energy - prev_energy;
+    while(total_energy > 100 && iter < 1000) {
+    //while(gradient.norm() > error || energy_gap > error || iter < 3) {
+        cout<<energy_gap<<","<<gradient.norm()<<endl;
+        VectorXf pk = -r;
+        VectorXf prev_gradient = gradient;
+        prev_energy = total_energy;
+        float tmax = 1.0;
+        float alpha = 0.9;
+        // find suitable step
+        bool flip = false;
+//        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+//            Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
+//            Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
+//            Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
+//            Vector2f v1 = Vector2f(pk(2 * faces_index[it->first][0], 0), pk(2 * faces_index[it->first][0] + 1, 0));
+//            Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
+//            Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
+//            Matrix2f mat;
+//            mat << u2.x() - u1.x(), u2.y() - u1.y(),
+//                   u3.x() - u1.x(), u3.y() - u1.y();
+//            if (mat.determinant() < 0)
+//                cout<<"flipped="<<mat.determinant()<<",face="<<it->first<<endl;
+
+//            float a = (v3.y() - v1.y()) * (v2.x() - v1.x()) - (v3.x() - v1.x()) * (v2.y() - v1.y());
+//            float c = (u2.x() - u1.x()) * (u3.y() - u1.y()) - (u2.y() - u1.y()) * (u3.x() - u1.x());
+//            float b = (u2.x() - u1.x()) * (v3.y() - v1.y()) + (u3.y() - u1.y()) * (v2.x() - v1.x()) -
+//                    ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
+//            float delta = pow(b, 2.0) - 4.0 * a * c;
+//            if (delta < 0)
+//                continue;
+//            float root_1 = (-b - sqrt(delta)) / (2.0 * a);
+//            float root_2 = (-b + sqrt(delta)) / (2.0 * a);
+//            float left = root_1 < root_2? root_1: root_2;
+//            float right = root_1 > root_2? root_1: root_2;
+//            cout<<"a="<<a<<", b="<<b<<", c="<<c<<endl;
+//            cout<<"delta="<<delta<<",root="<<left<<", "<<right<<endl;
+//            float candidate_t = (left > 0)? left : right;
+//            if (candidate_t <= 0.0)
+//                continue;
+//            if (candidate_t < tmax)
+//                tmax = candidate_t;
+//        }
+        do {
+            total_energy = 0.0f;
+            VectorXf tmp_coord_uv = uv_coord + tmax * pk;
+            flip = false;
+            for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+                Vector3f p1 = vertex_map[faces_index[it->first][0]]->position;
+                Vector3f p2 = vertex_map[faces_index[it->first][1]]->position;
+                Vector3f p3 = vertex_map[faces_index[it->first][2]]->position;
+                Vector2f u1 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][0], 0), tmp_coord_uv(2 * faces_index[it->first][0] + 1, 0));
+                Vector2f u2 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][1], 0), tmp_coord_uv(2 * faces_index[it->first][1] + 1, 0));
+                Vector2f u3 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][2], 0), tmp_coord_uv(2 * faces_index[it->first][2] + 1, 0));
+                Vector3f U1 = Vector3f(u1.x(), u1.y(), 0.0);
+                Vector3f U2 = Vector3f(u2.x(), u2.y(), 0.0);
+                Vector3f U3 = Vector3f(u3.x(), u3.y(), 0.0);
+                Vector2f v1 = Vector2f(pk(2 * faces_index[it->first][0], 0), pk(2 * faces_index[it->first][0] + 1, 0));
+                Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
+                Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
+                Matrix2f mat;
+                mat << u2.x() - u1.x(), u2.y() - u1.y(),
+                       u3.x() - u1.x(), u3.y() - u1.y();
+                //cout<<"mat="<<mat<<endl;
+                // symmetric Dirichlet energy
+                // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
+                float orig_area = triangleArea<3>(p1, p2, p3);
+                float param_area = triangleArea<3>(U1, U2, U3);
+                float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
+                float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
+                                                         (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
+                                                        ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
+                //cout<<"param_area="<<param_area<<",det="<<mat.determinant()<<endl;
+                total_energy += term1 * term2;
+                if (mat.determinant() <= 0.0 || isnan(mat.determinant())) {
+                    flip = true;
+                    break;
+                }
+            }
+            energy_gap = total_energy - prev_energy;
+            if (energy_gap > 0.0 || flip)
+                tmax *= alpha;
+            if (!flip)
+                cout<<"find energy="<<total_energy<<endl;
+            if(tmax < 1e-40) {
+                break;
+            }
+        }while(energy_gap > 0.0 || flip);
+        cout<<"find t="<<tmax<<endl;
+        if(tmax < 1e-40) {
+            break;
+        }
+        uv_coord += tmax * pk;
+        alpha = tmax;
+        for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+            uv_mapping->vertex_map[it->first]->position = Vector3f(uv_coord(2 * it->first, 0),
+                                                                  uv_coord(2 * it->first + 1, 0), 0.0);
+        }
+        total_energy = 0.0;
+        gradient.setZero();
+        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+            Vector3f p1 = vertex_map[faces_index[it->first][0]]->position;
+            Vector3f p2 = vertex_map[faces_index[it->first][1]]->position;
+            Vector3f p3 = vertex_map[faces_index[it->first][2]]->position;
+            Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
+            Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
+            Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
+            Vector3f U1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position;
+            Vector3f U2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position;
+            Vector3f U3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position;
+            // symmetric Dirichlet energy
+            // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
+            float orig_area = triangleArea<3>(p1, p2, p3);
+            float param_area = triangleArea<3>(U1, U2, U3);
+            float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
+            float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
+                                                     (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
+                                                    ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
+            total_energy += term1 * term2;
+//            Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
+//            Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
+//            Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
+            Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
+            Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
+            Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
+            Vector2f derive_u1_term1 = -pow(orig_area, 2.0) * u2_minus_u3_rot90 / pow(param_area, 3.0);
+            Vector2f derive_u2_term1 = -pow(orig_area, 2.0) * u3_minus_u1_rot90 / pow(param_area, 3.0);
+            Vector2f derive_u3_term1 = -pow(orig_area, 2.0) * u1_minus_u2_rot90 / pow(param_area, 3.0);
+            float cot_theta1 = (p3 - p1).dot(p2 - p1) / (p2 - p1).cross(p3 - p1).norm();
+            float cot_theta2 = (p3 - p2).dot(p1 - p2) / (p3 - p2).cross(p1 - p2).norm();
+            float cot_theta3 = (p1 - p3).dot(p2 - p3) / (p1 - p3).cross(p2 - p3).norm();
+            Vector2f derive_u1_term2 = -cot_theta2 * u3 - cot_theta3 * u2 + (cot_theta2 + cot_theta3) * u1;
+            Vector2f derive_u2_term2 = -cot_theta3 * u1 - cot_theta1 * u3 + (cot_theta3 + cot_theta1) * u2;
+            Vector2f derive_u3_term2 = -cot_theta2 * u1 - cot_theta1 * u2 + (cot_theta2 + cot_theta1) * u3;
+            Vector2f derive_u1 = derive_u1_term1 * term2 + derive_u1_term2 * term1;
+            Vector2f derive_u2 = derive_u2_term1 * term2 + derive_u2_term2 * term1;
+            Vector2f derive_u3 = derive_u3_term1 * term2 + derive_u3_term2 * term1;
+            gradient(2 * faces_index[it->first][0], 0) += derive_u1.x();
+            gradient(2 * faces_index[it->first][0] + 1, 0) += derive_u1.y();
+            gradient(2 * faces_index[it->first][1], 0) += derive_u2.x();
+            gradient(2 * faces_index[it->first][1] + 1, 0) += derive_u2.y();
+            gradient(2 * faces_index[it->first][2], 0) += derive_u3.x();
+            gradient(2 * faces_index[it->first][2] + 1, 0) += derive_u3.y();
+        }
+//        for (int i = 0; i < n; ++i) {
+//            int cur_pos = boundry.boundry[i];
+//            int next_pos = boundry.boundry[(i + 1) % n];
+//            // boundry barrier function
+//            float E_ev = 0;
+//            float edge_len = (uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[next_pos]->position).norm();
+//            for(int j = 0; j < n; ++j) {
+//                if(j != cur_pos && j != next_pos) {
+//                    float tmp = ((uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[j]->position).norm() +
+//                            (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm() - edge_len) / 2.0;
+//                    float energy = pow(std::max(epsilon / tmp - 1.0, 0.0), 2.0);
+//                    if (abs(energy) > 1e-4) {
+//                        float dist1 = (uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[j]->position).norm();
+//                        float dist2 = (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm();
+//                        gradient(2 * cur_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
+//                        gradient(2 * cur_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
+//                        gradient(2 * next_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len) / 2.0;
+//                        gradient(2 * next_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len) / 2.0;
+//                        gradient(2 * j, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2) / 2.0;
+//                        gradient(2 * j + 1, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2) / 2.0;
+//                    }
+//                    E_ev += energy;
+//                }
+//            }
+//            total_energy += lambda_barrier * E_ev;
+//        }
+        // r = gradient;
+        s_k.emplace_back(alpha * pk);
+        if ((gradient - prev_gradient).norm() < 1e-6) {
+            for(int i = 0; i < size * 2; ++i)
+                gradient(i, 0) = gradient(i, 0) - 1e-6;
+        }
+        y_k.emplace_back(gradient - prev_gradient);
+
+        rou_k.emplace_back(1.0 / ((gradient - prev_gradient).transpose() * (alpha * pk)));
+        int store_num = s_k.size();
+        if(store_num > M) {
+            s_k.pop_front();
+            y_k.pop_front();
+            rou_k.pop_front();
+        }
+        int bound = iter;
+        int inc = 0;
+        if(iter > M) {
+            inc = iter - M;
+            bound = M;
+        }
+        VectorXf q = gradient;
+        for(int i = bound - 1; i >= 0; --i) {
+            alpha_k[i] = rou_k[i] * s_k[i].transpose() * q;
+            q = q - alpha_k[i] * y_k[i];
+        }
+        r = q * ((s_k[bound - 1].transpose() * y_k[bound - 1]) / (y_k[bound - 1].transpose() * y_k[bound - 1]));
+
+        for(int i = 0; i < bound; ++i) {
+            r = r + s_k[i] * (alpha_k[i] - rou_k[i] * y_k[i].transpose() * r);
+        }
+        ++iter;
+        energy_gap = total_energy - prev_energy;
+    }
+    uv_mapping->meshUpdate();
+    float width = uv_mapping->topBoundBox.maxVertex.x() - uv_mapping->topBoundBox.minVertex.x();
+    float height = uv_mapping->topBoundBox.maxVertex.y() - uv_mapping->topBoundBox.minVertex.y();
+    float uv_scale = width > height? width: height;
+    for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+        int i = it->first;
+        float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / uv_scale;
+        float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / uv_scale;
+        vertex_map[i]->tex.x() = u_coord;
+        vertex_map[i]->tex.y() = v_coord;
+    }
+    meshUpdate();
 }
 
 void PolygonMesh::getUVMap(int mode) {
@@ -3046,7 +3485,8 @@ void PolygonMesh::getUVMap(int mode) {
 }
 
 void PolygonMesh::generateUV() {
-    getUVMap(CotangentWeight);
+    //getUVMap(CotangentWeight);
+    generateUVMap();
 }
 
 void PolygonMesh::LaplaceBeltramiCompute() {
