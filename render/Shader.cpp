@@ -8,24 +8,22 @@ using namespace cv;
 
 namespace Vernon {
 
-void Shader::shaderInit(const QString &vert, const QString &frag) {
-    bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, vert);
+void Shader::shaderInit(const string &vert, const string &frag) {
+    bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, QString(vert.c_str()));
     if (!success) {
-        qDebug() << "shaderProgram addShaderFromSourceFile failed!"
-                 << shader.log();
+        VERNON_LOG(ERROR) << "shaderProgram addShaderFromSourceFile failed!" << shader.log().toStdString() << endl;
         return;
     }
 
-    success = shader.addShaderFromSourceFile(QOpenGLShader::Fragment, frag);
+    success = shader.addShaderFromSourceFile(QOpenGLShader::Fragment, QString(frag.c_str()));
     if (!success) {
-        qDebug() << "shaderProgram addShaderFromSourceFile failed!"
-                 << shader.log();
+        VERNON_LOG(ERROR) << "shaderProgram addShaderFromSourceFile failed!" << shader.log().toStdString() << endl;
         return;
     }
 
     success = shader.link();
     if (!success) {
-        qDebug() << "shaderProgram link failed!" << shader.log();
+        VERNON_LOG(ERROR) << "shaderProgram link failed!" << shader.log().toStdString() << endl;
     }
 }
 
@@ -33,9 +31,9 @@ void Shader::shaderBind() { shader.bind(); }
 
 void Shader::shaderRelease() { shader.release(); }
 
-void Shader::SetUniformLocation(void *value, uniformType type, size_t count,
-                                const char *name) {
-    GLuint loc = glGetUniformLocation(shader.programId(), name);
+void Shader::SetUniformLocation(void *value, UniformType type, size_t count,
+                                const std::string &name) {
+    GLuint loc = glGetUniformLocation(shader.programId(), name.c_str());
     if (type == MATRIX4x4) {
         glUniformMatrix4fv(loc, count, GL_FALSE,
                            static_cast<const GLfloat *>(value));
@@ -48,9 +46,9 @@ void Shader::SetUniformLocation(void *value, uniformType type, size_t count,
     }
 }
 
-void Shader::bindUniformBlock(const char *name) {
+void Shader::bindUniformBlock(const std::string &name) {
     unsigned int uniformBlockIndex =
-        glGetUniformBlockIndex(shader.programId(), name);
+        glGetUniformBlockIndex(shader.programId(), name.c_str());
     glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
 }
 

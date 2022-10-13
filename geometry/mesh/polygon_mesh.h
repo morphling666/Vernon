@@ -49,6 +49,8 @@ class PolygonMesh: public Object
 {
 public:
     PolygonMesh();
+    PolygonMesh(const PolygonMesh &pm);
+    PolygonMesh &operator=(const PolygonMesh &pm);
     PolygonMesh(const std::string &objFilePath);
     VernonResult loadMesh(const std::string &objFilePath) {
         return loadObjectFile(objFilePath);
@@ -117,6 +119,9 @@ public:
     void renderShadowMap();
     void renderGBuffers();
 
+    Boundry getLongestBoundry();
+    void generateUVMap();
+
     void getUVMap(int mode = CotangentWeight);
     void generateVoronoi(PolygonMesh *voronoi);
     // calculate per vertex curvate
@@ -135,7 +140,7 @@ public:
     void updateVertex(std::unordered_map<int, HalfEdgeVertex *> &vertex) {
         vertex_map = vertex;
         ComputeVertexNormal();
-        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE);
+        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
     }
     void updateVertexTexCoord(std::unordered_map<int, HalfEdgeVertex *> &vertex) {
@@ -157,6 +162,7 @@ public:
     std::unordered_map<int, HalfEdgeVertex *> &getVertices();
     std::map<std::pair<int, int>, HalfEdgeEdge *> &getEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
+    std::unordered_map<int, HalfEdgeVertex *> &getVertices() const;
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
     // new version with smart pointer
     std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
@@ -186,6 +192,9 @@ public:
 
 protected:
     void boundryEdgeRepair(HalfEdgeEdge *edge, int index);
+
+    /// \brief find all boundries in mesh and write to boundries
+    void findBoundries();
     // initialize shaders for rendering
     void initShader();
     // obj format loader
@@ -206,7 +215,11 @@ protected:
     std::unordered_map<int, HalfEdgeVertex *> vertex_map;
     std::map<std::pair<int, int>, HalfEdgeEdge *> edge_map;
     std::unordered_map<int, HalfEdgeFace *> face_map;
+    // mesh may have several boundries
+    std::vector<Boundry> boundries;
+
     UVInfo uv_map;
+    PolygonMesh *uv_mapping = NULL;
 
     std::unordered_map<int, Eigen::Matrix4f> error_map;
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;

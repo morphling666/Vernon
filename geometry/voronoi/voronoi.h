@@ -14,6 +14,30 @@ using namespace Eigen;
 #define VORONOI 2
 namespace Vernon {
 
+struct Triangle {
+    std::unordered_map<int, Eigen::Vector3f> vertex;
+    std::vector<std::pair<int, int>> edge;
+    std::vector<vector<int>> face;
+};
+
+// divide-and-conquer implementation
+class DelaunayVoronoi2D {
+public:
+    DelaunayVoronoi2D();
+    DelaunayVoronoi2D(std::vector<Vector3f> &points);
+    std::shared_ptr<PolygonMesh> &getDelanuaryMesh();
+    std::shared_ptr<PolygonMesh> &getVoronoiMesh();
+protected:
+    void generateDefault(std::vector<Vector3f> &points);
+    void generateFast(std::vector<Vector3f> &points);
+    std::shared_ptr<PolygonMesh> DelaunayMesh;
+    std::shared_ptr<PolygonMesh> VoronoiMesh;
+private:
+    Triangle *generateDelaunay(int left, int right, std::vector<Vector3f> &points);
+    Triangle *mergeDelaunay(Triangle *left, Triangle *right);
+};
+
+
 struct Event {
     Event() {}
     Event(Eigen::Vector3f &o, float y, AVLNode *node1, AVLNode *node2,
@@ -53,6 +77,7 @@ struct VoronoiEdge {
     bool is_finished;
 };
 
+// floor-sweep implementation
 class Voronoi {
 public:
     Voronoi() {
@@ -102,6 +127,7 @@ private:
     float guideline;
     int display_mode;
 };
+
 
 }
 

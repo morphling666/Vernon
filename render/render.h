@@ -2,36 +2,60 @@
 #define RENDER_H
 
 #include "Shader.h"
+#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 
 struct UniformAttribute {
+    UniformAttribute();
+    UniformAttribute(UniformType type, int count, void *ptr);
+    UniformAttribute(const UniformAttribute &attr);
+    UniformAttribute &operator=(const UniformAttribute &attr);
+    UniformType type;
+    int count;
     void *ptr;
-    uniformType type;
     std::string name;
 };
 
 struct VertexAttribute {
-    size_t vert_size;
-
+    size_t size;
+    size_t offset;
 };
 
-struct RenderConfig {
-    Shader shader;
-    std::vector<UniformAttribute> uniform_attribute;
-    std::vector<VertexAttribute> vertex_attribute;
-};
+enum RenderStatus {RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND};
 
-class Render {
+struct RenderNode {
 public:
-    Render();
-    int commitToRenderBuffer(RenderConfig &config);
-    void commitToRenderBuffer(int slot_id);
-    void render(int mode);
+    RenderNode();
+    void attachShader(const std::string &vert, const std::string &frag);
+    void allocateVertexBuffer(int vertex_size, int size_per_vertex);
+    void allocateElementBuffer(int elem_size);
+    void commitToVertexBuffer(int slot_id, const UniformAttribute &attr);
+    void addAttribute(const UniformAttribute &attr);
+    void deleteAttribute(const std::string &name);
+    void commitToElementBuffer(int slot_id, int value);
+    void render(int primitive_type);
+private:
+    Shader shader;
+    std::unordered_map<std::string, UniformAttribute> uniform_attribute;
+    std::vector<VertexAttribute> vertex_attribute;
+    std::vector<float> vertex_buffer;
+    std::vector<int> element_buffer;
+    int vertex_num;
+    int num_per_vertex;
+    RenderStatus status;
+    std::string node_name;
+    int index;
+    RenderNode *next;
+};
+
+class RenderGraph {
+public:
+    RenderGraph();
+    void insertRenderNode(RenderNode *node);
+    void render();
 protected:
-    std::unordered_map<std::string, RenderConfig> configs;
-    std::unordered_map<std::string, void *> render_buffer;
-    std::unordered_map<std::string, std::vector<UniformAttribute>> uniform_buffer;
+    std::unordered_map<int, RenderNode> configs;
 
 };
 

@@ -9,6 +9,99 @@ using namespace Eigen;
 
 namespace Vernon {
 
+DelaunayVoronoi2D::DelaunayVoronoi2D() {}
+DelaunayVoronoi2D::DelaunayVoronoi2D(std::vector<Vector3f> &points) {
+    generateDefault(points);
+}
+
+std::shared_ptr<PolygonMesh> &DelaunayVoronoi2D::getDelanuaryMesh() {
+    return DelaunayMesh;
+}
+std::shared_ptr<PolygonMesh> &DelaunayVoronoi2D::getVoronoiMesh() {
+    return VoronoiMesh;
+}
+
+void DelaunayVoronoi2D::generateDefault(std::vector<Vector3f> &points) {
+    generateFast(points);
+}
+
+void DelaunayVoronoi2D::generateFast(std::vector<Vector3f> &points) {
+//    BoundBox box(points);
+//    float width = box.maxVertex.x() - box.minVertex.x();
+//    float height = box.maxVertex.y() - box.minVertex.y();
+//    float epi = 0.001;
+//    int size = points.size();
+//    vector<Vector3f> regular_points(size);
+//    // promise {x, y} in (0.0, 1.0) x (0.0, 1.0)
+//    for (int i = 0; i < size; ++i) {
+//        regular_points[i].x() = (points[i].x() - box.minVertex.x()) / (width + epi);
+//        regular_points[i].y() = (points[i].y() - box.minVertex.y()) / (height + epi);
+//        regular_points[i].z() = 0.0f;
+//    }
+//    // Step0: Sort Sites into Buckets
+//    int m = std::ceil(size / std::log2(size));
+//    vector<vector<map<Eigen::Vector3f, int, VectorCmp>>> bucket(m, vector<map<Eigen::Vector3f, int, VectorCmp>>(m));
+//    for (int i = 0; i < size; ++i) {
+//        int row_index = std::floor(regular_points[i].x() * m);
+//        int col_index = std::floor(regular_points[i].x() * m);
+//        bucket[row_index][col_index].insert({points[i], i});
+//    }
+//    // Step1: Triangulate Cells
+//    for(int i = 0; i < m; ++i) {
+//        for(int j = 0; j < m; ++j) {
+//            generateDelaunay(bucket[i][j]);
+//        }
+//    }
+//    // Step 2: Merge Cells into Rows
+//    for(int k = 0; k < std::ceil(log10(m)); ++k) {
+//        for(int i = 0; i < m; ++i) {
+//            for(int j = 0; j < m; j += (1 << (k + 1))) {
+//                mergeDelaunay(bucket[i][j]);
+//            }
+//        }
+//    }
+//    // Step 3: Merge Rows
+//    for(int k = 0; k < std::ceil(log10(m)); ++k) {
+//        for(int i = 0; i < m; i += (1 << (k + 1))) {
+//            mergeDelaunay(bucket[i][0]);
+//        }
+//    }
+}
+
+Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<Vector3f> &points) {
+//    if (right - left <= 3) {
+//        Triangle *triangles = new Triangle();
+//        for(int i = left; i < right; ++i)
+//            triangles->vertex[i] = points[i];
+//        if (right - left == 3) {
+//            vector<int> vert(3);
+//            Vector3f edge1 = points[left + 1] - points[left];
+//            Vector3f edge2 = points[right] - points[left + 1];
+//            if (edge1.cross(edge2).z() > 0) {
+//                vert[0] = left;
+//                vert[1] = left + 1;
+//                vert[2] = right;
+//            } else {
+//                vert[0] = left;
+//                vert[1] = right;
+//                vert[2] = left + 1;
+//            }
+//            triangles->face.emplace_back(vert);
+//        } else if (right - left == 2) {
+//            triangles->edge.emplace_back(std::pair(left, right));
+//        }
+//        return triangles;
+//    }
+//    int mid = (left + right) / 2;
+//    Triangle *DT_left = generateDelaunay(left, mid, points);
+//    Triangle *DT_right = generateDelaunay(mid, right, points);
+//    return mergeDelaunay(DT_left, DT_right);
+}
+
+Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) {
+
+}
+
 void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     size_t n = points_map.size();
     GLfloat *point = new GLfloat[3 * n];

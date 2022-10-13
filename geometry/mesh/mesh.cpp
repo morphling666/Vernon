@@ -153,4 +153,17 @@ Intersection MeshGroup::rayIntersect(Ray &ray) {
     return intersect;
 }
 
+Boundry::Boundry(): length(0.0f) {}
+
+Boundry::Boundry(const Boundry &b) {
+    length = b.length;
+    boundry = b.boundry;
+}
+
+Boundry &Boundry::operator=(const Boundry &b) {
+    length = b.length;
+    boundry = b.boundry;
+    return *this;
+}
+
 }
