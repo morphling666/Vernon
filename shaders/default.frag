@@ -205,7 +205,7 @@ vec3 blinnPhong() {
     vec3 color = kd;
     if (texCoord != vec2(0.0, 0.0))
         color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
-    // return color;
+    return color;
     //vec3 pos_normal = ApplyTangentNormalMap();
     vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);

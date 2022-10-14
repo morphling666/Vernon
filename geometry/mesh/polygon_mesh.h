@@ -154,7 +154,7 @@ public:
         }
         coord.origin /= vertex_map.size();
         ComputeVertexNormal();
-        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE);
+        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
     }
     void updateRenderBuffer(int update_mode);

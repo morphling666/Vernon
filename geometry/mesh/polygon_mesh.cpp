@@ -346,10 +346,10 @@ void PolygonMesh::renderNormal() {
 }
 
 void PolygonMesh::renderFace() {
-    if (uv_mapping) {
-        uv_mapping->renderEdge();
-        return;
-    }
+//    if (uv_mapping) {
+//        uv_mapping->renderEdge();
+//        return;
+//    }
     Camera camera = viewers->getCamera();
     for (auto &light : viewers->getLight()) {
         if (!globalIllumination) {
@@ -3127,7 +3127,7 @@ void PolygonMesh::generateUVMap() {
     uv_mapping->globalSmooth(CotangentWeight);
     //globalSmooth(CotangentWeight);
     // Efficient Bijective Parameterizations Section 5.1
-    float epsilon = scale_value * boundryLen / (n * 16.0);
+    float epsilon = boundryLen / (n * 8.0);
     float lambda_barrier = 1e-8;
     int size = max_vert_idx;
     VectorXf gradient(size * 2);
@@ -3159,12 +3159,12 @@ void PolygonMesh::generateUVMap() {
                                                 ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
         total_energy += term1 * term2;
         //cout<<"term1="<<term1<<",term2="<<term2<<endl;
-//        Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
-//        Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
-//        Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
-        Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
-        Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
-        Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
+        Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
+        Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
+        Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
+//        Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
+//        Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
+//        Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
         Vector2f derive_u1_term1 = -pow(orig_area, 2.0) * u2_minus_u3_rot90 / pow(param_area, 3.0);
         Vector2f derive_u2_term1 = -pow(orig_area, 2.0) * u3_minus_u1_rot90 / pow(param_area, 3.0);
         Vector2f derive_u3_term1 = -pow(orig_area, 2.0) * u1_minus_u2_rot90 / pow(param_area, 3.0);
@@ -3229,42 +3229,44 @@ void PolygonMesh::generateUVMap() {
         VectorXf pk = -r;
         VectorXf prev_gradient = gradient;
         prev_energy = total_energy;
-        float tmax = 1.0;
+        float tmax = 100.0;
         float alpha = 0.9;
         // find suitable step
         bool flip = false;
-//        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-//            Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
-//            Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
-//            Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
-//            Vector2f v1 = Vector2f(pk(2 * faces_index[it->first][0], 0), pk(2 * faces_index[it->first][0] + 1, 0));
-//            Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
-//            Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
-//            Matrix2f mat;
-//            mat << u2.x() - u1.x(), u2.y() - u1.y(),
-//                   u3.x() - u1.x(), u3.y() - u1.y();
-//            if (mat.determinant() < 0)
-//                cout<<"flipped="<<mat.determinant()<<",face="<<it->first<<endl;
+        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+            Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
+            Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
+            Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
+            Vector2f v1 = Vector2f(pk(2 * faces_index[it->first][0], 0), pk(2 * faces_index[it->first][0] + 1, 0));
+            Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
+            Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
+            Matrix2f mat;
+            mat << u2.x() - u1.x(), u2.y() - u1.y(),
+                   u3.x() - u1.x(), u3.y() - u1.y();
+            if (mat.determinant() < 0)
+                cout<<"flipped="<<mat.determinant()<<",face="<<it->first<<endl;
 
-//            float a = (v3.y() - v1.y()) * (v2.x() - v1.x()) - (v3.x() - v1.x()) * (v2.y() - v1.y());
-//            float c = (u2.x() - u1.x()) * (u3.y() - u1.y()) - (u2.y() - u1.y()) * (u3.x() - u1.x());
-//            float b = (u2.x() - u1.x()) * (v3.y() - v1.y()) + (u3.y() - u1.y()) * (v2.x() - v1.x()) -
-//                    ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
-//            float delta = pow(b, 2.0) - 4.0 * a * c;
-//            if (delta < 0)
-//                continue;
-//            float root_1 = (-b - sqrt(delta)) / (2.0 * a);
-//            float root_2 = (-b + sqrt(delta)) / (2.0 * a);
-//            float left = root_1 < root_2? root_1: root_2;
-//            float right = root_1 > root_2? root_1: root_2;
-//            cout<<"a="<<a<<", b="<<b<<", c="<<c<<endl;
-//            cout<<"delta="<<delta<<",root="<<left<<", "<<right<<endl;
-//            float candidate_t = (left > 0)? left : right;
-//            if (candidate_t <= 0.0)
-//                continue;
-//            if (candidate_t < tmax)
-//                tmax = candidate_t;
-//        }
+            float a = (v3.y() - v1.y()) * (v2.x() - v1.x()) - (v3.x() - v1.x()) * (v2.y() - v1.y());
+            float c = (u2.x() - u1.x()) * (u3.y() - u1.y()) - (u2.y() - u1.y()) * (u3.x() - u1.x());
+            float b = (u2.x() - u1.x()) * (v3.y() - v1.y()) + (u3.y() - u1.y()) * (v2.x() - v1.x()) -
+                    ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
+            float delta = pow(b, 2.0) - 4.0 * a * c;
+            if (delta < 0)
+                continue;
+            float root_1 = (-b - sqrt(delta)) / (2.0 * a);
+            float root_2 = (-b + sqrt(delta)) / (2.0 * a);
+            float left = root_1 < root_2? root_1: root_2;
+            float right = root_1 > root_2? root_1: root_2;
+            // cout<<"a="<<a<<", b="<<b<<", c="<<c<<endl;
+            // cout<<"delta="<<delta<<",root="<<left<<", "<<right<<endl;
+            float candidate_t = (left > 0)? left : right;
+            if (candidate_t <= 0.0)
+                continue;
+            if (candidate_t < tmax)
+                tmax = candidate_t;
+        }
+        cout<<"tmax="<<tmax<<endl;
+        tmax *= alpha;
         do {
             total_energy = 0.0f;
             VectorXf tmp_coord_uv = uv_coord + tmax * pk;
@@ -3341,12 +3343,12 @@ void PolygonMesh::generateUVMap() {
                                                      (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
                                                     ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
             total_energy += term1 * term2;
-//            Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
-//            Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
-//            Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
-            Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
-            Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
-            Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
+            Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
+            Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
+            Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
+//            Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
+//            Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
+//            Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
             Vector2f derive_u1_term1 = -pow(orig_area, 2.0) * u2_minus_u3_rot90 / pow(param_area, 3.0);
             Vector2f derive_u2_term1 = -pow(orig_area, 2.0) * u3_minus_u1_rot90 / pow(param_area, 3.0);
             Vector2f derive_u3_term1 = -pow(orig_area, 2.0) * u1_minus_u2_rot90 / pow(param_area, 3.0);
@@ -3432,12 +3434,16 @@ void PolygonMesh::generateUVMap() {
     float uv_scale = width > height? width: height;
     for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
         int i = it->first;
-        float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / uv_scale;
-        float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / uv_scale;
+        float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / width;
+        float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / height;
+//        float u_coord = it->second->position.x();
+//        float v_coord = it->second->position.y();
         vertex_map[i]->tex.x() = u_coord;
         vertex_map[i]->tex.y() = v_coord;
+        cout<<"uv="<<vertex_map[i]->tex<<endl;
     }
     meshUpdate();
+    extern_tex = TextureEntry("texture/black_red_checker.jpg", COLOR_TEXTURE);
 }
 
 void PolygonMesh::getUVMap(int mode) {
