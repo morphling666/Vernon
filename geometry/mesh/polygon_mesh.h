@@ -205,6 +205,11 @@ protected:
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
 
+    /// \brief update Hessian and gradient
+    void updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy, int size, bool Hessain_mask = false);
+    void firstOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, Eigen::VectorXf &uv_coord, float total_energy, int size);
+    void secondOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, Eigen::VectorXf &uv_coord, float total_energy, int size);
+
     void LaplaceBeltramiCompute();
     void GaussBonnetCompute();
     void updateQuadricError(int idx);
