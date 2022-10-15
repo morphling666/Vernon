@@ -346,10 +346,10 @@ void PolygonMesh::renderNormal() {
 }
 
 void PolygonMesh::renderFace() {
-//    if (uv_mapping) {
-//        uv_mapping->renderEdge();
-//        return;
-//    }
+    if (uv_mapping) {
+        uv_mapping->renderEdge();
+        return;
+    }
     Camera camera = viewers->getCamera();
     for (auto &light : viewers->getLight()) {
         if (!globalIllumination) {
@@ -3187,12 +3187,12 @@ void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::Vect
                                                 ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
         total_energy += term1 * term2;
         //cout<<"term1="<<term1<<",term2="<<term2<<endl;
-        Vector2f u2_minus_u3_rot90(-(u2 - u3).y(), (u2 - u3).x());
-        Vector2f u3_minus_u1_rot90(-(u3 - u1).y(), (u3 - u1).x());
-        Vector2f u1_minus_u2_rot90(-(u1 - u2).y(), (u1 - u2).x());
-        Vector2f derive_u1_term1 = -2 * pow(orig_area, 2.0) * u2_minus_u3_rot90 / pow(param_area, 3.0);
-        Vector2f derive_u2_term1 = -2 * pow(orig_area, 2.0) * u3_minus_u1_rot90 / pow(param_area, 3.0);
-        Vector2f derive_u3_term1 = -2 * pow(orig_area, 2.0) * u1_minus_u2_rot90 / pow(param_area, 3.0);
+        Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
+        Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
+        Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
+        Vector2f derive_u1_term1 = -pow(orig_area, 2.0) * u2_minus_u3_rot90 / pow(param_area, 3.0);
+        Vector2f derive_u2_term1 = -pow(orig_area, 2.0) * u3_minus_u1_rot90 / pow(param_area, 3.0);
+        Vector2f derive_u3_term1 = -pow(orig_area, 2.0) * u1_minus_u2_rot90 / pow(param_area, 3.0);
         float cot_theta1 = (p3 - p1).dot(p2 - p1) / (p2 - p1).cross(p3 - p1).norm();
         float cot_theta2 = (p3 - p2).dot(p1 - p2) / (p3 - p2).cross(p1 - p2).norm();
         float cot_theta3 = (p1 - p3).dot(p2 - p3) / (p1 - p3).cross(p2 - p3).norm();
