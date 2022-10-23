@@ -24,8 +24,10 @@ struct TextureEntry {
     TextureEntry &operator=(const TextureEntry &te);
     Eigen::Vector3f samplePixel(int i, int j);
     void loadTexture(const std::string &path, TextureType type);
-    void generateTexture();
+    void generateTexture(GLint param = GL_CLAMP_TO_BORDER);
     void bindTexture(GLenum target, GLenum targeType);
+    void releaseTexture();
+    ~TextureEntry() { releaseTexture(); }
     TextureType tex_type;
     GLuint tex_id;
     cv::Mat img;

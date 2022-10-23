@@ -45,16 +45,17 @@ void TextureEntry::loadTexture(const std::string &path, TextureType type) {
     }
 }
 
-void TextureEntry::generateTexture() {
+void TextureEntry::generateTexture(GLint param) {
     GLsizei width = img.cols;
     GLsizei height = img.rows;
     // create texture on GPU
+    releaseTexture();
     glGenTextures(1, &tex_id);
     glBindTexture(GL_TEXTURE_2D, tex_id);
 //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, param);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, param);
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                     GL_LINEAR_MIPMAP_LINEAR);
@@ -69,6 +70,10 @@ void TextureEntry::generateTexture() {
 void TextureEntry::bindTexture(GLenum target, GLenum targeType) {
     glActiveTexture(target);
     glBindTexture(targeType, tex_id);
+}
+
+void TextureEntry::releaseTexture() {
+    glDeleteTextures(1, &tex_id);
 }
 
 Texture::Texture() {}

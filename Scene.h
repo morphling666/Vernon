@@ -136,6 +136,7 @@ public:
     void bvhRebuild();
     void RayTracing() {}
     void activeStroke(StrokeType type);
+    void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
 

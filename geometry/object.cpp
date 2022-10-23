@@ -49,6 +49,8 @@ void Object::renderCoordinates() {}
 
 void Object::renderGeodesic() {}
 
+void Object::renderSilhouette() {}
+
 void Object::render(int renderMode) {
     if (renderMode & ENABLE_COORD)
         renderCoordinates();
