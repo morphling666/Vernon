@@ -262,35 +262,13 @@ void PolygonMesh::renderEdge() {
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     vector<int> triangle_index;
-//    Boundry boud = getLongestBoundry();
-//    int size = boud.boundry.size();
-//    int index = 0;
-//    for(int i = 0; i < size; ++i) {
-//        if(index > 10)
-//            break;
-//        int cur_pos = boud.boundry[i];
-//        int next_pos = boud.boundry[(i + 1) % size];
-//        triangle_index.emplace_back(cur_pos);
-//        triangle_index.emplace_back(next_pos);
-//        ++index;
-//    }
     for (auto comp = mesh_group.begin(); comp != mesh_group.end(); ++comp) {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
             int j = *it;
-            size_t poly_num = faces_index[j].size();
-            if (poly_num == 3) {
-                triangle_index.emplace_back(faces_index[j][0]);
-                triangle_index.emplace_back(faces_index[j][1]);
-                triangle_index.emplace_back(faces_index[j][1]);
-                triangle_index.emplace_back(faces_index[j][2]);
-                triangle_index.emplace_back(faces_index[j][2]);
-                triangle_index.emplace_back(faces_index[j][0]);
-            } else {
-                glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                             faces_index[j].size() * sizeof(int),
-                             faces_index[j].data(), GL_STATIC_DRAW);
-                glDrawElements(GL_LINE_LOOP, faces_index[j].size(),
-                               GL_UNSIGNED_INT, 0);
+            int poly_num = faces_index[j].size();
+            for(int i = 0; i < poly_num; ++i) {
+                triangle_index.emplace_back(faces_index[j][i]);
+                triangle_index.emplace_back(faces_index[j][(i + 1) % poly_num]);
             }
         }
     }
@@ -457,19 +435,6 @@ void PolygonMesh::renderFace() {
                     GL_TRIANGLES,
                     triangle_index_buffer[mg->first][mg->second.material].size(),
                     GL_UNSIGNED_INT, 0);
-
-                for (size_t k = 0;
-                     k < non_triangle_face_index[mg->first][mg->second.material].size(); ++k) {
-                    // cout<<"polygon"<<endl;
-                    int idx = non_triangle_face_index[mg->first][mg->second.material][k];
-                    glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                                 faces_index[idx].size() * sizeof(int),
-                                 faces_index[idx].data(),
-                                 GL_STATIC_DRAW);
-                    glDrawElements(GL_TRIANGLE_FAN,
-                                   faces_index[idx].size(),
-                                   GL_UNSIGNED_INT, 0);
-                }
             }
             glDeleteVertexArrays(1, &VAO);
             glDeleteBuffers(1, &VBO);
@@ -540,17 +505,6 @@ void PolygonMesh::renderFace() {
                     GL_TRIANGLES,
                     triangle_index_buffer[mg->first][mg->second.material].size(),
                     GL_UNSIGNED_INT, 0);
-                for (size_t k = 0;
-                     k < non_triangle_face_index[mg->first][mg->second.material].size(); ++k) {
-                    int idx = non_triangle_face_index[mg->first][mg->second.material][k];
-                    glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                                 faces_index[idx].size() * sizeof(int),
-                                 faces_index[idx].data(),
-                                 GL_STATIC_DRAW);
-                    glDrawElements(GL_TRIANGLE_FAN,
-                                   faces_index[idx].size(),
-                                   GL_UNSIGNED_INT, 0);
-                }
             }
             glDeleteVertexArrays(1, &VAO);
             glDeleteBuffers(1, &VBO);
@@ -738,17 +692,6 @@ void PolygonMesh::renderShadowMap() {
             GL_TRIANGLES,
             triangle_index_buffer[mg->first][mg->second.material].size(),
             GL_UNSIGNED_INT, 0);
-        // cout<<"non triangle
-        // size="<<non_triangle_face_index[comp->first][mtl_name].size()<<endl;
-        for (size_t k = 0;
-             k < non_triangle_face_index[mg->first][mg->second.material].size(); ++k) {
-            int idx = non_triangle_face_index[mg->first][mg->second.material][k];
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                         faces_index[idx].size() * sizeof(int),
-                         faces_index[idx].data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLE_FAN, faces_index[idx].size(),
-                           GL_UNSIGNED_INT, 0);
-        }
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
@@ -778,17 +721,6 @@ void PolygonMesh::renderGBuffers() {
             GL_TRIANGLES,
             triangle_index_buffer[mg->first][mg->second.material].size(),
             GL_UNSIGNED_INT, 0);
-        // cout<<"non triangle
-        // size="<<non_triangle_face_index[comp->first][mtl_name].size()<<endl;
-        for (size_t k = 0;
-             k < non_triangle_face_index[mg->first][mg->second.material].size(); ++k) {
-            int idx = non_triangle_face_index[mg->first][mg->second.material][k];
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                         faces_index[idx].size() * sizeof(int),
-                         faces_index[idx].data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLE_FAN, faces_index[idx].size(),
-                           GL_UNSIGNED_INT, 0);
-        }
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
@@ -796,22 +728,6 @@ void PolygonMesh::renderGBuffers() {
 }
 
 void PolygonMesh::findSilhouette() {
-//    for(auto it = edge_map.begin(); it != edge_map.end(); ++it) {
-//        HalfEdgeEdge *edge = it->second;
-//        HalfEdgeFace *face1 = edge->face;
-//        HalfEdgeFace *face2 = edge->pair->face;
-//        float sillhouette_val = 1.0;
-//        if (face1) {
-//            sillhouette_val *= face1->normal.dot(viewers->getCamera().direction);
-//        }
-//        if (face2) {
-//            sillhouette_val *= face2->normal.dot(viewers->getCamera().direction);
-//        }
-//        if (sillhouette_val < 0) {
-//            silhouette.emplace_back(it->first.first);
-//            silhouette.emplace_back(it->first.second);
-//        }
-//    }
     silhouette.clear();
     for(auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
         std::pair<int, int> tmp_edge(it->u, it->v);
@@ -1765,7 +1681,6 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
     render_buffer = mesh.render_buffer;
     mesh_group = mesh.mesh_group;
     triangle_index_buffer = mesh.triangle_index_buffer;
-    non_triangle_face_index = mesh.non_triangle_face_index;
     faces_index = mesh.faces_index;
     topBoundBox = mesh.topBoundBox;
     coord = mesh.coord;
@@ -2332,13 +2247,11 @@ void PolygonMesh::meshFinalized() {
         }
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end(); ++face_iter) {
             int j = *face_iter;
-            if (faces_index[j].size() == 3) {
+            int face_vertex_size = faces_index[j].size();
+            for(int i = 1; i < face_vertex_size - 1; ++i) {
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][0]);
-                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][1]);
-                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][2]);
-            } else {
-                cout<<"poly face here"<<endl;
-                non_triangle_face_index[group->first][group->second.material].emplace_back(j);
+                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i]);
+                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i + 1]);
             }
         }
     }

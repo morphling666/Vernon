@@ -243,9 +243,7 @@ protected:
     std::unordered_map<std::string,
                        std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
         triangle_index_buffer;
-    std::unordered_map<std::string,
-                       std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
-        non_triangle_face_index;
+
     std::vector<std::vector<int>> faces_index;
     std::vector<Eigen::Vector3f> true_vertex_position;
 

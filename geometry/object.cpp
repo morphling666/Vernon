@@ -2,6 +2,51 @@
 
 namespace Vernon {
 
+Coordinate::Coordinate() {
+   mode = MOVE_MODE;
+   origin.setZero();
+}
+
+Coordinate::Coordinate(const Coordinate &cd) {
+    mode = cd.mode;
+    origin = cd.origin;
+}
+
+Coordinate &Coordinate::operator=(const Coordinate &cd) {
+    mode = cd.mode;
+    origin = cd.origin;
+    return *this;
+}
+
+void Coordinate::render() {
+//    switch (mode) {
+//    case MOVE_MODE:
+//        cube_center->renderFace();
+//        move_x->renderFace();
+//        move_y->renderFace();
+//        move_z->renderFace();
+//        break;
+//    case SCALE_MODE:
+//        cube_center->renderFace();
+//        cube_x->renderFace();
+//        cube_y->renderFace();
+//        cube_z->renderFace();
+//        scale_x->renderFace();
+//        scale_y->renderFace();
+//        scale_z->renderFace();
+//        break;
+//    case ROTATE_MODE:
+//        rotate_x->renderFace();
+//        rotate_y->renderFace();
+//        rotate_z->renderFace();
+//        break;
+//    }
+}
+
+void Coordinate::hitWhichObject(const Ray &ray) {
+
+}
+
 Object::Object() {}
 
 Object::Object(const Object &obj) {
