@@ -113,6 +113,7 @@ public:
 protected:
     void display_valid_region();
     void strokeParameterize();
+    void drawTexture();
     void updateParameterization(std::unordered_map<int, bool> &boundry_vertex);
     bool uvValid(Eigen::Vector2f &uv);
     TextureEntry texture;

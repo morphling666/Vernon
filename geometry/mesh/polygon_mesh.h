@@ -112,6 +112,7 @@ public:
     void renderNormal() override;
     void renderCoordinates() override;
     void renderGeodesic() override;
+    void renderSilhouette() override;
 
     void enableGlobalIllumination() { globalIllumination = true; }
     void disableGlobalIllumination() { globalIllumination = false; }
@@ -123,6 +124,7 @@ public:
     void generateUVMap();
 
     void getUVMap(int mode = CotangentWeight);
+    PolygonMesh *getUVMapping() { return uv_mapping; }
     void generateVoronoi(PolygonMesh *voronoi);
     // calculate per vertex curvate
     void MeanCurvature(int mode);
@@ -195,6 +197,8 @@ protected:
 
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
+    /// \brief find silhouette in mesh and write to silhouette buffer
+    void findSilhouette();
     // initialize shaders for rendering
     void initShader();
     // obj format loader
@@ -222,6 +226,8 @@ protected:
     std::unordered_map<int, HalfEdgeFace *> face_map;
     // mesh may have several boundries
     std::vector<Boundry> boundries;
+    // silhouette edges index
+    std::vector<int> silhouette;
 
     UVInfo uv_map;
     PolygonMesh *uv_mapping = NULL;

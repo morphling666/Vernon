@@ -651,6 +651,18 @@ void ShadingStroke::strokeParameterize() {
         }
         mesh->updateVertexTexCoord(vertices);
     }
+    texture.generateTexture(GL_REPEAT);
+}
+
+void ShadingStroke::drawTexture() {
+    if (mesh) {
+        PolygonMesh *uv_mapping = mesh->getUVMapping();
+        if(!uv_mapping) {
+            VERNON_LOG(INFO) << "please first generate UV" <<endl;
+            return;
+        }
+
+    }
 }
 
 bool ShadingStroke::uvValid(Eigen::Vector2f &uv) {

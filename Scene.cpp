@@ -225,7 +225,7 @@ void Scene::initScene() {
 
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
-    Eigen::Vector3f radiance(100, 100, 100);
+    Eigen::Vector3f radiance(10, 10, 10);
     Eigen::Vector3f lightDir(0, -1, -1);
     unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
@@ -536,15 +536,15 @@ void Scene::render_default() {
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     GLfloat lines[12] = {0.0f};
-    for (float z = -1.0f; z < 1.1f; z += 0.1f) {
-        lines[0] = -1.0f;
+    for (float z = -100.0f; z < 101.0f; z += 1.0f) {
+        lines[0] = -100.0f;
         lines[2] = z;
-        lines[3] = 1.0f;
+        lines[3] = 100.0f;
         lines[5] = z;
         lines[6] = z;
-        lines[8] = -1.0f;
+        lines[8] = -100.0f;
         lines[9] = z;
-        lines[11] = 1.0f;
+        lines[11] = 100.0f;
         glBufferData(GL_ARRAY_BUFFER, sizeof(lines), lines, GL_STATIC_DRAW);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
                               (void *)0);
@@ -644,6 +644,12 @@ void Scene::renderEditView() {
         }
     }
     active_stroke->strokeDisplay();
+}
+
+int render_num = 0;
+
+void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
+    dumpPixelToFile("runtime_frames/screen" + to_string(render_num) + ".jpg", width, height, pixels);
 }
 
 void Scene::renderGameView() {
@@ -776,6 +782,9 @@ void Scene::renderGameView() {
             else
                 poly_obj->disableGlobalIllumination();
             poly_obj->render(renderMode);
+            int obj_idx = object_to_index[obj.second];
+            if(selected_objects.find(obj_idx) != selected_objects.end())
+                poly_obj->renderSilhouette();
         }
     }
     // release resource
@@ -783,9 +792,16 @@ void Scene::renderGameView() {
     glDeleteTextures(1, &shadowTexture);
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
-
+    // render_default();
     if (active_stroke)
         active_stroke->strokeDisplay();
+//    int width = 2 * current_window->width();
+//    int height = 2 * current_window->height();
+//    void *pixels = malloc(width * height * 4);
+//    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+//    dumpScreenPixels(width, height, GL_BGRA, pixels);
+//    free(pixels);
+//    ++render_num;
 }
 
 void Scene::initMotion(float fps) {

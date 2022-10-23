@@ -49,6 +49,7 @@ public:
     virtual void renderNormal();
     virtual void renderCoordinates();
     virtual void renderGeodesic();
+    virtual void renderSilhouette();
     void render(int renderMode);
     void setShadowMap(glm::mat4x4 &MVP, GLuint tex) {
         lightMVP = MVP;

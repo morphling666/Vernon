@@ -5,6 +5,8 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/opencv.hpp>
 
 namespace Vernon {
 
@@ -85,6 +87,8 @@ float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dy
                    Eigen::Matrix<float, Dynamic, 1> &v3) {
     return ((v2 - v1).cross(v3 - v1)).norm() / 2.0;
 }
+
+void dumpPixelToFile(const std::string &filename, int width, int height, void *pixels);
 
 }
 

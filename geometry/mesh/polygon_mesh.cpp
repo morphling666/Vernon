@@ -346,10 +346,10 @@ void PolygonMesh::renderNormal() {
 }
 
 void PolygonMesh::renderFace() {
-    if (uv_mapping) {
-        uv_mapping->renderEdge();
-        return;
-    }
+//    if (uv_mapping) {
+//        uv_mapping->renderEdge();
+//        return;
+//    }
     Camera camera = viewers->getCamera();
     for (auto &light : viewers->getLight()) {
         if (!globalIllumination) {
@@ -697,6 +697,31 @@ void PolygonMesh::renderGeodesic() {
 
 }
 
+void PolygonMesh::renderSilhouette() {
+    findSilhouette();
+    edgeShader.shaderBind();
+    glm::mat4x4 projection = viewers->getProjection();
+    glm::mat4x4 model = translation * rotation * scale;
+    glm::mat4x4 view = viewers->getView();
+    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+                                  "projection");
+    edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    prepareForRender();
+    unsigned int EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                 silhouette.size() * sizeof(int), silhouette.data(),
+                 GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, silhouette.size(), GL_UNSIGNED_INT, 0);
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    edgeShader.shaderRelease();
+}
+
 void PolygonMesh::renderShadowMap() {
     prepareForRender();
     unsigned int EBO;
@@ -768,6 +793,43 @@ void PolygonMesh::renderGBuffers() {
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     glDeleteBuffers(1, &EBO);
+}
+
+void PolygonMesh::findSilhouette() {
+//    for(auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+//        HalfEdgeEdge *edge = it->second;
+//        HalfEdgeFace *face1 = edge->face;
+//        HalfEdgeFace *face2 = edge->pair->face;
+//        float sillhouette_val = 1.0;
+//        if (face1) {
+//            sillhouette_val *= face1->normal.dot(viewers->getCamera().direction);
+//        }
+//        if (face2) {
+//            sillhouette_val *= face2->normal.dot(viewers->getCamera().direction);
+//        }
+//        if (sillhouette_val < 0) {
+//            silhouette.emplace_back(it->first.first);
+//            silhouette.emplace_back(it->first.second);
+//        }
+//    }
+    silhouette.clear();
+    for(auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
+        std::pair<int, int> tmp_edge(it->u, it->v);
+        HalfEdgeEdge *edge = edge_map[tmp_edge];
+        HalfEdgeFace *face1 = edge->face;
+        HalfEdgeFace *face2 = edge->pair->face;
+        float sillhouette_val = 1.0;
+        if (face1) {
+            sillhouette_val *= face1->normal.dot(viewers->getCamera().direction);
+        }
+        if (face2) {
+            sillhouette_val *= face2->normal.dot(viewers->getCamera().direction);
+        }
+        if (sillhouette_val < 0) {
+            silhouette.emplace_back(it->u);
+            silhouette.emplace_back(it->v);
+        }
+    }
 }
 
 vector<int> &PolygonMesh::getAdjacentVertex(int u, int v) {
@@ -2281,7 +2343,7 @@ void PolygonMesh::meshFinalized() {
         }
     }
     buildHierachyBoundBox();
-    findBoundries();
+    // findBoundries();
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
@@ -3087,7 +3149,7 @@ Boundry PolygonMesh::getLongestBoundry() {
 }
 
 void PolygonMesh::generateUVMap() {
-    // findBoundries();
+    findBoundries();
     Boundry boundry = getLongestBoundry();
     int n = boundry.boundry.size();
     cout<<"boundry="<<n<<endl;
@@ -3150,8 +3212,8 @@ void PolygonMesh::generateUVMap() {
     float uv_scale = width > height? width: height;
     for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
         int i = it->first;
-        float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / width;
-        float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / height;
+        float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / uv_scale;
+        float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / uv_scale;
 //        float u_coord = it->second->position.x();
 //        float v_coord = it->second->position.y();
         vertex_map[i]->tex.x() = u_coord;
