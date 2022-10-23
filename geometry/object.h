@@ -9,6 +9,7 @@
 #include "types/types.h"
 #include "render/material/material.h"
 #include "physical_engine/physical_element.h"
+//#include "coordinate.h"
 
 #define ENABLE_COORD    0x00000001
 #define ENABLE_FACE     0x00000002
@@ -26,15 +27,35 @@ enum ObjectTrait { TRIANGLE_MESH, POLYGON_MESH, VOXEL_MESH };
 
 enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
-enum CoordinateMode { SELECT_MODE, SCALE_MODE, ROTATE_MODE };
+enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
+
+class PolygonMesh;
+class Cube;
 
 struct Coordinate {
-    Coordinate() {
-        mode = SELECT_MODE;
-        origin.setZero();
-    }
+    Coordinate();
+    Coordinate(const Coordinate &cd);
+    Coordinate &operator=(const Coordinate &cd);
     void render();
+    void hitWhichObject(const Ray &ray);
+//    std::unique_ptr<Cube> cube_center;
+//    // scale_coord object
+//    std::unique_ptr<Cube> cube_x;
+//    std::unique_ptr<Cube> cube_y;
+//    std::unique_ptr<Cube> cube_z;
+//    std::unique_ptr<Cube> scale_x;
+//    std::unique_ptr<Cube> scale_y;
+//    std::unique_ptr<Cube> scale_z;
+//    // move_coord object
+//    std::unique_ptr<PolygonMesh> move_x;
+//    std::unique_ptr<PolygonMesh> move_y;
+//    std::unique_ptr<PolygonMesh> move_z;
+//    // rotate_coord object
+//    std::unique_ptr<PolygonMesh> rotate_x;
+//    std::unique_ptr<PolygonMesh> rotate_y;
+//    std::unique_ptr<PolygonMesh> rotate_z;
     CoordinateMode mode;
+    // world coordinate
     Eigen::Vector3f origin;
 };
 

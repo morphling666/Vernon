@@ -315,6 +315,10 @@ void Scene::initScene() {
     MaterialFactory::initMaterialFactory();
 
     active_stroke.reset(new Stroke(this));
+//    shared_ptr<Object> co = make_shared<Coordinator>();
+//    AddObject(co);
+//    shared_ptr<Object> ro = make_shared<Rotator>();
+//    AddObject(ro);
     // active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
     // active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
     // active_stroke.reset(new SubdivisionStroke(this));

@@ -20,6 +20,7 @@ SOURCES += \
     geometry/cube.cpp \
     geometry/plane.cpp \
     geometry/curve.cpp \
+    geometry/coordinate.cpp \
     geometry/mesh/mesh.cpp \
     geometry/mesh/gbuffer.cpp \
     geometry/mesh/tetrahedral_mesh.cpp \
@@ -73,6 +74,7 @@ HEADERS += \
     geometry/cube.h \
     geometry/plane.h \
     geometry/curve.h \
+    geometry/coordinate.h \
     geometry/mesh/mesh.h \
     geometry/mesh/gbuffer.h \
     geometry/mesh/tetrahedral_mesh.h \
