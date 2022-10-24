@@ -195,8 +195,8 @@ void Rotator::rotate(float angle, const Eigen::Vector3f &axis) {
 }
 
 CoordinateComponentor::CoordinateComponentor()
-    : cube_center(0.03, 0.03, 0.03), cube_x(0.28, 0.02, 0.02), cube_y(0.02, 0.28, 0.02), cube_z(0.02, 0.02, 0.28),
-      scale_x(0.03, 0.03, 0.03), scale_y(0.03, 0.03, 0.03), scale_z(0.03, 0.03, 0.03)
+    : cube_center(0.04, 0.04, 0.04), cube_x(0.28, 0.02, 0.02), cube_y(0.02, 0.28, 0.02), cube_z(0.02, 0.02, 0.28),
+      scale_x(0.04, 0.04, 0.04), scale_y(0.04, 0.04, 0.04), scale_z(0.04, 0.04, 0.04)
 {
     mode = SCALE_MODE;
     origin.setZero();
