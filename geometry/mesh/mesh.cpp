@@ -68,42 +68,45 @@ MeshIntersection MeshGroup::rayIntersectWithMesh(Ray &ray) {
     intersect.t = numeric_limits<float>::max();
     for (auto it = face_index.begin(); it != face_index.end(); ++it) {
         int index = *it;
-        HalfEdgeEdge *edge = parent->getFaces()[index]->edge;
-        Vector3f v0 = parent->getVertices()[edge->vertex->vertex_id]->position;
-        Vector3f v1 = parent->getVertices()[edge->next->vertex->vertex_id]->position;
-        Vector3f v2 = parent->getVertices()[edge->next->next->vertex->vertex_id]->position;
-        Vector3f e1 = v1 - v0;
-        Vector3f e2 = v2 - v0;
-        Vector3f P = ray.direction.cross(e2);
-        Vector3f T;
-        float det = P.dot(e1);
-        if (det > 0)
-            T = ray.position - v0;
-        else {
-            T = v0 - ray.position;
-            det = -det;
-        }
-        // cout<<"det = "<<det<<endl;
-        //        if (det < 1e-4) {
-        //            continue;
-        //        }
-        float u = T.dot(P);
-        // cout<<"u = "<<u<<endl;
-        if (u < 0.0 || u > det)
-            continue;
-        Vector3f Q = T.cross(e1);
-        float v = ray.direction.dot(Q);
-        // cout<<"v = "<<u<<endl;
-        if (v < 0.0 || u + v > det)
-            continue;
-        float t = e2.dot(Q);
-        t /= det;
+        vector<int> vert = parent->getFaceVertices(index);
+        int face_vertex_size = vert.size();
+        for (int j = 1; j < face_vertex_size - 1; ++j) {
+            Vector3f v0 = parent->getVertices()[vert[0]]->position;
+            Vector3f v1 = parent->getVertices()[vert[j]]->position;
+            Vector3f v2 = parent->getVertices()[vert[j + 1]]->position;
+            Vector3f e1 = v1 - v0;
+            Vector3f e2 = v2 - v0;
+            Vector3f P = ray.direction.cross(e2);
+            Vector3f T;
+            float det = P.dot(e1);
+            if (det > 0)
+                T = ray.position - v0;
+            else {
+                T = v0 - ray.position;
+                det = -det;
+            }
+            if (det < 1e-10) {
+                continue;
+            }
+            float u = T.dot(P);
+            // cout<<"u = "<<u<<endl;
+            if (u < 0.0 || u > det)
+                continue;
+            Vector3f Q = T.cross(e1);
+            float v = ray.direction.dot(Q);
+            // cout<<"v = "<<u<<endl;
+            if (v < 0.0 || u + v > det)
+                continue;
+            float t = e2.dot(Q);
+            t /= det;
 
-        if (t < intersect.t && t > 0.01) {
-            intersect.is_hit = true;
-            intersect.t = t;
-            intersect.face_index = index;
-            intersect.hit_pos = ray.position + t * ray.direction;
+            if (t < intersect.t && t > 0.01) {
+                intersect.is_hit = true;
+                intersect.t = t;
+                intersect.face_index = index;
+                intersect.hit_pos = ray.position + t * ray.direction;
+                break;
+            }
         }
     }
     return intersect;
@@ -114,40 +117,43 @@ Intersection MeshGroup::rayIntersect(Ray &ray) {
     intersect.t = numeric_limits<float>::max();
     for (auto it = face_index.begin(); it != face_index.end(); ++it) {
         int index = *it;
-        HalfEdgeEdge *edge = parent->getFaces()[index]->edge;
-        Vector3f v0 = parent->getVertices()[edge->vertex->vertex_id]->position;
-        Vector3f v1 = parent->getVertices()[edge->next->vertex->vertex_id]->position;
-        Vector3f v2 = parent->getVertices()[edge->next->next->vertex->vertex_id]->position;
-        Vector3f e1 = v1 - v0;
-        Vector3f e2 = v2 - v0;
-        Vector3f P = ray.direction.cross(e2);
-        Vector3f T;
-        float det = P.dot(e1);
-        if (det > 0)
-            T = ray.position - v0;
-        else {
-            T = v0 - ray.position;
-            det = -det;
-        }
-        // cout<<"det = "<<det<<endl;
-        //        if (det < 1e-4) {
-        //            continue;
-        //        }
-        float u = T.dot(P);
-        // cout<<"u = "<<u<<endl;
-        if (u < 0.0 || u > det)
-            continue;
-        Vector3f Q = T.cross(e1);
-        float v = ray.direction.dot(Q);
-        // cout<<"v = "<<u<<endl;
-        if (v < 0.0 || u + v > det)
-            continue;
-        float t = e2.dot(Q);
-        t /= det;
+        vector<int> vert = parent->getFaceVertices(index);
+        int face_vertex_size = vert.size();
+        for (int j = 1; j < face_vertex_size - 1; ++j) {
+            Vector3f v0 = parent->getVertices()[vert[0]]->position;
+            Vector3f v1 = parent->getVertices()[vert[j]]->position;
+            Vector3f v2 = parent->getVertices()[vert[j + 1]]->position;
+            Vector3f e1 = v1 - v0;
+            Vector3f e2 = v2 - v0;
+            Vector3f P = ray.direction.cross(e2);
+            Vector3f T;
+            float det = P.dot(e1);
+            if (det > 0)
+                T = ray.position - v0;
+            else {
+                T = v0 - ray.position;
+                det = -det;
+            }
+            if (det < 1e-10) {
+                continue;
+            }
+            float u = T.dot(P);
+            // cout<<"u = "<<u<<endl;
+            if (u < 0.0 || u > det)
+                continue;
+            Vector3f Q = T.cross(e1);
+            float v = ray.direction.dot(Q);
+            // cout<<"v = "<<u<<endl;
+            if (v < 0.0 || u + v > det)
+                continue;
+            float t = e2.dot(Q);
+            t /= det;
 
-        if (t < intersect.t && t > 0.01) {
-            intersect.is_hit = true;
-            intersect.t = t;
+            if (t < intersect.t && t > 0.01) {
+                intersect.is_hit = true;
+                intersect.t = t;
+                break;
+            }
         }
     }
     return intersect;
