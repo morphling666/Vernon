@@ -153,6 +153,7 @@ private:
     // std::vector<BoundBox> boxes;
     //std::unique_ptr<Object> selected_objects;
     std::unordered_map<int, std::shared_ptr<Object>> selected_objects;
+    std::unique_ptr<CoordinateComponentor> coord_component;
     // stroke
     std::unique_ptr<Stroke> active_stroke;
     std::string scene_name;

@@ -2260,9 +2260,6 @@ void PolygonMesh::meshFinalized() {
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
-    unordered_map<int, vector<float>> light_transport_coeff =
-        viewers->getLightTransportCoeff(this);
-    vector<float> &light_coeff = viewers->getLightCoeff();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         if (update_mode & 0x1) {
@@ -2279,7 +2276,10 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
             render_buffer[i * 16 + 6] = vertex_map[i]->tex.x();
             render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
         }
-        if (update_mode & 0x8) {
+        if ((update_mode & 0x8) && viewers) {
+            unordered_map<int, vector<float>> light_transport_coeff =
+                viewers->getLightTransportCoeff(this);
+            vector<float> &light_coeff = viewers->getLightCoeff();
             Vector3f La(0.0f, 0.0f, 0.0f);
             for (int order = 0; order < light_coeff.size() / 3; ++order) {
                 Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],

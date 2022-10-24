@@ -31,6 +31,10 @@ void Shader::shaderBind() { shader.bind(); }
 
 void Shader::shaderRelease() { shader.release(); }
 
+void Shader::shaderDelete() {
+    shader.removeAllShaders();
+}
+
 void Shader::SetUniformLocation(void *value, UniformType type, size_t count,
                                 const std::string &name) {
     GLuint loc = glGetUniformLocation(shader.programId(), name.c_str());

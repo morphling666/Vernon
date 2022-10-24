@@ -5,6 +5,11 @@ namespace Vernon {
 Coordinate::Coordinate() {
    mode = MOVE_MODE;
    origin.setZero();
+//   move_x.reset(new Coordinator());
+//   move_x->rotate(PI / 2.0, Eigen::Vector3f(0.0, 0.0, 1.0));
+//   move_y.reset(new Coordinator());
+//   move_z.reset(new Coordinator());
+//   move_z->rotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
 }
 
 Coordinate::Coordinate(const Coordinate &cd) {
@@ -16,35 +21,6 @@ Coordinate &Coordinate::operator=(const Coordinate &cd) {
     mode = cd.mode;
     origin = cd.origin;
     return *this;
-}
-
-void Coordinate::render() {
-//    switch (mode) {
-//    case MOVE_MODE:
-//        cube_center->renderFace();
-//        move_x->renderFace();
-//        move_y->renderFace();
-//        move_z->renderFace();
-//        break;
-//    case SCALE_MODE:
-//        cube_center->renderFace();
-//        cube_x->renderFace();
-//        cube_y->renderFace();
-//        cube_z->renderFace();
-//        scale_x->renderFace();
-//        scale_y->renderFace();
-//        scale_z->renderFace();
-//        break;
-//    case ROTATE_MODE:
-//        rotate_x->renderFace();
-//        rotate_y->renderFace();
-//        rotate_z->renderFace();
-//        break;
-//    }
-}
-
-void Coordinate::hitWhichObject(const Ray &ray) {
-
 }
 
 Object::Object() {}
