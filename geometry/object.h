@@ -29,31 +29,14 @@ enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
 enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
 
-class PolygonMesh;
+class Coordinator;
 class Cube;
+class Rotator;
 
 struct Coordinate {
     Coordinate();
     Coordinate(const Coordinate &cd);
     Coordinate &operator=(const Coordinate &cd);
-    void render();
-    void hitWhichObject(const Ray &ray);
-//    std::unique_ptr<Cube> cube_center;
-//    // scale_coord object
-//    std::unique_ptr<Cube> cube_x;
-//    std::unique_ptr<Cube> cube_y;
-//    std::unique_ptr<Cube> cube_z;
-//    std::unique_ptr<Cube> scale_x;
-//    std::unique_ptr<Cube> scale_y;
-//    std::unique_ptr<Cube> scale_z;
-//    // move_coord object
-//    std::unique_ptr<PolygonMesh> move_x;
-//    std::unique_ptr<PolygonMesh> move_y;
-//    std::unique_ptr<PolygonMesh> move_z;
-//    // rotate_coord object
-//    std::unique_ptr<PolygonMesh> rotate_x;
-//    std::unique_ptr<PolygonMesh> rotate_y;
-//    std::unique_ptr<PolygonMesh> rotate_z;
     CoordinateMode mode;
     // world coordinate
     Eigen::Vector3f origin;
@@ -80,6 +63,7 @@ public:
     void setRotationMatrix(glm::mat4x4 &rot) { rotation = rot; }
     void setScaleMatrix(glm::mat4x4 &scale_) { scale = scale_; }
     void setTranslationMatrix(glm::mat4x4 &trans) { translation = trans; }
+    Coordinate &getCoordinate() { return coord; }
     virtual void generateUV();
     virtual void smooth(int level, bool is_global);
     virtual void subdivision(SubdivisionType type, int level);

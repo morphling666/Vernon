@@ -315,10 +315,8 @@ void Scene::initScene() {
     MaterialFactory::initMaterialFactory();
 
     active_stroke.reset(new Stroke(this));
-//    shared_ptr<Object> co = make_shared<Coordinator>();
-//    AddObject(co);
-//    shared_ptr<Object> ro = make_shared<Rotator>();
-//    AddObject(ro);
+    coord_component.reset(new CoordinateComponentor());
+    coord_component->addToScene(this);
     // active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
     // active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
     // active_stroke.reset(new SubdivisionStroke(this));
@@ -791,6 +789,14 @@ void Scene::renderGameView() {
                 poly_obj->renderSilhouette();
         }
     }
+    Vector3f origin(0.0, 0.0, 0.0);
+    for (auto &obj : selected_objects) {
+        origin += obj.second->getCentriod();
+    }
+    if (selected_objects.size()) {
+        coord_component->setOrigin(origin);
+        coord_component->render();
+    }
     // release resource
     buffer.release();
     glDeleteTextures(1, &shadowTexture);
@@ -799,6 +805,8 @@ void Scene::renderGameView() {
     // render_default();
     if (active_stroke)
         active_stroke->strokeDisplay();
+
+
 //    int width = 2 * current_window->width();
 //    int height = 2 * current_window->height();
 //    void *pixels = malloc(width * height * 4);

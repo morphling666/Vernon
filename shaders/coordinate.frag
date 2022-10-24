@@ -3,7 +3,9 @@
 in vec3 outNormal;
 out vec4 FragColor;
 
+uniform vec3 color;
+
 void main()
 {
-    FragColor = vec4(outNormal,1.0f);
+    FragColor = vec4(color,1.0f);
 }
