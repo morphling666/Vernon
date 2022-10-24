@@ -225,7 +225,7 @@ void Scene::initScene() {
 
     // pbr light
     Eigen::Vector3f pos(100, 0, 100);
-    Eigen::Vector3f radiance(10, 10, 10);
+    Eigen::Vector3f radiance(100, 100, 100);
     Eigen::Vector3f lightDir(0, -1, -1);
     unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
@@ -322,9 +322,9 @@ void Scene::initScene() {
     // active_stroke.reset(new SubdivisionStroke(this));
     // active_stroke.reset(new EngraveStroke(this));
     // terrain generating
-    //    Terrain terrain;
-    //    Plane *plane = terrain.perlinNoiseMathod(100);
-    //    AddObject(plane);
+//    Terrain terrain;
+//    shared_ptr<Object> plane(terrain.perlinNoiseMathod(100));
+//    AddObject(plane);
 }
 
 void Scene::initEditView() {
