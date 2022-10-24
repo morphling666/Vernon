@@ -8,8 +8,8 @@ Cube::Cube(): width(1.0), height(1.0), depth(1.0) {
     trait = TRIANGLE_MESH;
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
-    // quadMesh();
-    triangleMesh();
+    quadMesh();
+    // triangleMesh();
 }
 
 Cube::Cube(float w, float h, float d): width(w), height(h), depth(d) {

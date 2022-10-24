@@ -243,8 +243,9 @@ protected:
     std::unordered_map<std::string,
                        std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
         triangle_index_buffer;
-
+    // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
+    // store vertex position after transforming
     std::vector<Eigen::Vector3f> true_vertex_position;
 
     std::unordered_map<int, HeatFlowBasedMethod> heat;
