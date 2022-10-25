@@ -75,6 +75,12 @@ public:
     virtual void resetPhysicalTrait();
     virtual Intersection rayIntersect(Ray &ray) { return Intersection(); }
     virtual BoundBox &getBoundBox() { return topBoundBox; }
+
+    virtual void objectTranslate(const Eigen::Vector3f &offset);
+    virtual void objectScale(const Eigen::Vector3f &sc);
+    virtual void objectRotate(float angle, const Eigen::Vector3f &axis);
+    virtual void objectTransform(const glm::mat4 &trans);
+
     glm::mat4 &getModel() { return model; }
     glm::mat4 &getScale() { return scale; }
     glm::mat4 &getRotation() { return rotation; }

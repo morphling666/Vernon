@@ -29,29 +29,6 @@ void MyOpenGLWidget::paintGL() {
 
     // voro->genDVPair();
     scene->render();
-
-    //    sceneShader.bind();
-    //    transformInit(sceneShader);
-    //    scene->render_default();
-    //    sceneShader.release();
-
-    //    vertexShader.bind();
-    //    transformInit(vertexShader);
-    //    scene->render_vertex(vertexShader);
-    //    voro->drawPoints(this, vertexShader);
-    //    vertexShader.release();
-
-    //    edgeShader.bind();
-    //    transformInit(edgeShader);
-    //    scene->render_edge(edgeShader);
-    //    voro->draw(this, edgeShader);
-    //    edgeShader.release();
-
-    //    faceShader.bind();
-    //    transformInit(faceShader);
-    //    scene->render_face(faceShader);
-
-    //    faceShader.release();
 }
 
 void MyOpenGLWidget::loadObject(string &filename) {
@@ -144,7 +121,7 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
     } else if (event->buttons() == Qt::LeftButton) {
         QPointF cur_pos = event->position();
         QPointF prev_pos = press_pos;
-        scene->strokeSampling(cur_pos, prev_pos);
+        scene->cursorMoveCatch(cur_pos, prev_pos);
         press_pos = cur_pos;
     }
     scene->recordCursorPos(event->position());

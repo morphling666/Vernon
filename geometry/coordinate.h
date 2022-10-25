@@ -10,7 +10,6 @@ class Coordinator: public PolygonMesh {
 public:
     Coordinator();
     void setColor(const Eigen::Vector3f &rgb);
-    void rotate(float angle, const Eigen::Vector3f &axis);
     void renderFace() override;
 private:
     Eigen::Vector3f color;
@@ -20,21 +19,24 @@ class Rotator: public PolygonMesh {
 public:
     Rotator();
     void setColor(const Eigen::Vector3f &rgb);
-    void rotate(float angle, const Eigen::Vector3f &axis);
     void renderFace() override;
 private:
     Eigen::Vector3f color;
 };
 
+enum CoordinateActiveComponent {COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER};
+
 class CoordinateComponentor {
 public:
     CoordinateComponentor();
-    void rotate(float angle, const Eigen::Vector3f &axis);
-    void translate(const Eigen::Vector3f &trans);
-    void setOrigin(const Eigen::Vector3f &o);
+    void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
-    void hitWhichObject(const Ray &ray);
+    glm::mat4 updateMove(const Eigen::Vector2f &screen_offset);
+    glm::mat4 updateScale(const Eigen::Vector2f &screen_offset);
+    glm::mat4 updateRotate(const Eigen::Vector2f &screen_offset);
+    glm::mat4 updatePosition(const Eigen::Vector2f &screen_offset);
+    void updateActiveComponent(Ray &ray);
     Cube cube_center;
     // scale_coord object
     Cube cube_x;
@@ -54,7 +56,11 @@ public:
     CoordinateMode mode;
     // world coordinate
     Eigen::Vector3f origin;
+    Eigen::Vector3f coord_x;
+    Eigen::Vector3f coord_y;
+    Eigen::Vector3f coord_z;
     Scene *scene = NULL;
+    CoordinateActiveComponent active_component = COMPONENT_NONE;
 };
 
 }

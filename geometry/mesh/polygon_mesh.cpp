@@ -576,6 +576,41 @@ void PolygonMesh::prepareForRender() {
     glEnableVertexAttribArray(5);
 }
 
+void PolygonMesh::objectTranslate(const Eigen::Vector3f &offset) {
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        it->second->position += offset;
+    }
+    meshUpdate();
+}
+
+void PolygonMesh::objectScale(const Eigen::Vector3f &sc) {
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        it->second->position.x() *= sc.x();
+        it->second->position.y() *= sc.y();
+        it->second->position.z() *= sc.z();
+    }
+    meshUpdate();
+}
+
+void PolygonMesh::objectRotate(float angle, const Eigen::Vector3f &axis) {
+    glm::mat4 rot = glm::rotate(glm::mat4(1.0), angle, glm::vec3(axis.x(), axis.y(), axis.z()));
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+        tmp_v = rot * tmp_v;
+        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
+    }
+    meshUpdate();
+}
+
+void PolygonMesh::objectTransform(const glm::mat4 &trans) {
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+        tmp_v = trans * tmp_v;
+        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
+    }
+    meshUpdate();
+}
+
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
     for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
         it->second.material = material;

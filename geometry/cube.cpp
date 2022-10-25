@@ -28,13 +28,6 @@ Cube::Cube(float w, float h, float d): width(w), height(h), depth(d) {
     quadMesh();
 }
 
-void Cube::translate(const Eigen::Vector3f &trans) {
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position += trans;
-    }
-    meshUpdate();
-}
-
 void Cube::changeToCoordinatesShader() {
     faceShader.shaderDelete();
     faceShader.shaderInit("shaders/coordinate.vert", "shaders/coordinate.frag");

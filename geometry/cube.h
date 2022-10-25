@@ -9,7 +9,6 @@ class Cube : public PolygonMesh {
 public:
     Cube();
     Cube(float w, float h, float d);
-    void translate(const Eigen::Vector3f &trans);
     void changeToCoordinatesShader();
     void renderAsCoordinates(const Eigen::Vector3f &rgb);
     void quadMesh();
