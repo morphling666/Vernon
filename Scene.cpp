@@ -83,6 +83,15 @@ void Scene::hitObject(QPointF &pos) {
     int index = object_to_index[selected->obj];
     selected_objects[index] = objects[index];
 
+    if (coord_component) {
+        Vector3f origin(0.0, 0.0, 0.0);
+        for (auto &obj : selected_objects) {
+            origin += obj.second->getCentriod();
+        }
+        coord_component->updateOrigin(origin);
+        coord_component->updateActiveComponent(ray);
+    }
+
     Vector3f centroid = selected->obj->getCentriod();
     // cout << "centroid=" << centroid << endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
@@ -480,6 +489,29 @@ void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
     active_stroke->strokeSampling(pos);
 }
 
+void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
+    if (active_stroke)
+        strokeSampling(cur_pos, prev_pos);
+    if (selected_objects.size() && coord_component) {
+        Vector2f c_pos;
+        Vector2f p_pos;
+        c_pos.x() = (cur_pos.x() - (current_window->width() >> 1)) /
+                       (current_window->width() >> 1);
+        c_pos.y() = -(cur_pos.y() - (current_window->height() >> 1)) /
+                       (current_window->height() >> 1);
+        p_pos.x() = (prev_pos.x() - (current_window->width() >> 1)) /
+                       (current_window->width() >> 1);
+        p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) /
+                       (current_window->height() >> 1);
+        glm::mat4 transform = coord_component->updatePosition(c_pos - p_pos);
+        for(auto obj: selected_objects) {
+            obj.second->objectTransform(transform);
+        }
+        bvhRebuild();
+    }
+
+}
+
 void Scene::updateWheelMove(QPointF &delta) {
     camera.position += (delta.y() / 100.0) * camera.direction;
 
@@ -789,12 +821,7 @@ void Scene::renderGameView() {
                 poly_obj->renderSilhouette();
         }
     }
-    Vector3f origin(0.0, 0.0, 0.0);
-    for (auto &obj : selected_objects) {
-        origin += obj.second->getCentriod();
-    }
     if (selected_objects.size()) {
-        coord_component->setOrigin(origin);
         coord_component->render();
     }
     // release resource

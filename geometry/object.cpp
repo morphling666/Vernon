@@ -5,11 +5,6 @@ namespace Vernon {
 Coordinate::Coordinate() {
    mode = MOVE_MODE;
    origin.setZero();
-//   move_x.reset(new Coordinator());
-//   move_x->rotate(PI / 2.0, Eigen::Vector3f(0.0, 0.0, 1.0));
-//   move_y.reset(new Coordinator());
-//   move_z.reset(new Coordinator());
-//   move_z->rotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
 }
 
 Coordinate::Coordinate(const Coordinate &cd) {
@@ -86,6 +81,14 @@ void Object::render(int renderMode) {
     if (renderMode & ENABLE_GEODESIC)
         renderGeodesic();
 }
+
+void Object::objectTranslate(const Eigen::Vector3f &offset) {}
+
+void Object::objectScale(const Eigen::Vector3f &sc) {}
+
+void Object::objectRotate(float angle, const Eigen::Vector3f &axis) {}
+
+void Object::objectTransform(const glm::mat4 &trans) {}
 
 void Object::applyMaterial(const std::shared_ptr<Material> &material) {}
 

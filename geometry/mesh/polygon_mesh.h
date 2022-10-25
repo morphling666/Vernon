@@ -113,6 +113,11 @@ public:
     void renderCoordinates() override;
     void renderGeodesic() override;
     void renderSilhouette() override;
+    // transform model
+    void objectTranslate(const Eigen::Vector3f &offset) override;
+    void objectScale(const Eigen::Vector3f &sc) override;
+    void objectRotate(float angle, const Eigen::Vector3f &axis) override;
+    void objectTransform(const glm::mat4 &trans) override;
 
     void enableGlobalIllumination() { globalIllumination = true; }
     void disableGlobalIllumination() { globalIllumination = false; }
