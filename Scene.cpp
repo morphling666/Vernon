@@ -50,6 +50,7 @@ Eigen::Vector3f Scene::projectionSpaceToWorldSpace(Eigen::Vector3f &proj_vec) {
 Eigen::Vector3f Scene::worldSpaceToProjectionSpace(Eigen::Vector3f &world_vec) {
     glm::vec4 world_pos(world_vec.x(), world_vec.y(), world_vec.z(), 1.0);
     glm::vec4 screen_pos = projection * view * world_pos;
+    //return Eigen::Vector3f(screen_pos.x, screen_pos.y, screen_pos.z);
     return Eigen::Vector3f(screen_pos.x / screen_pos.w, screen_pos.y / screen_pos.w, screen_pos.z / screen_pos.w);
 }
 
@@ -529,6 +530,10 @@ void Scene::updateWheelMove(QPointF &delta) {
 
     translation = camera.getTranslationMatrix();
     view = rotation * translation;
+//    Eigen::Vector3f tt(-0.5, -0.5, -800);
+//    Eigen::Vector3f ttt(-0.5, -0.5, 1.0);
+//    cout<<"TT="<<worldSpaceToProjectionSpace(tt)<<endl;
+//    cout<<"TTT="<<worldSpaceToProjectionSpace(ttt)<<endl;
 }
 
 void Scene::cameraMove(Direction dir, float move_rate) {
