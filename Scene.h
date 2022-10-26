@@ -114,6 +114,9 @@ public:
     void enterGameMode() { render_view = GAME_VIEW; }
     void initScene();
     void initEditView();
+
+    Eigen::Vector3f projectionSpaceToWorldSpace(Eigen::Vector3f &proj_vec);
+    Eigen::Vector3f worldSpaceToProjectionSpace(Eigen::Vector3f &world_vec);
     glm::mat4x4 &getProjection() { return projection; }
     glm::mat4x4 &getModel() { return model; }
     glm::mat4x4 &getView() { return view; }

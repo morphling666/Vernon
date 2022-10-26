@@ -178,7 +178,7 @@ CoordinateComponentor::CoordinateComponentor()
     : cube_center(0.04, 0.04, 0.04), cube_x(0.28, 0.02, 0.02), cube_y(0.02, 0.28, 0.02), cube_z(0.02, 0.02, 0.28),
       scale_x(0.04, 0.04, 0.04), scale_y(0.04, 0.04, 0.04), scale_z(0.04, 0.04, 0.04)
 {
-    mode = MOVE_MODE;
+    mode = ROTATE_MODE;
     origin.setZero();
     coord_x = Vector3f(1.0, 0.0, 0.0);
     coord_y = Vector3f(0.0, 1.0, 0.0);
@@ -212,18 +212,36 @@ void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
 glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset) {
     float scale_factor = 1.0;
     Eigen::Vector3f move_vector(0.0, 0.0, 0.0);
+    Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
+
     switch (active_component) {
-    case COMPONENT_X:
+    case COMPONENT_X: {
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_x);
+        tmp.z() = 0.0;
+        scale_factor = proj_space_vec.dot(tmp);
+        cout<<"hit x="<<scale_factor<<endl;
         move_vector = coord_x * scale_factor;
         break;
-    case COMPONENT_Y:
+    }
+    case COMPONENT_Y: {
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_y);
+        tmp.z() = 0.0;
+        scale_factor = proj_space_vec.dot(tmp);
+        cout<<"hit y="<<scale_factor<<endl;
         move_vector = coord_y * scale_factor;
         break;
-    case COMPONENT_Z:
+    }
+    case COMPONENT_Z: {
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_z);
+        tmp.z() = 0.0;
+        scale_factor = proj_space_vec.dot(tmp);
+        cout<<"hit z="<<scale_factor<<endl;
         move_vector = coord_z * scale_factor;
         break;
+    }
     case COMPONENT_CENTER:
-        move_vector = scale_factor * Vector3f(screen_offset.x(), screen_offset.y(), 0.0);
+        cout<<"hit center="<<scale_factor<<endl;
+        move_vector = -scene->getCamera().u * screen_offset.x() + scene->getCamera().v * screen_offset.y();
         break;
     default:
         break;
@@ -249,25 +267,49 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
 }
 
 glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offset) {
-    float scale_factor = 1.1;
+    float scale_factor = 1.0;
     Eigen::Vector3f scale_vector(1.0, 1.0, 1.0);
+    Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
     switch (active_component) {
-    case COMPONENT_X:
-        scale_vector.x() *= scale_factor;
-        scale_vector.y() = 0.0;
-        scale_vector.z() = 0.0;
+    case COMPONENT_X: {
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_x);
+        tmp.z() = 0.0;
+        if (proj_space_vec.dot(tmp) > 0)
+            scale_factor = 1.1;
+        else
+            scale_factor = 0.9;
+        cout<<"hit x="<<scale_factor<<endl;
+        scale_vector.x() = scale_factor;
         break;
-    case COMPONENT_Y:
-        scale_vector.x() = 0.0;
+    }
+    case COMPONENT_Y: {
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_y);
+        tmp.z() = 0.0;
+        if (proj_space_vec.dot(tmp) > 0)
+            scale_factor = 1.1;
+        else
+            scale_factor = 0.9;
+        cout<<"hit y="<<scale_factor<<endl;
         scale_vector.y() *= scale_factor;
-        scale_vector.z() = 0.0;
         break;
-    case COMPONENT_Z:
-        scale_vector.x() = 0.0;
-        scale_vector.y() = 0.0;
+    }
+    case COMPONENT_Z: {
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_z);
+        tmp.z() = 0.0;
+        if (proj_space_vec.dot(tmp) > 0)
+            scale_factor = 1.1;
+        else
+            scale_factor = 0.9;
+        cout<<"hit z="<<scale_factor<<endl;
         scale_vector.z() = scale_factor;
         break;
+    }
     case COMPONENT_CENTER:
+        if (screen_offset.x() > 0)
+            scale_factor = 1.1;
+        else
+            scale_factor = 0.9;
+        cout<<"hit center="<<scale_factor<<endl;
         scale_vector *= scale_factor;
         break;
     default:
@@ -278,17 +320,39 @@ glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offse
 
 glm::mat4 CoordinateComponentor::updateRotate(const Eigen::Vector2f &screen_offset) {
     float theta_stride = PI / 24;
+    Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
     Eigen::Vector3f axis;
     switch (active_component) {
-    case COMPONENT_X:
+    case COMPONENT_X: {
+        Eigen::Vector3f ref_vec = coord_y - coord_z;
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(ref_vec);
+        tmp.z() = 0.0;
+        if (proj_space_vec.dot(tmp) > 0)
+            theta_stride = -theta_stride;
+        cout<<"hit x="<<theta_stride<<endl;
         axis = coord_x;
         break;
-    case COMPONENT_Y:
+    }
+    case COMPONENT_Y: {
+        Eigen::Vector3f ref_vec = coord_z - coord_x;
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(ref_vec);
+        tmp.z() = 0.0;
+        if (proj_space_vec.dot(tmp) > 0)
+            theta_stride = -theta_stride;
+        cout<<"hit y="<<theta_stride<<endl;
         axis = coord_y;
         break;
-    case COMPONENT_Z:
+    }
+    case COMPONENT_Z: {
+        Eigen::Vector3f ref_vec = coord_x - coord_y;
+        Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(ref_vec);
+        tmp.z() = 0.0;
+        if (proj_space_vec.dot(tmp) > 0)
+            theta_stride = -theta_stride;
+        cout<<"hit z="<<theta_stride<<endl;
         axis = coord_z;
         break;
+    }
     default:
         return glm::mat4(1.0);
         break;
@@ -451,6 +515,8 @@ void CoordinateComponentor::addToScene(Scene *sc) {
     rotate_x.addToScene(sc);
     rotate_y.addToScene(sc);
     rotate_z.addToScene(sc);
+
+    scene = sc;
 }
 
 void CoordinateComponentor::render() {
