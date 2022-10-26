@@ -266,7 +266,7 @@ void Scene::initScene() {
     // pbr camera
     // camera.position = Eigen::Vector3f(0.0f, 80, 300);
     // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-    float ratio = current_window->width() / current_window->height();
+    float ratio = static_cast<float>(current_window->width()) / static_cast<float>(current_window->height());
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
     translation = camera.getTranslationMatrix();
     rotation = camera.getRotateMatrix();
