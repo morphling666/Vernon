@@ -319,7 +319,7 @@ glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offse
 }
 
 glm::mat4 CoordinateComponentor::updateRotate(const Eigen::Vector2f &screen_offset) {
-    float theta_stride = PI / 24;
+    float theta_stride = screen_offset.norm();
     Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
     Eigen::Vector3f axis;
     switch (active_component) {
