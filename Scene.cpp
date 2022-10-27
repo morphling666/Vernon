@@ -482,15 +482,34 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 
 void Scene::recordCursorPos(const QPointF &cur_pos) {
     if (current_window) {
-        float x = cur_pos.x() / current_window->width();
-        float y = cur_pos.y() / current_window->height();
-        screen_pos = Vector3f(2.0 * x - 1.0 , -(2.0 * y - 1.0), 0.0f);
+        glm::vec4 screen_pos;
+        screen_pos.x = (cur_pos.x() - (current_window->width() >> 1)) /
+                       (current_window->width() >> 1);
+        screen_pos.y = -(cur_pos.y() - (current_window->height() >> 1)) /
+                       (current_window->height() >> 1);
+        screen_pos.z = 1.0f;
+        screen_pos.w = 1.0f;
+        glm::vec4 world_pos = glm::inverse(projection * view) * screen_pos;
+        Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
+                          world_pos.z / world_pos.w);
+        Vector3f dir = (position - camera.position).normalized();
+        Ray ray(camera.position, dir);
+        if (coord_component) {
+            coord_component->highlightHitComponent(ray);
+        }
     }
 }
 
 void Scene::strokeTerminate() {
     if (active_stroke)
         active_stroke->strokeTerminate();
+}
+
+void Scene::releaseCursor() {
+    strokeTerminate();
+    if (selected_objects.size() && coord_component) {
+        coord_component->resetStatus();
+    }
 }
 
 void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
@@ -523,6 +542,12 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
         bvhRebuild();
     }
 
+}
+
+void Scene::switchCoordinateComponent(CoordinateMode mode) {
+    if (selected_objects.size() && coord_component) {
+        coord_component->switchComponentMode(mode);
+    }
 }
 
 void Scene::updateWheelMove(QPointF &delta) {
@@ -838,18 +863,17 @@ void Scene::renderGameView() {
                 poly_obj->renderSilhouette();
         }
     }
-    if (selected_objects.size()) {
-        coord_component->render();
-    }
     // release resource
     buffer.release();
     glDeleteTextures(1, &shadowTexture);
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     renderEnvironment();
     // render_default();
-    if (active_stroke)
-        active_stroke->strokeDisplay();
-
+//    if (active_stroke)
+//        active_stroke->strokeDisplay();
+    if (selected_objects.size()) {
+        coord_component->render();
+    }
 
 //    int width = 2 * current_window->width();
 //    int height = 2 * current_window->height();

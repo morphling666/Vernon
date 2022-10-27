@@ -106,7 +106,8 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
 }
 
 void MyOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
-    scene->strokeTerminate();
+    // scene->strokeTerminate();
+    scene->releaseCursor();
     update();
 }
 
@@ -194,6 +195,18 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
                 end.time_since_epoch());
             time_stamp += (end_ms.count() - ms.count()) / 1000.0;
         }
+        break;
+    }
+    case Qt::Key_R: {
+        scene->switchCoordinateComponent(Vernon::ROTATE_MODE);
+        break;
+    }
+    case Qt::Key_T: {
+        scene->switchCoordinateComponent(Vernon::MOVE_MODE);
+        break;
+    }
+    case Qt::Key_F: {
+        scene->switchCoordinateComponent(Vernon::SCALE_MODE);
         break;
     }
     default:
