@@ -65,6 +65,12 @@ public:
     Scene *scene = NULL;
     CoordinateActiveComponent active_component = COMPONENT_NONE;
     CoordinateActiveComponent hit_component = COMPONENT_NONE;
+
+    glm::mat4 translate_mat;
+    glm::mat4 scale_mat;
+    glm::mat4 rotate_mat;
+    glm::mat4 transform_mat;
+
 };
 
 }

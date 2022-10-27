@@ -176,7 +176,8 @@ void Rotator::renderFace() {
 
 CoordinateComponentor::CoordinateComponentor()
     : cube_center(0.04, 0.04, 0.04), cube_x(0.28, 0.02, 0.02), cube_y(0.02, 0.28, 0.02), cube_z(0.02, 0.02, 0.28),
-      scale_x(0.04, 0.04, 0.04), scale_y(0.04, 0.04, 0.04), scale_z(0.04, 0.04, 0.04)
+      scale_x(0.04, 0.04, 0.04), scale_y(0.04, 0.04, 0.04), scale_z(0.04, 0.04, 0.04), translate_mat(1.0),
+      scale_mat(1.0), rotate_mat(1.0), transform_mat(1.0)
 {
     mode = ROTATE_MODE;
     origin.setZero();
@@ -279,9 +280,12 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
     rotate_y.objectTranslate(move_vector);
     rotate_z.objectTranslate(move_vector);
 
+    glm::mat4 prev_mat = transform_mat;
     origin += move_vector;
+    translate_mat = glm::translate(translate_mat, glm::vec3(move_vector.x(), move_vector.y(), move_vector.z()));
+    transform_mat = translate_mat * rotate_mat * scale_mat;
+    return transform_mat * glm::inverse(prev_mat);
 
-    return glm::translate(glm::mat4(1.0), glm::vec3(move_vector.x(), move_vector.y(), move_vector.z()));
 }
 
 glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offset) {
@@ -333,7 +337,10 @@ glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offse
     default:
         break;
     }
-    return glm::scale(glm::mat4(1.0), glm::vec3(scale_vector.x(), scale_vector.y(), scale_vector.z()));
+    glm::mat4 prev_mat = transform_mat;
+    scale_mat = glm::scale(scale_mat, glm::vec3(scale_vector.x(), scale_vector.y(), scale_vector.z()));
+    transform_mat = translate_mat * rotate_mat * scale_mat;
+    return transform_mat * glm::inverse(prev_mat);
 }
 
 glm::mat4 CoordinateComponentor::updateRotate(const Eigen::Vector2f &screen_offset) {
@@ -375,24 +382,15 @@ glm::mat4 CoordinateComponentor::updateRotate(const Eigen::Vector2f &screen_offs
         return glm::mat4(1.0);
         break;
     }
-    // update coordinates render object
-    cube_center.objectRotate(theta_stride, axis);
-    move_x.objectRotate(theta_stride, axis);
-    move_y.objectRotate(theta_stride, axis);
-    move_z.objectRotate(theta_stride, axis);
-
-    cube_x.objectRotate(theta_stride, axis);
-    cube_y.objectRotate(theta_stride, axis);
-    cube_z.objectRotate(theta_stride, axis);
-    scale_x.objectRotate(theta_stride, axis);
-    scale_y.objectRotate(theta_stride, axis);
-    scale_z.objectRotate(theta_stride, axis);
-
-    rotate_x.objectRotate(theta_stride, axis);
-    rotate_y.objectRotate(theta_stride, axis);
-    rotate_z.objectRotate(theta_stride, axis);
     // update coordinates
     glm::mat4 rot = glm::rotate(glm::mat4(1.0), theta_stride, glm::vec3(axis.x(), axis.y(), axis.z()));
+
+    glm::mat4 prev_mat = transform_mat;
+    rotate_mat = rot * rotate_mat;
+    transform_mat = translate_mat * rotate_mat * scale_mat;
+
+    glm::mat4 trans = transform_mat * glm::inverse(prev_mat);
+
     glm::vec4 tmp_coord = glm::vec4(coord_x.x(), coord_x.y(), coord_x.z(), 1.0);
     tmp_coord = rot * tmp_coord;
     coord_x = Eigen::Vector3f(tmp_coord.x, tmp_coord.y, tmp_coord.z);
@@ -405,7 +403,22 @@ glm::mat4 CoordinateComponentor::updateRotate(const Eigen::Vector2f &screen_offs
     tmp_coord = rot * tmp_coord;
     coord_z = Eigen::Vector3f(tmp_coord.x, tmp_coord.y, tmp_coord.z);
 
-    return rot;
+    cube_center.objectTransform(trans);
+    move_x.objectTransform(trans);
+    move_y.objectTransform(trans);
+    move_z.objectTransform(trans);
+    cube_x.objectTransform(trans);
+    cube_y.objectTransform(trans);
+    cube_z.objectTransform(trans);
+    scale_x.objectTransform(trans);
+    scale_y.objectTransform(trans);
+    scale_z.objectTransform(trans);
+
+    rotate_x.objectTransform(trans);
+    rotate_y.objectTransform(trans);
+    rotate_z.objectTransform(trans);
+
+    return trans;
 }
 
 glm::mat4 CoordinateComponentor::updatePosition(const Eigen::Vector2f &screen_offset) {
