@@ -32,6 +32,9 @@ public:
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
+    void highlightHitComponent(Ray &ray);
+    void resetStatus();
+    void switchComponentMode(CoordinateMode mod) { mode = mod; }
     glm::mat4 updateMove(const Eigen::Vector2f &screen_offset);
     glm::mat4 updateScale(const Eigen::Vector2f &screen_offset);
     glm::mat4 updateRotate(const Eigen::Vector2f &screen_offset);
@@ -61,6 +64,7 @@ public:
     Eigen::Vector3f coord_z;
     Scene *scene = NULL;
     CoordinateActiveComponent active_component = COMPONENT_NONE;
+    CoordinateActiveComponent hit_component = COMPONENT_NONE;
 };
 
 }

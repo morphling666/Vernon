@@ -782,7 +782,7 @@ void PolygonMesh::findSilhouette() {
         if (face2) {
             sillhouette_val *= face2->normal.dot(viewers->getCamera().direction);
         }
-        if (sillhouette_val < 0) {
+        if (sillhouette_val <= 0) {
             silhouette.emplace_back(it->u);
             silhouette.emplace_back(it->v);
         }

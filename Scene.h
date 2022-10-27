@@ -94,6 +94,8 @@ public:
     }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void recordCursorPos(const QPointF &cur_pos);
+    void releaseCursor();
+    void switchCoordinateComponent(CoordinateMode mode);
     void strokeTerminate();
     void strokeSampling(QPointF &cur_pos, QPointF &prev_pos);
     // catch cursor position
