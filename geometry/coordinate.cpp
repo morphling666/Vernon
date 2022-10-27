@@ -206,7 +206,23 @@ CoordinateComponentor::CoordinateComponentor()
 }
 
 void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
+    Eigen::Vector3f move_vector = o - origin;
     origin = o;
+    cube_center.objectTranslate(move_vector);
+    move_x.objectTranslate(move_vector);
+    move_y.objectTranslate(move_vector);
+    move_z.objectTranslate(move_vector);
+
+    cube_x.objectTranslate(move_vector);
+    cube_y.objectTranslate(move_vector);
+    cube_z.objectTranslate(move_vector);
+    scale_x.objectTranslate(move_vector);
+    scale_y.objectTranslate(move_vector);
+    scale_z.objectTranslate(move_vector);
+
+    rotate_x.objectTranslate(move_vector);
+    rotate_y.objectTranslate(move_vector);
+    rotate_z.objectTranslate(move_vector);
 }
 
 glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset) {
@@ -262,6 +278,8 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
     rotate_x.objectTranslate(move_vector);
     rotate_y.objectTranslate(move_vector);
     rotate_z.objectTranslate(move_vector);
+
+    origin += move_vector;
 
     return glm::translate(glm::mat4(1.0), glm::vec3(move_vector.x(), move_vector.y(), move_vector.z()));
 }
