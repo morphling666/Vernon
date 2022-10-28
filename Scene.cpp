@@ -180,13 +180,15 @@ void Scene::deleteSelectedObjects() {
 }
 
 void Scene::AddObject(const std::shared_ptr<Object> &obj) {
+    VERNON_LOG(INFO)<<"add obj ref start="<<obj.use_count()<<endl;
     int index = objects.size();
     objects[index] = obj;
+    VERNON_LOG(INFO)<<"add obj ref start0="<<objects[index].use_count()<<endl;
     object_to_index[obj] = index;
-
+    VERNON_LOG(INFO)<<"add obj ref start1="<<objects[index].use_count()<<endl;
     obj->addToScene(this);
     bvhRebuild();
-
+    VERNON_LOG(INFO)<<"add bvh ref ="<<objects[index].use_count()<<endl;
     if (obj->trait != VOXEL_MESH) {
         std::shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
         unordered_map<int, HalfEdgeVertex *> &vertex = poly->getVertices();
@@ -195,7 +197,8 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
         light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
         poly->updateRenderBuffer(AMBIENT_UPDATE);
     }
-
+    VERNON_LOG(INFO)<<"add obj ref 0="<<obj.use_count()<<endl;
+    VERNON_LOG(INFO)<<"add obj ref="<<objects[index].use_count()<<endl;
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
@@ -829,7 +832,9 @@ void Scene::renderGameView() {
                                          "lightType");
         for (auto &obj : objects) {
             if (obj.second->trait != VOXEL_MESH) {
+                VERNON_LOG(INFO) << "before ref count=" << obj.second.use_count()<<endl;
                 shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
+                VERNON_LOG(INFO) << "after ref count=" << obj.second.use_count()<<endl;
                 glm::mat obj_model = poly_obj->getModel();
                 gbufferShader.SetUniformLocation(glm::value_ptr(obj_model),
                                                  MATRIX4x4, 1, "model");

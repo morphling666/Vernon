@@ -179,7 +179,7 @@ CoordinateComponentor::CoordinateComponentor()
       scale_x(0.04, 0.04, 0.04), scale_y(0.04, 0.04, 0.04), scale_z(0.04, 0.04, 0.04), translate_mat(1.0),
       scale_mat(1.0), rotate_mat(1.0), transform_mat(1.0)
 {
-    mode = ROTATE_MODE;
+    mode = MOVE_MODE;
     origin.setZero();
     coord_x = Vector3f(1.0, 0.0, 0.0);
     coord_y = Vector3f(0.0, 1.0, 0.0);
@@ -235,7 +235,10 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
     case COMPONENT_X: {
         Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_x);
         tmp.z() = 0.0;
-        scale_factor = proj_space_vec.dot(tmp);
+        // proj_space_vec.dot(tmp.normalized()) equals length(move_len) of screen vector projection(sv) to
+        // coord vector projection(cv), because the projection of t * coord equal to cv, t = move_len / len(cv)
+        float len = tmp.norm();
+        scale_factor = proj_space_vec.dot(tmp.normalized()) / len;
         cout<<"hit x="<<scale_factor<<endl;
         move_vector = coord_x * scale_factor;
         break;
@@ -243,7 +246,8 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
     case COMPONENT_Y: {
         Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_y);
         tmp.z() = 0.0;
-        scale_factor = proj_space_vec.dot(tmp);
+        float len = tmp.norm();
+        scale_factor = proj_space_vec.dot(tmp.normalized()) / len;
         cout<<"hit y="<<scale_factor<<endl;
         move_vector = coord_y * scale_factor;
         break;
@@ -251,7 +255,8 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
     case COMPONENT_Z: {
         Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_z);
         tmp.z() = 0.0;
-        scale_factor = proj_space_vec.dot(tmp);
+        float len = tmp.norm();
+        scale_factor = proj_space_vec.dot(tmp.normalized()) / len;
         cout<<"hit z="<<scale_factor<<endl;
         move_vector = coord_z * scale_factor;
         break;
@@ -296,10 +301,11 @@ glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offse
     case COMPONENT_X: {
         Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_x);
         tmp.z() = 0.0;
-        if (proj_space_vec.dot(tmp) > 0)
-            scale_factor = 1.1;
+        float proj_len = proj_space_vec.dot(tmp.normalized());
+        if (proj_len > 0)
+            scale_factor = 1.0 + proj_len;
         else
-            scale_factor = 0.9;
+            scale_factor = 1.0 / (1.0 - proj_len);
         cout<<"hit x="<<scale_factor<<endl;
         scale_vector.x() = scale_factor;
         break;
@@ -307,10 +313,11 @@ glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offse
     case COMPONENT_Y: {
         Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_y);
         tmp.z() = 0.0;
-        if (proj_space_vec.dot(tmp) > 0)
-            scale_factor = 1.1;
+        float proj_len = proj_space_vec.dot(tmp.normalized());
+        if (proj_len > 0)
+            scale_factor = 1.0 + proj_len;
         else
-            scale_factor = 0.9;
+            scale_factor = 1.0 / (1.0 - proj_len);
         cout<<"hit y="<<scale_factor<<endl;
         scale_vector.y() *= scale_factor;
         break;
@@ -318,19 +325,20 @@ glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offse
     case COMPONENT_Z: {
         Eigen::Vector3f tmp = scene->worldSpaceToProjectionSpace(coord_z);
         tmp.z() = 0.0;
-        if (proj_space_vec.dot(tmp) > 0)
-            scale_factor = 1.1;
+        float proj_len = proj_space_vec.dot(tmp.normalized());
+        if (proj_len > 0)
+            scale_factor = 1.0 + proj_len;
         else
-            scale_factor = 0.9;
+            scale_factor = 1.0 / (1.0 - proj_len);
         cout<<"hit z="<<scale_factor<<endl;
         scale_vector.z() = scale_factor;
         break;
     }
     case COMPONENT_CENTER:
         if (screen_offset.x() > 0)
-            scale_factor = 1.1;
+            scale_factor = 1.0 + screen_offset.norm();
         else
-            scale_factor = 0.9;
+            scale_factor = 1.0 / (1.0 + screen_offset.norm());
         cout<<"hit center="<<scale_factor<<endl;
         scale_vector *= scale_factor;
         break;
