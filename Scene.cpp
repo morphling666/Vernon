@@ -41,33 +41,28 @@ void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
     current_window = widget;
 }
 
-Eigen::Vector3f Scene::projectionSpaceToWorldSpace(Eigen::Vector3f &proj_vec) {
-    glm::vec4 screen_pos(proj_vec.x(), proj_vec.y(), proj_vec.z(), 1.0);
-    glm::vec4 world_pos = glm::inverse(projection * view) * screen_pos;
+Eigen::Vector3f Scene::projectionSpaceToWorldSpace(const Eigen::Vector3f &proj_vec) {
+    glm::vec4 sc_pos(proj_vec.x(), proj_vec.y(), proj_vec.z(), 1.0);
+    glm::vec4 world_pos = glm::inverse(projection * view) * sc_pos;
     return Eigen::Vector3f(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
 }
 
-Eigen::Vector3f Scene::worldSpaceToProjectionSpace(Eigen::Vector3f &world_vec) {
+Eigen::Vector3f Scene::worldSpaceToProjectionSpace(const Eigen::Vector3f &world_vec) {
     glm::vec4 world_pos(world_vec.x(), world_vec.y(), world_vec.z(), 1.0);
-    glm::vec4 screen_pos = projection * view * world_pos;
-    //return Eigen::Vector3f(screen_pos.x, screen_pos.y, screen_pos.z);
-    return Eigen::Vector3f(screen_pos.x / screen_pos.w, screen_pos.y / screen_pos.w, screen_pos.z / screen_pos.w);
+    glm::vec4 sc_pos = projection * view * world_pos;
+    return Eigen::Vector3f(sc_pos.x / sc_pos.w, sc_pos.y / sc_pos.w, sc_pos.z / sc_pos.w);
 }
 
 void Scene::hitObject(QPointF &pos) {
-    glm::vec4 screen_pos;
-    screen_pos.x = (pos.x() - (current_window->width() >> 1)) /
+    glm::vec4 sc_pos;
+    sc_pos.x = (pos.x() - (current_window->width() >> 1)) /
                    (current_window->width() >> 1);
-    screen_pos.y = -(pos.y() - (current_window->height() >> 1)) /
+    sc_pos.y = -(pos.y() - (current_window->height() >> 1)) /
                    (current_window->height() >> 1);
-    screen_pos.z = 1.0f;
-    screen_pos.w = 1.0f;
-    glm::vec4 world_pos = glm::inverse(projection * view) * screen_pos;
-    //    glm::vec4 world_pos = glm::inverse(projection) * screen_pos;
-    //    world_pos = glm::vec4(world_pos.x / world_pos.w, world_pos.y /
-    //    world_pos.w,
-    //                        world_pos.z / world_pos.w, 1.0);
-    //    world_pos = glm::inverse(view) * world_pos;
+    sc_pos.z = 1.0f;
+    sc_pos.w = 1.0f;
+    glm::vec4 world_pos = glm::inverse(projection * view) * sc_pos;
+
     Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
                       world_pos.z / world_pos.w);
     //    cout<<"pos="<<position<<endl;
@@ -260,7 +255,6 @@ void Scene::initScene() {
     // default camera
     camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
     camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-
     // cave camera
     // camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
     // Eigen::Vector3f target(2.92191, 0.98, 1.55037);
@@ -271,9 +265,11 @@ void Scene::initScene() {
     // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     float ratio = static_cast<float>(current_window->width()) / static_cast<float>(current_window->height());
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
+
     translation = camera.getTranslationMatrix();
     rotation = camera.getRotateMatrix();
     view = rotation * translation;
+    //view = translation * rotation;
 
     std::string vernon_base_dir(VERNON_BASE_DIR);
     vector<std::string> faces{
@@ -481,18 +477,19 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 
     rotation = camera.getRotateMatrix();
     view = rotation * translation;
+    //view = translation * rotation;
 }
 
 void Scene::recordCursorPos(const QPointF &cur_pos) {
     if (current_window) {
-        glm::vec4 screen_pos;
-        screen_pos.x = (cur_pos.x() - (current_window->width() >> 1)) /
+        glm::vec4 sc_pos;
+        sc_pos.x = (cur_pos.x() - (current_window->width() >> 1)) /
                        (current_window->width() >> 1);
-        screen_pos.y = -(cur_pos.y() - (current_window->height() >> 1)) /
+        sc_pos.y = -(cur_pos.y() - (current_window->height() >> 1)) /
                        (current_window->height() >> 1);
-        screen_pos.z = 1.0f;
-        screen_pos.w = 1.0f;
-        glm::vec4 world_pos = glm::inverse(projection * view) * screen_pos;
+        sc_pos.z = 1.0f;
+        sc_pos.w = 1.0f;
+        glm::vec4 world_pos = glm::inverse(projection * view) * sc_pos;
         Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
                           world_pos.z / world_pos.w);
         Vector3f dir = (position - camera.position).normalized();
@@ -558,10 +555,7 @@ void Scene::updateWheelMove(QPointF &delta) {
 
     translation = camera.getTranslationMatrix();
     view = rotation * translation;
-//    Eigen::Vector3f tt(-0.5, -0.5, -800);
-//    Eigen::Vector3f ttt(-0.5, -0.5, 1.0);
-//    cout<<"TT="<<worldSpaceToProjectionSpace(tt)<<endl;
-//    cout<<"TTT="<<worldSpaceToProjectionSpace(ttt)<<endl;
+
 }
 
 void Scene::cameraMove(Direction dir, float move_rate) {
@@ -588,6 +582,7 @@ void Scene::cameraMove(Direction dir, float move_rate) {
 
     translation = camera.getTranslationMatrix();
     view = rotation * translation;
+    // view = translation * rotation;
     //    light_transport_coeff.clear();
     //    for (auto &obj : objects) {
     //        vector<Vector3f> normals;

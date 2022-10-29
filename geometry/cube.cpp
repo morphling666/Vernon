@@ -5,7 +5,7 @@ using namespace std;
 namespace Vernon {
 
 Cube::Cube(): width(1.0), height(1.0), depth(1.0) {
-    trait = TRIANGLE_MESH;
+    trait = POLYGON_MESH;
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
     quadMesh();
@@ -13,7 +13,7 @@ Cube::Cube(): width(1.0), height(1.0), depth(1.0) {
 }
 
 Cube::Cube(float w, float h, float d): width(w), height(h), depth(d) {
-    trait = TRIANGLE_MESH;
+    trait = POLYGON_MESH;
     cube_vertex[0] = Eigen::Vector3f(-width / 2.0, -height / 2.0, -depth / 2.0);
     cube_vertex[1] = Eigen::Vector3f(-width / 2.0, -height / 2.0, depth / 2.0);
     cube_vertex[2] = Eigen::Vector3f(width / 2.0, -height / 2.0, depth / 2.0);
