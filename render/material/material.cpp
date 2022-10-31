@@ -1,4 +1,5 @@
 #include "material.h"
+#include "env.h"
 using namespace std;
 using namespace Eigen;
 
@@ -100,9 +101,9 @@ PBRMaterial::PBRMaterial() {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     Texture tex;
-    string name = "models/pbr/Eu.png";
+    string name = vernon_base_dir + "models/pbr/Eu.png";
     EmuTextureId = tex.loadTexture(name);
-    name = "models/pbr/Eavg.png";
+    name = vernon_base_dir + "models/pbr/Eavg.png";
     EavgTextureId = tex.loadTexture(name);
 }
 
@@ -113,9 +114,9 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     Texture tex;
-    string name = "models/pbr/Eu.png";
+    string name = vernon_base_dir + "models/pbr/Eu.png";
     EmuTextureId = tex.loadTexture(name);
-    name = "models/pbr/Eavg.png";
+    name = vernon_base_dir + "models/pbr/Eavg.png";
     EavgTextureId = tex.loadTexture(name);
 }
 

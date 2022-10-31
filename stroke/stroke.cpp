@@ -51,7 +51,7 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
     mesh_faces.clear();
     mesh_vertices.clear();
     // boundry_vertex.clear();
-    mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
+    mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject().begin()->second);
 }
 
 void Stroke::strokePointDisplay() {
@@ -363,7 +363,7 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
+            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject().begin()->second);
             // mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
@@ -477,7 +477,7 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject()[0]);
+            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject().begin()->second);
             mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {

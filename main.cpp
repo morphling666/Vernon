@@ -10,8 +10,11 @@ using namespace std;
 
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
+    // get Vernon base address
+    Vernon::getVernonBaseAddressFromExecutionPath(filesystem::current_path());
     // dark style sheet
-    QFile style_sheet("./theme/dark/darkstyle.qss");
+    QString dir(Vernon::vernon_base_dir.c_str());
+    QFile style_sheet(dir + "theme/dark/darkstyle.qss");
     // light style sheet
     // QFile style_sheet("./theme/light/lightstyle.qss");
     if (!style_sheet.exists()) {
@@ -28,8 +31,6 @@ int main(int argc, char *argv[]) {
     format.setMinorVersion(2);
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
-    // get Vernon base address
-    Vernon::getVernonBaseAddressFromExecutionPath(filesystem::current_path());
 
     MainWindow w;
     w.showMaximized();
