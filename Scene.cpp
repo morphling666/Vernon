@@ -65,20 +65,19 @@ void Scene::hitObject(QPointF &pos) {
 
     Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
                       world_pos.z / world_pos.w);
-    //    cout<<"pos="<<position<<endl;
-    //    cout<<"camera="<<camera.position<<endl;
-     selected_objects.clear();
-     BVHNode<Object> *selected = NULL;
+
     if (!objects.size()) {
         return;
     }
     Vector3f dir = (position - camera.position).normalized();
-    // Ray ray(position, camera.direction);
     auto now = chrono::system_clock::now();
     auto ms = chrono::duration_cast<chrono::milliseconds>(
         now.time_since_epoch());
 
     Ray ray(camera.position, dir);
+    selected_objects.clear();
+    BVHNode<Object> *selected = NULL;
+    
     if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL)
         return;
 
@@ -89,24 +88,16 @@ void Scene::hitObject(QPointF &pos) {
     VERNON_LOG(INFO) << "bvh ray intersection cost ="<< end_ms.count() - ms.count() <<endl;
 
     int index = object_to_index[selected->obj];
-    cout<<"select obj="<<selected->obj<<endl;
     selected_objects[index] = objects[index];
-    // cout<<"before com index="<<index<<"obj="<<selected_objects[index]<<endl;
     if (coord_component) {
         Vector3f origin(0.0, 0.0, 0.0);
-        for (auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
-            cout<<"hit index="<<it->first<<",obj="<<it->second<<endl;
-            origin += it->second->getCentriod();
+        for (auto &obj : selected_objects) {
+            origin += obj.second->getCentriod();
         }
-//        for (auto &obj : selected_objects) {
-//            origin += obj.second->getCentriod();
-//        }
         coord_component->updateOrigin(origin);
         coord_component->updateActiveComponent(ray);
     }
-    cout<<"after com"<<endl;
     Vector3f centroid = selected->obj->getCentriod();
-    // cout << "centroid=" << centroid << endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
     current_window->getUI()->pos_z->setValue(centroid.z());
@@ -538,21 +529,11 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
                        (current_window->width() >> 1);
         p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) /
                        (current_window->height() >> 1);
-        cout<<"update pos"<<endl;
         glm::mat4 transform = coord_component->updatePosition(c_pos - p_pos);
-        cout<<"before trans"<<endl;
-        printMatrix(transform);
-        for (auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
-            cout<<"index="<<it->first<<",obj="<<it->second<<endl;
-            it->second->objectTransform(transform);
+        for(auto &obj: selected_objects) {
+            obj.second->objectTransform(transform);
         }
-//        for(auto &obj: selected_objects) {
-//            cout<<"obj="<<obj.second<<endl;
-//            obj.second->objectTransform(transform);
-//        }
-        cout<<"after trans"<<endl;
         bvhRebuild();
-        cout<<"rebuild end"<<endl;
     }
 
 }
@@ -840,9 +821,7 @@ void Scene::renderGameView() {
                                          "lightType");
         for (auto &obj : objects) {
             if (obj.second->trait != VOXEL_MESH) {
-                VERNON_LOG(INFO) << "before ref count=" << obj.second.use_count()<<endl;
                 shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-                VERNON_LOG(INFO) << "after ref count=" << obj.second.use_count()<<endl;
                 glm::mat obj_model = poly_obj->getModel();
                 gbufferShader.SetUniformLocation(glm::value_ptr(obj_model),
                                                  MATRIX4x4, 1, "model");

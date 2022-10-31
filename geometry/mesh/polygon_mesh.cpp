@@ -606,15 +606,12 @@ void PolygonMesh::objectRotate(float angle, const Eigen::Vector3f &axis) {
 }
 
 void PolygonMesh::objectTransform(const glm::mat4 &trans) {
-    cout<<"polymesh trans"<<endl;
     for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
         tmp_v = trans * tmp_v;
         it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
     }
-    cout<<"polymesh after trans"<<endl;
     meshUpdate();
-    cout<<"polymesh update"<<endl;
 }
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
