@@ -236,7 +236,7 @@ void PolygonMesh::renderVertex() {
     vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
 
     prepareForRender();
-    unsigned int EBO;
+    GLuint EBO;
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     vector<int> vertex_index;
@@ -263,7 +263,7 @@ void PolygonMesh::renderEdge() {
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     prepareForRender();
-    unsigned int EBO;
+    GLuint EBO;
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     vector<int> triangle_index;
@@ -429,7 +429,7 @@ void PolygonMesh::renderFace() {
                     tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D, material->getEmuTextureId());
                     tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D, material->getEavgTextureId());
                 }
-                unsigned int EBO;
+                GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
                 glBufferData(
@@ -501,7 +501,7 @@ void PolygonMesh::renderFace() {
             prepareForRender();
 
             for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-                unsigned int EBO;
+                GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
                 glBufferData(
@@ -706,7 +706,7 @@ void PolygonMesh::renderSilhouette() {
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     prepareForRender();
-    unsigned int EBO;
+    GLuint EBO;
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
@@ -724,7 +724,7 @@ void PolygonMesh::renderShadowMap() {
     prepareForRender();
 
     for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-        unsigned int EBO;
+        GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
         glBufferData(
@@ -754,7 +754,7 @@ void PolygonMesh::renderGBuffers() {
         if (mg->second.material->normTextureId != 0) {
             tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, mg->second.material->normTextureId);
         }
-        unsigned int EBO;
+        GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
         glBufferData(
