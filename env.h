@@ -1,9 +1,13 @@
 #ifndef ENV_H
 #define ENV_H
 
+#include <string>
+
 namespace Vernon {
 
-#define VERNON_BASE_DIR "/Users/yuanxinyu/Vernon/"
+void getVernonBaseAddressFromExecutionPath(const std::string &path);
+
+extern std::string vernon_base_dir;
 
 }
 

@@ -73,8 +73,12 @@ public:
                                 int face_id, Eigen::Vector3f &center_point, float radius);
     void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_set<int> &vertices,
                                 int face_id, Eigen::Vector3f &center_point, float radius);
-
-    void generateImplicitSurface(ImplicitSurface *surface);
+    /// \brief generte mesh according to defined surface (sucn as z = x + y)
+    /// \param define generated mesh region
+    /// \param define resolution of mesh, cell width is about width / 2 ^ level
+    /// \param surface to be generated
+    void generateImplicitSurface(const BoundBox &region, int level,
+                                 std::unique_ptr<ImplicitSurface> &surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
                                  Grid &grid);
     // add vertex in mesh
@@ -223,7 +227,10 @@ protected:
     void GaussBonnetCompute();
     void updateQuadricError(int idx);
     void deleteQuadricError(int idx, std::unique_ptr<std::vector<HalfEdgeEdge *>> edge_set);
-    std::vector<int> &getAdjacentVertex(int u, int v);
+    /// \brief get the vertex index surrounding with edge <u, v>
+    /// \param one endpoint of edge
+    /// \param another endpoint of edge
+    std::unique_ptr<std::vector<int>> getAdjacentVertexOfEdge(int u, int v);
     void updateEdgePair(EdgePair &ep);
     void updateErrorMap(int idx, std::unique_ptr<std::vector<HalfEdgeEdge *>> edge_set);
     std::unordered_map<int, HalfEdgeVertex *> vertex_map;

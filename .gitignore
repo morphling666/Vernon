@@ -11,3 +11,5 @@ build
 debug
 release
 *txt.user
+*xcode*
+*.plist

@@ -9,12 +9,11 @@ Stroke::Stroke(Scene *sc) {
     scene = sc;
     radius = 0.1;
     scene_radius = 0.1;
-    string shader_base_dir(VERNON_BASE_DIR);
-    string vert = shader_base_dir + "shaders/stroke.vert";
-    string frag = shader_base_dir + "shaders/stroke.frag";
+    string vert = vernon_base_dir + "shaders/stroke.vert";
+    string frag = vernon_base_dir + "shaders/stroke.frag";
     faceShader.shaderInit(vert, frag);
-    vert = shader_base_dir + "shaders/default_vertex.vert";
-    frag = shader_base_dir + "shaders/default_vertex.frag";
+    vert = vernon_base_dir + "shaders/default_vertex.vert";
+    frag = vernon_base_dir + "shaders/default_vertex.frag";
     vertexShader.shaderInit(vert, frag);
 
     vertex_buffer.resize(60, 0.0);

@@ -7,7 +7,8 @@ namespace Vernon {
 
 Coordinator::Coordinator(): PolygonMesh() {
     faceShader.shaderDelete();
-    faceShader.shaderInit("shaders/coordinate.vert", "shaders/coordinate.frag");
+    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert",
+                          vernon_base_dir + "shaders/coordinate.frag");
     vector<Vector3f> obj_vertex;
     // bottom square
     obj_vertex.emplace_back(Vector3f(-0.01, 0.02, -0.01));
@@ -79,11 +80,12 @@ void Coordinator::renderFace() {
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     prepareForRender();
-    unsigned int EBO;
     Texture tex;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
     for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+        unsigned int EBO;
+        glGenBuffers(1, &EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
         glBufferData(
             GL_ELEMENT_ARRAY_BUFFER,
             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
@@ -93,17 +95,19 @@ void Coordinator::renderFace() {
             GL_TRIANGLES,
             triangle_index_buffer[mg->first][mg->second.material].size(),
             GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+
     faceShader.shaderRelease();
 
 }
 
 Rotator::Rotator(): PolygonMesh() {
     faceShader.shaderDelete();
-    faceShader.shaderInit("shaders/coordinate.vert", "shaders/coordinate.frag");
+    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert",
+                          vernon_base_dir + "shaders/coordinate.frag");
     vector<Vector3f> obj_vertex;
     float inner_radius = 0.2;
     float outer_radius = 0.3;
@@ -152,12 +156,13 @@ void Rotator::renderFace() {
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
-    prepareForRender();
-    unsigned int EBO;
     Texture tex;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    prepareForRender();
+
     for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+        unsigned int EBO;
+        glGenBuffers(1, &EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
         glBufferData(
             GL_ELEMENT_ARRAY_BUFFER,
             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
@@ -167,10 +172,10 @@ void Rotator::renderFace() {
             GL_TRIANGLES,
             triangle_index_buffer[mg->first][mg->second.material].size(),
             GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
     faceShader.shaderRelease();
 }
 

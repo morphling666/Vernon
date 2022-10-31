@@ -17,7 +17,7 @@ public:
             pow(v.x(), 2) + pow(v.y(), 2) + pow(v.z(), 2) - radius * radius;
         return value;
     }
-
+    ~SphereSurface() {}
 private:
     float radius;
 };

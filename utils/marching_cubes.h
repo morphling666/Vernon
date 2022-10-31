@@ -14,7 +14,9 @@ namespace Vernon {
 
 class ImplicitSurface {
 public:
-    virtual float compute(Eigen::Vector3f &v) = 0;
+    ImplicitSurface() {}
+    virtual float compute(Eigen::Vector3f &v) { return 0.0; }
+    virtual ~ImplicitSurface() { }
 };
 
 struct Vector3fCmp {
@@ -153,9 +155,10 @@ private:
 class MarchingCubes {
 public:
     MarchingCubes();
+    MarchingCubes(const BoundBox &box, int level);
     MarchingCubes(int level);
-    ~MarchingCubes() { delete octree; }
-    Octree *octree;
+    ~MarchingCubes() { octree.reset(); }
+    std::unique_ptr<Octree> octree;
     std::unordered_map<int, std::pair<int, int>> edgeMap;
     int edgemap[256][12] = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
