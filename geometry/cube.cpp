@@ -46,12 +46,13 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
-    prepareForRender();
-    unsigned int EBO;
     Texture tex;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    prepareForRender();
+
     for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+        unsigned int EBO;
+        glGenBuffers(1, &EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
         glBufferData(
             GL_ELEMENT_ARRAY_BUFFER,
             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
@@ -61,10 +62,10 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
             GL_TRIANGLES,
             triangle_index_buffer[mg->first][mg->second.material].size(),
             GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
     faceShader.shaderRelease();
 }
 

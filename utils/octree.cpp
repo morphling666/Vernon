@@ -24,8 +24,10 @@ Octree::Octree(size_t dep) {
     generateTree();
 }
 
-Octree::Octree(const BoundBox &box) {
+Octree::Octree(const BoundBox &box, int dep) {
     root = new OctreeNode(box);
+    depth = dep;
+    generateTree();
 }
 
 // boundbox layout: think as Tensor HWC
@@ -118,8 +120,8 @@ void Octree::generateTree() {
     }
 }
 
-vector<OctreeNode *> *Octree::getLeefNode() {
-    vector<OctreeNode *> *nodeList = new vector<OctreeNode *>();
+unique_ptr<vector<OctreeNode *>> Octree::getLeefNode() {
+    unique_ptr<vector<OctreeNode *>> nodeList = make_unique<vector<OctreeNode *>>();
     queue<OctreeNode *> q;
     q.push(root);
     size_t i = 0;
@@ -227,6 +229,20 @@ void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
         }
         q = tmp;
     }
+}
+
+void Octree::deleteNode(OctreeNode *node) {
+    if (!node)
+        return;
+    int size = node->nodeList.size();
+    for(int i = 0; i < size; ++i) {
+        deleteNode(node->nodeList[i]);
+    }
+    delete node;
+}
+
+Octree::~Octree() {
+    deleteNode(root);
 }
 
 }

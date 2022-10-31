@@ -59,6 +59,7 @@ SOURCES += \
     animation/animation.cpp \
     procedual_generator/terrain.cpp \
     stroke/stroke.cpp \
+    env.cpp \
     logger/logger.cpp
 
 HEADERS += \

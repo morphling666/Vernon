@@ -12,6 +12,9 @@ struct OctreeNode {
     OctreeNode() {}
     OctreeNode(const BoundBox &bb) {
         box = bb;
+        x_range = {bb.minVertex.x(), bb.maxVertex.x()};
+        y_range = {bb.minVertex.y(), bb.maxVertex.y()};
+        z_range = {bb.minVertex.z(), bb.maxVertex.z()};
     }
     OctreeNode(std::pair<float, float> &x, std::pair<float, float> &y,
                std::pair<float, float> &z) {
@@ -30,15 +33,15 @@ struct OctreeNode {
 
 class Octree {
 public:
-    Octree(const BoundBox &box);
+    Octree(const BoundBox &box, int dep);
     Octree(size_t dep);
     Octree();
-    std::vector<OctreeNode *> *getLeefNode();
+    std::unique_ptr<std::vector<OctreeNode *>> getLeefNode();
     std::unique_ptr<std::vector<BoundBox>> getChildrenNode(OctreeNode *node);
     void buildHierarchy(std::vector<Eigen::Vector3f> &points,
                         int max_level = 4);
-    ~Octree() { delete root; }
-
+    void deleteNode(OctreeNode *node);
+    ~Octree();
 private:
     void generateTree();
     OctreeNode *root;

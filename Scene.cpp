@@ -89,17 +89,22 @@ void Scene::hitObject(QPointF &pos) {
     VERNON_LOG(INFO) << "bvh ray intersection cost ="<< end_ms.count() - ms.count() <<endl;
 
     int index = object_to_index[selected->obj];
+    cout<<"select obj="<<selected->obj<<endl;
     selected_objects[index] = objects[index];
-
+    // cout<<"before com index="<<index<<"obj="<<selected_objects[index]<<endl;
     if (coord_component) {
         Vector3f origin(0.0, 0.0, 0.0);
-        for (auto &obj : selected_objects) {
-            origin += obj.second->getCentriod();
+        for (auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
+            cout<<"hit index="<<it->first<<",obj="<<it->second<<endl;
+            origin += it->second->getCentriod();
         }
+//        for (auto &obj : selected_objects) {
+//            origin += obj.second->getCentriod();
+//        }
         coord_component->updateOrigin(origin);
         coord_component->updateActiveComponent(ray);
     }
-
+    cout<<"after com"<<endl;
     Vector3f centroid = selected->obj->getCentriod();
     // cout << "centroid=" << centroid << endl;
     current_window->getUI()->pos_x->setValue(centroid.x());
@@ -175,15 +180,15 @@ void Scene::deleteSelectedObjects() {
 }
 
 void Scene::AddObject(const std::shared_ptr<Object> &obj) {
-    VERNON_LOG(INFO)<<"add obj ref start="<<obj.use_count()<<endl;
+    // VERNON_LOG(INFO)<<"add obj ref start="<<obj.use_count()<<endl;
     int index = objects.size();
     objects[index] = obj;
-    VERNON_LOG(INFO)<<"add obj ref start0="<<objects[index].use_count()<<endl;
+    // VERNON_LOG(INFO)<<"add obj ref start0="<<objects[index].use_count()<<endl;
     object_to_index[obj] = index;
-    VERNON_LOG(INFO)<<"add obj ref start1="<<objects[index].use_count()<<endl;
+    // VERNON_LOG(INFO)<<"add obj ref start1="<<objects[index].use_count()<<endl;
     obj->addToScene(this);
     bvhRebuild();
-    VERNON_LOG(INFO)<<"add bvh ref ="<<objects[index].use_count()<<endl;
+    // VERNON_LOG(INFO)<<"add bvh ref ="<<objects[index].use_count()<<endl;
     if (obj->trait != VOXEL_MESH) {
         std::shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
         unordered_map<int, HalfEdgeVertex *> &vertex = poly->getVertices();
@@ -192,8 +197,8 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
         light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
         poly->updateRenderBuffer(AMBIENT_UPDATE);
     }
-    VERNON_LOG(INFO)<<"add obj ref 0="<<obj.use_count()<<endl;
-    VERNON_LOG(INFO)<<"add obj ref="<<objects[index].use_count()<<endl;
+    // VERNON_LOG(INFO)<<"add obj ref 0="<<obj.use_count()<<endl;
+    // VERNON_LOG(INFO)<<"add obj ref="<<objects[index].use_count()<<endl;
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
@@ -271,7 +276,6 @@ void Scene::initScene() {
     view = rotation * translation;
     //view = translation * rotation;
 
-    std::string vernon_base_dir(VERNON_BASE_DIR);
     vector<std::string> faces{
         vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
         vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
@@ -319,18 +323,18 @@ void Scene::initScene() {
     prt.init(env_wh.first, env_wh.second);
     light_coeff =
         prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
-    string shader_base_dir(VERNON_BASE_DIR);
-    string vert = shader_base_dir + "shaders/scene.vert";
-    string frag = shader_base_dir + "shaders/scene.frag";
+
+    string vert = vernon_base_dir + "shaders/scene.vert";
+    string frag = vernon_base_dir + "shaders/scene.frag";
     sceneShader.shaderInit(vert, frag);
-    vert = shader_base_dir + "shaders/shadow_map.vert";
-    frag = shader_base_dir + "shaders/shadow_map.frag";
+    vert = vernon_base_dir + "shaders/shadow_map.vert";
+    frag = vernon_base_dir + "shaders/shadow_map.frag";
     shadowShader.shaderInit(vert, frag);
-    vert = shader_base_dir + "shaders/cube_map.vert";
-    frag = shader_base_dir + "shaders/cube_map.frag";
+    vert = vernon_base_dir + "shaders/cube_map.vert";
+    frag = vernon_base_dir + "shaders/cube_map.frag";
     envShader.shaderInit(vert, frag);
-    vert = shader_base_dir + "shaders/gbuffer.vert";
-    frag = shader_base_dir + "shaders/gbuffer.frag";
+    vert = vernon_base_dir + "shaders/gbuffer.vert";
+    frag = vernon_base_dir + "shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
     // initilized default materials
     MaterialFactory::initMaterialFactory();
@@ -350,9 +354,8 @@ void Scene::initScene() {
 
 void Scene::initEditView() {
     RenderNode *node = new RenderNode();
-    string shader_base_dir(VERNON_BASE_DIR);
-    string vert = shader_base_dir + "shaders/scene.vert";
-    string frag = shader_base_dir + "shaders/scene.frag";
+    string vert = vernon_base_dir + "shaders/scene.vert";
+    string frag = vernon_base_dir + "shaders/scene.frag";
     // shader setting
     node->attachShader(vert, frag);
     UniformAttribute attr_proj(MATRIX4x4, 1, glm::value_ptr(projection));
@@ -535,11 +538,21 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
                        (current_window->width() >> 1);
         p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) /
                        (current_window->height() >> 1);
+        cout<<"update pos"<<endl;
         glm::mat4 transform = coord_component->updatePosition(c_pos - p_pos);
-        for(auto obj: selected_objects) {
-            obj.second->objectTransform(transform);
+        cout<<"before trans"<<endl;
+        printMatrix(transform);
+        for (auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
+            cout<<"index="<<it->first<<",obj="<<it->second<<endl;
+            it->second->objectTransform(transform);
         }
+//        for(auto &obj: selected_objects) {
+//            cout<<"obj="<<obj.second<<endl;
+//            obj.second->objectTransform(transform);
+//        }
+        cout<<"after trans"<<endl;
         bvhRebuild();
+        cout<<"rebuild end"<<endl;
     }
 
 }

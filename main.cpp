@@ -1,7 +1,9 @@
 #include "mainwindow.h"
 
 #include <MyOpenGLWidget.h>
+#include <filesystem>
 #include <QApplication>
+#include "env.h"
 #include "logger/logger.h"
 
 using namespace std;
@@ -26,6 +28,8 @@ int main(int argc, char *argv[]) {
     format.setMinorVersion(2);
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
+    // get Vernon base address
+    Vernon::getVernonBaseAddressFromExecutionPath(filesystem::current_path());
 
     MainWindow w;
     w.showMaximized();
