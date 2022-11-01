@@ -5,10 +5,10 @@ layout (location = 2) in vec2 inTex;
 layout (location = 3) in vec3 inLa;
 layout (location = 4) in vec4 weight;
 layout (location = 5) in float jointSize;
-layout (std140) uniform Matrices
-{
-    mat4 jointMatrix[256];
-};
+//layout (std140) uniform Matrices
+//{
+//    mat4 jointMatrix[256];
+//};
 
 out highp vec3 outNormal;
 out highp vec3 outPos;
