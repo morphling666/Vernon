@@ -126,7 +126,6 @@ void Scene::objectUpdate() {
     if (!selected_objects.size())
         return;
     for(auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
-        shared_ptr<PolygonMesh> mesh_obj = dynamic_pointer_cast<PolygonMesh>(it->second);
         double x = current_window->getUI()->pos_x->value();
         double y = current_window->getUI()->pos_y->value();
         double z = current_window->getUI()->pos_z->value();
@@ -138,9 +137,9 @@ void Scene::objectUpdate() {
         double angle_z = current_window->getUI()->angle_z->value();
         bool colide = current_window->getUI()->colidable->isChecked();
         bool freeze = current_window->getUI()->freezed->isChecked();
-        mesh_obj->change_status(colide, freeze);
-        unordered_map<int, HalfEdgeVertex *> points = mesh_obj->getVertices();
-        Vector3f centroid = mesh_obj->getCentriod();
+        dynamic_pointer_cast<PolygonMesh>(it->second)->change_status(colide, freeze);
+        unordered_map<int, HalfEdgeVertex *> points = dynamic_pointer_cast<PolygonMesh>(it->second)->getVertices();
+        Vector3f centroid = dynamic_pointer_cast<PolygonMesh>(it->second)->getCentriod();
         int size = points.size();
         for (int i = 0; i < size; ++i) {
             points[i]->position.x() += (x - centroid.x());
@@ -150,7 +149,7 @@ void Scene::objectUpdate() {
             points[i]->position.y() *= scale_y;
             points[i]->position.z() *= scale_z;
         }
-        mesh_obj->updateVertex(points);
+        dynamic_pointer_cast<PolygonMesh>(it->second)->updateVertex(points);
     }
     bvhRebuild();
 }
@@ -181,12 +180,11 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     bvhRebuild();
     // VERNON_LOG(INFO)<<"add bvh ref ="<<objects[index].use_count()<<endl;
     if (obj->trait != VOXEL_MESH) {
-        std::shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
-        unordered_map<int, HalfEdgeVertex *> &vertex = poly->getVertices();
+        unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
         BRDF brdf;
         brdf.setScene(this);
         light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
-        poly->updateRenderBuffer(AMBIENT_UPDATE);
+        dynamic_pointer_cast<PolygonMesh>(obj)->updateRenderBuffer(AMBIENT_UPDATE);
     }
     // VERNON_LOG(INFO)<<"add obj ref 0="<<obj.use_count()<<endl;
     // VERNON_LOG(INFO)<<"add obj ref="<<objects[index].use_count()<<endl;
@@ -707,8 +705,7 @@ void Scene::render() {
 void Scene::renderEditView() {
     for (auto &obj : objects) {
         if (obj.second->trait != VOXEL_MESH) {
-            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-            poly_obj->render(renderMode);
+            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(renderMode);
         }
     }
     active_stroke->strokeDisplay();
@@ -780,12 +777,11 @@ void Scene::renderGameView() {
                                                   aabb_orig.maxVertex);
         for (auto &obj : objects) {
             if (obj.second->trait != VOXEL_MESH) {
-                shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-                glm::mat4 obj_model = poly_obj->getModel();
+                glm::mat4 obj_model = dynamic_pointer_cast<PolygonMesh>(obj.second)->getModel();
                 mat4x4 lightMVP = lightVPs[i] * obj_model;
                 shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
                                                 1, "lightMVP");
-                poly_obj->renderShadowMap();
+                dynamic_pointer_cast<PolygonMesh>(obj.second)->renderShadowMap();
             }
         }
     }
@@ -812,17 +808,14 @@ void Scene::renderGameView() {
         gbufferShader.SetUniformLocation(lights[i]->position.data(), VECTOR3, 1,
                                          "lightPos");
         if (lights[i]->type == DIRECTIONAL_LIGHT) {
-            DirectionalLight *dl =
-                dynamic_cast<DirectionalLight *>(lights[i].get());
-            gbufferShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1,
-                                             "lightDir");
+            gbufferShader.SetUniformLocation(dynamic_cast<DirectionalLight *>(lights[i].get())->direction.data(),
+                                             VECTOR3, 1, "lightDir");
         }
         gbufferShader.SetUniformLocation(&(lights[i]->type), SCALE_INT, 1,
                                          "lightType");
         for (auto &obj : objects) {
             if (obj.second->trait != VOXEL_MESH) {
-                shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-                glm::mat obj_model = poly_obj->getModel();
+                glm::mat obj_model = dynamic_pointer_cast<PolygonMesh>(obj.second)->getModel();
                 gbufferShader.SetUniformLocation(glm::value_ptr(obj_model),
                                                  MATRIX4x4, 1, "model");
                 mat4x4 lightMVP = lightVPs[i] * obj_model;
@@ -830,7 +823,7 @@ void Scene::renderGameView() {
                                                  MATRIX4x4, 1, "lightMVP");
                 obj.second->setShadowMap(lightMVP, shadowTexture);
                 if (enableGlobalIllumination)
-                    poly_obj->renderGBuffers();
+                    dynamic_pointer_cast<PolygonMesh>(obj.second)->renderGBuffers();
             }
         }
     }
@@ -843,16 +836,15 @@ void Scene::renderGameView() {
 
     for (auto &obj : objects) {
         if (obj.second->trait != VOXEL_MESH) {
-            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-            poly_obj->setGBuffer(buffer);
+            dynamic_pointer_cast<PolygonMesh>(obj.second)->setGBuffer(buffer);
             if (enableGlobalIllumination)
-                poly_obj->enableGlobalIllumination();
+                dynamic_pointer_cast<PolygonMesh>(obj.second)->enableGlobalIllumination();
             else
-                poly_obj->disableGlobalIllumination();
-            poly_obj->render(renderMode);
+                dynamic_pointer_cast<PolygonMesh>(obj.second)->disableGlobalIllumination();
+            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(renderMode);
             int obj_idx = object_to_index[obj.second];
             if(selected_objects.find(obj_idx) != selected_objects.end())
-                poly_obj->renderSilhouette();
+                dynamic_pointer_cast<PolygonMesh>(obj.second)->renderSilhouette();
         }
     }
     // release resource
@@ -950,8 +942,7 @@ void Scene::resetMaterial() {
     if (!selected_objects.size())
         return;
     for (auto &obj: selected_objects) {
-        shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-        poly_obj->resetMaterial();
+        dynamic_pointer_cast<PolygonMesh>(obj.second)->resetMaterial();
     }
 }
 
