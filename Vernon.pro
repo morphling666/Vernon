@@ -2,7 +2,8 @@ QT       += core gui opengl openglwidgets
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
-CONFIG += c++11 debug_and_release
+CONFIG += c++11
+# CONFIG += debug_and_release
 
 QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 # You can make your code fail to compile if it uses deprecated APIs.
@@ -11,110 +12,41 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 
 SOURCES += \
     MyOpenGLWidget.cpp \
-    geometry/mesh/polygon_mesh.cpp \
-    geometry/mesh/skin.cpp \
-    geometry/mesh/triangle_mesh.cpp \
-    geometry/mesh/voxel_mesh.cpp \
-    geometry/sphere.cpp \
-    geometry/object.cpp \
-    geometry/cube.cpp \
-    geometry/plane.cpp \
-    geometry/curve.cpp \
-    geometry/coordinate.cpp \
-    geometry/mesh/mesh.cpp \
-    geometry/mesh/gbuffer.cpp \
-    geometry/mesh/tetrahedral_mesh.cpp \
-    geometry/voronoi/voronoi.cpp \
-    geometry/voronoi/AVL.cpp \
     main.cpp \
     mainwindow.cpp \
     Scene.cpp \
-    render/Shader.cpp \
-    render/render.cpp \
-    render/material/pbr_precompute.cpp \
-    render/texture.cpp \
-    render/prt.cpp \
-    render/material/material.cpp \
-    render/light/light.cpp \
-    physical_engine/motion.cpp \
-    physical_engine/physical_element.cpp \
-    physical_engine/rigid_body.cpp \
-    physical_engine/cloth.cpp \
-    physical_engine/elastic_body.cpp \
-    physical_engine/fluid.cpp \
-    utils/perlin.cpp \
-    utils/quad_tree.cpp \
-    utils/samplealgorithm.cpp \
-    utils/utils.cpp \
-    utils/BVH.cpp \
-    utils/graph.cpp \
-    utils/kdtree.cpp \
-    utils/boundbox.cpp \
-    utils/marching_cubes.cpp \
-    utils/sphere_boundbox.cpp \
-    utils/gltf.cpp \
-    utils/base64.cpp \
-    utils/octree.cpp \
-    utils/vernon_test.cpp \
     animation/animation.cpp \
     procedual_generator/terrain.cpp \
     stroke/stroke.cpp \
     env.cpp \
-    logger/logger.cpp
+    logger/logger.cpp \
+    geometry/*.cpp \
+    geometry/mesh/*.cpp \
+    geometry/voronoi/*.cpp \
+    render/*.cpp \
+    render/material/*.cpp \
+    render/light/*.cpp \
+    physical_engine/*.cpp \
+    utils/*.cpp
 
 HEADERS += \
     MyOpenGLWidget.h \
-    geometry/mesh/polygon_mesh.h \
-    geometry/mesh/skin.h \
-    geometry/mesh/triangle_mesh.h \
-    geometry/mesh/voxel_mesh.h \
-    geometry/sphere.h \
-    geometry/voronoi/AVL.h \
-    geometry/voronoi/voronoi.h \
-    geometry/object.h \
-    geometry/cube.h \
-    geometry/plane.h \
-    geometry/curve.h \
-    geometry/coordinate.h \
-    geometry/mesh/mesh.h \
-    geometry/mesh/gbuffer.h \
-    geometry/mesh/tetrahedral_mesh.h \
-    geometry/mesh/HalfEdge.h \
     mainwindow.h \
     Scene.h \
-    render/Shader.h \
-    render/render.h \
-    render/material/pbr_precompute.h \
-    render/texture.h \
-    render/material/material.h \
-    render/light/light.h \
-    render/prt.h \
-    physical_engine/motion.h \
-    physical_engine/physical_element.h \
-    utils/perlin.h \
-    utils/quad_tree.h \
-    utils/sample_algorithm.h \
-    utils/utils.h \
-    utils/boundbox.h \
-    utils/BVH.h \
-    utils/graph.h \
-    utils/kdtree.h \
-    utils/marching_cubes.h \
-    utils/octree.h \
-    utils/sphere_boundbox.h \
-    utils/gltf.h \
-    utils/base64.h \
-    utils/vernon_test.h \
-    physical_engine/rigid_body.h \
-    physical_engine/cloth.h \
-    physical_engine/elastic_body.h \
-    physical_engine/fluid.h \
     types/types.h \
     animation/animation.h \
     procedual_generator/terrain.h \
     stroke/stroke.h \
     env.h \
-    logger/logger.h
+    logger/logger.h \
+    geometry/*.h \
+    geometry/mesh/*.h \
+    geometry/voronoi/*.h \
+    render/*.h \
+    render/material/*.h \
+    render/light/*.h \
+    physical_engine/*.h \
+    utils/*.h
 
 FORMS += \
     mainwindow.ui
@@ -122,6 +54,8 @@ FORMS += \
 RESOURCES += theme/dark/darkstyle.qrc \
         theme/light/lightstyle.qrc
 
+DESTDIR += ./bin
+OBJECTS_DIR += ./qmake_build
 #QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5_3/include/opencv4/
