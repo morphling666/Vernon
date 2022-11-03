@@ -199,22 +199,22 @@ vec3 blinnPhong() {
         radiance = intensity / r_square;
     }
     else if(lightType == DIRECTIONAL_LIGHT) {
-        light_dir_norm = normalize(lightDir);
+        light_dir_norm = -normalize(lightDir);
         radiance = lightRadiance;
     }
     vec3 color = kd;
-    if (texCoord != vec2(0.0, 0.0))
-        color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    // if (texCoord != vec2(0.0, 0.0))
+    color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
     // return pow(color, vec3(1.0 / 2.2));
-    //vec3 pos_normal = ApplyTangentNormalMap();
-    vec3 pos_normal = outNormal;
+    vec3 pos_normal = ApplyTangentNormalMap();
+    // vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);
     vec3 Ld = color * radiance * diff;
     //vec3 Ld = color * intensity * diff;
     vec3 view_norm = normalize(cameraPos - outPos);
     vec3 middle = normalize(view_norm + light_dir_norm);
-    vec3 La = 0.05 * ka * color;
-    //vec3 La = outLa;
+    vec3 La = outLa;
+    La = 0.05 * ka * color;
     vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
     vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
     // vec3 res_color = pow((Ld + La), vec3(1.0 / 2.2));
@@ -337,7 +337,7 @@ void main()
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    //visibility = PCSS(progCoord);
+    visibility = PCSS(progCoord);
     vec3 color = blinnPhong();
     //vec3 color = physicalBasedRender();
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;

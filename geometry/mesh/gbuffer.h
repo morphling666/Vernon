@@ -28,6 +28,8 @@ public:
     GLuint shadowTextureID;
     GLuint depthTextureID;
     GLuint posTextureID;
+    // render buffer object
+    GLuint rboDepth;
     std::vector<GLuint> activeTextureID;
     std::vector<GLenum> tex_attach;
     std::vector<GLuint> frameBuffers;
