@@ -1,6 +1,6 @@
 #version 330 core
 out vec4 FragColor;
-in vec4 shadowPos;
+//in vec4 shadowPos;
 
 vec4 pack (float depth) {
     // 使用rgba 4字节共32位来存储z值,1个字节精度为1/256

@@ -441,11 +441,12 @@ void PolygonMesh::renderFace() {
                     GL_TRIANGLES,
                     triangle_index_buffer[mg->first][mg->second.material].size(),
                     GL_UNSIGNED_INT, 0);
+                // cout<<"EBO="<<EBO<<endl;
                 glDeleteBuffers(1, &EBO);
             }
+            // cout<<"VAO="<<VAO<<",VBO="<<VBO<<endl;
             glDeleteVertexArrays(1, &VAO);
             glDeleteBuffers(1, &VBO);
-
             faceShader.shaderRelease();
         } else {
             GlobalIllumionShader.shaderBind();
@@ -737,7 +738,9 @@ void PolygonMesh::renderShadowMap() {
             triangle_index_buffer[mg->first][mg->second.material].size(),
             GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
+        // cout<<"shadow EBO="<<EBO<<endl;
     }
+    // cout<<"shadow VAO="<<VAO<<",VBO="<<VBO<<endl;
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
 }
@@ -831,15 +834,17 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
         return;
     }
     string line;
-    shared_ptr<Material> current_mtl = make_shared<Material>();
+    // shared_ptr<Material> current_mtl = make_shared<Material>();
     string name;
     while (getline(mtl, line)) {
         string value;
         stringstream ss(line);
         if (ss >> value) {
             if (value == "newmtl") {
+                ss >> value;
                 name = value;
-                MaterialFactory::registerMaterial(name, current_mtl);
+                cout<<"mat name="<<name<<endl;
+                MaterialFactory::registerMaterial(name, make_shared<Material>());
             }
             if (value == "Ns") {
                 ss >> value;
@@ -893,7 +898,6 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 ss >> value;
                 string diffuse_texture = mtl_dir + value;
                 MaterialFactory::material_library[name]->setDiffuseMap(diffuse_texture);
-                // cout<<m->diffuseTextureId<<endl;
             }
         }
     }
@@ -991,8 +995,12 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
                 continue;
             } else if (value == "usemtl") {
                 ss >> value;
+                cout<<"use mat name="<<value<<endl;
                 if (MaterialFactory::material_library.find(value) != MaterialFactory::material_library.end())
+                {
                     mesh_group[cur_mesh_group_name].material = MaterialFactory::material_library[value];
+                    cout << "diffuse id="<<mesh_group[cur_mesh_group_name].material->diffuseTextureId<<endl;
+                }
                 // cout<<"usemtl="<<current_material_name <<", "<<
                 // max_face_idx<<endl;
             } else if (value == "s") {

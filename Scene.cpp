@@ -226,10 +226,11 @@ VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
 
 void Scene::initScene() {
     // default light
-    /*Eigen::Vector3f pos(0, 80, 80);
+    Eigen::Vector3f pos(0, 80, 80);
     Eigen::Vector3f intensity(5000, 5000, 5000);
-    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));*/
-
+    Eigen::Vector3f lightDir(0, -1, -1);
+    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
     // cave light
     // Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
     // Eigen::Vector3f radiance(20, 20, 20);
@@ -238,16 +239,16 @@ void Scene::initScene() {
     //        new DirectionalLight(radiance, lightDir, pos));
 
     // pbr light
-    Eigen::Vector3f pos(100, 0, 100);
+    /*Eigen::Vector3f pos(100, 0, 100);
     Eigen::Vector3f radiance(100, 100, 100);
     Eigen::Vector3f lightDir(0, -1, -1);
-    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));*/
 
     AddLight(std::move(default_light));
 
     projection = glm::mat4(1.0f);
     // default camera
-    camera.position = Eigen::Vector3f(0.0f, 0.2f, 1.0f);
+    camera.position = Eigen::Vector3f(0.0f, 0.2f, 2.0f);
     camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     // cave camera
     // camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
@@ -328,7 +329,7 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
 
-    active_stroke.reset(new Stroke(this));
+    // active_stroke.reset(new Stroke(this));
     coord_component.reset(new CoordinateComponentor());
     coord_component->addToScene(this);
     // active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
@@ -728,12 +729,13 @@ void Scene::renderGameView() {
     GLuint shadowTexture;
     glGenTextures(1, &shadowTexture);
     glBindTexture(GL_TEXTURE_2D, shadowTexture);
+
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, resolution, resolution, 0,
                  GL_RGBA, GL_FLOAT, 0);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, shadowTexture,
                          0);
     GLuint attachments[1] = {GL_COLOR_ATTACHMENT0};
@@ -745,9 +747,12 @@ void Scene::renderGameView() {
                           resolution);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                               GL_RENDERBUFFER, rboDepth);
+
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         std::cout << "shadow map framebuffer not complete!" << std::endl;
         glDeleteTextures(1, &shadowTexture);
+        glDeleteRenderbuffers(1, &rboDepth);
+        glDeleteBuffers(1, attachments);
         glDeleteFramebuffers(1, &shadowMapFrameBuffer);
         return;
     }
@@ -756,9 +761,14 @@ void Scene::renderGameView() {
     GBufferStatus status = buffer.prepareGBufferTexture(
         gbufferFrameBuffer, 2 * current_window->width(),
         2 * current_window->height());
-    //    GBufferStatus status = buffer.prepareGBufferTexture(
-    //        gbufferFrameBuffer, resolution, resolution);
+
     if (status != GBufferSuccess) {
+        std::cout << "prepare Gbuffer failed!" << std::endl;
+        glDeleteTextures(1, &shadowTexture);
+        glDeleteRenderbuffers(1, &rboDepth);
+        glDeleteBuffers(1, attachments);
+        glDeleteFramebuffers(1, &shadowMapFrameBuffer);
+        buffer.release();
         return;
     }
 
@@ -778,7 +788,7 @@ void Scene::renderGameView() {
         for (auto &obj : objects) {
             if (obj.second->trait != VOXEL_MESH) {
                 glm::mat4 obj_model = dynamic_pointer_cast<PolygonMesh>(obj.second)->getModel();
-                mat4x4 lightMVP = lightVPs[i] * obj_model;
+                glm::mat4 lightMVP = lightVPs[i] * obj_model;
                 shadowShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
                                                 1, "lightMVP");
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->renderShadowMap();
@@ -790,7 +800,6 @@ void Scene::renderGameView() {
     gbufferShader.shaderBind();
 
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
-    // glViewport(0, 0, resolution, resolution);
     glBindFramebuffer(GL_FRAMEBUFFER, gbufferFrameBuffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -849,12 +858,17 @@ void Scene::renderGameView() {
     }
     // release resource
     buffer.release();
+//    cout<<"shadowTexture="<<shadowTexture<<endl;
+//    cout<<"shadowMapFrameBuffer="<<shadowMapFrameBuffer<<endl;
+//    cout<<"rboDepth="<<rboDepth<<endl;
     glDeleteTextures(1, &shadowTexture);
+    glDeleteBuffers(1, attachments);
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
+    glDeleteRenderbuffers(1, &rboDepth);
     renderEnvironment();
     // render_default();
-//    if (active_stroke)
-//        active_stroke->strokeDisplay();
+    if (active_stroke)
+        active_stroke->strokeDisplay();
     if (selected_objects.size()) {
         coord_component->render();
     }
@@ -951,6 +965,7 @@ Scene::~Scene() {
 //        obj.second.reset();
 //    }
     objects.clear();
+    glDeleteTextures(1, &envTextureId);
 }
 
 }

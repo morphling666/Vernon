@@ -7,7 +7,7 @@ Makefile*
 *log
 *.vscode
 .qtc_clangd
-build
+*build
 debug
 release
 *txt.user

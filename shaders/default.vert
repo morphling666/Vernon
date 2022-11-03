@@ -33,10 +33,10 @@ uniform mat4 depthMVP;
 void main()
 {
     mat4 skinMatrix = mat4(1.0);
-//    if(int(jointSize) == 4) {
-//        skinMatrix = weight.x * jointMatrix[0] + weight.y * jointMatrix[1] +
-//                weight.z * jointMatrix[2] + weight.w * jointMatrix[3];
-//    }
+//    skinMatrix = weight.x * skinMatrix + weight.y * skinMatrix +
+//            weight.z * skinMatrix + weight.w * skinMatrix;
+//    skinMatrix = jointSize * skinMatrix;
+//    skinMatrix = mat4(1.0);
     gl_Position = projection * view * model * skinMatrix * vec4(aPos, 1.0);
     outNormal = vec4(model * skinMatrix * vec4(inNormal, 0.0)).xyz;
     //outNormal = inNormal;
