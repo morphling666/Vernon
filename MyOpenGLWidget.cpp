@@ -99,6 +99,7 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
 
         if (event->modifiers() == Qt::ShiftModifier) {
             Vernon::VERNON_LOG(Vernon::INFO) << "shift & left click" << endl;
+            scene->hitObject(press_pos, true);
         } else if (event->modifiers() == Qt::NoModifier) {
             scene->hitObject(press_pos);
         }
@@ -178,7 +179,7 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     }
     case Qt::Key_Backspace:
     {
-        scene->deleteSelectedObjects();
+        scene->deleteSelectedGroup();
         break;
     }
     case Qt::Key_L: {

@@ -202,6 +202,12 @@ CoordinateComponentor::CoordinateComponentor()
     cube_x.changeToCoordinatesShader();
     cube_y.changeToCoordinatesShader();
     cube_z.changeToCoordinatesShader();
+
+    cube_center.changeToCoordinatesShader();
+    scale_x.changeToCoordinatesShader();
+    scale_y.changeToCoordinatesShader();
+    scale_z.changeToCoordinatesShader();
+
     cube_x.objectTranslate(Eigen::Vector3f(0.15, 0.0, 0.0));
     cube_y.objectTranslate(Eigen::Vector3f(0.0, 0.15, 0.0));
     cube_z.objectTranslate(Eigen::Vector3f(0.0, 0.0, 0.15));
@@ -686,7 +692,7 @@ void CoordinateComponentor::render() {
             move_y.renderSilhouette();
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
             move_z.renderSilhouette();
-        cube_center.renderFace();
+        cube_center.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
         move_x.renderFace();
         move_y.renderFace();
         move_z.renderFace();
@@ -704,13 +710,13 @@ void CoordinateComponentor::render() {
             cube_z.renderSilhouette();
             scale_z.renderSilhouette();
         }
-        cube_center.renderFace();
+        cube_center.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
         cube_x.renderAsCoordinates(Eigen::Vector3f(1.0, 0.0, 0.0));
         cube_y.renderAsCoordinates(Eigen::Vector3f(0.0, 1.0, 0.0));
         cube_z.renderAsCoordinates(Eigen::Vector3f(0.0, 0.0, 1.0));
-        scale_x.renderFace();
-        scale_y.renderFace();
-        scale_z.renderFace();
+        scale_x.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
+        scale_y.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
+        scale_z.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
         break;
     case ROTATE_MODE:
         if (active_component == COMPONENT_X || hit_component == COMPONENT_X)

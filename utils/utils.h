@@ -90,6 +90,8 @@ float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dy
 
 void dumpPixelToFile(const std::string &filename, int width, int height, void *pixels);
 
+int firstMissingPositive(std::vector<int>& nums);
+
 }
 
 #endif

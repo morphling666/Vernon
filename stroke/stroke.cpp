@@ -41,7 +41,7 @@ void Stroke::calculateWorldRadius() {
 }
 
 void Stroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedObject().size()) {
+    if(!scene->getSelectedGroup().size()) {
         mesh.reset();
         return;
     }
@@ -51,7 +51,10 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
     mesh_faces.clear();
     mesh_vertices.clear();
     // boundry_vertex.clear();
-    mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject().begin()->second);
+    // get the first selected group and the first object in group id
+    int group_id = *scene->getSelectedGroup().begin();
+    int obj_id = *scene->getObjectInGroup(group_id).begin();
+    mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
 }
 
 void Stroke::strokePointDisplay() {
@@ -339,7 +342,7 @@ EngraveStroke::EngraveStroke(Scene *sc)
 }
 
 void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedObject().size()) {
+    if(!scene->getSelectedGroup().size()) {
         return;
     }
     sample_points.emplace_back(pos);
@@ -363,7 +366,9 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject().begin()->second);
+            int group_id = *scene->getSelectedGroup().begin();
+            int obj_id = *scene->getObjectInGroup(group_id).begin();
+            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
             // mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
@@ -453,7 +458,7 @@ ShadingStroke::ShadingStroke(Scene *sc, const Eigen::Vector3f &color)
 }
 
 void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedObject().size()) {
+    if(!scene->getSelectedGroup().size()) {
         return;
     }
     sample_points.emplace_back(pos);
@@ -477,7 +482,9 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getSelectedObject().begin()->second);
+            int group_id = *scene->getSelectedGroup().begin();
+            int obj_id = *scene->getObjectInGroup(group_id).begin();
+            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
             mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
