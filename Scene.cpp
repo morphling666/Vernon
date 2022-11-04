@@ -53,7 +53,7 @@ Eigen::Vector3f Scene::worldSpaceToProjectionSpace(const Eigen::Vector3f &world_
     return Eigen::Vector3f(sc_pos.x / sc_pos.w, sc_pos.y / sc_pos.w, sc_pos.z / sc_pos.w);
 }
 
-void Scene::hitObject(QPointF &pos) {
+void Scene::hitObject(QPointF &pos, bool keep) {
     glm::vec4 sc_pos;
     sc_pos.x = (pos.x() - (current_window->width() >> 1)) /
                    (current_window->width() >> 1);
@@ -75,28 +75,78 @@ void Scene::hitObject(QPointF &pos) {
         now.time_since_epoch());
 
     Ray ray(camera.position, dir);
-    selected_objects.clear();
     BVHNode<Object> *selected = NULL;
-    
-    if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL)
+    if (selected_groups.size() > 1 && tmp_coord_component) {
+        Vector3f origin(0.0, 0.0, 0.0);
+        for (auto &group_id: selected_groups) {
+            Vector3f group_origin(0.0, 0.0, 0.0);
+            for (auto &obj_id: group_to_object[group_id]) {
+                group_origin += objects[obj_id]->getCentriod();
+            }
+            group_origin /= group_to_object[group_id].size();
+            group_to_coord[group_id]->updateOrigin(group_origin);
+            origin += group_to_coord[group_id]->origin;
+        }
+        origin /= selected_groups.size();
+        tmp_coord_component->updateOrigin(origin);
+        tmp_coord_component->updateActiveComponent(ray);
+        if (tmp_coord_component->active_component != COMPONENT_NONE)
+            return;
+    } else if (selected_groups.size() == 1){
+        int group_id = *selected_groups.begin();
+        Vector3f origin(0.0, 0.0, 0.0);
+        for (auto &obj_id: group_to_object[group_id]) {
+            origin += objects[obj_id]->getCentriod();
+        }
+        origin /= group_to_object[group_id].size();
+        group_to_coord[group_id]->updateOrigin(origin);
+        group_to_coord[group_id]->updateActiveComponent(ray);
+        if (group_to_coord[group_id]->active_component != COMPONENT_NONE)
+            return;
+    }
+
+    if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL) {
+        display_coord = false;
         return;
+    }
 
     auto end = chrono::system_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(
         end.time_since_epoch());
 
     VERNON_LOG(INFO) << "bvh ray intersection cost ="<< end_ms.count() - ms.count() <<endl;
-
-    int index = object_to_index[selected->obj];
-    selected_objects[index] = objects[index];
-    if (coord_component) {
-        Vector3f origin(0.0, 0.0, 0.0);
-        for (auto &obj : selected_objects) {
-            origin += obj.second->getCentriod();
-        }
-        coord_component->updateOrigin(origin);
-        coord_component->updateActiveComponent(ray);
+    if (!keep) {
+        selected_groups.clear();
     }
+    int index = object_to_index[selected->obj];
+    selected_groups.insert(object_to_group[index]);
+    if (selected_groups.size() > 1) {
+        tmp_coord_component.reset(new CoordinateComponentor());
+        Vector3f origin(0.0, 0.0, 0.0);
+        for (auto &group_id: selected_groups) {
+            Vector3f group_origin(0.0, 0.0, 0.0);
+            for (auto &obj_id: group_to_object[group_id]) {
+                group_origin += objects[obj_id]->getCentriod();
+            }
+            group_origin /= group_to_object[group_id].size();
+            group_to_coord[group_id]->updateOrigin(group_origin);
+            origin += group_to_coord[group_id]->origin;
+        }
+        origin /= selected_groups.size();
+        tmp_coord_component->addToScene(this);
+        tmp_coord_component->updateOrigin(origin);
+        tmp_coord_component->updateActiveComponent(ray);
+    } else {
+        int group_id = *selected_groups.begin();
+        Vector3f origin(0.0, 0.0, 0.0);
+        for (auto &obj_id: group_to_object[group_id]) {
+            origin += objects[obj_id]->getCentriod();
+        }
+        origin /= group_to_object[group_id].size();
+        group_to_coord[group_id]->updateOrigin(origin);
+        group_to_coord[group_id]->updateActiveComponent(ray);
+    }
+
     Vector3f centroid = selected->obj->getCentriod();
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
@@ -123,33 +173,35 @@ void Scene::bvhRebuild() {
 }
 
 void Scene::objectUpdate() {
-    if (!selected_objects.size())
+    if (!selected_groups.size())
         return;
-    for(auto it = selected_objects.begin(); it != selected_objects.end(); ++it) {
-        double x = current_window->getUI()->pos_x->value();
-        double y = current_window->getUI()->pos_y->value();
-        double z = current_window->getUI()->pos_z->value();
-        double scale_x = current_window->getUI()->scale_x->value();
-        double scale_y = current_window->getUI()->scale_y->value();
-        double scale_z = current_window->getUI()->scale_z->value();
-        double angle_x = current_window->getUI()->angle_x->value();
-        double angle_y = current_window->getUI()->angle_y->value();
-        double angle_z = current_window->getUI()->angle_z->value();
-        bool colide = current_window->getUI()->colidable->isChecked();
-        bool freeze = current_window->getUI()->freezed->isChecked();
-        dynamic_pointer_cast<PolygonMesh>(it->second)->change_status(colide, freeze);
-        unordered_map<int, HalfEdgeVertex *> points = dynamic_pointer_cast<PolygonMesh>(it->second)->getVertices();
-        Vector3f centroid = dynamic_pointer_cast<PolygonMesh>(it->second)->getCentriod();
-        int size = points.size();
-        for (int i = 0; i < size; ++i) {
-            points[i]->position.x() += (x - centroid.x());
-            points[i]->position.y() += (y - centroid.y());
-            points[i]->position.z() += (z - centroid.z());
-            points[i]->position.x() *= scale_x;
-            points[i]->position.y() *= scale_y;
-            points[i]->position.z() *= scale_z;
+    for(auto &group_id: selected_groups) {
+        for (auto &index: group_to_object[group_id]) {
+            double x = current_window->getUI()->pos_x->value();
+            double y = current_window->getUI()->pos_y->value();
+            double z = current_window->getUI()->pos_z->value();
+            double scale_x = current_window->getUI()->scale_x->value();
+            double scale_y = current_window->getUI()->scale_y->value();
+            double scale_z = current_window->getUI()->scale_z->value();
+            double angle_x = current_window->getUI()->angle_x->value();
+            double angle_y = current_window->getUI()->angle_y->value();
+            double angle_z = current_window->getUI()->angle_z->value();
+            bool colide = current_window->getUI()->colidable->isChecked();
+            bool freeze = current_window->getUI()->freezed->isChecked();
+            dynamic_pointer_cast<PolygonMesh>(objects[index])->change_status(colide, freeze);
+            unordered_map<int, HalfEdgeVertex *> &points = dynamic_pointer_cast<PolygonMesh>(objects[index])->getVertices();
+            Vector3f centroid = dynamic_pointer_cast<PolygonMesh>(objects[index])->getCentriod();
+            int size = points.size();
+            for (int i = 0; i < size; ++i) {
+                points[i]->position.x() += (x - centroid.x());
+                points[i]->position.y() += (y - centroid.y());
+                points[i]->position.z() += (z - centroid.z());
+                points[i]->position.x() *= scale_x;
+                points[i]->position.y() *= scale_y;
+                points[i]->position.z() *= scale_z;
+            }
+            dynamic_pointer_cast<PolygonMesh>(objects[index])->updateVertex(points);
         }
-        dynamic_pointer_cast<PolygonMesh>(it->second)->updateVertex(points);
     }
     bvhRebuild();
 }
@@ -160,25 +212,32 @@ void Scene::deleteObject(std::shared_ptr<Object> &obj) {
         VERNON_CHECK(objects.find(index) != objects.end());
         objects.erase(index);
         object_to_index.erase(obj);
+        object_to_group.erase(index);
+        current_object_ids.erase(index);
+        cout<<"delete object id="<<index<<endl;
     }
 }
 
-void Scene::deleteSelectedObjects() {
-    for (auto it = selected_objects.begin(); it != selected_objects.end(); ++it)
-        deleteObject(it->second);
-    selected_objects.clear();
+int Scene::allocateObjectID() {
+    vector<int> nums;
+    for (auto &obj_id: current_object_ids)
+        nums.emplace_back(obj_id);
+    return firstMissingPositive(nums);
 }
 
 void Scene::AddObject(const std::shared_ptr<Object> &obj) {
-    // VERNON_LOG(INFO)<<"add obj ref start="<<obj.use_count()<<endl;
-    int index = objects.size();
+    int index = allocateObjectID();
     objects[index] = obj;
-    // VERNON_LOG(INFO)<<"add obj ref start0="<<objects[index].use_count()<<endl;
     object_to_index[obj] = index;
-    // VERNON_LOG(INFO)<<"add obj ref start1="<<objects[index].use_count()<<endl;
+    current_object_ids.insert(index);
     obj->addToScene(this);
+    //per object per group in initial state
+    unordered_set<int> tmp;
+    tmp.insert(index);
+    cout<<"allocate obj id="<<index<<endl;
+    packToGroup(tmp);
+
     bvhRebuild();
-    // VERNON_LOG(INFO)<<"add bvh ref ="<<objects[index].use_count()<<endl;
     if (obj->trait != VOXEL_MESH) {
         unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
         BRDF brdf;
@@ -186,11 +245,88 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
         light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
         dynamic_pointer_cast<PolygonMesh>(obj)->updateRenderBuffer(AMBIENT_UPDATE);
     }
-    // VERNON_LOG(INFO)<<"add obj ref 0="<<obj.use_count()<<endl;
-    // VERNON_LOG(INFO)<<"add obj ref="<<objects[index].use_count()<<endl;
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
+}
+
+void Scene::packSelectedToGroup() {
+    // nothing selected or only one group been selected, need not to pack
+    if (selected_groups.size() < 2)
+        return;
+
+    std::unordered_set<int> obj_ids;
+    for (auto &group_id: selected_groups) {
+        for (auto &obj_id: group_to_object[group_id]) {
+            obj_ids.insert(obj_id);
+        }
+        group_to_object.erase(group_id);
+        group_to_coord[group_id].reset();
+        group_to_coord.erase(group_id);
+    }
+    packToGroup(obj_ids);
+}
+
+int Scene::allocateGroupID() {
+    vector<int> nums;
+    for (auto &group_id: current_group_ids)
+        nums.emplace_back(group_id);
+    return firstMissingPositive(nums);
+}
+
+void Scene::packToGroup(std::unordered_set<int> &obj_ids) {
+    if (!obj_ids.size())
+        return;
+    Vector3f origin(0.0, 0.0, 0.0);
+    int group_id = allocateGroupID();
+    cout<<"allocate group="<<group_id<<endl;
+    current_group_ids.insert(group_id);
+    for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
+        int obj_id = *it;
+        object_to_group[obj_id] = group_id;
+        origin += objects[obj_id]->getCentriod();
+    }
+    origin /= obj_ids.size();
+    group_to_object[group_id] = obj_ids;
+    group_to_coord[group_id] = make_unique<CoordinateComponentor>();
+    group_to_coord[group_id]->updateOrigin(origin);
+    group_to_coord[group_id]->addToScene(this);
+}
+
+void Scene::unpackGroup(int group_id) {
+    unordered_set<int> obj_ids = group_to_object[group_id];
+    group_to_object.erase(group_id);
+    group_to_coord[group_id].reset();
+    group_to_coord.erase(group_id);
+    current_group_ids.erase(group_id);
+    for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
+        int obj_id = *it;
+        unordered_set<int> tmp;
+        tmp.insert(obj_id);
+        packToGroup(tmp);
+    }
+}
+
+void Scene::deleteGroup(int group_id) {
+    unordered_set<int> obj_ids = group_to_object[group_id];
+    group_to_object.erase(group_id);
+    group_to_coord[group_id].reset();
+    group_to_coord.erase(group_id);
+    current_group_ids.erase(group_id);
+    for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
+        int obj_id = *it;
+        deleteObject(objects[obj_id]);
+    }
+    cout<<"delete group id="<<group_id<<endl;
+}
+
+void Scene::deleteSelectedGroup() {
+    if (!selected_groups.size())
+        return;
+    for (auto &group_id: selected_groups) {
+        deleteGroup(group_id);
+    }
+    selected_groups.clear();
 }
 
 mat4 setTransform(float t_x, float t_y, float t_z, float s_x, float s_y,
@@ -330,8 +466,6 @@ void Scene::initScene() {
     MaterialFactory::initMaterialFactory();
 
     // active_stroke.reset(new Stroke(this));
-    coord_component.reset(new CoordinateComponentor());
-    coord_component->addToScene(this);
     // active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
     // active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
     // active_stroke.reset(new SubdivisionStroke(this));
@@ -474,7 +608,7 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 }
 
 void Scene::recordCursorPos(const QPointF &cur_pos) {
-    if (current_window) {
+    if (current_window && display_coord) {
         glm::vec4 sc_pos;
         sc_pos.x = (cur_pos.x() - (current_window->width() >> 1)) /
                        (current_window->width() >> 1);
@@ -487,8 +621,11 @@ void Scene::recordCursorPos(const QPointF &cur_pos) {
                           world_pos.z / world_pos.w);
         Vector3f dir = (position - camera.position).normalized();
         Ray ray(camera.position, dir);
-        if (coord_component) {
-            coord_component->highlightHitComponent(ray);
+        if (selected_groups.size() > 1) {
+            tmp_coord_component->highlightHitComponent(ray);
+        } else if (selected_groups.size() == 1) {
+            int group_id = *selected_groups.begin();
+            group_to_coord[group_id]->highlightHitComponent(ray);
         }
     }
 }
@@ -500,8 +637,11 @@ void Scene::strokeTerminate() {
 
 void Scene::releaseCursor() {
     strokeTerminate();
-    if (selected_objects.size() && coord_component) {
-        coord_component->resetStatus();
+    if (selected_groups.size() > 1 && tmp_coord_component) {
+        tmp_coord_component->resetStatus();
+    } else if (selected_groups.size() == 1) {
+        int group_id = *selected_groups.begin();
+        group_to_coord[group_id]->resetStatus();
     }
 }
 
@@ -517,7 +657,7 @@ void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
 void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
     if (active_stroke)
         strokeSampling(cur_pos, prev_pos);
-    if (selected_objects.size() && coord_component) {
+    if (display_coord) {
         Vector2f c_pos;
         Vector2f p_pos;
         c_pos.x() = (cur_pos.x() - (current_window->width() >> 1)) /
@@ -528,9 +668,20 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
                        (current_window->width() >> 1);
         p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) /
                        (current_window->height() >> 1);
-        glm::mat4 transform = coord_component->updatePosition(c_pos - p_pos);
-        for(auto &obj: selected_objects) {
-            obj.second->objectTransform(transform);
+        // update objects
+        glm::mat4 transform(1.0);
+        if (selected_groups.size() > 1 && tmp_coord_component) {
+            transform = tmp_coord_component->updatePosition(c_pos - p_pos);
+        } else if (selected_groups.size() == 1) {
+            int group_id = *selected_groups.begin();
+            // cout<<"group id="<<group_id<<endl;
+            transform = group_to_coord[group_id]->updatePosition(c_pos - p_pos);
+        }
+        for(auto &group_id: selected_groups) {
+            for(auto &obj_id: group_to_object[group_id]) {
+                // cout<<"obj id="<<obj_id<<endl;
+                objects[obj_id]->objectTransform(transform);
+            }
         }
         bvhRebuild();
     }
@@ -538,8 +689,15 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
 }
 
 void Scene::switchCoordinateComponent(CoordinateMode mode) {
-    if (selected_objects.size() && coord_component) {
-        coord_component->switchComponentMode(mode);
+    cout<<"switch, group size="<<selected_groups.size()<<endl;
+    if (selected_groups.size() > 1 && tmp_coord_component) {
+        cout<<"in switch"<<endl;
+        tmp_coord_component->switchComponentMode(mode);
+        display_coord = true;
+    } else if (selected_groups.size() == 1) {
+        int group_id = *selected_groups.begin();
+        group_to_coord[group_id]->switchComponentMode(mode);
+        display_coord = true;
     }
 }
 
@@ -680,10 +838,12 @@ void Scene::smooth(int level, bool is_global) {
 }
 
 void Scene::subdivision(int level) {
-    for (auto &obj : selected_objects) {
-        obj.second->subdivision(CATNULLCLARK_SUBDIVISION, level);
-        //shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
-        //poly->geodesicDistanceWithHeatFlow(0);
+    for (auto &group_id: selected_groups) {
+        for (auto &index : group_to_object[group_id]) {
+            objects[index]->subdivision(CATNULLCLARK_SUBDIVISION, level);
+            //shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
+            //poly->geodesicDistanceWithHeatFlow(0);
+        }
     }
 }
 
@@ -852,7 +1012,8 @@ void Scene::renderGameView() {
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->disableGlobalIllumination();
             dynamic_pointer_cast<PolygonMesh>(obj.second)->render(renderMode);
             int obj_idx = object_to_index[obj.second];
-            if(selected_objects.find(obj_idx) != selected_objects.end())
+            int group_id = object_to_group[obj_idx];
+            if(selected_groups.find(group_id) != selected_groups.end())
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->renderSilhouette();
         }
     }
@@ -869,8 +1030,13 @@ void Scene::renderGameView() {
     // render_default();
     if (active_stroke)
         active_stroke->strokeDisplay();
-    if (selected_objects.size()) {
-        coord_component->render();
+    if (display_coord) {
+        if (selected_groups.size() > 1 && tmp_coord_component) {
+            tmp_coord_component->render();
+        } else if (selected_groups.size() == 1) {
+            int group_id = *selected_groups.begin();
+            group_to_coord[group_id]->render();
+        }
     }
 
 //    int width = 2 * current_window->width();
@@ -896,7 +1062,7 @@ void Scene::resetMotion() { motion.reset(); }
 void Scene::updateMotion() { motion.update(); }
 
 void Scene::applyMaterial() {
-    if (!selected_objects.size())
+    if (!selected_groups.size())
         return;
     Vector3f ambient(0.005, 0.005, 0.005);
     Vector3f diffuse(0.5, 0.5, 0.5);
@@ -913,37 +1079,41 @@ void Scene::applyMaterial() {
     specular.y() = current_window->getUI()->specular_y->value();
     specular.z() = current_window->getUI()->specular_z->value();
 
-    for (auto &obj: selected_objects) {
-        shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-        poly_obj->applyMaterial(make_shared<Material>(ambient, diffuse, specular));
+    for (auto &group_id: selected_groups) {
+        for (auto &index : group_to_object[group_id]) {
+            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
+            poly_obj->applyMaterial(make_shared<Material>(ambient, diffuse, specular));
+        }
     }
 }
 
 void Scene::applyPhysicalTrait() {
-    if (!selected_objects.size())
+    if (!selected_groups.size())
         return;
     PhysicalTraits trait = NONE_TRAIT;
     BoundBoxType box_type = AXIS_ALIGNED_BOX;
     if (current_window->getUI()->sphere_box->isChecked())
         box_type = SPHERE_BOX;
 
-    for (auto &obj: selected_objects) {
-        shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(obj.second);
-        if (current_window->getUI()->cloth->isChecked()) {
-            trait = CLOTH;
-            poly_obj->applyPhysicalTrait(make_shared<Cloth>(box_type));
-        }
-        else if (current_window->getUI()->rigid_body->isChecked()) {
-            trait = RIGID_BODY;
-            poly_obj->applyPhysicalTrait(make_shared<RigidBody>(box_type));
-        }
-        else if (current_window->getUI()->elastic_body->isChecked()) {
-            trait = ELASTIC_BODY;
-            poly_obj->applyPhysicalTrait(make_shared<ElasticBody>(box_type));
-        }
-        else if (current_window->getUI()->fluid->isChecked()) {
-            trait = FLUID;
-            poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
+    for (auto &group_id: selected_groups) {
+        for (auto &index : group_to_object[group_id]) {
+            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
+            if (current_window->getUI()->cloth->isChecked()) {
+                trait = CLOTH;
+                poly_obj->applyPhysicalTrait(make_shared<Cloth>(box_type));
+            }
+            else if (current_window->getUI()->rigid_body->isChecked()) {
+                trait = RIGID_BODY;
+                poly_obj->applyPhysicalTrait(make_shared<RigidBody>(box_type));
+            }
+            else if (current_window->getUI()->elastic_body->isChecked()) {
+                trait = ELASTIC_BODY;
+                poly_obj->applyPhysicalTrait(make_shared<ElasticBody>(box_type));
+            }
+            else if (current_window->getUI()->fluid->isChecked()) {
+                trait = FLUID;
+                poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
+            }
         }
     }
 }
@@ -953,17 +1123,16 @@ void Scene::resetPhysicalTrait() {
 }
 
 void Scene::resetMaterial() {
-    if (!selected_objects.size())
+    if (!selected_groups.size())
         return;
-    for (auto &obj: selected_objects) {
-        dynamic_pointer_cast<PolygonMesh>(obj.second)->resetMaterial();
+    for (auto &group_id: selected_groups) {
+        for (auto &index : group_to_object[group_id]) {
+            dynamic_pointer_cast<PolygonMesh>(objects[index])->resetMaterial();
+        }
     }
 }
 
 Scene::~Scene() {
-//    for (auto &obj : objects) {
-//        obj.second.reset();
-//    }
     objects.clear();
     glDeleteTextures(1, &envTextureId);
 }

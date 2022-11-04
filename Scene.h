@@ -77,18 +77,30 @@ public:
         rotation = glm::mat4x4(1.0);
     }
     void setName(std::string name) { scene_name = name; }
-
+    // object related functions
+    int allocateObjectID();
     void AddObject(const std::shared_ptr<Object> &obj);
-    void hitObject(QPointF &pos);
+    void deleteObject(std::shared_ptr<Object> &obj);
+    // group related functions
+    int allocateGroupID();
+    void packSelectedToGroup();
+    void packToGroup(std::unordered_set<int> &obj_ids);
+    void unpackGroup(int group_id);
+    void deleteSelectedGroup();
+    void deleteGroup(int group_id);
+    void deleteGroupObject(int obj_id);
+    // interacte with ibject
+    void hitObject(QPointF &pos, bool keep = false);
+
     void objectUpdate();
     VernonResult loadObject(const std::string &objPath, objectType type = POLY_MESH);
     void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) {
         animation = std::move(anim);
     }
     void animationStart() { animation_init = true; }
-    void deleteObject(std::shared_ptr<Object> &obj);
-    void deleteSelectedObjects();
-    std::unordered_map<int, std::shared_ptr<Object>> &getSelectedObject() { return selected_objects; }
+    std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
+    std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
+    std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
     void AddLight(std::unique_ptr<Light> &&l) {
         lights.emplace_back(std::move(l));
     }
@@ -157,10 +169,16 @@ private:
     MyOpenGLWidget *current_window;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
     std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
-    // std::vector<BoundBox> boxes;
-    //std::unique_ptr<Object> selected_objects;
-    std::unordered_map<int, std::shared_ptr<Object>> selected_objects;
-    std::unique_ptr<CoordinateComponentor> coord_component;
+    std::unordered_set<int> current_object_ids;
+    std::unordered_map<int, int> object_to_group;
+    std::unordered_map<int, std::unordered_set<int>> group_to_object;
+    std::unordered_map<int, std::unique_ptr<CoordinateComponentor>> group_to_coord;
+    // selected objects set
+    std::unordered_set<int> selected_groups;
+    std::unordered_set<int> current_group_ids;
+
+    std::unique_ptr<CoordinateComponentor> tmp_coord_component;
+    bool display_coord = false;
     // stroke
     std::unique_ptr<Stroke> active_stroke;
     std::string scene_name;
