@@ -263,8 +263,24 @@ void Scene::packSelectedToGroup() {
         group_to_object.erase(group_id);
         group_to_coord[group_id].reset();
         group_to_coord.erase(group_id);
+        current_group_ids.erase(group_id);
     }
-    packToGroup(obj_ids);
+    int group_id = packToGroup(obj_ids);
+    if (group_id == -1) {
+        cout << "error, empty group" << endl;
+        return;
+    }
+    selected_groups.clear();
+    selected_groups.insert(group_id);
+}
+
+void Scene::unpackSelectedGroup() {
+    if (!selected_groups.size())
+        return;
+    for (auto &group_id: selected_groups) {
+        unpackGroup(group_id);
+    }
+    selected_groups.clear();
 }
 
 int Scene::allocateGroupID() {
@@ -274,9 +290,9 @@ int Scene::allocateGroupID() {
     return firstMissingPositive(nums);
 }
 
-void Scene::packToGroup(std::unordered_set<int> &obj_ids) {
+int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     if (!obj_ids.size())
-        return;
+        return -1;
     Vector3f origin(0.0, 0.0, 0.0);
     int group_id = allocateGroupID();
     cout<<"allocate group="<<group_id<<endl;
@@ -291,6 +307,7 @@ void Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     group_to_coord[group_id] = make_unique<CoordinateComponentor>();
     group_to_coord[group_id]->updateOrigin(origin);
     group_to_coord[group_id]->addToScene(this);
+    return group_id;
 }
 
 void Scene::unpackGroup(int group_id) {

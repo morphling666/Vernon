@@ -84,7 +84,8 @@ public:
     // group related functions
     int allocateGroupID();
     void packSelectedToGroup();
-    void packToGroup(std::unordered_set<int> &obj_ids);
+    void unpackSelectedGroup();
+    int packToGroup(std::unordered_set<int> &obj_ids);
     void unpackGroup(int group_id);
     void deleteSelectedGroup();
     void deleteGroup(int group_id);
