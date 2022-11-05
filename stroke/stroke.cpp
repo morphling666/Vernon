@@ -8,7 +8,6 @@ namespace Vernon {
 Stroke::Stroke(Scene *sc) {
     scene = sc;
     radius = 0.1;
-    scene_radius = 0.1;
     string vert = vernon_base_dir + "shaders/stroke.vert";
     string frag = vernon_base_dir + "shaders/stroke.frag";
     faceShader.shaderInit(vert, frag);
@@ -23,10 +22,10 @@ Stroke::Stroke(Scene *sc) {
     }
 }
 
-void Stroke::calculateWorldRadius() {
+float Stroke::calculateWorldRadius(float scene_radius) {
     Vector3f p = scene->getCurrentCursorPos();
-    glm::vec4 center_pos(p.x(), p.y(), 1.0f, 1.0f);
-    glm::vec4 realm_pos(p.x() + scene_radius, p.y(), 1.0f, 1.0f);
+    glm::vec4 center_pos(p.x(), p.y(), 0.0f, 1.0f);
+    glm::vec4 realm_pos(p.x() + scene_radius, p.y(), 0.0f, 1.0f);
     //cout<<"p="<<p.x()<<", "<<p.y()<<endl;
     glm::vec4 world_center_pos = glm::inverse(scene->getProjection() * scene->getView()) * center_pos;
 
@@ -36,8 +35,8 @@ void Stroke::calculateWorldRadius() {
                       world_center_pos.z / world_center_pos.w);
     Vector3f realm_position(world_realm_pos.x / world_realm_pos.w, world_realm_pos.y / world_realm_pos.w,
                       world_realm_pos.z / world_realm_pos.w);
-    radius = (realm_position - center_position).norm();
-    cout<<radius<<endl;
+
+    return (realm_position - center_position).norm();
 }
 
 void Stroke::strokeSampling(Eigen::Vector2f &pos) {
@@ -160,8 +159,9 @@ void Stroke::strokeFaceDisplay() {
 }
 
 void Stroke::strokeDisplay() {
-    //calculateWorldRadius();
+
     Vector3f centroid = scene->getCurrentCursorPos();
+
     glm::vec4 c_pos(centroid.x(), centroid.y(), 0.0, 1.0);
     glm::vec4 screen_pos(centroid.x(), centroid.y(), 1.0, 1.0);
     glm::vec4 w_pos = glm::inverse(scene->getProjection() * scene->getView()) * c_pos;
@@ -173,6 +173,7 @@ void Stroke::strokeDisplay() {
     coord.n = scene->getCamera().direction;
     coord.e1 = scene->getCamera().u.normalized();
     coord.e2 = coord.n.cross(coord.e1);
+    MeshIntersection intersect;
     if (mesh) {
         glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
@@ -180,45 +181,37 @@ void Stroke::strokeDisplay() {
                           world_pos.z / world_pos.w);
         Vector3f dir = (position - scene->getCamera().position).normalized();
         Ray ray(scene->getCamera().position, dir);
-        MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
+        intersect = mesh->rayIntersectWithMesh(ray);
         if (intersect.is_hit) {
+            radius = 0.1;
             centroid = intersect.hit_pos;
             coord.n = mesh->getFaces()[intersect.face_index]->normal;
-            Vector3f tmp(coord.n.x(), coord.n.y(), coord.n.z() - 0.5);
-            coord.e1 = projection(coord.n, tmp).normalized();
-            coord.e2 = coord.n.cross(coord.e1);
+            SampleAlgorithm::LocalBasis(coord.n, coord.e1, coord.e2);
         }
     }
+    if (!intersect.is_hit)
+    {
+        radius = calculateWorldRadius(0.1);
+    }
     float stride = M_PI / 10;
-    //cout<<centroid<<endl;
-//    glm::vec4 camera_pos(pos.x(),pos.y(),pos.z(),1.0);
-//    glm::vec4 trans_pos = scene->getProjection() * scene->getView() * camera_pos;
-//    Vector4f sc_pos(trans_pos.x, trans_pos.y, trans_pos.z, trans_pos.w);
-//    cout<<sc_pos<<endl;
-//    printMatrix(scene->getProjection());
-//    cout<<"---"<<endl;
-//    printMatrix(scene->getView());
-
     for(int i = 0; i < 20; ++i) {
         float theta = i * stride;
-        Vector3f vec = centroid + radius * coord.e2;
+        Vector3f vec = radius * coord.e2;
         Vector3f point = rotateWithAxis(vec, coord.n, sin(theta), cos(theta));
-        //Vector3f point(scene_radius * cos(theta), scene_radius * sin(theta), 0.0);
+        point += centroid;
+
         vertex_buffer[i * 3] = point.x();
         vertex_buffer[i * 3 + 1] = point.y();
         vertex_buffer[i * 3 + 2] = point.z();
     }
 
     vertexShader.shaderBind();
-    glm::mat4x4 projection = scene->getProjection();
-    glm::mat4x4 model(1.0);
-    glm::mat4x4 view = scene->getView();
-    //glm::mat4x4 view(1.0);
-    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+    glm::mat4 model(1.0);
+    vertexShader.SetUniformLocation(glm::value_ptr(scene->getProjection()), MATRIX4x4, 1,
                                     "projection");
     vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
                                     "model");
-    vertexShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(glm::value_ptr(scene->getView()), MATRIX4x4, 1, "view");
     glm::vec3 red(1.0f, 0.0f, 0.0f);
     vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
 

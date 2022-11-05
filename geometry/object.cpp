@@ -78,6 +78,8 @@ void Object::render(int renderMode) {
     }
     if (renderMode & ENABLE_NORMAL)
         renderNormal();
+    if (renderMode & ENABLE_VERTEX)
+        renderVertex();
     if (renderMode & ENABLE_GEODESIC)
         renderGeodesic();
 }

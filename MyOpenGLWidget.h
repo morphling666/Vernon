@@ -80,7 +80,6 @@ private:
     Vernon::Scene *scene;
     Vernon::Voronoi *voro;
     QPointF press_pos;
-    float move_rate = 0.1f;
 };
 
 #endif // MYOPENGLWIDGET_H

@@ -625,14 +625,14 @@ void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
 }
 
 void Scene::recordCursorPos(const QPointF &cur_pos) {
+    glm::vec4 sc_pos;
+    sc_pos.x = (cur_pos.x() - (current_window->width() >> 1)) /
+                   (current_window->width() >> 1);
+    sc_pos.y = -(cur_pos.y() - (current_window->height() >> 1)) /
+                   (current_window->height() >> 1);
+    sc_pos.z = 1.0f;
+    sc_pos.w = 1.0f;
     if (current_window && display_coord) {
-        glm::vec4 sc_pos;
-        sc_pos.x = (cur_pos.x() - (current_window->width() >> 1)) /
-                       (current_window->width() >> 1);
-        sc_pos.y = -(cur_pos.y() - (current_window->height() >> 1)) /
-                       (current_window->height() >> 1);
-        sc_pos.z = 1.0f;
-        sc_pos.w = 1.0f;
         glm::vec4 world_pos = glm::inverse(projection * view) * sc_pos;
         Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
                           world_pos.z / world_pos.w);
@@ -645,6 +645,7 @@ void Scene::recordCursorPos(const QPointF &cur_pos) {
             group_to_coord[group_id]->highlightHitComponent(ray);
         }
     }
+    screen_pos = Vector3f(sc_pos.x, sc_pos.y, 0.0);
 }
 
 void Scene::strokeTerminate() {
@@ -726,7 +727,11 @@ void Scene::updateWheelMove(QPointF &delta) {
 
 }
 
-void Scene::cameraMove(Direction dir, float move_rate) {
+void Scene::cameraMove(Direction dir) {
+    float scale_factor = 0.1;
+    BoundBox box = bvh.getRootBoundbox();
+    float avg_len = (box.height() + box.width() + box.depth()) / 3.0;
+    float move_rate = scale_factor * avg_len;
     switch (dir) {
     case FORWARD:
         camera.position += move_rate * camera.direction;
@@ -848,9 +853,10 @@ void Scene::get_uv() {
 void Scene::smooth(int level, bool is_global) {
     if (!current_window)
         return;
-
-    for (auto &obj : objects) {
-        obj.second->smooth(level, is_global);
+    for (auto &group_id: selected_groups) {
+        for (auto &index : group_to_object[group_id]) {
+            objects[index]->smooth(level, is_global);
+        }
     }
 }
 
