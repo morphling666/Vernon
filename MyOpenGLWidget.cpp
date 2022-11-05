@@ -144,6 +144,13 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         case Qt::Key_V:
             Vernon::VERNON_LOG(Vernon::INFO) << "ctl-v press" << endl;
             break;
+        case Qt::Key_G:
+            cout << "ctl-g press" << endl;
+            scene->packSelectedToGroup();
+            break;
+        case Qt::Key_U:
+            scene->unpackSelectedGroup();
+            break;
         default:
             Vernon::VERNON_LOG(Vernon::INFO) << "unsupported ctl cmd" << endl;
         }
