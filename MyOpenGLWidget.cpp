@@ -161,27 +161,27 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
         break;
     }
     case Qt::Key_W: {
-        scene->cameraMove(FORWARD, move_rate);
+        scene->cameraMove(FORWARD);
         break;
     }
     case Qt::Key_A: {
-        scene->cameraMove(LEFT, move_rate);
+        scene->cameraMove(LEFT);
         break;
     }
     case Qt::Key_S: {
-        scene->cameraMove(BACKWARD, move_rate);
+        scene->cameraMove(BACKWARD);
         break;
     }
     case Qt::Key_D: {
-        scene->cameraMove(RIGHT, move_rate);
+        scene->cameraMove(RIGHT);
         break;
     }
     case Qt::Key_Q: {
-        scene->cameraMove(UP, move_rate);
+        scene->cameraMove(UP);
         break;
     }
     case Qt::Key_E: {
-        scene->cameraMove(DOWN, move_rate);
+        scene->cameraMove(DOWN);
         break;
     }
     case Qt::Key_Backspace:

@@ -30,6 +30,9 @@ public:
     BoundBox(std::vector<Eigen::Vector3f> &points);
     BoundBox(const BoundBox &box);
     BoundBox &operator=(const BoundBox &box);
+    float width() { return maxVertex.x() - minVertex.x(); }
+    float height() { return maxVertex.y() - minVertex.y(); }
+    float depth() { return maxVertex.z() - minVertex.z(); }
     virtual void buildBox(std::vector<Eigen::Vector3f> &points);
     void buildBox(float min_x, float min_y, float min_z, float max_x,
                   float max_y, float max_z);

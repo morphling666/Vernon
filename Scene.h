@@ -113,7 +113,7 @@ public:
     void strokeSampling(QPointF &cur_pos, QPointF &prev_pos);
     // catch cursor position
     void cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos);
-    void cameraMove(Direction dir, float move_rate = 0.1f);
+    void cameraMove(Direction dir);
     void updateWheelMove(QPointF &delta);
     void setCurrentWindow(MyOpenGLWidget *widget);
     void render_default();

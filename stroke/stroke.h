@@ -11,6 +11,15 @@ class Scene;
 
 enum StrokeType {VIEW_STROKE, ENGRAVE_STROKE, RELIEF_STROKE, CREASE_STROKE, SHADING_STROKE, EXTRUSION_STROKE, MOVE_STROKE};
 
+struct Aperture {
+    Aperture() {
+        inner_radius = 0.0;
+        outer_radius = 0.1;
+    }
+    float inner_radius;
+    float outer_radius;
+};
+
 class Stroke {
 public:
     Stroke(Scene *sc);
@@ -23,7 +32,7 @@ public:
         curve.reset();
     }
 protected:
-    void calculateWorldRadius();
+    float calculateWorldRadius(float scene_radius);
     Scene *scene;
     std::vector<float> vertex_buffer;
     std::vector<int> edge_index_buffer;
@@ -39,8 +48,8 @@ protected:
     Shader vertexShader;
     Shader faceShader;
     Eigen::Vector3f centroid;
+    Aperture aperture;
     float radius;
-    float scene_radius;
 };
 
 class SubdivisionStroke: public Stroke {
