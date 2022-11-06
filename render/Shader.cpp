@@ -56,4 +56,8 @@ void Shader::bindUniformBlock(const std::string &name) {
     glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
 }
 
+Shader::~Shader() {
+    shader.removeAllShaders();
+}
+
 }

@@ -29,7 +29,7 @@ public:
     void SetUniformLocation(void *value, UniformType type, size_t count,
                             const std::string &name);
     void bindUniformBlock(const std::string &name);
-
+    ~Shader();
 private:
     QOpenGLShaderProgram shader;
 };
