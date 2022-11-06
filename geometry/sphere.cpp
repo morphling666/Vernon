@@ -27,8 +27,7 @@ void Sphere::generateShpere() {
     float max_y = coord.origin.y() + radius + epislon;
     float max_z = coord.origin.z() + radius + epislon;
     BoundBox region(min_x, min_y, min_z, max_x, max_y, max_z);
-    cout<<"region min"<<region.minVertex<<endl;
-    cout<<"region max"<<region.maxVertex<<endl;
+
     generateImplicitSurface(region, 5, sphere_surface);
 }
 

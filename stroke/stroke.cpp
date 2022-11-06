@@ -294,13 +294,22 @@ void SubdivisionStroke::strokeSampling(Eigen::Vector2f &pos) {
 //    }
 }
 
+void SubdivisionStroke::strokeTerminate() {
+
+}
+
 RelaxationStroke::RelaxationStroke(Scene *sc)
     : Stroke(sc) {
 
 }
 
 void RelaxationStroke::strokeDisplay() {}
-void RelaxationStroke::apply() {}
+
+void RelaxationStroke::strokeSampling(Eigen::Vector2f &pos) {
+
+}
+
+void RelaxationStroke::strokeTerminate() {}
 
 
 MoveStroke::MoveStroke(Scene *sc)
@@ -312,7 +321,11 @@ void MoveStroke::strokeDisplay() {
 
 }
 
-void MoveStroke::apply() {
+void MoveStroke::strokeSampling(Eigen::Vector2f &pos) {
+
+}
+
+void MoveStroke::strokeTerminate() {
 
 }
 
@@ -320,6 +333,8 @@ ExtrusionStroke::ExtrusionStroke(Scene *sc)
     : Stroke(sc) {
 
 }
+
+void ExtrusionStroke::strokeDisplay() {}
 
 void ExtrusionStroke::strokeSampling(Eigen::Vector2f &pos) {
 
@@ -336,11 +351,21 @@ ReliefStroke::ReliefStroke(Scene *sc)
 
 void ReliefStroke::strokeDisplay() {}
 
-void ReliefStroke::apply() {}
+void ReliefStroke::strokeSampling(Eigen::Vector2f &pos) {
+
+}
+
+void ReliefStroke::strokeTerminate() {
+
+}
 
 EngraveStroke::EngraveStroke(Scene *sc)
     : ShadingStroke(sc) {
 
+}
+
+void EngraveStroke::strokeDisplay() {
+    ShadingStroke::strokeDisplay();
 }
 
 void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
@@ -408,7 +433,11 @@ CreaseStroke::CreaseStroke(Scene *sc)
 
 void CreaseStroke::strokeDisplay() {}
 
-void CreaseStroke::apply() {}
+void CreaseStroke::strokeSampling(Eigen::Vector2f &pos) {
+
+}
+
+void CreaseStroke::strokeTerminate() {}
 
 SmoothStroke::SmoothStroke(Scene *sc)
     : Stroke(sc) {
@@ -417,7 +446,13 @@ SmoothStroke::SmoothStroke(Scene *sc)
 
 void SmoothStroke::strokeDisplay() {}
 
-void SmoothStroke::apply() {}
+void SmoothStroke::strokeSampling(Eigen::Vector2f &pos) {
+
+}
+
+void SmoothStroke::strokeTerminate() {
+
+}
 
 FlattenStroke::FlattenStroke(Scene *sc)
     : Stroke(sc) {
@@ -426,7 +461,11 @@ FlattenStroke::FlattenStroke(Scene *sc)
 
 void FlattenStroke::strokeDisplay() {}
 
-void FlattenStroke::apply() {}
+void FlattenStroke::strokeSampling(Eigen::Vector2f &pos) {
+
+}
+
+void FlattenStroke::strokeTerminate() {}
 
 ShadingStroke::ShadingStroke(Scene *sc)
     : Stroke(sc) {
