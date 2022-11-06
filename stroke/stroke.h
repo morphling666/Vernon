@@ -24,13 +24,12 @@ class Stroke {
 public:
     Stroke(Scene *sc);
     void strokePointDisplay();
+    void setTargetObject(const std::shared_ptr<PolygonMesh> &obj);
     void strokeFaceDisplay();
     virtual void strokeSampling(Eigen::Vector2f &pos);
     virtual void strokeDisplay();
     virtual void strokeTerminate();
-    virtual ~Stroke() {
-        curve.reset();
-    }
+    virtual ~Stroke();
 protected:
     float calculateWorldRadius(float scene_radius);
     Scene *scene;

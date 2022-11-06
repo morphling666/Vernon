@@ -146,7 +146,10 @@ void Scene::hitObject(QPointF &pos, bool keep) {
         group_to_coord[group_id]->updateOrigin(origin);
         group_to_coord[group_id]->updateActiveComponent(ray);
     }
-
+    // if enable stroke, set stroke target object
+    if (active_stroke && objects[index]->trait != VOXEL_MESH) {
+        active_stroke->setTargetObject(dynamic_pointer_cast<PolygonMesh>(objects[index]));
+    }
     Vector3f centroid = selected->obj->getCentriod();
     current_window->getUI()->pos_x->setValue(centroid.x());
     current_window->getUI()->pos_y->setValue(centroid.y());
@@ -537,13 +540,13 @@ void Scene::initEditView() {
 void Scene::activeStroke(StrokeType type) {
     switch (type) {
     case VIEW_STROKE:
-        active_stroke.reset(new Stroke(this));
+        active_stroke.reset();
         break;
     case ENGRAVE_STROKE:
         active_stroke.reset(new EngraveStroke(this));
         break;
     case SHADING_STROKE:
-        active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
+        active_stroke.reset(new ShadingStroke(this, vernon_base_dir + "texture/black_red_checker.jpg"));
         break;
     case CREASE_STROKE:
         active_stroke.reset(new CreaseStroke(this));
@@ -1051,8 +1054,9 @@ void Scene::renderGameView() {
     glDeleteRenderbuffers(1, &rboDepth);
     renderEnvironment();
     // render_default();
-    if (active_stroke)
+    if (active_stroke) {
         active_stroke->strokeDisplay();
+    }
     if (display_coord) {
         if (selected_groups.size() > 1 && tmp_coord_component) {
             tmp_coord_component->render();

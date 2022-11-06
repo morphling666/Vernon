@@ -303,6 +303,7 @@ void MyOpenGLWidget::generate_plane() {
 
 void MyOpenGLWidget::active_stroke(Vernon::StrokeType type) {
     scene->activeStroke(type);
+    update();
 }
 
 MyOpenGLWidget::~MyOpenGLWidget() {

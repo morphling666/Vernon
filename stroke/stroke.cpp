@@ -22,6 +22,10 @@ Stroke::Stroke(Scene *sc) {
     }
 }
 
+void Stroke::setTargetObject(const std::shared_ptr<PolygonMesh> &obj) {
+    mesh = obj;
+}
+
 float Stroke::calculateWorldRadius(float scene_radius) {
     Vector3f p = scene->getCurrentCursorPos();
     glm::vec4 center_pos(p.x(), p.y(), 0.0f, 1.0f);
@@ -40,8 +44,7 @@ float Stroke::calculateWorldRadius(float scene_radius) {
 }
 
 void Stroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedGroup().size()) {
-        mesh.reset();
+    if(!mesh) {
         return;
     }
     sample_points.emplace_back(pos);
@@ -51,9 +54,9 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
     mesh_vertices.clear();
     // boundry_vertex.clear();
     // get the first selected group and the first object in group id
-    int group_id = *scene->getSelectedGroup().begin();
-    int obj_id = *scene->getObjectInGroup(group_id).begin();
-    mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
+//    int group_id = *scene->getSelectedGroup().begin();
+//    int obj_id = *scene->getObjectInGroup(group_id).begin();
+//    mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
 }
 
 void Stroke::strokePointDisplay() {
@@ -269,6 +272,12 @@ void Stroke::strokeTerminate() {
 //     boundry_vertex.clear();
 }
 
+Stroke::~Stroke() {
+    cout<<"before reset curve "<<mesh.use_count()<<endl;
+    curve.reset();
+    cout<<"end reset curve "<<mesh.use_count()<<endl;
+}
+
 SubdivisionStroke::SubdivisionStroke(Scene *sc)
    : Stroke(sc) {
 
@@ -335,7 +344,7 @@ EngraveStroke::EngraveStroke(Scene *sc)
 }
 
 void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedGroup().size()) {
+    if(!mesh) {
         return;
     }
     sample_points.emplace_back(pos);
@@ -359,10 +368,6 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            int group_id = *scene->getSelectedGroup().begin();
-            int obj_id = *scene->getObjectInGroup(group_id).begin();
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
-            // mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(intersect.hit_pos);
@@ -451,9 +456,8 @@ ShadingStroke::ShadingStroke(Scene *sc, const Eigen::Vector3f &color)
 }
 
 void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedGroup().size()) {
+    if (!mesh)
         return;
-    }
     sample_points.emplace_back(pos);
     downSampling(sample_points, 0.2);
     mesh_points.clear();
@@ -475,9 +479,6 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            int group_id = *scene->getSelectedGroup().begin();
-            int obj_id = *scene->getObjectInGroup(group_id).begin();
-            mesh = dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id));
             mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
@@ -729,6 +730,7 @@ void ShadingStroke::display_valid_region() {
 }
 
 void ShadingStroke::strokeDisplay() {
+    Stroke::strokeDisplay();
     if (sample_points.size() > 1) {
         //strokePointDisplay();
         //strokeFaceDisplay();
@@ -744,12 +746,10 @@ void ShadingStroke::strokeTerminate() {
     u_range.y() = -std::numeric_limits<float>::max();
     v_range.x() = std::numeric_limits<float>::max();
     v_range.y() = -std::numeric_limits<float>::max();
-//    if (mesh)
-//        mesh.reset();
 }
 
 ShadingStroke::~ShadingStroke() {
-    Stroke::~Stroke();
+    cout << "shading stroke desconstruct" <<endl;
 }
 
 }
