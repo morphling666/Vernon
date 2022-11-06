@@ -484,12 +484,6 @@ void Scene::initScene() {
     gbufferShader.shaderInit(vert, frag);
     // initilized default materials
     MaterialFactory::initMaterialFactory();
-
-    // active_stroke.reset(new Stroke(this));
-    // active_stroke.reset(new ShadingStroke(this, "texture/crate_1.jpg"));
-    // active_stroke.reset(new ShadingStroke(this, "texture/black_red_checker.jpg"));
-    // active_stroke.reset(new SubdivisionStroke(this));
-    // active_stroke.reset(new EngraveStroke(this));
     // terrain generating
 //    Terrain terrain;
 //    shared_ptr<Object> plane(terrain.perlinNoiseMathod(100));

@@ -56,6 +56,7 @@ public:
     SubdivisionStroke(Scene *sc);
     void strokeDisplay();
     void strokeSampling(Eigen::Vector2f &pos);
+    void strokeTerminate();
     ~SubdivisionStroke() {}
 };
 
@@ -63,50 +64,64 @@ class RelaxationStroke: public Stroke {
 public:
     RelaxationStroke(Scene *sc);
     void strokeDisplay();
-    void apply();
+    void strokeSampling(Eigen::Vector2f &pos);
+    void strokeTerminate();
+    ~RelaxationStroke() {}
 };
 
 class MoveStroke: public Stroke {
 public:
     MoveStroke(Scene *sc);
     void strokeDisplay();
-    void apply();
+    void strokeSampling(Eigen::Vector2f &pos);
+    void strokeTerminate();
+    ~MoveStroke() {}
 };
 
 class ExtrusionStroke: public Stroke {
 public:
     ExtrusionStroke(Scene *sc);
+    void strokeDisplay() override;
     void strokeSampling(Eigen::Vector2f &pos) override;
     void strokeTerminate() override;
+    ~ExtrusionStroke() {}
 };
 
 
 class ReliefStroke: public Stroke {
 public:
     ReliefStroke(Scene *sc);
-    void strokeDisplay();
-    void apply();
+    void strokeDisplay() override;
+    void strokeSampling(Eigen::Vector2f &pos) override;
+    void strokeTerminate() override;
+    ~ReliefStroke() {}
 };
 
 class CreaseStroke: public Stroke {
 public:
     CreaseStroke(Scene *sc);
-    void strokeDisplay();
-    void apply();
+    void strokeDisplay() override;
+    void strokeSampling(Eigen::Vector2f &pos) override;
+    void strokeTerminate() override;
+    ~CreaseStroke() {}
 };
 
 class SmoothStroke: public Stroke {
 public:
     SmoothStroke(Scene *sc);
-    void strokeDisplay();
-    void apply();
+    void strokeDisplay() override;
+    void strokeSampling(Eigen::Vector2f &pos) override;
+    void strokeTerminate() override;
+    ~SmoothStroke() {}
 };
 
 class FlattenStroke: public Stroke {
 public:
     FlattenStroke(Scene *sc);
-    void strokeDisplay();
-    void apply();
+    void strokeDisplay() override;
+    void strokeSampling(Eigen::Vector2f &pos) override;
+    void strokeTerminate() override;
+    ~FlattenStroke() {}
 };
 
 class ShadingStroke: public Stroke {
@@ -136,6 +151,7 @@ protected:
 class EngraveStroke: public ShadingStroke {
 public:
     EngraveStroke(Scene *sc);
+    void strokeDisplay() override;
     void strokeSampling(Eigen::Vector2f &pos) override;
     void strokeTerminate() override;
 };
