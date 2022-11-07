@@ -82,9 +82,10 @@ public:
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
                                  Grid &grid);
     // add vertex in mesh
-    void addVertex(int idx, Eigen::Vector3f &vert);
+    void addVertex(int idx, Eigen::Vector3f &vert, const std::string &mesh_group_name = "MeshGroup0");
     // add faces in mesh
-    VernonResult addFace(int idx, std::vector<int> &vert_idx);
+    VernonResult addFace(int idx, std::vector<int> &vert_idx,
+                         const std::string &mesh_group_name = "MeshGroup0");
     // delete vertex in mesh
     void deleteVertex(int idx);
     //delete face in mesh
@@ -96,6 +97,7 @@ public:
     void meshFinalized();
 
     void applyMaterial(const std::shared_ptr<Material> &material) override;
+    void applyMaterial(const std::shared_ptr<Material> &material, const std::string &mesh_group_name);
     void resetMaterial() override;
     void applyPhysicalTrait(const std::shared_ptr<PhysicalElement> &pe) override;
     void resetPhysicalTrait() override;
@@ -175,6 +177,7 @@ public:
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
     std::unordered_map<int, HalfEdgeVertex *> &getVertices() const;
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
+    std::unordered_map<std::string, MeshGroup> &getMeshGroup() { return mesh_group; }
     // new version with smart pointer
     std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
     std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);

@@ -227,13 +227,13 @@ public:
                                  glm::mat4 &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index,
                                 GLTFNode &node, glm::mat4 &parent_trans);
-    void fillPositionData(int pos_idx, std::shared_ptr<TriangleMesh> &obj);
-    void fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj);
+    void fillPositionData(int pos_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id);
+    void fillFaceIndex(int indices_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id);
     void fillJointData(std::vector<int> &joint_idx, int skin_idx,
-                       std::shared_ptr<TriangleMesh> &obj);
-    void fillTexCoordData(std::vector<int> &tex_idx, std::shared_ptr<TriangleMesh> &obj);
-    void fillNormalData(int norm_idx, std::shared_ptr<TriangleMesh> &obj);
-    void fillWeightData(std::vector<int> &weight_idx, std::shared_ptr<TriangleMesh> &obj);
+                       std::shared_ptr<PolygonMesh> &obj);
+    void fillTexCoordData(std::vector<int> &tex_idx, std::shared_ptr<PolygonMesh> &obj);
+    void fillNormalData(int norm_idx, std::shared_ptr<PolygonMesh> &obj);
+    void fillWeightData(std::vector<int> &weight_idx, std::shared_ptr<PolygonMesh> &obj);
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);

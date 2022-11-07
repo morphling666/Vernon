@@ -72,6 +72,7 @@ public:
     Eigen::Vector3f &getKa() { return ka; }
     Eigen::Vector3f &getKd() { return kd; }
     Eigen::Vector3f &getKs() { return ks; }
+    virtual ~Material() {}
     int normTextureId = -1;
 
     int diffuseTextureId = -1;
@@ -135,6 +136,7 @@ public:
     float &getMetallic() { return metallic; }
     GLuint &getEmuTextureId() { return EmuTextureId; }
     GLuint &getEavgTextureId() { return EavgTextureId; }
+    ~PBRMaterial() {}
 private:
     float roughness;
     float metallic;

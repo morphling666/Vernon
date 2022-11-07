@@ -397,6 +397,8 @@ void PolygonMesh::renderFace() {
             prepareForRender();
 
             for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+                faceShader.SetUniformLocation(&mg->second.material->type,
+                                              SCALE_INT, 1, "material_type");
                 if (mg->second.material->type == BLINPHONG_MATERIAL) {
                     faceShader.SetUniformLocation(
                         mg->second.material->getKa().data(), VECTOR3, 1, "ka");
@@ -405,7 +407,7 @@ void PolygonMesh::renderFace() {
                     faceShader.SetUniformLocation(
                         mg->second.material->getKs().data(), VECTOR3, 1, "ks");
                 } else if (mg->second.material->type == PBR_MATERIAL) {
-                    shared_ptr<PBRMaterial> material = static_pointer_cast<PBRMaterial>(mg->second.material);
+                    shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
                     faceShader.SetUniformLocation(
                         &material->getMetallic(), SCALE_FLOAT, 1, "metallic");
                     faceShader.SetUniformLocation(
@@ -414,9 +416,9 @@ void PolygonMesh::renderFace() {
                 faceShader.SetUniformLocation(
                         &mg->second.material->strength, SCALE_FLOAT, 1, "strength");
                 faceShader.SetUniformLocation(
-                        &mg->second.material->emissive_factor, VECTOR3, 1, "emissive_factor");
+                        mg->second.material->emissive_factor.data(), VECTOR3, 1, "emissive_factor");
                 faceShader.SetUniformLocation(
-                        &mg->second.material->base_color_factor, VECTOR4, 1, "base_color_factor");
+                        mg->second.material->base_color_factor.data(), VECTOR4, 1, "base_color_factor");
                 if (extern_tex.tex_id != 0xffffffff)
                     extern_tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D);
                 else
@@ -425,7 +427,7 @@ void PolygonMesh::renderFace() {
                 tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, mg->second.material->emissiveTextureId);
                 tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, mg->second.material->occlusionTextureId);
                 if (mg->second.material->type == PBR_MATERIAL) {
-                    shared_ptr<PBRMaterial> material = static_pointer_cast<PBRMaterial>(mg->second.material);
+                    shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
                     tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D, material->getEmuTextureId());
                     tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D, material->getEavgTextureId());
                 }
@@ -619,6 +621,10 @@ void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
     for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
         it->second.material = material;
     }
+}
+
+void PolygonMesh::applyMaterial(const shared_ptr<Material> &material, const string &mesh_group_name) {
+    mesh_group[mesh_group_name].material = material;
 }
 
 void PolygonMesh::resetMaterial() {
@@ -989,8 +995,7 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
                     }
                     idx.emplace_back(stoi(v_idx) - 1);
                 }
-                mesh_group[cur_mesh_group_name].face_index.insert(max_face_idx);
-                addFace(max_face_idx++, idx);
+                addFace(max_face_idx++, idx, cur_mesh_group_name);
             } else if (value == "#") {
                 continue;
             } else if (value == "usemtl") {
@@ -1736,7 +1741,6 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
     quadric_error = mesh.quadric_error;
 
     render_buffer = mesh.render_buffer;
-    mesh_group = mesh.mesh_group;
     triangle_index_buffer = mesh.triangle_index_buffer;
     faces_index = mesh.faces_index;
     topBoundBox = mesh.topBoundBox;
@@ -2318,6 +2322,7 @@ void PolygonMesh::meshFinalized() {
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i + 1]);
             }
         }
+        group->second.parent = this;
     }
     buildHierachyBoundBox();
     // findBoundries();
@@ -2357,7 +2362,7 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
     }
 }
 
-void PolygonMesh::addVertex(int idx, Eigen::Vector3f &vert) {
+void PolygonMesh::addVertex(int idx, Eigen::Vector3f &vert, const string &mesh_group_name) {
     if (vertex_map.find(idx) != vertex_map.end()) {
         // cout << "Vernon warning: Vertex " << idx << " has existed. Simply overwrite position" << endl;
         vertex_map[idx]->position = vert;
@@ -2367,6 +2372,7 @@ void PolygonMesh::addVertex(int idx, Eigen::Vector3f &vert) {
     vertex_map[idx] = vertex;
     if (idx > max_vert_idx - 1)
         max_vert_idx = idx + 1;
+    mesh_group[mesh_group_name].vertex_index.insert(idx);
 }
 
 void PolygonMesh::boundryEdgeRepair(HalfEdgeEdge *edge, int index) {
@@ -2521,7 +2527,7 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
 //    return VERNON_SUCCESS;
 //}
 
-VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx) {
+VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx, const string &mesh_group_name) {
     if (face_map.find(idx) != face_map.end()) {
         cout << "face "<<idx<<"is existed"<<endl;
         return VERNON_ERROR;
@@ -2645,6 +2651,7 @@ VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx) {
         faces_index.resize(idx + 1);
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
+    mesh_group[mesh_group_name].face_index.insert(idx);
     return VERNON_SUCCESS;
 }
 

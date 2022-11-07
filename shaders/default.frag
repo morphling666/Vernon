@@ -9,6 +9,7 @@ uniform vec3 cameraPos;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;
+uniform int material_type;
 uniform float metallic;
 uniform float roughness;
 uniform float strength;
@@ -33,6 +34,9 @@ uniform sampler2D EavgMap;
 
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
+
+#define BLINNPHONG_MATERIAL     0
+#define PBR_MATERIAL            1
 
 #define NUM_SAMPLES 20
 #define BLOCKER_SEARCH_NUM_SAMPLES NUM_SAMPLES
@@ -287,9 +291,10 @@ vec3 MultiScatterBRDF(float NdotL, float NdotV)
 }
 
 vec3 physicalBasedRender(void) {
-    vec3 albedo = pow(texture(albedoMap, texCoord).rgb * base_color_factor.rgb, vec3(2.2));
-    vec3 N = normalize(outNormal);
-    //vec3 N = ApplyTangentNormalMap();
+    //vec3 albedo = pow(texture(albedoMap, texCoord).rgb * base_color_factor.rgb, vec3(2.2));
+    vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
+    //vec3 N = normalize(outNormal);
+    vec3 N = ApplyTangentNormalMap();
     vec3 V = normalize(cameraPos - outPos);
     float NdotV = max(dot(N, V), 0.0);
 
@@ -338,8 +343,11 @@ void main()
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
     visibility = PCSS(progCoord);
-    vec3 color = blinnPhong();
-    //vec3 color = physicalBasedRender();
+    vec3 color = vec3(0.0);
+    if (material_type == BLINNPHONG_MATERIAL)
+        color = blinnPhong();
+    else if (material_type == PBR_MATERIAL)
+        color = physicalBasedRender();
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
     //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
