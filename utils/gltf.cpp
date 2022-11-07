@@ -830,13 +830,15 @@ void GLTF::loadGLTF(std::string &filename) {
     jsonParser(filename, root);
 }
 
-void GLTF::fillPositionData(int pos_idx, std::shared_ptr<TriangleMesh> &obj) {
+void GLTF::fillPositionData(int pos_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id) {
     int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
     int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
     int pos_byte_stride = gltfBufferView[pos_buffer_view].byteStride;
     size_t pos_offset = gltfAccessor[pos_idx].byteOffset +
                         gltfBufferView[pos_buffer_view].byteOffset;
     assert(gltfAccessor[pos_idx].componentType == FLOAT);
+
+    std::string mesh_group_name = "MeshGroup" + std::to_string(primitive_id);
 
     float *pos_data = reinterpret_cast<float *>(
         gltfBufferData[pos_buffer]->data() + pos_offset);
@@ -848,18 +850,19 @@ void GLTF::fillPositionData(int pos_idx, std::shared_ptr<TriangleMesh> &obj) {
     for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
         assert(gltfAccessor[pos_idx].type == VEC3);
         Vector3f position(pos_data[0], pos_data[1], pos_data[2]);
-        obj->addVertex(vert_idx++, position);
+        obj->addVertex(vert_idx++, position, mesh_group_name);
         pos_data += stride;
     }
     cout << "total vert=" << vert_idx << endl;
 }
 
-void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj) {
+void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id) {
     int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
     int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
     int indices_byte_stride = gltfBufferView[indices_buffer_view].byteStride;
     size_t indices_offset = gltfAccessor[indices_idx].byteOffset +
                             gltfBufferView[indices_buffer_view].byteOffset;
+    std::string mesh_group_name = "MeshGroup" + std::to_string(primitive_id);
 
     cout << "face stride=" << indices_byte_stride
          << ",acc off=" << gltfAccessor[indices_idx].byteOffset << endl;
@@ -876,8 +879,9 @@ void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj) {
                 vert[0] = indices_data[0];
                 vert[1] = indices_data[1];
                 vert[2] = indices_data[2];
-                if (obj->addFace(face_idx, vert) == VERNON_SUCCESS)
+                if (obj->addFace(face_idx, vert, mesh_group_name) == VERNON_SUCCESS) {
                     ++face_idx;
+                }
                 indices_data += stride;
             }
         }
@@ -896,8 +900,9 @@ void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj) {
                 vert[1] = indices_data[1];
                 vert[2] = indices_data[2];
                 // cout<<vert[0]<<" "<<vert[1]<<" "<<vert[2]<<endl;
-                if (obj->addFace(face_idx, vert) == VERNON_SUCCESS)
+                if (obj->addFace(face_idx, vert, mesh_group_name) == VERNON_SUCCESS)  {
                     ++face_idx;
+                }
                 indices_data += stride;
             } else {
                 cout << "not scalar" << endl;
@@ -908,7 +913,7 @@ void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<TriangleMesh> &obj) {
     }
 }
 
-void GLTF::fillTexCoordData(vector<int> &tex_indices, std::shared_ptr<TriangleMesh> &obj) {
+void GLTF::fillTexCoordData(vector<int> &tex_indices, std::shared_ptr<PolygonMesh> &obj) {
     if (!tex_indices.size())
         return;
     for (auto &tex_idx : tex_indices) {
@@ -934,7 +939,7 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, std::shared_ptr<TriangleMe
     }
 }
 
-void GLTF::fillNormalData(int norm_idx, std::shared_ptr<TriangleMesh> &obj) {
+void GLTF::fillNormalData(int norm_idx, std::shared_ptr<PolygonMesh> &obj) {
     if (norm_idx == -1)
         return;
     int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
@@ -959,7 +964,7 @@ void GLTF::fillNormalData(int norm_idx, std::shared_ptr<TriangleMesh> &obj) {
 }
 
 void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
-                         std::shared_ptr<TriangleMesh> &obj) {
+                         std::shared_ptr<PolygonMesh> &obj) {
     if (!joint_indices.size())
         return;
     for (auto &joint_idx : joint_indices) {
@@ -1018,7 +1023,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx,
     }
 }
 
-void GLTF::fillWeightData(vector<int> &weight_indices, std::shared_ptr<TriangleMesh> &obj) {
+void GLTF::fillWeightData(vector<int> &weight_indices, std::shared_ptr<PolygonMesh> &obj) {
     if (!weight_indices.size())
         return;
     for (auto &weight_idx : weight_indices) {
@@ -1201,7 +1206,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
     transform = parent_trans * transform * translation * rotation * scale;
     if (!node_size) {
         if (node.mesh_index != -1) {
-            shared_ptr<TriangleMesh> obj = make_shared<TriangleMesh>();
+            shared_ptr<PolygonMesh> obj = make_shared<PolygonMesh>();
             int mesh_idx = node.mesh_index;
             int skin_idx = node.skin;
             fillSkinData(skin_idx);
@@ -1215,11 +1220,11 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                 int material_idx = gltfMesh[mesh_idx].primitives[k].material;
                 // position data fill
                 cout << "pos data" << endl;
-                fillPositionData(pos_idx, obj);
+                fillPositionData(pos_idx, obj, k);
                 // face index fill
                 cout << "face data"
                      << ", index=" << indices_idx << endl;
-                fillFaceIndex(indices_idx, obj);
+                fillFaceIndex(indices_idx, obj, k);
                 // tex coord data fill
                 cout << "tex data" << endl;
                 fillTexCoordData(
@@ -1377,7 +1382,8 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node,
                                     gltfSampler[occlusionSampler].texParams);
                         }
                     }
-                    obj->applyMaterial(pbr_material);
+                    std::string mesh_group_name = "MeshGroup" + std::to_string(k);
+                    obj->applyMaterial(pbr_material, mesh_group_name);
                 }
             }
             obj->meshFinalized();

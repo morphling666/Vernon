@@ -241,13 +241,14 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     packToGroup(tmp);
 
     bvhRebuild();
-    if (obj->trait != VOXEL_MESH) {
+    // prt
+    /* if (obj->trait != VOXEL_MESH) {
         unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
         BRDF brdf;
         brdf.setScene(this);
         light_transport_coeff[obj.get()] = prt.PrecomputeLightTransportSH(vertex, brdf);
         dynamic_pointer_cast<PolygonMesh>(obj)->updateRenderBuffer(AMBIENT_UPDATE);
-    }
+    }*/
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
@@ -382,17 +383,17 @@ VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
 
 void Scene::initScene() {
     // default light
-    Eigen::Vector3f pos(0, 80, 80);
-    Eigen::Vector3f intensity(5000, 5000, 5000);
-    Eigen::Vector3f lightDir(0, -1, -1);
-    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+//    Eigen::Vector3f pos(0, 80, 80);
+//    Eigen::Vector3f intensity(5000, 5000, 5000);
+//    Eigen::Vector3f lightDir(0, -1, -1);
+//    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
     // cave light
-    // Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    // Eigen::Vector3f radiance(20, 20, 20);
-    // Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-    // unique_ptr<DirectionalLight> default_light(
-    //        new DirectionalLight(radiance, lightDir, pos));
+     Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+     Eigen::Vector3f radiance(20, 20, 20);
+     Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+     unique_ptr<DirectionalLight> default_light(
+            new DirectionalLight(radiance, lightDir, pos));
 
     // pbr light
     /*Eigen::Vector3f pos(100, 0, 100);
@@ -407,9 +408,9 @@ void Scene::initScene() {
     camera.position = Eigen::Vector3f(0.0f, 0.2f, 2.0f);
     camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     // cave camera
-    // camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
-    // Eigen::Vector3f target(2.92191, 0.98, 1.55037);
-    // camera.direction = (target - camera.position).normalized();
+//     camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+//     Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+//     camera.direction = (target - camera.position).normalized();
 
     // pbr camera
     // camera.position = Eigen::Vector3f(0.0f, 80, 300);
