@@ -12,47 +12,43 @@ Fluid::Fluid(BoundBoxType type) {
 }
 
 Fluid::Fluid(Object *o, FluidSolver st) {
-//    solver_type = st;
-//    trait = FLUID;
-//    if (o->trait != PLANE) {
-//        cerr << "Object should be plane" << endl;
-//        return;
-//    }
-//    obj = dynamic_cast<Plane *>(o);
+    solver_type = st;
+    trait = FLUID;
+    obj = dynamic_cast<Plane *>(o);
 }
 
 void Fluid::initStatus() {
-//    obj->get_mesh()->getVertex(particle);
-//    init_particle = particle;
-//    height.resize(obj->M + 1);
-//    velocity.resize(obj->M + 1);
-//    for (size_t i = 0; i <= obj->M; ++i) {
-//        vector<float> tmp_height;
-//        vector<float> tmp_v;
-//        for (size_t j = 0; j <= obj->N; ++j) {
-//            tmp_height.emplace_back(particle[i * (obj->N + 1) + j].y() + 1.0f);
-//            tmp_v.emplace_back(0.0f);
-//        }
-//        height[i] = tmp_height;
-//        velocity[i] = tmp_v;
-//    }
-//    old_height = height;
-//    new_height = height;
+    obj->getVertices(particle);
+    init_particle = particle;
+    height.resize(obj->M + 1);
+    velocity.resize(obj->M + 1);
+    for (size_t i = 0; i <= obj->M; ++i) {
+        vector<float> tmp_height;
+        vector<float> tmp_v;
+        for (size_t j = 0; j <= obj->N; ++j) {
+            tmp_height.emplace_back(particle[i * (obj->N + 1) + j].y() + 1.0f);
+            tmp_v.emplace_back(0.0f);
+        }
+        height[i] = tmp_height;
+        velocity[i] = tmp_v;
+    }
+    old_height = height;
+    new_height = height;
 }
 
 int tt = 0;
 
 void Fluid::resetStatus() {
-//    particle = init_particle;
-//    obj->get_mesh()->updateVertex(particle);
-//    for (size_t i = 0; i <= obj->M; ++i) {
-//        for (size_t j = 0; j <= obj->N; ++j) {
-//            height[i][j] = particle[i * (obj->N + 1) + j].y() + 1.0f;
-//            velocity[i][j] = 0.0f;
-//        }
-//    }
-//    old_height = height;
-//    tt = 0;
+    particle = init_particle;
+    dynamic_cast<PolygonMesh *>(obj)->updateVertex(particle);
+    for (size_t i = 0; i <= obj->M; ++i) {
+        for (size_t j = 0; j <= obj->N; ++j) {
+            height[i][j] = particle[i * (obj->N + 1) + j].y() + 1.0f;
+            velocity[i][j] = 0.0f;
+        }
+    }
+    old_height = height;
+    tt = 0;
 }
 
 void Fluid::preprocessStatus(float delta_t) {
@@ -145,15 +141,15 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     }
 }
 
-void Fluid::collisionHandle(PhysicalElement *pe, float delta_t) {}
+void Fluid::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {}
 
 void Fluid::postprocessStatus() {
-//    for (size_t i = 0; i <= obj->M; ++i) {
-//        for (size_t j = 0; j <= obj->N; ++j) {
-//            particle[i * (obj->N + 1) + j].y() = new_height[i][j] - 1.0f;
-//        }
-//    }
-//    obj->get_mesh()->updateVertex(particle);
+    for (size_t i = 0; i <= obj->M; ++i) {
+        for (size_t j = 0; j <= obj->N; ++j) {
+            particle[i * (obj->N + 1) + j].y() = new_height[i][j] - 1.0f;
+        }
+    }
+    obj->updateVertex(particle);
 }
 
 }

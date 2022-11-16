@@ -16,7 +16,6 @@ SOURCES += \
     mainwindow.cpp \
     Scene.cpp \
     animation/animation.cpp \
-    procedual_generator/terrain.cpp \
     stroke/stroke.cpp \
     env.cpp \
     logger/logger.cpp \
@@ -27,6 +26,7 @@ SOURCES += \
     render/material/*.cpp \
     render/light/*.cpp \
     physical_engine/*.cpp \
+    procedual_generator/*.cpp \
     utils/*.cpp
 
 HEADERS += \
@@ -35,7 +35,6 @@ HEADERS += \
     Scene.h \
     types/types.h \
     animation/animation.h \
-    procedual_generator/terrain.h \
     stroke/stroke.h \
     env.h \
     logger/logger.h \
@@ -46,6 +45,7 @@ HEADERS += \
     render/material/*.h \
     render/light/*.h \
     physical_engine/*.h \
+    procedual_generator/*.h \
     utils/*.h
 
 FORMS += \
@@ -68,27 +68,9 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 DISTFILES += \
-    shaders/coordinate.frag \
-    shaders/coordinate.vert \
-    shaders/cube_map.frag \
-    shaders/cube_map.vert \
-    shaders/default.frag \
-    shaders/default.vert \
-    shaders/default_edge.frag \
-    shaders/default_edge.vert \
-    shaders/default_vertex.frag \
-    shaders/default_vertex.vert \
-    shaders/scene.frag \
-    shaders/scene.vert \
-    shaders/shadow_map.frag \
-    shaders/shadow_map.vert \
-    shaders/gbuffer.frag \
-    shaders/gbuffer.vert \
-    shaders/ssr.frag \
-    shaders/ssr.vert \
-    shaders/geodesic.frag \
-    shaders/geodesic.vert \
-    shaders/stroke.frag \
-    shaders/stroke.vert \
-    shaders/edit_mode/shading_stroke.vert \
-    shaders/edit_mode/shading_stroke.frag
+    shaders/*.vert \
+    shaders/*.frag \
+    shaders/edit_mode/*.vert \
+    shaders/edit_mode/*.frag \
+    shaders/terrain/*.vert \
+    shaders/terrain/*.frag

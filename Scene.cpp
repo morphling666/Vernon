@@ -389,17 +389,22 @@ void Scene::initScene() {
 //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
     // cave light
-     Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-     Eigen::Vector3f radiance(20, 20, 20);
-     Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-     unique_ptr<DirectionalLight> default_light(
-            new DirectionalLight(radiance, lightDir, pos));
+//     Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+//     Eigen::Vector3f radiance(20, 20, 20);
+//     Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+//     unique_ptr<DirectionalLight> default_light(
+//            new DirectionalLight(radiance, lightDir, pos));
 
     // pbr light
     /*Eigen::Vector3f pos(100, 0, 100);
     Eigen::Vector3f radiance(100, 100, 100);
     Eigen::Vector3f lightDir(0, -1, -1);
     unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));*/
+
+     Eigen::Vector3f pos(0, 300, 300);
+     Eigen::Vector3f intensity(50000, 50000, 50000);
+     Eigen::Vector3f lightDir(0, -1, -1);
+     unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
 
     AddLight(std::move(default_light));
 
@@ -417,11 +422,11 @@ void Scene::initScene() {
     // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     float ratio = static_cast<float>(current_window->width()) / static_cast<float>(current_window->height());
     projection = glm::perspective(glm::radians(45.0f), ratio, 0.01f, 1000.0f);
-
+    //projection = glm::ortho<float>(-1000.0, 1000.0, -1000.0, 1000.0, 0.01, 1000.0f);
     translation = camera.getTranslationMatrix();
     rotation = camera.getRotateMatrix();
     view = rotation * translation;
-    //view = translation * rotation;
+
 
     vector<std::string> faces{
         vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
@@ -486,9 +491,9 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
     // terrain generating
-//    Terrain terrain;
-//    shared_ptr<Object> plane(terrain.perlinNoiseMathod(100));
-//    AddObject(plane);
+//    terrain = make_unique<Terrain>(300, 300, 50);
+//    terrain->generate();
+//    terrain->addToScene(this);
 }
 
 void Scene::initEditView() {
@@ -862,6 +867,11 @@ void Scene::subdivision(int level) {
     for (auto &group_id: selected_groups) {
         for (auto &index : group_to_object[group_id]) {
             objects[index]->subdivision(CATNULLCLARK_SUBDIVISION, level);
+//            for(int i=0;i<8000;++i) {
+//                dynamic_pointer_cast<PolygonMesh>(objects[index])->deleteFace(i);
+//                dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
+//            }
+            //dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
             //shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
             //poly->geodesicDistanceWithHeatFlow(0);
         }
@@ -1048,7 +1058,7 @@ void Scene::renderGameView() {
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     glDeleteRenderbuffers(1, &rboDepth);
     renderEnvironment();
-    // render_default();
+    //render_default();
     if (active_stroke) {
         active_stroke->strokeDisplay();
     }
@@ -1060,6 +1070,8 @@ void Scene::renderGameView() {
             group_to_coord[group_id]->render();
         }
     }
+    if (terrain)
+        terrain->render();
 
 //    int width = 2 * current_window->width();
 //    int height = 2 * current_window->height();
@@ -1070,13 +1082,21 @@ void Scene::renderGameView() {
 //    ++render_num;
 }
 
+void Scene::animationPlay(float ts) {
+    cout<<"animation before"<<endl;
+    if (animation)
+        animation->update(ts);
+    cout<<"motion before"<<endl;
+    motion.update();
+    cout<<"motion after"<<endl;
+}
+
 void Scene::initMotion(float fps) {
     motion.setFrame(fps);
-//    for (auto &obj : objects) {
-//        Material *m = obj->get_mesh()->getMaterial();
-//        if (m->sim_elem)
-//            motion.addObject(obj);
-//    }
+    for (auto &obj : objects) {
+        motion.addObject(obj.second);
+    }
+    cout<<"init mtion"<<endl;
 }
 
 void Scene::resetMotion() { motion.reset(); }

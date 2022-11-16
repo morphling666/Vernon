@@ -80,6 +80,11 @@ std::unordered_map<int, HalfEdgeFace *> &PolygonMesh::getFaces() {
     return face_map;
 }
 
+void PolygonMesh::getVertices(unordered_map<int, Vector3f> &vertices) {
+    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        vertices[it->first] = it->second->position;
+    }
+}
 
 float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &p) {
     int n = edge_set->size();
@@ -641,7 +646,7 @@ void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicalElement> &pe) {
 
 void PolygonMesh::resetPhysicalTrait() {
     for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
-        it->second.sim_elem = make_shared<PhysicalElement>();
+        it->second.sim_elem.reset();
     }
 }
 
@@ -1333,7 +1338,7 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
         delete vertex_set;
     }
     cout << "MST begin" << endl;
-    Graph *MSTGraph = g.MST(idx);
+    unique_ptr<Graph> MSTGraph = g.MST(idx);
 
     if (normals[idx](2) < 0.0f) {
         cout << "here" << endl;
@@ -1678,15 +1683,30 @@ void PolygonMesh::MeanCurvature(int mode) {
 }
 
 std::unique_ptr<std::vector<HalfEdgeEdge *>> PolygonMesh::getAdjacentEdge(int index) {
-    HalfEdgeVertex *vertex = vertex_map[index];
-    HalfEdgeEdge *edge = vertex->edge;
     unique_ptr<vector<HalfEdgeEdge *>> edge_set(new vector<HalfEdgeEdge *>());
+    if (vertex_map.find(index) == vertex_map.end())
+        return edge_set;
+    HalfEdgeVertex *vertex = vertex_map[index];
+    if (!vertex) {
+        cout<<"vertex is null"<<endl;
+        return edge_set;
+    }
+    HalfEdgeEdge *edge = vertex->edge;
     if (!edge)
         return edge_set;
     do {
+        if (!edge->pair) {
+            cout<<"no pair edge error"<<endl;
+            break;
+        }
+        if (!edge->pair->next) {
+            cout<<"adjacent edge error"<<endl;
+            break;
+        }
         edge = edge->pair->next;
         edge_set->emplace_back(edge);
     } while (edge != vertex->edge);
+    //cout<<"getAdjacentEdge end"<<endl;
     return edge_set;
 }
 
@@ -2251,10 +2271,15 @@ void PolygonMesh::meshFinalized() {
         }
         mesh_group["VernonDefaultMeshGroup"] = whole_mesh;
     }
+    cout<<"phase 0"<<endl;
+    ComputeVertexNormal();
+    cout<<"phase 5"<<endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         updateErrorMap(i, getAdjacentEdge(i));
     }
+    edge_pair.clear();
+    cout<<"phase 1"<<endl;
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.first;
         int v = it->first.second;
@@ -2273,7 +2298,7 @@ void PolygonMesh::meshFinalized() {
             vertex_map[it->first.second]->isBoundary = false;
         }
     }
-    ComputeVertexNormal();
+    cout<<"phase 2"<<endl;
     // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 16, 0.0f);
 
@@ -2305,6 +2330,7 @@ void PolygonMesh::meshFinalized() {
     coord.origin /= vertex_map.size();
     Texture tex;
     for (auto group = mesh_group.begin(); group != mesh_group.end(); ++group) {
+        triangle_index_buffer[group->first][group->second.material].clear();
         if (group->second.material->diffuseTextureId == -1) {
             group->second.material->diffuseTextureId = tex.createTexture(group->second.material->getKd());
         }
@@ -2325,6 +2351,7 @@ void PolygonMesh::meshFinalized() {
         group->second.parent = this;
     }
     buildHierachyBoundBox();
+    cout<<"end phase"<<endl;
     // findBoundries();
 }
 
@@ -2530,6 +2557,10 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
 VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx, const string &mesh_group_name) {
     if (face_map.find(idx) != face_map.end()) {
         cout << "face "<<idx<<"is existed"<<endl;
+        return VERNON_ERROR;
+    }
+    if (vert_idx.size() < 3) {
+        cout << "vertex number is less than 3"<<endl;
         return VERNON_ERROR;
     }
     // cout<<"face idx="<<idx<<endl;
@@ -2901,6 +2932,8 @@ void PolygonMesh::edgeContraction(int u, int v, Vector3f &newPos,
 }
 
 void PolygonMesh::deleteFace(int idx) {
+    if (face_map.find(idx) == face_map.end())
+        return;
     HalfEdgeEdge *edge = face_map[idx]->edge;
     HalfEdgeEdge *tmp = edge;
     vector<HalfEdgeEdge *> edge_set;
@@ -2908,20 +2941,71 @@ void PolygonMesh::deleteFace(int idx) {
         edge_set.emplace_back(tmp);
         tmp = tmp->next;
     } while (tmp != edge);
-    for (int i = 0; i < edge_set.size(); ++i) {
+    int edge_size = edge_set.size();
+    std::unordered_map<int, int> edge_traits;
+    std::unordered_map<int, int> vertex_adj_edges;
+    cout<<"edge size="<<edge_size<<endl;
+    for (int i = 0; i < edge_size; ++i) {
+        int u = edge_set[i]->pair->vertex->vertex_id;
+        vertex_adj_edges[u] = getAdjacentEdge(u)->size();
         if (edge_set[i]->pair->isBoundary) {
-            int v = edge_set[i]->vertex->vertex_id;
-            int u = edge_set[i]->pair->vertex->vertex_id;
-            cout << "boundry" << endl;
+            edge_traits[i] = 0;
         } else {
-            edge_set[i]->isBoundary = true;
-            edge_set[i]->vertex->isBoundary = true;
+            edge_traits[i] = 1;
         }
     }
+    for (int i = 0; i < edge_size; ++i) {
+        int k = (i - 1) < 0? (edge_size - 1): (i - 1);
+        int v = edge_set[i]->vertex->vertex_id;
+        int u = edge_set[i]->pair->vertex->vertex_id;
+        if (edge_traits[i] == 0) {
+            cout<<"cur is boundry"<<endl;
+            if (edge_traits[k] == 1) {
+                cout<<"prev is not boundry"<<endl;
+                edge_map[pair<int, int>(u, v)]->prev->next = edge_map[pair<int, int>(v, u)]->next;
+                edge_map[pair<int, int>(v, u)]->next->prev = edge_map[pair<int, int>(u, v)]->prev;
+                vertex_map[u]->edge = edge_map[pair<int, int>(v, u)]->next;
+            } else {
+                cout<<"prev is boundry adjacent size="<<vertex_adj_edges[u]<<endl;
+                if (vertex_adj_edges[u] > 3) {
+                    edge_map[pair<int, int>(u, v)]->prev->pair->prev->next = edge_map[pair<int, int>(u, v)]->pair->next;
+                    edge_map[pair<int, int>(u, v)]->pair->next->prev = edge_map[pair<int, int>(u, v)]->prev->pair->prev;
+                    vertex_map[u]->edge= edge_map[pair<int, int>(u, v)]->pair->next;
+                } else
+                    vertex_map[u]->edge= NULL;
+            }
+        } else {
+            cout<<"cur is not boundry"<<endl;
+            edge_set[i]->isBoundary = true;
+            edge_set[i]->vertex->isBoundary = true;
+            edge_set[i]->face = NULL;
+            if (edge_traits[k] == 0) {
+                cout<<"prev is boundry"<<endl;
+                edge_map[pair<int, int>(u, v)]->prev = edge_map[pair<int, int>(u, v)]->prev->pair->prev;
+                edge_map[pair<int, int>(u, v)]->prev->next = edge_map[pair<int, int>(u, v)];
+                vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
+            }
+        }
+        //cout<<"edge end"<<endl;
+    }
+    for (int i = 0; i < edge_size; ++i) {
+        int v = edge_set[i]->vertex->vertex_id;
+        int u = edge_set[i]->pair->vertex->vertex_id;
+        if (edge_traits[i] == 0) {
+            delete edge_map[pair<int, int>(u, v)];
+            delete edge_map[pair<int, int>(v, u)];
+            edge_map.erase(pair<int, int>(u, v));
+            edge_map.erase(pair<int, int>(v, u));
+        }
+    }
+    delete face_map[idx];
     face_map.erase(idx);
-    cout << "before" << endl;
-    ComputeVertexNormal();
-    cout << "end" << endl;
+    faces_index[idx].clear();
+    for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
+        if (it->second.face_index.find(idx) != it->second.face_index.end())
+            it->second.face_index.erase(idx);
+    }
+    cout<<"delete end, max face_idx="<<max_face_idx<<",delete idx="<<idx<<endl;
 }
 
 void PolygonMesh::generateLOD(int level) {
@@ -4157,7 +4241,7 @@ bool circle(Vector3f &a, Vector3f &b, Vector3f &c, Vector3f &o) {
     float F = C * (a.x() + c.x()) + D * (a.y() + c.y());
     float G = 2 * (A * (c.y() - b.y()) - B * (c.x() - b.x()));
 
-    if (G == 0)
+    if (abs(G) < 1e-6)
         return false; // Points are co-linear.
 
     // Point o is the center of the circle.
@@ -4169,8 +4253,8 @@ bool circle(Vector3f &a, Vector3f &b, Vector3f &c, Vector3f &o) {
 }
 
 void PolygonMesh::generateVoronoi(PolygonMesh *voronoi) {
-    ComputeVertexNormal();
-    std::map<Eigen::Vector3f, int, VectorCmp> vertex_set;
+    //std::map<Eigen::Vector3f, int, VectorCmp> vertex_set;
+    std::unordered_set<int> vertex_set;
     int idx = 0;
     int face_idx = 0;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -4178,7 +4262,7 @@ void PolygonMesh::generateVoronoi(PolygonMesh *voronoi) {
         if (!vertex_map[i]->isBoundary) {
             unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(i);
             int m = edge_set->size();
-            if (m != 0) {
+            if (m >= 3) {
                 vector<int> tmp;
                 for (int j = m - 1; j >= 0; --j) {
                     HalfEdgeVertex *v = edge_set->at(j)->vertex;
@@ -4188,13 +4272,12 @@ void PolygonMesh::generateVoronoi(PolygonMesh *voronoi) {
                     int v_id;
                     if (circle(vertex_map[i]->position, u->position,
                                v->position, o)) {
-                        if (vertex_set.find(o) == vertex_set.end()) {
-                            voronoi->addVertex(idx, o);
-                            v_id = idx;
-                            ++idx;
-                        } else {
-                            v_id = vertex_set[o];
+                        int face_id = edge_set->at(j)->face->face_id;
+                        if (vertex_set.find(face_id) == vertex_set.end()) {
+                            voronoi->addVertex(face_id, o);
+                            vertex_set.insert(face_id);
                         }
+                        v_id = face_id;
                         tmp.emplace_back(v_id);
                     }
                 }
@@ -4202,7 +4285,18 @@ void PolygonMesh::generateVoronoi(PolygonMesh *voronoi) {
             }
         }
     }
-    voronoi->ComputeVertexNormal();
+    voronoi->meshFinalized();
+}
+
+std::unique_ptr<Graph> PolygonMesh::mapToGraph() {
+    std::unique_ptr<Graph> graph = make_unique<Graph>();
+    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+        int u = it->first.first;
+        int v = it->first.second;
+        EdgeNode e(u, v);
+        graph->addEdge(e);
+    }
+    return graph;
 }
 
 void PolygonMesh::meshImprove(std::map<Eigen::Vector3f, int, VectorCmp> &points_map) {

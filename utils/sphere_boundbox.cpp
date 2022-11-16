@@ -21,6 +21,18 @@ SphereBoundBox::SphereBoundBox(vector<Vector3f> &points) : BoundBox(points) {
     box_type = SPHERE_BOX;
 }
 
+SphereBoundBox::SphereBoundBox(unordered_map<int, Vector3f> &points) : BoundBox(points) {
+    float diameter = maxVertex.x() - minVertex.x();
+    float range_y = maxVertex.y() - minVertex.y();
+    float range_z = maxVertex.z() - minVertex.z();
+    if (diameter > range_y)
+        diameter = range_y;
+    if (diameter > range_z)
+        diameter = range_z;
+    radius_ = diameter / 2.0f;
+    box_type = SPHERE_BOX;
+}
+
 SphereBoundBox::SphereBoundBox(const SphereBoundBox &sbb) {
     minVertex = sbb.minVertex;
     maxVertex = sbb.maxVertex;
@@ -38,6 +50,19 @@ SphereBoundBox &SphereBoundBox::operator=(const SphereBoundBox &sbb) {
     isInit = sbb.isInit;
     box_type = sbb.box_type;
     return *this;
+}
+
+void SphereBoundBox::buildBox(unordered_map<int, Vector3f> &points) {
+    BoundBox::buildBox(points);
+    float diameter = maxVertex.x() - minVertex.x();
+    float range_y = maxVertex.y() - minVertex.y();
+    float range_z = maxVertex.z() - minVertex.z();
+    if (diameter > range_y)
+        diameter = range_y;
+    if (diameter > range_z)
+        diameter = range_z;
+    radius_ = diameter / 2.0f;
+    box_type = SPHERE_BOX;
 }
 
 void SphereBoundBox::buildBox(vector<Vector3f> &points) {

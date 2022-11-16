@@ -21,7 +21,7 @@ public:
     void setElaticity(float k) { elasticity = k; }
     void implicitClothSolver(float delta_t);
     void PBDSolver(float delta_t);
-    void collisionHandle(PhysicalElement *pe, float delta_t);
+    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
     void postprocessStatus();
     ~Cloth() {}
     Object *obj;
@@ -29,9 +29,9 @@ public:
     float mass = 0.1;
     SolverType solver_type = IMPLICIT;
     std::vector<EdgePair> edges;
-    std::vector<Eigen::Vector3f> points;
-    std::vector<Eigen::Vector3f> init_points;
-    std::vector<Eigen::Vector3f> velocity;
+    std::unordered_map<int, Eigen::Vector3f> points;
+    std::unordered_map<int, Eigen::Vector3f> init_points;
+    std::unordered_map<int, Eigen::Vector3f> velocity;
     std::unordered_set<int> fixed_points;
 };
 

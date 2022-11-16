@@ -21,14 +21,15 @@ void Cloth::initStatus() {
         cerr << "object uninitialized" << endl;
         return;
     }
-//    Mesh *mesh = obj->get_mesh();
-//    mesh->getVertex(points);
-//    init_points = points;
-//    mesh->getEdges(edges);
-//    mesh->getNeighbourEdges(edges);
-//    velocity.resize(points.size(), Vector3f::Zero());
-//    fixed_points.insert(0);
-//    fixed_points.insert(2);
+    PolygonMesh *mesh = dynamic_cast<PolygonMesh *>(obj);
+    mesh->getVertices(points);
+    init_points = points;
+    mesh->getNeighbourEdges(edges);
+    for (auto it = points.begin(); it != points.end(); ++it) {
+        velocity[it->first] = Vector3f::Zero();
+    }
+    fixed_points.insert(0);
+    fixed_points.insert(2);
 }
 
 void Cloth::preprocessStatus(float delta_t) {
@@ -45,39 +46,42 @@ void Cloth::preprocessStatus(float delta_t) {
     }
 }
 
-void Cloth::collisionHandle(PhysicalElement *pe, float delta_t) {
-//    float dampling = 0.5;
-//    if (pe->trait == RIGID_BODY) {
-//        RigidBody *rigid = dynamic_cast<RigidBody *>(pe);
-//        if (rigid->box_type == SPHERE_BOX) {
-//            Vector3f centroid = rigid->sbb.getCenter();
-//            float r = rigid->sbb.radius;
-//            for (int i = 0; i < points.size(); ++i) {
-//                if (fixed_points.find(i) == fixed_points.end() &&
-//                    rigid->sbb.isInBox(points[i])) {
-//                    Vector3f delta_v =
-//                        (centroid + r * (points[i] - centroid).normalized() -
-//                         points[i]) /
-//                        delta_t;
-//                    delta_v *= dampling;
-//                    velocity[i] += delta_v;
-//                    points[i] =
-//                        centroid + r * (points[i] - centroid).normalized();
-//                }
-//            }
-//        }
-//    }
+void Cloth::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
+    float dampling = 0.5;
+    if (pe->trait == RIGID_BODY) {
+        shared_ptr<RigidBody> rigid = dynamic_pointer_cast<RigidBody>(pe);
+        if (rigid->box_type == SPHERE_BOX) {
+            Vector3f centroid = rigid->sbb.getCenter();
+            float r = rigid->sbb.radius();
+            for (auto it = points.begin(); it != points.end(); ++it) {
+                int i = it->first;
+                if (fixed_points.find(i) == fixed_points.end() &&
+                    rigid->sbb.isInBox(points[i])) {
+                    Vector3f delta_v =
+                        (centroid + r * (points[i] - centroid).normalized() -
+                         points[i]) /
+                        delta_t;
+                    delta_v *= dampling;
+                    velocity[i] += delta_v;
+                    points[i] =
+                        centroid + r * (points[i] - centroid).normalized();
+                }
+            }
+        }
+    }
 }
 
 void Cloth::postprocessStatus() {
-//    obj->get_mesh()->updateVertex(points);
+    dynamic_cast<PolygonMesh *>(obj)->updateVertex(points);
 }
 
 void Cloth::resetStatus() {
-//    points = init_points;
-//    obj->get_mesh()->updateVertex(init_points);
-//    for (int i = 0; i < points.size(); ++i)
-//        velocity[i].setZero();
+    points = init_points;
+    dynamic_cast<PolygonMesh *>(obj)->updateVertex(init_points);
+    for (auto it = points.begin(); it != points.end(); ++it) {
+        int i = it->first;
+        velocity[i].setZero();
+    }
 }
 
 void Cloth::implicitClothSolver(float delta_t) {
@@ -86,7 +90,8 @@ void Cloth::implicitClothSolver(float delta_t) {
     float g = 9.8;
     // elasticity = 24.0f;
     vector<Vector3f> points_bar(points.size(), Vector3f::Zero());
-    for (int i = 0; i < points.size(); ++i) {
+    for (auto it = points.begin(); it != points.end(); ++it) {
+        int i = it->first;
         if (fixed_points.find(i) == fixed_points.end()) {
             velocity[i] *= dampling;
             points_bar[i] = points[i] + velocity[i] * delta_t;
@@ -94,7 +99,8 @@ void Cloth::implicitClothSolver(float delta_t) {
     }
     for (int k = 0; k < K; ++k) {
         vector<Vector3f> gradient(points.size(), Vector3f::Zero());
-        for (int i = 0; i < points.size(); ++i) {
+        for (auto it = points.begin(); it != points.end(); ++it) {
+            int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
                 gradient[i] =
                     mass * (points[i] - points_bar[i]) / pow(delta_t, 2.0f);
@@ -114,7 +120,8 @@ void Cloth::implicitClothSolver(float delta_t) {
                     elasticity * (1.0f - edge.length / cur_len) * tmp;
             }
         }
-        for (int i = 0; i < points.size(); ++i) {
+        for (auto it = points.begin(); it != points.end(); ++it) {
+            int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
                 gradient[i] -= Vector3f(0.0f, -mass * g, 0.0f);
                 points[i] -= 1.0f /
@@ -123,7 +130,8 @@ void Cloth::implicitClothSolver(float delta_t) {
             }
         }
     }
-    for (int i = 0; i < points.size(); ++i) {
+    for (auto it = points.begin(); it != points.end(); ++it) {
+        int i = it->first;
         if (fixed_points.find(i) == fixed_points.end()) {
             velocity[i] += (points[i] - points_bar[i]) / delta_t;
         }
@@ -136,7 +144,8 @@ void Cloth::PBDSolver(float delta_t) {
     float g = 9.8;
     float a = 0.2;
     vector<Vector3f> forces(points.size(), Vector3f(0.0f, -mass * g, 0.0f));
-    for (int i = 0; i < points.size(); ++i) {
+    for (auto it = points.begin(); it != points.end(); ++it) {
+        int i = it->first;
         if (fixed_points.find(i) == fixed_points.end()) {
             // points[i] += delta_t * velocity[i];
             velocity[i] += Vector3f(0.0f, -g * delta_t, 0.0f);
@@ -145,8 +154,13 @@ void Cloth::PBDSolver(float delta_t) {
         }
     }
     for (int k = 0; k < K; ++k) {
-        vector<Vector3f> sum_x(points.size(), Vector3f::Zero());
-        vector<int> sum_n(points.size(), 0);
+        unordered_map<int, Vector3f> sum_x;
+        unordered_map<int, int> sum_n;
+        for (auto it = points.begin(); it != points.end(); ++it) {
+            int i = it->first;
+            sum_x[i] = Vector3f::Zero();
+            sum_n[i] = 0;
+        }
         for (auto &edge : edges) {
             int u = edge.u;
             int v = edge.v;
@@ -163,7 +177,8 @@ void Cloth::PBDSolver(float delta_t) {
                 sum_n[v] += 1;
             }
         }
-        for (int i = 0; i < points.size(); ++i) {
+        for (auto it = points.begin(); it != points.end(); ++it) {
+            int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
                 velocity[i] +=
                     ((a * points[i] + sum_x[i]) / (a + sum_n[i]) - points[i]) /

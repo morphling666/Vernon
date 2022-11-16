@@ -2,14 +2,13 @@
 #define MYOPENGLWIDGET_H
 
 #include "Scene.h"
-//#include "basic_shape/cube.h"
-//#include "basic_shape/plane.h"
-//#include "basic_shape/sphere.h"
 #include "utils/gltf.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
+#include "utils/thread_pool.h"
 #include "geometry/voronoi/voronoi.h"
+
 #include <QFileDialog>
 #include <QKeyEvent>
 #include <QOpenGLFunctions>
@@ -29,7 +28,8 @@ QT_END_NAMESPACE
 
 class MyOpenGLWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
-    explicit MyOpenGLWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
+    explicit MyOpenGLWidget(QWidget *parent = nullptr):
+        QOpenGLWidget(parent), thread_pool(4) {
         scene = new Vernon::Scene(width(), height());
         scene->setCurrentWindow(this);
         // voro = new Voronoi();
@@ -71,7 +71,6 @@ public:
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
     ~MyOpenGLWidget();
 
-private:
     Ui::MainWindow *ui;
     bool active = false;
     unsigned long long timestamp = 0;
@@ -80,6 +79,7 @@ private:
     Vernon::Scene *scene;
     Vernon::Voronoi *voro;
     QPointF press_pos;
+    Vernon::ThreadPool thread_pool;
 };
 
 #endif // MYOPENGLWIDGET_H

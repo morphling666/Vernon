@@ -9,8 +9,10 @@ class SphereBoundBox : public BoundBox {
 public:
     SphereBoundBox();
     SphereBoundBox(std::vector<Eigen::Vector3f> &points);
+    SphereBoundBox(std::unordered_map<int, Eigen::Vector3f> &points);
     SphereBoundBox(const SphereBoundBox &sbb);
     SphereBoundBox &operator=(const SphereBoundBox &sbb);
+    void buildBox(std::unordered_map<int, Eigen::Vector3f> &points);
     void buildBox(std::vector<Eigen::Vector3f> &points);
     void Union(BoundBox &box);
     float surfaceArea();

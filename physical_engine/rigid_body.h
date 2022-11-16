@@ -1,7 +1,7 @@
 #ifndef RIGID_BODY_H
 #define RIGID_BODY_H
 
-#include "geometry/object.h"
+#include "geometry/mesh/polygon_mesh.h"
 #include "types/types.h"
 #include "physical_element.h"
 
@@ -20,7 +20,7 @@ struct RigidBody : public PhysicalElement {
     void resetStatus();
     void preprocessStatus(float delta_t);
     void postprocessStatus();
-    void collisionHandle(PhysicalElement *pe, float delta_t);
+    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
     ~RigidBody() {}
     float mass;
     Eigen::Matrix3f Ibody;
@@ -39,9 +39,10 @@ struct RigidBody : public PhysicalElement {
     Eigen::Vector3f torque;
     std::vector<int> F_index;
     std::vector<Eigen::Vector3f> F;
-    std::vector<Eigen::Vector3f> particle;
-    std::vector<Eigen::Vector3f> init_particle;
-    // BoundBox box;
+    std::unordered_map<int, Eigen::Vector3f> particle;
+    std::unordered_map<int, Eigen::Vector3f> init_particle;
+    BoundBox aabb;
+    SphereBoundBox sbb;
     Object *obj;
 };
 

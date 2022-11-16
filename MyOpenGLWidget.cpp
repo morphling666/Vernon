@@ -223,13 +223,32 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     update();
 }
 
+void animitionPlay(MyOpenGLWidget *window) {
+    float fps = window->ui->fps->value();
+    double interval = 1000.0 / fps;
+    window->scene->initMotion(fps);
+    while (true) {
+        auto now = chrono::system_clock::now();
+        auto ms =
+            chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
+        window->timestamp = ms.count();
+        if (window->timestamp - window->prev_timpstamp >
+            static_cast<unsigned long long>(interval)) {
+            window->scene->animationPlay(window->timestamp);
+            window->repaint();
+            window->prev_timpstamp = window->timestamp;
+        }
+    }
+}
+
 void MyOpenGLWidget::simulation_start() {
+    //std::future<void> result = thread_pool.submit(animitionPlay, this);
+    //result.get();
     double sim_time = ui->sim_time->value();
     float fps = ui->fps->value();
     double interval = 1000.0 / fps;
     scene->initMotion(fps);
     int times = static_cast<int>(sim_time * fps);
-    // int times = 60;
     while (times) {
         auto now = chrono::system_clock::now();
         auto ms =
@@ -237,7 +256,7 @@ void MyOpenGLWidget::simulation_start() {
         timestamp = ms.count();
         if (timestamp - prev_timpstamp >
             static_cast<unsigned long long>(interval)) {
-            scene->updateMotion();
+            scene->animationPlay(time_stamp);
             repaint();
             --times;
             prev_timpstamp = timestamp;
@@ -252,6 +271,7 @@ void MyOpenGLWidget::simulation_reset() {
 
 void MyOpenGLWidget::material_apply() {
     scene->applyMaterial();
+    scene->applyPhysicalTrait();
     update();
 }
 

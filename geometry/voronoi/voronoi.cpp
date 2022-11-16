@@ -507,6 +507,38 @@ void Voronoi::genDVPair() {
     while (!events.empty()) {
         processEvent(idx++);
     }
+    DelaunayMesh->meshFinalized();
+    DelaunayMesh->generateVoronoi(VoronoiMesh);
+}
+
+void Voronoi::genDVPair(vector<Vector3f> &points) {
+    cout<<"before gen delaunay"<<endl;
+    resetRuntimeResource();
+    int points_num = points.size();
+    for (int i = 0; i < points_num; ++i) {
+        //cout<<points[i]<<endl;
+        if (points_map.find(points[i]) == points_map.end())
+            points_map.insert(pair<Vector3f, int>(points[i], i));
+        else
+            continue;
+    }
+    auto it = points_map.begin();
+    int idx = 0;
+    while (it != points_map.end()) {
+        Vector3f e = it->first;
+        if (!events.empty() && events.top().lowest_y > e.y()) {
+            processEvent(idx++);
+        } else {
+            processVertex(e, it->second);
+            ++it;
+        }
+    }
+    while (!events.empty()) {
+        processEvent(idx++);
+    }
+    cout<<"before finalize"<<endl;
+    DelaunayMesh->meshFinalized();
+    cout<<"after finalize"<<endl;
     DelaunayMesh->generateVoronoi(VoronoiMesh);
 }
 

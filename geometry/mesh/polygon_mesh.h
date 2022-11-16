@@ -156,6 +156,13 @@ public:
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
     }
+    void updateVertex(std::unordered_map<int, Eigen::Vector3f> &vertex) {
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
+            it->second->position = vertex[it->first];
+        ComputeVertexNormal();
+        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
+        buildHierachyBoundBox();
+    }
     void updateVertexTexCoord(std::unordered_map<int, HalfEdgeVertex *> &vertex) {
         vertex_map = vertex;
         updateRenderBuffer(TEX_COORD_UPDATE);
@@ -175,7 +182,8 @@ public:
     std::unordered_map<int, HalfEdgeVertex *> &getVertices();
     std::map<std::pair<int, int>, HalfEdgeEdge *> &getEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
-    std::unordered_map<int, HalfEdgeVertex *> &getVertices() const;
+    void getVertices(std::unordered_map<int, Eigen::Vector3f> &vertices);
+    std::vector<std::vector<int>> &getFaceIndex() { return faces_index; }
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
     std::unordered_map<std::string, MeshGroup> &getMeshGroup() { return mesh_group; }
     // new version with smart pointer
@@ -197,6 +205,7 @@ public:
     void setVertexJoint(int idx, std::vector<Joint *> &joints) {
         vertex_map[idx]->skin.joints = joints;
     }
+    std::unique_ptr<Graph> mapToGraph();
     // transform on mesh
     void setTransform(glm::mat4 &transform) { model = transform * model; }
     // release mesh occupied memory
