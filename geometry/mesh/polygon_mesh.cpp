@@ -2271,15 +2271,20 @@ void PolygonMesh::meshFinalized() {
         }
         mesh_group["VernonDefaultMeshGroup"] = whole_mesh;
     }
-    cout<<"phase 0"<<endl;
     ComputeVertexNormal();
-    cout<<"phase 5"<<endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        updateErrorMap(i, getAdjacentEdge(i));
+        unique_ptr<vector<HalfEdgeEdge *>> adj_edges = getAdjacentEdge(i);
+        //cout<<"adj edge="<<adj_edges->size()<<endl;
+        unique_ptr<vector<HalfEdgeFace *>> adj_faces = getAdjacentFace(i);
+        //cout<<"adj face="<<adj_faces->size()<<endl;
+        if (adj_edges->size() != adj_faces->size() || !adj_edges->size() || !adj_faces->size())
+            it->second->isBoundary = true;
+        else
+            it->second->isBoundary = false;
+        updateErrorMap(i, std::move(adj_edges));
     }
     edge_pair.clear();
-    cout<<"phase 1"<<endl;
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.first;
         int v = it->first.second;
@@ -2290,15 +2295,7 @@ void PolygonMesh::meshFinalized() {
             vector<int> adjacent_vert = *getAdjacentVertexOfEdge(u, v);
             quadric_error.insert({edgePair, adjacent_vert});
         }
-        if (it->second->isBoundary || it->second->pair->isBoundary) {
-            vertex_map[it->first.first]->isBoundary = true;
-            vertex_map[it->first.second]->isBoundary = true;
-        } else {
-            vertex_map[it->first.first]->isBoundary = false;
-            vertex_map[it->first.second]->isBoundary = false;
-        }
     }
-    cout<<"phase 2"<<endl;
     // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 16, 0.0f);
 
@@ -2351,8 +2348,8 @@ void PolygonMesh::meshFinalized() {
         group->second.parent = this;
     }
     buildHierachyBoundBox();
-    cout<<"end phase"<<endl;
-    // findBoundries();
+    cout<<"edge map size="<<edge_map.size()<<endl;
+    findBoundries();
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
@@ -3311,16 +3308,18 @@ void PolygonMesh::findBoundries() {
         if (vertex_map[i]->isBoundary && exist_boundry_vertex.find(i) == exist_boundry_vertex.end()) {
             Boundry tmp_boundry;
             HalfEdgeVertex *vertex = it->second;
+            HalfEdgeEdge *edge = vertex->edge;
+            while (edge->face != NULL) {
+                edge = edge->pair->next;
+            }
             do {
-                HalfEdgeEdge *edge = vertex->edge;
-                while (edge->face != NULL) {
-                    edge = edge->pair->next;
-                }
                 tmp_boundry.length += (edge->vertex->position - vertex->position).norm();
                 vertex = edge->vertex;
-                vertex_map[vertex->vertex_id]->isBoundary = true;
+                //vertex_map[vertex->vertex_id]->isBoundary = true;
                 tmp_boundry.boundry.emplace_back(vertex->vertex_id);
+                //cout<<"vert id="<<vertex->vertex_id<<endl;
                 exist_boundry_vertex.insert(vertex->vertex_id);
+                edge = edge->next;
             } while (vertex != it->second);
             boundries.emplace_back(tmp_boundry);
         }
