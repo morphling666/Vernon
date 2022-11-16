@@ -2,6 +2,7 @@
 #define BOUNDBOX_H
 
 #include <eigen3/Eigen/Eigen>
+#include <unordered_map>
 #include <limits>
 
 namespace Vernon {
@@ -28,12 +29,14 @@ public:
              float max_z);
     BoundBox(Eigen::Vector3f &min_v, Eigen::Vector3f &max_v);
     BoundBox(std::vector<Eigen::Vector3f> &points);
+    BoundBox(std::unordered_map<int, Eigen::Vector3f> &points);
     BoundBox(const BoundBox &box);
     BoundBox &operator=(const BoundBox &box);
     float width() { return maxVertex.x() - minVertex.x(); }
     float height() { return maxVertex.y() - minVertex.y(); }
     float depth() { return maxVertex.z() - minVertex.z(); }
     virtual void buildBox(std::vector<Eigen::Vector3f> &points);
+    virtual void buildBox(std::unordered_map<int, Eigen::Vector3f> &points);
     void buildBox(float min_x, float min_y, float min_z, float max_x,
                   float max_y, float max_z);
     virtual void Union(BoundBox &box);

@@ -17,7 +17,7 @@ public:
     void resetStatus();
     void preprocessStatus(float delta_t);
     void postprocessStatus();
-    void collisionHandle(PhysicalElement *pe, float delta_t);
+    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
     void StVKSolver(float delta_t);
     ~ElasticBody() {}
     Object *obj;
@@ -28,10 +28,11 @@ public:
     std::vector<float> A_ref;
     std::vector<Eigen::MatrixXf> dim_inv;
     std::vector<Eigen::MatrixXf> X_ref;
-    std::vector<Eigen::Vector3f> force;
-    std::vector<Eigen::Vector3f> velocity;
-    std::vector<Eigen::Vector3f> particle;
-    std::vector<Eigen::Vector3f> init_particle;
+
+    std::unordered_map<int, Eigen::Vector3f> force;
+    std::unordered_map<int, Eigen::Vector3f> velocity;
+    std::unordered_map<int, Eigen::Vector3f> particle;
+    std::unordered_map<int, Eigen::Vector3f> init_particle;
 };
 
 }

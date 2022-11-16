@@ -95,6 +95,9 @@ public:
     //     //glfwSetCursorPosCallback(window,GLFWCallbackWrapper::cursorCallback);
     // }
     void genDVPair();
+    void genDVPair(std::vector<Eigen::Vector3f> &points);
+    PolygonMesh *getDelaunay() { return DelaunayMesh; }
+    PolygonMesh *getVoronoi() { return VoronoiMesh; }
     void improveMesh();
     void generate(float guideline);
     void drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader);

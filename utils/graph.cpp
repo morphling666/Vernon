@@ -9,7 +9,7 @@ namespace Vernon {
 
 Graph::Graph() {}
 
-void Graph::addEdge(EdgeNode &node) {
+void Graph::addEdge(const EdgeNode &node) {
     int out_node = node.out_node;
     int in_node = node.in_node;
     if (adjacent_table.find(out_node) == adjacent_table.end()) {
@@ -72,9 +72,9 @@ vector<EdgeNode *> *Graph::MST() {
     return edge;
 }
 
-Graph *Graph::MST(int node_idx) {
+std::unique_ptr<Graph> Graph::MST(int node_idx) {
     // cout<<node_idx<<endl;
-    Graph *g = new Graph();
+    unique_ptr<Graph> g = make_unique<Graph>();
     unordered_set<int> V_new;
     V_new.insert(node_idx);
     priority_queue<EdgeNode, vector<EdgeNode>, greater<EdgeNode>> cost_queue;
@@ -119,6 +119,26 @@ Graph *Graph::MST(int node_idx) {
 
 void Graph::updateCost(int u, int v, float cost) {
     adjacent_table[u][v]->cost = cost;
+}
+
+void Graph::deleteVertex(int v) {
+    if (adjacent_table.find(v) != adjacent_table.end()) {
+        for (auto it = adjacent_table[v].begin(); it != adjacent_table[v].end(); ++it) {
+            delete it->second;
+        }
+        adjacent_table.erase(v);
+    }
+    for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
+        int u = it->first;
+        for (auto edge_it = it->second.begin(); edge_it != it->second.end();
+             ++edge_it) {
+            if (edge_it->first == v) {
+                delete edge_it->second;
+                adjacent_table[u].erase(v);
+                break;
+            }
+        }
+    }
 }
 
 void Graph::printGraph() {
@@ -198,6 +218,32 @@ void Graph::verifycost() {
                      << " " << neg << endl;
         }
     }
+}
+
+void Graph::deleteEdge(int u, int v) {
+    if (adjacent_table.find(u) == adjacent_table.end())
+        return;
+    if (adjacent_table[u].find(v) == adjacent_table[u].end())
+        return;
+    EdgeNode *edge = adjacent_table[u][v];
+    adjacent_table[u].erase(v);
+    delete edge;
+    if (!adjacent_table[u].size())
+        adjacent_table.erase(u);
+}
+
+Graph::~Graph() {
+    std::vector<pair<int, int>> edges;
+    for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
+        int u = it->first;
+        for (auto edge_it = it->second.begin(); edge_it != it->second.end();
+             ++edge_it) {
+            int v = edge_it->first;
+            edges.emplace_back(pair<int, int>(u, v));
+        }
+    }
+    for(auto &edge: edges)
+        deleteEdge(edge.first, edge.second);
 }
 
 }

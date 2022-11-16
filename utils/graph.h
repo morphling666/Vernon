@@ -40,14 +40,17 @@ class Graph {
 public:
     Graph();
     void EMST(std::vector<Eigen::Vector3f> &points);
-    void addEdge(EdgeNode &node);
+    void addEdge(const EdgeNode &node);
+    void deleteEdge(int u, int v);
+    void deleteVertex(int v);
     void updateCost(int u, int v, float cost);
     std::vector<EdgeNode *> *MST();
-    Graph *MST(int node_idx);
+    std::unique_ptr<Graph> MST(int node_idx);
     void printGraph();
     void verifycost();
     void depthFirstTraverse(int idx, std::vector<Eigen::Vector3f> &v,
                             std::vector<bool> &visited);
+    ~Graph();
     // private:
     // std::unordered_map<int, std::vector<EdgeNode *>> adjacent_table;
     std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;

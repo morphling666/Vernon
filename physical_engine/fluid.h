@@ -19,7 +19,7 @@ public:
     void resetStatus();
     void preprocessStatus(float delta_t);
     void ShallowWaveSolver(float delta_t);
-    void collisionHandle(PhysicalElement *pe, float delta_t);
+    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
     void postprocessStatus();
     void PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags);
     ~Fluid() {}
@@ -28,8 +28,8 @@ public:
     std::vector<std::vector<float>> height;
     std::vector<std::vector<float>> old_height;
     std::vector<std::vector<float>> new_height;
-    std::vector<Eigen::Vector3f> particle;
-    std::vector<Eigen::Vector3f> init_particle;
+    std::unordered_map<int, Eigen::Vector3f> particle;
+    std::unordered_map<int, Eigen::Vector3f> init_particle;
     std::vector<std::vector<float>> velocity;
     size_t M;
     size_t N;

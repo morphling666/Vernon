@@ -28,6 +28,31 @@ BoundBox::BoundBox(Eigen::Vector3f &min_v, Eigen::Vector3f &max_v) {
 }
 
 BoundBox::BoundBox(std::vector<Eigen::Vector3f> &points) {
+    buildBox(points);
+}
+
+BoundBox::BoundBox(std::unordered_map<int, Eigen::Vector3f> &points) {
+    buildBox(points);
+}
+
+BoundBox::BoundBox(const BoundBox &box) {
+    minVertex = box.minVertex;
+    maxVertex = box.maxVertex;
+    centroid = box.centroid;
+    isInit = box.isInit;
+    box_type = box.box_type;
+}
+
+BoundBox &BoundBox::operator=(const BoundBox &box) {
+    minVertex = box.minVertex;
+    maxVertex = box.maxVertex;
+    centroid = box.centroid;
+    isInit = box.isInit;
+    box_type = box.box_type;
+    return *this;
+}
+
+void BoundBox::buildBox(std::vector<Eigen::Vector3f> &points) {
     float min_x = std::numeric_limits<float>::max();
     float min_y = std::numeric_limits<float>::max();
     float min_z = std::numeric_limits<float>::max();
@@ -49,24 +74,7 @@ BoundBox::BoundBox(std::vector<Eigen::Vector3f> &points) {
     isInit = true;
 }
 
-BoundBox::BoundBox(const BoundBox &box) {
-    minVertex = box.minVertex;
-    maxVertex = box.maxVertex;
-    centroid = box.centroid;
-    isInit = box.isInit;
-    box_type = box.box_type;
-}
-
-BoundBox &BoundBox::operator=(const BoundBox &box) {
-    minVertex = box.minVertex;
-    maxVertex = box.maxVertex;
-    centroid = box.centroid;
-    isInit = box.isInit;
-    box_type = box.box_type;
-    return *this;
-}
-
-void BoundBox::buildBox(std::vector<Eigen::Vector3f> &points) {
+void BoundBox::buildBox(std::unordered_map<int, Eigen::Vector3f> &points) {
     float min_x = std::numeric_limits<float>::max();
     float min_y = std::numeric_limits<float>::max();
     float min_z = std::numeric_limits<float>::max();

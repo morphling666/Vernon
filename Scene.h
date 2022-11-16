@@ -99,6 +99,7 @@ public:
         animation = std::move(anim);
     }
     void animationStart() { animation_init = true; }
+    void animationPlay(float ts);
     std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
@@ -182,6 +183,8 @@ private:
     bool display_coord = false;
     // stroke
     std::unique_ptr<Stroke> active_stroke;
+    // terrain
+    std::unique_ptr<Terrain> terrain;
     std::string scene_name;
     Camera camera;
     Motion motion;

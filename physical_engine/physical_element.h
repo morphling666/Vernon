@@ -13,7 +13,7 @@ public:
     PhysicalElement() {}
     virtual void resetStatus() {}
     virtual void preprocessStatus(float delta_t) {}
-    virtual void collisionHandle(PhysicalElement *pe, float delta_t) {}
+    virtual void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {}
     virtual void postprocessStatus() {}
     virtual void initStatus() {}
     virtual ~PhysicalElement() {}
