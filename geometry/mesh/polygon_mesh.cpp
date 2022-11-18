@@ -2426,112 +2426,6 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
 #define NO_EDGE 0
 #define HAVE_EDGE 1
 
-//VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx) {
-//    // cout<<idx<<endl;
-//    unordered_map<int, HalfEdgeEdge *> vert_to_neg_edge;
-//    unordered_map<int, HalfEdgeEdge *> vert_to_pos_edge;
-//    unordered_map<int, int> vert_to_trait;
-//    int size = vert_idx.size();
-//    for (int i = size - 1; i >= 0; --i) {
-//        int j = (i - 1 < 0) ? (size - 1) : (i - 1);
-//        int u = vert_idx[i];
-//        int v = vert_idx[j];
-//        auto edge_it = edge_map.find(pair<int, int>(v, u));
-//        if (edge_it != edge_map.end() && edge_it->second->face != NULL) {
-//            cout << "edge dup, could lead to unmanifold" << endl;
-//            return VERNON_ERROR;
-//        }
-//    }
-//    for (int i = size - 1; i >= 0; --i) {
-//        int j = (i - 1 < 0) ? (size - 1) : (i - 1);
-//        int u = vert_idx[i];
-//        int v = vert_idx[j];
-//        auto edge_it = edge_map.find(pair<int, int>(v, u));
-//        auto vert_it = vertex_map.find(u);
-//        if (edge_it != edge_map.end()) {
-//            if (edge_it->second->face != NULL) {
-//                cout << "dup edge" << endl;
-//                return VERNON_ERROR;
-//            }
-//            edge_it->second->isBoundary = false;
-//            vert_to_neg_edge[u] = edge_map[pair<int, int>(u, v)];
-//            vert_to_pos_edge[v] = edge_map[pair<int, int>(v, u)];
-//            vert_to_trait[u] = HAVE_EDGE;
-//            // cout << "trait have edge" << endl;
-//        } else {
-//            if (vert_it == vertex_map.end()) {
-//                cout << "vertex " << u << " is not added" << endl;
-//                return VERNON_ERROR;
-//            }
-//            HalfEdgeEdge *pos_edge = new HalfEdgeEdge(vertex_map[u]);
-//            HalfEdgeEdge *neg_edge = new HalfEdgeEdge(vertex_map[v]);
-//            neg_edge->isBoundary = true;
-
-//            vertex_map[u]->isBoundary = true;
-//            vertex_map[v]->isBoundary = true;
-//            pos_edge->pair = neg_edge;
-//            neg_edge->pair = pos_edge;
-//            edge_map[pair<int, int>(u, v)] = neg_edge;
-//            edge_map[pair<int, int>(v, u)] = pos_edge;
-//            vert_to_neg_edge[u] = neg_edge;
-//            vert_to_pos_edge[v] = pos_edge;
-//            vert_to_trait[u] = NO_EDGE;
-//            // cout << "trait no edge" << endl;
-//        }
-//    }
-//    HalfEdgeFace *face = NULL;
-//    for (int i = size - 1; i >= 0; --i) {
-//        int j = (i - 1 < 0) ? (size - 1) : (i - 1);
-//        int k = (i + 1) % size;
-//        int u = vert_idx[i];
-//        int v = vert_idx[j];
-//        int w = vert_idx[k];
-//        if (i == size - 1) {
-//            face = new HalfEdgeFace(idx, vert_to_pos_edge[v]);
-//            face_map[idx] = face;
-//        }
-//        if (vert_to_trait[u] == NO_EDGE) {
-//            if (vert_to_trait[w] != HAVE_EDGE) {
-//                vert_to_neg_edge[u]->prev = vert_to_neg_edge[w];
-//                vert_to_neg_edge[w]->next = vert_to_neg_edge[u];
-//                // cout<<"no edge"<<endl;
-//            } else {
-//                edge_map[pair<int, int>(u, w)]->prev->next =
-//                    vert_to_neg_edge[u];
-//                vert_to_neg_edge[u]->prev =
-//                    edge_map[pair<int, int>(u, w)]->prev;
-//            }
-//        } else {
-//            // cout<<"have edge"<<endl;
-//            if (vert_to_trait[w] != HAVE_EDGE) {
-//                // cout<<"sub not have edge"<<endl;
-//                // getPrevAndNextEdge(u, prev_and_next);
-//                edge_map[pair<int, int>(v, u)]->next->prev =
-//                    vert_to_neg_edge[w];
-//                vert_to_neg_edge[w]->next =
-//                    edge_map[pair<int, int>(v, u)]->next;
-//            } else {
-//                // cout<<"sub have edge"<<endl;
-//                HalfEdgeEdge *next_edge = edge_map[pair<int, int>(v, u)]->next;
-//                HalfEdgeEdge *prev_edge = edge_map[pair<int, int>(u, w)]->prev;
-//                prev_edge->next = next_edge;
-//                next_edge->prev = prev_edge;
-//                vertex_map[u]->isBoundary = false;
-//            }
-//        }
-//        vert_to_pos_edge[v]->face = face;
-//        vertex_map[v]->edge = vert_to_pos_edge[v];
-//        vert_to_pos_edge[v]->next = vert_to_pos_edge[u];
-//        vert_to_pos_edge[u]->prev = vert_to_pos_edge[v];
-//    }
-
-//    if (idx >= faces_index.size())
-//        faces_index.resize(idx + 1);
-//    faces_index[idx] = vert_idx;
-//    max_face_idx = faces_index.size();
-//    return VERNON_SUCCESS;
-//}
-
 int PolygonMesh::allocateFaceID() {
     vector<int> nums;
     for (auto &face_id: face_index_usage)
@@ -2654,15 +2548,14 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
 //    for(auto it = edge_map.begin(); it != edge_map.end(); ++it) {
 //        cout<<"u="<<it->first.first<<",v="<<it->first.second<<", isboundry="<<it->second->isBoundary<<endl;
 //    }
-//    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-//        int edge_size = getAdjacentEdge(it->first)->size();
-//        int face_size = getAdjacentFace(it->first)->size();
-//        // cout<<"edge size="<<edge_size<<",face size="<<face_size<<endl;
-//        if (edge_size != face_size)
-//            it->second->isBoundary = true;
-//        else
-//            it->second->isBoundary = false;
-//    }
+    for(auto it = vert_idx.begin(); it != vert_idx.end(); ++it) {
+        int edge_size = getAdjacentEdge(*it)->size();
+        int face_size = getAdjacentFace(*it)->size();
+        if (edge_size != face_size || !edge_size || !face_size)
+            vertex_map[*it]->isBoundary = true;
+        else
+            vertex_map[*it]->isBoundary = false;
+    }
     if (idx >= static_cast<int>(faces_index.size()))
         faces_index.resize(idx + 1);
     faces_index[idx] = vert_idx;
@@ -2970,7 +2863,6 @@ void PolygonMesh::deleteFace(int idx) {
         } else {
             cout<<"cur is not boundry"<<endl;
             edge_set[i]->isBoundary = true;
-            edge_set[i]->vertex->isBoundary = true;
             edge_set[i]->face = NULL;
             if (edge_traits[k] == 0) {
                 cout<<"prev is boundry"<<endl;
@@ -2979,7 +2871,7 @@ void PolygonMesh::deleteFace(int idx) {
                 vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
             }
         }
-        //cout<<"edge end"<<endl;
+        edge_set[i]->vertex->isBoundary = true;
     }
     for (int i = 0; i < edge_size; ++i) {
         int v = edge_set[i]->vertex->vertex_id;
@@ -3327,29 +3219,37 @@ void PolygonMesh::findBoundries() {
 
 unique_ptr<vector<int>> PolygonMesh::findBoundryFromEndToEnd(int start, int end) {
     unique_ptr<vector<int>> bd = make_unique<vector<int>>();
-//    if (!vertex_map[start]->isBoundary || !vertex_map[end]->isBoundary) {
-//        cout << "start end point is not boundry"<<endl;
-//        return bd;
-//    }
+    if (!vertex_map[start]->isBoundary || !vertex_map[end]->isBoundary) {
+        cout << "start or end point is not boundry"<<endl;
+        return bd;
+    }
     HalfEdgeVertex *vertex = vertex_map[start];
     HalfEdgeEdge *edge = vertex->edge;
     if (!edge) {
         cout << "start point has no edge"<<endl;
         return bd;
     }
-    while (edge->face != NULL) {
-        edge = edge->pair->next;
-    }
-    bd->emplace_back(start);
+    vector<HalfEdgeEdge *> candidate_edge;
     do {
-        vertex = edge->vertex;
-        bd->emplace_back(vertex->vertex_id);
-        edge = edge->next;
-        if (vertex->vertex_id == vertex_map[start]->vertex_id) {
-            cout<<"not correct boundry"<<endl;
+        if (edge->face == NULL)
+            candidate_edge.emplace_back(edge);
+        edge = edge->pair->next;
+    } while (edge != vertex->edge);
+    for (size_t i = 0; i < candidate_edge.size(); ++i) {
+        edge = candidate_edge[i];
+        bd->emplace_back(start);
+        do {
+            vertex = edge->vertex;
+            bd->emplace_back(vertex->vertex_id);
+            edge = edge->next;
+            if (vertex->vertex_id == vertex_map[start]->vertex_id) {
+                bd->clear();
+                break;
+            }
+        } while (vertex->vertex_id != end);
+        if (bd->size())
             break;
-        }
-    } while (vertex->vertex_id != end);
+    }
     return bd;
 }
 

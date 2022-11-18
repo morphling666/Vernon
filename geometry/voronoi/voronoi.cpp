@@ -634,8 +634,6 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
         unique_ptr<vector<int>> boundry_side2 = DelaunayMesh->findBoundryFromEndToEnd(v, u);
         cout<<"boundry_side2="<<boundry_side2->size()<<endl;
         reTriangularize(*boundry_side2);
-//        if (i == 0)
-//            break;
     }
     DelaunayMesh->meshFinalized();
 
