@@ -81,11 +81,23 @@ public:
                                  std::unique_ptr<ImplicitSurface> &surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso,
                                  Grid &grid);
+    int allocateFaceID();
+    int allocateVertexID();
     // add vertex in mesh
-    void addVertex(int idx, Eigen::Vector3f &vert, const std::string &mesh_group_name = "MeshGroup0");
+    void addVertex(int idx, const Eigen::Vector3f &vert, const std::string &mesh_group_name = "MeshGroup0");
+    /// \brief add vertex into current mesh
+    /// \param vert: define vertex position
+    /// \param mesh_group_name: define mesh group name
+    /// \return automatically generated vertex index
+    int addVertex(const Eigen::Vector3f &vert, const std::string &mesh_group_name = "MeshGroup0");
     // add faces in mesh
-    VernonResult addFace(int idx, std::vector<int> &vert_idx,
+    VernonResult addFace(int idx, const std::vector<int> &vert_idx,
                          const std::string &mesh_group_name = "MeshGroup0");
+    /// \brief add face into current mesh
+    /// \param vert_idx: define vertex index in counter-clockwise manner
+    /// \param mesh_group_name: define mesh group name
+    /// \return automatically generated face index
+    int addFace(const std::vector<int> &vert_idx, const std::string &mesh_group_name = "MeshGroup0");
     // delete vertex in mesh
     void deleteVertex(int idx);
     //delete face in mesh
@@ -206,6 +218,7 @@ public:
         vertex_map[idx]->skin.joints = joints;
     }
     std::unique_ptr<Graph> mapToGraph();
+    std::unique_ptr<std::vector<int>> findBoundryFromEndToEnd(int start, int end);
     // transform on mesh
     void setTransform(glm::mat4 &transform) { model = transform * model; }
     // release mesh occupied memory
@@ -214,8 +227,6 @@ public:
     ~PolygonMesh();
 
 protected:
-    void boundryEdgeRepair(HalfEdgeEdge *edge, int index);
-
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
     /// \brief find silhouette in mesh and write to silhouette buffer
@@ -289,8 +300,11 @@ protected:
     GLuint uniformBlock;
     Octree BoundBoxHierarchy;
     int max_vert_idx = 0;
-    int max_edge_idx = 0;
     int max_face_idx = 0;
+
+    std::unordered_set<int> vertex_index_usage;
+    std::unordered_set<int> face_index_usage;
+
     TextureEntry extern_tex;
 };
 

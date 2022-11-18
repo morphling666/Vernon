@@ -2386,7 +2386,14 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
     }
 }
 
-void PolygonMesh::addVertex(int idx, Eigen::Vector3f &vert, const string &mesh_group_name) {
+int PolygonMesh::allocateVertexID() {
+    vector<int> nums;
+    for (auto &vertex_id: vertex_index_usage)
+        nums.emplace_back(vertex_id);
+    return firstMissingPositive(nums);
+}
+
+void PolygonMesh::addVertex(int idx, const Eigen::Vector3f &vert, const string &mesh_group_name) {
     if (vertex_map.find(idx) != vertex_map.end()) {
         // cout << "Vernon warning: Vertex " << idx << " has existed. Simply overwrite position" << endl;
         vertex_map[idx]->position = vert;
@@ -2397,39 +2404,13 @@ void PolygonMesh::addVertex(int idx, Eigen::Vector3f &vert, const string &mesh_g
     if (idx > max_vert_idx - 1)
         max_vert_idx = idx + 1;
     mesh_group[mesh_group_name].vertex_index.insert(idx);
+    vertex_index_usage.insert(idx);
 }
 
-void PolygonMesh::boundryEdgeRepair(HalfEdgeEdge *edge, int index) {
-    HalfEdgeVertex *vert0 = vertex_map[index];
-    HalfEdgeVertex *vert1 = edge->vertex;
-    vert0->isBoundary = true;
-    int u = vert0->vertex_id;
-    int v = vert1->vertex_id;
-    HalfEdgeEdge *new_edge = nullptr;
-    if (edge_map.find(pair<int, int>(v, u)) != edge_map.end()) {
-        new_edge = edge_map[pair<int, int>(v, u)];
-    } else {
-        new_edge = new HalfEdgeEdge(vert0);
-        new_edge->isBoundary = true;
-        edge_map[pair<int, int>(v, u)] = new_edge;
-        edge_map[pair<int, int>(v, u)]->pair = edge_map[pair<int, int>(u, v)];
-        edge_map[pair<int, int>(u, v)]->pair = edge_map[pair<int, int>(v, u)];
-    }
-    HalfEdgeEdge *tmp_edge = new_edge;
-    while (tmp_edge->pair) {
-        HalfEdgeEdge *tmp = tmp_edge->pair->next;
-        if (tmp == NULL) {
-            tmp_edge->pair->next = new_edge;
-            new_edge->prev = tmp_edge->pair;
-            return;
-        }
-        if (tmp->isBoundary == true)
-            break;
-        tmp_edge = tmp;
-    }
-    boundryEdgeRepair(tmp_edge, v);
-    tmp_edge->pair->next = new_edge;
-    new_edge->prev = tmp_edge->pair;
+int PolygonMesh::addVertex(const Eigen::Vector3f &vert, const std::string &mesh_group_name) {
+    int vert_idx = allocateVertexID();
+    addVertex(vert_idx, vert, mesh_group_name);
+    return vert_idx;
 }
 
 HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
@@ -2551,7 +2532,14 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
 //    return VERNON_SUCCESS;
 //}
 
-VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx, const string &mesh_group_name) {
+int PolygonMesh::allocateFaceID() {
+    vector<int> nums;
+    for (auto &face_id: face_index_usage)
+        nums.emplace_back(face_id);
+    return firstMissingPositive(nums);
+}
+
+VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const string &mesh_group_name) {
     if (face_map.find(idx) != face_map.end()) {
         cout << "face "<<idx<<"is existed"<<endl;
         return VERNON_ERROR;
@@ -2680,7 +2668,15 @@ VernonResult PolygonMesh::addFace(int idx, vector<int> &vert_idx, const string &
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
     mesh_group[mesh_group_name].face_index.insert(idx);
+    face_index_usage.insert(idx);
     return VERNON_SUCCESS;
+}
+
+int PolygonMesh::addFace(const std::vector<int> &vert_idx, const std::string &mesh_group_name) {
+    int face_idx = allocateFaceID();
+    if (addFace(face_idx, vert_idx, mesh_group_name))
+        return face_idx;
+    return -1;
 }
 
 void PolygonMesh::updateErrorMap(int idx, unique_ptr<vector<HalfEdgeEdge *>> edge_set) {
@@ -3002,6 +2998,7 @@ void PolygonMesh::deleteFace(int idx) {
         if (it->second.face_index.find(idx) != it->second.face_index.end())
             it->second.face_index.erase(idx);
     }
+    face_index_usage.erase(idx);
     cout<<"delete end, max face_idx="<<max_face_idx<<",delete idx="<<idx<<endl;
 }
 
@@ -3309,6 +3306,8 @@ void PolygonMesh::findBoundries() {
             Boundry tmp_boundry;
             HalfEdgeVertex *vertex = it->second;
             HalfEdgeEdge *edge = vertex->edge;
+            if (!edge)
+                continue;
             while (edge->face != NULL) {
                 edge = edge->pair->next;
             }
@@ -3324,6 +3323,34 @@ void PolygonMesh::findBoundries() {
             boundries.emplace_back(tmp_boundry);
         }
     }
+}
+
+unique_ptr<vector<int>> PolygonMesh::findBoundryFromEndToEnd(int start, int end) {
+    unique_ptr<vector<int>> bd = make_unique<vector<int>>();
+//    if (!vertex_map[start]->isBoundary || !vertex_map[end]->isBoundary) {
+//        cout << "start end point is not boundry"<<endl;
+//        return bd;
+//    }
+    HalfEdgeVertex *vertex = vertex_map[start];
+    HalfEdgeEdge *edge = vertex->edge;
+    if (!edge) {
+        cout << "start point has no edge"<<endl;
+        return bd;
+    }
+    while (edge->face != NULL) {
+        edge = edge->pair->next;
+    }
+    bd->emplace_back(start);
+    do {
+        vertex = edge->vertex;
+        bd->emplace_back(vertex->vertex_id);
+        edge = edge->next;
+        if (vertex->vertex_id == vertex_map[start]->vertex_id) {
+            cout<<"not correct boundry"<<endl;
+            break;
+        }
+    } while (vertex->vertex_id != end);
+    return bd;
 }
 
 Boundry PolygonMesh::getLongestBoundry() {

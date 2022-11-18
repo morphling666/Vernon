@@ -402,9 +402,11 @@ void Scene::initScene() {
     unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));*/
 
      Eigen::Vector3f pos(0, 300, 300);
-     Eigen::Vector3f intensity(50000, 50000, 50000);
+     Eigen::Vector3f intensity(200000, 200000, 200000);
+     Eigen::Vector3f radiance(2, 2, 2);
      Eigen::Vector3f lightDir(0, -1, -1);
      unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+     //unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
     AddLight(std::move(default_light));
 
@@ -491,9 +493,12 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
     // terrain generating
-//    terrain = make_unique<Terrain>(300, 300, 50);
-//    terrain->generate();
-//    terrain->addToScene(this);
+    terrain = make_unique<Terrain>(300, 300, 50);
+    terrain->generate();
+    terrain->addToScene(this);
+//    bool intersect = lineSegmentIntersectWithTriangle2D(Vector2f::Zero(), Vector2f(1.0, 0.0), Vector2f(0.5, 0.5),
+//                                       Vector2f(0.6, 0.5), Vector2f(0.8, 1.0));
+//    cout<<"intersect="<<intersect<<endl;
 }
 
 void Scene::initEditView() {
@@ -867,10 +872,13 @@ void Scene::subdivision(int level) {
     for (auto &group_id: selected_groups) {
         for (auto &index : group_to_object[group_id]) {
             objects[index]->subdivision(CATNULLCLARK_SUBDIVISION, level);
-//            for(int i=0;i<8000;++i) {
-//                dynamic_pointer_cast<PolygonMesh>(objects[index])->deleteFace(i);
-//                dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
-//            }
+            //dynamic_pointer_cast<PolygonMesh>(objects[index])->deleteFace(level - 1);
+            //dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
+            //for(int i=0;i<5000;++i) {
+                //dynamic_pointer_cast<PolygonMesh>(objects[index])->deleteFace(i);
+                //dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
+            //}
+            //dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
             //dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
             //shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
             //poly->geodesicDistanceWithHeatFlow(0);

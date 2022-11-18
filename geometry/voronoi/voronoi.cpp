@@ -516,7 +516,7 @@ void Voronoi::genDVPair(vector<Vector3f> &points) {
     resetRuntimeResource();
     int points_num = points.size();
     for (int i = 0; i < points_num; ++i) {
-        //cout<<points[i]<<endl;
+        points_record[i] = points[i];
         if (points_map.find(points[i]) == points_map.end())
             points_map.insert(pair<Vector3f, int>(points[i], i));
         else
@@ -540,6 +540,105 @@ void Voronoi::genDVPair(vector<Vector3f> &points) {
     DelaunayMesh->meshFinalized();
     cout<<"after finalize"<<endl;
     DelaunayMesh->generateVoronoi(VoronoiMesh);
+}
+
+void Voronoi::genDelaunay(std::unordered_map<int, Eigen::Vector3f> &points) {
+    resetRuntimeResource();
+    for (auto it = points.begin(); it != points.end(); ++it) {
+        int i = it->first;
+        if (points_map.find(points[i]) == points_map.end())
+            points_map.insert(pair<Vector3f, int>(points[i], i));
+        else
+            continue;
+    }
+    auto it = points_map.begin();
+    int idx = 0;
+    while (it != points_map.end()) {
+        Vector3f e = it->first;
+        if (!events.empty() && events.top().lowest_y > e.y()) {
+            processEvent(idx++);
+        } else {
+            processVertex(e, it->second);
+            ++it;
+        }
+    }
+    while (!events.empty()) {
+        processEvent(idx++);
+    }
+    while (!events.empty()) {
+        processEvent(idx++);
+    }
+    DelaunayMesh->meshFinalized();
+    DelaunayMesh->generateVoronoi(VoronoiMesh);
+}
+
+void Voronoi::reTriangularize(std::vector<int> &index) {
+    if (!index.size())
+        return;
+    unique_ptr<Voronoi> voro = make_unique<Voronoi>();
+    unordered_map<int, Vector3f> tmp_points;
+    for (auto it = index.begin(); it != index.end(); ++it) {
+        tmp_points[*it] = points_record[*it];
+    }
+    voro->genDelaunay(tmp_points);
+    vector<vector<int>> &faces_index = voro->getDelaunay()->getFaceIndex();
+    int size = faces_index.size();
+    for (int i = 0; i < size; ++i) {
+        int face_vertex_size = faces_index[i].size();
+        if (face_vertex_size) {
+            DelaunayMesh->addFace(faces_index[i]);
+        }
+    }
+}
+
+void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &constrains_edges) {
+    vector<vector<int>> &faces_index = DelaunayMesh->getFaceIndex();
+    int size = faces_index.size();
+    int i = 0;
+    for (auto it = constrains_edges.begin(); it != constrains_edges.end(); ++it) {
+        int u = it->u;
+        int v = it->v;
+        map<pair<int, int>, HalfEdgeEdge *> &edges = DelaunayMesh->getEdges();
+        if (edges.find(pair<int, int>(u, v)) != edges.end() ||
+                edges.find(pair<int, int>(v, u)) != edges.end()) {
+            continue;
+        }
+        Vector3f v_u = DelaunayMesh->getVertices()[u]->position;
+        Vector3f v_v = DelaunayMesh->getVertices()[v]->position;
+        Vector3f dir = (v_v - v_u).normalized();
+        v_u += 0.0001 * dir;
+        v_v -= 0.0001 * dir;
+        unordered_set<int> need_deleted_faces;
+        for (int i = 0; i < size; ++i) {
+            int face_vertex_size = faces_index[i].size();
+            for (int j = 1; j < face_vertex_size - 1; ++j) {
+                Vector3f v0 = DelaunayMesh->getVertices()[faces_index[i][0]]->position;
+                Vector3f v1 = DelaunayMesh->getVertices()[faces_index[i][j]]->position;
+                Vector3f v2 = DelaunayMesh->getVertices()[faces_index[i][j + 1]]->position;
+                if (lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(),
+                                                       v2.head<2>(), v_u.head<2>(), v_v.head<2>())) {
+                    need_deleted_faces.insert(i);
+                    break;
+                }
+            }
+        }
+        for(auto face_it = need_deleted_faces.begin(); face_it != need_deleted_faces.end(); ++face_it) {
+            int face_idx = *face_it;
+            cout<<"delete face idx="<<face_idx<<endl;
+            DelaunayMesh->deleteFace(face_idx);
+        }
+        cout<<"start find boundry"<<endl;
+        unique_ptr<vector<int>> boundry_side1 = DelaunayMesh->findBoundryFromEndToEnd(u, v);
+        cout<<"boundry_side1="<<boundry_side1->size()<<endl;
+        reTriangularize(*boundry_side1);
+        unique_ptr<vector<int>> boundry_side2 = DelaunayMesh->findBoundryFromEndToEnd(v, u);
+        cout<<"boundry_side2="<<boundry_side2->size()<<endl;
+        reTriangularize(*boundry_side2);
+//        if (i == 0)
+//            break;
+    }
+    DelaunayMesh->meshFinalized();
+
 }
 
 void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
