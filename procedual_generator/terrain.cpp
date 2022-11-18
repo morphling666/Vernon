@@ -271,8 +271,10 @@ void Terrain::generate() {
     cout<<"after graph modify"<<endl;
     vector<int> outliers;
     unordered_map<int, int> river_node_map;
+    int max_river_idx = 0;
     for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
         int voro_vertex = it->first;
+        max_river_idx = voro_vertex > max_river_idx? voro_vertex: max_river_idx;
         if (!isInRange(voro->getVoronoi()->getVertices()[voro_vertex]->position)) {
             outliers.emplace_back(voro_vertex);
             continue;
@@ -341,41 +343,51 @@ void Terrain::generate() {
         ridge_graph->deleteEdge(it->v, it->u);
     }
     // make sure river node satisfy mesh distance lambda
-//    edge_pair.clear();
-//    new_edge.clear();
-//    for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
-//        int river_u = it->first;
-//        int u = river_node_map[u];
-//        for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
-//            int river_v = iter->first;
-//            int v = river_node_map[v];
-//            EdgePair e(u, v);
-//            if (edge_pair.find(e) == edge_pair.end()) {
-//                edge_pair.insert(EdgePair(river_v, river_u));
-//                float dist = (nodes_position[u] - nodes_position[v]).norm();
-//                int inner_node_size = std::floor(dist / lambda);
-//                int prev_idx = u;
-//                for(int i = 0; i < inner_node_size; ++i) {
-//                    float scalar = (float)(i + 1) / (float)(inner_node_size + 1);
-//                    Vector3f inner_pos = (1.0 - scalar) * nodes_position[u] + scalar * nodes_position[v];
-//                    float height = (1.0 - scalar) * height_map[u] + scalar * height_map[v];
-//                    constrained_edges.insert(EdgePair(prev_idx, nodes_position.size()));
-//                    prev_idx = nodes_position.size();
-//                    nodes_position.emplace_back(inner_pos);
-//                    height_map.emplace_back(height);
-//                }
-//                constrained_edges.insert(EdgePair(prev_idx, v));
-//            }
-//        }
-//    }
-//    for (auto it = new_edge.begin(); it != new_edge.end(); ++it) {
-//        river_graph->addEdge(EdgeNode(it->u, it->v));
-//        river_graph->addEdge(EdgeNode(it->v, it->u));
-//    }
-//    for (auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
-//        river_graph->deleteEdge(it->u, it->v);
-//        river_graph->deleteEdge(it->v, it->u);
-//    }
+    edge_pair.clear();
+    new_edge.clear();
+    for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
+        int river_u = it->first;
+        int u = river_node_map[u];
+        for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
+            int river_v = iter->first;
+            int v = river_node_map[v];
+            EdgePair e(u, v);
+            if (edge_pair.find(e) == edge_pair.end()) {
+                edge_pair.insert(EdgePair(river_v, river_u));
+                float dist = (nodes_position[u] - nodes_position[v]).norm();
+                Vector3f dir = (nodes_position[v] - nodes_position[u]).normalized();
+                int inner_node_size = std::floor(dist / lambda);
+                int prev_idx = u;
+                int prev_river_idx = river_u;
+                for(int i = 0; i < inner_node_size; ++i) {
+                    float scalar = (float)(i + 1) / (float)(inner_node_size + 1);
+                    Vector3f inner_pos = (1.0 - scalar) * nodes_position[u] + scalar * nodes_position[v];
+                    Vector3f orth_dir(dir.y(), -dir.x(), 0.0);
+                    float disturb = 2.0 * static_cast<float>(rand()) / static_cast<float>(RAND_MAX) - 1.0;
+                    inner_pos += disturb * orth_dir * lambda;
+                    float height = (1.0 - scalar) * height_map[u] + scalar * height_map[v];
+                    //constrained_edges.insert(EdgePair(prev_idx, nodes_position.size()));
+                    int new_node = ++max_river_idx;
+                    new_edge.insert(EdgePair(prev_river_idx, new_node));
+                    river_node_map[new_node] = nodes_position.size();
+                    prev_idx = nodes_position.size();
+                    prev_river_idx = new_node;
+                    nodes_position.emplace_back(inner_pos);
+                    height_map.emplace_back(height);
+                }
+                //constrained_edges.insert(EdgePair(prev_idx, v));
+                new_edge.insert(EdgePair(prev_river_idx, river_v));
+            }
+        }
+    }
+    for (auto it = new_edge.begin(); it != new_edge.end(); ++it) {
+        river_graph->addEdge(EdgeNode(it->u, it->v));
+        river_graph->addEdge(EdgeNode(it->v, it->u));
+    }
+    for (auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
+        river_graph->deleteEdge(it->u, it->v);
+        river_graph->deleteEdge(it->v, it->u);
+    }
     // subdivision whole plane to satisfy mesh distance lambda
     samples = SampleAlgorithm::PoissonDiskSampling2D(Vector2f(-width, width), Vector2f(-height, height), lambda);
     cout<<"sample end"<<endl;
@@ -386,7 +398,7 @@ void Terrain::generate() {
         Vector3f tmp(samples[i].x(), samples[i].y(), 0.0);
         for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
             int node = it->first;
-            float dist = (voro->getDelaunay()->getVertices()[river_node_map[node]]->position - tmp).norm();
+            float dist = (nodes_position[river_node_map[node]] - tmp).norm();
             if (dist < river_min_dist) {
                 nearest_river_node = node;
                 river_min_dist = dist;
@@ -396,7 +408,6 @@ void Terrain::generate() {
         int nearest_ridge_node = 0;
         for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
             int node = it->first;
-            //float dist = (voro->getDelaunay()->getVertices()[node]->position - tmp).norm();
             float dist = (nodes_position[node] - tmp).norm();
             if (dist < ridge_min_dist) {
                 nearest_ridge_node = node;
