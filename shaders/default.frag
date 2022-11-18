@@ -220,8 +220,8 @@ vec3 blinnPhong() {
     vec3 La = outLa;
     La = 0.05 * ka * color;
     vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
-    vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
-    // vec3 res_color = pow((Ld + La), vec3(1.0 / 2.2));
+    //vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
+    vec3 res_color = pow((Ld + La), vec3(1.0 / 2.2));
     // vec3 res_color = La;
     return res_color;
 }
@@ -342,7 +342,7 @@ void main()
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    //visibility = PCSS(progCoord);
+    visibility = PCSS(progCoord);
     vec3 color = vec3(0.0);
     if (material_type == BLINNPHONG_MATERIAL)
         color = blinnPhong();

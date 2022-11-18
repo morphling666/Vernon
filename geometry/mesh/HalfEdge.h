@@ -37,7 +37,7 @@ struct HalfEdgeFace {
 };
 
 struct HalfEdgeVertex {
-    HalfEdgeVertex(int index, Eigen::Vector3f &pos) {
+    HalfEdgeVertex(int index, const Eigen::Vector3f &pos) {
         position = pos;
         vertex_id = index;
         edge = NULL;

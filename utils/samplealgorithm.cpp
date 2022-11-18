@@ -123,17 +123,14 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
 {
     // create the grid
     const float cellSize = r / sqrt( 2.0f );
-    cout<<"1"<<endl;
     const float width = range_x.y() - range_x.x();
     const float height = range_y.y() - range_y.x();
 
     Grid2D grid(range_x, range_y, cellSize);
-    cout<<"2"<<endl;
     DefaultPRNG generator;
 
     Vector2f firstPoint(generator.randomFloat() * range_x.y() - range_x.y(),
                         generator.randomFloat() * range_y.y() - range_y.y());
-    cout<<"3"<<endl;
     // update containers
     std::vector<Vector2f> active_list;
     std::vector<Vector2f> samplePoints;
@@ -146,7 +143,6 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
     active_list.push_back(firstPoint);
     samplePoints.push_back(firstPoint);
     grid.insert(firstPoint);
-    cout<<"4"<<endl;
     // generate new points for each point in the queue
     while (!active_list.empty())
     {
@@ -166,7 +162,6 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
             }
         }
     }
-    cout<<"5"<<endl;
     return samplePoints;
 }
 

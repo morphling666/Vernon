@@ -5,7 +5,8 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Terrain::Terrain(int width_, int height_, int depth_) {
+Terrain::Terrain(int width_, int height_, int depth_)
+    : texture(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg", COLOR_TEXTURE) {
     width = width_;
     height = height_;
     depth = depth_;
@@ -169,7 +170,7 @@ void Terrain::render() {
 }
 
 void Terrain::generate() {
-    int number = 200;
+    int number = 20;
     float lambda = 10.0f;
     srand((unsigned)time(NULL));
     for (int i = 0; i < number; ++i) {
@@ -206,8 +207,8 @@ void Terrain::generate() {
                 float t = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
                 float t_z = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
                 edge_pair.insert(e);
-                Vector3f saddle = t * nodes_position[u] + (1.0 - t) * nodes_position[v];
-                float height = t_z * height_map[u] + (1.0 - t_z) * height_map[v];
+                Vector3f saddle = (1.0 - t) * nodes_position[u] + t * nodes_position[v];
+                float height = (1.0 - t_z) * height_map[u] + t_z * height_map[v];
                 int new_node_index = nodes_position.size();
 
                 new_edge.insert(EdgePair(u, new_node_index));
@@ -286,7 +287,7 @@ void Terrain::generate() {
         float dist = (voro->getVoronoi()->getVertices()[voro_vertex]->position -
                       voro->getDelaunay()->getVertices()[id1]->position).norm();
         float height = std::min(std::min(v1, v2), v3) - kappa * dist;
-        height = height > 0.0? height: 0.0;
+        //height = height > 0.0? height: 0.0;
         river_node_map[voro_vertex] = nodes_position.size();
         nodes_position.emplace_back(voro->getVoronoi()->getVertices()[voro_vertex]->position);
         height_map.emplace_back(height);
@@ -297,7 +298,87 @@ void Terrain::generate() {
     cout<<"before gen dv1"<<endl;
     voro->genDVPair(nodes_position);
     cout<<"after gen dv2"<<endl;
+    // make sure ridge node satisfy mesh distance lambda
+    unordered_set<EdgePair, EdgePairHash> constrained_edges;
+    edge_pair.clear();
+    new_edge.clear();
+    for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
+        int u = it->first;
+        for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
+            int v = iter->first;
+            EdgePair e(u, v);
+            if (edge_pair.find(e) == edge_pair.end()) {
+                edge_pair.insert(e);
+                float dist = (nodes_position[u] - nodes_position[v]).norm();
+                Vector3f dir = (nodes_position[v] - nodes_position[u]).normalized();
+                int inner_node_size = std::floor(dist / lambda);
+                cout<<"ridge inner node="<<inner_node_size<<endl;
+                int prev_idx = u;
+                for(int i = 0; i < inner_node_size; ++i) {
+                    float scalar = (float)(i + 1) / (float)(inner_node_size + 1);
+                    Vector3f inner_pos = (1.0 - scalar) * nodes_position[u] + scalar * nodes_position[v];
+                    Vector3f orth_dir(dir.y(), -dir.x(), 0.0);
+                    float disturb = 2.0 * static_cast<float>(rand()) / static_cast<float>(RAND_MAX) - 1.0;
+                    inner_pos += disturb * orth_dir * lambda;
+                    float height = (1.0 - scalar) * height_map[u] + scalar * height_map[v];
+                    constrained_edges.insert(EdgePair(prev_idx, nodes_position.size()));
+                    new_edge.insert(EdgePair(prev_idx, nodes_position.size()));
+                    prev_idx = nodes_position.size();
+                    nodes_position.emplace_back(inner_pos);
+                    height_map.emplace_back(height);
+                }
+                constrained_edges.insert(EdgePair(prev_idx, v));
+                new_edge.insert(EdgePair(prev_idx, v));
+            }
+        }
+    }
+    for (auto it = new_edge.begin(); it != new_edge.end(); ++it) {
+        ridge_graph->addEdge(EdgeNode(it->u, it->v));
+        ridge_graph->addEdge(EdgeNode(it->v, it->u));
+    }
+    for (auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
+        ridge_graph->deleteEdge(it->u, it->v);
+        ridge_graph->deleteEdge(it->v, it->u);
+    }
+    // make sure river node satisfy mesh distance lambda
+//    edge_pair.clear();
+//    new_edge.clear();
+//    for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
+//        int river_u = it->first;
+//        int u = river_node_map[u];
+//        for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
+//            int river_v = iter->first;
+//            int v = river_node_map[v];
+//            EdgePair e(u, v);
+//            if (edge_pair.find(e) == edge_pair.end()) {
+//                edge_pair.insert(EdgePair(river_v, river_u));
+//                float dist = (nodes_position[u] - nodes_position[v]).norm();
+//                int inner_node_size = std::floor(dist / lambda);
+//                int prev_idx = u;
+//                for(int i = 0; i < inner_node_size; ++i) {
+//                    float scalar = (float)(i + 1) / (float)(inner_node_size + 1);
+//                    Vector3f inner_pos = (1.0 - scalar) * nodes_position[u] + scalar * nodes_position[v];
+//                    float height = (1.0 - scalar) * height_map[u] + scalar * height_map[v];
+//                    constrained_edges.insert(EdgePair(prev_idx, nodes_position.size()));
+//                    prev_idx = nodes_position.size();
+//                    nodes_position.emplace_back(inner_pos);
+//                    height_map.emplace_back(height);
+//                }
+//                constrained_edges.insert(EdgePair(prev_idx, v));
+//            }
+//        }
+//    }
+//    for (auto it = new_edge.begin(); it != new_edge.end(); ++it) {
+//        river_graph->addEdge(EdgeNode(it->u, it->v));
+//        river_graph->addEdge(EdgeNode(it->v, it->u));
+//    }
+//    for (auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
+//        river_graph->deleteEdge(it->u, it->v);
+//        river_graph->deleteEdge(it->v, it->u);
+//    }
+    // subdivision whole plane to satisfy mesh distance lambda
     samples = SampleAlgorithm::PoissonDiskSampling2D(Vector2f(-width, width), Vector2f(-height, height), lambda);
+    cout<<"sample end"<<endl;
     int sample_size = samples.size();
     for(int i = 0; i < sample_size; ++i) {
         int nearest_river_node = 0;
@@ -315,18 +396,23 @@ void Terrain::generate() {
         int nearest_ridge_node = 0;
         for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
             int node = it->first;
-            float dist = (voro->getDelaunay()->getVertices()[node]->position - tmp).norm();
+            //float dist = (voro->getDelaunay()->getVertices()[node]->position - tmp).norm();
+            float dist = (nodes_position[node] - tmp).norm();
             if (dist < ridge_min_dist) {
                 nearest_ridge_node = node;
                 ridge_min_dist = dist;
             }
         }
-        float omega = 20;
+        //float omega = 20;
+        float river_width = 20.0;
+        float ridge_width = 15.0;
         float height = 0;
-        if (river_min_dist < omega)
+        if (river_min_dist < river_width)
             height = height_map[river_node_map[nearest_river_node]];
+        else if (ridge_min_dist < ridge_width)
+            height = height_map[nearest_ridge_node];
         else {
-            float alpha = ridge_min_dist / (ridge_min_dist + river_min_dist - omega);
+            float alpha = ridge_min_dist / (ridge_min_dist + river_min_dist - river_width);
             height = (1.0 - alpha) * height_map[nearest_ridge_node] + alpha * height_map[river_node_map[nearest_river_node]];
         }
         nodes_position.emplace_back(tmp);
@@ -334,13 +420,19 @@ void Terrain::generate() {
     }
     cout<<"before gen dv3"<<endl;
     voro->genDVPair(nodes_position);
+    voro->applyConstrainEdges(constrained_edges);
     cout<<"after gen dv3"<<endl;
 
     unordered_map<int, HalfEdgeVertex *> &vertex = voro->getDelaunay()->getVertices();
     for(auto it = vertex.begin(); it != vertex.end(); ++it) {
         it->second->position.z() = height_map[it->first];
+        it->second->tex.x() = (it->second->position.x() + width) / (2.0 * width);
+        it->second->tex.y() = (it->second->position.y() + height) / (2.0 * height);
     }
     voro->getDelaunay()->meshUpdate();
+    voro->getDelaunay()->setExternalTexture(texture);
+//    shared_ptr<Material> material = make_unique<PBRMaterial>(0.9, 0.1);
+//    voro->getDelaunay()->applyMaterial(material);
     terrain.reset(voro->getDelaunay());
 //    //terrain.reset(voro->getVoronoi());
 //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {

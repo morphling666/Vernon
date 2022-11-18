@@ -88,14 +88,11 @@ public:
     }
     void randomMovePoints();
     void genRandomPoint(QOpenGLWidget *window, size_t number);
-    // void setupCallback(GLFWwindow *window){
-    //     GLFWCallbackWrapper::SetApplication(this);
-    //     glfwSetMouseButtonCallback(window,
-    //     GLFWCallbackWrapper::mouseCallback);
-    //     //glfwSetCursorPosCallback(window,GLFWCallbackWrapper::cursorCallback);
-    // }
+    void genDelaunay(std::unordered_map<int, Eigen::Vector3f> &points);
     void genDVPair();
     void genDVPair(std::vector<Eigen::Vector3f> &points);
+    void reTriangularize(std::vector<int> &index);
+    void applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &constrains_edges);
     PolygonMesh *getDelaunay() { return DelaunayMesh; }
     PolygonMesh *getVoronoi() { return VoronoiMesh; }
     void improveMesh();
@@ -119,6 +116,7 @@ private:
     void processVertex(Eigen::Vector3f &v);
     void processEvent(int idx);
     void deleteEvents(AVLNode *node);
+    std::unordered_map<int, Eigen::Vector3f> points_record;
     std::map<Eigen::Vector3f, int, VectorCmp> points_map;
     std::map<std::pair<int, int>, VoronoiEdge *> edges_map;
     std::vector<Eigen::Vector3f> centers;
