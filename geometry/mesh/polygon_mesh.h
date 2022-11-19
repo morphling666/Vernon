@@ -148,7 +148,7 @@ public:
 
     void getUVMap(int mode = CotangentWeight);
     PolygonMesh *getUVMapping() { return uv_mapping; }
-    void generateVoronoi(PolygonMesh *voronoi);
+    void generateVoronoi(std::shared_ptr<PolygonMesh> &voronoi);
     // calculate per vertex curvate
     void MeanCurvature(int mode);
     // calculate per vertex normal

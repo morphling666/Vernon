@@ -496,9 +496,6 @@ void Scene::initScene() {
     terrain = make_unique<Terrain>(300, 300, 50);
     terrain->generate();
     terrain->addToScene(this);
-//    bool intersect = lineSegmentIntersectWithTriangle2D(Vector2f::Zero(), Vector2f(1.0, 0.0), Vector2f(0.5, 0.5),
-//                                       Vector2f(0.6, 0.5), Vector2f(0.8, 1.0));
-//    cout<<"intersect="<<intersect<<endl;
 }
 
 void Scene::initEditView() {

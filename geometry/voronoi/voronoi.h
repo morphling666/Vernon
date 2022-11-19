@@ -81,9 +81,9 @@ struct VoronoiEdge {
 class Voronoi {
 public:
     Voronoi() {
-        BeachLine = new AVL();
-        DelaunayMesh = new PolygonMesh();
-        VoronoiMesh = new PolygonMesh();
+        BeachLine = std::make_unique<AVL>();
+        DelaunayMesh = std::make_shared<PolygonMesh>();
+        VoronoiMesh = std::make_shared<PolygonMesh>();
         display_mode = 0;
     }
     void randomMovePoints();
@@ -93,8 +93,8 @@ public:
     void genDVPair(std::vector<Eigen::Vector3f> &points);
     void reTriangularize(std::vector<int> &index);
     void applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &constrains_edges);
-    PolygonMesh *getDelaunay() { return DelaunayMesh; }
-    PolygonMesh *getVoronoi() { return VoronoiMesh; }
+    std::shared_ptr<PolygonMesh> &getDelaunay() { return DelaunayMesh; }
+    std::shared_ptr<PolygonMesh> &getVoronoi() { return VoronoiMesh; }
     void improveMesh();
     void generate(float guideline);
     void drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
@@ -104,9 +104,6 @@ public:
     // void getPoints(GLFWwindow *window, int button, int action, int mods);
     // void getBeachLine(GLFWwindow *window, double x, double y);
     ~Voronoi() {
-        delete BeachLine;
-        delete DelaunayMesh;
-        delete VoronoiMesh;
     }
 
 private:
@@ -122,9 +119,9 @@ private:
     std::vector<Eigen::Vector3f> centers;
     std::priority_queue<Event> events;
     std::vector<AVLNode *> node_list;
-    AVL *BeachLine;
-    PolygonMesh *DelaunayMesh;
-    PolygonMesh *VoronoiMesh;
+    std::unique_ptr<AVL> BeachLine;
+    std::shared_ptr<PolygonMesh> DelaunayMesh;
+    std::shared_ptr<PolygonMesh> VoronoiMesh;
     float guideline;
     int display_mode;
 };
