@@ -483,12 +483,9 @@ void Voronoi::resetRuntimeResource() {
     centers.clear();
     edges_map.clear();
     events = priority_queue<Event>();
-    delete BeachLine;
-    delete DelaunayMesh;
-    delete VoronoiMesh;
-    VoronoiMesh = new PolygonMesh();
-    DelaunayMesh = new PolygonMesh();
-    BeachLine = new AVL();
+    BeachLine.reset(new AVL());
+    DelaunayMesh.reset(new PolygonMesh());
+    VoronoiMesh.reset(new PolygonMesh());
 }
 
 void Voronoi::genDVPair() {
@@ -585,7 +582,7 @@ void Voronoi::reTriangularize(std::vector<int> &index) {
     int size = faces_index.size();
     for (int i = 0; i < size; ++i) {
         int face_vertex_size = faces_index[i].size();
-        if (face_vertex_size) {
+        if (face_vertex_size >= 3) {
             DelaunayMesh->addFace(faces_index[i]);
         }
     }

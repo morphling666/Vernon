@@ -4178,7 +4178,7 @@ bool circle(Vector3f &a, Vector3f &b, Vector3f &c, Vector3f &o) {
     return true;
 }
 
-void PolygonMesh::generateVoronoi(PolygonMesh *voronoi) {
+void PolygonMesh::generateVoronoi(std::shared_ptr<PolygonMesh> &voronoi) {
     //std::map<Eigen::Vector3f, int, VectorCmp> vertex_set;
     std::unordered_set<int> vertex_set;
     int idx = 0;
@@ -4207,7 +4207,8 @@ void PolygonMesh::generateVoronoi(PolygonMesh *voronoi) {
                         tmp.emplace_back(v_id);
                     }
                 }
-                voronoi->addFace(face_idx++, tmp);
+                if (tmp.size() >= 3)
+                    voronoi->addFace(face_idx++, tmp);
             }
         }
     }
