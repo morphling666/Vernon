@@ -186,6 +186,7 @@ CoordinateComponentor::CoordinateComponentor()
 {
     mode = MOVE_MODE;
     origin.setZero();
+    coord_scale_vec.setOnes();
     coord_x = Vector3f(1.0, 0.0, 0.0);
     coord_y = Vector3f(0.0, 1.0, 0.0);
     coord_z = Vector3f(0.0, 0.0, 1.0);
@@ -217,28 +218,42 @@ CoordinateComponentor::CoordinateComponentor()
     scale_z.objectTranslate(Eigen::Vector3f(0.0, 0.0, 0.3));
 }
 
-void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
+void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o, const BoundBox &box) {
     Eigen::Vector3f move_vector = o - origin;
     origin = o;
-    cube_center.objectTranslate(move_vector);
-    move_x.objectTranslate(move_vector);
-    move_y.objectTranslate(move_vector);
-    move_z.objectTranslate(move_vector);
+    float x_len = box.maxVertex.x() - box.minVertex.x();
+    float y_len = box.maxVertex.y() - box.minVertex.y();
+    float z_len = box.maxVertex.z() - box.minVertex.z();
+    float avg_len = (x_len + y_len + z_len) / 3.0;
+    glm::mat4 prev_mat = transform_mat;
 
-    cube_x.objectTranslate(move_vector);
-    cube_y.objectTranslate(move_vector);
-    cube_z.objectTranslate(move_vector);
-    scale_x.objectTranslate(move_vector);
-    scale_y.objectTranslate(move_vector);
-    scale_z.objectTranslate(move_vector);
-
-    rotate_x.objectTranslate(move_vector);
-    rotate_y.objectTranslate(move_vector);
-    rotate_z.objectTranslate(move_vector);
+    glm::mat4 coord_scale_mat = glm::scale(glm::mat4(1.0), glm::vec3(avg_len / coord_scale_vec.x(),
+                                                                     avg_len / coord_scale_vec.y(),
+                                                                     avg_len / coord_scale_vec.z()));
+    coord_scale_vec = Eigen::Vector3f(avg_len, avg_len, avg_len);
 
     glm::mat4 trans = glm::translate(glm::mat4(1.0), glm::vec3(move_vector.x(), move_vector.y(), move_vector.z()));
     translate_mat = trans * translate_mat;
     transform_mat = translate_mat * rotate_mat * scale_mat;
+
+    glm::mat4 coord_trans = transform_mat * coord_scale_mat * glm::inverse(prev_mat);
+    // scale coordinate accoording ti boundbox size
+    cube_center.objectTransform(coord_trans);
+    move_x.objectTransform(coord_trans);
+    move_y.objectTransform(coord_trans);
+    move_z.objectTransform(coord_trans);
+
+    cube_x.objectTransform(coord_trans);
+    cube_y.objectTransform(coord_trans);
+    cube_z.objectTransform(coord_trans);
+    scale_x.objectTransform(coord_trans);
+    scale_y.objectTransform(coord_trans);
+    scale_z.objectTransform(coord_trans);
+
+    rotate_x.objectTransform(coord_trans);
+    rotate_y.objectTransform(coord_trans);
+    rotate_z.objectTransform(coord_trans);
+
 }
 
 glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset) {
