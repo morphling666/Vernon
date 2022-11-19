@@ -352,7 +352,6 @@ void PolygonMesh::renderFace() {
             tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
 
             glm::mat4x4 projection = viewers->getProjection();
-
             glm::mat4x4 view = viewers->getView();
             faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4,
                                           1, "projection");

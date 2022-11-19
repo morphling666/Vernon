@@ -29,7 +29,7 @@ enum CoordinateActiveComponent {COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPON
 class CoordinateComponentor {
 public:
     CoordinateComponentor();
-    void updateOrigin(const Eigen::Vector3f &o);
+    void updateOrigin(const Eigen::Vector3f &o, const BoundBox &box);
     void addToScene(Scene *sc);
     void render();
     void highlightHitComponent(Ray &ray);
@@ -71,6 +71,7 @@ public:
     glm::mat4 rotate_mat;
     glm::mat4 transform_mat;
 
+    Eigen::Vector3f coord_scale_vec;
 };
 
 }

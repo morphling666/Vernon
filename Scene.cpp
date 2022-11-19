@@ -78,28 +78,34 @@ void Scene::hitObject(QPointF &pos, bool keep) {
     BVHNode<Object> *selected = NULL;
     if (selected_groups.size() > 1 && tmp_coord_component) {
         Vector3f origin(0.0, 0.0, 0.0);
+        BoundBox box;
         for (auto &group_id: selected_groups) {
             Vector3f group_origin(0.0, 0.0, 0.0);
+            BoundBox group_box;
             for (auto &obj_id: group_to_object[group_id]) {
                 group_origin += objects[obj_id]->getCentriod();
+                group_box.Union(objects[obj_id]->getBoundBox());
             }
             group_origin /= group_to_object[group_id].size();
-            group_to_coord[group_id]->updateOrigin(group_origin);
+            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
             origin += group_to_coord[group_id]->origin;
+            box.Union(group_box);
         }
         origin /= selected_groups.size();
-        tmp_coord_component->updateOrigin(origin);
+        tmp_coord_component->updateOrigin(origin, box);
         tmp_coord_component->updateActiveComponent(ray);
         if (tmp_coord_component->active_component != COMPONENT_NONE)
             return;
     } else if (selected_groups.size() == 1){
         int group_id = *selected_groups.begin();
         Vector3f origin(0.0, 0.0, 0.0);
+        BoundBox box;
         for (auto &obj_id: group_to_object[group_id]) {
             origin += objects[obj_id]->getCentriod();
+            box.Union(objects[obj_id]->getBoundBox());
         }
         origin /= group_to_object[group_id].size();
-        group_to_coord[group_id]->updateOrigin(origin);
+        group_to_coord[group_id]->updateOrigin(origin, box);
         group_to_coord[group_id]->updateActiveComponent(ray);
         if (group_to_coord[group_id]->active_component != COMPONENT_NONE)
             return;
@@ -123,27 +129,33 @@ void Scene::hitObject(QPointF &pos, bool keep) {
     if (selected_groups.size() > 1) {
         tmp_coord_component.reset(new CoordinateComponentor());
         Vector3f origin(0.0, 0.0, 0.0);
+        BoundBox box;
         for (auto &group_id: selected_groups) {
             Vector3f group_origin(0.0, 0.0, 0.0);
+            BoundBox group_box;
             for (auto &obj_id: group_to_object[group_id]) {
                 group_origin += objects[obj_id]->getCentriod();
+                group_box.Union(objects[obj_id]->getBoundBox());
             }
             group_origin /= group_to_object[group_id].size();
-            group_to_coord[group_id]->updateOrigin(group_origin);
+            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
             origin += group_to_coord[group_id]->origin;
+            box.Union(group_box);
         }
         origin /= selected_groups.size();
         tmp_coord_component->addToScene(this);
-        tmp_coord_component->updateOrigin(origin);
+        tmp_coord_component->updateOrigin(origin, box);
         tmp_coord_component->updateActiveComponent(ray);
     } else {
         int group_id = *selected_groups.begin();
         Vector3f origin(0.0, 0.0, 0.0);
+        BoundBox box;
         for (auto &obj_id: group_to_object[group_id]) {
             origin += objects[obj_id]->getCentriod();
+            box.Union(objects[obj_id]->getBoundBox());
         }
         origin /= group_to_object[group_id].size();
-        group_to_coord[group_id]->updateOrigin(origin);
+        group_to_coord[group_id]->updateOrigin(origin, box);
         group_to_coord[group_id]->updateActiveComponent(ray);
     }
     // if enable stroke, set stroke target object
@@ -301,15 +313,17 @@ int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     int group_id = allocateGroupID();
     cout<<"allocate group="<<group_id<<endl;
     current_group_ids.insert(group_id);
+    BoundBox box;
     for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
         int obj_id = *it;
         object_to_group[obj_id] = group_id;
         origin += objects[obj_id]->getCentriod();
+        box.Union(objects[obj_id]->getBoundBox());
     }
     origin /= obj_ids.size();
     group_to_object[group_id] = obj_ids;
     group_to_coord[group_id] = make_unique<CoordinateComponentor>();
-    group_to_coord[group_id]->updateOrigin(origin);
+    group_to_coord[group_id]->updateOrigin(origin, box);
     group_to_coord[group_id]->addToScene(this);
     return group_id;
 }
