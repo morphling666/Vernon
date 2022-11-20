@@ -1,0 +1,103 @@
+#include "erosion.h"
+using namespace std;
+using namespace Eigen;
+
+namespace Vernon {
+
+Erosion::Erosion(shared_ptr<PolygonMesh> &m, vector<float> &h,
+                 vector<Eigen::Vector3f> &pos, int sim_step): step(sim_step) {
+    mesh = m;
+    int size = h.size();
+    nodes_position.resize(size);
+    water_volume.resize(size, 5.0);
+    sediment.resize(size, 1.0);
+    for (int i = 0; i < size; ++i) {
+        nodes_position[i].x() = pos[i].x();
+        nodes_position[i].y() = pos[i].y();
+        nodes_position[i].z() = h[i];
+    }
+}
+
+void Erosion::run() {
+    srand((unsigned)time(NULL));
+    int node_size = nodes_position.size();
+    for (int i = 0; i < step; ++i) {
+        ErosionType type = static_cast<ErosionType>(rand() % 2);
+        int node_index = rand() % node_size;
+        switch (type) {
+        case THERMAL_EROSION:
+            thermalErosion(node_index);
+            break;
+        case HYDRAULIC_EROSION:
+            hydraulicErosion(node_index);
+            break;
+        default:
+            break;
+        }
+    }
+    unordered_map<int, HalfEdgeVertex *> &vertex = mesh->getVertices();
+    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
+        it->second->position = nodes_position[it->first];
+    }
+    mesh->meshUpdate();
+}
+
+void Erosion::thermalErosion(int node_index) {
+    float talus_angle = 10.0;
+    std::unique_ptr<vector<HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
+    int adj_edge_size = adj_edges->size();
+    float ct = 0.1;
+    for (int i = 0; i < adj_edge_size; ++i) {
+        int vert_idx = adj_edges->at(i)->vertex->vertex_id;
+        float delta = (nodes_position[node_index] - nodes_position[vert_idx]).z();
+        if (delta > talus_angle) {
+            nodes_position[vert_idx].z() = nodes_position[vert_idx].z() + ct * (delta - talus_angle);
+        }
+    }
+
+}
+
+void Erosion::hydraulicErosion(int node_index) {
+    float Kd = 0.1;
+    float Kc = 5.0;
+    float Ks = 0.3;
+    std::unique_ptr<vector<HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
+    int adj_edge_size = adj_edges->size();
+    if (!adj_edge_size)
+        return;
+    std::vector<int> candidate_vert;
+    Vector2f cur_pos(nodes_position[node_index].x(), nodes_position[node_index].y());
+    for (int i = 0; i < adj_edge_size; ++i) {
+        int vert_idx = adj_edges->at(i)->vertex->vertex_id;
+        Vector2f adj_pos(nodes_position[vert_idx].x(), nodes_position[vert_idx].y());
+        float slop = (nodes_position[node_index].z() - nodes_position[vert_idx].z()) / (cur_pos - adj_pos).norm();
+        if (slop > 0.0)
+            candidate_vert.emplace_back(vert_idx);
+    }
+    int candidate_size = candidate_vert.size();
+    if (!candidate_size)
+        return;
+    int vert_idx = candidate_vert[rand() % candidate_size];
+    float delta_water = std::min(water_volume[node_index], nodes_position[node_index].z() +
+                                 water_volume[node_index] - nodes_position[vert_idx].z() - water_volume[vert_idx]);
+    if (delta_water <= 0.0) {
+        nodes_position[node_index].z() = nodes_position[node_index].z() + Kd * sediment[node_index];
+        sediment[node_index] = (1.0 - Kd) * sediment[node_index];
+    } else {
+        water_volume[node_index] -= delta_water;
+        water_volume[vert_idx] += delta_water;
+        float capacity = Kc * delta_water;
+        if (sediment[node_index] >= capacity) {
+            sediment[vert_idx] += capacity;
+            nodes_position[node_index].z() += Kd * (sediment[node_index] - capacity);
+            sediment[node_index] = (1.0 - Kd) * (sediment[node_index] - capacity);
+        } else {
+            sediment[vert_idx] = sediment[vert_idx] + sediment[node_index] + Ks * (capacity - sediment[node_index]);
+            nodes_position[node_index].z() = nodes_position[node_index].z() - Ks * (capacity - sediment[node_index]);
+            sediment[node_index] = 0.0;
+        }
+    }
+
+}
+
+}

@@ -119,42 +119,6 @@ bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2,
 
 bool lineSegmentIntersectWithTriangle2D(const Vector2f &x1, const Vector2f &x2, const Vector2f &x3,
                                         const Vector2f &p1, const Vector2f &p2) {
-//    Vector2f e1 = x2 - x1;
-//    Vector2f e2 = x3 - x1;
-//    Vector2f e3 = x3 - x2;
-//    Vector2f e4 = p2 - p1;
-//    vector<Vector2f> dir_vector;
-//    dir_vector.emplace_back(Vector2f(e1.y(), -e1.x()));
-//    dir_vector.emplace_back(Vector2f(e2.y(), -e2.x()));
-//    dir_vector.emplace_back(Vector2f(e3.y(), -e3.x()));
-//    dir_vector.emplace_back(Vector2f(e4.y(), -e4.x()));
-//    bool intersect = true;
-//    for (size_t i = 0; i < dir_vector.size(); ++i) {
-//        pair<float, float> x_range{numeric_limits<float>::max(), numeric_limits<float>::min()};
-//        pair<float, float> p_range{numeric_limits<float>::max(), numeric_limits<float>::min()};
-//        float scalar_x1 = x1.dot(dir_vector[i]);
-//        x_range.first = scalar_x1 < x_range.first? scalar_x1: x_range.first;
-//        x_range.second = scalar_x1 > x_range.second? scalar_x1: x_range.second;
-//        float scalar_x2 = x2.dot(dir_vector[i]);
-//        x_range.first = scalar_x2 < x_range.first? scalar_x2: x_range.first;
-//        x_range.second = scalar_x2 > x_range.second? scalar_x2: x_range.second;
-//        float scalar_x3 = x3.dot(dir_vector[i]);
-//        x_range.first = scalar_x3 < x_range.first? scalar_x3: x_range.first;
-//        x_range.second = scalar_x3 > x_range.second? scalar_x3: x_range.second;
-//        float scalar_p1 = p1.dot(dir_vector[i]);
-//        p_range.first = scalar_p1 < p_range.first? scalar_p1: p_range.first;
-//        p_range.second = scalar_p1 > p_range.second? scalar_p1: p_range.second;
-//        float scalar_p2 = p2.dot(dir_vector[i]);
-//        p_range.first = scalar_p2 < p_range.first? scalar_p2: p_range.first;
-//        p_range.second = scalar_p2 > p_range.second? scalar_p2: p_range.second;
-//        cout<<"x_range="<<x_range.first<<", "<<x_range.second<<endl;
-//        cout<<"p_range="<<p_range.first<<", "<<p_range.second<<endl;
-//        if (std::max(x_range.first, p_range.first) > std::min(x_range.second, p_range.second)) {
-//            intersect = false;
-//            break;
-//        }
-//    }
-//    return intersect;
     double x,y;
     bool intersect1 = lineSegmentIntersect2D((double)x1.x(), (double)x1.y(), (double)x2.x(), (double)x2.y(), (double)p1.x(),
                                              (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);

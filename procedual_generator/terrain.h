@@ -1,8 +1,9 @@
 #ifndef TERRAIN_H
 #define TERRAIN_H
 
-#include "divide_tree.h"
+#include "erosion.h"
 #include "utils/perlin.h"
+#include "utils/noise.h"
 #include "geometry/voronoi/voronoi.h"
 
 namespace Vernon {
