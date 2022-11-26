@@ -9,7 +9,7 @@ class Erosion {
     enum ErosionType { THERMAL_EROSION = 0, HYDRAULIC_EROSION = 1 };
 public:
     Erosion(std::shared_ptr<PolygonMesh> &m, std::vector<float> &h,
-            std::vector<Eigen::Vector3f> &pos, int sim_step);
+            std::vector<Eigen::Vector3f> &pos, std::vector<float> &lift, int sim_step);
     void run();
 protected:
     void thermalErosion(int node_index);
@@ -19,6 +19,7 @@ protected:
     std::vector<Eigen::Vector3f> nodes_position;
     std::vector<float> water_volume;
     std::vector<float> sediment;
+    std::vector<float> uplift;
 };
 
 }

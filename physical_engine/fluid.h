@@ -23,7 +23,6 @@ public:
     void postprocessStatus();
     void PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags);
     ~Fluid() {}
-    Plane *obj;
     FluidSolver solver_type;
     std::vector<std::vector<float>> height;
     std::vector<std::vector<float>> old_height;

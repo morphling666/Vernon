@@ -5,12 +5,13 @@ using namespace Eigen;
 namespace Vernon {
 
 Erosion::Erosion(shared_ptr<PolygonMesh> &m, vector<float> &h,
-                 vector<Eigen::Vector3f> &pos, int sim_step): step(sim_step) {
+                 vector<Eigen::Vector3f> &pos, vector<float> &lift, int sim_step): step(sim_step) {
     mesh = m;
     int size = h.size();
     nodes_position.resize(size);
     water_volume.resize(size, 5.0);
     sediment.resize(size, 1.0);
+    uplift = lift;
     for (int i = 0; i < size; ++i) {
         nodes_position[i].x() = pos[i].x();
         nodes_position[i].y() = pos[i].y();
@@ -51,6 +52,9 @@ void Erosion::thermalErosion(int node_index) {
         int vert_idx = adj_edges->at(i)->vertex->vertex_id;
         float delta = (nodes_position[node_index] - nodes_position[vert_idx]).z();
         if (delta > talus_angle) {
+            /*float after_erosion = nodes_position[vert_idx].z() + ct * (delta - talus_angle);
+            float delta_h = after_erosion - nodes_position[vert_idx].z();
+            nodes_position[vert_idx].z() = after_erosion + delta_h * uplift[vert_idx];*/
             nodes_position[vert_idx].z() = nodes_position[vert_idx].z() + ct * (delta - talus_angle);
         }
     }
@@ -81,6 +85,9 @@ void Erosion::hydraulicErosion(int node_index) {
     float delta_water = std::min(water_volume[node_index], nodes_position[node_index].z() +
                                  water_volume[node_index] - nodes_position[vert_idx].z() - water_volume[vert_idx]);
     if (delta_water <= 0.0) {
+        /*float after_erosion = nodes_position[node_index].z() + Kd * sediment[node_index];
+        float delta_h = after_erosion - nodes_position[node_index].z();
+        nodes_position[node_index].z() = after_erosion + delta_h * uplift[node_index];*/
         nodes_position[node_index].z() = nodes_position[node_index].z() + Kd * sediment[node_index];
         sediment[node_index] = (1.0 - Kd) * sediment[node_index];
     } else {
@@ -89,10 +96,16 @@ void Erosion::hydraulicErosion(int node_index) {
         float capacity = Kc * delta_water;
         if (sediment[node_index] >= capacity) {
             sediment[vert_idx] += capacity;
+            /*float after_erosion = Kd * (sediment[node_index] - capacity);
+            float delta_h = after_erosion - nodes_position[node_index].z();
+            nodes_position[node_index].z() = after_erosion + delta_h * uplift[node_index];*/
             nodes_position[node_index].z() += Kd * (sediment[node_index] - capacity);
             sediment[node_index] = (1.0 - Kd) * (sediment[node_index] - capacity);
         } else {
             sediment[vert_idx] = sediment[vert_idx] + sediment[node_index] + Ks * (capacity - sediment[node_index]);
+            /*float after_erosion = nodes_position[node_index].z() - Ks * (capacity - sediment[node_index]);
+            float delta_h = after_erosion - nodes_position[node_index].z();
+            nodes_position[node_index].z() = after_erosion + delta_h * uplift[node_index];*/
             nodes_position[node_index].z() = nodes_position[node_index].z() - Ks * (capacity - sediment[node_index]);
             sediment[node_index] = 0.0;
         }

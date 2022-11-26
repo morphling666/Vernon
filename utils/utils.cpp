@@ -49,7 +49,7 @@ Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, floa
     return vec * cos_theta + axis.cross(vec) * sin_theta + axis.dot(vec) * (1.0 - cos_theta) * axis;
 }
 
-Eigen::Vector3f projection(Eigen::Vector3f &normal, Eigen::Vector3f &dir) {
+Eigen::Vector3f projection(const Eigen::Vector3f &normal, const Eigen::Vector3f &dir) {
     float cos_theta = normal.dot(dir) / (normal.norm() * dir.norm());
     Vector3f orth = (cos_theta * dir.norm()) * normal;
     return dir - orth;

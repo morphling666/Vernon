@@ -43,7 +43,6 @@ struct RigidBody : public PhysicalElement {
     std::unordered_map<int, Eigen::Vector3f> init_particle;
     BoundBox aabb;
     SphereBoundBox sbb;
-    Object *obj;
 };
 
 }

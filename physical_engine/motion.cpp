@@ -10,20 +10,11 @@ void Motion::setFrame(float fps) { frame_interval = 1.0f / fps; }
 void Motion::addObject(shared_ptr<Object> &obj) {
     if (obj->trait != VOXEL_MESH) {
         shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
-        unordered_map<string, MeshGroup> &mesh_group = poly->getMeshGroup();
-        for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
-            if (it->second.sim_elem) {
-                it->second.sim_elem->initStatus();
-                objects.emplace_back(it->second.sim_elem);
-            }
+        if (poly->physical_elem) {
+            poly->physical_elem->initStatus();
+            objects.emplace_back(poly->physical_elem);
         }
     }
-//    if (obj_set.find(obj) == obj_set.end()) {
-//        obj_set.insert(obj);
-//        Material *m = obj->get_mesh()->getMaterial();
-//        m->sim_elem->initStatus();
-//        objects.emplace_back(m->sim_elem);
-//    }
 }
 
 void Motion::reset() {
