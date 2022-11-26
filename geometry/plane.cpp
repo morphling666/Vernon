@@ -5,9 +5,12 @@ using namespace Eigen;
 namespace Vernon {
 
 Plane::Plane() {
-    M = N = 10;
-    int m_res = 2;
-    int n_res = 2;
+//    M = N = 10;
+//    int m_res = 2;
+//    int n_res = 2;
+    M = N = 100;
+    int m_res = 50;
+    int n_res = 50;
     trait = TRIANGLE_MESH;
     height_map.resize(m_res + 1, vector<float>(n_res + 1, 0.0f));
     constructPlane(m_res, n_res);

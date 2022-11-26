@@ -109,8 +109,6 @@ void Cube::quadMesh() {
     vert_idx[3] = 3;
     addFace(face_idx++, vert_idx);
 
-    deleteFace(3);
-    addFace(3, vector<int>{3, 7, 6, 2});
     meshFinalized();
 }
 

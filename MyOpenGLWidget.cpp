@@ -270,13 +270,14 @@ void MyOpenGLWidget::simulation_reset() {
 }
 
 void MyOpenGLWidget::material_apply() {
-    scene->applyMaterial();
+    //scene->applyMaterial();
     scene->applyPhysicalTrait();
     update();
 }
 
 void MyOpenGLWidget::material_reset() {
-    scene->resetMaterial();
+    //scene->resetMaterial();
+    scene->resetPhysicalTrait();
     update();
 }
 

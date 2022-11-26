@@ -507,9 +507,9 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
     // terrain generating
-    terrain = make_unique<Terrain>(300, 300, 50);
-    terrain->generate();
-    terrain->addToScene(this);
+//    terrain = make_unique<Terrain>(300, 300, 20);
+//    terrain->generate();
+//    terrain->addToScene(this);
 }
 
 void Scene::initEditView() {
@@ -1173,14 +1173,23 @@ void Scene::applyPhysicalTrait() {
             }
             else if (current_window->getUI()->fluid->isChecked()) {
                 trait = FLUID;
-                poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
+                //poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
+                poly_obj->applyPhysicalTrait(make_shared<Liquid>(box_type));
             }
         }
     }
 }
 
 void Scene::resetPhysicalTrait() {
+    if (!selected_groups.size())
+        return;
 
+    for (auto &group_id: selected_groups) {
+        for (auto &index : group_to_object[group_id]) {
+            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
+            poly_obj->resetPhysicalTrait();
+        }
+    }
 }
 
 void Scene::resetMaterial() {

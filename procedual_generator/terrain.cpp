@@ -414,8 +414,28 @@ void Terrain::generate() {
         it->second->position.z() = height_map[it->first];
     }
     //voro->getDelaunay()->meshUpdate();
+    int point_size = height_map.size();
+    float radius = 200;
+    vector<float> uplifted(point_size);
+    for (int i = 0; i < point_size; ++i) {
+        Vector3f tmp(nodes_position[i].x(), nodes_position[i].y(), 0.0);
+        float ridge_min_dist = std::numeric_limits<float>::max();
+        int nearest_ridge_node = 0;
+        for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
+            int node = it->first;
+            Vector3f ridge_node(nodes_position[node].x(), nodes_position[node].y(), 0.0);
+            float dist = (ridge_node - tmp).norm();
+            if (dist < ridge_min_dist) {
+                nearest_ridge_node = node;
+                ridge_min_dist = dist;
+            }
+        }
+        float r = ridge_min_dist / radius;
+        uplifted[i] = std::pow(1.0 - r * r, 3.0);
+        cout << "uplift="<<r<<", "<< uplifted[i] << endl;
+    }
     cout<<"erosion start"<<endl;
-    Erosion erosion(voro->getDelaunay(), height_map, nodes_position, 4000);
+    Erosion erosion(voro->getDelaunay(), height_map, nodes_position, uplifted, 20000);
     erosion.run();
     cout<<"erosion end"<<endl;
     voro->getDelaunay()->setExternalTexture(texture);

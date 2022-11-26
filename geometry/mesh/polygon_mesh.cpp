@@ -638,15 +638,12 @@ void PolygonMesh::resetMaterial() {
 }
 
 void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicalElement> &pe) {
-    for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
-        it->second.sim_elem = pe;
-    }
+    physical_elem = pe;
+    physical_elem->bindObject(this);
 }
 
 void PolygonMesh::resetPhysicalTrait() {
-    for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
-        it->second.sim_elem.reset();
-    }
+    physical_elem.reset();
 }
 
 void PolygonMesh::renderCoordinates() {

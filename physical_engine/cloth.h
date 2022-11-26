@@ -24,7 +24,6 @@ public:
     void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
     void postprocessStatus();
     ~Cloth() {}
-    Object *obj;
     float elasticity = 24.0f;
     float mass = 0.1;
     SolverType solver_type = IMPLICIT;

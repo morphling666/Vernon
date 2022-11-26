@@ -75,7 +75,7 @@ Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, floa
 /// \param normal: plane normal
 /// \param dir: vector dir
 /// \return vector projection on plane
-Eigen::Vector3f projection(Eigen::Vector3f &normal, Eigen::Vector3f &dir);
+Eigen::Vector3f projection(const Eigen::Vector3f &normal, const Eigen::Vector3f &dir);
 
 /// \brief get the area of triangle
 /// \param v1: vertex1 of triangle

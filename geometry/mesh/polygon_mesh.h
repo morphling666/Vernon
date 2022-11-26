@@ -169,8 +169,12 @@ public:
         buildHierachyBoundBox();
     }
     void updateVertex(std::unordered_map<int, Eigen::Vector3f> &vertex) {
-        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it)
+        coord.origin.setZero();
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             it->second->position = vertex[it->first];
+            coord.origin += it->second->position;
+        }
+        coord.origin /= vertex_map.size();
         ComputeVertexNormal();
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
@@ -226,6 +230,7 @@ public:
     void setExternalTexture(TextureEntry &tex) { extern_tex = tex; }
     ~PolygonMesh();
 
+    std::shared_ptr<PhysicalElement> physical_elem;
 protected:
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();

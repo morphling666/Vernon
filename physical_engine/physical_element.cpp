@@ -1,8 +1,12 @@
-#include "physical_element.h"
+#include "geometry/object.h"
 #include <iostream>
 using namespace std;
 
 namespace Vernon {
+
+void PhysicalElement::bindObject(Object *o) {
+    obj = o;
+}
 
 std::unordered_map<std::string, std::shared_ptr<PhysicalElement>> PhysicalElementFactory::physical_element_library;
 
