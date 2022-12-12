@@ -2,7 +2,7 @@ QT       += core gui opengl openglwidgets
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
-CONFIG += c++11
+CONFIG += c++17
 # CONFIG += debug_and_release
 
 QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
@@ -46,6 +46,7 @@ HEADERS += \
     render/light/*.h \
     physical_engine/*.h \
     procedual_generator/*.h \
+    reflection/*.h \
     utils/*.h
 
 FORMS += \

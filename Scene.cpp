@@ -507,9 +507,9 @@ void Scene::initScene() {
     // initilized default materials
     MaterialFactory::initMaterialFactory();
     // terrain generating
-//    terrain = make_unique<Terrain>(300, 300, 20);
-//    terrain->generate();
-//    terrain->addToScene(this);
+    terrain = make_unique<Terrain>(300, 300, 20);
+    terrain->generate();
+    terrain->addToScene(this);
 }
 
 void Scene::initEditView() {

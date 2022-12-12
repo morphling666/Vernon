@@ -6,7 +6,7 @@
 
 namespace Vernon {
 
-class Plane : public TriangleMesh {
+class Plane : public PolygonMesh {
 public:
     Plane();
     Plane(size_t m, size_t n, size_t m_res = 1, size_t n_res = 1);
@@ -18,6 +18,7 @@ public:
     std::vector<std::vector<float>> height_map;
     size_t M;
     size_t N;
+    TextureEntry texture;
 };
 
 }
