@@ -4,16 +4,18 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Plane::Plane() {
+Plane::Plane(): texture("./texture/ocean.jpg", COLOR_TEXTURE)  {
 //    M = N = 10;
 //    int m_res = 2;
 //    int n_res = 2;
-    M = N = 100;
-    int m_res = 50;
-    int n_res = 50;
+    M = N = 600;
+    int m_res = 60;
+    int n_res = 60;
     trait = TRIANGLE_MESH;
     height_map.resize(m_res + 1, vector<float>(n_res + 1, 0.0f));
     constructPlane(m_res, n_res);
+    setExternalTexture(texture);
+
 }
 
 Plane::Plane(size_t m, size_t n, size_t m_res, size_t n_res,
@@ -48,6 +50,8 @@ void Plane::constructPlane(size_t m_res, size_t n_res) {
                            z_min + i * m_stride);
             // cout<<"p="<<point<<endl;
             addVertex(vertex_index++, point);
+            vertex_map[vertex_index - 1]->tex.x() = j * n_stride / M;
+            vertex_map[vertex_index - 1]->tex.y() = 1.0 - (i * m_stride / N);
         }
     }
     // cout<<"vertex idx="<<vertex_index<<endl;
@@ -64,8 +68,8 @@ void Plane::constructPlane(size_t m_res, size_t n_res) {
             addFace(face_index++, vert_idx);
         }
     }
-    // mesh->ComputeVertexNormal();
     meshFinalized();
+
 }
 
 void Plane::resize(size_t m, size_t n) {

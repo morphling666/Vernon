@@ -132,6 +132,7 @@ public:
     void setTransparency(float alpha) = delete;
     void setIllumModel(int illumin) = delete;
     void setDiffuseMap(const std::string &filename) = delete;
+    // void setDiffuseTexture(const std::string &filename);
     float &getRoughness() { return roughness; }
     float &getMetallic() { return metallic; }
     GLuint &getEmuTextureId() { return EmuTextureId; }

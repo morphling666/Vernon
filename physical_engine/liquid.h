@@ -46,7 +46,7 @@ struct WavePacket {
     std::pair<WavePacket, WavePacket> dispersiveSubdivision();
     std::pair<WavePacket, WavePacket> geometricSubdivision();
     Eigen::Vector3f mapToLocalCoord(Eigen::Vector3f &pos);
-    void updatePacket(float delta_t, float new_height, WavePacketEvent event = No_WaveEvent);
+    void updatePacket(float delta_t, float new_height, int N, WavePacketEvent event = No_WaveEvent);
     float amplitude;
     float wavenumber;
     float min_wavenumber;
@@ -58,6 +58,7 @@ struct WavePacket {
     Eigen::Vector3f p1;
     Eigen::Vector3f p2;
     float Xpg;
+    float Xg;
     float wave_length;
 };
 
@@ -68,6 +69,7 @@ public:
     float evalPhi(float u, float v);
     float evalPhi(Eigen::Vector3f &x);
     void subdividePacket(float delta_t);
+    void emitWavePacket(int num, float v, float delta_t);
     int allocatePacketID();
     void initStatus();
     void resetStatus();

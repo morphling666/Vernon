@@ -1,0 +1,191 @@
+#ifndef REFLECTION_H
+#define REFLECTION_H
+
+#include <string_view>
+#include <tuple>
+#include <string>
+#include <iostream>
+namespace Vernon {
+namespace reflection {
+
+#define VERNON_REGISTER_BEGIN(...)
+#define PARAM_TRAIT 0
+#define METHOD_TRAIT 1
+
+template<typename L, typename Func, typename R>
+constexpr auto Acc(const L&, Func&&, R r, std::index_sequence<>) {
+    return r;
+}
+
+template<typename L, typename Func, typename R, std::size_t N0, std::size_t ... Ns>
+constexpr auto Acc(const L& l, Func&& f, R r, std::index_sequence<N0, Ns...>) {
+    return Acc(l, std::forward<Func>(f), f(std::move(r), l.template get<N0>()), std::index_sequence<Ns...>{});
+}
+
+template<typename ... Es>
+struct ElemList {
+    std::tuple<Es...> elem;
+    static constexpr size_t size = sizeof...(Es);
+    constexpr ElemList(Es... e): elem{e...} {
+    }
+    template<typename Init, typename Func>
+    constexpr auto accumulate(Init init, Func&& func) const {
+        return Acc(*this, std::forward<Func>(func), std::move(init), std::make_index_sequence<size>{});
+    }
+    template<typename Func>
+    constexpr void forEach(Func&& func) const {
+        accumulate(0, [&](auto, const auto &field) {
+            std::forward<Func>(func)(field);
+            return 0;
+        });
+    }
+    template<typename E>
+    constexpr auto push(E e) const {
+        return std::apply([e](auto... es) {
+            return ElemList<Es..., E>{es..., e}; }, elem);
+    }
+    template<typename E>
+    constexpr auto insert(E e) const {
+        using DE = std::decay_t<E>;
+        if constexpr ((std::is_same_v<Es, DE>||...)) {
+            return *this;
+        } else {
+            return push(e);
+        }
+    }
+    template<size_t N0>
+    constexpr auto& get() const {
+        return std::get<N0>(elem);
+    }
+};
+
+template<std::size_t D, typename T, typename R, typename F>
+constexpr auto DFS_Acc(T t, F&& f, R r) {
+    return t.bases.accumulate(std::move(r), [&](auto r, auto b) {
+        if constexpr (b.is_virtual_inheritance)
+            return DFS_Acc<D+1>(b.info, std::forward<F>(f), std::move(r));
+        else
+            return DFS_Acc<D+1>(b.info, std::forward<F>(f), std::forward<F>(f)(std::move(r), b.info, D+1));
+    });
+}
+
+template<typename T, typename U, typename F>
+constexpr void forEachNonVirtualVar(T, U&& u, F&& f) {
+    T::fields.forEach([&](auto&& k) {
+        using K = std::decay_t<decltype(k)>;
+        if constexpr (!K::is_static && !K::is_member_func)
+            std::forward<F>(f)(k, std::forward<U>(u).*(k.value));
+    });
+    T::bases.forEach([&](auto b) {
+        if constexpr (!b.is_virtual_inheritance)
+            forEachNonVirtualVar(b.info, b.info.Forward(std::forward<U>(u)), std::forward<F>(f));
+    });
+}
+
+template<typename T>
+struct KeyValue {
+    constexpr KeyValue(std::string_view &&key, T v): name(key), value(v) {
+
+	}
+    std::string_view name = "";
+	T value;
+};
+
+template<typename P>
+struct Property: KeyValue<P> {
+    constexpr Property(std::string_view &&key, P v): KeyValue<P>(std::forward<std::string_view>(key), v) {}
+};
+
+template<typename ... Ps>
+struct PropertyList: ElemList<Ps...> {
+    constexpr PropertyList(Ps... p): ElemList<Ps...>(p...) {
+	}
+};
+
+template<typename T, typename PList>
+struct Field : KeyValue<T> {
+    constexpr Field(std::string_view &&name, T v, PList pl = {}): KeyValue<T>(std::forward<std::string_view>(name), v), property_list(pl) {
+    }
+    template<typename U>
+    constexpr bool isSame(U) {
+        return std::is_same_v<T, U>;
+    }
+    static const bool is_member_func = std::is_member_function_pointer_v<T>;
+    static const bool is_member_var = std::is_member_object_pointer_v<T>;
+    static const bool is_static = !std::is_member_pointer_v<T>;
+    PList property_list = {};
+};
+
+template<typename ... Bs>
+struct BaseList : ElemList<Bs...> {
+    constexpr BaseList(Bs... b): ElemList<Bs...>{b...} {
+    }
+};
+
+template<typename ... Fs>
+struct FieldList : ElemList<Fs...> {
+    constexpr FieldList(Fs... f): ElemList<Fs...>{f...} {
+    }
+};
+
+template<typename T> struct TypeInfo;
+
+template<typename T, bool virtual_inheritance = false>
+struct Base {
+    static constexpr bool is_virtual_inheritance = virtual_inheritance;
+    static constexpr auto info = TypeInfo<T>{};
+};
+
+template<typename T, typename ... Bases>
+struct TypeInfoBase {
+    static constexpr BaseList bases = {Bases{}...};
+    template<class U>
+    static constexpr auto&& Forward(U&& derived) {
+        if constexpr (std::is_same_v<std::decay_t<U>, U>)
+            return static_cast<T&&>(derived); // right
+        else if constexpr (std::is_same_v<std::decay_t<U>&, U>)
+            return static_cast<T&>(derived); // left
+        else
+            return static_cast<const std::decay_t<U>&>(derived); // std::is_same_v<const std::decay_t<U>&, U>
+    }
+    static constexpr auto getVirtualBases() {
+        return bases.accumulate(ElemList<>{}, [](auto acc, auto base) {
+            auto concat = base.info.getVirtualBases().accumulate(acc, [](auto acc, auto b) { return acc.insert(b); });
+            if constexpr (!base.is_virtual_inheritance) {
+                return concat;
+            } else {
+                return concat.insert(base.info);
+            }
+        });
+    }
+    template<typename R, typename F>
+    static constexpr auto DFSAcc(R r, F&& f) {
+        return DFS_Acc<0>(TypeInfo<T>{}, std::forward<F>(f),
+            getVirtualBases().accumulate(std::forward<F>(f)(std::move(r), TypeInfo<T>{}, 0),
+                [&](auto acc, auto vb) {
+                    return std::forward<F>(f)(std::move(acc), vb, 1);
+                }));
+    }
+    template<typename F>
+    static constexpr void DFSForEach(F&& f) {
+        DFSAcc(0, [&](auto, auto t, auto d) {
+            std::forward<F>(f)(t, d);
+            return 0;
+        });
+    }
+    template<typename U, typename Func>
+    static constexpr void forEachVar(U&& obj, Func&& func) {
+        getVirtualBases().forEach([&](auto vb) {
+            vb.fields.forEach([&](const auto& fld) {
+                using Fld = std::decay_t<decltype(fld)>;
+                if constexpr (!Fld::is_static && !Fld::is_member_func)
+                    std::forward<Func>(func)(fld, std::forward<U>(obj).*(fld.value));
+            });
+        });
+        forEachNonVirtualVar(TypeInfo<T>{}, std::forward<U>(obj), std::forward<Func>(func));
+    }
+};
+
+}
+}
+#endif
