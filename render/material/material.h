@@ -4,6 +4,7 @@
 #include "physical_engine/physical_element.h"
 #include "render/texture.h"
 #include "utils/sample_algorithm.h"
+#include "reflection/serialization.h"
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
@@ -84,7 +85,7 @@ public:
     int occlusionTextureId = -1;
     float strength = 1.0;
     MaterialType type;
-private:
+
     Eigen::Vector3f ka;
     Eigen::Vector3f kd;
     Eigen::Vector3f ks;
@@ -116,6 +117,20 @@ private:
                         // reflectivity of the material
 
 };
+
+VERNON_REGISTER(Material)
+BODY_BEGIN(Material)
+    FIELD(ka, Material, PROPERTY("ambient factor", SERIALIZABLE))
+    FIELD(kd, Material, PROPERTY("diffuse factor", SERIALIZABLE))
+    FIELD(ks, Material, PROPERTY("specular factor", SERIALIZABLE))
+    FIELD(ke, Material, PROPERTY("emissive factor", SERIALIZABLE))
+    FIELD(Ni, Material, PROPERTY("optical density", SERIALIZABLE), PROPERTY("value", Range(0.001, 10.0)))
+    FIELD(Ns, Material, PROPERTY("focus of specular", SERIALIZABLE), PROPERTY("value", Range(0.0, 1000.0)))
+    FIELD(d, Material, PROPERTY("dissolve factor", SERIALIZABLE), PROPERTY("value", Range(0.0, 1.0)))
+    FIELD(illum, Material, PROPERTY("illum model", SERIALIZABLE))
+    FIELD(map_Kd, Material, PROPERTY("color texture", SERIALIZABLE))
+BODY_END
+
 
 class PBRMaterial: public Material {
 public:

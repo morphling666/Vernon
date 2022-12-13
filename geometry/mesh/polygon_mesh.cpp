@@ -417,6 +417,7 @@ void PolygonMesh::renderFace() {
                     faceShader.SetUniformLocation(
                         &material->getRoughness(), SCALE_FLOAT, 1, "roughness");
                 }
+                // Serializer::serialize(*mg->second.material, "test.json");
                 faceShader.SetUniformLocation(
                         &mg->second.material->strength, SCALE_FLOAT, 1, "strength");
                 faceShader.SetUniformLocation(
