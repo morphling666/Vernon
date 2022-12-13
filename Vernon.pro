@@ -69,6 +69,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 DISTFILES += \
+    tests/*.cpp \
     shaders/*.vert \
     shaders/*.frag \
     shaders/edit_mode/*.vert \

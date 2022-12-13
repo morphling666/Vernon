@@ -16,74 +16,51 @@ public:
 	int x;
 	int y;
 };
+
 struct A { float a; };
 struct B : virtual A { float b; };
 struct C : virtual A { float c; };
 struct D : B, C { float d; };
 
+VERNON_REGISTER(A)
+BODY_BEGIN(A)
+	FIELD(a, A)
+BODY_END
 
-template<>
-struct TypeInfo<A> : TypeInfoBase<A>
-{
-	static constexpr std::string_view name = "A";
-    static constexpr PropertyList attrs = {};
-    static constexpr FieldList fields = {
-        Field {"a", &A::a, attrs},
-    };
-};
+VERNON_REGISTER(B) INHERIT(VIRTUAL_BASE(A))
+BODY_BEGIN(B)
+	FIELD(b, B)
+BODY_END
 
-template<>
-struct TypeInfo<B> : TypeInfoBase<B, Base<A, true>>
-{
-	static constexpr std::string_view name = "B";
-    static constexpr PropertyList attrs = {};
-    static constexpr FieldList fields = {
-        Field {"b", &B::b, attrs},
-    };
-};
+VERNON_REGISTER(C) INHERIT(VIRTUAL_BASE(A))
+BODY_BEGIN(C)
+	FIELD(c, C)
+BODY_END
 
-template<>
-struct TypeInfo<C> : TypeInfoBase<C, Base<A, true>>
-{
-	static constexpr std::string_view name = "C";
-    static constexpr PropertyList attrs = {};
-    static constexpr FieldList fields = {
-        Field {"c", &C::c, attrs},
-    };
-};
-
-template<>
-struct TypeInfo<D> : TypeInfoBase<D, Base<B>, Base<C>>
-{
-	static constexpr std::string_view name = "D";
-    static constexpr PropertyList attrs = {};
-    static constexpr FieldList fields = {
-        Field {"d", &D::d, attrs},
-    };
-};
+VERNON_REGISTER(D) INHERIT(BASE_CLASS(B), BASE_CLASS(C))
+BODY_BEGIN(D)
+    FIELD(d, D, PROPERTY("serializable", true))
+BODY_END
 
 #define SERIABLE 10
 #define SLIDABLE 11
 #define MEMBER_FUNC 12
 #define STATIC_FUNC 13
 
-template<>
-struct TypeInfo<Point> : TypeInfoBase<Point> {
-	static constexpr std::string_view name = "Point";
-	static constexpr FieldList fields = {
-		Field{"x", &Point::x, PropertyList{Property{"serilizable", SERIABLE}}},
-		Field{"y", &Point::y, PropertyList{Property{"slidable", SLIDABLE}}},
-		Field{"printPoint", &Point::printPoint, PropertyList{Property{"mem", MEMBER_FUNC}}},
-		Field{"addToValue", &Point::addToValue, PropertyList{Property{"static",STATIC_FUNC}}}
-	};
-};
+VERNON_REGISTER(Point)
+BODY_BEGIN(Point)
+    FIELD(x, Point, PROPERTY("serilizable", SERIABLE))
+    FIELD(y, Point, PROPERTY("slidable", SLIDABLE))
+    FIELD(printPoint, Point, PROPERTY("mem", MEMBER_FUNC))
+    FIELD(addToValue, Point, PROPERTY("static", STATIC_FUNC))
+BODY_END
 
 
 int main() {
-	/*Point p(10,20);
-	Vernon::Serializer::serialize(p, "test.json");
+    Point p(10,20);
+    Vernon::Serializer::serialize(p, "test.json");
 	Point *de = Vernon::Deserializer::deserialize<Point>("test.json");
-	de->printPoint();
+    de->printPoint();
 	TypeInfo<Point>::fields.forEach([&p](auto field) {
 		cout << "variable: "<<field.name<< "func: "<<field.is_static<< endl;
 		if constexpr(field.is_static) {
@@ -92,7 +69,7 @@ int main() {
 		} else if constexpr(field.is_member_func) {
 			(p.*(field.value))();
 		}
-	});*/
+    });
 	cout << "[Virtual Bases]" << endl;
 	constexpr auto vbs = TypeInfo<D>::getVirtualBases();
 	vbs.forEach([](auto info) {
@@ -109,7 +86,10 @@ int main() {
 	cout << "[field]" << endl;
 	TypeInfo<D>::DFSForEach([](auto t, std::size_t) {
 		t.fields.forEach([](auto field) {
-			cout << field.name << endl;
+            cout << field.name << endl;
+            field.property_list.forEach([](auto property) {
+                cout << "  property name: " << property.name << ", value="<<property.value<<endl;
+                });
 			});
 	});
 

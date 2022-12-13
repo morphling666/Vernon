@@ -6,11 +6,35 @@
 #include <string>
 #include <iostream>
 namespace Vernon {
+
+struct Range {
+    constexpr Range(float a, float b): left(a), right(b) {}
+    float left, right;
+};
+
+enum ItemProperty { SERIALIZABLE };
+
 namespace reflection {
 
-#define VERNON_REGISTER_BEGIN(...)
-#define PARAM_TRAIT 0
-#define METHOD_TRAIT 1
+#define BASE_CLASS(c)                       Vernon::reflection::Base<c>
+
+#define VIRTUAL_BASE(c)                     Vernon::reflection::Base<c, true>
+
+#define VERNON_REGISTER(st)                 template<> \
+                                            struct Vernon::reflection::TypeInfo<st> : Vernon::reflection::TypeInfoBase<st
+
+#define INHERIT(...)                        , __VA_ARGS__
+
+#define BODY_BEGIN(st)                      > { \
+                                                static constexpr std::string_view name = #st; \
+                                                static constexpr Vernon::reflection::FieldList fields = {
+
+#define PROPERTY(name, value)               Vernon::reflection::Property(name, value)
+
+#define FIELD(x, c, ...)                    Field{#x, &c::x, Vernon::reflection::PropertyList{__VA_ARGS__}},
+
+#define BODY_END                            }; \
+                                        };
 
 template<typename L, typename Func, typename R>
 constexpr auto Acc(const L&, Func&&, R r, std::index_sequence<>) {
