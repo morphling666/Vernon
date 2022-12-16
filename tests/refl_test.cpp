@@ -1,20 +1,24 @@
 #include "reflection/serialization.h"
 #include <iostream>
+#include <vector>
+#include <map>
+#include <string>
+#include "types/types.h"
 using namespace std;
 using namespace Vernon::reflection;
 
 class Point {
 public:
-	Point(int a, int b): x(a), y(b) {}
-	void printPoint() {
-		cout<< "x="<<x<<",y="<<y<<endl;
-	}
-	static int addToValue(int sum) {
-		cout<<"sum="<<sum<<endl;
-		return sum;
-	}
-	int x;
-	int y;
+    Point(int a, int b): x(a), y(b) {}
+    void printPoint() {
+        cout<< "x="<<x<<",y="<<y<<endl;
+    }
+    static int addToValue(int sum) {
+        cout<<"sum="<<sum<<endl;
+        return sum;
+    }
+    int x;
+    int y;
 };
 
 struct A { float a; };
@@ -55,13 +59,12 @@ BODY_BEGIN(Point)
     FIELD(addToValue, Point, PROPERTY("static", STATIC_FUNC))
 BODY_END
 
-
 int main() {
-    Point p(10,20);
+    /*Point p{10,20};
     Vernon::Serializer::serialize(p, "test.json");
-	Point *de = Vernon::Deserializer::deserialize<Point>("test.json");
+    Point *de = Vernon::Deserializer::deserialize<Point>("test.json");
     de->printPoint();
-	TypeInfo<Point>::fields.forEach([&p](auto field) {
+    TypeInfo<Point>::fields.forEach([&p](auto field) {
 		cout << "variable: "<<field.name<< "func: "<<field.is_static<< endl;
 		if constexpr(field.is_static) {
 			cout<<"memm func:"<<field.name<<endl;
@@ -109,7 +112,21 @@ int main() {
 		static_assert(std::is_lvalue_reference_v<decltype(var)>);
 		cout << field.name << " : " << var << endl;
 	});
-	Vernon::Serializer::serialize(d, "test.json");
+    Vernon::Serializer::serialize(d, "test.json");*/
+    Eigen::Vector3f pf{0.1,0.2,0.3};
+    TypeInfo<Eigen::Vector3f>::fields.forEach([&pf](auto field) {
+        cout << "variable: "<<field.name<< ", func: "<<field.is_static<< endl;
+        if constexpr(field.is_member_func) {
+            cout << (pf.*(field.value))() << endl;;
+        }
+    });
+    Eigen::Vector3d pd{0.1,0.2,0.3};
+    TypeInfo<Eigen::Vector3d>::fields.forEach([&pd](auto field) {
+        cout << "variable: "<<field.name<< ", func: "<<field.is_static<< endl;
+        if constexpr(field.is_member_func) {
+            cout << (pd.*(field.value))() << endl;;
+        }
+    });
 	return 0;
 }
 

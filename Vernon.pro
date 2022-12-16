@@ -16,6 +16,7 @@ SOURCES += \
     mainwindow.cpp \
     Scene.cpp \
     animation/animation.cpp \
+    material_editor.cpp \
     stroke/stroke.cpp \
     env.cpp \
     logger/logger.cpp \
@@ -33,6 +34,7 @@ HEADERS += \
     MyOpenGLWidget.h \
     mainwindow.h \
     Scene.h \
+    material_editor.h \
     types/types.h \
     animation/animation.h \
     stroke/stroke.h \
@@ -50,7 +52,8 @@ HEADERS += \
     utils/*.h
 
 FORMS += \
-    mainwindow.ui
+    mainwindow.ui \
+    material_editor.ui
 
 RESOURCES += theme/dark/darkstyle.qrc \
         theme/light/lightstyle.qrc

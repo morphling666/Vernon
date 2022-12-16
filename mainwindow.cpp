@@ -3,7 +3,7 @@
 #include <QToolBar>
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::MainWindow) {
+    : QMainWindow(parent), ui(new Ui::MainWindow), material_editor(this) {
     ui->setupUi(this);
     ui->openGLWidget->setMouseTracking(true);
     connect(ui->actionload_file_obj, SIGNAL(triggered()), this,
@@ -90,6 +90,7 @@ void MainWindow::set_mesh() {
 }
 
 void MainWindow::set_display_mode() {
+    material_editor.showMaximized();
     bool points_mode = ui->actionPoints_Mode->isChecked();
     bool edges_mode = ui->actionEdges_Mode->isChecked();
     bool faces_mode = ui->actionFaces_Mode->isChecked();
