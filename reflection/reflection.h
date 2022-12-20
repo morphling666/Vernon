@@ -5,6 +5,8 @@
 #include <tuple>
 #include <string>
 #include <iostream>
+#include "class_factory.h"
+
 namespace Vernon {
 
 struct Range {
@@ -25,8 +27,14 @@ namespace reflection {
 
 #define INHERIT(...)                        , __VA_ARGS__
 
-#define BODY_BEGIN(st)                      > { \
-                                                static constexpr std::string_view name = #st; \
+#define BODY_BEGIN(st, reg_name)            > { \
+                                                struct Registor { \
+                                                    Registor() { \
+                                                        ClassFactory::instance().registerClass(name, construct); \
+                                                    } \
+                                                }; \
+                                                static Registor type_registor; \
+                                                static constexpr std::string_view name = reg_name; \
                                                 static constexpr Vernon::reflection::FieldList fields = {
 
 #define PROPERTY(name, value)               Vernon::reflection::Property(name, value)
@@ -35,6 +43,8 @@ namespace reflection {
 
 #define BODY_END                            }; \
                                         };
+
+#define REGISTER_CLASS(c)                   Vernon::reflection::TypeInfo<c>::Registor Vernon::reflection::TypeInfo<c>::type_registor;
 
 template<typename L, typename Func, typename R>
 constexpr auto Acc(const L&, Func&&, R r, std::index_sequence<>) {
@@ -80,6 +90,10 @@ struct ElemList {
     template<size_t N0>
     constexpr auto& get() const {
         return std::get<N0>(elem);
+    }
+    template<typename T, size_t N0>
+    constexpr void set(T value) const {
+        std::get<N0>(elem) = value;
     }
 };
 
@@ -163,6 +177,9 @@ struct Base {
 template<typename T, typename ... Bases>
 struct TypeInfoBase {
     static constexpr BaseList bases = {Bases{}...};
+    static constexpr void *construct() {
+        return new T();
+    }
     template<class U>
     static constexpr auto&& Forward(U&& derived) {
         if constexpr (std::is_same_v<std::decay_t<U>, U>)

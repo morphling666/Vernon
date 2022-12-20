@@ -11,7 +11,7 @@ Sphere::Sphere() {
     radius = 0.6;
 }
 
-Sphere::Sphere(Eigen::Vector3f origin, float r) {
+Sphere::Sphere(const Eigen::Vector3f &origin, float r) {
     coord.origin = origin;
     radius = r;
 }

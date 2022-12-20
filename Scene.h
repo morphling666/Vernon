@@ -116,7 +116,8 @@ public:
     void cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir);
     void updateWheelMove(QPointF &delta);
-    void setCurrentWindow(MyOpenGLWidget *widget);
+    //void setCurrentWindow(MyOpenGLWidget *widget);
+    void setCurrentWindow(QOpenGLWidget *widget);
     void render_default();
     void renderEnvironment();
     void render();
@@ -168,7 +169,8 @@ private:
     int renderMode;
     RenderView render_view = GAME_VIEW;
     bool enableGlobalIllumination;
-    MyOpenGLWidget *current_window;
+    //MyOpenGLWidget *current_window;
+    QOpenGLWidget *current_window;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
     std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
     std::unordered_set<int> current_object_ids;

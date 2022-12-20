@@ -25,7 +25,7 @@ private:
 class Sphere : public TriangleMesh {
 public:
     Sphere();
-    Sphere(Eigen::Vector3f origin, float r);
+    Sphere(const Eigen::Vector3f &origin, float r);
     void generateShpere();
     ~Sphere() {}
 private:

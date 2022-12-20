@@ -37,7 +37,11 @@ Intersection Scene::rayIntersect(Ray &ray) {
     return bvh.rayIntersect(ray);
 }
 
-void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
+//void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
+//    current_window = widget;
+//}
+
+void Scene::setCurrentWindow(QOpenGLWidget *widget) {
     current_window = widget;
 }
 
@@ -163,17 +167,17 @@ void Scene::hitObject(QPointF &pos, bool keep) {
         active_stroke->setTargetObject(dynamic_pointer_cast<PolygonMesh>(objects[index]));
     }
     Vector3f centroid = selected->obj->getCentriod();
-    current_window->getUI()->pos_x->setValue(centroid.x());
-    current_window->getUI()->pos_y->setValue(centroid.y());
-    current_window->getUI()->pos_z->setValue(centroid.z());
-    current_window->getUI()->scale_x->setValue(1.0);
-    current_window->getUI()->scale_y->setValue(1.0);
-    current_window->getUI()->scale_z->setValue(1.0);
-    current_window->getUI()->angle_x->setValue(0.0);
-    current_window->getUI()->angle_y->setValue(0.0);
-    current_window->getUI()->angle_z->setValue(0.0);
-    current_window->getUI()->freezed->setChecked(selected->obj->is_freezed());
-    current_window->getUI()->colidable->setChecked(selected->obj->is_colidable());
+//    current_window->getUI()->pos_x->setValue(centroid.x());
+//    current_window->getUI()->pos_y->setValue(centroid.y());
+//    current_window->getUI()->pos_z->setValue(centroid.z());
+//    current_window->getUI()->scale_x->setValue(1.0);
+//    current_window->getUI()->scale_y->setValue(1.0);
+//    current_window->getUI()->scale_z->setValue(1.0);
+//    current_window->getUI()->angle_x->setValue(0.0);
+//    current_window->getUI()->angle_y->setValue(0.0);
+//    current_window->getUI()->angle_z->setValue(0.0);
+//    current_window->getUI()->freezed->setChecked(selected->obj->is_freezed());
+//    current_window->getUI()->colidable->setChecked(selected->obj->is_colidable());
 }
 
 void Scene::bvhRebuild() {
@@ -190,34 +194,34 @@ void Scene::bvhRebuild() {
 void Scene::objectUpdate() {
     if (!selected_groups.size())
         return;
-    for(auto &group_id: selected_groups) {
-        for (auto &index: group_to_object[group_id]) {
-            double x = current_window->getUI()->pos_x->value();
-            double y = current_window->getUI()->pos_y->value();
-            double z = current_window->getUI()->pos_z->value();
-            double scale_x = current_window->getUI()->scale_x->value();
-            double scale_y = current_window->getUI()->scale_y->value();
-            double scale_z = current_window->getUI()->scale_z->value();
-            double angle_x = current_window->getUI()->angle_x->value();
-            double angle_y = current_window->getUI()->angle_y->value();
-            double angle_z = current_window->getUI()->angle_z->value();
-            bool colide = current_window->getUI()->colidable->isChecked();
-            bool freeze = current_window->getUI()->freezed->isChecked();
-            dynamic_pointer_cast<PolygonMesh>(objects[index])->change_status(colide, freeze);
-            unordered_map<int, HalfEdgeVertex *> &points = dynamic_pointer_cast<PolygonMesh>(objects[index])->getVertices();
-            Vector3f centroid = dynamic_pointer_cast<PolygonMesh>(objects[index])->getCentriod();
-            int size = points.size();
-            for (int i = 0; i < size; ++i) {
-                points[i]->position.x() += (x - centroid.x());
-                points[i]->position.y() += (y - centroid.y());
-                points[i]->position.z() += (z - centroid.z());
-                points[i]->position.x() *= scale_x;
-                points[i]->position.y() *= scale_y;
-                points[i]->position.z() *= scale_z;
-            }
-            dynamic_pointer_cast<PolygonMesh>(objects[index])->updateVertex(points);
-        }
-    }
+//    for(auto &group_id: selected_groups) {
+//        for (auto &index: group_to_object[group_id]) {
+//            double x = current_window->getUI()->pos_x->value();
+//            double y = current_window->getUI()->pos_y->value();
+//            double z = current_window->getUI()->pos_z->value();
+//            double scale_x = current_window->getUI()->scale_x->value();
+//            double scale_y = current_window->getUI()->scale_y->value();
+//            double scale_z = current_window->getUI()->scale_z->value();
+//            double angle_x = current_window->getUI()->angle_x->value();
+//            double angle_y = current_window->getUI()->angle_y->value();
+//            double angle_z = current_window->getUI()->angle_z->value();
+//            bool colide = current_window->getUI()->colidable->isChecked();
+//            bool freeze = current_window->getUI()->freezed->isChecked();
+//            dynamic_pointer_cast<PolygonMesh>(objects[index])->change_status(colide, freeze);
+//            unordered_map<int, HalfEdgeVertex *> &points = dynamic_pointer_cast<PolygonMesh>(objects[index])->getVertices();
+//            Vector3f centroid = dynamic_pointer_cast<PolygonMesh>(objects[index])->getCentriod();
+//            int size = points.size();
+//            for (int i = 0; i < size; ++i) {
+//                points[i]->position.x() += (x - centroid.x());
+//                points[i]->position.y() += (y - centroid.y());
+//                points[i]->position.z() += (z - centroid.z());
+//                points[i]->position.x() *= scale_x;
+//                points[i]->position.y() *= scale_y;
+//                points[i]->position.z() *= scale_z;
+//            }
+//            dynamic_pointer_cast<PolygonMesh>(objects[index])->updateVertex(points);
+//        }
+//    }
     bvhRebuild();
 }
 
@@ -1128,17 +1132,17 @@ void Scene::applyMaterial() {
     Vector3f ambient(0.005, 0.005, 0.005);
     Vector3f diffuse(0.5, 0.5, 0.5);
     Vector3f specular(0.7937, 0.7937, 0.7937);
-    ambient.x() = current_window->getUI()->ambient_x->value();
-    ambient.y() = current_window->getUI()->ambient_y->value();
-    ambient.z() = current_window->getUI()->ambient_z->value();
+//    ambient.x() = current_window->getUI()->ambient_x->value();
+//    ambient.y() = current_window->getUI()->ambient_y->value();
+//    ambient.z() = current_window->getUI()->ambient_z->value();
 
-    diffuse.x() = current_window->getUI()->diffuse_x->value();
-    diffuse.y() = current_window->getUI()->diffuse_y->value();
-    diffuse.z() = current_window->getUI()->diffuse_z->value();
+//    diffuse.x() = current_window->getUI()->diffuse_x->value();
+//    diffuse.y() = current_window->getUI()->diffuse_y->value();
+//    diffuse.z() = current_window->getUI()->diffuse_z->value();
 
-    specular.x() = current_window->getUI()->specular_x->value();
-    specular.y() = current_window->getUI()->specular_y->value();
-    specular.z() = current_window->getUI()->specular_z->value();
+//    specular.x() = current_window->getUI()->specular_x->value();
+//    specular.y() = current_window->getUI()->specular_y->value();
+//    specular.z() = current_window->getUI()->specular_z->value();
 
     for (auto &group_id: selected_groups) {
         for (auto &index : group_to_object[group_id]) {
@@ -1153,31 +1157,31 @@ void Scene::applyPhysicalTrait() {
         return;
     PhysicalTraits trait = NONE_TRAIT;
     BoundBoxType box_type = AXIS_ALIGNED_BOX;
-    if (current_window->getUI()->sphere_box->isChecked())
-        box_type = SPHERE_BOX;
+//    if (current_window->getUI()->sphere_box->isChecked())
+//        box_type = SPHERE_BOX;
 
-    for (auto &group_id: selected_groups) {
-        for (auto &index : group_to_object[group_id]) {
-            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
-            if (current_window->getUI()->cloth->isChecked()) {
-                trait = CLOTH;
-                poly_obj->applyPhysicalTrait(make_shared<Cloth>(box_type));
-            }
-            else if (current_window->getUI()->rigid_body->isChecked()) {
-                trait = RIGID_BODY;
-                poly_obj->applyPhysicalTrait(make_shared<RigidBody>(box_type));
-            }
-            else if (current_window->getUI()->elastic_body->isChecked()) {
-                trait = ELASTIC_BODY;
-                poly_obj->applyPhysicalTrait(make_shared<ElasticBody>(box_type));
-            }
-            else if (current_window->getUI()->fluid->isChecked()) {
-                trait = FLUID;
-                //poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
-                poly_obj->applyPhysicalTrait(make_shared<Liquid>(box_type));
-            }
-        }
-    }
+//    for (auto &group_id: selected_groups) {
+//        for (auto &index : group_to_object[group_id]) {
+//            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
+//            if (current_window->getUI()->cloth->isChecked()) {
+//                trait = CLOTH;
+//                poly_obj->applyPhysicalTrait(make_shared<Cloth>(box_type));
+//            }
+//            else if (current_window->getUI()->rigid_body->isChecked()) {
+//                trait = RIGID_BODY;
+//                poly_obj->applyPhysicalTrait(make_shared<RigidBody>(box_type));
+//            }
+//            else if (current_window->getUI()->elastic_body->isChecked()) {
+//                trait = ELASTIC_BODY;
+//                poly_obj->applyPhysicalTrait(make_shared<ElasticBody>(box_type));
+//            }
+//            else if (current_window->getUI()->fluid->isChecked()) {
+//                trait = FLUID;
+//                //poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
+//                poly_obj->applyPhysicalTrait(make_shared<Liquid>(box_type));
+//            }
+//        }
+//    }
 }
 
 void Scene::resetPhysicalTrait() {

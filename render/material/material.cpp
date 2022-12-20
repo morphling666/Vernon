@@ -145,6 +145,8 @@ PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
 
 std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
 
+REGISTER_CLASS(Material)
+
 void MaterialFactory::initMaterialFactory() {
     material_library["VernonDefaultMaterial"] = make_shared<Material>();
     material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();

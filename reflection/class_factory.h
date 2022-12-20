@@ -1,0 +1,32 @@
+#ifndef CLASS_FACTORY_H
+#define CLASS_FACTORY_H
+
+#include <unordered_map>
+#include <string>
+#include <iostream>
+namespace Vernon {
+
+typedef void* (*ConstructFunc)();
+
+class ClassFactory {
+public:
+    static ClassFactory &instance() {
+        static ClassFactory cls_factory;
+        return cls_factory;
+    }
+    void registerClass(const std::string_view &cls_name, ConstructFunc func);
+    template <typename T>
+    T *makeObject(const std::string &cls_name) {
+        std::cout << "make instance cls="<<cls_name<<std::endl;
+        if (construct_map.find(cls_name) == construct_map.end()) {
+            printf("not find class\n");
+            return NULL;
+        }
+        return reinterpret_cast<T *>(construct_map[cls_name]());
+    }
+    std::unordered_map<std::string_view, ConstructFunc> construct_map;
+};
+
+}
+
+#endif // CLASS_FACTORY_H
