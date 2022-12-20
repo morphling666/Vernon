@@ -11,7 +11,6 @@
 
 #include <QtCore/QVariant>
 #include <QtGui/QAction>
-#include <QtOpenGLWidgets/QOpenGLWidget>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QMainWindow>
@@ -21,6 +20,8 @@
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QToolBar>
 #include <QtWidgets/QWidget>
+#include "editor_widget.h"
+#include "material_widget.h"
 
 QT_BEGIN_NAMESPACE
 
@@ -31,16 +32,16 @@ public:
     QAction *actionpreview;
     QAction *actionOpen;
     QWidget *centralwidget;
-    QWidget *gridLayoutWidget;
+    QGridLayout *gridLayout_2;
     QGridLayout *gridLayout;
-    QOpenGLWidget *openGLWidget;
-    QWidget *widget;
-    QTabWidget *tabWidget_2;
-    QWidget *tab_7;
-    QWidget *tab_8;
-    QTabWidget *tabWidget;
-    QWidget *tab_5;
-    QWidget *tab_6;
+    MaterialWidget *dispaly_panel;
+    QTabWidget *property_panel;
+    QWidget *tab_1;
+    QWidget *tab_2;
+    EditorWidget *edit_panel;
+    QTabWidget *control_panel;
+    QWidget *tab_3;
+    QWidget *tab_4;
     QMenuBar *menubar;
     QMenu *menuFile;
     QStatusBar *statusbar;
@@ -59,59 +60,58 @@ public:
         actionOpen->setObjectName(QString::fromUtf8("actionOpen"));
         centralwidget = new QWidget(MaterialEditor);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
-        gridLayoutWidget = new QWidget(centralwidget);
-        gridLayoutWidget->setObjectName(QString::fromUtf8("gridLayoutWidget"));
-        gridLayoutWidget->setGeometry(QRect(10, 0, 881, 521));
-        gridLayout = new QGridLayout(gridLayoutWidget);
+        gridLayout_2 = new QGridLayout(centralwidget);
+        gridLayout_2->setObjectName(QString::fromUtf8("gridLayout_2"));
+        gridLayout = new QGridLayout();
         gridLayout->setObjectName(QString::fromUtf8("gridLayout"));
-        gridLayout->setSizeConstraint(QLayout::SetFixedSize);
-        gridLayout->setContentsMargins(0, 0, 0, 0);
-        openGLWidget = new QOpenGLWidget(gridLayoutWidget);
-        openGLWidget->setObjectName(QString::fromUtf8("openGLWidget"));
+        dispaly_panel = new MaterialWidget(centralwidget);
+        dispaly_panel->setObjectName(QString::fromUtf8("dispaly_panel"));
         QSizePolicy sizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-        sizePolicy.setHorizontalStretch(0);
+        sizePolicy.setHorizontalStretch(1);
         sizePolicy.setVerticalStretch(0);
-        sizePolicy.setHeightForWidth(openGLWidget->sizePolicy().hasHeightForWidth());
-        openGLWidget->setSizePolicy(sizePolicy);
+        sizePolicy.setHeightForWidth(dispaly_panel->sizePolicy().hasHeightForWidth());
+        dispaly_panel->setSizePolicy(sizePolicy);
 
-        gridLayout->addWidget(openGLWidget, 0, 0, 1, 1);
+        gridLayout->addWidget(dispaly_panel, 0, 0, 1, 1);
 
-        widget = new QWidget(gridLayoutWidget);
-        widget->setObjectName(QString::fromUtf8("widget"));
+        property_panel = new QTabWidget(centralwidget);
+        property_panel->setObjectName(QString::fromUtf8("property_panel"));
+        sizePolicy.setHeightForWidth(property_panel->sizePolicy().hasHeightForWidth());
+        property_panel->setSizePolicy(sizePolicy);
+        tab_1 = new QWidget();
+        tab_1->setObjectName(QString::fromUtf8("tab_1"));
+        property_panel->addTab(tab_1, QString());
+        tab_2 = new QWidget();
+        tab_2->setObjectName(QString::fromUtf8("tab_2"));
+        property_panel->addTab(tab_2, QString());
+
+        gridLayout->addWidget(property_panel, 1, 0, 1, 1);
+
+        edit_panel = new EditorWidget(centralwidget);
+        edit_panel->setObjectName(QString::fromUtf8("edit_panel"));
         QSizePolicy sizePolicy1(QSizePolicy::Preferred, QSizePolicy::Preferred);
-        sizePolicy1.setHorizontalStretch(1);
+        sizePolicy1.setHorizontalStretch(4);
         sizePolicy1.setVerticalStretch(0);
-        sizePolicy1.setHeightForWidth(widget->sizePolicy().hasHeightForWidth());
-        widget->setSizePolicy(sizePolicy1);
-        widget->setSizeIncrement(QSize(0, 0));
+        sizePolicy1.setHeightForWidth(edit_panel->sizePolicy().hasHeightForWidth());
+        edit_panel->setSizePolicy(sizePolicy1);
 
-        gridLayout->addWidget(widget, 0, 1, 2, 1);
+        gridLayout->addWidget(edit_panel, 0, 1, 2, 1);
 
-        tabWidget_2 = new QTabWidget(gridLayoutWidget);
-        tabWidget_2->setObjectName(QString::fromUtf8("tabWidget_2"));
-        sizePolicy.setHeightForWidth(tabWidget_2->sizePolicy().hasHeightForWidth());
-        tabWidget_2->setSizePolicy(sizePolicy);
-        tab_7 = new QWidget();
-        tab_7->setObjectName(QString::fromUtf8("tab_7"));
-        tabWidget_2->addTab(tab_7, QString());
-        tab_8 = new QWidget();
-        tab_8->setObjectName(QString::fromUtf8("tab_8"));
-        tabWidget_2->addTab(tab_8, QString());
+        control_panel = new QTabWidget(centralwidget);
+        control_panel->setObjectName(QString::fromUtf8("control_panel"));
+        sizePolicy.setHeightForWidth(control_panel->sizePolicy().hasHeightForWidth());
+        control_panel->setSizePolicy(sizePolicy);
+        tab_3 = new QWidget();
+        tab_3->setObjectName(QString::fromUtf8("tab_3"));
+        control_panel->addTab(tab_3, QString());
+        tab_4 = new QWidget();
+        tab_4->setObjectName(QString::fromUtf8("tab_4"));
+        control_panel->addTab(tab_4, QString());
 
-        gridLayout->addWidget(tabWidget_2, 1, 0, 1, 1);
+        gridLayout->addWidget(control_panel, 0, 2, 2, 1);
 
-        tabWidget = new QTabWidget(gridLayoutWidget);
-        tabWidget->setObjectName(QString::fromUtf8("tabWidget"));
-        sizePolicy.setHeightForWidth(tabWidget->sizePolicy().hasHeightForWidth());
-        tabWidget->setSizePolicy(sizePolicy);
-        tab_5 = new QWidget();
-        tab_5->setObjectName(QString::fromUtf8("tab_5"));
-        tabWidget->addTab(tab_5, QString());
-        tab_6 = new QWidget();
-        tab_6->setObjectName(QString::fromUtf8("tab_6"));
-        tabWidget->addTab(tab_6, QString());
 
-        gridLayout->addWidget(tabWidget, 0, 2, 2, 1);
+        gridLayout_2->addLayout(gridLayout, 0, 0, 1, 1);
 
         MaterialEditor->setCentralWidget(centralwidget);
         menubar = new QMenuBar(MaterialEditor);
@@ -143,10 +143,10 @@ public:
         actionsave->setText(QCoreApplication::translate("MaterialEditor", "save", nullptr));
         actionpreview->setText(QCoreApplication::translate("MaterialEditor", "preview", nullptr));
         actionOpen->setText(QCoreApplication::translate("MaterialEditor", "Open", nullptr));
-        tabWidget_2->setTabText(tabWidget_2->indexOf(tab_7), QCoreApplication::translate("MaterialEditor", "Tab 1", nullptr));
-        tabWidget_2->setTabText(tabWidget_2->indexOf(tab_8), QCoreApplication::translate("MaterialEditor", "Tab 2", nullptr));
-        tabWidget->setTabText(tabWidget->indexOf(tab_5), QCoreApplication::translate("MaterialEditor", "Tab 1", nullptr));
-        tabWidget->setTabText(tabWidget->indexOf(tab_6), QCoreApplication::translate("MaterialEditor", "Tab 2", nullptr));
+        property_panel->setTabText(property_panel->indexOf(tab_1), QCoreApplication::translate("MaterialEditor", "Tab 1", nullptr));
+        property_panel->setTabText(property_panel->indexOf(tab_2), QCoreApplication::translate("MaterialEditor", "Tab 2", nullptr));
+        control_panel->setTabText(control_panel->indexOf(tab_3), QCoreApplication::translate("MaterialEditor", "Tab 1", nullptr));
+        control_panel->setTabText(control_panel->indexOf(tab_4), QCoreApplication::translate("MaterialEditor", "Tab 2", nullptr));
         menuFile->setTitle(QCoreApplication::translate("MaterialEditor", "File", nullptr));
         toolBar->setWindowTitle(QCoreApplication::translate("MaterialEditor", "toolBar", nullptr));
     } // retranslateUi
