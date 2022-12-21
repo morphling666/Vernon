@@ -27,14 +27,15 @@ namespace reflection {
 
 #define INHERIT(...)                        , __VA_ARGS__
 
-#define BODY_BEGIN(st, reg_name)            > { \
+#define BODY_BEGIN(st, fty_name, cls_name)  > { \
                                                 struct Registor { \
                                                     Registor() { \
-                                                        ClassFactory::instance().registerClass(name, construct); \
+                                                        ClassFactory::instance().registerClassToSubFactory(fname, name, construct); \
                                                     } \
                                                 }; \
                                                 static Registor type_registor; \
-                                                static constexpr std::string_view name = reg_name; \
+                                                static constexpr std::string_view name = cls_name; \
+                                                static constexpr std::string_view fname = fty_name; \
                                                 static constexpr Vernon::reflection::FieldList fields = {
 
 #define PROPERTY(name, value)               Vernon::reflection::Property(name, value)

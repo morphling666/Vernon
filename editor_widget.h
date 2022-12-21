@@ -44,10 +44,10 @@ public:
     Vernon::MaterialNode *material_node;
     std::unordered_map<std::string, Connector *> input_connectors;
     std::unordered_map<std::string, Connector *> output_connectors;
+    QPoint topleft_point;
 protected:
     bool is_draged;
     QPoint mouse_start_point;
-    QPoint topleft_point;
 };
 
 class EditorWidget: public QWidget
@@ -77,7 +77,8 @@ protected:
     std::unordered_map<int, MaterialNodeWidget *> nodes;
     std::unordered_set<int> nodes_index;
     Vernon::Graph material_graph;
-    //bool is_connecting;
+    bool is_moving;
+    QPoint scale_factor;
 //    QPoint mouse_start_point;
 //    QPoint mouse_move_point;
 //    std::list<std::pair<QPoint, QPoint>> lines;

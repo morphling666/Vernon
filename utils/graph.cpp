@@ -232,6 +232,54 @@ void Graph::deleteEdge(int u, int v) {
         adjacent_table.erase(u);
 }
 
+std::list<int> Graph::topologicalSort() {
+    std::list<int> res;
+    queue<int> q;
+    int num = 0;
+    int vertex_num = adjacent_table.size();
+    unordered_map<int, int> in_degree;
+    for (auto &u : adjacent_table) {
+        in_degree[u.first] = 0;
+    }
+    for (auto &u : adjacent_table) {
+        for (auto &v: u.second) {
+            if (in_degree.find(v.first) == in_degree.end()){
+                in_degree[v.first] = 1;
+            } else {
+                ++in_degree[v.first];
+            }
+        }
+    }
+    for (auto v: in_degree) {
+        cout<<"id="<<v.first<<",degree="<<v.second<<endl;
+    }
+    for (auto v: in_degree) {
+        if (v.second == 0) {
+            q.push(v.first);
+        }
+    }
+    while(!q.empty()) {
+        int node_id = q.front();
+        res.emplace_back(node_id);
+        q.pop();
+        for (auto &v: adjacent_table[node_id]) {
+            --in_degree[v.first];
+            if (in_degree[v.first] == 0)
+                q.push(v.first);
+        }
+        adjacent_table[node_id].clear();
+        ++num;
+    }
+    if (num < vertex_num) {
+        for (auto &v: res) {
+            in_degree.erase(v);
+        }
+        for (auto &v: in_degree)
+            res.emplace_back(v.first);
+    }
+    return res;
+}
+
 Graph::~Graph() {
     std::vector<pair<int, int>> edges;
     for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {

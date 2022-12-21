@@ -31,6 +31,7 @@ public:
     QAction *actionsave;
     QAction *actionpreview;
     QAction *actionOpen;
+    QAction *actioncompile;
     QWidget *centralwidget;
     QGridLayout *gridLayout_2;
     QGridLayout *gridLayout;
@@ -58,6 +59,8 @@ public:
         actionpreview->setObjectName(QString::fromUtf8("actionpreview"));
         actionOpen = new QAction(MaterialEditor);
         actionOpen->setObjectName(QString::fromUtf8("actionOpen"));
+        actioncompile = new QAction(MaterialEditor);
+        actioncompile->setObjectName(QString::fromUtf8("actioncompile"));
         centralwidget = new QWidget(MaterialEditor);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
         gridLayout_2 = new QGridLayout(centralwidget);
@@ -131,6 +134,7 @@ public:
         menuFile->addAction(actionOpen);
         toolBar->addAction(actionsave);
         toolBar->addAction(actionpreview);
+        toolBar->addAction(actioncompile);
 
         retranslateUi(MaterialEditor);
 
@@ -143,6 +147,7 @@ public:
         actionsave->setText(QCoreApplication::translate("MaterialEditor", "save", nullptr));
         actionpreview->setText(QCoreApplication::translate("MaterialEditor", "preview", nullptr));
         actionOpen->setText(QCoreApplication::translate("MaterialEditor", "Open", nullptr));
+        actioncompile->setText(QCoreApplication::translate("MaterialEditor", "compile", nullptr));
         property_panel->setTabText(property_panel->indexOf(tab_1), QCoreApplication::translate("MaterialEditor", "Tab 1", nullptr));
         property_panel->setTabText(property_panel->indexOf(tab_2), QCoreApplication::translate("MaterialEditor", "Tab 2", nullptr));
         control_panel->setTabText(control_panel->indexOf(tab_3), QCoreApplication::translate("MaterialEditor", "Tab 1", nullptr));

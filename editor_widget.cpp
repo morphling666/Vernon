@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QPixmap>
+#include <QColorDialog>
 #include <iostream>
 #include "render/material/material.h"
 using namespace Vernon;
@@ -53,11 +54,12 @@ void Connector::mouseReleaseEvent(QMouseEvent *event) {
         MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
         EditorWidget *widget = dynamic_cast<EditorWidget *>(node_widget->parent());
         Connector *ret_connector = NULL;
-        is_connected = widget->searchConnectorHitPos(node_widget->mapToParent(mapToParent(event->pos())), ret_connector);
-        if (is_connected) {
+        bool connected = widget->searchConnectorHitPos(node_widget->mapToParent(mapToParent(event->pos())), ret_connector);
+        if (connected) {
             widget->updateConnection(this, ret_connector);
-            widget->is_connecting = false;
         }
+        is_connected |= connected;
+        widget->is_connecting = false;
         widget->update();
     }
 }
@@ -144,11 +146,23 @@ MaterialNodeWidget::~MaterialNodeWidget() {
 
 }
 
-EditorWidget::EditorWidget(QWidget *parent) {
+EditorWidget::EditorWidget(QWidget *parent): scale_factor(0, 0) {
     is_connecting = false;
+    is_moving = false;
 }
 
 void EditorWidget::paintEvent(QPaintEvent *event) {
+    for (auto &node: nodes) {
+        node.second->resize(node.second->width() + scale_factor.x(), node.second->height() + scale_factor.y());
+    }
+    scale_factor = QPoint(0, 0);
+    if (is_moving) {
+        QPoint pos = mouse_move_point;
+        QPoint dist = pos - mouse_start_point;
+        for (auto &node: nodes) {
+            node.second->move(node.second->topleft_point - dist);
+        }
+    }
     if (is_connecting) {
         QPoint pos = mouse_move_point;
         QPainter painter(this);
@@ -162,7 +176,6 @@ void EditorWidget::paintEvent(QPaintEvent *event) {
     for (auto &node: nodes) {
         int id = node.first;
         for (auto &connection: node.second->material_node->outputs_connection) {
-            std::cout << "start draw" <<std::endl;
             QPoint src = node.second->output_connectors[connection.first]->mapToEditorWidget();
             for (auto &target_node: connection.second) {
                 int dst_id = target_node.first;
@@ -207,7 +220,17 @@ int EditorWidget::allocateNodeID() {
 void EditorWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
-        //mouse_start_point = event->pos();
+        mouse_start_point = event->globalPos();
+        is_moving = true;
+        for (auto &node: nodes) {
+            node.second->topleft_point = node.second->geometry().topLeft();
+        }
+        /* make color picker
+        QColorDialog *color_dialog = new QColorDialog(this);
+        QPoint rel_pos(event->position().x(), event->position().y());
+        color_dialog->setGeometry(rel_pos.x(), rel_pos.y(), 400, 400);
+        color_dialog->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        color_dialog->show();*/
         if (event->modifiers() == Qt::ShiftModifier) {
 
         } else if (event->modifiers() == Qt::NoModifier) {
@@ -225,6 +248,7 @@ void EditorWidget::mousePressEvent(QMouseEvent *event) {
             nodes_index.insert(box_id);
             QGridLayout *box_layout = new QGridLayout;
             MaterialNode *node = ClassFactory::instance().makeObject<MaterialNode>(selectedItem->text().toStdString());
+            node->node_id = box_id;
             MaterialNodeWidget *box = new MaterialNodeWidget(box_name.c_str(), node, this);
             nodes[box_id] = box;
             if (selectedItem->text().toStdString() == "MaterialNode") {
@@ -301,19 +325,21 @@ void EditorWidget::mousePressEvent(QMouseEvent *event) {
 void EditorWidget::mouseReleaseEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         std::cout<<"editor release"<<std::endl;
-        //lines.emplace_back(std::make_pair(mouse_start_point, mouse_move_point));
+        is_moving = false;
     }
 }
 
 void EditorWidget::mouseMoveEvent(QMouseEvent *event) {
-    if (is_connecting) {
-        // mouse_move_point = event->pos();
+    if (is_moving) {
+        mouse_move_point = event->globalPos();
     }
     update();
 }
 
 void EditorWidget::wheelEvent(QWheelEvent *event) {
-
+    QPoint delta = event->angleDelta();
+    //scale_factor = QPoint(delta.y(), delta.y());
+    update();
 }
 
 void EditorWidget::keyPressEvent(QKeyEvent *event) {
@@ -352,7 +378,18 @@ void EditorWidget::updateConnection(Connector *src, Connector *dst) {
 }
 
 std::string EditorWidget::compile() {
-    return "";
+    std::list<int> topo = material_graph.topologicalSort();
+    std::string frag_shader;
+    std::cout<<"topological sort: ";
+    for (auto &node_id: topo) {
+        std::cout<<node_id<<" ";
+        frag_shader += nodes[node_id]->material_node->codeGenerate();
+        frag_shader += "\n";
+    }
+    std::cout<<std::endl;
+    frag_shader += "void main() {\n\t\n}\n";
+    std::cout<<frag_shader<<std::endl;
+    return frag_shader;
 }
 
 EditorWidget::~EditorWidget() {
