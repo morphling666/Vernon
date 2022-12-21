@@ -119,7 +119,7 @@ public:
 };
 
 VERNON_REGISTER(Material)
-BODY_BEGIN(Material, "Material")
+BODY_BEGIN(Material, "General", "Material")
     FIELD(ka, Material, PROPERTY("ambient factor", SERIALIZABLE))
     FIELD(kd, Material, PROPERTY("diffuse factor", SERIALIZABLE))
     FIELD(ks, Material, PROPERTY("specular factor", SERIALIZABLE))

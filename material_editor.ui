@@ -111,6 +111,7 @@
    </attribute>
    <addaction name="actionsave"/>
    <addaction name="actionpreview"/>
+   <addaction name="actioncompile"/>
   </widget>
   <action name="actionsave">
    <property name="text">
@@ -125,6 +126,11 @@
   <action name="actionOpen">
    <property name="text">
     <string>Open</string>
+   </property>
+  </action>
+  <action name="actioncompile">
+   <property name="text">
+    <string>compile</string>
    </property>
   </action>
  </widget>

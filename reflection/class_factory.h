@@ -15,6 +15,7 @@ public:
         return cls_factory;
     }
     void registerClass(const std::string_view &cls_name, ConstructFunc func);
+    void registerClassToSubFactory(const std::string_view &factory_name, const std::string_view &cls_name, ConstructFunc func);
     template <typename T>
     T *makeObject(const std::string &cls_name) {
         std::cout << "make instance cls="<<cls_name<<std::endl;
@@ -24,7 +25,9 @@ public:
         }
         return reinterpret_cast<T *>(construct_map[cls_name]());
     }
+    std::unordered_map<std::string_view, ConstructFunc> &getSubFactoryClass(const std::string_view &factory_name);
     std::unordered_map<std::string_view, ConstructFunc> construct_map;
+    std::unordered_map<std::string_view, std::unordered_map<std::string_view, ConstructFunc>> subfactory_construct_map;
 };
 
 }

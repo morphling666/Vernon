@@ -18,6 +18,32 @@ MaterialEditor::MaterialEditor(QWidget *parent) :
     ui->edit_panel->menu.addAction("CustomedNode");
     ui->edit_panel->menu.addAction("ConstantNode");
     ui->edit_panel->menu.addAction("AddNode");
+    connect(ui->actioncompile, SIGNAL(triggered()), this,
+            SLOT(compileMaterial()));
+    addCategory();
+
+}
+
+void MaterialEditor::addCategory() {
+    tree_widget = new QTreeWidget(ui->control_panel->currentWidget());
+    tree_widget->setColumnCount(1);
+    tree_widget->setHeaderLabel("Material Node");
+    for (int i = 0; i < 4; ++i) {
+        QTreeWidgetItem *tree_item = new QTreeWidgetItem(tree_widget);
+        tree_item->setText(0, category_list[i]);
+
+    }
+    tree_widget->show();
+}
+
+void MaterialEditor::addChildNode(QTreeWidgetItem *parent, const QString &name) {
+    QTreeWidgetItem *node_item = new QTreeWidgetItem();
+    node_item->setText(0, name);
+    parent->addChild(node_item);
+}
+
+void MaterialEditor::compileMaterial() {
+    ui->edit_panel->compile();
 }
 
 MaterialEditor::~MaterialEditor()

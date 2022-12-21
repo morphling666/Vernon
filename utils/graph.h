@@ -46,6 +46,7 @@ public:
     void updateCost(int u, int v, float cost);
     std::vector<EdgeNode *> *MST();
     std::unique_ptr<Graph> MST(int node_idx);
+    std::list<int> topologicalSort();
     void printGraph();
     void verifycost();
     void depthFirstTraverse(int idx, std::vector<Eigen::Vector3f> &v,
