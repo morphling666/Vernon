@@ -28,10 +28,12 @@ void MaterialEditor::addCategory() {
     tree_widget = new QTreeWidget(ui->control_panel->currentWidget());
     tree_widget->setColumnCount(1);
     tree_widget->setHeaderLabel("Material Node");
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 3; ++i) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(tree_widget);
         tree_item->setText(0, category_list[i]);
-
+        for (auto &ct : Vernon::MaterialNodeFactory::instance().getCategoryClass(category_list[i].toStdString())) {
+            addChildNode(tree_item, QString(ct.first.data()));
+        }
     }
     tree_widget->show();
 }

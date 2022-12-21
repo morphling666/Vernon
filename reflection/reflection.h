@@ -18,6 +18,8 @@ enum ItemProperty { SERIALIZABLE };
 
 namespace reflection {
 
+#define STR(s)                              #s
+
 #define BASE_CLASS(c)                       Vernon::reflection::Base<c>
 
 #define VIRTUAL_BASE(c)                     Vernon::reflection::Base<c, true>
