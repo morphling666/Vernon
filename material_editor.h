@@ -16,7 +16,7 @@ class MaterialEditor : public QMainWindow
 public:
     explicit MaterialEditor(QWidget *parent = nullptr);
     ~MaterialEditor();
-    QString category_list[4] = {"Constant", "Expression", "MaterialNode", "Utils"};
+    QString category_list[4] = {"Constants", "MaterialNode", "Utils"};
 public slots:
     void compileMaterial();
 private:
