@@ -118,8 +118,8 @@ public:
 
 };
 
-VERNON_REGISTER(Material)
-BODY_BEGIN(Material, "General", "Material")
+CLASS_REFLECTION(Material)
+FIELD_BEGIN(Material, "Material")
     FIELD(ka, Material, PROPERTY("ambient factor", SERIALIZABLE))
     FIELD(kd, Material, PROPERTY("diffuse factor", SERIALIZABLE))
     FIELD(ks, Material, PROPERTY("specular factor", SERIALIZABLE))
@@ -132,7 +132,9 @@ BODY_BEGIN(Material, "General", "Material")
     FIELD(base_color_factor, Material, PROPERTY("base color factor", SERIALIZABLE))
     FIELD(emissive_factor, Material, PROPERTY("emissive factor", SERIALIZABLE))
     FIELD(strength, Material, PROPERTY("strength", SERIALIZABLE))
-BODY_END
+FIELD_END
+    REGISTER_TO_F(ClassFactory)
+CLASS_REFLECTION_END
 
 class PBRMaterial: public Material {
 public:

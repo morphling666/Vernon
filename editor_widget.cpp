@@ -247,7 +247,7 @@ void EditorWidget::mousePressEvent(QMouseEvent *event) {
             name_to_index[box_name] = box_id;
             nodes_index.insert(box_id);
             QGridLayout *box_layout = new QGridLayout;
-            MaterialNode *node = ClassFactory::instance().makeObject<MaterialNode>(selectedItem->text().toStdString());
+            MaterialNode *node = MaterialNodeFactory::instance().makeObject<MaterialNode>(selectedItem->text().toStdString());
             node->node_id = box_id;
             MaterialNodeWidget *box = new MaterialNodeWidget(box_name.c_str(), node, this);
             nodes[box_id] = box;
