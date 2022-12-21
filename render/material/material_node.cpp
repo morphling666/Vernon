@@ -2,9 +2,9 @@
 
 namespace Vernon {
 
-REGISTER_CLASS(MaterialNode)
-REGISTER_CLASS(ConstantNode<float>)
-REGISTER_CLASS(AddNode<float>)
+CLASS_REGISTER(MaterialNode)
+CLASS_REGISTER(ConstantNode<float>)
+CLASS_REGISTER(AddNode<float>)
 
 std::string &MaterialNode::codeGenerate() {
     function_code = "vec3 blinnPhong() {\n \

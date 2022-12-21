@@ -88,23 +88,29 @@ public:
     }
 };
 
-VERNON_REGISTER(MaterialNode)
-BODY_BEGIN(MaterialNode, "MaterialNode", "MaterialNode")
+CLASS_REFLECTION(MaterialNode)
+FIELD_BEGIN(MaterialNode, "MaterialNode")
     FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
     FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
-BODY_END
+FIELD_END
+    REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
+CLASS_REFLECTION_END
 
-VERNON_REGISTER(ConstantNode<float>)
-BODY_BEGIN(ConstantNode<float>, "Constant", "ConstantNode")
+CLASS_REFLECTION(ConstantNode<float>)
+FIELD_BEGIN(ConstantNode<float>, "ConstantNode")
     FIELD(node_inputs, ConstantNode<float>, PROPERTY("inputs", SERIALIZABLE))
     FIELD(node_outputs, ConstantNode<float>, PROPERTY("outputs", SERIALIZABLE))
-BODY_END
+FIELD_END
+    REGISTER_TO_FC(MaterialNodeFactory, "Constants")
+CLASS_REFLECTION_END
 
-VERNON_REGISTER(AddNode<float>)
-BODY_BEGIN(AddNode<float>, "Utils", "AddNode")
+CLASS_REFLECTION(AddNode<float>)
+FIELD_BEGIN(AddNode<float>, "AddNode")
     FIELD(node_inputs, AddNode<float>, PROPERTY("inputs", SERIALIZABLE))
     FIELD(node_outputs, AddNode<float>, PROPERTY("outputs", SERIALIZABLE))
-BODY_END
+FIELD_END
+    REGISTER_TO_FC(MaterialNodeFactory, "Utils")
+CLASS_REFLECTION_END
 
 }
 

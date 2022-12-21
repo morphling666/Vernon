@@ -22,30 +22,41 @@ namespace reflection {
 
 #define VIRTUAL_BASE(c)                     Vernon::reflection::Base<c, true>
 
-#define VERNON_REGISTER(st)                 template<> \
+#define CLASS_REFLECTION(st)                template<> \
                                             struct Vernon::reflection::TypeInfo<st> : Vernon::reflection::TypeInfoBase<st
 
 #define INHERIT(...)                        , __VA_ARGS__
 
-#define BODY_BEGIN(st, fty_name, cls_name)  > { \
-                                                struct Registor { \
-                                                    Registor() { \
-                                                        ClassFactory::instance().registerClassToSubFactory(fname, name, construct); \
-                                                    } \
-                                                }; \
-                                                static Registor type_registor; \
+#define FIELD_BEGIN(st, cls_name)            > { \
                                                 static constexpr std::string_view name = cls_name; \
-                                                static constexpr std::string_view fname = fty_name; \
                                                 static constexpr Vernon::reflection::FieldList fields = {
 
 #define PROPERTY(name, value)               Vernon::reflection::Property(name, value)
 
 #define FIELD(x, c, ...)                    Field{#x, &c::x, Vernon::reflection::PropertyList{__VA_ARGS__}},
 
-#define BODY_END                            }; \
-                                        };
+#define FIELD_END                            };
 
-#define REGISTER_CLASS(c)                   Vernon::reflection::TypeInfo<c>::Registor Vernon::reflection::TypeInfo<c>::type_registor;
+#define REGISTER_TO_FC(factory, category)   struct RegisterHelper { \
+                                                RegisterHelper() { \
+                                                    Vernon::factory::instance().registerClassToCategory(cname, name, construct); \
+                                                } \
+                                            }; \
+                                            static RegisterHelper type_register; \
+                                            static constexpr std::string_view fname = #factory; \
+                                            static constexpr std::string_view cname = category;
+
+#define REGISTER_TO_F(factory)              struct RegisterHelper { \
+                                                RegisterHelper() { \
+                                                    Vernon::factory::instance().registerClass(name, construct); \
+                                                } \
+                                            }; \
+                                            static RegisterHelper type_register; \
+                                            static constexpr std::string_view fname = #factory;
+
+#define CLASS_REFLECTION_END                };
+
+#define CLASS_REGISTER(c)                   Vernon::reflection::TypeInfo<c>::RegisterHelper Vernon::reflection::TypeInfo<c>::type_register;
 
 template<typename L, typename Func, typename R>
 constexpr auto Acc(const L&, Func&&, R r, std::index_sequence<>) {
