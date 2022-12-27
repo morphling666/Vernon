@@ -60,6 +60,7 @@ public:
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
+    void createNode(const QString &name, const QPoint &rel_pos);
     bool searchConnectorHitPos(const QPoint &pos, Connector *&ret);
     void updateConnection(Connector *src, Connector *dst);
     std::string compile();

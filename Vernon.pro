@@ -13,6 +13,7 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 SOURCES += \
     MyOpenGLWidget.cpp \
     editor_widget.cpp \
+    nodes_panel.cpp \
     main.cpp \
     material_widget.cpp \
     mainwindow.cpp \
@@ -36,6 +37,7 @@ SOURCES += \
 HEADERS += \
     MyOpenGLWidget.h \
     editor_widget.h \
+    nodes_panel.h \
     material_widget.h \
     mainwindow.h \
     Scene.h \

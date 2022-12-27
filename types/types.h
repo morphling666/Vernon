@@ -34,6 +34,18 @@ struct reflection::TypeInfo<Eigen::Vector<T, 3>> : reflection::TypeInfoBase<Eige
 };
 
 template <typename T>
+struct reflection::TypeInfo<Eigen::Vector<T, 4>> : reflection::TypeInfoBase<Eigen::Vector<T, 4>> {
+    static constexpr std::string_view name = "Eigen::Vector4";
+    static constexpr reflection::PropertyList attr{};
+    static constexpr reflection::FieldList fields = {
+        reflection::Field{"x", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::x), attr},
+        reflection::Field{"y", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::y), attr},
+        reflection::Field{"z", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::z), attr},
+        reflection::Field{"w", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::w), attr},
+    };
+};
+
+template <typename T>
 struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eigen::Quaternion<T>> {
     static constexpr std::string_view name = "Eigen::Quaternion";
     static constexpr reflection::PropertyList attr{};

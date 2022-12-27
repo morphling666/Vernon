@@ -1,4 +1,3 @@
-#include "editor_widget.h"
 #include <QPainter>
 #include <QPen>
 #include <QBrush>
@@ -7,6 +6,8 @@
 #include <QPixmap>
 #include <QColorDialog>
 #include <iostream>
+
+#include "material_editor.h"
 #include "render/material/material.h"
 using namespace Vernon;
 
@@ -123,6 +124,9 @@ void MaterialNodeWidget::mousePressEvent(QMouseEvent *event) {
         is_draged = true;
         topleft_point = this->geometry().topLeft();
         mouse_start_point = event->globalPos();
+        MaterialEditor *main_window = dynamic_cast<MaterialEditor *>(parent()->parent()->parent());
+        std::cout<<"main_window="<<main_window<<std::endl;
+        main_window->propertyPanelDisplay(this);
     }
 }
 
@@ -217,6 +221,97 @@ int EditorWidget::allocateNodeID() {
     return size;
 }
 
+void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
+    int box_id = allocateNodeID();
+    std::string box_name = name.toStdString() + "_" + std::to_string(box_id);
+    std::cout<<"box name="<<box_name<<",id="<<box_id<<std::endl;
+    name_to_index[box_name] = box_id;
+    nodes_index.insert(box_id);
+    QGridLayout *box_layout = new QGridLayout;
+    MaterialNode *node = MaterialNodeFactory::instance().makeObject<MaterialNode>(name.toStdString());
+    if (!node) {
+        std::cout << "Node " << name.toStdString() << "is not existed." << std::endl;
+        return;
+    }
+    node->node_id = box_id;
+    MaterialNodeWidget *box = new MaterialNodeWidget(box_name.c_str(), node, this);
+    nodes[box_id] = box;
+    if (name == "BlinnPhongMaterial") {
+        Material mat;
+        reflection::TypeInfo<Material>::forEachVar(mat, [&node](auto field, auto&& var) {
+            static_assert(std::is_lvalue_reference_v<decltype(var)>);
+            std::cout << "field name = " << field.name << std::endl;
+            std::string name(field.name.data());
+            node->insertInput(name, var);
+        });
+    } else if (name == "PBRMaterial") {
+        PBRMaterial mat;
+        reflection::TypeInfo<PBRMaterial>::forEachVar(mat, [&node](auto field, auto&& var) {
+            static_assert(std::is_lvalue_reference_v<decltype(var)>);
+            std::cout << "field name = " << field.name << std::endl;
+            std::string name(field.name.data());
+            node->insertInput(name, var);
+        });
+    }
+    std::cout<<"choose="<<node->node_inputs.size()<<std::endl;
+    int i = 0;
+    for (auto &t : node->node_inputs) {
+        if (t.second.type() == typeid (float)) {
+            std::cout<<"float"<<std::endl;
+        }
+        else if (t.second.type() == typeid (Eigen::Vector3f)) {
+            std::cout<<"vec3"<<std::endl;
+        } else if (t.second.type() == typeid (Eigen::Vector4f)) {
+            std::cout<<"vec4"<<std::endl;
+        } else if (t.second.type() == typeid (IllumModel)) {
+            std::cout<<"illum"<<std::endl;
+        } else if (t.second.type() == typeid (std::string)) {
+            std::cout<<"string"<<std::endl;
+        }
+        Connector *button = new Connector(QString(t.first.data()), box);
+        box_layout->addWidget(button, i, 0);
+        box->input_connectors[t.first] = button;
+        ++i;
+    }
+    i = 0;
+    for (auto &t : node->node_outputs) {
+        if (t.second.type() == typeid (float)) {
+            std::cout<<"float"<<std::endl;
+        }
+        else if (t.second.type() == typeid (Eigen::Vector3f)) {
+            std::cout<<"vec3"<<std::endl;
+        } else if (t.second.type() == typeid (Eigen::Vector4f)) {
+            std::cout<<"vec4"<<std::endl;
+        } else if (t.second.type() == typeid (IllumModel)) {
+            std::cout<<"illum"<<std::endl;
+        } else if (t.second.type() == typeid (std::string)) {
+            std::cout<<"string"<<std::endl;
+        }
+        //QRadioButton *button = new QRadioButton(QString(t.first.data()));
+        Connector *button = new Connector(QString(t.first.data()), box, true, true);
+        box_layout->addWidget(button, i, 1);
+        box->output_connectors[t.first] = button;
+        ++i;
+    }
+    box->setLayout(box_layout);
+    int width_per_port = 200;
+    int height_per_port = 50;
+    int box_width = width_per_port;
+    int height_port = std::max(node->node_inputs.size(), node->node_outputs.size());
+    if (height_port == 1) {
+        height_per_port = 60;
+    } else if (height_port == 2) {
+        height_per_port = 45;
+    } else if (height_port >= 3) {
+        height_per_port = 30;
+    }
+    int box_height = height_port * height_per_port;
+
+    box->setGeometry(rel_pos.x(), rel_pos.y(), box_width, box_height);
+    box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    box->show();
+}
+
 void EditorWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
@@ -241,83 +336,7 @@ void EditorWidget::mousePressEvent(QMouseEvent *event) {
         if (selectedItem)
         {
             // something was chosen, do stuff
-            int box_id = allocateNodeID();
-            std::string box_name = selectedItem->text().toStdString() + "_" + std::to_string(box_id);
-            std::cout<<"box name="<<box_name<<",id="<<box_id<<std::endl;
-            name_to_index[box_name] = box_id;
-            nodes_index.insert(box_id);
-            QGridLayout *box_layout = new QGridLayout;
-            MaterialNode *node = MaterialNodeFactory::instance().makeObject<MaterialNode>(selectedItem->text().toStdString());
-            node->node_id = box_id;
-            MaterialNodeWidget *box = new MaterialNodeWidget(box_name.c_str(), node, this);
-            nodes[box_id] = box;
-            if (selectedItem->text().toStdString() == "MaterialNode") {
-                Material mat;
-                reflection::TypeInfo<Material>::forEachVar(mat, [&node](auto field, auto&& var) {
-                    static_assert(std::is_lvalue_reference_v<decltype(var)>);
-                    std::cout << "field name = " << field.name << std::endl;
-                    std::string name(field.name.data());
-                    node->insertInput(name, var);
-                });
-            }
-            std::cout<<"choose="<<node->node_inputs.size()<<std::endl;
-            int i = 0;
-            for (auto &t : node->node_inputs) {
-                if (t.second.type() == typeid (float)) {
-                    std::cout<<"float"<<std::endl;
-                }
-                else if (t.second.type() == typeid (Eigen::Vector3f)) {
-                    std::cout<<"vec3"<<std::endl;
-                } else if (t.second.type() == typeid (Eigen::Vector4f)) {
-                    std::cout<<"vec4"<<std::endl;
-                } else if (t.second.type() == typeid (IllumModel)) {
-                    std::cout<<"illum"<<std::endl;
-                } else if (t.second.type() == typeid (std::string)) {
-                    std::cout<<"string"<<std::endl;
-                }
-                Connector *button = new Connector(QString(t.first.data()), box);
-                box_layout->addWidget(button, i, 0);
-                box->input_connectors[t.first] = button;
-                ++i;
-            }
-            i = 0;
-            for (auto &t : node->node_outputs) {
-                if (t.second.type() == typeid (float)) {
-                    std::cout<<"float"<<std::endl;
-                }
-                else if (t.second.type() == typeid (Eigen::Vector3f)) {
-                    std::cout<<"vec3"<<std::endl;
-                } else if (t.second.type() == typeid (Eigen::Vector4f)) {
-                    std::cout<<"vec4"<<std::endl;
-                } else if (t.second.type() == typeid (IllumModel)) {
-                    std::cout<<"illum"<<std::endl;
-                } else if (t.second.type() == typeid (std::string)) {
-                    std::cout<<"string"<<std::endl;
-                }
-                //QRadioButton *button = new QRadioButton(QString(t.first.data()));
-                Connector *button = new Connector(QString(t.first.data()), box, true, true);
-                box_layout->addWidget(button, i, 1);
-                box->output_connectors[t.first] = button;
-                ++i;
-            }
-            box->setLayout(box_layout);
-            int width_per_port = 200;
-            int height_per_port = 50;
-            int box_width = width_per_port;
-            int height_port = std::max(node->node_inputs.size(), node->node_outputs.size());
-            if (height_port == 1) {
-                height_per_port = 60;
-            } else if (height_port == 2) {
-                height_per_port = 45;
-            } else if (height_port >= 3) {
-                height_per_port = 30;
-            }
-            int box_height = height_port * height_per_port;
-            //box->setFixedSize(box_width, box_height);
-            QPoint rel_pos(event->position().x(), event->position().y());
-            box->setGeometry(rel_pos.x(), rel_pos.y(), box_width, box_height);
-            box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-            box->show();
+            createNode(selectedItem->text(), event->pos());
         }
     }
 }
@@ -368,6 +387,10 @@ void EditorWidget::updateConnection(Connector *src, Connector *dst) {
     std::cout<<"dst name="<<dst_node_widget->name<<std::endl;
     int src_id = name_to_index[src_node_widget->name];
     int dst_id = name_to_index[dst_node_widget->name];
+    if (src_id == dst_id) {
+        std::cout<<"will not self-connected"<<std::endl;
+        return;
+    }
     std::cout<<"src id="<<src_id<<",dst id="<<dst_id<<std::endl;
     EdgeNode edge(src_id, dst_id);
     material_graph.addEdge(edge);
