@@ -157,12 +157,22 @@ public:
     GLuint &getEmuTextureId() { return EmuTextureId; }
     GLuint &getEavgTextureId() { return EavgTextureId; }
     ~PBRMaterial() {}
-private:
     float roughness;
     float metallic;
     GLuint EmuTextureId;
     GLuint EavgTextureId;
 };
+
+CLASS_REFLECTION(PBRMaterial)
+FIELD_BEGIN(PBRMaterial, "PBRMaterial")
+    FIELD(roughness, PBRMaterial, PROPERTY("rouphness", SERIALIZABLE))
+    FIELD(metallic, PBRMaterial, PROPERTY("metallic", SERIALIZABLE))
+    FIELD(base_color_factor, PBRMaterial, PROPERTY("base color factor", SERIALIZABLE))
+    FIELD(emissive_factor, PBRMaterial, PROPERTY("emissive factor", SERIALIZABLE))
+    FIELD(strength, PBRMaterial, PROPERTY("strength", SERIALIZABLE))
+FIELD_END
+    REGISTER_TO_F(ClassFactory)
+CLASS_REFLECTION_END
 
 class MaterialFactory {
 public:

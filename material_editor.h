@@ -1,9 +1,9 @@
 #ifndef MATERIAL_EDITOR_H
 #define MATERIAL_EDITOR_H
 
-#include <QMainWindow>
-#include <QTreeWidget>
 #include "MyOpenGLWidget.h"
+#include "editor_widget.h"
+#include "nodes_panel.h"
 
 namespace Ui {
 class MaterialEditor;
@@ -15,15 +15,19 @@ class MaterialEditor : public QMainWindow
 
 public:
     explicit MaterialEditor(QWidget *parent = nullptr);
+    Ui::MaterialEditor *getUI() { return ui; }
+    void moveNodeToEditPanel(const QString &name, const QPoint &pos);
     ~MaterialEditor();
     QString category_list[4] = {"Constants", "MaterialNode", "Utils"};
 public slots:
     void compileMaterial();
+    void propertyPanelDisplay(MaterialNodeWidget *wn_widget);
 private:
     void addCategory();
     void addChildNode(QTreeWidgetItem *parent, const QString &name);
     Ui::MaterialEditor *ui;
-    QTreeWidget *tree_widget;
+    NodesPanel *tree_widget;
+    //QTreeWidget *tree_widget;
 
 };
 

@@ -4,7 +4,7 @@
 namespace Vernon {
 
 void MaterialNodeFactory::registerClass(const std::string_view &cls_name, ConstructFunc func) {
-    std::cout << "register cls="<<cls_name<<std::endl;
+    std::cout << "material node register cls="<<cls_name<<std::endl;
     construct_map[cls_name] = func;
     std::cout << "after register"<<std::endl;
 }
