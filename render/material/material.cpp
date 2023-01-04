@@ -1,5 +1,6 @@
 #include "material.h"
 #include "env.h"
+
 using namespace std;
 using namespace Eigen;
 
@@ -48,7 +49,34 @@ double MicrofacetBRDF::computeNormalDistribution(Vector3f &n, Vector3f &h) {
     return NDF->compute(n, h, roughness);
 }
 
+CLASS_REGISTER(BlinnPhongMaterial)
+CLASS_REGISTER(PBRMaterial)
+
 Material::Material() {
+
+}
+
+Material::Material(const Material &material) {
+
+}
+
+Material &Material::operator=(const Material &material) {
+    return *this;
+}
+
+void Material::setAttribute(const std::string &var_name, int attr) {
+    attributes[var_name] = attr;
+}
+
+void Material::setShader(const std::string &mat_shader) {
+
+}
+
+void Material::loadUniformData() {
+
+}
+
+BlinnPhongMaterial::BlinnPhongMaterial() {
     type = BLINPHONG_MATERIAL;
     ka = Eigen::Vector3f(0.005, 0.005, 0.005);
     kd = Eigen::Vector3f(0.5, 0.5, 0.5);
@@ -57,7 +85,7 @@ Material::Material() {
     emissive_factor.setZero();
 }
 
-Material::Material(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
+BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
                    const Eigen::Vector3f &specular) {
     type = BLINPHONG_MATERIAL;
     ka = ambient;
@@ -67,7 +95,7 @@ Material::Material(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffus
     emissive_factor.setZero();
 }
 
-Material::Material(const Material &material) {
+BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
     type = material.type;
     ka = material.ka;
     kd = material.kd;
@@ -80,7 +108,7 @@ Material::Material(const Material &material) {
     map_Kd = material.map_Kd;
 }
 
-Material &Material::operator=(const Material &material) {
+BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &material) {
     type = material.type;
     ka = material.ka;
     kd = material.kd;
@@ -145,11 +173,8 @@ PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
 
 std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
 
-CLASS_REGISTER(Material)
-CLASS_REGISTER(PBRMaterial)
-
 void MaterialFactory::initMaterialFactory() {
-    material_library["VernonDefaultMaterial"] = make_shared<Material>();
+    material_library["VernonDefaultMaterial"] = make_shared<BlinnPhongMaterial>();
     material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
 }
 

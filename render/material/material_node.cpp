@@ -8,10 +8,72 @@ CLASS_REGISTER(ConstantNode)
 CLASS_REGISTER(ConstantVector2Node)
 CLASS_REGISTER(ConstantVector3Node)
 CLASS_REGISTER(ConstantVector4Node)
+CLASS_REGISTER(TextureSamplerNode)
+CLASS_REGISTER(TextureCoordNode)
 CLASS_REGISTER(AddNode<float>)
 
+std::string &MaterialNode::codeGenerate() {
+    for (auto &input: node_inputs) {
+        if (inputs_connection.find(input.first) != inputs_connection.end()) {
+            if (node_inputs[input.first].type() == typeid (float)) {
+                param_list[input.first] = std::string("float " + input.first);
+            } else if (node_inputs[input.first].type() == typeid (int)) {
+                param_list[input.first] = std::string("int " + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector2f)) {
+                param_list[input.first] = std::string("vec2 " + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector3f)) {
+                param_list[input.first] = std::string("vec3 " + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector4f)) {
+                param_list[input.first] = std::string("vec4 " + input.first);
+            }
+        } else {
+            std::string prefix = node_name + std::to_string(node_id) + "_";
+            if (node_inputs[input.first].type() == typeid (float)) {
+                uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
+            } else if (node_inputs[input.first].type() == typeid (int)) {
+                uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Sampler2D)) {
+                uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector2f)) {
+                uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector3f)) {
+                uniform_param_list[input.first] = std::string("uniform vec3 " + prefix + input.first);
+            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector4f)) {
+                uniform_param_list[input.first] = std::string("uniform vec4 " + prefix + input.first);
+            }
+            function_code += uniform_param_list[input.first] + ";\n";
+        }
+    }
+    function_code += "\nvec3 " + function_name + "(";
+    int param_size = param_list.size();
+    int i = 0;
+    for (auto &param: param_list) {
+        function_code += param.second;
+        if (i != param_size - 1)
+            function_code += ", ";
+        ++i;
+    }
+    return function_code;
+}
+
+std::string &MaterialNode::codeCaller() {
+    int param_size = param_list.size();
+    int i = 0;
+    caller_code += function_name + "(";
+    std::string prefix = node_name + std::to_string(node_id) + "_input_";
+    for (auto &param: param_list) {
+        caller_code += prefix + param.first;
+        if (i != param_size - 1)
+            caller_code += ", ";
+        ++i;
+    }
+    caller_code += ");\n";
+    return caller_code;
+}
+
 std::string &BlinnPhongMaterialNode::codeGenerate() {
-    function_code = "vec3 blinnPhong() {\n \
+    MaterialNode::codeGenerate();
+    function_code += ") {\n \
         vec3 light_dir_norm = vec3(0, 0, -1);\n \
         vec3 radiance = vec3(1.0);\n \
         if(lightType == POINT_LIGHT) {\n \
@@ -23,18 +85,27 @@ std::string &BlinnPhongMaterialNode::codeGenerate() {
         else if(lightType == DIRECTIONAL_LIGHT) {\n \
             light_dir_norm = -normalize(lightDir);\n \
             radiance = lightRadiance;\n \
-        }\n \
-        vec3 color = kd;\n \
-        color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));\n \
-        vec3 pos_normal = ApplyTangentNormalMap();\n \
-        float diff = max(dot(light_dir_norm, pos_normal), 0);\n \
+        }\n";
+    if (param_list.find("base_color") != param_list.end()) {
+        function_code += "vec3 color = base_color;\n";
+    } else
+        function_code += expr["base_color"];
+    if (param_list.find("normal") != param_list.end()) {
+        function_code += "vec3 t, b;\n \
+                LocalBasis(outNormal, t, b);\n \
+                vec3 nt = normal * 2.0 - 1.0;\n \
+                vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
+    } else
+        function_code += expr["normal"];
+    function_code += "float diff = max(dot(light_dir_norm, pos_normal), 0);\n \
         vec3 Ld = color * radiance * diff;\n \
         vec3 view_norm = normalize(cameraPos - outPos);\n \
         vec3 middle = normalize(view_norm + light_dir_norm);\n \
         vec3 La = outLa;\n \
         La = 0.05 * ka * color;\n \
         vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);\n \
-        vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));\n \
+        vec3 res_color = Ld + Ls + La;\n \
+        res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));\n \
         return res_color;\n \
     }\n";
     return function_code;
@@ -80,15 +151,27 @@ std::string &PBRMaterialNode::codeGenerate() {
         vec3 fms = vec3((vec3(1.0) - E_o) * (vec3(1.0) - E_i) / (PI * (vec3(1.0) - E_avg)));\n \
         vec3 fadd = F_avg * E_avg / (vec3(1.0) - F_avg * (vec3(1.0) - E_avg));\n \
         return fms * fadd;\n \
-    }\n \
-    vec3 physicalBasedRender(void) {\n \
-        vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));\n \
-        vec3 N = ApplyTangentNormalMap();\n \
-        vec3 V = normalize(cameraPos - outPos);\n \
+    }\n";
+    MaterialNode::codeGenerate();
+    if (param_list.find("base_color") != param_list.end()) {
+        function_code += "vec3 albedo = base_color;\n";
+    } else
+        function_code += expr["base_color"];
+    if (param_list.find("normal") != param_list.end()) {
+        function_code += "vec3 t, b;\n \
+                LocalBasis(outNormal, t, b);\n \
+                vec3 nt = normal * 2.0 - 1.0;\n \
+                vec3 N = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
+    } else
+        function_code += expr["normal"];
+    function_code += "vec3 V = normalize(cameraPos - outPos);\n \
         float NdotV = max(dot(N, V), 0.0);\n \
-        vec3 F0 = vec3(0.04);\n \
-        F0 = mix(F0, albedo, metallic);\n \
-        vec3 Lo = vec3(0.0);\n \
+        vec3 F0 = vec3(0.04);\n";
+    if (param_list.find("metallic") != param_list.end()) {
+        function_code += "F0 = mix(F0, albedo, metallic);\n";
+    } else
+        function_code += expr["metallic"];
+    function_code += "vec3 Lo = vec3(0.0);\n \
         vec3 L = vec3(0, 0 , -1);\n \
         vec3 radiance = vec3(1.0);\n \
         if(lightType == POINT_LIGHT) {\n \
@@ -102,10 +185,14 @@ std::string &PBRMaterialNode::codeGenerate() {
             radiance = lightRadiance;\n \
         }\n \
         vec3 H = normalize(V + L);\n \
-        float NdotL = max(dot(N, L), 0.0);\n \
-        float NDF = DistributionGGX(N, H, roughness);\n \
-        float G   = GeometrySmith(N, V, L, roughness);\n \
-        vec3 F = fresnelSchlick(F0, V, H);\n \
+        float NdotL = max(dot(N, L), 0.0);\n";
+    if (param_list.find("roughness") != param_list.end()) {
+        function_code += "float NDF = DistributionGGX(N, H, roughness);\n \
+                float G = GeometrySmith(N, V, L, roughness);\n";
+    } else
+        function_code += expr["metallic"];
+
+    function_code += "vec3 F = fresnelSchlick(F0, V, H);\n \
         vec3 numerator    = NDF * G * F;\n \
         float denominator = max((4.0 * NdotL * NdotV), 0.001);\n \
         vec3 fmicro = numerator / denominator;\n \

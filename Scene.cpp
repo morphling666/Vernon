@@ -1147,7 +1147,7 @@ void Scene::applyMaterial() {
     for (auto &group_id: selected_groups) {
         for (auto &index : group_to_object[group_id]) {
             shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
-            poly_obj->applyMaterial(make_shared<Material>(ambient, diffuse, specular));
+            poly_obj->applyMaterial(make_shared<BlinnPhongMaterial>(ambient, diffuse, specular));
         }
     }
 }

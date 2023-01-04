@@ -3,6 +3,7 @@
 
 #include "Shader.h"
 #include <eigen3/Eigen/Eigen>
+#include <any>
 
 namespace Vernon {
 
@@ -13,7 +14,8 @@ struct UniformAttribute {
     UniformAttribute &operator=(const UniformAttribute &attr);
     UniformType type;
     int count;
-    void *ptr;
+    //void *ptr;
+    std::any ptr;
     std::string name;
 };
 

@@ -5,6 +5,7 @@
 #include "render/texture.h"
 #include "utils/sample_algorithm.h"
 #include "reflection/serialization.h"
+#include "render/render.h"
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
@@ -53,10 +54,38 @@ enum IllumModel { CONSTANT_ILLUM, DIFFUSE_ILLUM, DIFFUSE_SPECULAR_ILLUM };
 class Material {
 public:
     Material();
-    Material(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
-             const Eigen::Vector3f &specular);
     Material(const Material &material);
     Material &operator=(const Material &material);
+
+    void setAttribute(const std::string &var_name, int attr);
+    void setShader(const std::string &mat_shader);
+    void loadUniformData();
+
+    virtual ~Material() {}
+    int normTextureId = -1;
+
+    int diffuseTextureId = -1;
+    Eigen::Vector4f base_color_factor;
+
+    int emissiveTextureId = -1;
+    Eigen::Vector3f emissive_factor;
+
+    int occlusionTextureId = -1;
+    float strength = 1.0;
+    MaterialType type;
+    // Shader shader;
+    std::unordered_map<std::string, int> attributes;
+    std::unordered_map<std::string, UniformAttribute> uniform_attrs;
+};
+
+class BlinnPhongMaterial: public Material {
+public:
+    BlinnPhongMaterial();
+    BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
+             const Eigen::Vector3f &specular);
+    BlinnPhongMaterial(const BlinnPhongMaterial &material);
+    BlinnPhongMaterial &operator=(const BlinnPhongMaterial &material);
+
     void setNs(float ns) { Ns = ns; }
     void setNi(float ni) { Ni = ni; }
     void setAmbientFactor(const Eigen::Vector3f &Ka) { ka = Ka; }
@@ -70,21 +99,11 @@ public:
         Texture tex;
         diffuseTextureId = tex.loadTexture(map_Kd);
     }
+
     Eigen::Vector3f &getKa() { return ka; }
     Eigen::Vector3f &getKd() { return kd; }
     Eigen::Vector3f &getKs() { return ks; }
-    virtual ~Material() {}
-    int normTextureId = -1;
-
-    int diffuseTextureId = -1;
-    Eigen::Vector4f base_color_factor;
-
-    int emissiveTextureId = -1;
-    Eigen::Vector3f emissive_factor;
-
-    int occlusionTextureId = -1;
-    float strength = 1.0;
-    MaterialType type;
+    ~BlinnPhongMaterial() {}
 
     Eigen::Vector3f ka;
     Eigen::Vector3f kd;
@@ -112,26 +131,24 @@ public:
     Phong's specular illumination model, taking into account Ka, Kd, Ks, and the
     intensity and position of each light source and the angle at which it
     strikes the surface.   */
-    IllumModel illum;
+    int illum;
     std::string map_Kd; // color texture file to be applied to the diffuse
                         // reflectivity of the material
-
 };
 
-CLASS_REFLECTION(Material)
-FIELD_BEGIN(Material, "Material")
-    FIELD(ka, Material, PROPERTY("ambient factor", SERIALIZABLE))
-    FIELD(kd, Material, PROPERTY("diffuse factor", SERIALIZABLE))
-    FIELD(ks, Material, PROPERTY("specular factor", SERIALIZABLE))
-    FIELD(ke, Material, PROPERTY("emissive factor", SERIALIZABLE))
-    FIELD(Ni, Material, PROPERTY("optical density", SERIALIZABLE), PROPERTY("value", Range(0.001, 10.0)))
-    FIELD(Ns, Material, PROPERTY("focus of specular", SERIALIZABLE), PROPERTY("value", Range(0.0, 1000.0)))
-    FIELD(d, Material, PROPERTY("dissolve factor", SERIALIZABLE), PROPERTY("value", Range(0.0, 1.0)))
-    FIELD(illum, Material, PROPERTY("illum model", SERIALIZABLE))
-    FIELD(map_Kd, Material, PROPERTY("color texture", SERIALIZABLE))
-    FIELD(base_color_factor, Material, PROPERTY("base color factor", SERIALIZABLE))
-    FIELD(emissive_factor, Material, PROPERTY("emissive factor", SERIALIZABLE))
-    FIELD(strength, Material, PROPERTY("strength", SERIALIZABLE))
+CLASS_REFLECTION(BlinnPhongMaterial)
+FIELD_BEGIN(BlinnPhongMaterial, "Material")
+    FIELD(ka, BlinnPhongMaterial, PROPERTY("ambient factor", SERIALIZABLE))
+    FIELD(kd, BlinnPhongMaterial, PROPERTY("diffuse factor", SERIALIZABLE))
+    FIELD(ks, BlinnPhongMaterial, PROPERTY("specular factor", SERIALIZABLE))
+    FIELD(ke, BlinnPhongMaterial, PROPERTY("emissive factor", SERIALIZABLE))
+    FIELD(Ni, BlinnPhongMaterial, PROPERTY("optical density", SERIALIZABLE), PROPERTY("value", Range(0.001, 10.0)))
+    FIELD(Ns, BlinnPhongMaterial, PROPERTY("focus of specular", SERIALIZABLE), PROPERTY("value", Range(0.0, 1000.0)))
+    FIELD(d, BlinnPhongMaterial, PROPERTY("dissolve factor", SERIALIZABLE), PROPERTY("value", Range(0.0, 1.0)))
+    FIELD(illum, BlinnPhongMaterial, PROPERTY("illum model", SERIALIZABLE))
+    FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("base color factor", SERIALIZABLE))
+    FIELD(emissive_factor, BlinnPhongMaterial, PROPERTY("emissive factor", SERIALIZABLE))
+    FIELD(strength, BlinnPhongMaterial, PROPERTY("strength", SERIALIZABLE))
 FIELD_END
     REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
