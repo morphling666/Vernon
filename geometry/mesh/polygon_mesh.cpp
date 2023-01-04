@@ -404,12 +404,13 @@ void PolygonMesh::renderFace() {
                 faceShader.SetUniformLocation(&mg->second.material->type,
                                               SCALE_INT, 1, "material_type");
                 if (mg->second.material->type == BLINPHONG_MATERIAL) {
+                    shared_ptr<BlinnPhongMaterial> material = dynamic_pointer_cast<BlinnPhongMaterial>(mg->second.material);
                     faceShader.SetUniformLocation(
-                        mg->second.material->getKa().data(), VECTOR3, 1, "ka");
+                        material->getKa().data(), VECTOR3, 1, "ka");
                     faceShader.SetUniformLocation(
-                        mg->second.material->getKa().data(), VECTOR3, 1, "kd");
+                        material->getKa().data(), VECTOR3, 1, "kd");
                     faceShader.SetUniformLocation(
-                        mg->second.material->getKs().data(), VECTOR3, 1, "ks");
+                        material->getKs().data(), VECTOR3, 1, "ks");
                 } else if (mg->second.material->type == PBR_MATERIAL) {
                     shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
                     faceShader.SetUniformLocation(
@@ -852,15 +853,15 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 ss >> value;
                 name = value;
                 cout<<"mat name="<<name<<endl;
-                MaterialFactory::registerMaterial(name, make_shared<Material>());
+                MaterialFactory::registerMaterial(name, make_shared<BlinnPhongMaterial>());
             }
             if (value == "Ns") {
                 ss >> value;
-                MaterialFactory::material_library[name]->setNs(stof(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setNs(stof(value));
             }
             if (value == "Ni") {
                 ss >> value;
-                MaterialFactory::material_library[name]->setNi(stof(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setNi(stof(value));
             }
             if (value == "Ka") {
                 int i = 0;
@@ -868,7 +869,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     ka(i++) = stof(value);
                 }
-                MaterialFactory::material_library[name]->setAmbientFactor(ka);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setAmbientFactor(ka);
             }
             if (value == "Kd") {
                 int i = 0;
@@ -876,7 +877,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     kd(i++) = stof(value);
                 }
-                MaterialFactory::material_library[name]->setDiffuseFactor(kd);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setDiffuseFactor(kd);
             }
             if (value == "Ks") {
                 int i = 0;
@@ -884,7 +885,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     ks(i++) = stof(value);
                 }
-                MaterialFactory::material_library[name]->setSpecularFactor(ks);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setSpecularFactor(ks);
             }
             if (value == "Ke") {
                 int i = 0;
@@ -892,20 +893,20 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     ke(i++) = stof(value);
                 }
-                MaterialFactory::material_library[name]->setEmissiveFactor(ke);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setEmissiveFactor(ke);
             }
             if (value == "d") {
                 ss >> value;
-                MaterialFactory::material_library[name]->setTransparency(stof(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setTransparency(stof(value));
             }
             if (value == "illum") {
                 ss >> value;
-                MaterialFactory::material_library[name]->setIllumModel(stoi(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setIllumModel(stoi(value));
             }
             if (value == "map_Kd") {
                 ss >> value;
                 string diffuse_texture = mtl_dir + value;
-                MaterialFactory::material_library[name]->setDiffuseMap(diffuse_texture);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setDiffuseMap(diffuse_texture);
             }
         }
     }
@@ -2326,7 +2327,8 @@ void PolygonMesh::meshFinalized() {
     for (auto group = mesh_group.begin(); group != mesh_group.end(); ++group) {
         triangle_index_buffer[group->first][group->second.material].clear();
         if (group->second.material->diffuseTextureId == -1) {
-            group->second.material->diffuseTextureId = tex.createTexture(group->second.material->getKd());
+            Eigen::Vector3f kd(0.5, 0.5, 0.5);
+            group->second.material->diffuseTextureId = tex.createTexture(kd);
         }
         if (group->second.material->normTextureId == -1) {
             //align with calculated normal
@@ -2347,6 +2349,7 @@ void PolygonMesh::meshFinalized() {
     buildHierachyBoundBox();
     cout<<"edge map size="<<edge_map.size()<<endl;
     findBoundries();
+    // cout<<"final"<<endl;
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {

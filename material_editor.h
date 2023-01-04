@@ -18,7 +18,7 @@ public:
     Ui::MaterialEditor *getUI() { return ui; }
     void moveNodeToEditPanel(const QString &name, const QPoint &pos);
     ~MaterialEditor();
-    QString category_list[4] = {"Constants", "MaterialNode", "Utils"};
+    QString category_list[5] = {"Constants", "MaterialNode", "Samplers", "Inputs", "Utils"};
 public slots:
     void compileMaterial();
     void propertyPanelDisplay(MaterialNodeWidget *wn_widget);

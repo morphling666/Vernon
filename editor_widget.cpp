@@ -223,7 +223,7 @@ int EditorWidget::allocateNodeID() {
 
 void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
     int box_id = allocateNodeID();
-    std::string box_name = name.toStdString() + "_" + std::to_string(box_id);
+    std::string box_name = name.toStdString() + std::to_string(box_id);
     std::cout<<"box name="<<box_name<<",id="<<box_id<<std::endl;
     name_to_index[box_name] = box_id;
     nodes_index.insert(box_id);
@@ -233,12 +233,12 @@ void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
         std::cout << "Node " << name.toStdString() << "is not existed." << std::endl;
         return;
     }
-    node->node_id = box_id;
+    node->nodeInit(name.toStdString(), box_id);
     MaterialNodeWidget *box = new MaterialNodeWidget(box_name.c_str(), node, this);
     nodes[box_id] = box;
     if (name == "BlinnPhongMaterial") {
-        Material mat;
-        reflection::TypeInfo<Material>::forEachVar(mat, [&node](auto field, auto&& var) {
+        BlinnPhongMaterial mat;
+        reflection::TypeInfo<BlinnPhongMaterial>::forEachVar(mat, [&node](auto field, auto&& var) {
             static_assert(std::is_lvalue_reference_v<decltype(var)>);
             std::cout << "field name = " << field.name << std::endl;
             std::string name(field.name.data());
@@ -400,6 +400,25 @@ void EditorWidget::updateConnection(Connector *src, Connector *dst) {
     std::cout<<"update connection end"<<std::endl;
 }
 
+std::string typeConvert(const std::type_info &type) {
+    if (typeid (int) == type) {
+        return "int";
+    } else if (typeid (float) == type) {
+        return "float";
+    } else if (typeid (Eigen::Vector2f) == type) {
+        return "vec2";
+    } else if (typeid (Eigen::Vector3f) == type) {
+        return "vec3";
+    } else if (typeid (Eigen::Vector4f) == type) {
+        return "vec4";
+    } else if (typeid (Eigen::Matrix<float, 4, 4>) == type) {
+        return "mat4";
+    } else {
+        std::cout << "not supported type" << std::endl;
+    }
+    return "";
+}
+
 std::string EditorWidget::compile() {
     std::list<int> topo = material_graph.topologicalSort();
     std::string frag_shader;
@@ -410,7 +429,40 @@ std::string EditorWidget::compile() {
         frag_shader += "\n";
     }
     std::cout<<std::endl;
-    frag_shader += "void main() {\n\t\n}\n";
+    frag_shader += "vec3 material_func() {\n";
+    for (auto &node_id: topo) {
+        std::vector<std::string> input_vector;
+        for (auto &input_connect: nodes[node_id]->material_node->inputs_connection) {
+            std::string input_name = nodes[node_id]->name + "_input_" + input_connect.first;
+            input_vector.emplace_back(input_name);
+            for (auto &out_node: input_connect.second) {
+                int out_node_id = out_node.first;
+                std::string output_name = nodes[out_node_id]->name + "_output_";
+                assert(out_node.second.size() == 1);
+                for (auto &port_name: out_node.second) {
+                    output_name += port_name;
+                    if (nodes[out_node_id]->material_node->node_outputs[port_name].type() !=
+                            nodes[node_id]->material_node->node_inputs[input_connect.first].type()) {
+                        std::cout << "compile failed, "<< nodes[node_id]->name <<" input type not consistent with connection" << std::endl;
+                        std::cout<< "input type: " << typeConvert(nodes[node_id]->material_node->node_inputs[input_connect.first].type());
+                        std::cout<< "output type: " << typeConvert(nodes[out_node_id]->material_node->node_outputs[port_name].type()) << std::endl;
+                        return "";
+                    }
+                }
+                std::string expr = typeConvert(nodes[node_id]->material_node->node_inputs[input_connect.first].type()) + " " +
+                        input_name + " = " + output_name + ";\n";
+                frag_shader += "\t" + expr;
+            }
+        }
+        frag_shader += "\t";
+        for (auto &output_connect: nodes[node_id]->material_node->outputs_connection) {
+            std::string output_name = nodes[node_id]->name + "_output_" + output_connect.first;
+            std::string type_str = typeConvert(nodes[node_id]->material_node->node_outputs[output_connect.first].type());
+            frag_shader += type_str + " " + output_name + " = ";
+        }
+        frag_shader += nodes[node_id]->material_node->codeCaller();
+    }
+    frag_shader += "}\n";
     std::cout<<frag_shader<<std::endl;
     return frag_shader;
 }
