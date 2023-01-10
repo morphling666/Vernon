@@ -54,6 +54,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->actionGlobal_Illumination, SIGNAL(triggered()), this,
             SLOT(set_render_option()));
 
+    connect(ui->actionCreate_Material, SIGNAL(triggered()), this,
+            SLOT(create_material()));
     connect(ui->viewStroke, SIGNAL(clicked()), this,
             SLOT(active_view_stroke()));
     connect(ui->engraveStroke, SIGNAL(clicked()), this,
@@ -68,6 +70,7 @@ MainWindow::MainWindow(QWidget *parent)
             SLOT(active_extrusion_stroke()));
     connect(ui->moveStroke, SIGNAL(clicked()), this,
             SLOT(active_move_stroke()));
+
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
     ui->tabWidget->setTabText(2, "Animation");
@@ -90,7 +93,6 @@ void MainWindow::set_mesh() {
 }
 
 void MainWindow::set_display_mode() {
-    material_editor.showMaximized();
     bool points_mode = ui->actionPoints_Mode->isChecked();
     bool edges_mode = ui->actionEdges_Mode->isChecked();
     bool faces_mode = ui->actionFaces_Mode->isChecked();
@@ -177,6 +179,10 @@ void MainWindow::set_render_option() {
     bool enable_global_illumination =
         ui->actionGlobal_Illumination->isChecked();
     ui->openGLWidget->set_render_option(enable_global_illumination);
+}
+
+void MainWindow::create_material() {
+    material_editor.showMaximized();
 }
 
 void MainWindow::active_view_stroke() {

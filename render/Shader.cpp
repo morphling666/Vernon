@@ -29,7 +29,10 @@ void Shader::shaderInit(const string &vert, const string &frag) {
 
 void Shader::shaderBind() { shader.bind(); }
 
-void Shader::shaderRelease() { shader.release(); }
+void Shader::shaderRelease() {
+    sampler_id.clear();
+    shader.release();
+}
 
 void Shader::shaderDelete() {
     shader.removeAllShaders();
@@ -54,6 +57,12 @@ void Shader::bindUniformBlock(const std::string &name) {
     unsigned int uniformBlockIndex =
         glGetUniformBlockIndex(shader.programId(), name.c_str());
     glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
+}
+
+int Shader::allocateSamplerID() {
+    int id = firstMissingNonNegative(sampler_id);
+    sampler_id.insert(id);
+    return id;
 }
 
 Shader::~Shader() {

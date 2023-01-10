@@ -80,6 +80,15 @@ int firstMissingPositive(vector<int> &nums) {
     return n + 1;
 }
 
+int firstMissingNonNegative(std::unordered_set<int>& nums) {
+    int size = nums.size();
+    for (int i = 0; i < size; ++i) {
+        if (nums.find(i) == nums.end())
+            return i;
+    }
+    return size;
+}
+
 bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2,
                             double x3, double y3, double x4, double y4,
                             double *x, double *y) {

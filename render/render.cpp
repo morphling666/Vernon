@@ -2,6 +2,8 @@
 
 namespace Vernon {
 
+CLASS_REGISTER(Sampler2D)
+
 UniformAttribute::UniformAttribute() {
 
 }
@@ -64,7 +66,7 @@ void RenderNode::render(int primitive_type) {
     shader.shaderBind();
     // send uniform value
     for(auto it = uniform_attribute.begin(); it != uniform_attribute.end(); ++it) {
-        shader.SetUniformLocation(std::any_cast<void *>(it->second.ptr), it->second.type, it->second.count, it->first);
+        shader.SetUniformLocation(it->second.ptr, it->second.type, it->second.count, it->first);
     }
     // send vertex buffer and active vertex attribute
     GLuint VAO, VBO;

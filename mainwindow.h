@@ -43,6 +43,7 @@ public slots:
     void property_apply();
     void property_reset();
     void set_render_option();
+    void create_material();
     void active_view_stroke();
     void active_engrave_stroke();
     void active_relief_stroke();

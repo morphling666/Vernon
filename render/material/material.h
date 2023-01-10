@@ -48,7 +48,7 @@ protected:
 
 class DisneyBRDF {};
 
-enum MaterialType { BLINPHONG_MATERIAL, PBR_MATERIAL };
+enum MaterialType { GENERIC_MATERIAL, BLINPHONG_MATERIAL, PBR_MATERIAL };
 enum IllumModel { CONSTANT_ILLUM, DIFFUSE_ILLUM, DIFFUSE_SPECULAR_ILLUM };
 
 class Material {
@@ -57,7 +57,6 @@ public:
     Material(const Material &material);
     Material &operator=(const Material &material);
 
-    void setAttribute(const std::string &var_name, int attr);
     void setShader(const std::string &mat_shader);
     void loadUniformData();
 
@@ -73,9 +72,28 @@ public:
     int occlusionTextureId = -1;
     float strength = 1.0;
     MaterialType type;
-    // Shader shader;
-    std::unordered_map<std::string, int> attributes;
-    std::unordered_map<std::string, UniformAttribute> uniform_attrs;
+
+    Shader shader;
+    std::string material_name;
+    std::vector<UniformAttribute> uniform_attrs;
+};
+
+class MaterialSerializer: public Serializer {
+public:
+    MaterialSerializer(const std::string &name, SerializeFormat format_ = SerializeJson): Serializer(name, format_) {
+    }
+    void serialize(Material *mat) {
+
+    }
+};
+
+class MaterialDeserializer: public Deserializer {
+public:
+    MaterialDeserializer(const std::string &name, SerializeFormat format_ = SerializeJson): Deserializer(name, format_) {
+    }
+    Material *deserialize() {
+        return new Material();
+    }
 };
 
 class BlinnPhongMaterial: public Material {
@@ -137,18 +155,18 @@ public:
 };
 
 CLASS_REFLECTION(BlinnPhongMaterial)
-FIELD_BEGIN(BlinnPhongMaterial, "Material")
-    FIELD(ka, BlinnPhongMaterial, PROPERTY("ambient factor", SERIALIZABLE))
-    FIELD(kd, BlinnPhongMaterial, PROPERTY("diffuse factor", SERIALIZABLE))
-    FIELD(ks, BlinnPhongMaterial, PROPERTY("specular factor", SERIALIZABLE))
-    FIELD(ke, BlinnPhongMaterial, PROPERTY("emissive factor", SERIALIZABLE))
-    FIELD(Ni, BlinnPhongMaterial, PROPERTY("optical density", SERIALIZABLE), PROPERTY("value", Range(0.001, 10.0)))
-    FIELD(Ns, BlinnPhongMaterial, PROPERTY("focus of specular", SERIALIZABLE), PROPERTY("value", Range(0.0, 1000.0)))
-    FIELD(d, BlinnPhongMaterial, PROPERTY("dissolve factor", SERIALIZABLE), PROPERTY("value", Range(0.0, 1.0)))
-    FIELD(illum, BlinnPhongMaterial, PROPERTY("illum model", SERIALIZABLE))
-    FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("base color factor", SERIALIZABLE))
-    FIELD(emissive_factor, BlinnPhongMaterial, PROPERTY("emissive factor", SERIALIZABLE))
-    FIELD(strength, BlinnPhongMaterial, PROPERTY("strength", SERIALIZABLE))
+FIELD_BEGIN(BlinnPhongMaterial, "BlinnPhongMaterial")
+    FIELD(ka, BlinnPhongMaterial, PROPERTY("Hint", "ambient factor"))
+    FIELD(kd, BlinnPhongMaterial, PROPERTY("Hint", "diffuse factor"))
+    FIELD(ks, BlinnPhongMaterial, PROPERTY("Hint", "specular factor"))
+    FIELD(ke, BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
+    FIELD(Ni, BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
+    FIELD(Ns, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)), PROPERTY("Hint", "focus of specular"))
+    FIELD(d, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
+    FIELD(illum, BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
+    FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
+    FIELD(emissive_factor, BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
+    FIELD(strength, BlinnPhongMaterial, PROPERTY("Hint", "strength"))
 FIELD_END
     REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
@@ -182,11 +200,11 @@ public:
 
 CLASS_REFLECTION(PBRMaterial)
 FIELD_BEGIN(PBRMaterial, "PBRMaterial")
-    FIELD(roughness, PBRMaterial, PROPERTY("rouphness", SERIALIZABLE))
-    FIELD(metallic, PBRMaterial, PROPERTY("metallic", SERIALIZABLE))
-    FIELD(base_color_factor, PBRMaterial, PROPERTY("base color factor", SERIALIZABLE))
-    FIELD(emissive_factor, PBRMaterial, PROPERTY("emissive factor", SERIALIZABLE))
-    FIELD(strength, PBRMaterial, PROPERTY("strength", SERIALIZABLE))
+    FIELD(roughness, PBRMaterial, PROPERTY("Hint", "rouphness"))
+    FIELD(metallic, PBRMaterial, PROPERTY("Hint", "metallic"))
+    FIELD(base_color_factor, PBRMaterial, PROPERTY("Hint", "base color factor"))
+    FIELD(emissive_factor, PBRMaterial, PROPERTY("Hint", "emissive factor"))
+    FIELD(strength, PBRMaterial, PROPERTY("Hint", "strength"))
 FIELD_END
     REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END

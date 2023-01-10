@@ -2,10 +2,39 @@
 #define RENDER_H
 
 #include "Shader.h"
+#include "reflection/reflection.h"
 #include <eigen3/Eigen/Eigen>
 #include <any>
 
 namespace Vernon {
+
+struct Sampler2D {
+    Sampler2D() {
+        sampler = -1;
+    }
+    Sampler2D(int s) {
+        sampler = s;
+    }
+    Sampler2D(const Sampler2D &s) {
+        sampler = s.sampler;
+    }
+    Sampler2D &operator=(const Sampler2D &s) {
+        sampler = s.sampler;
+        return *this;
+    }
+    void generateSamplerID(Shader &shader) {
+        sampler = shader.allocateSamplerID();
+    }
+    int sampler;
+    std::string tex_name;
+};
+
+CLASS_REFLECTION(Sampler2D)
+FIELD_BEGIN(Sampler2D, "Sampler2D")
+    FIELD(tex_name, Sampler2D, PROPERTY("Img Panel", "IMG (*.jpg *.jpeg *.png)"), PROPERTY("Hint", "texture path"))
+FIELD_END
+    REGISTER_TO_F(ClassFactory)
+CLASS_REFLECTION_END
 
 struct UniformAttribute {
     UniformAttribute();
@@ -14,8 +43,8 @@ struct UniformAttribute {
     UniformAttribute &operator=(const UniformAttribute &attr);
     UniformType type;
     int count;
-    //void *ptr;
-    std::any ptr;
+    void *ptr;
+    std::any value;
     std::string name;
 };
 

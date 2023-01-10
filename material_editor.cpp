@@ -50,7 +50,8 @@ void MaterialEditor::addChildNode(QTreeWidgetItem *parent, const QString &name) 
 }
 
 void MaterialEditor::compileMaterial() {
-    ui->edit_panel->compile();
+    material_name = "customed_material";
+    ui->edit_panel->compile(material_name);
 }
 
 void MaterialEditor::moveNodeToEditPanel(const QString &name, const QPoint &pos) {
