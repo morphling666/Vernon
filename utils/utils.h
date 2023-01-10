@@ -7,6 +7,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
+#include <unordered_set>
 
 namespace Vernon {
 
@@ -91,6 +92,8 @@ float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dy
 void dumpPixelToFile(const std::string &filename, int width, int height, void *pixels);
 
 int firstMissingPositive(std::vector<int>& nums);
+
+int firstMissingNonNegative(std::unordered_set<int>& nums);
 
 bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2,
                             double x3, double y3, double x4, double y4,

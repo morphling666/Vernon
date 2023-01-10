@@ -53,27 +53,90 @@ CLASS_REGISTER(BlinnPhongMaterial)
 CLASS_REGISTER(PBRMaterial)
 
 Material::Material() {
-
+    type = GENERIC_MATERIAL;
 }
 
 Material::Material(const Material &material) {
-
+    type = material.type;
 }
 
 Material &Material::operator=(const Material &material) {
+    type = material.type;
     return *this;
 }
 
-void Material::setAttribute(const std::string &var_name, int attr) {
-    attributes[var_name] = attr;
-}
-
 void Material::setShader(const std::string &mat_shader) {
+    std::string main_str = "void main()\n \
+    {\n \
+        float visibility = 1.0;\n \
+        vec3 progCoord = calcProgCoord();\n \
+        vec2 texelSize = 1.0 / textureSize(shadowMap, 0);\n \
+        //visibility = simpleShadowMap(progCoord);\n \
+        //visibility = PCF(progCoord, texelSize.x);\n \
+        //visibility = PCSS(progCoord);\n \
+        vec3 color = material_func();\n \
+        //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;\n \
+        //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;\n \
+        //SSAO + Reflective + Emissive\n \
+        //color = occlusion_color * (color + emissive_color);\n \
+        FragColor = vec4(visibility * color, 1.0);\n \
+    }\n";
+    std::string line;
+    std::string target_frag = "shaders/" + material_name + ".frag";
+    std::fstream template_file("shaders/material_template.frag");
+    std::fstream target_file(target_frag);
+    if (!template_file.is_open() || !target_file.is_open()) {
+        std::cout << "set shader error" << std::endl;
+        return;
+    }
+    while (getline(template_file, line)) {
+        target_file << line;
+    }
+    target_file << mat_shader + main_str;
+    template_file.close();
+    target_file.close();
 
+    shader.shaderInit("shaders/material_template.vert", target_frag);
 }
 
 void Material::loadUniformData() {
-
+    for (auto &attr: uniform_attrs) {
+        if (attr.name == "time_ms") {
+            float time_ms = VernonTimer::getSceneRunningTime();
+            attr.ptr = &time_ms;
+            shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+        } else if (attr.type == SAMPLER2D) {
+            std::any_cast<Sampler2D>(attr.value).generateSamplerID(shader);
+            int sampler_id = std::any_cast<Sampler2D>(attr.value).sampler;
+            attr.ptr = &sampler_id;
+            shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+        } else {
+            if (attr.type == SCALE_INT) {
+                int val = std::any_cast<int>(attr.value);
+                attr.ptr = &val;
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == SCALE_FLOAT) {
+                int val = std::any_cast<float>(attr.value);
+                attr.ptr = &val;
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == VECTOR2) {
+                attr.ptr = std::any_cast<Eigen::Vector2f>(attr.value).data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == VECTOR3) {
+                attr.ptr = std::any_cast<Eigen::Vector3f>(attr.value).data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == VECTOR4) {
+                attr.ptr = std::any_cast<Eigen::Vector4f>(attr.value).data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == MATRIX3x3) {
+                attr.ptr = std::any_cast<Eigen::Matrix3f>(attr.value).data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == MATRIX4x4) {
+                attr.ptr = std::any_cast<Eigen::Matrix4f>(attr.value).data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            }
+        }
+    }
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial() {

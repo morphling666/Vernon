@@ -35,8 +35,8 @@ uniform sampler2D EavgMap;
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
 
-#define BLINNPHONG_MATERIAL     0
-#define PBR_MATERIAL            1
+#define BLINNPHONG_MATERIAL     1
+#define PBR_MATERIAL            2
 
 #define NUM_SAMPLES 20
 #define BLOCKER_SEARCH_NUM_SAMPLES NUM_SAMPLES

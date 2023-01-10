@@ -5,10 +5,16 @@
 
 namespace Vernon {
 
+enum SerializeFormat {SerializeJson};
+
 class Serializer {
 public:
+    Serializer(const std::string &name, SerializeFormat format_ = SerializeJson) {
+        filename = name + ".json";
+        format = format_;
+    }
 	template<typename T>
-    static void serialize(T&& obj, std::string_view &&filename) {
+    void serialize(T&& obj) {
         using K = std::decay_t<T>;
         std::cout<<"class name: "<<reflection::TypeInfo<K>::name<<std::endl;
         reflection::TypeInfo<K>::forEachVar(std::forward<T>(obj), [](auto field, auto&& var) {
@@ -17,14 +23,22 @@ public:
 			}
 		});
 	}
+    SerializeFormat format;
+    std::string filename;
 };
 
 class Deserializer {
 public:
-    template<typename T>
-    static T *deserialize(std::string_view &&filename) {
-        return new T(20, 30);
+    Deserializer(const std::string &name, SerializeFormat format_ = SerializeJson) {
+        filename = name + ".json";
+        format = format_;
     }
+    template<typename T>
+    T *deserialize() {
+        return new T();
+    }
+    SerializeFormat format;
+    std::string filename;
 };
 
 }

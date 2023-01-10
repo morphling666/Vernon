@@ -124,10 +124,17 @@
     </property>
     <addaction name="actionGlobal_Illumination"/>
    </widget>
+   <widget class="QMenu" name="menuMaterial">
+    <property name="title">
+     <string>Material</string>
+    </property>
+    <addaction name="actionCreate_Material"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuMesh"/>
    <addaction name="menuView"/>
    <addaction name="menuRender"/>
+   <addaction name="menuMaterial"/>
   </widget>
   <widget class="QDockWidget" name="toolWidget">
    <property name="features">
@@ -1402,6 +1409,11 @@
    </property>
    <property name="text">
     <string>Global Illumination</string>
+   </property>
+  </action>
+  <action name="actionCreate_Material">
+   <property name="text">
+    <string>Create Material</string>
    </property>
   </action>
  </widget>

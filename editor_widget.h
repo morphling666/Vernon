@@ -15,19 +15,24 @@
 class Connector: public QWidget {
 public:
     explicit Connector(const QString &tile, QWidget *parent = nullptr, bool hide = false, bool reverse = false);
+    void registerConnectorResponseHandle(const std::string &property_name, std::any &value);
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     bool seachHitPos(const QPoint &pos, Connector *&ret);
     QPoint mapToEditorWidget();
     ~Connector();
     std::string name;
+    std::unordered_map<std::string, std::any> properties;
+    std::unordered_map<std::string, std::any> property_values;
 protected:
     void paintEvent(QPaintEvent *event) override;
     bool is_hit;
     bool is_connected;
     bool hide_name;
     bool reverse_display;
+    std::unordered_map<std::string, std::function<void(QMouseEvent *)>> double_click_handle;
     //QString name;
     QPoint connector_pos;
     QPoint mouse_move_point;
@@ -36,16 +41,25 @@ protected:
 class MaterialNodeWidget: public QGroupBox {
 public:
     explicit MaterialNodeWidget(const QString &tile, Vernon::MaterialNode *node, QWidget *parent = nullptr);
+    void initConnectorResponseHandle();
+    void addInputConnector(const std::string &cname, QGridLayout *glayout, int i);
+    void addOutputConnector(const std::string &cname, QGridLayout *glayout, int i);
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
     ~MaterialNodeWidget();
     std::string name;
     Vernon::MaterialNode *material_node;
     std::unordered_map<std::string, Connector *> input_connectors;
     std::unordered_map<std::string, Connector *> output_connectors;
     QPoint topleft_point;
+    int height_dim;
+    int width_dim;
 protected:
+    bool can_be_expand;
+    QRect expander_region;
+    bool is_expand;
     bool is_draged;
     QPoint mouse_start_point;
 };
@@ -63,13 +77,14 @@ public:
     void createNode(const QString &name, const QPoint &rel_pos);
     bool searchConnectorHitPos(const QPoint &pos, Connector *&ret);
     void updateConnection(Connector *src, Connector *dst);
-    std::string compile();
+    void compile(const std::string &mat_name);
     ~EditorWidget();
 
     QMenu menu;
     bool is_connecting;
     QPoint mouse_start_point;
     QPoint mouse_move_point;
+    std::pair<float, float> grid_size;
 protected:
     int allocateNodeID();
     void paintEvent(QPaintEvent *event) override;

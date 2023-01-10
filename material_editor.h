@@ -27,7 +27,7 @@ private:
     void addChildNode(QTreeWidgetItem *parent, const QString &name);
     Ui::MaterialEditor *ui;
     NodesPanel *tree_widget;
-    //QTreeWidget *tree_widget;
+    std::string material_name;
 
 };
 

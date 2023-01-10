@@ -10,7 +10,9 @@ CLASS_REGISTER(ConstantVector3Node)
 CLASS_REGISTER(ConstantVector4Node)
 CLASS_REGISTER(TextureSamplerNode)
 CLASS_REGISTER(TextureCoordNode)
-CLASS_REGISTER(AddNode<float>)
+CLASS_REGISTER(GlobalTimeNode)
+CLASS_REGISTER(AddNode)
+CLASS_REGISTER(MultNode)
 
 std::string &MaterialNode::codeGenerate() {
     for (auto &input: node_inputs) {

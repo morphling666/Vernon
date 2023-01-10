@@ -47,6 +47,7 @@ public:
     QAction *actionFaces_Mode;
     QAction *actionLoad_GLTF;
     QAction *actionGlobal_Illumination;
+    QAction *actionCreate_Material;
     QWidget *centralwidget;
     QHBoxLayout *horizontalLayout_2;
     QHBoxLayout *horizontalLayout;
@@ -64,6 +65,7 @@ public:
     QMenu *menuMesh;
     QMenu *menuView;
     QMenu *menuRender;
+    QMenu *menuMaterial;
     QDockWidget *toolWidget;
     QWidget *dockWidgetContents_6;
     QHBoxLayout *horizontalLayout_6;
@@ -207,6 +209,8 @@ public:
         actionGlobal_Illumination = new QAction(MainWindow);
         actionGlobal_Illumination->setObjectName(QString::fromUtf8("actionGlobal_Illumination"));
         actionGlobal_Illumination->setCheckable(true);
+        actionCreate_Material = new QAction(MainWindow);
+        actionCreate_Material->setObjectName(QString::fromUtf8("actionCreate_Material"));
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName(QString::fromUtf8("centralwidget"));
         horizontalLayout_2 = new QHBoxLayout(centralwidget);
@@ -274,6 +278,8 @@ public:
         menuView->setObjectName(QString::fromUtf8("menuView"));
         menuRender = new QMenu(menubar);
         menuRender->setObjectName(QString::fromUtf8("menuRender"));
+        menuMaterial = new QMenu(menubar);
+        menuMaterial->setObjectName(QString::fromUtf8("menuMaterial"));
         MainWindow->setMenuBar(menubar);
         toolWidget = new QDockWidget(MainWindow);
         toolWidget->setObjectName(QString::fromUtf8("toolWidget"));
@@ -783,6 +789,7 @@ public:
         menubar->addAction(menuMesh->menuAction());
         menubar->addAction(menuView->menuAction());
         menubar->addAction(menuRender->menuAction());
+        menubar->addAction(menuMaterial->menuAction());
         menuFile->addAction(actionload_file_obj);
         menuFile->addAction(actionLoad_Points_Cloud);
         menuFile->addAction(actionLoad_GLTF);
@@ -791,6 +798,7 @@ public:
         menuView->addAction(actionEdges_Mode);
         menuView->addAction(actionFaces_Mode);
         menuRender->addAction(actionGlobal_Illumination);
+        menuMaterial->addAction(actionCreate_Material);
 
         retranslateUi(MainWindow);
 
@@ -814,6 +822,7 @@ public:
         actionFaces_Mode->setText(QCoreApplication::translate("MainWindow", "Faces Mode", nullptr));
         actionLoad_GLTF->setText(QCoreApplication::translate("MainWindow", "Load GLTF", nullptr));
         actionGlobal_Illumination->setText(QCoreApplication::translate("MainWindow", "Global Illumination", nullptr));
+        actionCreate_Material->setText(QCoreApplication::translate("MainWindow", "Create Material", nullptr));
         viewStroke->setText(QCoreApplication::translate("MainWindow", "Choose", nullptr));
         moveStroke->setText(QCoreApplication::translate("MainWindow", "Move Stroke", nullptr));
         engraveStroke->setText(QCoreApplication::translate("MainWindow", "Engrave Stroke", nullptr));
@@ -825,6 +834,7 @@ public:
         menuMesh->setTitle(QCoreApplication::translate("MainWindow", "Mesh", nullptr));
         menuView->setTitle(QCoreApplication::translate("MainWindow", "View", nullptr));
         menuRender->setTitle(QCoreApplication::translate("MainWindow", "Render", nullptr));
+        menuMaterial->setTitle(QCoreApplication::translate("MainWindow", "Material", nullptr));
         createProject->setText(QCoreApplication::translate("MainWindow", "New", nullptr));
         openProject->setText(QCoreApplication::translate("MainWindow", "Open", nullptr));
         Curve->setText(QCoreApplication::translate("MainWindow", "Curve", nullptr));

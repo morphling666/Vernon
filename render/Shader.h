@@ -7,6 +7,7 @@
 #include <QOpenGLWidget>
 #include <opencv2/opencv.hpp>
 #include "utils/vernon_test.h"
+#include "utils/utils.h"
 
 namespace Vernon {
 
@@ -15,8 +16,10 @@ enum UniformType {
     MATRIX3x3,
     VECTOR4,
     VECTOR3,
+    VECTOR2,
     SCALE_FLOAT,
-    SCALE_INT
+    SCALE_INT,
+    SAMPLER2D
 };
 
 class Shader {
@@ -29,9 +32,11 @@ public:
     void SetUniformLocation(void *value, UniformType type, size_t count,
                             const std::string &name);
     void bindUniformBlock(const std::string &name);
+    int allocateSamplerID();
     ~Shader();
 private:
     QOpenGLShaderProgram shader;
+    std::unordered_set<int> sampler_id;
 };
 
 }
