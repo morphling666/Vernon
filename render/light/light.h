@@ -83,6 +83,18 @@ public:
     ~DirectionalLight() {}
 };
 
+class SpotLight: public Light {
+    SpotLight() {
+        cuffoff = M_PI / 6.0;
+        direction = Eigen::Vector3f(0.0f, -1.0f, 0.0f);
+        position = Eigen::Vector3f(0.0f, 100.0f, 0.0f);
+    }
+    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
+                               Eigen::Vector3f &right_top);
+    Eigen::Vector3f direction;
+    float cuffoff;
+};
+
 }
 
 #endif
