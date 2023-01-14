@@ -178,8 +178,6 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 
-
-
 uniform sampler2D TextureSampler1_Sampler;
 
 uniform vec3 BlinnPhongMaterial0_emissive_factor;
@@ -229,11 +227,7 @@ vec3 blinnPhong0(vec3 base_color) {
 
 vec3 material_func() {
 	vec2 TextureCoord2_output_out = texCoord;
-	vec2 TextureCoord3_output_out = texCoord;
-	vec2 Add4_input_B = TextureCoord3_output_out;
-	vec2 Add4_input_A = TextureCoord2_output_out;
-	vec2 Add4_output_out = Add4_input_A + Add4_input_B;
-	vec2 TextureSampler1_input_UVs = Add4_output_out;
+	vec2 TextureSampler1_input_UVs = TextureCoord2_output_out;
 	vec3 TextureSampler1_output_RGBA = texture(TextureSampler1_Sampler, TextureSampler1_input_UVs).rgb;
 	vec3 BlinnPhongMaterial0_input_base_color = TextureSampler1_output_RGBA;
 	return blinnPhong0(BlinnPhongMaterial0_input_base_color);
