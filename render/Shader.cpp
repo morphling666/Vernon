@@ -27,6 +27,10 @@ void Shader::shaderInit(const string &vert, const string &frag) {
     }
 }
 
+GLuint Shader::getProgramID() {
+    return shader.programId();
+}
+
 void Shader::shaderBind() { shader.bind(); }
 
 void Shader::shaderRelease() {
@@ -44,8 +48,12 @@ void Shader::SetUniformLocation(void *value, UniformType type, size_t count,
     if (type == MATRIX4x4) {
         glUniformMatrix4fv(loc, count, GL_FALSE,
                            static_cast<const GLfloat *>(value));
+    } else if (type == VECTOR4) {
+        glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR3) {
         glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
+    } else if (type == VECTOR2) {
+        glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == SCALE_FLOAT) {
         glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == SCALE_INT) {

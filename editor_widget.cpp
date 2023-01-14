@@ -11,8 +11,8 @@
 #include "render/material/material.h"
 using namespace Vernon;
 
-Connector::Connector(const QString &tile, QWidget *parent, bool hide, bool reverse)
-    : QWidget(parent), hide_name(hide), reverse_display(reverse) {
+Connector::Connector(const QString &tile, bool expand, QWidget *parent, bool hide, bool reverse)
+    : QWidget(parent), hide_name(hide), reverse_display(reverse), is_expand(expand) {
     is_hit = false;
     is_connected = false;
     name = tile.toStdString();
@@ -31,25 +31,35 @@ void Connector::registerConnectorResponseHandle(const std::string &pname, std::a
     if (pname == "Color Panel") {
         property_values[pname] = QColor(0, 0, 0);
         double_click_handle[pname] = [&](QMouseEvent *event) {
-//            QColorDialog *color_dialog = new QColorDialog(this);
-//            QPoint rel_pos(event->position().x(), event->position().y());
-//            color_dialog->setGeometry(rel_pos.x(), rel_pos.y(), 400, 400);
-//            color_dialog->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-//            color_dialog->show();
-            QColor color = QColorDialog::getColor();
+            QColor color = QColorDialog::getColor(Qt::white, this, "Color Selector", QColorDialog::DontUseNativeDialog);
+            MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
             property_values[pname] = color;
-            std::cout<<"r="<<color.red()<<"g="<<color.green()<<"b="<<color.blue()<<std::endl;
+            std::cout<<"r="<<color.red()<<",g="<<color.green()<<",b="<<color.blue()<<std::endl;
+            std::cout<<"port name="<<name<<std::endl;
+            std::cout<<"material node ptr="<<node_widget->material_node<<std::endl;
+            node_widget->material_node->setValue<Eigen::Vector3f>(name,
+                                                 Eigen::Vector3f(color.red() / 255.0, color.green() / 255.0, color.blue() / 255.0));
         };
     } else if (pname == "Img Panel") {
-        property_values[pname] = "./models/cave/siEoZ_2K_Albedo.jpg";
+        property_values[pname] = std::string("./models/cave/siEoZ_2K_Albedo.jpg");
         double_click_handle[pname] = [&](QMouseEvent *event) {
+            MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
             QString imgFilename = QFileDialog::getOpenFileName(
                         NULL, "Open Img File", ".", QString(std::any_cast<const char *>(value)));
             string filename = imgFilename.toStdString();
-            property_values[pname] = filename.c_str();
-            std::cout<<"open file name="<<filename<<std::endl;
+            property_values[pname] = filename;
+            node_widget->material_node->setValue(name, filename);
         };
     }
+}
+
+void Connector::setSize(int cwidth, int cheight) {
+    connector_width = cwidth;
+    connector_height = cheight;
+}
+
+void Connector::setPosition(int x, int y) {
+    setGeometry(x, y, connector_width, connector_height);
 }
 
 void Connector::mousePressEvent(QMouseEvent *event) {
@@ -106,6 +116,7 @@ void Connector::mouseDoubleClickEvent(QMouseEvent *event) {
         for (auto &func: double_click_handle)
             func.second(event);
     }
+    update();
 }
 
 void Connector::paintEvent(QPaintEvent *event) {
@@ -119,12 +130,15 @@ void Connector::paintEvent(QPaintEvent *event) {
     EditorWidget *main_widget = dynamic_cast<EditorWidget *>(parent()->parent());
     float grid_h = main_widget->grid_size.first;
     float grid_w = main_widget->grid_size.second;
-    QRect pic_rec(0, 0, grid_w * 4, grid_h * 4);
-    QRect text_rec(grid_w * 5, 0, grid_w * 15, grid_h * 4);
 
+    QRect text_len = QFontMetrics(font()).boundingRect(QString(name.c_str()));
+
+    QRect pic_rec(0, 0, grid_w * 4, grid_h * 4);
+    //QRect text_rec(grid_w * 5, 0, grid_w * 15, grid_h * 4);
+    QRect text_rec(grid_w * 5, 0, text_len.width(), grid_h * 4);
     if (reverse_display) {
         pic_rec = QRect(width() - grid_w * 4, 0, grid_w * 4, grid_h * 4);
-        text_rec = QRect(0, 0, width() - grid_w * 5, grid_h * 4);
+        text_rec = QRect(width() - grid_w * 5 - text_len.width(), 0, text_len.width(), grid_h * 4);
     }
     if (!hide_name) {
         painter.drawText(text_rec, QString(name.c_str()));
@@ -138,10 +152,17 @@ void Connector::paintEvent(QPaintEvent *event) {
             QBrush brush(std::any_cast<QColor>(property_values[p.first]));
             painter.setBrush(brush);
             QRect display_rec(0, grid_h * 5, grid_w * 20, grid_h * 20);
+            if (reverse_display) {
+                display_rec = QRect(0, 0, grid_w * 20, grid_h * 20);
+            }
             painter.drawRect(display_rec);
         } else if (p.first == "Img Panel") {
-            QPixmap img_path(QString(std::any_cast<const char *>(property_values[p.first])));
+            QPixmap img_path(QString(std::any_cast<std::string>(property_values[p.first]).c_str()));
+            //std::cout<<"img width="<<img_path.width()<<std::endl;
             QRect display_rec(0, grid_h * 5, grid_w * 20, grid_h * 20);
+            if (reverse_display) {
+                display_rec = QRect(0, 0, grid_w * 20, grid_h * 20);
+            }
             painter.drawPixmap(display_rec, img_path);
         }
     }
@@ -196,6 +217,8 @@ void MaterialNodeWidget::mousePressEvent(QMouseEvent *event) {
         if (local_pos.x() >= expander_region.topLeft().x() && local_pos.x() <= expander_region.topRight().x() &&
                 local_pos.y() >= expander_region.topLeft().y() && local_pos.y() <= expander_region.bottomLeft().y()) {
             is_expand = !is_expand;
+            std::cout << "click expand" << std::endl;
+            paintConnector();
         }
         MaterialEditor *main_window = dynamic_cast<MaterialEditor *>(parent()->parent()->parent());
         std::cout<<"main_window="<<main_window<<std::endl;
@@ -219,26 +242,30 @@ void MaterialNodeWidget::mouseMoveEvent(QMouseEvent *event) {
     widget->update();
 }
 
-void MaterialNodeWidget::addInputConnector(const std::string &cname, QGridLayout *glayout, int i) {
-    Connector *button = new Connector(QString(cname.data()), this);
+void MaterialNodeWidget::addInputConnector(const std::string &cname, bool expand) {
+    Connector *button = new Connector(QString(cname.data()));
+    // button->setParent(this);
     EditorWidget *main_widget = dynamic_cast<EditorWidget *>(parent());
     float grid_h = main_widget->grid_size.first;
     float grid_w = main_widget->grid_size.second;
-    int connector_width = 20 * grid_w;
-    int connector_height = 4 * grid_h;
+    QRect text_rect = QFontMetrics(button->font()).boundingRect(QString(cname.c_str()));
+    std::cout << "input width="<<text_rect.width()<<",input height="<<text_rect.height()<<std::endl;
+    int connector_width = (10 + (text_rect.width() + grid_w - 1) / grid_w) * grid_w;
+    int connector_height = (1 + (text_rect.height() + grid_h - 1) / grid_h) * grid_h;
     int connector_interval = grid_h;
+    input_width = connector_width > input_width? connector_width: input_width;
     if (material_node->node_property.find(cname) != material_node->node_property.end()) {
         for (auto &property: material_node->node_property[cname]) {
             if (property.first == "Color Panel") {
-                connector_height += 20 * grid_h + connector_interval;
+                connector_height += 20 * grid_h + 2 * connector_interval;
             } else if (property.first == "Img Panel") {
-                connector_height += 20 * grid_h + connector_interval;
+                connector_height += 20 * grid_h + 2 * connector_interval;
             }
         }
     }
-    button->setGeometry(width_dim, height_dim, connector_width, connector_height);
-    height_dim += connector_height + connector_interval;
-    //glayout->addWidget(button, i, 0);
+    button->setSize(connector_width, connector_height);
+    //button->setGeometry(width_dim, height_dim, connector_width, connector_height);
+    //height_dim += connector_height + connector_interval;
     input_connectors[cname] = button;
 }
 
@@ -270,29 +297,97 @@ void MaterialNodeWidget::paintEvent(QPaintEvent *event) {
     painter.drawText(text_rec, QString(name.c_str()));
 }
 
-void MaterialNodeWidget::addOutputConnector(const std::string &cname, QGridLayout *glayout, int i) {
-    Connector *button = new Connector(QString(cname.data()), this, true, true);
+void MaterialNodeWidget::addOutputConnector(const std::string &cname, bool expand) {
+    Connector *button = new Connector(QString(cname.data()), expand, NULL, true, true);
     EditorWidget *main_widget = dynamic_cast<EditorWidget *>(parent());
     float grid_h = main_widget->grid_size.first;
     float grid_w = main_widget->grid_size.second;
-    int connector_width = 10 * grid_w;
-    int connector_height = 4 * grid_h;
+    QRect text_rect = QFontMetrics(button->font()).boundingRect(QString(cname.c_str()));
+    int connector_width = (5 + (text_rect.width() + grid_w - 1) / grid_w) * grid_w;
+    int connector_height = (1 + (text_rect.height() + grid_h - 1) / grid_h) * grid_h;
     int connector_interval = grid_h;
+
     if (material_node->node_property.find(cname) != material_node->node_property.end()) {
         for (auto &property: material_node->node_property[cname]) {
             if (property.first == "Color Panel") {
-                connector_height += 16 * grid_h;
+                connector_height = 20 * grid_h;
                 connector_width += 20 * grid_w;
             } else if (property.first == "Img Panel") {
-                connector_height += 16 * grid_h;
-                connector_width += 15 * grid_w;
+                connector_height += 20 * grid_h;
+                connector_width += 20 * grid_w;
             }
         }
     }
-    button->setGeometry(width_dim, height_dim, connector_width, connector_height);
-    height_dim += connector_height + connector_interval;
-    //glayout->addWidget(button, i, 1);
+    output_width = connector_width > output_width? connector_width: output_width;
+    button->setSize(connector_width, connector_height);
+    std::cout << "width="<<connector_width<<",height="<<connector_height<<std::endl;
     output_connectors[cname] = button;
+}
+
+void MaterialNodeWidget::paintConnector() {
+    EditorWidget *main_widget = dynamic_cast<EditorWidget *>(parent());
+    float grid_h = main_widget->grid_size.first;
+    float grid_w = main_widget->grid_size.second;
+    int connector_interval = grid_h;
+    int input_num = 0;
+    int output_num = 0;
+    int input_y = 40;
+    int input_x = 10;
+    for (auto &name: material_node->inputs_sequence) {
+        input_connectors[name]->setParent(this);
+        ++input_num;
+        input_connectors[name]->connector_width = input_width;
+        input_connectors[name]->setPosition(input_x, input_y);
+        input_y += input_connectors[name]->connector_height + connector_interval;
+        for (auto &subname: material_node->node_inputs_expand[name]) {
+            std::cout<<"input subpoart="<<subname.first<<std::endl;
+            if (!is_expand)
+                input_connectors[subname.first]->setParent(NULL);
+            else {
+                input_connectors[subname.first]->setParent(this);
+                input_connectors[subname.first]->setHide(false);
+                ++input_num;
+                input_connectors[subname.first]->connector_width = input_width;
+                input_connectors[subname.first]->setPosition(input_x, input_y);
+                input_y += input_connectors[subname.first]->connector_height + connector_interval;
+                input_connectors[subname.first]->show();
+            }
+        }
+    }
+    if (input_num) {
+        input_x += input_width + 2 * grid_w;
+    }
+    height_dim = input_y;
+    input_y = 40;
+    for (auto &name: material_node->outputs_sequence) {
+        output_connectors[name]->setParent(this);
+        ++output_num;
+        output_connectors[name]->connector_width = output_width;
+        output_connectors[name]->setPosition(input_x, input_y);
+        input_y += output_connectors[name]->connector_height + connector_interval;
+        for (auto &subname: material_node->node_outputs_expand[name]) {
+            //std::cout<<"output subpoart="<<subname.first<<std::endl;
+            if (!is_expand)
+                output_connectors[subname.first]->setParent(NULL);
+            else {
+                std::cout<<"output subpoart="<<subname.first<<std::endl;
+                output_connectors[subname.first]->setParent(this);
+                output_connectors[subname.first]->setHide(false);
+                ++output_num;
+                output_connectors[subname.first]->connector_width = output_width;
+                output_connectors[subname.first]->setPosition(input_x, input_y);
+                input_y += output_connectors[subname.first]->connector_height + connector_interval;
+                output_connectors[subname.first]->show();
+            }
+        }
+    }
+    if (output_num) {
+        input_x += output_width + 2 * grid_w;
+    }
+    height_dim = (height_dim < input_y? input_y: height_dim) + 2 * grid_h;
+    width_dim = input_x;
+    resize(width_dim, height_dim);
+    //std::cout << "width=" << width_dim << ", height=" << height_dim << std::endl;
 }
 
 MaterialNodeWidget::~MaterialNodeWidget() {
@@ -309,7 +404,8 @@ EditorWidget::EditorWidget(QWidget *parent): scale_factor(0, 0) {
 
 void EditorWidget::paintEvent(QPaintEvent *event) {
     for (auto &node: nodes) {
-        node.second->resize(node.second->width() + scale_factor.x(), node.second->height() + scale_factor.y());
+        node.second->resize(node.second->width() + grid_size.first * scale_factor.x(),
+                            node.second->height() + grid_size.second * scale_factor.y());
     }
     scale_factor = QPoint(0, 0);
     if (is_moving) {
@@ -384,37 +480,21 @@ void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
     MaterialNodeWidget *box = new MaterialNodeWidget(box_name.c_str(), node, this);
     nodes[box_id] = box;
     std::cout<<"choose="<<node->node_inputs.size()<<std::endl;
-    int i = 0;
     int connector_interval = grid_size.first;
     for (auto &name : node->inputs_sequence) {
-        box->addInputConnector(name, box_layout, i);
-        ++i;
+        box->addInputConnector(name, false);
+        for (auto &expand_name: node->node_inputs_expand[name]) {
+            box->addInputConnector(expand_name.first, true);
+        }
     }
-    box->width_dim += 10 + 20 * grid_size.second + connector_interval;
-    int max_height = box->height_dim + 10;
-    box->height_dim = 40;
-    i = 0;
     for (auto &name : node->outputs_sequence) {
-        box->addOutputConnector(name, box_layout, i);
-        ++i;
+        box->addOutputConnector(name, false);
+        for (auto &expand_name: node->node_outputs_expand[name]) {
+            box->addOutputConnector(expand_name.first, true);
+        }
     }
-    box->width_dim += 10 * grid_size.second + 10;
-    box->height_dim += 10;
-//    box->setLayout(box_layout);
-//    int width_per_port = 200;
-//    int height_per_port = 50;
-//    int box_width = width_per_port;
-//    int height_port = std::max(node->node_inputs.size(), node->node_outputs.size());
-//    if (height_port == 1) {
-//        height_per_port = 60;
-//    } else if (height_port == 2) {
-//        height_per_port = 45;
-//    } else if (height_port >= 3) {
-//        height_per_port = 30;
-//    }
-//    int box_height = height_port * height_per_port;
-//    box->setGeometry(rel_pos.x(), rel_pos.y(), box_width, box_height);
-    box->setGeometry(rel_pos.x(), rel_pos.y(), box->width_dim, std::max(max_height, box->height_dim));
+    box->paintConnector();
+    box->setGeometry(rel_pos.x(), rel_pos.y(), box->width_dim, box->height_dim);
     box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
     box->initConnectorResponseHandle();
@@ -561,6 +641,7 @@ void EditorWidget::compile(const std::string &mat_name) {
         }
         nodes[node_id]->material_node->dumpUniformParameters(material->uniform_attrs);
     }
+    uint32_t i = 0;
     for (auto &node_id: topo) {
         std::vector<std::string> input_vector;
         for (auto &input_connect: nodes[node_id]->material_node->inputs_connection) {
@@ -584,12 +665,17 @@ void EditorWidget::compile(const std::string &mat_name) {
             std::string type_str = typeConvert(nodes[node_id]->material_node->node_outputs[output_connect.first].type());
             frag_shader += type_str + " " + output_name + " = ";
         }
+        if (i == topo.size() - 1) {
+            frag_shader += "return ";
+        }
         frag_shader += nodes[node_id]->material_node->codeCaller();
+        ++i;
     }
     frag_shader += "}\n";
-    std::cout<<frag_shader<<std::endl;
+    //std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
-    MaterialFactory::registerMaterial(mat_name, material);
+    MaterialFactory::material_library[mat_name] = material;
+    //MaterialFactory::registerMaterial(mat_name, material);
 }
 
 EditorWidget::~EditorWidget() {

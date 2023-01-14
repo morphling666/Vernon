@@ -183,6 +183,27 @@ public:
         vertex_map = vertex;
         updateRenderBuffer(TEX_COORD_UPDATE);
     }
+    void moveCentroid(const Eigen::Vector3f &c) {
+        Eigen::Vector3f dist = c - coord.origin;
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+            it->second->position += dist;
+        }
+        coord.origin = c;
+        // ComputeVertexNormal();
+        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
+        buildHierachyBoundBox();
+    }
+    void sizeScale(const Eigen::Vector3f &s) {
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+            Eigen::Vector3f dist = it->second->position - coord.origin;
+            dist.x() *= s.x();
+            dist.y() *= s.y();
+            dist.z() *= s.z();
+            it->second->position = coord.origin + dist;
+        }
+        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
+        buildHierachyBoundBox();
+    }
     void meshUpdate() {
         coord.origin.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {

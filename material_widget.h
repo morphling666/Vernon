@@ -27,6 +27,7 @@ public:
         scene->setCurrentWindow(this);
         setFocusPolicy(Qt::StrongFocus);
     }
+    void setMaterial(std::shared_ptr<Vernon::Material> &material);
     void initializeGL() override;
     void paintGL() override;
     void mousePressEvent(QMouseEvent *event) override;

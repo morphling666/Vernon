@@ -19,6 +19,7 @@ UniformAttribute::UniformAttribute(const UniformAttribute &attr) {
     name = attr.name;
     count = attr.count;
     ptr = attr.ptr;
+    value = attr.value;
 }
 
 UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
@@ -26,6 +27,7 @@ UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
     name = attr.name;
     count = attr.count;
     ptr = attr.ptr;
+    value = attr.value;
     return *this;
 }
 

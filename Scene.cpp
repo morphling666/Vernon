@@ -238,10 +238,11 @@ void Scene::deleteObject(std::shared_ptr<Object> &obj) {
 }
 
 int Scene::allocateObjectID() {
-    vector<int> nums;
-    for (auto &obj_id: current_object_ids)
-        nums.emplace_back(obj_id);
-    return firstMissingPositive(nums);
+//    vector<int> nums;
+//    for (auto &obj_id: current_object_ids)
+//        nums.emplace_back(obj_id);
+//    return firstMissingPositive(nums);
+    return firstMissingNonNegative(current_object_ids);
 }
 
 void Scene::AddObject(const std::shared_ptr<Object> &obj) {
@@ -304,10 +305,11 @@ void Scene::unpackSelectedGroup() {
 }
 
 int Scene::allocateGroupID() {
-    vector<int> nums;
-    for (auto &group_id: current_group_ids)
-        nums.emplace_back(group_id);
-    return firstMissingPositive(nums);
+//    vector<int> nums;
+//    for (auto &group_id: current_group_ids)
+//        nums.emplace_back(group_id);
+//    return firstMissingPositive(nums);
+    return firstMissingNonNegative(current_group_ids);
 }
 
 int Scene::packToGroup(std::unordered_set<int> &obj_ids) {

@@ -333,202 +333,270 @@ void PolygonMesh::renderNormal() {
     edgeShader.shaderRelease();
 }
 
-void PolygonMesh::renderFace() {
-//    if (uv_mapping) {
-//        uv_mapping->renderEdge();
-//        return;
+//void PolygonMesh::renderFace() {
+////    if (uv_mapping) {
+////        uv_mapping->renderEdge();
+////        return;
+////    }
+//    Camera camera = viewers->getCamera();
+//    for (auto &light : viewers->getLight()) {
+//        if (!globalIllumination) {
+//            faceShader.shaderBind();
+//            // enable shadowmap
+//            faceShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
+//                                          1, "depthMVP");
+//            int shadowMap = 0;
+//            faceShader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
+//                                          "shadowMap");
+//            Texture tex;
+//            tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
+
+//            glm::mat4x4 projection = viewers->getProjection();
+//            glm::mat4x4 view = viewers->getView();
+//            faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4,
+//                                          1, "projection");
+//            faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+//                                          "model");
+//            faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
+//                                          "view");
+
+//            faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
+//                                          "cameraPos");
+//            faceShader.SetUniformLocation(light->position.data(), VECTOR3, 1,
+//                                          "lightPos");
+//            if (light->type == DIRECTIONAL_LIGHT) {
+//                DirectionalLight *dl =
+//                    dynamic_cast<DirectionalLight *>(light.get());
+//                faceShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1,
+//                                              "lightDir");
+//                faceShader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1,
+//                                              "lightRadiance");
+//            } else if (light->type == POINT_LIGHT) {
+//                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+//                faceShader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1,
+//                                              "intensity");
+//            }
+//            faceShader.SetUniformLocation(&(light->type), SCALE_INT, 1,
+//                                          "lightType");
+
+//            int albedoMap = 1;
+//            faceShader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
+//                                          "albedoMap");
+
+//            int normalMap = 2;
+//            faceShader.SetUniformLocation(&normalMap, SCALE_INT, 1,
+//                                          "normalMap");
+
+//            int emissiveMap = 3;
+//            faceShader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
+//                                          "emissiveMap");
+//            int occlusionMap = 4;
+//            faceShader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
+//                                          "occlusionMap");
+//            int EmuMap = 5;
+//            faceShader.SetUniformLocation(&EmuMap, SCALE_INT, 1, "EmuMap");
+//            int EavgMap = 6;
+//            faceShader.SetUniformLocation(&EavgMap, SCALE_INT, 1, "EavgMap");
+
+//            prepareForRender();
+
+//            for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+//                faceShader.SetUniformLocation(&mg->second.material->type,
+//                                              SCALE_INT, 1, "material_type");
+//                if (mg->second.material->type == BLINPHONG_MATERIAL) {
+//                    shared_ptr<BlinnPhongMaterial> material = dynamic_pointer_cast<BlinnPhongMaterial>(mg->second.material);
+//                    faceShader.SetUniformLocation(
+//                        material->getKa().data(), VECTOR3, 1, "ka");
+//                    faceShader.SetUniformLocation(
+//                        material->getKa().data(), VECTOR3, 1, "kd");
+//                    faceShader.SetUniformLocation(
+//                        material->getKs().data(), VECTOR3, 1, "ks");
+//                } else if (mg->second.material->type == PBR_MATERIAL) {
+//                    shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
+//                    faceShader.SetUniformLocation(
+//                        &material->getMetallic(), SCALE_FLOAT, 1, "metallic");
+//                    faceShader.SetUniformLocation(
+//                        &material->getRoughness(), SCALE_FLOAT, 1, "roughness");
+//                }
+//                // Serializer::serialize(*mg->second.material, "test.json");
+//                faceShader.SetUniformLocation(
+//                        &mg->second.material->strength, SCALE_FLOAT, 1, "strength");
+//                faceShader.SetUniformLocation(
+//                        mg->second.material->emissive_factor.data(), VECTOR3, 1, "emissive_factor");
+//                faceShader.SetUniformLocation(
+//                        mg->second.material->base_color_factor.data(), VECTOR4, 1, "base_color_factor");
+//                if (extern_tex.tex_id != 0xffffffff)
+//                    extern_tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D);
+//                else
+//                    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
+//                tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, mg->second.material->normTextureId);
+//                tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, mg->second.material->emissiveTextureId);
+//                tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, mg->second.material->occlusionTextureId);
+//                if (mg->second.material->type == PBR_MATERIAL) {
+//                    shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
+//                    tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D, material->getEmuTextureId());
+//                    tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D, material->getEavgTextureId());
+//                }
+//                GLuint EBO;
+//                glGenBuffers(1, &EBO);
+//                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+//                glBufferData(
+//                    GL_ELEMENT_ARRAY_BUFFER,
+//                    triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+//                    triangle_index_buffer[mg->first][mg->second.material].data(),
+//                    GL_STATIC_DRAW);
+//                glDrawElements(
+//                    GL_TRIANGLES,
+//                    triangle_index_buffer[mg->first][mg->second.material].size(),
+//                    GL_UNSIGNED_INT, 0);
+//                // cout<<"EBO="<<EBO<<endl;
+//                glDeleteBuffers(1, &EBO);
+//            }
+//            // cout<<"VAO="<<VAO<<",VBO="<<VBO<<endl;
+//            glDeleteVertexArrays(1, &VAO);
+//            glDeleteBuffers(1, &VBO);
+//            faceShader.shaderRelease();
+//        } else {
+//            GlobalIllumionShader.shaderBind();
+//            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(lightMVP),
+//                                                    MATRIX4x4, 1, "lightMVP");
+
+//            glm::mat4x4 projection = viewers->getProjection();
+
+//            glm::mat4x4 view = viewers->getView();
+//            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection),
+//                                                    MATRIX4x4, 1, "projection");
+//            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model),
+//                                                    MATRIX4x4, 1, "model");
+//            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view),
+//                                                    MATRIX4x4, 1, "view");
+
+//            GlobalIllumionShader.SetUniformLocation(camera.position.data(),
+//                                                    VECTOR3, 1, "uCameraPos");
+//            GlobalIllumionShader.SetUniformLocation(light->position.data(),
+//                                                    VECTOR3, 1, "lightPos");
+//            if (light->type == DIRECTIONAL_LIGHT) {
+//                DirectionalLight *dl =
+//                    dynamic_cast<DirectionalLight *>(light.get());
+//                GlobalIllumionShader.SetUniformLocation(
+//                    dl->direction.data(), VECTOR3, 1, "uLightDir");
+//                GlobalIllumionShader.SetUniformLocation(
+//                    dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
+//            } else if (light->type == POINT_LIGHT) {
+//                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+//                GlobalIllumionShader.SetUniformLocation(
+//                    pl->intensity.data(), VECTOR3, 1, "intensity");
+//            }
+//            GlobalIllumionShader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+//            int diffuseMap = 0;
+//            GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
+//            Texture tex;
+//            tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
+
+//            int depthMap = 1;
+//            GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
+//            tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, gBuffer.depthTextureID);
+//            int normalMap = 2;
+//            GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
+//            tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, gBuffer.normalTextureID);
+//            int shadowMap = 3;
+//            GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
+//            tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, gBuffer.shadowTextureID);
+
+//            int posMap = 4;
+//            GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
+//            tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, gBuffer.posTextureID);
+
+//            prepareForRender();
+
+//            for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+//                GLuint EBO;
+//                glGenBuffers(1, &EBO);
+//                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+//                glBufferData(
+//                    GL_ELEMENT_ARRAY_BUFFER,
+//                    triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+//                    triangle_index_buffer[mg->first][mg->second.material].data(),
+//                    GL_STATIC_DRAW);
+//                glDrawElements(
+//                    GL_TRIANGLES,
+//                    triangle_index_buffer[mg->first][mg->second.material].size(),
+//                    GL_UNSIGNED_INT, 0);
+//                glDeleteBuffers(1, &EBO);
+//            }
+//            glDeleteVertexArrays(1, &VAO);
+//            glDeleteBuffers(1, &VBO);
+
+//            GlobalIllumionShader.shaderRelease();
+//        }
 //    }
+//}
+
+void PolygonMesh::renderFace() {
     Camera camera = viewers->getCamera();
     for (auto &light : viewers->getLight()) {
-        if (!globalIllumination) {
-            faceShader.shaderBind();
-            // enable shadowmap
-            faceShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
-                                          1, "depthMVP");
+        for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+            Shader &shader = mg->second.material->shader;
+            shader.shaderBind();
+            shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
+                                      1, "depthMVP");
             int shadowMap = 0;
-            faceShader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
+            shader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
                                           "shadowMap");
             Texture tex;
             tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
 
             glm::mat4x4 projection = viewers->getProjection();
             glm::mat4x4 view = viewers->getView();
-            faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4,
+            shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4,
                                           1, "projection");
-            faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+            shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
                                           "model");
-            faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
+            shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
                                           "view");
 
-            faceShader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
+            shader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
                                           "cameraPos");
-            faceShader.SetUniformLocation(light->position.data(), VECTOR3, 1,
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1,
                                           "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl =
                     dynamic_cast<DirectionalLight *>(light.get());
-                faceShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1,
+                shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1,
                                               "lightDir");
-                faceShader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1,
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1,
                                               "lightRadiance");
             } else if (light->type == POINT_LIGHT) {
                 PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                faceShader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1,
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1,
                                               "intensity");
             }
-            faceShader.SetUniformLocation(&(light->type), SCALE_INT, 1,
+            shader.SetUniformLocation(&(light->type), SCALE_INT, 1,
                                           "lightType");
 
-            int albedoMap = 1;
-            faceShader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
-                                          "albedoMap");
-
-            int normalMap = 2;
-            faceShader.SetUniformLocation(&normalMap, SCALE_INT, 1,
-                                          "normalMap");
-
-            int emissiveMap = 3;
-            faceShader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
-                                          "emissiveMap");
-            int occlusionMap = 4;
-            faceShader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
-                                          "occlusionMap");
-            int EmuMap = 5;
-            faceShader.SetUniformLocation(&EmuMap, SCALE_INT, 1, "EmuMap");
-            int EavgMap = 6;
-            faceShader.SetUniformLocation(&EavgMap, SCALE_INT, 1, "EavgMap");
-
             prepareForRender();
-
-            for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-                faceShader.SetUniformLocation(&mg->second.material->type,
-                                              SCALE_INT, 1, "material_type");
-                if (mg->second.material->type == BLINPHONG_MATERIAL) {
-                    shared_ptr<BlinnPhongMaterial> material = dynamic_pointer_cast<BlinnPhongMaterial>(mg->second.material);
-                    faceShader.SetUniformLocation(
-                        material->getKa().data(), VECTOR3, 1, "ka");
-                    faceShader.SetUniformLocation(
-                        material->getKa().data(), VECTOR3, 1, "kd");
-                    faceShader.SetUniformLocation(
-                        material->getKs().data(), VECTOR3, 1, "ks");
-                } else if (mg->second.material->type == PBR_MATERIAL) {
-                    shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
-                    faceShader.SetUniformLocation(
-                        &material->getMetallic(), SCALE_FLOAT, 1, "metallic");
-                    faceShader.SetUniformLocation(
-                        &material->getRoughness(), SCALE_FLOAT, 1, "roughness");
-                }
-                // Serializer::serialize(*mg->second.material, "test.json");
-                faceShader.SetUniformLocation(
-                        &mg->second.material->strength, SCALE_FLOAT, 1, "strength");
-                faceShader.SetUniformLocation(
-                        mg->second.material->emissive_factor.data(), VECTOR3, 1, "emissive_factor");
-                faceShader.SetUniformLocation(
-                        mg->second.material->base_color_factor.data(), VECTOR4, 1, "base_color_factor");
-                if (extern_tex.tex_id != 0xffffffff)
-                    extern_tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D);
-                else
-                    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
-                tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, mg->second.material->normTextureId);
-                tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, mg->second.material->emissiveTextureId);
-                tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, mg->second.material->occlusionTextureId);
-                if (mg->second.material->type == PBR_MATERIAL) {
-                    shared_ptr<PBRMaterial> material = dynamic_pointer_cast<PBRMaterial>(mg->second.material);
-                    tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D, material->getEmuTextureId());
-                    tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D, material->getEavgTextureId());
-                }
-                GLuint EBO;
-                glGenBuffers(1, &EBO);
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-                glBufferData(
-                    GL_ELEMENT_ARRAY_BUFFER,
-                    triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                    triangle_index_buffer[mg->first][mg->second.material].data(),
-                    GL_STATIC_DRAW);
-                glDrawElements(
-                    GL_TRIANGLES,
-                    triangle_index_buffer[mg->first][mg->second.material].size(),
-                    GL_UNSIGNED_INT, 0);
-                // cout<<"EBO="<<EBO<<endl;
-                glDeleteBuffers(1, &EBO);
-            }
-            // cout<<"VAO="<<VAO<<",VBO="<<VBO<<endl;
+            shader.SetUniformLocation(&mg->second.material->type,
+                                          SCALE_INT, 1, "material_type");
+            mg->second.material->loadUniformData();
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(
+                GL_ELEMENT_ARRAY_BUFFER,
+                triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                triangle_index_buffer[mg->first][mg->second.material].data(),
+                GL_STATIC_DRAW);
+            glDrawElements(
+                GL_TRIANGLES,
+                triangle_index_buffer[mg->first][mg->second.material].size(),
+                GL_UNSIGNED_INT, 0);
+            // cout<<"EBO="<<EBO<<endl;
+            glDeleteBuffers(1, &EBO);
             glDeleteVertexArrays(1, &VAO);
             glDeleteBuffers(1, &VBO);
-            faceShader.shaderRelease();
-        } else {
-            GlobalIllumionShader.shaderBind();
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(lightMVP),
-                                                    MATRIX4x4, 1, "lightMVP");
-
-            glm::mat4x4 projection = viewers->getProjection();
-
-            glm::mat4x4 view = viewers->getView();
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection),
-                                                    MATRIX4x4, 1, "projection");
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model),
-                                                    MATRIX4x4, 1, "model");
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view),
-                                                    MATRIX4x4, 1, "view");
-
-            GlobalIllumionShader.SetUniformLocation(camera.position.data(),
-                                                    VECTOR3, 1, "uCameraPos");
-            GlobalIllumionShader.SetUniformLocation(light->position.data(),
-                                                    VECTOR3, 1, "lightPos");
-            if (light->type == DIRECTIONAL_LIGHT) {
-                DirectionalLight *dl =
-                    dynamic_cast<DirectionalLight *>(light.get());
-                GlobalIllumionShader.SetUniformLocation(
-                    dl->direction.data(), VECTOR3, 1, "uLightDir");
-                GlobalIllumionShader.SetUniformLocation(
-                    dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
-            } else if (light->type == POINT_LIGHT) {
-                PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                GlobalIllumionShader.SetUniformLocation(
-                    pl->intensity.data(), VECTOR3, 1, "intensity");
-            }
-            GlobalIllumionShader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
-            int diffuseMap = 0;
-            GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
-            Texture tex;
-            tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
-
-            int depthMap = 1;
-            GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
-            tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, gBuffer.depthTextureID);
-            int normalMap = 2;
-            GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
-            tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, gBuffer.normalTextureID);
-            int shadowMap = 3;
-            GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
-            tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, gBuffer.shadowTextureID);
-
-            int posMap = 4;
-            GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
-            tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, gBuffer.posTextureID);
-
-            prepareForRender();
-
-            for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-                GLuint EBO;
-                glGenBuffers(1, &EBO);
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-                glBufferData(
-                    GL_ELEMENT_ARRAY_BUFFER,
-                    triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                    triangle_index_buffer[mg->first][mg->second.material].data(),
-                    GL_STATIC_DRAW);
-                glDrawElements(
-                    GL_TRIANGLES,
-                    triangle_index_buffer[mg->first][mg->second.material].size(),
-                    GL_UNSIGNED_INT, 0);
-                glDeleteBuffers(1, &EBO);
-            }
-            glDeleteVertexArrays(1, &VAO);
-            glDeleteBuffers(1, &VBO);
-
-            GlobalIllumionShader.shaderRelease();
+            shader.shaderRelease();
         }
+        // cout<<"VAO="<<VAO<<",VBO="<<VBO<<endl;
     }
 }
 
@@ -625,6 +693,10 @@ void PolygonMesh::objectTransform(const glm::mat4 &trans) {
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
     for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
+        //triangle_index_buffer[it->first][it->second.material];
+        std::shared_ptr<Material> mat = it->second.material;
+        triangle_index_buffer[it->first][material] = std::move(triangle_index_buffer[it->first][it->second.material]);
+        triangle_index_buffer[it->first].erase(mat);
         it->second.material = material;
     }
 }
@@ -760,10 +832,10 @@ void PolygonMesh::renderGBuffers() {
     prepareForRender();
 
     for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-        if (mg->second.material->diffuseTextureId != 0) {
+        if (mg->second.material->diffuseTextureId != -1) {
             tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
         }
-        if (mg->second.material->normTextureId != 0) {
+        if (mg->second.material->normTextureId != -1) {
             tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, mg->second.material->normTextureId);
         }
         GLuint EBO;
@@ -2260,6 +2332,7 @@ void PolygonMesh::ComputeVertexNormal() {
 void PolygonMesh::meshFinalized() {
     // use for PolygonMesh simplify (qudric error algorithm)
     if (!mesh_group.size()) {
+        std::cout<<"no mesh group"<<std::endl;
         MeshGroup whole_mesh(this);
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             whole_mesh.vertex_index.insert(it->first);

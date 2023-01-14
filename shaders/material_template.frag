@@ -171,3 +171,9 @@ void LocalBasis(vec3 n, out vec3 b1, out vec3 b2) {
     b1 = vec3(1.0 + sign_ * n.x * n.x * a, sign_ * b, -sign_ * n.x);
     b2 = vec3(b, sign_ + n.y * n.y * a, -n.y);
 }
+
+vec3 calcProgCoord() {
+    vec3 progCoord = ShadowCoord.xyz / ShadowCoord.w;
+    progCoord = progCoord * 0.5 + 0.5;
+    return progCoord;
+}
