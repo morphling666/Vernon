@@ -37,7 +37,7 @@ struct TextureEntry {
 class Texture {
 public:
     Texture();
-    GLuint loadTexture(std::string &name);
+    GLuint loadTexture(const std::string &name);
     GLuint loadTexture(std::string &name,
                        std::vector<std::pair<GLenum, GLuint>> &texParam);
     GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type);

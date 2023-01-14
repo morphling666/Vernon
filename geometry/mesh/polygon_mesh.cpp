@@ -540,11 +540,12 @@ void PolygonMesh::renderFace() {
             shader.shaderBind();
             shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
                                       1, "depthMVP");
-            int shadowMap = 0;
-            shader.SetUniformLocation(&shadowMap, SCALE_INT, 1,
+            int shadowMap = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1,
                                           "shadowMap");
+            std::cout << "shadowmap sampler id="<<shadowMap<<std::endl;
             Texture tex;
-            tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
+            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
             glm::mat4x4 projection = viewers->getProjection();
             glm::mat4x4 view = viewers->getView();

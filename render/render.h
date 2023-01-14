@@ -11,21 +11,25 @@ namespace Vernon {
 struct Sampler2D {
     Sampler2D() {
         sampler = -1;
+        tex_id = -1;
     }
-    Sampler2D(int s) {
-        sampler = s;
-    }
+    Sampler2D(const std::string &path);
     Sampler2D(const Sampler2D &s) {
+        tex_name = s.tex_name;
         sampler = s.sampler;
+        tex_id = s.tex_id;
     }
     Sampler2D &operator=(const Sampler2D &s) {
         sampler = s.sampler;
+        tex_name = s.tex_name;
+        tex_id = s.tex_id;
         return *this;
     }
     void generateSamplerID(Shader &shader) {
         sampler = shader.allocateSamplerID();
     }
     int sampler;
+    int tex_id;
     std::string tex_name;
 };
 

@@ -58,6 +58,8 @@ void Shader::SetUniformLocation(void *value, UniformType type, size_t count,
         glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == SCALE_INT) {
         glUniform1iv(loc, count, static_cast<const int *>(value));
+    } else if (type == SAMPLER2D) {
+        glUniform1iv(loc, count, static_cast<const int *>(value));
     }
 }
 

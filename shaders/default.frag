@@ -220,7 +220,8 @@ vec3 blinnPhong() {
     vec3 La = outLa;
     La = 0.05 * ka * color;
     vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
-    vec3 res_color = pow((Ld + Ls + La), vec3(1.0 / 2.2));
+    vec3 res_color =  Ld + Ls + La;
+    res_color = pow(res_color / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
     //vec3 res_color = pow((Ld + La), vec3(1.0 / 2.2));
     // vec3 res_color = La;
     //return color;

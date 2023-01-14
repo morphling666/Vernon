@@ -110,36 +110,41 @@ void Material::setShader(const std::string &mat_shader) {
 }
 
 void Material::loadUniformData() {
-    /*for (auto &attr: uniform_attrs) {
+    for (auto &attr: uniform_attrs) {
+        //std::cout << "attr name="<<attr.name<<std::endl;
         if (attr.name == "time_ms") {
             float time_ms = VernonTimer::getSceneRunningTime();
+            std::cout << "time ms="<<time_ms<<std::endl;
             attr.ptr = &time_ms;
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
         } else if (attr.type == SAMPLER2D) {
-            std::any_cast<Sampler2D>(attr.value).generateSamplerID(shader);
-            int sampler_id = std::any_cast<Sampler2D>(attr.value).sampler;
+            Sampler2D sampler = std::any_cast<Sampler2D>(attr.value);
+            sampler.generateSamplerID(shader);
+            int sampler_id = sampler.sampler;
             attr.ptr = &sampler_id;
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            Texture tex;
+            tex.bindTexture(GL_TEXTURE0 + sampler_id, GL_TEXTURE_2D, sampler.tex_id);
         } else {
             if (attr.type == SCALE_INT) {
                 int val = std::any_cast<int>(attr.value);
                 attr.ptr = &val;
-                std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
+                //std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == SCALE_FLOAT) {
-                int val = std::any_cast<float>(attr.value);
-                std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
+                float val = std::any_cast<float>(attr.value);
+                //std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 attr.ptr = &val;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR2) {
                 attr.ptr = std::any_cast<Eigen::Vector2f>(attr.value).data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR3) {
-                std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl;
+                //std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl;
                 attr.ptr = std::any_cast<Eigen::Vector3f>(attr.value).data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR4) {
-                std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl;
+                //std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl;
                 attr.ptr = std::any_cast<Eigen::Vector4f>(attr.value).data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == MATRIX3x3) {
@@ -150,7 +155,7 @@ void Material::loadUniformData() {
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             }
         }
-    }*/
+    }
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial() {
@@ -161,7 +166,6 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
-    //shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert", vernon_base_dir + "shaders/customed_material.frag");
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
@@ -205,19 +209,19 @@ BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &mate
 }
 
 void BlinnPhongMaterial::loadUniformData() {
-    int albedoMap = 1;
-    shader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
+    int albedoMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&albedoMap, SAMPLER2D, 1,
                                   "albedoMap");
 
-    int normalMap = 2;
-    shader.SetUniformLocation(&normalMap, SCALE_INT, 1,
+    int normalMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1,
                                   "normalMap");
 
-    int emissiveMap = 3;
-    shader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
+    int emissiveMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1,
                                   "emissiveMap");
-    int occlusionMap = 4;
-    shader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
+    int occlusionMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1,
                                   "occlusionMap");
 
     shader.SetUniformLocation(ka.data(), VECTOR3, 1, "ka");
@@ -227,10 +231,10 @@ void BlinnPhongMaterial::loadUniformData() {
     shader.SetUniformLocation(emissive_factor.data(), VECTOR3, 1, "emissive_factor");
     shader.SetUniformLocation(base_color_factor.data(), VECTOR4, 1, "base_color_factor");
     Texture tex;
-    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, diffuseTextureId);
-    tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, normTextureId);
-    tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, emissiveTextureId);
-    tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, occlusionTextureId);
+    tex.bindTexture(GL_TEXTURE0 + albedoMap, GL_TEXTURE_2D, diffuseTextureId);
+    tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, normTextureId);
+    tex.bindTexture(GL_TEXTURE0 + emissiveMap, GL_TEXTURE_2D, emissiveTextureId);
+    tex.bindTexture(GL_TEXTURE0 + occlusionMap, GL_TEXTURE_2D, occlusionTextureId);
 }
 
 PBRMaterial::PBRMaterial() {
@@ -287,34 +291,34 @@ PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
 }
 
 void PBRMaterial::loadUniformData() {
-    int albedoMap = 1;
-    shader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
+    int albedoMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&albedoMap, SAMPLER2D, 1,
                                   "albedoMap");
 
-    int normalMap = 2;
-    shader.SetUniformLocation(&normalMap, SCALE_INT, 1,
+    int normalMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1,
                                   "normalMap");
 
-    int emissiveMap = 3;
-    shader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
+    int emissiveMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1,
                                   "emissiveMap");
-    int occlusionMap = 4;
-    shader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
+    int occlusionMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1,
                                   "occlusionMap");
-    int EmuMap = 5;
-    shader.SetUniformLocation(&EmuMap, SCALE_INT, 1, "EmuMap");
-    int EavgMap = 6;
-    shader.SetUniformLocation(&EavgMap, SCALE_INT, 1, "EavgMap");
+    int EmuMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&EmuMap, SAMPLER2D, 1, "EmuMap");
+    int EavgMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&EavgMap, SAMPLER2D, 1, "EavgMap");
     shader.SetUniformLocation(&metallic, SCALE_FLOAT, 1, "metallic");
     shader.SetUniformLocation(&roughness, SCALE_FLOAT, 1, "roughness");
     Texture tex;
-    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, diffuseTextureId);
-    tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, normTextureId);
-    tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, emissiveTextureId);
-    tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, occlusionTextureId);
+    tex.bindTexture(GL_TEXTURE0 + albedoMap, GL_TEXTURE_2D, diffuseTextureId);
+    tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, normTextureId);
+    tex.bindTexture(GL_TEXTURE0 + emissiveMap, GL_TEXTURE_2D, emissiveTextureId);
+    tex.bindTexture(GL_TEXTURE0 + occlusionMap, GL_TEXTURE_2D, occlusionTextureId);
 
-    tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D, EmuTextureId);
-    tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D, EavgTextureId);
+    tex.bindTexture(GL_TEXTURE0 + EmuMap, GL_TEXTURE_2D, EmuTextureId);
+    tex.bindTexture(GL_TEXTURE0 + EavgMap, GL_TEXTURE_2D, EavgTextureId);
 }
 
 std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
