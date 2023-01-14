@@ -14,8 +14,13 @@
 
 class Connector: public QWidget {
 public:
-    explicit Connector(const QString &tile, QWidget *parent = nullptr, bool hide = false, bool reverse = false);
+    explicit Connector(const QString &tile, bool expand = false, QWidget *parent = nullptr, bool hide = false, bool reverse = false);
     void registerConnectorResponseHandle(const std::string &property_name, std::any &value);
+    void setPosition(int x, int y);
+    void setSize(int cwidth, int cheight);
+    void setHide(bool hide) { hide_name = hide; }
+    void setReverse(bool reverse) { reverse_display = reverse; }
+
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -26,12 +31,15 @@ public:
     std::string name;
     std::unordered_map<std::string, std::any> properties;
     std::unordered_map<std::string, std::any> property_values;
+    int connector_width;
+    int connector_height;
 protected:
     void paintEvent(QPaintEvent *event) override;
     bool is_hit;
     bool is_connected;
     bool hide_name;
     bool reverse_display;
+    bool is_expand;
     std::unordered_map<std::string, std::function<void(QMouseEvent *)>> double_click_handle;
     //QString name;
     QPoint connector_pos;
@@ -42,8 +50,10 @@ class MaterialNodeWidget: public QGroupBox {
 public:
     explicit MaterialNodeWidget(const QString &tile, Vernon::MaterialNode *node, QWidget *parent = nullptr);
     void initConnectorResponseHandle();
-    void addInputConnector(const std::string &cname, QGridLayout *glayout, int i);
-    void addOutputConnector(const std::string &cname, QGridLayout *glayout, int i);
+    void paintConnector();
+    void addInputConnector(const std::string &cname, bool expand);
+    void addOutputConnector(const std::string &cname, bool expand);
+
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -53,9 +63,12 @@ public:
     Vernon::MaterialNode *material_node;
     std::unordered_map<std::string, Connector *> input_connectors;
     std::unordered_map<std::string, Connector *> output_connectors;
+
     QPoint topleft_point;
     int height_dim;
     int width_dim;
+    int input_width = 0;
+    int output_width = 0;
 protected:
     bool can_be_expand;
     QRect expander_region;

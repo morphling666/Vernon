@@ -25,6 +25,7 @@ enum UniformType {
 class Shader {
 public:
     Shader() {}
+    GLuint getProgramID();
     void shaderInit(const std::string &vert, const std::string &frag);
     void shaderBind();
     void shaderRelease();

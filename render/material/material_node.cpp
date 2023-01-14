@@ -75,6 +75,7 @@ std::string &MaterialNode::codeCaller() {
 
 std::string &BlinnPhongMaterialNode::codeGenerate() {
     MaterialNode::codeGenerate();
+    std::string prefix = node_name + std::to_string(node_id) + "_";
     function_code += ") {\n \
         vec3 light_dir_norm = vec3(0, 0, -1);\n \
         vec3 radiance = vec3(1.0);\n \
@@ -89,27 +90,35 @@ std::string &BlinnPhongMaterialNode::codeGenerate() {
             radiance = lightRadiance;\n \
         }\n";
     if (param_list.find("base_color") != param_list.end()) {
-        function_code += "vec3 color = base_color;\n";
+        function_code += "\tvec3 color = base_color;\n";
     } else
         function_code += expr["base_color"];
     if (param_list.find("normal") != param_list.end()) {
-        function_code += "vec3 t, b;\n \
-                LocalBasis(outNormal, t, b);\n \
-                vec3 nt = normal * 2.0 - 1.0;\n \
-                vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
+        function_code += "\tvec3 t, b;\n \
+            LocalBasis(outNormal, t, b);\n \
+            vec3 nt = normal * 2.0 - 1.0;\n \
+            vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
     } else
         function_code += expr["normal"];
-    function_code += "float diff = max(dot(light_dir_norm, pos_normal), 0);\n \
+    function_code += "\tfloat diff = max(dot(light_dir_norm, pos_normal), 0);\n \
         vec3 Ld = color * radiance * diff;\n \
         vec3 view_norm = normalize(cameraPos - outPos);\n \
         vec3 middle = normalize(view_norm + light_dir_norm);\n \
-        vec3 La = outLa;\n \
-        La = 0.05 * ka * color;\n \
-        vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);\n \
-        vec3 res_color = Ld + Ls + La;\n \
+        vec3 La = outLa;\n";
+    if (param_list.find("ka") != param_list.end()) {
+        function_code += "\tLa = 0.05 * ka * color;\n";
+    } else
+        function_code += "\tLa = 0.05 * " + prefix + "ka * color;\n";
+    if (param_list.find("ks") != param_list.end()) {
+        function_code += "\tvec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);\n";
+    } else
+        function_code += "\tvec3 Ls = " + prefix + "ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);\n";
+    function_code += "\tvec3 res_color = Ld + Ls + La;\n \
         res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));\n \
-        return res_color;\n \
-    }\n";
+        return res_color;\n}\n";
+//    function_code += "\tvec3 res_color = Ld + Ls + La;\n \
+//        res_color = pow(res_color, vec3(1.0 / 2.2));\n \
+//        return res_color;\n}\n";
     return function_code;
 }
 
@@ -142,9 +151,9 @@ std::string &PBRMaterialNode::codeGenerate() {
                + 0.782654*r - 0.136432*r*r + 0.278708*r*r*r\n \
                + 0.19744*g*r + 0.0360605*g*g*r - 0.2586*g*r*r;\n \
     }\n \
-    vec3 MultiScatterBRDF(float NdotL, float NdotV)\n \
+    vec3 MultiScatterBRDF(float NdotL, float NdotV, float roughness, vec3 color)\n \
     {\n \
-        vec3 albedo = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));\n \
+        vec3 albedo = color;\n \
         vec3 E_o = texture(EmuMap, vec2(NdotV, roughness)).xyz;\n \
         vec3 E_i = texture(EmuMap, vec2(NdotL, roughness)).xyz;\n \
         vec3 E_avg = texture(EavgMap, vec2(0, roughness)).xyz;\n \
@@ -155,22 +164,23 @@ std::string &PBRMaterialNode::codeGenerate() {
         return fms * fadd;\n \
     }\n";
     MaterialNode::codeGenerate();
+    function_code += ") {\n";
     if (param_list.find("base_color") != param_list.end()) {
-        function_code += "vec3 albedo = base_color;\n";
+        function_code += "\tvec3 albedo = pow(base_color, vec3(2.2));\n";
     } else
         function_code += expr["base_color"];
     if (param_list.find("normal") != param_list.end()) {
-        function_code += "vec3 t, b;\n \
-                LocalBasis(outNormal, t, b);\n \
-                vec3 nt = normal * 2.0 - 1.0;\n \
-                vec3 N = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
+        function_code += "\tvec3 t, b;\n \
+            LocalBasis(outNormal, t, b);\n \
+            vec3 nt = normal * 2.0 - 1.0;\n \
+            vec3 N = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
     } else
         function_code += expr["normal"];
-    function_code += "vec3 V = normalize(cameraPos - outPos);\n \
+    function_code += "\tvec3 V = normalize(cameraPos - outPos);\n \
         float NdotV = max(dot(N, V), 0.0);\n \
         vec3 F0 = vec3(0.04);\n";
     if (param_list.find("metallic") != param_list.end()) {
-        function_code += "F0 = mix(F0, albedo, metallic);\n";
+        function_code += "\tF0 = mix(F0, albedo, metallic);\n";
     } else
         function_code += expr["metallic"];
     function_code += "vec3 Lo = vec3(0.0);\n \
@@ -189,17 +199,22 @@ std::string &PBRMaterialNode::codeGenerate() {
         vec3 H = normalize(V + L);\n \
         float NdotL = max(dot(N, L), 0.0);\n";
     if (param_list.find("roughness") != param_list.end()) {
-        function_code += "float NDF = DistributionGGX(N, H, roughness);\n \
-                float G = GeometrySmith(N, V, L, roughness);\n";
+        function_code += "\tfloat NDF = DistributionGGX(N, H, roughness);\n \
+            float G = GeometrySmith(N, V, L, roughness);\n";
     } else
-        function_code += expr["metallic"];
+        function_code += expr["roughness"];
 
-    function_code += "vec3 F = fresnelSchlick(F0, V, H);\n \
+    function_code += "\tvec3 F = fresnelSchlick(F0, V, H);\n \
         vec3 numerator    = NDF * G * F;\n \
         float denominator = max((4.0 * NdotL * NdotV), 0.001);\n \
-        vec3 fmicro = numerator / denominator;\n \
-        vec3 fms = MultiScatterBRDF(NdotL, NdotV);\n \
-        vec3 BRDF = fmicro + fms;\n \
+        vec3 fmicro = numerator / denominator;\n";
+    if (param_list.find("roughness") != param_list.end()) {
+        function_code += "\tvec3 fms = MultiScatterBRDF(NdotL, NdotV, roughness, albedo);\n";
+    } else {
+        std::string default_roughness = node_name + std::to_string(node_id) + "_roughness";
+        function_code += "\tvec3 fms = MultiScatterBRDF(NdotL, NdotV, " + default_roughness + ", albedo);\n";
+    }
+    function_code += "\tvec3 BRDF = fmicro + fms;\n \
         Lo += BRDF * radiance * NdotL;\n \
         vec3 color = Lo;\n \
         color = color / (color + vec3(1.0));\n \

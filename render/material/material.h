@@ -58,9 +58,11 @@ public:
     Material &operator=(const Material &material);
 
     void setShader(const std::string &mat_shader);
-    void loadUniformData();
-
-    virtual ~Material() {}
+    virtual void loadUniformData();
+    void releaseShader() { shader.shaderDelete(); }
+    virtual ~Material() {
+        shader.shaderDelete();
+    }
     int normTextureId = -1;
 
     int diffuseTextureId = -1;
@@ -103,7 +105,7 @@ public:
              const Eigen::Vector3f &specular);
     BlinnPhongMaterial(const BlinnPhongMaterial &material);
     BlinnPhongMaterial &operator=(const BlinnPhongMaterial &material);
-
+    void loadUniformData() override;
     void setNs(float ns) { Ns = ns; }
     void setNi(float ni) { Ni = ni; }
     void setAmbientFactor(const Eigen::Vector3f &Ka) { ka = Ka; }
@@ -177,15 +179,7 @@ public:
     PBRMaterial(float rough, float metallic);
     PBRMaterial(const PBRMaterial &material);
     PBRMaterial &operator=(const PBRMaterial &material);
-    void setNs(float ns) = delete;
-    void setNi(float ni) = delete;
-    void setAmbientFactor(const Eigen::Vector3f &Ka) = delete;
-    void setDiffuseFactor(const Eigen::Vector3f &Kd) = delete;
-    void setSpecularFactor(const Eigen::Vector3f &Ks) = delete;
-    void setEmissiveFactor(const Eigen::Vector3f &Ke) = delete;
-    void setTransparency(float alpha) = delete;
-    void setIllumModel(int illumin) = delete;
-    void setDiffuseMap(const std::string &filename) = delete;
+    void loadUniformData() override;
     // void setDiffuseTexture(const std::string &filename);
     float &getRoughness() { return roughness; }
     float &getMetallic() { return metallic; }
@@ -212,7 +206,7 @@ CLASS_REFLECTION_END
 class MaterialFactory {
 public:
     static void initMaterialFactory();
-    static void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
+    static void registerMaterial(const std::string &name, const std::shared_ptr<Material>& material);
     static void printMaterials();
     static std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
 };

@@ -37,7 +37,6 @@ public:
     void insertNodeProperty(const std::string &name, const std::string &pname, T&& value) {
         node_property[name][pname] = value;
     }
-
     template<typename T>
     void setInput(const std::string &name, T&& value) {
         node_inputs[name] = value;
@@ -46,16 +45,24 @@ public:
     void setOutput(const std::string &name, T&& value) {
         node_outputs[name] = value;
     }
-
+    template<typename T>
+    void setValue(const std::string &name, T&& value) {
+        std::cout << "type name=" << typeid (T).name() << std::endl;
+        if (node_inputs.find(name) != node_inputs.end())
+            node_inputs[name] = value;
+        else if (node_outputs.find(name) != node_inputs.end())
+            node_outputs[name] = value;
+    }
     void setFunctionCode(const std::string &code) { function_code = code; }
     virtual std::string &codeGenerate();
     virtual std::string &codeCaller();
     virtual bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) { return true; }
     std::string &getFunctionCode() { return function_code; }
     virtual void dumpUniformParameters(std::vector<UniformAttribute> &attrs) {
+        std::string prefix = node_name + std::to_string(node_id) + "_";
         for (auto &param: uniform_param_list) {
             UniformAttribute attr;
-            attr.name = param.first;
+            attr.name = prefix + param.first;
             attr.count = 1;
             attr.value = node_inputs[param.first];
             if (node_inputs[param.first].type() == typeid (float)) {
@@ -136,10 +143,10 @@ public:
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "blinnPhong" + std::to_string(node_id);
-        expr["base_color"] = "\tvec3 color(0.0);\n";
+        expr["base_color"] = "\tvec3 color = vec3(0.0);\n";
         expr["normal"] = "\tvec3 t, b;\n \
                 LocalBasis(outNormal, t, b);\n \
-                vec3 nt(0.0, 0.0, 1.0);\n \
+                vec3 nt = vec3(0, 0, 1);\n \
                 vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
     }
     std::string &codeGenerate() override;
@@ -166,10 +173,10 @@ public:
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "physicalBasedRender" + std::to_string(node_id);
-        expr["base_color"] = "\tvec3 albedo(1.0);\n";
+        expr["base_color"] = "\tvec3 albedo = vec3(1.0);\n";
         expr["normal"] = "\tvec3 t, b;\n \
                 LocalBasis(outNormal, t, b);\n \
-                vec3 nt(0.0, 0.0, 1.0);\n \
+                vec3 nt =vec3(0, 0, 1);\n \
                 vec3 N = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
         expr["metallic"] = "F0 = mix(F0, albedo, " + node_name + std::to_string(node_id) + "_metallic);\n";
         std::string default_roughness = node_name + std::to_string(node_id) + "_roughness";
@@ -183,9 +190,6 @@ class ConstantNode : public MaterialNode {
 public:
     ConstantNode() {
         insertOutput<float>("out", 0.0);
-    }
-    void changeValue(float value) {
-        node_outputs["out"] = value;
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
@@ -207,9 +211,6 @@ public:
         node_outputs_expand["out"].emplace_back(std::pair("y", 0.0f));
         expandable = true;
     }
-    void changeValue(Eigen::Vector2f &value) {
-        node_outputs["out"] = value;
-    }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "constant_" + std::to_string(node_id);
@@ -226,7 +227,7 @@ class ConstantVector3Node : public MaterialNode {
 public:
     ConstantVector3Node() {
         insertOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-        insertNodeProperty("out", "Color Panel", Eigen::Vector3f::Zero());
+        insertNodeProperty<Eigen::Vector3f>("out", "Color Panel", Eigen::Vector3f::Zero());
         node_outputs_expand["out"].emplace_back(std::pair("R", 0.0f));
         node_outputs_expand["out"].emplace_back(std::pair("G", 0.0f));
         node_outputs_expand["out"].emplace_back(std::pair("B", 0.0f));
@@ -235,9 +236,6 @@ public:
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "constant_" + std::to_string(node_id);
-    }
-    void changeValue(Eigen::Vector3f &value) {
-        node_outputs["out"] = value;
     }
     std::string &codeGenerate() override {
         function_code = "vec3 " + function_name + "() {\n\treturn ";
@@ -257,9 +255,6 @@ public:
         node_outputs_expand["out"].emplace_back(std::pair("B", 0.0f));
         node_outputs_expand["out"].emplace_back(std::pair("A", 0.0f));
         expandable = true;
-    }
-    void changeValue(Eigen::Vector4f &value) {
-        node_outputs["out"] = value;
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
@@ -342,7 +337,7 @@ public:
         for (auto &param: param_list) {
             caller_code += prefix + param.first;
         }
-        caller_code += ");\n";
+        caller_code += ").rgb;\n";
         return caller_code;
     }
 };
@@ -353,7 +348,7 @@ public:
         insertOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
     }
     std::string &codeGenerate() override {
-        function_code += "in vec2 texCoord;";
+        function_code = "";
         return function_code;
     }
     std::string &codeCaller() override {
@@ -388,9 +383,9 @@ public:
 class AddNode : public MaterialNode {
 public:
     AddNode() {
-        insertInput<float>("A", 0.0);
-        insertInput<float>("B", 0.0);
-        insertOutput<float>("out", 0.0);
+        insertInput<float>("A", 0.0f);
+        insertInput<float>("B", 0.0f);
+        insertOutput<float>("out", 0.f);
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
@@ -453,9 +448,9 @@ public:
 class MultNode : public MaterialNode {
 public:
     MultNode() {
-        insertInput<float>("A", 0.0);
-        insertInput<float>("B", 0.0);
-        insertOutput<float>("out", 0.0);
+        insertInput<float>("A", 0.0f);
+        insertInput<float>("B", 0.0f);
+        insertOutput<float>("out", 0.0f);
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
@@ -484,8 +479,8 @@ public:
                 setOutput<int>("out", 0);
                 return true;
             } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0);
-                setOutput<float>("out", 0);
+                setInput<float>("B", 0.0f);
+                setOutput<float>("out", 0.0f);
                 return true;
             } else if (connection[B_index].second.type() == typeid (Eigen::Vector2f)) {
                 setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
@@ -502,14 +497,14 @@ public:
             }
             return false;
         } else if (connection[A_index].second.type() == typeid (float)) {
-            setInput<float>("A", 0);
+            setInput<float>("A", 0.0f);
             if (connection[B_index].second.type() == typeid (int)) {
                 setInput<int>("B", 0);
                 setOutput<float>("out", 0);
                 return true;
             } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0);
-                setOutput<float>("out", 0);
+                setInput<float>("B", 0.0f);
+                setOutput<float>("out", 0.0f);
                 return true;
             } else if (connection[B_index].second.type() == typeid (Eigen::Vector2f)) {
                 setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
@@ -532,7 +527,7 @@ public:
                 setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
                 return true;
             } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0);
+                setInput<float>("B", 0.0f);
                 setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
                 return true;
             }
@@ -544,7 +539,7 @@ public:
                 setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
                 return true;
             } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0);
+                setInput<float>("B", 0.0f);
                 setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
                 return true;
             }
@@ -556,7 +551,7 @@ public:
                 setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
                 return true;
             } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0);
+                setInput<float>("B", 0.0f);
                 setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
                 return true;
             }

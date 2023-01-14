@@ -52,6 +52,7 @@ void MaterialEditor::addChildNode(QTreeWidgetItem *parent, const QString &name) 
 void MaterialEditor::compileMaterial() {
     material_name = "customed_material";
     ui->edit_panel->compile(material_name);
+    ui->dispaly_panel->setMaterial(Vernon::MaterialFactory::material_library[material_name]);
 }
 
 void MaterialEditor::moveNodeToEditPanel(const QString &name, const QPoint &pos) {
@@ -63,58 +64,130 @@ void MaterialEditor::moveNodeToEditPanel(const QString &name, const QPoint &pos)
 }
 
 void MaterialEditor::propertyPanelDisplay(MaterialNodeWidget *wn_widget) {
-    QGroupBox *combo_box = new QGroupBox("Detail", ui->property_panel->currentWidget());
+    /*QWidget *cur_widget = ui->property_panel->currentWidget();
     QGridLayout *grid_layout = new QGridLayout;
     int i = 0;
     for (auto &input: wn_widget->material_node->node_inputs) {
         if (input.second.type() == typeid (float)) {
             std::cout<<"float"<<std::endl;
-            QDoubleSpinBox *box = new QDoubleSpinBox(combo_box);
-            QLineEdit *line = new QLineEdit(QString(input.first.data()), combo_box);
+            QDoubleSpinBox *box = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
             box->setValue(std::any_cast<float>(input.second));
             grid_layout->addWidget(line, i, 0);
             grid_layout->addWidget(box, i, 1);
             ++i;
         }
         else if (input.second.type() == typeid (Eigen::Vector3f)) {
-            std::cout<<"float"<<std::endl;
-            Vernon::reflection::TypeInfo<Eigen::Vector3f>::fields.forEach([&](auto field) {
-                QDoubleSpinBox *box = new QDoubleSpinBox(combo_box);
-                QLineEdit *line = new QLineEdit(QString(field.name.data()), combo_box);
-                box->setValue((std::any_cast<Eigen::Vector3f>(input.second).*(field.value))());
-                grid_layout->addWidget(line, i, 0);
-                grid_layout->addWidget(box, i, 1);
-                ++i;
-            });
+            QDoubleSpinBox *box_r = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_g = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_b = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box_r->setValue((std::any_cast<Eigen::Vector3f>(input.second)).x());
+            box_g->setValue((std::any_cast<Eigen::Vector3f>(input.second)).y());
+            box_b->setValue((std::any_cast<Eigen::Vector3f>(input.second)).z());
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box_r, i, 1);
+            grid_layout->addWidget(box_g, i, 2);
+            grid_layout->addWidget(box_b, i, 3);
+            ++i;
             std::cout<<"vec3"<<std::endl;
         } else if (input.second.type() == typeid (Eigen::Vector4f)) {
             std::cout<<"vec4"<<std::endl;
-            Vernon::reflection::TypeInfo<Eigen::Vector4f>::fields.forEach([&](auto field) {
-                QDoubleSpinBox *box = new QDoubleSpinBox(combo_box);
-                QLineEdit *line = new QLineEdit(QString(field.name.data()), combo_box);
-                box->setValue((std::any_cast<Eigen::Vector4f>(input.second).*(field.value))());
-                grid_layout->addWidget(line, i, 0);
-                grid_layout->addWidget(box, i, 1);
-                ++i;
-            });
+            QDoubleSpinBox *box_r = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_g = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_b = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_a = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box_r->setValue((std::any_cast<Eigen::Vector4f>(input.second)).x());
+            box_g->setValue((std::any_cast<Eigen::Vector4f>(input.second)).y());
+            box_b->setValue((std::any_cast<Eigen::Vector4f>(input.second)).z());
+            box_a->setValue((std::any_cast<Eigen::Vector4f>(input.second)).w());
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box_r, i, 1);
+            grid_layout->addWidget(box_g, i, 2);
+            grid_layout->addWidget(box_b, i, 3);
+            grid_layout->addWidget(box_b, i, 4);
+            ++i;
         } else if (input.second.type() == typeid (int)) {
-            QSpinBox *box = new QSpinBox(combo_box);
-            QLineEdit *line = new QLineEdit(QString(input.first.data()), combo_box);
+            QSpinBox *box = new QSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
             box->setValue(std::any_cast<int>(input.second));
             grid_layout->addWidget(line, i, 0);
             grid_layout->addWidget(box, i, 1);
             ++i;
-        } else if (input.second.type() == typeid (std::string)) {
-//            QSpinBox *box = new QSpinBox(combo_box);
-//            QLineEdit *line = new QLineEdit(QString(input.first.data()), combo_box);
-//            box->setValue(std::any_cast<int>(input.second));
-//            grid_layout->addWidget(line, i, 0);
-//            grid_layout->addWidget(box, i, 1);
-//            ++i;
+        } else if (input.second.type() == typeid (Eigen::Vector2f)) {
+            QDoubleSpinBox *box_r = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_g = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box_r->setValue((std::any_cast<Eigen::Vector3f>(input.second)).x());
+            box_g->setValue((std::any_cast<Eigen::Vector3f>(input.second)).y());
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box_r, i, 1);
+            grid_layout->addWidget(box_g, i, 2);
+            ++i;
         }
     }
-    combo_box->setLayout(grid_layout);
-    combo_box->show();
+    for (auto &input: wn_widget->material_node->node_outputs) {
+        if (input.second.type() == typeid (float)) {
+            std::cout<<"float"<<std::endl;
+            QDoubleSpinBox *box = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box->setValue(std::any_cast<float>(input.second));
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box, i, 1);
+            ++i;
+        }
+        else if (input.second.type() == typeid (Eigen::Vector3f)) {
+            QDoubleSpinBox *box_r = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_g = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_b = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box_r->setValue((std::any_cast<Eigen::Vector3f>(input.second)).x());
+            box_g->setValue((std::any_cast<Eigen::Vector3f>(input.second)).y());
+            box_b->setValue((std::any_cast<Eigen::Vector3f>(input.second)).z());
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box_r, i, 1);
+            grid_layout->addWidget(box_g, i, 2);
+            grid_layout->addWidget(box_b, i, 3);
+            ++i;
+            std::cout<<"vec3"<<std::endl;
+        } else if (input.second.type() == typeid (Eigen::Vector4f)) {
+            std::cout<<"vec4"<<std::endl;
+            QDoubleSpinBox *box_r = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_g = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_b = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_a = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box_r->setValue((std::any_cast<Eigen::Vector4f>(input.second)).x());
+            box_g->setValue((std::any_cast<Eigen::Vector4f>(input.second)).y());
+            box_b->setValue((std::any_cast<Eigen::Vector4f>(input.second)).z());
+            box_a->setValue((std::any_cast<Eigen::Vector4f>(input.second)).w());
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box_r, i, 1);
+            grid_layout->addWidget(box_g, i, 2);
+            grid_layout->addWidget(box_b, i, 3);
+            grid_layout->addWidget(box_b, i, 4);
+            ++i;
+        } else if (input.second.type() == typeid (int)) {
+            QSpinBox *box = new QSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box->setValue(std::any_cast<int>(input.second));
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box, i, 1);
+            ++i;
+        } else if (input.second.type() == typeid (Eigen::Vector2f)) {
+            QDoubleSpinBox *box_r = new QDoubleSpinBox(cur_widget);
+            QDoubleSpinBox *box_g = new QDoubleSpinBox(cur_widget);
+            QLineEdit *line = new QLineEdit(QString(input.first.data()), cur_widget);
+            box_r->setValue((std::any_cast<Eigen::Vector3f>(input.second)).x());
+            box_g->setValue((std::any_cast<Eigen::Vector3f>(input.second)).y());
+            grid_layout->addWidget(line, i, 0);
+            grid_layout->addWidget(box_r, i, 1);
+            grid_layout->addWidget(box_g, i, 2);
+            ++i;
+        }
+    }
+    cur_widget->setLayout(grid_layout);*/
 }
 
 MaterialEditor::~MaterialEditor()

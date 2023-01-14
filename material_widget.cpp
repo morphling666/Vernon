@@ -21,10 +21,20 @@ void MaterialWidget::initializeGL() {
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     if (scene) {
         scene->initScene();
-        shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f(0.0, 0.0, 0.0), 0.4);
-        sphere->generateShpere();
+        shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
+        sphere->moveCentroid(Eigen::Vector3f::Zero());
+        sphere->sizeScale(Eigen::Vector3f(0.5, 0.5, 0.5));
+//        shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f(0.0, 0.0, 0.0), 0.4);
+//        sphere->generateShpere();
         scene->AddObject(sphere);
     }
+}
+
+void MaterialWidget::setMaterial(std::shared_ptr<Vernon::Material> &material) {
+    std::cout << "set material"<<material<<std::endl;
+    scene->getObject(0)->applyMaterial(material);
+    std::cout << "set material end"<<std::endl;
+    repaint();
 }
 
 void MaterialWidget::paintGL() {

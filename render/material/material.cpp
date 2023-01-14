@@ -54,14 +54,24 @@ CLASS_REGISTER(PBRMaterial)
 
 Material::Material() {
     type = GENERIC_MATERIAL;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
 }
 
 Material::Material(const Material &material) {
     type = material.type;
+    base_color_factor = material.base_color_factor;
+    emissive_factor = material.emissive_factor;
+    material_name = material.material_name;
+    uniform_attrs = material.uniform_attrs;
 }
 
 Material &Material::operator=(const Material &material) {
     type = material.type;
+    base_color_factor = material.base_color_factor;
+    emissive_factor = material.emissive_factor;
+    material_name = material.material_name;
+    uniform_attrs = material.uniform_attrs;
     return *this;
 }
 
@@ -82,25 +92,25 @@ void Material::setShader(const std::string &mat_shader) {
         FragColor = vec4(visibility * color, 1.0);\n \
     }\n";
     std::string line;
-    std::string target_frag = "shaders/" + material_name + ".frag";
+    std::string target_frag = vernon_base_dir + "shaders/" + material_name + ".frag";
     std::fstream template_file("shaders/material_template.frag");
-    std::fstream target_file(target_frag);
+    std::fstream target_file(target_frag, ios::out);
     if (!template_file.is_open() || !target_file.is_open()) {
         std::cout << "set shader error" << std::endl;
         return;
     }
     while (getline(template_file, line)) {
-        target_file << line;
+        target_file << line + "\n";
     }
     target_file << mat_shader + main_str;
     template_file.close();
     target_file.close();
-
-    shader.shaderInit("shaders/material_template.vert", target_frag);
+    //shader.shaderInit(vernon_base_dir + "shaders/material_template.vert", target_frag);
+    shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert", vernon_base_dir + "shaders/customed_material.frag");
 }
 
 void Material::loadUniformData() {
-    for (auto &attr: uniform_attrs) {
+    /*for (auto &attr: uniform_attrs) {
         if (attr.name == "time_ms") {
             float time_ms = VernonTimer::getSceneRunningTime();
             attr.ptr = &time_ms;
@@ -114,18 +124,22 @@ void Material::loadUniformData() {
             if (attr.type == SCALE_INT) {
                 int val = std::any_cast<int>(attr.value);
                 attr.ptr = &val;
+                std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == SCALE_FLOAT) {
                 int val = std::any_cast<float>(attr.value);
+                std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 attr.ptr = &val;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR2) {
                 attr.ptr = std::any_cast<Eigen::Vector2f>(attr.value).data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR3) {
+                std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl;
                 attr.ptr = std::any_cast<Eigen::Vector3f>(attr.value).data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR4) {
+                std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl;
                 attr.ptr = std::any_cast<Eigen::Vector4f>(attr.value).data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == MATRIX3x3) {
@@ -136,7 +150,7 @@ void Material::loadUniformData() {
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             }
         }
-    }
+    }*/
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial() {
@@ -146,6 +160,8 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
     base_color_factor.setOnes();
     emissive_factor.setZero();
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
+    //shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert", vernon_base_dir + "shaders/customed_material.frag");
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
@@ -156,6 +172,7 @@ BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eig
     ks = specular;
     base_color_factor.setOnes();
     emissive_factor.setZero();
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
@@ -169,6 +186,7 @@ BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
     d = material.d;
     illum = material.illum;
     map_Kd = material.map_Kd;
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
 }
 
 BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &material) {
@@ -182,7 +200,37 @@ BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &mate
     d = material.d;
     illum = material.illum;
     map_Kd = material.map_Kd;
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
     return *this;
+}
+
+void BlinnPhongMaterial::loadUniformData() {
+    int albedoMap = 1;
+    shader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
+                                  "albedoMap");
+
+    int normalMap = 2;
+    shader.SetUniformLocation(&normalMap, SCALE_INT, 1,
+                                  "normalMap");
+
+    int emissiveMap = 3;
+    shader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
+                                  "emissiveMap");
+    int occlusionMap = 4;
+    shader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
+                                  "occlusionMap");
+
+    shader.SetUniformLocation(ka.data(), VECTOR3, 1, "ka");
+    shader.SetUniformLocation(kd.data(), VECTOR3, 1, "kd");
+    shader.SetUniformLocation(ks.data(), VECTOR3, 1, "ks");
+    shader.SetUniformLocation(&strength, SCALE_FLOAT, 1, "strength");
+    shader.SetUniformLocation(emissive_factor.data(), VECTOR3, 1, "emissive_factor");
+    shader.SetUniformLocation(base_color_factor.data(), VECTOR4, 1, "base_color_factor");
+    Texture tex;
+    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, diffuseTextureId);
+    tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, normTextureId);
+    tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, emissiveTextureId);
+    tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, occlusionTextureId);
 }
 
 PBRMaterial::PBRMaterial() {
@@ -196,6 +244,7 @@ PBRMaterial::PBRMaterial() {
     EmuTextureId = tex.loadTexture(name);
     name = vernon_base_dir + "models/pbr/Eavg.png";
     EavgTextureId = tex.loadTexture(name);
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
 }
 
 PBRMaterial::PBRMaterial(float rough_, float metallic_) {
@@ -209,6 +258,7 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     EmuTextureId = tex.loadTexture(name);
     name = vernon_base_dir + "models/pbr/Eavg.png";
     EavgTextureId = tex.loadTexture(name);
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
 }
 
 PBRMaterial::PBRMaterial(const PBRMaterial &material) {
@@ -220,6 +270,7 @@ PBRMaterial::PBRMaterial(const PBRMaterial &material) {
     metallic = material.metallic;
     EmuTextureId = material.EmuTextureId;
     EavgTextureId = material.EavgTextureId;
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
 }
 
 PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
@@ -231,7 +282,39 @@ PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
     metallic = material.metallic;
     EmuTextureId = material.EmuTextureId;
     EavgTextureId = material.EavgTextureId;
+    shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
     return *this;
+}
+
+void PBRMaterial::loadUniformData() {
+    int albedoMap = 1;
+    shader.SetUniformLocation(&albedoMap, SCALE_INT, 1,
+                                  "albedoMap");
+
+    int normalMap = 2;
+    shader.SetUniformLocation(&normalMap, SCALE_INT, 1,
+                                  "normalMap");
+
+    int emissiveMap = 3;
+    shader.SetUniformLocation(&emissiveMap, SCALE_INT, 1,
+                                  "emissiveMap");
+    int occlusionMap = 4;
+    shader.SetUniformLocation(&occlusionMap, SCALE_INT, 1,
+                                  "occlusionMap");
+    int EmuMap = 5;
+    shader.SetUniformLocation(&EmuMap, SCALE_INT, 1, "EmuMap");
+    int EavgMap = 6;
+    shader.SetUniformLocation(&EavgMap, SCALE_INT, 1, "EavgMap");
+    shader.SetUniformLocation(&metallic, SCALE_FLOAT, 1, "metallic");
+    shader.SetUniformLocation(&roughness, SCALE_FLOAT, 1, "roughness");
+    Texture tex;
+    tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, diffuseTextureId);
+    tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, normTextureId);
+    tex.bindTexture(GL_TEXTURE3, GL_TEXTURE_2D, emissiveTextureId);
+    tex.bindTexture(GL_TEXTURE4, GL_TEXTURE_2D, occlusionTextureId);
+
+    tex.bindTexture(GL_TEXTURE5, GL_TEXTURE_2D, EmuTextureId);
+    tex.bindTexture(GL_TEXTURE6, GL_TEXTURE_2D, EavgTextureId);
 }
 
 std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
@@ -241,7 +324,7 @@ void MaterialFactory::initMaterialFactory() {
     material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
 }
 
-void MaterialFactory::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
+void MaterialFactory::registerMaterial(const std::string &name, const std::shared_ptr<Material>& material) {
     material_library[name] = material;
 }
 
