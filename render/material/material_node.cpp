@@ -183,7 +183,7 @@ std::string &PBRMaterialNode::codeGenerate() {
         function_code += "\tF0 = mix(F0, albedo, metallic);\n";
     } else
         function_code += expr["metallic"];
-    function_code += "vec3 Lo = vec3(0.0);\n \
+    function_code += "\tvec3 Lo = vec3(0.0);\n \
         vec3 L = vec3(0, 0 , -1);\n \
         vec3 radiance = vec3(1.0);\n \
         if(lightType == POINT_LIGHT) {\n \

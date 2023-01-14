@@ -177,102 +177,66 @@ vec3 calcProgCoord() {
     progCoord = progCoord * 0.5 + 0.5;
     return progCoord;
 }
-vec3 constant_1() {
-	return vec3(0.580392, 1.000000, 0.882353);
-}
 
-float DistributionGGX(vec3 N, vec3 H, float roughness)
-     {
-         float alpha_2 = pow(roughness, 4);
-         float NdotH = max(dot(N, H), 0.0);
-         return alpha_2 / (PI * pow(pow(NdotH, 2) * (alpha_2 - 1) + 1, 2));
-     }
-     float GeometrySchlickGGX(float NdotV, float roughness)
-     {
-         float k = pow(roughness + 1, 2) / 8.0;
-         return NdotV / (NdotV * (1.0 - k) + k);
-     }
-     float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
-     {
-         float NdotV = max(dot(N, V), 0.0);
-         float NdotL = max(dot(N, L), 0.0);
-         return GeometrySchlickGGX(NdotV, roughness) * GeometrySchlickGGX(NdotL, roughness);
-     }
-     vec3 fresnelSchlick(vec3 F0, vec3 V, vec3 H)
-     {
-         float VdotH = max(dot(V, H), 0.0);
-         return F0 + (vec3(1.0) - F0) * pow(1.0 - VdotH, 5);
-     }
-     vec3 AverageFresnel(vec3 r, vec3 g)
-     {
-         return vec3(0.087237) + 0.0230685*g - 0.0864902*g*g + 0.0774594*g*g*g
-                + 0.782654*r - 0.136432*r*r + 0.278708*r*r*r
-                + 0.19744*g*r + 0.0360605*g*g*r - 0.2586*g*r*r;
-     }
-     vec3 MultiScatterBRDF(float NdotL, float NdotV, float roughness, vec3 color)
-     {
-         vec3 albedo = color;
-         vec3 E_o = texture(EmuMap, vec2(NdotV, roughness)).xyz;
-         vec3 E_i = texture(EmuMap, vec2(NdotL, roughness)).xyz;
-         vec3 E_avg = texture(EavgMap, vec2(0, roughness)).xyz;
-         vec3 edgetint = vec3(0.827, 0.792, 0.678);
-         vec3 F_avg = AverageFresnel(albedo, edgetint);
-         vec3 fms = vec3((vec3(1.0) - E_o) * (vec3(1.0) - E_i) / (PI * (vec3(1.0) - E_avg)));
-         vec3 fadd = F_avg * E_avg / (vec3(1.0) - F_avg * (vec3(1.0) - E_avg));
-         return fms * fadd;
-     }
-uniform float PBRMaterial0_strength;
-uniform float PBRMaterial0_metallic;
-uniform float PBRMaterial0_roughness;
-uniform vec3 PBRMaterial0_occlusion_color;
-uniform vec3 PBRMaterial0_emissive_factor;
-uniform vec4 PBRMaterial0_base_color_factor;
-uniform vec3 PBRMaterial0_normal;
-uniform vec3 PBRMaterial0_emissive_color;
 
-vec3 physicalBasedRender0(vec3 base_color) {
-	vec3 albedo = pow(base_color, vec3(2.2));
-	vec3 t, b;
-                 LocalBasis(outNormal, t, b);
-                 vec3 nt =vec3(0, 0, 1);
-                 vec3 N = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
-	vec3 V = normalize(cameraPos - outPos);
-         float NdotV = max(dot(N, V), 0.0);
-         vec3 F0 = vec3(0.04);
-F0 = mix(F0, albedo, PBRMaterial0_metallic);
-vec3 Lo = vec3(0.0);
-         vec3 L = vec3(0, 0 , -1);
+
+uniform sampler2D TextureSampler1_Sampler;
+
+uniform vec3 BlinnPhongMaterial0_emissive_factor;
+uniform vec4 BlinnPhongMaterial0_base_color_factor;
+uniform int BlinnPhongMaterial0_illum;
+uniform float BlinnPhongMaterial0_strength;
+uniform float BlinnPhongMaterial0_d;
+uniform vec3 BlinnPhongMaterial0_kd;
+uniform float BlinnPhongMaterial0_Ns;
+uniform vec3 BlinnPhongMaterial0_ke;
+uniform vec3 BlinnPhongMaterial0_ks;
+uniform vec3 BlinnPhongMaterial0_emissive_color;
+uniform float BlinnPhongMaterial0_Ni;
+uniform vec3 BlinnPhongMaterial0_ka;
+uniform vec3 BlinnPhongMaterial0_occlusion_color;
+uniform vec3 BlinnPhongMaterial0_normal;
+
+vec3 blinnPhong0(vec3 base_color) {
+         vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
              vec3 light_dir = lightPos - outPos;
-             L = normalize(light_dir);
+             light_dir_norm = normalize(light_dir);
              float r_square = dot(light_dir, light_dir);
              radiance = intensity / r_square;
          }
          else if(lightType == DIRECTIONAL_LIGHT) {
-             L = normalize(-lightDir);
+             light_dir_norm = -normalize(lightDir);
              radiance = lightRadiance;
          }
-         vec3 H = normalize(V + L);
-         float NdotL = max(dot(N, L), 0.0);
-float NDF = DistributionGGX(N, H, PBRMaterial0_roughness);
-float G = GeometrySmith(N, V, L, PBRMaterial0_roughness);
-	vec3 F = fresnelSchlick(F0, V, H);
-         vec3 numerator    = NDF * G * F;
-         float denominator = max((4.0 * NdotL * NdotV), 0.001);
-         vec3 fmicro = numerator / denominator;
-	vec3 fms = MultiScatterBRDF(NdotL, NdotV, PBRMaterial0_roughness, albedo);
-	vec3 BRDF = fmicro + fms;
-         Lo += BRDF * radiance * NdotL;
-         vec3 color = Lo;
-         color = color / (color + vec3(1.0));
-         color = pow(color, vec3(1.0/2.2));
-         return color;
-     }
+	vec3 color = base_color;
+	vec3 t, b;
+                 LocalBasis(outNormal, t, b);
+                 vec3 nt = vec3(0, 0, 1);
+                 vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
+	float diff = max(dot(light_dir_norm, pos_normal), 0);
+         vec3 Ld = color * radiance * diff;
+         vec3 view_norm = normalize(cameraPos - outPos);
+         vec3 middle = normalize(view_norm + light_dir_norm);
+         vec3 La = outLa;
+	La = 0.05 * BlinnPhongMaterial0_ka * color;
+	vec3 Ls = BlinnPhongMaterial0_ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
+	vec3 res_color = Ld + Ls + La;
+         res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
+         return res_color;
+}
+
 vec3 material_func() {
-	vec3 ConstantVector31_output_out = constant_1();
-	vec3 PBRMaterial0_input_base_color = ConstantVector31_output_out;
-	return physicalBasedRender0(PBRMaterial0_input_base_color);
+	vec2 TextureCoord2_output_out = texCoord;
+	vec2 TextureCoord3_output_out = texCoord;
+	vec2 Add4_input_B = TextureCoord3_output_out;
+	vec2 Add4_input_A = TextureCoord2_output_out;
+	vec2 Add4_output_out = Add4_input_A + Add4_input_B;
+	vec2 TextureSampler1_input_UVs = Add4_output_out;
+	vec3 TextureSampler1_output_RGBA = texture(TextureSampler1_Sampler, TextureSampler1_input_UVs).rgb;
+	vec3 BlinnPhongMaterial0_input_base_color = TextureSampler1_output_RGBA;
+	return blinnPhong0(BlinnPhongMaterial0_input_base_color);
 }
 void main()
      {

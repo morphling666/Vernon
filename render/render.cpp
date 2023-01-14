@@ -1,8 +1,17 @@
 #include "render.h"
+#include "texture.h"
 
 namespace Vernon {
 
 CLASS_REGISTER(Sampler2D)
+
+Sampler2D::Sampler2D(const std::string &path) {
+    tex_name = path;
+    sampler = -1;
+    Texture tex;
+    tex_id = tex.loadTexture(path);
+    std::cout << "tex id = " << tex_id << std::endl;
+}
 
 UniformAttribute::UniformAttribute() {
 

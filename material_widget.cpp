@@ -34,6 +34,21 @@ void MaterialWidget::setMaterial(std::shared_ptr<Vernon::Material> &material) {
     std::cout << "set material"<<material<<std::endl;
     scene->getObject(0)->applyMaterial(material);
     std::cout << "set material end"<<std::endl;
+//    float fps = 30;
+//    double interval = 1000.0 / fps;
+//    double timestamp = 0;
+//    double prev_timpstamp = 0;
+//    while (true) {
+//        auto now = chrono::system_clock::now();
+//        auto ms =
+//            chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
+//        timestamp = ms.count();
+//        if (timestamp - prev_timpstamp >
+//            static_cast<unsigned long long>(interval)) {
+//            repaint();
+//            prev_timpstamp = timestamp;
+//        }
+//    }
     repaint();
 }
 

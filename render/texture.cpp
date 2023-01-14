@@ -127,7 +127,7 @@ GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
     return textureId;
 }
 
-GLuint Texture::loadTexture(string &name) {
+GLuint Texture::loadTexture(const string &name) {
     Mat img = imread(name, IMREAD_COLOR);
     cvtColor(img, img, COLOR_BGR2RGB);
     GLsizei width = img.cols;
