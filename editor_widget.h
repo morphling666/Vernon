@@ -88,6 +88,7 @@ public:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void createNode(const QString &name, const QPoint &rel_pos);
+    void deleteNode(const QString &name);
     bool searchConnectorHitPos(const QPoint &pos, Connector *&ret);
     void updateConnection(Connector *src, Connector *dst);
     void compile(const std::string &mat_name);

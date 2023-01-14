@@ -333,6 +333,7 @@ void MaterialNodeWidget::paintConnector() {
     int output_num = 0;
     int input_y = 40;
     int input_x = 10;
+    QRect text_len = QFontMetrics(font()).boundingRect(QString(name.c_str()));
     for (auto &name: material_node->inputs_sequence) {
         input_connectors[name]->setParent(this);
         ++input_num;
@@ -341,9 +342,11 @@ void MaterialNodeWidget::paintConnector() {
         input_y += input_connectors[name]->connector_height + connector_interval;
         for (auto &subname: material_node->node_inputs_expand[name]) {
             std::cout<<"input subpoart="<<subname.first<<std::endl;
-            if (!is_expand)
-                input_connectors[subname.first]->setParent(NULL);
-            else {
+            if (!is_expand) {
+                //input_connectors[subname.first]->setParent(NULL);
+                input_connectors[subname.first]->setParent(this);
+                input_connectors[subname.first]->hide();
+            } else {
                 input_connectors[subname.first]->setParent(this);
                 input_connectors[subname.first]->setHide(false);
                 ++input_num;
@@ -355,7 +358,9 @@ void MaterialNodeWidget::paintConnector() {
         }
     }
     if (input_num) {
-        input_x += input_width + 2 * grid_w;
+        input_x += (input_width > text_len.width()? input_width: text_len.width()) + 2 * grid_w;
+    } else {
+        input_x += text_len.width() + 2 * grid_w;
     }
     height_dim = input_y;
     input_y = 40;
@@ -367,9 +372,11 @@ void MaterialNodeWidget::paintConnector() {
         input_y += output_connectors[name]->connector_height + connector_interval;
         for (auto &subname: material_node->node_outputs_expand[name]) {
             //std::cout<<"output subpoart="<<subname.first<<std::endl;
-            if (!is_expand)
-                output_connectors[subname.first]->setParent(NULL);
-            else {
+            if (!is_expand) {
+                // output_connectors[subname.first]->setParent(NULL);
+                output_connectors[subname.first]->setParent(this);
+                output_connectors[subname.first]->hide();
+            } else {
                 std::cout<<"output subpoart="<<subname.first<<std::endl;
                 output_connectors[subname.first]->setParent(this);
                 output_connectors[subname.first]->setHide(false);
@@ -500,6 +507,14 @@ void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
     box->initConnectorResponseHandle();
 
     box->show();
+
+    material_graph.addVertex(box_id);
+}
+
+void EditorWidget::deleteNode(const QString &name) {
+    int node_id = name_to_index[name.toStdString()];
+    nodes_index.erase(node_id);
+    material_graph.deleteVertex(node_id);
 }
 
 void EditorWidget::mousePressEvent(QMouseEvent *event) {
@@ -604,6 +619,9 @@ std::string typeConvert(const std::type_info &type) {
 }
 
 void EditorWidget::compile(const std::string &mat_name) {
+    for (auto &node: nodes) {
+        node.second->material_node->codeClear();
+    }
     std::list<int> topo = material_graph.topologicalSort();
     std::string frag_shader;
     std::shared_ptr<Material> material = make_shared<Material>();
@@ -674,8 +692,7 @@ void EditorWidget::compile(const std::string &mat_name) {
     frag_shader += "}\n";
     //std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
-    MaterialFactory::material_library[mat_name] = material;
-    //MaterialFactory::registerMaterial(mat_name, material);
+    MaterialFactory::registerMaterial(mat_name, material);
 }
 
 EditorWidget::~EditorWidget() {

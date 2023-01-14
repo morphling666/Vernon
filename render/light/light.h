@@ -8,7 +8,7 @@
 
 namespace Vernon {
 
-enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT };
+enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
 class Light {
 public:
@@ -88,6 +88,26 @@ class SpotLight: public Light {
         cuffoff = M_PI / 6.0;
         direction = Eigen::Vector3f(0.0f, -1.0f, 0.0f);
         position = Eigen::Vector3f(0.0f, 100.0f, 0.0f);
+        type = SPOT_LIGHT;
+    }
+    SpotLight(const Eigen::Vector3f &pos, Eigen::Vector3f &dir, float angle) {
+        direction = dir;
+        position = pos;
+        cuffoff = angle;
+        type = SPOT_LIGHT;
+    }
+    SpotLight(const SpotLight &sl) {
+        cuffoff = sl.cuffoff;
+        direction = sl.direction;
+        position = sl.position;
+        type = sl.type;
+    }
+    SpotLight &operator=(const SpotLight &sl) {
+        cuffoff = sl.cuffoff;
+        direction = sl.direction;
+        position = sl.position;
+        type = sl.type;
+        return *this;
     }
     glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
                                Eigen::Vector3f &right_top);
