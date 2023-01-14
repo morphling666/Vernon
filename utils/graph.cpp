@@ -24,8 +24,13 @@ void Graph::addEdge(const EdgeNode &node) {
             adjacent_table[out_node][in_node] = newEdge;
         }
     }
-    //    EdgeNode *newEdge = new EdgeNode(node.out_node, node.in_node,
-    //    node.cost); adjacent_table[out_node][in_node] = newEdge;
+}
+
+void Graph::addVertex(int idx) {
+    if (adjacent_table.find(idx) == adjacent_table.end()) {
+        adjacent_table[idx] = std::unordered_map<int, EdgeNode *>();
+        std::cout << "add vertex, edge number="<<adjacent_table[idx].size()<<std::endl;
+    }
 }
 
 vector<EdgeNode *> *Graph::MST() {
@@ -238,6 +243,7 @@ std::list<int> Graph::topologicalSort() {
     int num = 0;
     int vertex_num = adjacent_table.size();
     unordered_map<int, int> in_degree;
+    std::unordered_map<int, std::unordered_map<int, EdgeNode *>> tmp_table = adjacent_table;
     for (auto &u : adjacent_table) {
         in_degree[u.first] = 0;
     }
@@ -277,6 +283,7 @@ std::list<int> Graph::topologicalSort() {
         for (auto &v: in_degree)
             res.emplace_back(v.first);
     }
+    adjacent_table = tmp_table;
     return res;
 }
 

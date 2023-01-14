@@ -40,6 +40,7 @@ class Graph {
 public:
     Graph();
     void EMST(std::vector<Eigen::Vector3f> &points);
+    void addVertex(int idx);
     void addEdge(const EdgeNode &node);
     void deleteEdge(int u, int v);
     void deleteVertex(int v);

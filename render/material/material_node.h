@@ -64,6 +64,12 @@ public:
 
     }
     void setFunctionCode(const std::string &code) { function_code = code; }
+    void codeClear() {
+        function_code.clear();
+        caller_code.clear();
+        param_list.clear();
+        uniform_param_list.clear();
+    }
     virtual std::string &codeGenerate();
     virtual std::string &codeCaller();
     virtual bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) { return true; }
