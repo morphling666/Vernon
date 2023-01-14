@@ -543,7 +543,6 @@ void PolygonMesh::renderFace() {
             int shadowMap = shader.allocateSamplerID();
             shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1,
                                           "shadowMap");
-            std::cout << "shadowmap sampler id="<<shadowMap<<std::endl;
             Texture tex;
             tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
