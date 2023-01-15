@@ -18,7 +18,8 @@ public:
 
 private:
     Ui::MainWindow *ui;
-    MaterialEditor material_editor;
+    //MaterialEditor material_editor;
+    std::unique_ptr<MaterialEditor> material_editor;
 public slots:
     void set_mesh();
     void reconstruct_mesh();
