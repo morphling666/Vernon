@@ -29,10 +29,9 @@ QT_END_NAMESPACE
 class MyOpenGLWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
     explicit MyOpenGLWidget(QWidget *parent = nullptr):
-        QOpenGLWidget(parent), thread_pool(4) {
-        scene = new Vernon::Scene(width(), height());
+        QOpenGLWidget(parent) {
+        scene = make_unique<Vernon::Scene>(width(), height());
         scene->setCurrentWindow(this);
-        // voro = new Voronoi();
         setFocusPolicy(Qt::StrongFocus);
     }
     void initializeGL() override;
@@ -76,10 +75,10 @@ public:
     unsigned long long timestamp = 0;
     float time_stamp = 0.0f;
     unsigned long long prev_timpstamp = 0;
-    Vernon::Scene *scene;
+    std::unique_ptr<Vernon::Scene> scene;
     Vernon::Voronoi *voro;
     QPointF press_pos;
-    Vernon::ThreadPool thread_pool;
+    // Vernon::ThreadPool thread_pool;
 };
 
 #endif // MYOPENGLWIDGET_H

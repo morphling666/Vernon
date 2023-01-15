@@ -29,7 +29,6 @@ void Graph::addEdge(const EdgeNode &node) {
 void Graph::addVertex(int idx) {
     if (adjacent_table.find(idx) == adjacent_table.end()) {
         adjacent_table[idx] = std::unordered_map<int, EdgeNode *>();
-        std::cout << "add vertex, edge number="<<adjacent_table[idx].size()<<std::endl;
     }
 }
 

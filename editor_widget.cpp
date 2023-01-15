@@ -331,7 +331,7 @@ void MaterialNodeWidget::paintEvent(QPaintEvent *event) {
     }
     painter.setPen(QColor(0, 0, 0));
     QRect text_rec(10, 5, width(), 30);
-    painter.drawText(text_rec, QString(name.c_str()));
+    painter.drawText(text_rec, QString(material_node->node_name.c_str()));
 }
 
 void MaterialNodeWidget::addOutputConnector(const std::string &cname, bool expand) {
