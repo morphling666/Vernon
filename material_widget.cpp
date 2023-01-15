@@ -86,5 +86,4 @@ void MaterialWidget::keyReleaseEvent(QKeyEvent *event) {
 }
 
 MaterialWidget::~MaterialWidget() {
-    scene.reset();
 }

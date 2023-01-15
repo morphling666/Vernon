@@ -101,6 +101,7 @@ public:
             attrs.emplace_back(attr);
         }
     }
+    virtual ~MaterialNode() {}
     // control node ui port
     std::unordered_map<std::string, std::any> node_inputs;
     std::unordered_map<std::string, std::any> node_outputs;
@@ -166,6 +167,7 @@ public:
                 vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
     }
     std::string &codeGenerate() override;
+    ~BlinnPhongMaterialNode() {}
 };
 
 class PBRMaterialNode : public MaterialNode
@@ -200,6 +202,7 @@ public:
         expr["roughness"] += "\tfloat G = GeometrySmith(N, V, L, " + default_roughness + ");\n";
     }
     std::string &codeGenerate() override;
+    ~PBRMaterialNode() {}
 };
 
 class ConstantNode : public MaterialNode {
@@ -217,6 +220,7 @@ public:
 
         return function_code;
     }
+    ~ConstantNode() {}
 };
 
 class ConstantVector2Node : public MaterialNode {
@@ -237,6 +241,7 @@ public:
                     std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["out"]).y()) + ");\n}\n";
         return function_code;
     }
+    ~ConstantVector2Node() {}
 };
 
 class ConstantVector3Node : public MaterialNode {
@@ -260,6 +265,7 @@ public:
                     std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).z()) + ");\n}\n";
         return function_code;
     }
+    ~ConstantVector3Node() {}
 };
 
 class ConstantVector4Node : public MaterialNode {
@@ -284,6 +290,7 @@ public:
                     std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).w()) + ");\n}\n";
         return function_code;
     }
+    ~ConstantVector4Node() {}
 };
 
 class TextureSamplerNode : public MaterialNode {
@@ -364,6 +371,7 @@ public:
         caller_code += ").rgb;\n";
         return caller_code;
     }
+    ~TextureSamplerNode() {}
 };
 
 class TextureCoordNode : public MaterialNode {
@@ -379,6 +387,7 @@ public:
         caller_code += "texCoord;\n";
         return caller_code;
     }
+    ~TextureCoordNode() {}
 };
 
 class GlobalTimeNode : public MaterialNode {
@@ -402,6 +411,7 @@ public:
         caller_code += "time_ms;\n";
         return caller_code;
     }
+    ~GlobalTimeNode() {}
 };
 
 class AddNode : public MaterialNode {
@@ -550,6 +560,7 @@ public:
         caller_code += prefix + "A + " + prefix + "B;\n";
         return caller_code;
     }
+    ~AddNode() {}
 };
 
 class MultNode : public MaterialNode {
@@ -674,6 +685,7 @@ public:
         caller_code += prefix + "A * " + prefix + "B;\n";
         return caller_code;
     }
+    ~MultNode() {}
 };
 
 class CustomedNode : public MaterialNode {
@@ -682,6 +694,7 @@ public:
     }
     std::string &codeGenerate() { return function_code; }
     std::string &codeCaller() { return caller_code; }
+    ~CustomedNode() {}
 };
 
 CLASS_REFLECTION(BlinnPhongMaterialNode)

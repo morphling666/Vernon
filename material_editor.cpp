@@ -192,5 +192,6 @@ void MaterialEditor::propertyPanelDisplay(MaterialNodeWidget *wn_widget) {
 
 MaterialEditor::~MaterialEditor()
 {
+    delete tree_widget;
     delete ui;
 }

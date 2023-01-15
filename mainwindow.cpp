@@ -3,7 +3,7 @@
 #include <QToolBar>
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::MainWindow), material_editor(this) {
+    : QMainWindow(parent), ui(new Ui::MainWindow) {
     ui->setupUi(this);
     ui->openGLWidget->setMouseTracking(true);
     connect(ui->actionload_file_obj, SIGNAL(triggered()), this,
@@ -182,7 +182,8 @@ void MainWindow::set_render_option() {
 }
 
 void MainWindow::create_material() {
-    material_editor.showMaximized();
+    material_editor.reset(new MaterialEditor(this));
+    material_editor->showMaximized();
 }
 
 void MainWindow::active_view_stroke() {

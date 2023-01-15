@@ -12,6 +12,32 @@
 #include "render/material/material_node.h"
 #include "utils/graph.h"
 
+class Connector;
+
+enum DisplayType { DISPLAY_PICTURE, DISPLAY_COLOR };
+struct DisplayRegion: public QWidget {
+    DisplayRegion(DisplayType type_, Connector *owner_, QWidget *parent_ = nullptr): QWidget(parent_) {
+        owner = owner_;
+        type = type_;
+    }
+    void setPosition(int x, int y) {
+        setGeometry(x, y, region_width, region_height);
+    }
+    void setSize(int rwidth, int rheight) {
+        region_width = rwidth;
+        region_height = rheight;
+    }
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+    DisplayType type;
+    QColor color;
+    std::string img_path;
+    int region_width;
+    int region_height;
+    Connector *owner;
+
+};
+
 class Connector: public QWidget {
 public:
     explicit Connector(const QString &tile, bool expand = false, QWidget *parent = nullptr, bool hide = false, bool reverse = false);
@@ -33,6 +59,8 @@ public:
     std::unordered_map<std::string, std::any> property_values;
     int connector_width;
     int connector_height;
+
+    std::unique_ptr<DisplayRegion> display_region;
 protected:
     void paintEvent(QPaintEvent *event) override;
     bool is_hit;
