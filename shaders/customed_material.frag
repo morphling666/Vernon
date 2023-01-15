@@ -177,26 +177,26 @@ vec3 calcProgCoord() {
     progCoord = progCoord * 0.5 + 0.5;
     return progCoord;
 }
-vec3 constant_0() {
-	return vec3(0.505882, 1.000000, 0.917647);
+vec3 constant_1() {
+	return vec3(0.913725, 1.000000, 0.470588);
 }
 
-uniform vec3 BlinnPhongMaterial1_emissive_factor;
-uniform vec4 BlinnPhongMaterial1_base_color_factor;
-uniform int BlinnPhongMaterial1_illum;
-uniform float BlinnPhongMaterial1_strength;
-uniform float BlinnPhongMaterial1_d;
-uniform vec3 BlinnPhongMaterial1_kd;
-uniform float BlinnPhongMaterial1_Ns;
-uniform vec3 BlinnPhongMaterial1_ke;
-uniform vec3 BlinnPhongMaterial1_ks;
-uniform vec3 BlinnPhongMaterial1_emissive_color;
-uniform float BlinnPhongMaterial1_Ni;
-uniform vec3 BlinnPhongMaterial1_ka;
-uniform vec3 BlinnPhongMaterial1_occlusion_color;
-uniform vec3 BlinnPhongMaterial1_normal;
+uniform vec3 BlinnPhongMaterial0_emissive_factor;
+uniform vec4 BlinnPhongMaterial0_base_color_factor;
+uniform int BlinnPhongMaterial0_illum;
+uniform float BlinnPhongMaterial0_strength;
+uniform float BlinnPhongMaterial0_d;
+uniform vec3 BlinnPhongMaterial0_kd;
+uniform float BlinnPhongMaterial0_Ns;
+uniform vec3 BlinnPhongMaterial0_ke;
+uniform vec3 BlinnPhongMaterial0_ks;
+uniform vec3 BlinnPhongMaterial0_emissive_color;
+uniform float BlinnPhongMaterial0_Ni;
+uniform vec3 BlinnPhongMaterial0_ka;
+uniform vec3 BlinnPhongMaterial0_occlusion_color;
+uniform vec3 BlinnPhongMaterial0_normal;
 
-vec3 blinnPhong1(vec3 base_color) {
+vec3 blinnPhong0(vec3 base_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
@@ -219,17 +219,17 @@ vec3 blinnPhong1(vec3 base_color) {
          vec3 view_norm = normalize(cameraPos - outPos);
          vec3 middle = normalize(view_norm + light_dir_norm);
          vec3 La = outLa;
-	La = 0.05 * BlinnPhongMaterial1_ka * color;
-	vec3 Ls = BlinnPhongMaterial1_ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
+	La = 0.05 * BlinnPhongMaterial0_ka * color;
+	vec3 Ls = BlinnPhongMaterial0_ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
 	vec3 res_color = Ld + Ls + La;
          res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
          return res_color;
 }
 
 vec3 material_func() {
-	vec3 ConstantVector30_output_out = constant_0();
-	vec3 BlinnPhongMaterial1_input_base_color = ConstantVector30_output_out;
-	return blinnPhong1(BlinnPhongMaterial1_input_base_color);
+	vec3 ConstantVector31_output_out = constant_1();
+	vec3 BlinnPhongMaterial0_input_base_color = ConstantVector31_output_out;
+	return blinnPhong0(BlinnPhongMaterial0_input_base_color);
 }
 void main()
      {

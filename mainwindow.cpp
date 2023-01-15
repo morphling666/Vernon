@@ -3,7 +3,7 @@
 #include <QToolBar>
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::MainWindow) {
+    : QMainWindow(parent), material_editor(NULL), ui(new Ui::MainWindow) {
     ui->setupUi(this);
     ui->openGLWidget->setMouseTracking(true);
     connect(ui->actionload_file_obj, SIGNAL(triggered()), this,
@@ -70,7 +70,6 @@ MainWindow::MainWindow(QWidget *parent)
             SLOT(active_extrusion_stroke()));
     connect(ui->moveStroke, SIGNAL(clicked()), this,
             SLOT(active_move_stroke()));
-
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
     ui->tabWidget->setTabText(2, "Animation");
@@ -182,7 +181,8 @@ void MainWindow::set_render_option() {
 }
 
 void MainWindow::create_material() {
-    material_editor.reset(new MaterialEditor(this));
+    if (!material_editor)
+        material_editor = new MaterialEditor(this);
     material_editor->showMaximized();
 }
 
@@ -214,7 +214,11 @@ void MainWindow::active_move_stroke() {
     ui->openGLWidget->active_stroke(Vernon::MOVE_STROKE);
 }
 
-MainWindow::~MainWindow() { delete ui; }
+MainWindow::~MainWindow() {
+    if (material_editor)
+        delete material_editor;
+    delete ui;
+}
 
 void MainWindow::on_tabWidget_tabBarClicked(int index) {
     // printf("index=%d\n", index);

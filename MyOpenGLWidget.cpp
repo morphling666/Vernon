@@ -20,14 +20,13 @@ void MyOpenGLWidget::initializeGL() {
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     scene->initScene();
+    VernonTimer::sceneStartup();
 }
 
 void MyOpenGLWidget::paintGL() {
 
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    VernonTimer::sceneStartup();
     scene->render();
 }
 
@@ -49,7 +48,7 @@ void MyOpenGLWidget::reconstruct_mesh(std::string &points_cloud_file) {
 void MyOpenGLWidget::load_gltf(std::string &gltf_file) {
     GLTF gltf;
     gltf.loadGLTF(gltf_file);
-    gltf.addToScene(scene);
+    gltf.addToScene(scene.get());
     update();
 }
 
@@ -328,7 +327,4 @@ void MyOpenGLWidget::active_stroke(Vernon::StrokeType type) {
 }
 
 MyOpenGLWidget::~MyOpenGLWidget() {
-    delete scene;
-    // delete voro;
-    // delete sphere;
 }

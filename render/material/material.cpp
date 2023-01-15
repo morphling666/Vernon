@@ -105,7 +105,6 @@ void Material::setShader(const std::string &mat_shader) {
     target_file << mat_shader + main_str;
     template_file.close();
     target_file.close();
-    //shader.shaderInit(vernon_base_dir + "shaders/material_template.vert", target_frag);
     shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert", vernon_base_dir + "shaders/customed_material.frag");
 }
 
@@ -122,6 +121,7 @@ void Material::loadUniformData() {
             sampler.generateSamplerID(shader);
             int sampler_id = sampler.sampler;
             attr.ptr = &sampler_id;
+            // std::cout << "sampler id = " << sampler_id << std::endl;
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             Texture tex;
             tex.bindTexture(GL_TEXTURE0 + sampler_id, GL_TEXTURE_2D, sampler.tex_id);
@@ -129,29 +129,45 @@ void Material::loadUniformData() {
             if (attr.type == SCALE_INT) {
                 int val = std::any_cast<int>(attr.value);
                 attr.ptr = &val;
-                //std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
+//                int *val_ = new int;
+//                *val_ = std::any_cast<int>(attr.value);
+//                attr.ptr = val_;
+                // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == SCALE_FLOAT) {
                 float val = std::any_cast<float>(attr.value);
-                //std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 attr.ptr = &val;
+//                float *val_ = new float;
+//                *val_ = std::any_cast<float>(attr.value);
+//                attr.ptr = val_;
+                // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR2) {
-                attr.ptr = std::any_cast<Eigen::Vector2f>(attr.value).data();
+                // attr.ptr = std::any_cast<Eigen::Vector2f>(attr.value).data();
+                Eigen::Vector2f val = std::any_cast<Eigen::Vector2f>(attr.value);
+                attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR3) {
-                //std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl;
-                attr.ptr = std::any_cast<Eigen::Vector3f>(attr.value).data();
+                // std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl;
+                // attr.ptr = std::any_cast<Eigen::Vector3f>(attr.value).data();
+                Eigen::Vector3f val = std::any_cast<Eigen::Vector3f>(attr.value);
+                attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR4) {
-                //std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl;
-                attr.ptr = std::any_cast<Eigen::Vector4f>(attr.value).data();
+                // std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl;
+                // attr.ptr = std::any_cast<Eigen::Vector4f>(attr.value).data();
+                Eigen::Vector4f val = std::any_cast<Eigen::Vector4f>(attr.value);
+                attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == MATRIX3x3) {
-                attr.ptr = std::any_cast<Eigen::Matrix3f>(attr.value).data();
+                // attr.ptr = std::any_cast<Eigen::Matrix3f>(attr.value).data();
+                Eigen::Matrix3f val = std::any_cast<Eigen::Matrix3f>(attr.value);
+                attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == MATRIX4x4) {
-                attr.ptr = std::any_cast<Eigen::Matrix4f>(attr.value).data();
+                // attr.ptr = std::any_cast<Eigen::Matrix4f>(attr.value).data();
+                Eigen::Matrix4f val = std::any_cast<Eigen::Matrix4f>(attr.value);
+                attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             }
         }
@@ -163,6 +179,11 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     ka = Eigen::Vector3f(0.005, 0.005, 0.005);
     kd = Eigen::Vector3f(0.5, 0.5, 0.5);
     ks = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
+    ke.setZero();
+    Ni = 1.0;
+    Ns = 32.0;
+    d = 1.0;
+    illum = 1;
     base_color_factor.setOnes();
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");
@@ -174,6 +195,11 @@ BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eig
     ka = ambient;
     kd = diffuse;
     ks = specular;
+    ke.setZero();
+    Ni = 1.0;
+    Ns = 32.0;
+    d = 1.0;
+    illum = 1;
     base_color_factor.setOnes();
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/default.vert", vernon_base_dir + "shaders/default.frag");

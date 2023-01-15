@@ -143,7 +143,7 @@ public:
 
     void retranslateUi(QMainWindow *MaterialEditor)
     {
-        MaterialEditor->setWindowTitle(QCoreApplication::translate("MaterialEditor", "MainWindow", nullptr));
+        MaterialEditor->setWindowTitle(QCoreApplication::translate("MaterialEditor", "Material Editor", nullptr));
         actionsave->setText(QCoreApplication::translate("MaterialEditor", "save", nullptr));
         actionpreview->setText(QCoreApplication::translate("MaterialEditor", "preview", nullptr));
         actionOpen->setText(QCoreApplication::translate("MaterialEditor", "Open", nullptr));

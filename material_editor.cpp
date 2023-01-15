@@ -1,4 +1,5 @@
-#include "material_editor.h"
+//#include "material_editor.h"
+#include "mainwindow.h"
 #include "ui_material_editor.h"
 #include <QGridLayout>
 #include <QSpinBox>
@@ -23,6 +24,7 @@ MaterialEditor::MaterialEditor(QWidget *parent) :
     connect(ui->actioncompile, SIGNAL(triggered()), this,
             SLOT(compileMaterial()));
     addCategory();
+    setAttribute(Qt::WA_DeleteOnClose);
     std::cout<<"init_window="<<this<<std::endl;
 }
 
@@ -192,6 +194,8 @@ void MaterialEditor::propertyPanelDisplay(MaterialNodeWidget *wn_widget) {
 
 MaterialEditor::~MaterialEditor()
 {
+    MainWindow *main_window = dynamic_cast<MainWindow *>(parent());
+    main_window->material_editor = NULL;
     delete tree_widget;
     delete ui;
 }

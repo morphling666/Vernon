@@ -49,7 +49,7 @@ void MaterialWidget::setMaterial(std::shared_ptr<Vernon::Material> &material) {
 //            prev_timpstamp = timestamp;
 //        }
 //    }
-    repaint();
+    update();
 }
 
 void MaterialWidget::paintGL() {
@@ -57,8 +57,9 @@ void MaterialWidget::paintGL() {
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    if (scene)
+    if (scene) {
         scene->render();
+    }
 }
 
 void MaterialWidget::mousePressEvent(QMouseEvent *event) {
