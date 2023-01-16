@@ -2229,9 +2229,7 @@ void PolygonMesh::ComputeVertexNormal() {
         Vector3f normal =
             ComputeNormal(it->second->position, getAdjacentEdge(i));
         vertex_map[i]->normal = normal;
-//        if (it->second->normal == Vector3f::Zero()) {
-//            vertex_map[i]->normal = normal;
-//        }
+        // std::cout << "normal x="<<normal.x() <<",y="<<normal.y()<<",z="<<normal.z()<<std::endl;
     }
 }
 

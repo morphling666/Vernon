@@ -210,24 +210,26 @@ vec3 calcProgCoord() {
     progCoord = progCoord * 0.5 + 0.5;
     return progCoord;
 }
-vec3 constant_1() {
-	return vec3(0.117647, 0.160784, 1.000000);
-}
+uniform float time_ms;
 
-uniform vec3 BlinnPhongMaterial0_emissive_factor;
-uniform int BlinnPhongMaterial0_illum;
-uniform float BlinnPhongMaterial0_shininess;
-uniform float BlinnPhongMaterial0_Ni;
-uniform vec3 BlinnPhongMaterial0_emissive_color;
-uniform float BlinnPhongMaterial0_strength;
-uniform float BlinnPhongMaterial0_d;
-uniform vec3 BlinnPhongMaterial0_specular_color;
-uniform vec3 BlinnPhongMaterial0_occlusion_color;
-uniform vec3 BlinnPhongMaterial0_ambient_color;
-uniform vec4 BlinnPhongMaterial0_base_color_factor;
-uniform vec3 BlinnPhongMaterial0_normal;
 
-vec3 blinnPhong0(vec3 diffuse_color) {
+
+uniform sampler2D TextureSampler0_Sampler;
+
+uniform vec3 BlinnPhongMaterial1_emissive_factor;
+uniform int BlinnPhongMaterial1_illum;
+uniform float BlinnPhongMaterial1_shininess;
+uniform float BlinnPhongMaterial1_Ni;
+uniform vec3 BlinnPhongMaterial1_emissive_color;
+uniform float BlinnPhongMaterial1_strength;
+uniform float BlinnPhongMaterial1_d;
+uniform vec3 BlinnPhongMaterial1_specular_color;
+uniform vec3 BlinnPhongMaterial1_occlusion_color;
+uniform vec3 BlinnPhongMaterial1_ambient_color;
+uniform vec4 BlinnPhongMaterial1_base_color_factor;
+uniform vec3 BlinnPhongMaterial1_normal;
+
+vec3 blinnPhong1(vec3 diffuse_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
@@ -262,18 +264,27 @@ vec3 blinnPhong0(vec3 diffuse_color) {
          vec3 view_norm = normalize(cameraPos - outPos);
          vec3 middle = normalize(view_norm + light_dir_norm);
          vec3 La = outLa;
-	La = 0.05 * BlinnPhongMaterial0_ambient_color * kd;
-	float specular = pow(max(dot(middle, pos_normal), 0), BlinnPhongMaterial0_shininess);
-	vec3 Ls = BlinnPhongMaterial0_specular_color * radiance * specular;
+	La = 0.05 * BlinnPhongMaterial1_ambient_color * kd;
+	float specular = pow(max(dot(middle, pos_normal), 0), BlinnPhongMaterial1_shininess);
+	vec3 Ls = BlinnPhongMaterial1_specular_color * radiance * specular;
 	vec3 res_color = Ld + Ls + La;
          res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
          return res_color;
 }
 
 vec3 material_func() {
-	vec3 ConstantVector31_output_out = constant_1();
-	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_out;
-	return blinnPhong0(BlinnPhongMaterial0_input_diffuse_color);
+	float GlobalTime2_output_out = time_ms;
+	vec2 TextureCoord5_output_out = texCoord;
+	float Add3_input_B = GlobalTime2_output_out;
+	float Add3_input_A = GlobalTime2_output_out;
+	float Add3_output_out = Add3_input_A + Add3_input_B;
+	float Add4_input_B = TextureCoord5_output_out;
+	float Add4_input_A = Add3_output_out;
+	float Add4_output_out = Add4_input_A + Add4_input_B;
+	vec2 TextureSampler0_input_UVs = Add4_output_out;
+	vec3 TextureSampler0_output_RGBA = texture(TextureSampler0_Sampler, TextureSampler0_input_UVs).rgb;
+	vec3 BlinnPhongMaterial1_input_diffuse_color = TextureSampler0_output_RGBA;
+	return blinnPhong1(BlinnPhongMaterial1_input_diffuse_color);
 }
 void main()
      {
@@ -282,7 +293,7 @@ void main()
          vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
          //visibility = simpleShadowMap(progCoord);
          //visibility = PCF(progCoord, texelSize.x);
-         //visibility = PCSS(progCoord);
+         visibility = PCSS(progCoord);
          vec3 color = material_func();
          //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
          //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
