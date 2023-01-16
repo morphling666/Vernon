@@ -421,11 +421,11 @@ void Scene::initScene() {
 //    Eigen::Vector3f lightDir(0, -1, -1);
 //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
-     Eigen::Vector3f pos(0, 300, 300);
-     Eigen::Vector3f intensity(10000, 10000, 10000);
-     Eigen::Vector3f radiance(2, 2, 2);
-     Eigen::Vector3f lightDir(0, -1, -1);
-     unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+//     Eigen::Vector3f pos(0, 300, 300);
+//     Eigen::Vector3f intensity(10000, 10000, 10000);
+//     Eigen::Vector3f radiance(2, 2, 2);
+//     Eigen::Vector3f lightDir(0, -1, -1);
+//     unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
      //unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     // spolt light
 //    unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
@@ -433,6 +433,11 @@ void Scene::initScene() {
 //                                                      Eigen::Vector3f(9000, 9000, 9000),
 //                                                      glm::cos(glm::radians(12.5f)),
 //                                                      glm::cos(glm::radians(17.5f))));
+    // terrain light
+    Eigen::Vector3f pos(0, 300, 300);
+    Eigen::Vector3f radiance(5, 5, 5);
+    Eigen::Vector3f lightDir(0, -1, -1);
+    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     AddLight(std::move(default_light));
 
     projection = glm::mat4(1.0f);

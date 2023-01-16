@@ -83,7 +83,7 @@ void Material::setShader(const std::string &mat_shader) {
         vec2 texelSize = 1.0 / textureSize(shadowMap, 0);\n \
         //visibility = simpleShadowMap(progCoord);\n \
         //visibility = PCF(progCoord, texelSize.x);\n \
-        //visibility = PCSS(progCoord);\n \
+        visibility = PCSS(progCoord);\n \
         vec3 color = material_func();\n \
         //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;\n \
         //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;\n \

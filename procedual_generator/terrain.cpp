@@ -149,6 +149,7 @@ void Terrain::generate() {
         height_map.emplace_back(z);
         nodes_position.emplace_back(Vector3f(x, y, 0.0));
     }
+    cout<<"before gen dv"<<endl;
     voro->genDVPair(nodes_position);
     cout<<"gen dv"<<endl;
     std::unique_ptr<Graph> graph = voro->getDelaunay()->mapToGraph();
@@ -407,14 +408,12 @@ void Terrain::generate() {
     for(auto it = vertex.begin(); it != vertex.end(); ++it) {
         it->second->tex.x() = (it->second->position.x() + width) / (2.0 * width);
         it->second->tex.y() = (it->second->position.y() + height) / (2.0 * height);
-//        it->second->tex.x() = (it->second->position.x() + width);
-//        it->second->tex.y() = (it->second->position.y() + height);
         float noise = fractalNoise(Vector2f(it->second->position.x(), it->second->position.y()),
                                    4, 0.5, 5.0, 0.5);
         height_map[it->first] += noise;
         it->second->position.z() = height_map[it->first];
     }
-    //voro->getDelaunay()->meshUpdate();
+    // voro->getDelaunay()->meshUpdate();
     int point_size = height_map.size();
     float radius = 200;
     vector<float> uplifted(point_size);
@@ -439,10 +438,9 @@ void Terrain::generate() {
     Erosion erosion(voro->getDelaunay(), height_map, nodes_position, uplifted, 20000);
     erosion.run();
     cout<<"erosion end"<<endl;
-    shared_ptr<BlinnPhongMaterial> material = make_unique<BlinnPhongMaterial>();
-    material->setShininess(5.0);
-    material->setDiffuseMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
-    material->setSpecularColor(Eigen::Vector3f(0.1, 0.1, 0.1));
+    shared_ptr<PBRMaterial> material = make_shared<PBRMaterial>(0.9, 0.1);
+    material->setAlbedoMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
+    material->setNormalMap(vernon_base_dir + "models/cave/siEoZ_2K_Normal_LOD0.jpg");
     voro->getDelaunay()->applyMaterial(material);
     terrain = voro->getDelaunay();
 //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {

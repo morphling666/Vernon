@@ -192,7 +192,14 @@ public:
     PBRMaterial(const PBRMaterial &material);
     PBRMaterial &operator=(const PBRMaterial &material);
     void loadUniformData() override;
-    // void setDiffuseTexture(const std::string &filename);
+    void setAlbedoMap(const std::string &filename) {
+        Texture tex;
+        diffuseTextureId = tex.loadTexture(filename);
+    }
+    void setNormalMap(const std::string &filename) {
+        Texture tex;
+        normTextureId = tex.loadTexture(filename);
+    }
     float &getRoughness() { return roughness; }
     float &getMetallic() { return metallic; }
     GLuint &getEmuTextureId() { return EmuTextureId; }
