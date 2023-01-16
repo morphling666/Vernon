@@ -23,16 +23,16 @@ class PointLight : public Light {
 public:
     PointLight() {
         constant = 1.0;
-        linear = 0.0014;
-        quadratic = 0.000007;
+        linear = 0.09;
+        quadratic = 0.032;
         position = Eigen::Vector3f(0, 100, 100);
         intensity = Eigen::Vector3f(10000, 10000, 10000);
         type = POINT_LIGHT;
     }
-    PointLight(Eigen::Vector3f &inten, Eigen::Vector3f &pos) {
+    PointLight(const Eigen::Vector3f &inten, const Eigen::Vector3f &pos) {
         constant = 1.0;
-        linear = 0.0014;
-        quadratic = 0.000007;
+        linear = 0.09;
+        quadratic = 0.032;
         intensity = inten;
         position = pos;
         type = POINT_LIGHT;
@@ -72,8 +72,8 @@ public:
         radiance = Eigen::Vector3f(10, 10, 10);
         type = DIRECTIONAL_LIGHT;
     }
-    DirectionalLight(Eigen::Vector3f &rad, Eigen::Vector3f &dir,
-                     Eigen::Vector3f &pos) {
+    DirectionalLight(const Eigen::Vector3f &rad, const Eigen::Vector3f &dir,
+                     const Eigen::Vector3f &pos) {
         direction = dir;
         radiance = rad;
         position = pos;
@@ -99,27 +99,48 @@ public:
     ~DirectionalLight() {}
 };
 
-class SpotLight: public Light {
-    SpotLight() {
-        cuffoff = M_PI / 6.0;
+class SpotLight: public PointLight {
+public:
+    SpotLight(): PointLight() {
+        constant = 1.0;
+        linear = 0.09;
+        quadratic = 0.032;
+        cutoff = std::cos(M_PI / 12.0);
+        outer_cutoff = std::cos(M_PI / 4.0);
         direction = Eigen::Vector3f(0.0f, -1.0f, 0.0f);
         position = Eigen::Vector3f(0.0f, 100.0f, 0.0f);
+        intensity = Eigen::Vector3f(10000, 10000, 10000);
         type = SPOT_LIGHT;
     }
-    SpotLight(const Eigen::Vector3f &pos, Eigen::Vector3f &dir, float angle) {
+    SpotLight(const Eigen::Vector3f &pos, const Eigen::Vector3f &dir, const Eigen::Vector3f &inten, float inner, float outer) {
+        constant = 1.0;
+        linear = 0.09;
+        quadratic = 0.032;
+        intensity = inten;
         direction = dir;
         position = pos;
-        cuffoff = angle;
+        cutoff = inner;
+        outer_cutoff = outer;
         type = SPOT_LIGHT;
     }
     SpotLight(const SpotLight &sl) {
-        cuffoff = sl.cuffoff;
+        constant = sl.constant;
+        linear = sl.linear;
+        quadratic = sl.quadratic;
+        intensity = sl.intensity;
+        cutoff = sl.cutoff;
+        outer_cutoff = sl.outer_cutoff;
         direction = sl.direction;
         position = sl.position;
         type = sl.type;
     }
     SpotLight &operator=(const SpotLight &sl) {
-        cuffoff = sl.cuffoff;
+        constant = sl.constant;
+        linear = sl.linear;
+        quadratic = sl.quadratic;
+        intensity = sl.intensity;
+        cutoff = sl.cutoff;
+        outer_cutoff = sl.outer_cutoff;
         direction = sl.direction;
         position = sl.position;
         type = sl.type;
@@ -128,7 +149,8 @@ class SpotLight: public Light {
     glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
                                Eigen::Vector3f &right_top);
     Eigen::Vector3f direction;
-    float cuffoff;
+    float cutoff;
+    float outer_cutoff;
 };
 
 }

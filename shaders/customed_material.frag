@@ -1,12 +1,19 @@
 #version 330 core
 
 uniform vec3 cameraPos;
+
 uniform vec3 lightColor;
 uniform vec3 lightPos;
 uniform vec3 lightDir;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;
+uniform float constant;
+uniform float linear;
+uniform float quadratic;
+uniform float cutoff;
+uniform float outer_cutoff;
+
 uniform int material_type;
 
 in highp vec3 outNormal;
@@ -22,6 +29,7 @@ uniform sampler2D EavgMap;
 
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
+#define SPOT_LIGHT              2
 
 #define BLINNPHONG_MATERIAL     1
 #define PBR_MATERIAL            2
@@ -179,15 +187,11 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 vec3 constant_1() {
-	return vec3(0.729412, 1.000000, 0.419608);
-}
-
-vec3 constant_2() {
-	return vec3(1.000000, 0.698039, 0.180392);
+	return vec3(0.262745, 1.000000, 0.596078);
 }
 
 
-uniform sampler2D TextureSampler3_Sampler;
+uniform sampler2D TextureSampler2_Sampler;
 
 uniform vec3 BlinnPhongMaterial0_emissive_factor;
 uniform int BlinnPhongMaterial0_illum;
@@ -196,22 +200,35 @@ uniform float BlinnPhongMaterial0_Ni;
 uniform vec3 BlinnPhongMaterial0_emissive_color;
 uniform float BlinnPhongMaterial0_strength;
 uniform float BlinnPhongMaterial0_d;
+uniform vec3 BlinnPhongMaterial0_specular_color;
 uniform vec3 BlinnPhongMaterial0_occlusion_color;
 uniform vec3 BlinnPhongMaterial0_ambient_color;
 uniform vec4 BlinnPhongMaterial0_base_color_factor;
 
-vec3 blinnPhong0(vec3 normal, vec3 diffuse_color, vec3 specular_color) {
+vec3 blinnPhong0(vec3 normal, vec3 diffuse_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
              vec3 light_dir = lightPos - outPos;
              light_dir_norm = normalize(light_dir);
              float r_square = dot(light_dir, light_dir);
-             radiance = intensity / r_square;
+             float distance = length(light_dir);
+             radiance = intensity / (constant + linear * distance + quadratic * r_square);
          }
          else if(lightType == DIRECTIONAL_LIGHT) {
              light_dir_norm = -normalize(lightDir);
              radiance = lightRadiance;
+         }
+         else if (lightType == SPOT_LIGHT) {
+             // spotlight (soft edges)
+             vec3 light_dir = lightPos - outPos;
+             light_dir_norm = normalize(light_dir);
+             float theta = dot(light_dir_norm, normalize(-lightDir));
+             float r_square = dot(light_dir, light_dir);
+             float epsilon = (cutoff - outer_cutoff);
+             float intens = clamp((theta - outer_cutoff) / epsilon, 0.0, 1.0);
+             float distance = length(light_dir);
+             radiance = (intens * intensity) / (constant + linear * distance + quadratic * r_square);
          }
 	vec3 kd = diffuse_color;
 	vec3 t, b;
@@ -225,7 +242,7 @@ vec3 blinnPhong0(vec3 normal, vec3 diffuse_color, vec3 specular_color) {
          vec3 La = outLa;
 	La = 0.05 * BlinnPhongMaterial0_ambient_color * kd;
 	float specular = pow(max(dot(middle, pos_normal), 0), BlinnPhongMaterial0_shininess);
-	vec3 Ls = specular_color * radiance * specular;
+	vec3 Ls = BlinnPhongMaterial0_specular_color * radiance * specular;
 	vec3 res_color = Ld + Ls + La;
          res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
          return res_color;
@@ -233,14 +250,12 @@ vec3 blinnPhong0(vec3 normal, vec3 diffuse_color, vec3 specular_color) {
 
 vec3 material_func() {
 	vec3 ConstantVector31_output_out = constant_1();
-	vec3 ConstantVector32_output_out = constant_2();
-	vec2 TextureCoord4_output_out = texCoord;
-	vec2 TextureSampler3_input_UVs = TextureCoord4_output_out;
-	vec3 TextureSampler3_output_RGBA = texture(TextureSampler3_Sampler, TextureSampler3_input_UVs).rgb;
-	vec3 BlinnPhongMaterial0_input_normal = TextureSampler3_output_RGBA;
-	vec3 BlinnPhongMaterial0_input_specular_color = ConstantVector32_output_out;
+	vec2 TextureCoord3_output_out = texCoord;
+	vec2 TextureSampler2_input_UVs = TextureCoord3_output_out;
+	vec3 TextureSampler2_output_RGBA = texture(TextureSampler2_Sampler, TextureSampler2_input_UVs).rgb;
+	vec3 BlinnPhongMaterial0_input_normal = TextureSampler2_output_RGBA;
 	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_out;
-	return blinnPhong0(BlinnPhongMaterial0_input_normal, BlinnPhongMaterial0_input_diffuse_color, BlinnPhongMaterial0_input_specular_color);
+	return blinnPhong0(BlinnPhongMaterial0_input_normal, BlinnPhongMaterial0_input_diffuse_color);
 }
 void main()
      {

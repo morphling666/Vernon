@@ -1,12 +1,19 @@
 #version 330 core
 
 uniform vec3 cameraPos;
+
 uniform vec3 lightColor;
 uniform vec3 lightPos;
 uniform vec3 lightDir;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;
+uniform float constant;
+uniform float linear;
+uniform float quadratic;
+uniform float cutoff;
+uniform float outer_cutoff;
+
 uniform int material_type;
 
 in highp vec3 outNormal;
@@ -22,6 +29,7 @@ uniform sampler2D EavgMap;
 
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
+#define SPOT_LIGHT              2
 
 #define BLINNPHONG_MATERIAL     1
 #define PBR_MATERIAL            2

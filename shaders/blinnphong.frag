@@ -11,6 +11,11 @@ uniform vec3 lightDir;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;
+uniform float constant;
+uniform float linear;
+uniform float quadratic;
+uniform float cutoff;
+uniform float outer_cutoff;
 
 uniform int material_type;
 uniform float strength;
@@ -32,9 +37,7 @@ uniform sampler2D occlusionMap;
 
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
-
-#define BLINNPHONG_MATERIAL     1
-#define PBR_MATERIAL            2
+#define SPOT_LIGHT              2
 
 #define NUM_SAMPLES 20
 #define BLOCKER_SEARCH_NUM_SAMPLES NUM_SAMPLES
@@ -194,18 +197,27 @@ vec3 ApplyTangentNormalMap() {
 vec3 blinnPhong() {
     vec3 light_dir_norm = vec3(0, 0, -1);
     vec3 radiance = vec3(1.0);
-    if(lightType == POINT_LIGHT) {
+    if (lightType == POINT_LIGHT) {
         vec3 light_dir = lightPos - outPos;
         light_dir_norm = normalize(light_dir);
         float r_square = dot(light_dir, light_dir);
-        radiance = intensity / r_square;
-//        float distance    = length(light_dir);
-//        float attenuation = 1.0 / (constant + linear * distance + quadratic * (distance * distance));
-//        radiance = intensity * attenuation;
+        // attenuation
+        float distance = length(light_dir);
+        radiance = intensity / (constant + linear * distance + quadratic * r_square);
     }
-    else if(lightType == DIRECTIONAL_LIGHT) {
+    else if (lightType == DIRECTIONAL_LIGHT) {
         light_dir_norm = -normalize(lightDir);
         radiance = lightRadiance;
+    } else if (lightType == SPOT_LIGHT) {
+        // spotlight (soft edges)
+        vec3 light_dir = lightPos - outPos;
+        light_dir_norm = normalize(light_dir);
+        float theta = dot(light_dir_norm, normalize(-lightDir));
+        float r_square = dot(light_dir, light_dir);
+        float epsilon = (cutoff - outer_cutoff);
+        float intens = clamp((theta - outer_cutoff) / epsilon, 0.0, 1.0);
+        float distance = length(light_dir);
+        radiance = (intens * intensity) / (constant + linear * distance + quadratic * r_square);
     }
     vec3 color = kd;
     // diffuse color
