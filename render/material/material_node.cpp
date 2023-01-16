@@ -83,11 +83,23 @@ std::string &BlinnPhongMaterialNode::codeGenerate() {
             vec3 light_dir = lightPos - outPos;\n \
             light_dir_norm = normalize(light_dir);\n \
             float r_square = dot(light_dir, light_dir);\n \
-            radiance = intensity / r_square;\n \
+            float distance = length(light_dir);\n \
+            radiance = intensity / (constant + linear * distance + quadratic * r_square);\n \
         }\n \
         else if(lightType == DIRECTIONAL_LIGHT) {\n \
             light_dir_norm = -normalize(lightDir);\n \
             radiance = lightRadiance;\n \
+        }\n \
+        else if (lightType == SPOT_LIGHT) {\n \
+            // spotlight (soft edges)\n \
+            vec3 light_dir = lightPos - outPos;\n \
+            light_dir_norm = normalize(light_dir);\n \
+            float theta = dot(light_dir_norm, normalize(-lightDir));\n \
+            float r_square = dot(light_dir, light_dir);\n \
+            float epsilon = (cutoff - outer_cutoff);\n \
+            float intens = clamp((theta - outer_cutoff) / epsilon, 0.0, 1.0);\n \
+            float distance = length(light_dir);\n \
+            radiance = (intens * intensity) / (constant + linear * distance + quadratic * r_square);\n \
         }\n";
     if (param_list.find("diffuse_color") != param_list.end()) {
         function_code += "\tvec3 kd = diffuse_color;\n";

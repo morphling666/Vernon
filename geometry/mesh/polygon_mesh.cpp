@@ -377,12 +377,30 @@ void PolygonMesh::renderFace() {
                     PointLight *pl = dynamic_cast<PointLight *>(light.get());
                     shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1,
                                                   "intensity");
-//                    shader.SetUniformLocation(&(pl->constant), SCALE_FLOAT, 1,
-//                                                  "constant");
-//                    shader.SetUniformLocation(&(pl->linear), SCALE_FLOAT, 1,
-//                                                  "linear");
-//                    shader.SetUniformLocation(&(pl->quadratic), SCALE_FLOAT, 1,
-//                                                  "quadratic");
+                    shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1,
+                                                  "constant");
+                    shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1,
+                                                  "linear");
+                    shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1,
+                                                  "quadratic");
+                } else if (light->type == SPOT_LIGHT) {
+                    SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                    shader.SetUniformLocation(sl->position.data(), VECTOR3, 1,
+                                                  "lightPos");
+                    shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1,
+                                                  "lightDir");
+                    shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1,
+                                                  "intensity");
+                    shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1,
+                                                  "cutoff");
+                    shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1,
+                                                  "outer_cutoff");
+                    shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1,
+                                                  "constant");
+                    shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1,
+                                                  "linear");
+                    shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1,
+                                                  "quadratic");
                 }
                 shader.SetUniformLocation(&(light->type), SCALE_INT, 1,
                                               "lightType");
