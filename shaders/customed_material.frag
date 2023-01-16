@@ -101,7 +101,15 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
 }
 
 float simpleShadowMap(vec3 progCoord) {
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
     //float bias = 0.005;
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -118,7 +126,15 @@ float simpleShadowMap(vec3 progCoord) {
 float findBlocker(vec3 progCoord) {
     float depth = 0.0;
     int blockers = 0;
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
 
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -144,7 +160,15 @@ float findBlocker(vec3 progCoord) {
 }
 
 float PCF(vec3 progCoord, float filter_size) {
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
 
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -187,11 +211,8 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 vec3 constant_1() {
-	return vec3(0.262745, 1.000000, 0.596078);
+	return vec3(0.117647, 0.160784, 1.000000);
 }
-
-
-uniform sampler2D TextureSampler2_Sampler;
 
 uniform vec3 BlinnPhongMaterial0_emissive_factor;
 uniform int BlinnPhongMaterial0_illum;
@@ -204,8 +225,9 @@ uniform vec3 BlinnPhongMaterial0_specular_color;
 uniform vec3 BlinnPhongMaterial0_occlusion_color;
 uniform vec3 BlinnPhongMaterial0_ambient_color;
 uniform vec4 BlinnPhongMaterial0_base_color_factor;
+uniform vec3 BlinnPhongMaterial0_normal;
 
-vec3 blinnPhong0(vec3 normal, vec3 diffuse_color) {
+vec3 blinnPhong0(vec3 diffuse_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
@@ -232,9 +254,9 @@ vec3 blinnPhong0(vec3 normal, vec3 diffuse_color) {
          }
 	vec3 kd = diffuse_color;
 	vec3 t, b;
-             LocalBasis(outNormal, t, b);
-             vec3 nt = normal * 2.0 - 1.0;
-             vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
+                 LocalBasis(outNormal, t, b);
+                 vec3 nt = vec3(0, 0, 1);
+                 vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
 	float diff = max(dot(light_dir_norm, pos_normal), 0);
 	vec3 Ld = kd * radiance * diff;
          vec3 view_norm = normalize(cameraPos - outPos);
@@ -250,12 +272,8 @@ vec3 blinnPhong0(vec3 normal, vec3 diffuse_color) {
 
 vec3 material_func() {
 	vec3 ConstantVector31_output_out = constant_1();
-	vec2 TextureCoord3_output_out = texCoord;
-	vec2 TextureSampler2_input_UVs = TextureCoord3_output_out;
-	vec3 TextureSampler2_output_RGBA = texture(TextureSampler2_Sampler, TextureSampler2_input_UVs).rgb;
-	vec3 BlinnPhongMaterial0_input_normal = TextureSampler2_output_RGBA;
 	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_out;
-	return blinnPhong0(BlinnPhongMaterial0_input_normal, BlinnPhongMaterial0_input_diffuse_color);
+	return blinnPhong0(BlinnPhongMaterial0_input_diffuse_color);
 }
 void main()
      {

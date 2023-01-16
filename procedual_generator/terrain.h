@@ -43,7 +43,7 @@ protected:
     std::vector<EdgePair> constrained_edges;
     Shader river_shader;
     Shader ridge_shader;
-    TextureEntry texture;
+
     Scene *scene;
 };
 
