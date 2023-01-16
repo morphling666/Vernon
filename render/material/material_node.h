@@ -136,9 +136,7 @@ class BlinnPhongMaterialNode : public MaterialNode
 {
 public:
     BlinnPhongMaterialNode() {
-        insertInput<Eigen::Vector3f>("base_color", Eigen::Vector3f::Zero());
         insertInput<Eigen::Vector3f>("normal", Eigen::Vector3f(0.5, 0.5, 0.5));
-        insertInput<Eigen::Vector3f>("emissive_color", Eigen::Vector3f::Zero());
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         BlinnPhongMaterial material;
         reflection::TypeInfo<BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto&& var) {
@@ -160,7 +158,10 @@ public:
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "blinnPhong" + std::to_string(node_id);
-        expr["base_color"] = "\tvec3 color = vec3(0.0);\n";
+        std::string prefix = node_name + std::to_string(node_id);
+        expr["diffuse_color"] = "\tvec3 kd = " + prefix + "_diffuse_color;\n";
+        expr["specular_color"] = "\tvec3 ks = " + prefix + "_specular_color;\n";
+        expr["ambient_color"] = "\tvec3 ka = " + prefix + "_ambient_color;\n";
         expr["normal"] = "\tvec3 t, b;\n \
                 LocalBasis(outNormal, t, b);\n \
                 vec3 nt = vec3(0, 0, 1);\n \

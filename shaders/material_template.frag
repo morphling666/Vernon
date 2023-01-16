@@ -1,8 +1,9 @@
 #version 330 core
 
+uniform vec3 cameraPos;
+uniform vec3 lightColor;
 uniform vec3 lightPos;
 uniform vec3 lightDir;
-uniform vec3 cameraPos;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;

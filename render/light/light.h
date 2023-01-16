@@ -22,21 +22,33 @@ public:
 class PointLight : public Light {
 public:
     PointLight() {
+        constant = 1.0;
+        linear = 0.0014;
+        quadratic = 0.000007;
         position = Eigen::Vector3f(0, 100, 100);
         intensity = Eigen::Vector3f(10000, 10000, 10000);
         type = POINT_LIGHT;
     }
     PointLight(Eigen::Vector3f &inten, Eigen::Vector3f &pos) {
+        constant = 1.0;
+        linear = 0.0014;
+        quadratic = 0.000007;
         intensity = inten;
         position = pos;
         type = POINT_LIGHT;
     }
     PointLight(const PointLight &l) {
+        constant = l.constant;
+        linear = l.linear;
+        quadratic = l.quadratic;
         intensity = l.intensity;
         position = l.position;
         type = l.type;
     }
     PointLight &operator=(const PointLight &l) {
+        constant = l.constant;
+        linear = l.linear;
+        quadratic = l.quadratic;
         intensity = l.intensity;
         position = l.position;
         type = l.type;
@@ -45,6 +57,10 @@ public:
     glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
                                Eigen::Vector3f &right_top);
     Eigen::Vector3f intensity;
+    // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
+    float constant;
+    float linear;
+    float quadratic;
     ~PointLight() {}
 };
 

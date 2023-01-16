@@ -89,10 +89,10 @@ std::string &BlinnPhongMaterialNode::codeGenerate() {
             light_dir_norm = -normalize(lightDir);\n \
             radiance = lightRadiance;\n \
         }\n";
-    if (param_list.find("base_color") != param_list.end()) {
-        function_code += "\tvec3 color = base_color;\n";
+    if (param_list.find("diffuse_color") != param_list.end()) {
+        function_code += "\tvec3 kd = diffuse_color;\n";
     } else
-        function_code += expr["base_color"];
+        function_code += expr["diffuse_color"];
     if (param_list.find("normal") != param_list.end()) {
         function_code += "\tvec3 t, b;\n \
             LocalBasis(outNormal, t, b);\n \
@@ -100,25 +100,27 @@ std::string &BlinnPhongMaterialNode::codeGenerate() {
             vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);\n";
     } else
         function_code += expr["normal"];
-    function_code += "\tfloat diff = max(dot(light_dir_norm, pos_normal), 0);\n \
-        vec3 Ld = color * radiance * diff;\n \
+    function_code += "\tfloat diff = max(dot(light_dir_norm, pos_normal), 0);\n";
+    function_code += "\tvec3 Ld = kd * radiance * diff;\n \
         vec3 view_norm = normalize(cameraPos - outPos);\n \
         vec3 middle = normalize(view_norm + light_dir_norm);\n \
         vec3 La = outLa;\n";
-    if (param_list.find("ka") != param_list.end()) {
-        function_code += "\tLa = 0.05 * ka * color;\n";
+    if (param_list.find("ambient_color") != param_list.end()) {
+        function_code += "\tLa = 0.05 * ambient_color * kd;\n";
     } else
-        function_code += "\tLa = 0.05 * " + prefix + "ka * color;\n";
-    if (param_list.find("ks") != param_list.end()) {
-        function_code += "\tvec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);\n";
+        function_code += "\tLa = 0.05 * " + prefix + "ambient_color * kd;\n";
+    if (param_list.find("shininess") != param_list.end()) {
+        function_code += "\tfloat specular = pow(max(dot(middle, pos_normal), 0), shininess);\n";
     } else
-        function_code += "\tvec3 Ls = " + prefix + "ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);\n";
+        function_code += "\tfloat specular = pow(max(dot(middle, pos_normal), 0), " + prefix + "shininess);\n";
+    if (param_list.find("specular_color") != param_list.end()) {
+        function_code += "\tvec3 Ls = specular_color * radiance * specular;\n";
+    } else
+        function_code += "\tvec3 Ls = " + prefix + "specular_color * radiance * specular;\n";
     function_code += "\tvec3 res_color = Ld + Ls + La;\n \
         res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));\n \
         return res_color;\n}\n";
-//    function_code += "\tvec3 res_color = Ld + Ls + La;\n \
-//        res_color = pow(res_color, vec3(1.0 / 2.2));\n \
-//        return res_color;\n}\n";
+
     return function_code;
 }
 
