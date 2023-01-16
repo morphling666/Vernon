@@ -377,6 +377,12 @@ void PolygonMesh::renderFace() {
                     PointLight *pl = dynamic_cast<PointLight *>(light.get());
                     shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1,
                                                   "intensity");
+//                    shader.SetUniformLocation(&(pl->constant), SCALE_FLOAT, 1,
+//                                                  "constant");
+//                    shader.SetUniformLocation(&(pl->linear), SCALE_FLOAT, 1,
+//                                                  "linear");
+//                    shader.SetUniformLocation(&(pl->quadratic), SCALE_FLOAT, 1,
+//                                                  "quadratic");
                 }
                 shader.SetUniformLocation(&(light->type), SCALE_INT, 1,
                                               "lightType");
@@ -811,7 +817,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
             }
             if (value == "Ns") {
                 ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setNs(stof(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setShininess(stof(value));
             }
             if (value == "Ni") {
                 ss >> value;
@@ -823,7 +829,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     ka(i++) = stof(value);
                 }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setAmbientFactor(ka);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setAmbientColor(ka);
             }
             if (value == "Kd") {
                 int i = 0;
@@ -831,7 +837,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     kd(i++) = stof(value);
                 }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setDiffuseFactor(kd);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setDiffuseColor(kd);
             }
             if (value == "Ks") {
                 int i = 0;
@@ -839,7 +845,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     ks(i++) = stof(value);
                 }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setSpecularFactor(ks);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setSpecularColor(ks);
             }
             if (value == "Ke") {
                 int i = 0;
@@ -847,7 +853,7 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
                 while (ss >> value) {
                     ke(i++) = stof(value);
                 }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setEmissiveFactor(ke);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setEmissiveColor(ke);
             }
             if (value == "d") {
                 ss >> value;

@@ -3,12 +3,15 @@
 uniform vec3 ka;
 uniform vec3 kd;
 uniform vec3 ks;
+uniform float shininess;
+uniform vec3 cameraPos;
+
 uniform vec3 lightPos;
 uniform vec3 lightDir;
-uniform vec3 cameraPos;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;
+
 uniform int material_type;
 uniform float metallic;
 uniform float roughness;
@@ -201,30 +204,30 @@ vec3 blinnPhong() {
         light_dir_norm = normalize(light_dir);
         float r_square = dot(light_dir, light_dir);
         radiance = intensity / r_square;
+//        float distance    = length(light_dir);
+//        float attenuation = 1.0 / (constant + linear * distance + quadratic * (distance * distance));
+//        radiance = intensity * attenuation;
     }
     else if(lightType == DIRECTIONAL_LIGHT) {
         light_dir_norm = -normalize(lightDir);
         radiance = lightRadiance;
     }
     vec3 color = kd;
-    // if (texCoord != vec2(0.0, 0.0))
+    // diffuse color
     color = pow(texture(albedoMap, texCoord).rgb, vec3(2.2));
-    // return pow(color, vec3(1.0 / 2.2));
     vec3 pos_normal = ApplyTangentNormalMap();
-    // vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);
+    // color is like kd
     vec3 Ld = color * radiance * diff;
-    //vec3 Ld = color * intensity * diff;
+
     vec3 view_norm = normalize(cameraPos - outPos);
     vec3 middle = normalize(view_norm + light_dir_norm);
     vec3 La = outLa;
-    La = 0.05 * ka * color;
-    vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), 32.0);
-    vec3 res_color =  Ld + Ls + La;
+    La = 0.1 * ka * color;
+    vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), shininess);
+    vec3 res_color = Ld + Ls + La;
     res_color = pow(res_color / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
-    //vec3 res_color = pow((Ld + La), vec3(1.0 / 2.2));
-    // vec3 res_color = La;
-    //return color;
+
     return res_color;
 }
 
@@ -344,7 +347,7 @@ void main()
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    //visibility = PCSS(progCoord);
+    visibility = PCSS(progCoord);
     vec3 color = vec3(0.0);
     if (material_type == BLINNPHONG_MATERIAL)
         color = blinnPhong();

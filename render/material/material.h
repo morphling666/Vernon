@@ -49,7 +49,6 @@ protected:
 class DisneyBRDF {};
 
 enum MaterialType { GENERIC_MATERIAL, BLINPHONG_MATERIAL, PBR_MATERIAL };
-enum IllumModel { CONSTANT_ILLUM, DIFFUSE_ILLUM, DIFFUSE_SPECULAR_ILLUM };
 
 class Material {
 public:
@@ -98,6 +97,9 @@ public:
     }
 };
 
+
+// see http://devernay.free.fr/cours/opengl/materials.html get information
+
 class BlinnPhongMaterial: public Material {
 public:
     BlinnPhongMaterial();
@@ -106,29 +108,33 @@ public:
     BlinnPhongMaterial(const BlinnPhongMaterial &material);
     BlinnPhongMaterial &operator=(const BlinnPhongMaterial &material);
     void loadUniformData() override;
-    void setNs(float ns) { Ns = ns; }
+    void setShininess(float ns) { shininess = ns; }
     void setNi(float ni) { Ni = ni; }
-    void setAmbientFactor(const Eigen::Vector3f &Ka) { ka = Ka; }
-    void setDiffuseFactor(const Eigen::Vector3f &Kd) { kd = Kd; }
-    void setSpecularFactor(const Eigen::Vector3f &Ks) { ks = Ks; }
-    void setEmissiveFactor(const Eigen::Vector3f &Ke) { ke = Ke; }
+    void setAmbientColor(const Eigen::Vector3f &Ka) { ambient_color = Ka; }
+    void setDiffuseColor(const Eigen::Vector3f &Kd) { diffuse_color = Kd; }
+    void setSpecularColor(const Eigen::Vector3f &Ks) { specular_color = Ks; }
+    void setEmissiveColor(const Eigen::Vector3f &Ke) { emissive_color = Ke; }
     void setTransparency(float alpha) { d = alpha; }
-    void setIllumModel(int illumin) { illum = static_cast<IllumModel>(illumin); }
+    void setIllumModel(int illumin) { illum = illumin; }
     void setDiffuseMap(const std::string &filename) {
         map_Kd = filename;
         Texture tex;
         diffuseTextureId = tex.loadTexture(map_Kd);
     }
-
-    Eigen::Vector3f &getKa() { return ka; }
-    Eigen::Vector3f &getKd() { return kd; }
-    Eigen::Vector3f &getKs() { return ks; }
+    void setSpecularMap(const std::string &filename) {
+        map_Ks = filename;
+        Texture tex;
+        specularTextureId = tex.loadTexture(map_Ks);
+    }
     ~BlinnPhongMaterial() {}
-
-    Eigen::Vector3f ka;
-    Eigen::Vector3f kd;
-    Eigen::Vector3f ks;
-    Eigen::Vector3f ke;
+    // color of the surface under diffuse lighting.
+    Eigen::Vector3f diffuse_color;
+    // color of the specular highlight on the surface
+    Eigen::Vector3f specular_color;
+    // color of the surface reflects under ambient lighting
+    Eigen::Vector3f ambient_color;
+    // color of the emissive around the surface
+    Eigen::Vector3f emissive_color;
     /* optical density (aka index of refraction) in the current material. The
     values can range
     from 0.001 to 10. A value of 1.0 means that light does not bend as it passes
@@ -137,33 +143,39 @@ public:
     /* focus of specular highlights in the material. Ns values normally range
     from 0 to 1000, with a high value resulting in a tight, concentrated
     highlight. */
-    float Ns;
+    float shininess;
     /* factor for dissolve, how much this material dissolves into the
     background. A factor of 1.0 is fully opaque. A factor of 0.0 is completely
     transparent.    */
     float d;
     /* illum model
-    illum 0: a constant color illumination model, using the Kd for the material
-    illum 1: a diffuse illumination model using Lambertian shading, taking into
-    account Ka, Kd, the intensity and position of each light source and the
-    angle at which it strikes the surface. illum 2: a diffuse and specular
-    illumination model using Lambertian shading and Blinn's interpretation of
-    Phong's specular illumination model, taking into account Ka, Kd, Ks, and the
-    intensity and position of each light source and the angle at which it
-    strikes the surface.   */
+    0. Color on and Ambient off
+    1. Color on and Ambient on
+    2. Highlight on
+    3. Reflection on and Ray trace on
+    4. Transparency: Glass on, Reflection: Ray trace on
+    5. Reflection: Fresnel on and Ray trace on
+    6. Transparency: Refraction on, Reflection: Fresnel off and Ray trace on
+    7. Transparency: Refraction on, Reflection: Fresnel on and Ray trace on
+    8. Reflection on and Ray trace off
+    9. Transparency: Glass on, Reflection: Ray trace off
+    10. Casts shadows onto invisible surfaces */
     int illum;
     std::string map_Kd; // color texture file to be applied to the diffuse
                         // reflectivity of the material
+    std::string map_Ks; // color texture file to be applied to the specular
+                        // reflectivity of the material
+    int specularTextureId = -1;
 };
 
 CLASS_REFLECTION(BlinnPhongMaterial)
 FIELD_BEGIN(BlinnPhongMaterial, "BlinnPhongMaterial")
-    FIELD(ka, BlinnPhongMaterial, PROPERTY("Hint", "ambient factor"))
-    FIELD(kd, BlinnPhongMaterial, PROPERTY("Hint", "diffuse factor"))
-    FIELD(ks, BlinnPhongMaterial, PROPERTY("Hint", "specular factor"))
-    FIELD(ke, BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
+    FIELD(diffuse_color, BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
+    FIELD(specular_color, BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
+    FIELD(ambient_color, BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
+    FIELD(emissive_color, BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
     FIELD(Ni, BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
-    FIELD(Ns, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)), PROPERTY("Hint", "focus of specular"))
+    FIELD(shininess, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)), PROPERTY("Hint", "focus of specular"))
     FIELD(d, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
     FIELD(illum, BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
     FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
