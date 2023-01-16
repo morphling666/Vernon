@@ -38,7 +38,7 @@ void Erosion::run() {
     }
     unordered_map<int, HalfEdgeVertex *> &vertex = mesh->getVertices();
     for(auto it = vertex.begin(); it != vertex.end(); ++it) {
-        //it->second->position = nodes_position[it->first];
+        // it->second->position = nodes_position[it->first];
         it->second->position.x() = nodes_position[it->first].x();
         it->second->position.y() = nodes_position[it->first].z();
         it->second->position.z() = -nodes_position[it->first].y();

@@ -101,7 +101,15 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
 }
 
 float simpleShadowMap(vec3 progCoord) {
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
     //float bias = 0.005;
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -118,7 +126,15 @@ float simpleShadowMap(vec3 progCoord) {
 float findBlocker(vec3 progCoord) {
     float depth = 0.0;
     int blockers = 0;
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
 
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -144,7 +160,15 @@ float findBlocker(vec3 progCoord) {
 }
 
 float PCF(vec3 progCoord, float filter_size) {
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
 
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));

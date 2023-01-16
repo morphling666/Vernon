@@ -7,6 +7,11 @@ uniform vec3 lightDir;
 uniform vec3 intensity;
 uniform vec3 lightRadiance;
 uniform int lightType;
+uniform float constant;
+uniform float linear;
+uniform float quadratic;
+uniform float cutoff;
+uniform float outer_cutoff;
 
 uniform int material_type;
 uniform float metallic;
@@ -33,6 +38,7 @@ uniform sampler2D EavgMap;
 
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
+#define SPOT_LIGHT              2
 
 #define BLINNPHONG_MATERIAL     1
 #define PBR_MATERIAL            2
@@ -104,7 +110,15 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
 }
 
 float simpleShadowMap(vec3 progCoord) {
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
     //float bias = 0.005;
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -121,7 +135,15 @@ float simpleShadowMap(vec3 progCoord) {
 float findBlocker(vec3 progCoord) {
     float depth = 0.0;
     int blockers = 0;
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
 
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -147,7 +169,15 @@ float findBlocker(vec3 progCoord) {
 }
 
 float PCF(vec3 progCoord, float filter_size) {
-    vec3 light_dir = lightPos - outPos;
+    vec3 light_dir =vec3(1.0);
+    if (lightType == POINT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
+    else if (lightType == DIRECTIONAL_LIGHT) {
+        light_dir = -lightDir;
+    } else if (lightType == SPOT_LIGHT) {
+        light_dir = lightPos - outPos;
+    }
     vec3 light_dir_norm = normalize(light_dir);
 
     float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
@@ -268,19 +298,40 @@ vec3 physicalBasedRender(void) {
     F0 = mix(F0, albedo, metallic);
 
     vec3 Lo = vec3(0.0);
-    vec3 L = vec3(0, 0 , -1);
+    vec3 L = vec3(0, 0, -1);
     vec3 radiance = vec3(1.0);
-    if(lightType == POINT_LIGHT) {
+//    if(lightType == POINT_LIGHT) {
+//        vec3 light_dir = lightPos - outPos;
+//        L = normalize(light_dir);
+//        float r_square = dot(light_dir, light_dir);
+//        radiance = intensity / r_square;
+//    }
+//    else if(lightType == DIRECTIONAL_LIGHT) {
+//        L = normalize(-lightDir);
+//        radiance = lightRadiance;
+//    }
+    if (lightType == POINT_LIGHT) {
         vec3 light_dir = lightPos - outPos;
         L = normalize(light_dir);
         float r_square = dot(light_dir, light_dir);
-        radiance = intensity / r_square;
+        // attenuation
+        float distance = length(light_dir);
+        radiance = intensity / (constant + linear * distance + quadratic * r_square);
     }
-    else if(lightType == DIRECTIONAL_LIGHT) {
+    else if (lightType == DIRECTIONAL_LIGHT) {
         L = normalize(-lightDir);
         radiance = lightRadiance;
+    } else if (lightType == SPOT_LIGHT) {
+        // spotlight (soft edges)
+        vec3 light_dir = lightPos - outPos;
+        L = normalize(light_dir);
+        float theta = dot(L, normalize(-lightDir));
+        float r_square = dot(light_dir, light_dir);
+        float epsilon = (cutoff - outer_cutoff);
+        float intens = clamp((theta - outer_cutoff) / epsilon, 0.0, 1.0);
+        float distance = length(light_dir);
+        radiance = (intens * intensity) / (constant + linear * distance + quadratic * r_square);
     }
-
     vec3 H = normalize(V + L);
     float NdotL = max(dot(N, L), 0.0);
 
@@ -308,7 +359,7 @@ void main()
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    // visibility = PCSS(progCoord);
+    visibility = PCSS(progCoord);
     vec3 color = physicalBasedRender();
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 

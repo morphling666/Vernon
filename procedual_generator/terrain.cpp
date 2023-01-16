@@ -5,8 +5,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Terrain::Terrain(int width_, int height_, int depth_)
-    : texture(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg", COLOR_TEXTURE) {
+Terrain::Terrain(int width_, int height_, int depth_) {
     width = width_;
     height = height_;
     depth = depth_;
@@ -408,6 +407,8 @@ void Terrain::generate() {
     for(auto it = vertex.begin(); it != vertex.end(); ++it) {
         it->second->tex.x() = (it->second->position.x() + width) / (2.0 * width);
         it->second->tex.y() = (it->second->position.y() + height) / (2.0 * height);
+//        it->second->tex.x() = (it->second->position.x() + width);
+//        it->second->tex.y() = (it->second->position.y() + height);
         float noise = fractalNoise(Vector2f(it->second->position.x(), it->second->position.y()),
                                    4, 0.5, 5.0, 0.5);
         height_map[it->first] += noise;
@@ -438,9 +439,11 @@ void Terrain::generate() {
     Erosion erosion(voro->getDelaunay(), height_map, nodes_position, uplifted, 20000);
     erosion.run();
     cout<<"erosion end"<<endl;
-    voro->getDelaunay()->setExternalTexture(texture);
-//    shared_ptr<Material> material = make_unique<PBRMaterial>(0.9, 0.1);
-//    voro->getDelaunay()->applyMaterial(material);
+    shared_ptr<BlinnPhongMaterial> material = make_unique<BlinnPhongMaterial>();
+    material->setShininess(5.0);
+    material->setDiffuseMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
+    material->setSpecularColor(Eigen::Vector3f(0.1, 0.1, 0.1));
+    voro->getDelaunay()->applyMaterial(material);
     terrain = voro->getDelaunay();
 //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
 //        int i = it->first;
