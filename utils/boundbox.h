@@ -2,15 +2,14 @@
 #define BOUNDBOX_H
 
 #include <eigen3/Eigen/Eigen>
-#include <unordered_map>
 #include <limits>
+#include <unordered_map>
 
 namespace Vernon {
 
 struct Ray {
     Ray() {}
-    Ray(Eigen::Vector3f &pos, Eigen::Vector3f &dir)
-        : position(pos), direction(dir) {}
+    Ray(Eigen::Vector3f &pos, Eigen::Vector3f &dir) : position(pos), direction(dir) {}
     Eigen::Vector3f position;
     Eigen::Vector3f direction;
 };
@@ -25,8 +24,7 @@ enum BoundBoxType { AXIS_ALIGNED_BOX, SPHERE_BOX };
 class BoundBox {
 public:
     BoundBox();
-    BoundBox(float min_x, float min_y, float min_z, float max_x, float max_y,
-             float max_z);
+    BoundBox(float min_x, float min_y, float min_z, float max_x, float max_y, float max_z);
     BoundBox(Eigen::Vector3f &min_v, Eigen::Vector3f &max_v);
     BoundBox(std::vector<Eigen::Vector3f> &points);
     BoundBox(std::unordered_map<int, Eigen::Vector3f> &points);
@@ -37,8 +35,7 @@ public:
     float depth() { return maxVertex.z() - minVertex.z(); }
     virtual void buildBox(std::vector<Eigen::Vector3f> &points);
     virtual void buildBox(std::unordered_map<int, Eigen::Vector3f> &points);
-    void buildBox(float min_x, float min_y, float min_z, float max_x,
-                  float max_y, float max_z);
+    void buildBox(float min_x, float min_y, float min_z, float max_x, float max_y, float max_z);
     virtual void Union(BoundBox &box);
     virtual float surfaceArea();
     Eigen::Vector3f getCenter() { return centroid; }
@@ -85,8 +82,7 @@ public:
     }
     virtual bool isInBox(Eigen::Vector3f &point);
     virtual Intersection intersection(Ray &ray);
-    virtual std::pair<Eigen::Vector3f, Eigen::Vector3f>
-    getNormal(Eigen::Vector3f &point);
+    virtual std::pair<Eigen::Vector3f, Eigen::Vector3f> getNormal(Eigen::Vector3f &point);
     float innerIntersection(Ray &ray, Eigen::Vector3f &normal);
     virtual ~BoundBox() {}
     BoundBoxType box_type;
@@ -96,6 +92,6 @@ public:
     Eigen::Vector3f maxVertex;
 };
 
-}
+} // namespace Vernon
 
 #endif

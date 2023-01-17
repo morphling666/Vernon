@@ -1,10 +1,10 @@
 #include "editor/main_editor.h"
 
 #include "editor/main_editor_viewer.h"
-#include <filesystem>
-#include <QApplication>
 #include "env.h"
 #include "logger/logger.h"
+#include <QApplication>
+#include <filesystem>
 
 using namespace std;
 
@@ -19,8 +19,7 @@ int main(int argc, char *argv[]) {
     // QFile style_sheet("./theme/light/lightstyle.qss");
     if (!style_sheet.exists()) {
         Vernon::VERNON_LOG(Vernon::WARNING) << "Unable to set stylesheet, file not found" << endl;
-    }
-    else {
+    } else {
         style_sheet.open(QFile::ReadOnly | QFile::Text);
         QTextStream ts(&style_sheet);
         qApp->setStyleSheet(ts.readAll());

@@ -17,15 +17,15 @@ public:
     void Union(BoundBox &box);
     float surfaceArea();
     bool isInBox(Eigen::Vector3f &point);
-    std::pair<Eigen::Vector3f, Eigen::Vector3f>
-    getNormal(Eigen::Vector3f &point);
+    std::pair<Eigen::Vector3f, Eigen::Vector3f> getNormal(Eigen::Vector3f &point);
     ~SphereBoundBox() {}
     Intersection intersection(Ray &ray);
     float radius() { return radius_; }
+
 private:
     float radius_;
 };
 
-}
+} // namespace Vernon
 
 #endif

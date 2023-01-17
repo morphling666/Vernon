@@ -1,30 +1,32 @@
 #ifndef COORDINATE_H
 #define COORDINATE_H
 
-#include "mesh/polygon_mesh.h"
 #include "cube.h"
+#include "mesh/polygon_mesh.h"
 
 namespace Vernon {
 
-class Coordinator: public PolygonMesh {
+class Coordinator : public PolygonMesh {
 public:
     Coordinator();
     void setColor(const Eigen::Vector3f &rgb);
     void renderFace() override;
+
 private:
     Eigen::Vector3f color;
 };
 
-class Rotator: public PolygonMesh {
+class Rotator : public PolygonMesh {
 public:
     Rotator();
     void setColor(const Eigen::Vector3f &rgb);
     void renderFace() override;
+
 private:
     Eigen::Vector3f color;
 };
 
-enum CoordinateActiveComponent {COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER};
+enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER };
 
 class CoordinateComponentor {
 public:
@@ -74,7 +76,6 @@ public:
     Eigen::Vector3f coord_scale_vec;
 };
 
-}
-
+} // namespace Vernon
 
 #endif

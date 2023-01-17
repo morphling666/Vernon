@@ -2,9 +2,6 @@
 
 namespace Vernon {
 
-VoxelMesh::VoxelMesh()
-{
+VoxelMesh::VoxelMesh() {}
 
-}
-
-}
+} // namespace Vernon

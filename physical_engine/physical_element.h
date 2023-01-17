@@ -33,6 +33,6 @@ public:
     static std::unordered_map<std::string, std::shared_ptr<PhysicalElement>> physical_element_library;
 };
 
-}
+} // namespace Vernon
 
 #endif

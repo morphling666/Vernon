@@ -10,8 +10,10 @@ Terrain::Terrain(int width_, int height_, int depth_) {
     height = height_;
     depth = depth_;
     voro = make_unique<Voronoi>();
-    river_shader.shaderInit(vernon_base_dir + "shaders/terrain/river.vert", vernon_base_dir + "shaders/terrain/river.frag");
-    ridge_shader.shaderInit(vernon_base_dir + "shaders/terrain/ridge.vert", vernon_base_dir + "shaders/terrain/ridge.frag");
+    river_shader.shaderInit(vernon_base_dir + "shaders/terrain/river.vert",
+                            vernon_base_dir + "shaders/terrain/river.frag");
+    ridge_shader.shaderInit(vernon_base_dir + "shaders/terrain/ridge.vert",
+                            vernon_base_dir + "shaders/terrain/ridge.frag");
 }
 
 void Terrain::diamondSquareMethod(size_t sz, vector<float> &heights) {
@@ -23,7 +25,7 @@ void Terrain::diamondSquareMethod(size_t sz, vector<float> &heights) {
     height_map[width][0] = heights[2];
     height_map[width][width] = heights[3];
     int iters = width >> 1;
-    for(int i = 0; i < iters; ++i) {
+    for (int i = 0; i < iters; ++i) {
         diamondPhase(height_map, i);
         squarePhase(height_map, i);
     }
@@ -33,21 +35,18 @@ void Terrain::diamondPhase(std::vector<std::vector<float>> &height_map, int iter
     size_t sz = height_map.size();
     size_t square = (1 << (iter << 1));
     int grid_sz = sqrt(square);
-
 }
 
-void Terrain::squarePhase(std::vector<std::vector<float>> &height_map, int iter) {
-    size_t sz = height_map.size();
-}
+void Terrain::squarePhase(std::vector<std::vector<float>> &height_map, int iter) { size_t sz = height_map.size(); }
 
 void Terrain::perlinNoiseMathod(size_t sz) {
     size_t width = (1 << static_cast<size_t>(ceil(log2(sz))));
     vector<vector<float>> height_map(width + 1, vector<float>(width + 1, 0.0f));
     Perlin noise;
     double x_offset = 0.0;
-    for(size_t i = 0; i < width + 1; ++i) {
+    for (size_t i = 0; i < width + 1; ++i) {
         double y_offset = 0.0;
-        for(size_t j = 0; j < width + 1; ++j) {
+        for (size_t j = 0; j < width + 1; ++j) {
             height_map[i][j] = noise.perlin(x_offset, y_offset, 0.0);
             height_map[i][j] = 20 * height_map[i][j] - 40;
             y_offset += 0.1;
@@ -75,67 +74,67 @@ void Terrain::render() {
     glm::mat4x4 model(1.0);
     glm::mat4x4 view = scene->getView();
     GLuint VAO, VBO, EBO;
-//    // render river
-//    river_shader.shaderBind();
+    //    // render river
+    //    river_shader.shaderBind();
 
-//    river_shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-//                                    "projection");
-//    river_shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-//                                    "model");
-//    river_shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    //    river_shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+    //                                    "projection");
+    //    river_shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+    //                                    "model");
+    //    river_shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
-//    glGenVertexArrays(1, &VAO);
-//    glGenBuffers(1, &VBO);
-//    glBindVertexArray(VAO);
-//    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-//    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
-//                 render_buffer.data(), GL_STATIC_DRAW);
-//    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-//                          (void *)0);
-//    glEnableVertexAttribArray(0);
+    //    glGenVertexArrays(1, &VAO);
+    //    glGenBuffers(1, &VBO);
+    //    glBindVertexArray(VAO);
+    //    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    //    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
+    //                 render_buffer.data(), GL_STATIC_DRAW);
+    //    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+    //                          (void *)0);
+    //    glEnableVertexAttribArray(0);
 
-//    glGenBuffers(1, &EBO);
-//    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    //    glGenBuffers(1, &EBO);
+    //    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-//    glBufferData(GL_ELEMENT_ARRAY_BUFFER, river_edges.size() * sizeof(int),
-//                 river_edges.data(), GL_STATIC_DRAW);
-//    glDrawElements(GL_LINES, river_edges.size(), GL_UNSIGNED_INT, 0);
+    //    glBufferData(GL_ELEMENT_ARRAY_BUFFER, river_edges.size() * sizeof(int),
+    //                 river_edges.data(), GL_STATIC_DRAW);
+    //    glDrawElements(GL_LINES, river_edges.size(), GL_UNSIGNED_INT, 0);
 
-//    glDeleteVertexArrays(1, &VAO);
-//    glDeleteBuffers(1, &VBO);
-//    glDeleteBuffers(1, &EBO);
+    //    glDeleteVertexArrays(1, &VAO);
+    //    glDeleteBuffers(1, &VBO);
+    //    glDeleteBuffers(1, &EBO);
 
-//    river_shader.shaderRelease();
-//    //render ridge
-//    ridge_shader.shaderBind();
-//    ridge_shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-//                                    "projection");
-//    ridge_shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-//                                    "model");
-//    ridge_shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    //    river_shader.shaderRelease();
+    //    //render ridge
+    //    ridge_shader.shaderBind();
+    //    ridge_shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
+    //                                    "projection");
+    //    ridge_shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
+    //                                    "model");
+    //    ridge_shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
-//    glGenVertexArrays(1, &VAO);
-//    glGenBuffers(1, &VBO);
-//    glBindVertexArray(VAO);
-//    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-//    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
-//                 render_buffer.data(), GL_STATIC_DRAW);
-//    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-//                          (void *)0);
-//    glEnableVertexAttribArray(0);
+    //    glGenVertexArrays(1, &VAO);
+    //    glGenBuffers(1, &VBO);
+    //    glBindVertexArray(VAO);
+    //    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    //    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
+    //                 render_buffer.data(), GL_STATIC_DRAW);
+    //    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+    //                          (void *)0);
+    //    glEnableVertexAttribArray(0);
 
-//    glGenBuffers(1, &EBO);
-//    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    //    glGenBuffers(1, &EBO);
+    //    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-//    glBufferData(GL_ELEMENT_ARRAY_BUFFER, ridge_edges.size() * sizeof(int),
-//                 ridge_edges.data(), GL_STATIC_DRAW);
-//    glDrawElements(GL_LINES, ridge_edges.size(), GL_UNSIGNED_INT, 0);
+    //    glBufferData(GL_ELEMENT_ARRAY_BUFFER, ridge_edges.size() * sizeof(int),
+    //                 ridge_edges.data(), GL_STATIC_DRAW);
+    //    glDrawElements(GL_LINES, ridge_edges.size(), GL_UNSIGNED_INT, 0);
 
-//    glDeleteVertexArrays(1, &VAO);
-//    glDeleteBuffers(1, &VBO);
-//    glDeleteBuffers(1, &EBO);
+    //    glDeleteVertexArrays(1, &VAO);
+    //    glDeleteBuffers(1, &VBO);
+    //    glDeleteBuffers(1, &EBO);
 
-//    ridge_shader.shaderRelease();
+    //    ridge_shader.shaderRelease();
 }
 
 void Terrain::generate() {
@@ -149,23 +148,23 @@ void Terrain::generate() {
         height_map.emplace_back(z);
         nodes_position.emplace_back(Vector3f(x, y, 0.0));
     }
-    cout<<"before gen dv"<<endl;
+    cout << "before gen dv" << endl;
     voro->genDVPair(nodes_position);
-    cout<<"gen dv"<<endl;
+    cout << "gen dv" << endl;
     std::unique_ptr<Graph> graph = voro->getDelaunay()->mapToGraph();
     int rou = 1;
     map<pair<int, int>, HalfEdgeEdge *> &edge_map = voro->getDelaunay()->getEdges();
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.first;
         int v = it->first.second;
-        float cost = (nodes_position[u] - nodes_position[v]).norm() /
-                std::pow(std::min(height_map[u], height_map[v]), rou);
+        float cost =
+            (nodes_position[u] - nodes_position[v]).norm() / std::pow(std::min(height_map[u], height_map[v]), rou);
         graph->updateCost(u, v, cost);
     }
-    cout<<"before mst"<<endl;
+    cout << "before mst" << endl;
     int node_idx = graph->adjacent_table.begin()->first;
     ridge_graph = graph->MST(node_idx);
-    cout<<"after mst"<<endl;
+    cout << "after mst" << endl;
     unordered_set<EdgePair, EdgePairHash> edge_pair;
     unordered_set<EdgePair, EdgePairHash> new_edge;
     for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
@@ -196,9 +195,9 @@ void Terrain::generate() {
         ridge_graph->deleteEdge(it->u, it->v);
         ridge_graph->deleteEdge(it->v, it->u);
     }
-    cout<<"before gen dv"<<endl;
+    cout << "before gen dv" << endl;
     voro->genDVPair(nodes_position);
-    cout<<"after gen dv"<<endl;
+    cout << "after gen dv" << endl;
     river_graph = voro->getVoronoi()->mapToGraph();
     unordered_set<EdgePair, EdgePairHash> river_edge_pair;
     for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
@@ -223,7 +222,8 @@ void Terrain::generate() {
                 double y1 = voro->getDelaunay()->getVertices()[u]->position.y();
                 double x2 = voro->getDelaunay()->getVertices()[v]->position.x();
                 double y2 = voro->getDelaunay()->getVertices()[v]->position.y();
-                for(auto river_node_it = river_edge_pair.begin(); river_node_it != river_edge_pair.end(); ++river_node_it) {
+                for (auto river_node_it = river_edge_pair.begin(); river_node_it != river_edge_pair.end();
+                     ++river_node_it) {
                     double x3 = voro->getVoronoi()->getVertices()[river_node_it->u]->position.x();
                     double y3 = voro->getVoronoi()->getVertices()[river_node_it->u]->position.y();
                     double x4 = voro->getVoronoi()->getVertices()[river_node_it->v]->position.x();
@@ -237,14 +237,14 @@ void Terrain::generate() {
             }
         }
     }
-    cout<<"after graph modify"<<endl;
+    cout << "after graph modify" << endl;
     vector<int> outliers;
     unordered_map<int, int> river_node_map;
     int max_river_idx = 0;
     float kappa = 1.0;
     for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
         int voro_vertex = it->first;
-        max_river_idx = voro_vertex > max_river_idx? voro_vertex: max_river_idx;
+        max_river_idx = voro_vertex > max_river_idx ? voro_vertex : max_river_idx;
         if (!isInRange(voro->getVoronoi()->getVertices()[voro_vertex]->position)) {
             outliers.emplace_back(voro_vertex);
             continue;
@@ -257,19 +257,19 @@ void Terrain::generate() {
         float v2 = height_map[id2];
         float v3 = height_map[id3];
         float dist = (voro->getVoronoi()->getVertices()[voro_vertex]->position -
-                      voro->getDelaunay()->getVertices()[id1]->position).norm();
+                      voro->getDelaunay()->getVertices()[id1]->position)
+                         .norm();
         float height = std::min(std::min(v1, v2), v3) - kappa * dist;
         // height = 0.0;
         river_node_map[voro_vertex] = nodes_position.size();
         nodes_position.emplace_back(voro->getVoronoi()->getVertices()[voro_vertex]->position);
         height_map.emplace_back(height);
-
     }
-    for (auto &v: outliers)
+    for (auto &v : outliers)
         river_graph->deleteVertex(v);
-    cout<<"before gen dv1"<<endl;
+    cout << "before gen dv1" << endl;
     voro->genDVPair(nodes_position);
-    cout<<"after gen dv2"<<endl;
+    cout << "after gen dv2" << endl;
     // make sure ridge node satisfy mesh distance lambda
     unordered_set<EdgePair, EdgePairHash> constrained_edges;
     edge_pair.clear();
@@ -285,7 +285,7 @@ void Terrain::generate() {
                 Vector3f dir = (nodes_position[v] - nodes_position[u]).normalized();
                 int inner_node_size = std::floor(dist / lambda);
                 int prev_idx = u;
-                for(int i = 0; i < inner_node_size; ++i) {
+                for (int i = 0; i < inner_node_size; ++i) {
                     float scalar = (float)(i + 1) / (float)(inner_node_size + 1);
                     Vector3f inner_pos = (1.0 - scalar) * nodes_position[u] + scalar * nodes_position[v];
                     Vector3f orth_dir(dir.y(), -dir.x(), 0.0);
@@ -328,7 +328,7 @@ void Terrain::generate() {
                 int inner_node_size = std::floor(dist / lambda);
                 int prev_idx = u;
                 int prev_river_idx = river_u;
-                for(int i = 0; i < inner_node_size; ++i) {
+                for (int i = 0; i < inner_node_size; ++i) {
                     float scalar = (float)(i + 1) / (float)(inner_node_size + 1);
                     Vector3f inner_pos = (1.0 - scalar) * nodes_position[u] + scalar * nodes_position[v];
                     Vector3f orth_dir(dir.y(), -dir.x(), 0.0);
@@ -360,14 +360,14 @@ void Terrain::generate() {
     // subdivision whole plane to satisfy mesh distance lambda
     samples = SampleAlgorithm::PoissonDiskSampling2D(Vector2f(-width, width), Vector2f(-height, height), lambda);
     int sample_size = samples.size();
-    for(int i = 0; i < sample_size; ++i) {
+    for (int i = 0; i < sample_size; ++i) {
         int nearest_river_node = 0;
         float river_min_dist = std::numeric_limits<float>::max();
         Vector3f tmp(samples[i].x(), samples[i].y(), 0.0);
         for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
             int node = it->first;
-            Vector3f river_node(nodes_position[river_node_map[node]].x(),
-                    nodes_position[river_node_map[node]].y(), 0.0);
+            Vector3f river_node(nodes_position[river_node_map[node]].x(), nodes_position[river_node_map[node]].y(),
+                                0.0);
             float dist = (river_node - tmp).norm();
             if (dist < river_min_dist) {
                 nearest_river_node = node;
@@ -394,22 +394,22 @@ void Terrain::generate() {
             height = height_map[nearest_ridge_node];
         else {
             float alpha = ridge_min_dist / (ridge_min_dist + river_min_dist - river_width);
-            height = (1.0 - alpha) * height_map[nearest_ridge_node] + alpha * height_map[river_node_map[nearest_river_node]];
+            height =
+                (1.0 - alpha) * height_map[nearest_ridge_node] + alpha * height_map[river_node_map[nearest_river_node]];
         }
         nodes_position.emplace_back(tmp);
         height_map.emplace_back(height);
     }
-    cout<<"before gen dv3"<<endl;
+    cout << "before gen dv3" << endl;
     voro->genDVPair(nodes_position);
     voro->applyConstrainEdges(constrained_edges);
-    cout<<"after gen dv3"<<endl;
+    cout << "after gen dv3" << endl;
 
     unordered_map<int, HalfEdgeVertex *> &vertex = voro->getDelaunay()->getVertices();
-    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
+    for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         it->second->tex.x() = (it->second->position.x() + width) / (2.0 * width);
         it->second->tex.y() = (it->second->position.y() + height) / (2.0 * height);
-        float noise = fractalNoise(Vector2f(it->second->position.x(), it->second->position.y()),
-                                   4, 0.5, 5.0, 0.5);
+        float noise = fractalNoise(Vector2f(it->second->position.x(), it->second->position.y()), 4, 0.5, 5.0, 0.5);
         height_map[it->first] += noise;
         it->second->position.z() = height_map[it->first];
     }
@@ -432,51 +432,53 @@ void Terrain::generate() {
         }
         float r = ridge_min_dist / radius;
         uplifted[i] = std::pow(1.0 - r * r, 3.0);
-        cout << "uplift="<<r<<", "<< uplifted[i] << endl;
+        cout << "uplift=" << r << ", " << uplifted[i] << endl;
     }
-    cout<<"erosion start"<<endl;
+    cout << "erosion start" << endl;
     Erosion erosion(voro->getDelaunay(), height_map, nodes_position, uplifted, 20000);
     erosion.run();
-    cout<<"erosion end"<<endl;
+    cout << "erosion end" << endl;
     shared_ptr<PBRMaterial> material = make_shared<PBRMaterial>(0.9, 0.1);
     material->setAlbedoMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
     material->setNormalMap(vernon_base_dir + "models/cave/siEoZ_2K_Normal_LOD0.jpg");
     voro->getDelaunay()->applyMaterial(material);
     terrain = voro->getDelaunay();
-//    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
-//        int i = it->first;
-//        if (render_buffer.size() / 3 <= i)
-//            render_buffer.resize(3 * (i + 1));
-//        render_buffer[3 * i] = it->second->position.x();
-//        render_buffer[3 * i + 1] = it->second->position.y();
-//        render_buffer[3 * i + 2] = it->second->position.z();
-//    }
-//    edge_pair.clear();
-//    for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
-//        int u = it->first;
-//        for (auto iter = ridge_graph->adjacent_table[u].begin(); iter != ridge_graph->adjacent_table[u].end(); ++iter) {
-//            int v = iter->first;
-//            EdgePair e(u, v);
-//            if (edge_pair.find(e) == edge_pair.end()) {
-//                edge_pair.insert(e);
-//                ridge_edges.emplace_back(u);
-//                ridge_edges.emplace_back(v);
-//            }
-//        }
-//    }
-//    edge_pair.clear();
-//    for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
-//        int u = it->first;
-//        for (auto iter = river_graph->adjacent_table[u].begin(); iter != river_graph->adjacent_table[u].end(); ++iter) {
-//            int v = iter->first;
-//            EdgePair e(u, v);
-//            if (edge_pair.find(e) == edge_pair.end()) {
-//                edge_pair.insert(e);
-//                river_edges.emplace_back(river_node_map[u]);
-//                river_edges.emplace_back(river_node_map[v]);
-//            }
-//        }
-//    }
+    //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
+    //        int i = it->first;
+    //        if (render_buffer.size() / 3 <= i)
+    //            render_buffer.resize(3 * (i + 1));
+    //        render_buffer[3 * i] = it->second->position.x();
+    //        render_buffer[3 * i + 1] = it->second->position.y();
+    //        render_buffer[3 * i + 2] = it->second->position.z();
+    //    }
+    //    edge_pair.clear();
+    //    for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
+    //        int u = it->first;
+    //        for (auto iter = ridge_graph->adjacent_table[u].begin(); iter != ridge_graph->adjacent_table[u].end();
+    //        ++iter) {
+    //            int v = iter->first;
+    //            EdgePair e(u, v);
+    //            if (edge_pair.find(e) == edge_pair.end()) {
+    //                edge_pair.insert(e);
+    //                ridge_edges.emplace_back(u);
+    //                ridge_edges.emplace_back(v);
+    //            }
+    //        }
+    //    }
+    //    edge_pair.clear();
+    //    for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
+    //        int u = it->first;
+    //        for (auto iter = river_graph->adjacent_table[u].begin(); iter != river_graph->adjacent_table[u].end();
+    //        ++iter) {
+    //            int v = iter->first;
+    //            EdgePair e(u, v);
+    //            if (edge_pair.find(e) == edge_pair.end()) {
+    //                edge_pair.insert(e);
+    //                river_edges.emplace_back(river_node_map[u]);
+    //                river_edges.emplace_back(river_node_map[v]);
+    //            }
+    //        }
+    //    }
 }
 
-}
+} // namespace Vernon

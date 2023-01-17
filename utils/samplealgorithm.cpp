@@ -4,10 +4,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-SampleAlgorithm::SampleAlgorithm()
-{
-
-}
+SampleAlgorithm::SampleAlgorithm() {}
 
 float SampleAlgorithm::Rand1(float p) {
     p = fract(p * 0.1031);
@@ -16,29 +13,23 @@ float SampleAlgorithm::Rand1(float p) {
     return fract(p);
 }
 
-float SampleAlgorithm::fract(float v) {
-    return v - std::floor(v);
-}
+float SampleAlgorithm::fract(float v) { return v - std::floor(v); }
 
 Eigen::Vector3f SampleAlgorithm::fract(Eigen::Vector3f &v) {
-    Eigen::Vector3f v_fract(fract(v.x()),
-                            fract(v.y()),
-                            fract(v.z()));
+    Eigen::Vector3f v_fract(fract(v.x()), fract(v.y()), fract(v.z()));
     return v_fract;
 }
 
 float SampleAlgorithm::InitRand(Eigen::Vector2f &uv) {
     Eigen::Vector3f v = Eigen::Vector3f(uv.x(), uv.y(), uv.x()) * 0.1031;
-    Eigen::Vector3f p3  = fract(v);
+    Eigen::Vector3f p3 = fract(v);
     Eigen::Vector3f tmp(p3.y() + 33.33, p3.z() + 33.33, p3.x() + 33.33);
     float d = p3.dot(tmp);
     p3 += Eigen::Vector3f(d, d, d);
     return fract((p3.x() + p3.y()) * p3.z());
 }
 
-Eigen::Vector2f SampleAlgorithm::Rand2(float p) {
-    return Eigen::Vector2f(Rand1(p), Rand1(p));
-}
+Eigen::Vector2f SampleAlgorithm::Rand2(float p) { return Eigen::Vector2f(Rand1(p), Rand1(p)); }
 
 std::vector<SamplePoint> SampleAlgorithm::SampleHemisphereCos(int sample_num) {
     const int sample_side = static_cast<int>(floor(sqrt(sample_num)));
@@ -52,8 +43,8 @@ std::vector<SamplePoint> SampleAlgorithm::SampleHemisphereCos(int sample_num) {
             double samplex = (t + rng(gen)) / sample_side;
             double sampley = (p + rng(gen)) / sample_side;
 
-            double theta = 0.5f * acos(1 - 2*samplex);
-            double phi =  2 * M_PI * sampley;
+            double theta = 0.5f * acos(1 - 2 * samplex);
+            double phi = 2 * M_PI * sampley;
             sp.points = Vector3f(sin(theta) * cos(phi), sin(theta) * sin(phi), cos(theta));
             sp.pdf = sp.points.z() / M_PI;
 
@@ -84,29 +75,27 @@ Eigen::Vector2f SampleAlgorithm::Hammersley(uint32_t i, uint32_t N) { // 0-1
     return {float(i) / float(N), rdi};
 }
 
-Vector2f popRandom(std::vector<Vector2f> &points, DefaultPRNG &generator)
-{
+Vector2f popRandom(std::vector<Vector2f> &points, DefaultPRNG &generator) {
     const int idx = generator.randomInt(static_cast<int>(points.size()) - 1);
     const Vector2f p = points[idx];
     points.erase(points.begin() + idx);
     return p;
 }
 
-Vector2f generateRandomPointAround(const Vector2f &p, float r, DefaultPRNG &generator )
-{
+Vector2f generateRandomPointAround(const Vector2f &p, float r, DefaultPRNG &generator) {
     // start with non-uniform distribution
     const float R1 = generator.randomFloat();
     const float R2 = generator.randomFloat();
 
     // radius should be between MinDist and 2 * MinDist
-    const float radius = r * ( R1 + 1.0f );
+    const float radius = r * (R1 + 1.0f);
 
     // random angle
     const float angle = 2 * 3.141592653589f * R2;
 
     // the new point is generated around the point (x, y)
-    const float x = p.x() + radius * cos( angle );
-    const float y = p.y() + radius * sin( angle );
+    const float x = p.x() + radius * cos(angle);
+    const float y = p.y() + radius * sin(angle);
 
     return Vector2f(x, y);
 }
@@ -119,10 +108,10 @@ bool isInRectangle(const Vector2f &range_x, const Vector2f &range_y, const Vecto
     return true;
 }
 
-vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x, const Vector2f &range_y, float r, int k)
-{
+vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x, const Vector2f &range_y, float r,
+                                                        int k) {
     // create the grid
-    const float cellSize = r / sqrt( 2.0f );
+    const float cellSize = r / sqrt(2.0f);
     const float width = range_x.y() - range_x.x();
     const float height = range_y.y() - range_y.x();
 
@@ -136,25 +125,22 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
     std::vector<Vector2f> samplePoints;
     int x = (int)((firstPoint.x() - range_x.x()) / cellSize);
     int y = (int)((firstPoint.y() - range_y.x()) / cellSize);
-    cout<<"width="<<width<<",height="<<height<<endl;
-    cout<<"random="<<generator.randomFloat()<<endl;
-    cout<<"p="<<firstPoint<<endl;
-    cout<<"x="<<x<<",y="<<y<<endl;
+    cout << "width=" << width << ",height=" << height << endl;
+    cout << "random=" << generator.randomFloat() << endl;
+    cout << "p=" << firstPoint << endl;
+    cout << "x=" << x << ",y=" << y << endl;
     active_list.push_back(firstPoint);
     samplePoints.push_back(firstPoint);
     grid.insert(firstPoint);
     // generate new points for each point in the queue
-    while (!active_list.empty())
-    {
+    while (!active_list.empty()) {
         const Vector2f point = popRandom(active_list, generator);
 
-        for (int i = 0; i < k; i++)
-        {
+        for (int i = 0; i < k; i++) {
             const Vector2f newPoint = generateRandomPointAround(point, r, generator);
             const bool canFitPoint = isInRectangle(range_x, range_y, newPoint);
 
-            if (canFitPoint && !grid.isInNeighbourhood(newPoint, r, cellSize))
-            {
+            if (canFitPoint && !grid.isInNeighbourhood(newPoint, r, cellSize)) {
                 active_list.push_back(newPoint);
                 samplePoints.push_back(newPoint);
                 grid.insert(newPoint);
@@ -165,5 +151,4 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
     return samplePoints;
 }
 
-
-}
+} // namespace Vernon

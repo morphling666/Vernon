@@ -26,10 +26,9 @@ TextureEntry &TextureEntry::operator=(const TextureEntry &te) {
 }
 
 Eigen::Vector3f TextureEntry::samplePixel(int i, int j) {
-    return Vector3f(
-            static_cast<float>(img.at<Vec3b>(i, j)[0]) / 255.0f,
-            static_cast<float>(img.at<Vec3b>(i, j)[1]) / 255.0f,
-            static_cast<float>(img.at<Vec3b>(i, j)[2]) / 255.0f);
+    return Vector3f(static_cast<float>(img.at<Vec3b>(i, j)[0]) / 255.0f,
+                    static_cast<float>(img.at<Vec3b>(i, j)[1]) / 255.0f,
+                    static_cast<float>(img.at<Vec3b>(i, j)[2]) / 255.0f);
 }
 
 void TextureEntry::loadTexture(const std::string &path, TextureType type) {
@@ -52,16 +51,14 @@ void TextureEntry::generateTexture(GLint param) {
     releaseTexture();
     glGenTextures(1, &tex_id);
     glBindTexture(GL_TEXTURE_2D, tex_id);
-//    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-//    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, param);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, param);
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
-                 GL_UNSIGNED_BYTE, img.data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
     // restore texture status
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -72,14 +69,11 @@ void TextureEntry::bindTexture(GLenum target, GLenum targeType) {
     glBindTexture(targeType, tex_id);
 }
 
-void TextureEntry::releaseTexture() {
-    glDeleteTextures(1, &tex_id);
-}
+void TextureEntry::releaseTexture() { glDeleteTextures(1, &tex_id); }
 
 Texture::Texture() {}
 
-GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
-                            ImageType type) {
+GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type) {
     vector<uint8_t> data(image_data, image_data + bytes_size);
     cv::Mat img = imdecode(cv::Mat(data), IMREAD_COLOR);
     cvtColor(img, img, COLOR_BGR2RGB);
@@ -95,18 +89,15 @@ GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
     glBindTexture(GL_TEXTURE_2D, textureId);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
-                 GL_UNSIGNED_BYTE, img.data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
     return textureId;
 }
 
-GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
-                            ImageType type,
+GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type,
                             vector<pair<GLenum, GLuint>> &texParam) {
     vector<uint8_t> data(image_data, image_data + bytes_size);
     cv::Mat img = imdecode(cv::Mat(data), IMREAD_COLOR);
@@ -120,8 +111,7 @@ GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size,
     for (auto &param : texParam) {
         glTexParameteri(GL_TEXTURE_2D, param.first, param.second);
     }
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
-                 GL_UNSIGNED_BYTE, img.data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
     return textureId;
@@ -142,18 +132,15 @@ GLuint Texture::loadTexture(const string &name) {
     glBindTexture(GL_TEXTURE_2D, textureId);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
-                 GL_UNSIGNED_BYTE, img.data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
     return textureId;
 }
 
-GLuint Texture::loadTexture(string &name,
-                            vector<pair<GLenum, GLuint>> &texParam) {
+GLuint Texture::loadTexture(string &name, vector<pair<GLenum, GLuint>> &texParam) {
     Mat img = imread(name, IMREAD_COLOR);
     cvtColor(img, img, COLOR_BGR2RGB);
     GLsizei width = img.cols;
@@ -165,8 +152,7 @@ GLuint Texture::loadTexture(string &name,
     for (auto &param : texParam) {
         glTexParameteri(GL_TEXTURE_2D, param.first, param.second);
     }
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
-                 GL_UNSIGNED_BYTE, img.data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
     return textureId;
@@ -187,8 +173,8 @@ GLuint Texture::loadCubeMapTexture(vector<string> &cube_map) {
         cvtColor(img, img, COLOR_BGR2RGB);
         GLsizei width = img.cols;
         GLsizei height = img.rows;
-        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width,
-                     height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                     img.data);
         glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
     }
 
@@ -198,20 +184,17 @@ GLuint Texture::loadCubeMapTexture(vector<string> &cube_map) {
 }
 
 GLuint Texture::createTexture(Eigen::Vector3f &color) {
-    uint8_t single_color[4] = {static_cast<uint8_t>(color.x() * 255),
-                               static_cast<uint8_t>(color.y() * 255),
+    uint8_t single_color[4] = {static_cast<uint8_t>(color.x() * 255), static_cast<uint8_t>(color.y() * 255),
                                static_cast<uint8_t>(color.z() * 255), 255};
     GLuint textureId;
     glGenTextures(1, &textureId);
     glBindTexture(GL_TEXTURE_2D, textureId);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE,
-                 single_color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, single_color);
     glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
     return textureId;
@@ -222,8 +205,7 @@ void Texture::bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
     glBindTexture(targeType, textureId);
 }
 
-void Texture::loadCubeMapPixels(vector<string> &cube_map,
-                                vector<Vector3f> &pixels) {
+void Texture::loadCubeMapPixels(vector<string> &cube_map, vector<Vector3f> &pixels) {
     for (size_t i = 0; i < cube_map.size(); i++) {
         Mat img = imread(cube_map[i], IMREAD_COLOR);
         cvtColor(img, img, COLOR_BGR2RGB);
@@ -234,10 +216,9 @@ void Texture::loadCubeMapPixels(vector<string> &cube_map,
         }
         for (int j = 0; j < height; ++j) {
             for (int k = 0; k < width; ++k) {
-                Vector3f rgb(
-                    static_cast<float>(img.at<Vec3b>(j, k)[0]) / 255.0f,
-                    static_cast<float>(img.at<Vec3b>(j, k)[1]) / 255.0f,
-                    static_cast<float>(img.at<Vec3b>(j, k)[2]) / 255.0f);
+                Vector3f rgb(static_cast<float>(img.at<Vec3b>(j, k)[0]) / 255.0f,
+                             static_cast<float>(img.at<Vec3b>(j, k)[1]) / 255.0f,
+                             static_cast<float>(img.at<Vec3b>(j, k)[2]) / 255.0f);
                 int index = i * height * width + j * width + k;
                 // pixels.emplace_back(rgb);
                 pixels[index] = rgb;
@@ -255,4 +236,4 @@ pair<int, int> Texture::getCubeMapWH(vector<string> &cube_map) {
     return wh;
 }
 
-}
+} // namespace Vernon

@@ -38,4 +38,4 @@ void Motion::update() {
     }
 }
 
-}
+} // namespace Vernon

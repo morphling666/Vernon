@@ -9,8 +9,7 @@ namespace Ui {
 class MaterialEditor;
 }
 
-class MaterialEditor : public QMainWindow
-{
+class MaterialEditor : public QMainWindow {
     Q_OBJECT
 
 public:
@@ -22,13 +21,13 @@ public:
 public slots:
     void compileMaterial();
     void propertyPanelDisplay(MaterialNodeWidget *wn_widget);
+
 private:
     void addCategory();
     void addChildNode(QTreeWidgetItem *parent, const QString &name);
     Ui::MaterialEditor *ui;
     NodesPanel *tree_widget;
     std::string material_name;
-
 };
 
 #endif // MATERIAL_EDITOR_H

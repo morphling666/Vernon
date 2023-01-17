@@ -13,14 +13,11 @@ void Graph::addEdge(const EdgeNode &node) {
     int out_node = node.out_node;
     int in_node = node.in_node;
     if (adjacent_table.find(out_node) == adjacent_table.end()) {
-        EdgeNode *newEdge =
-            new EdgeNode(node.out_node, node.in_node, node.cost);
+        EdgeNode *newEdge = new EdgeNode(node.out_node, node.in_node, node.cost);
         adjacent_table[out_node][in_node] = newEdge;
     } else {
-        if (adjacent_table[out_node].find(in_node) ==
-            adjacent_table[out_node].end()) {
-            EdgeNode *newEdge =
-                new EdgeNode(node.out_node, node.in_node, node.cost);
+        if (adjacent_table[out_node].find(in_node) == adjacent_table[out_node].end()) {
+            EdgeNode *newEdge = new EdgeNode(node.out_node, node.in_node, node.cost);
             adjacent_table[out_node][in_node] = newEdge;
         }
     }
@@ -41,8 +38,7 @@ vector<EdgeNode *> *Graph::MST() {
     priority_queue<EdgeNode, vector<EdgeNode>, greater<EdgeNode>> cost_queue;
     while (V_new.size() != adjacent_table.size()) {
         // cout<<node_idx<<endl;
-        for (auto it = adjacent_table[node_idx].begin();
-             it != adjacent_table[node_idx].end(); ++it) {
+        for (auto it = adjacent_table[node_idx].begin(); it != adjacent_table[node_idx].end(); ++it) {
             if (V_new.find(it->first) == V_new.end()) {
                 EdgeNode e = *it->second;
                 cost_queue.push(e);
@@ -50,8 +46,7 @@ vector<EdgeNode *> *Graph::MST() {
             // cout<<"size="<<cost_queue.size()<<endl;
         }
         // EdgeNode minEdge = cost_queue.top();
-        while (!cost_queue.empty() &&
-               V_new.find(cost_queue.top().in_node) != V_new.end()) {
+        while (!cost_queue.empty() && V_new.find(cost_queue.top().in_node) != V_new.end()) {
             cost_queue.pop();
         }
         if (cost_queue.size()) {
@@ -60,8 +55,7 @@ vector<EdgeNode *> *Graph::MST() {
             V_new.insert(minEdge.in_node);
             node_idx = minEdge.in_node;
         } else {
-            for (auto it = adjacent_table.begin(); it != adjacent_table.end();
-                 ++it) {
+            for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
                 if (V_new.find(it->first) == V_new.end()) {
                     node_idx = it->first;
                     break;
@@ -70,8 +64,7 @@ vector<EdgeNode *> *Graph::MST() {
         }
     }
     for (int i = 0; i < edge->size(); ++i) {
-        cout << edge->at(i)->in_node << "," << edge->at(i)->out_node
-             << ",cost=" << edge->at(i)->cost << endl;
+        cout << edge->at(i)->in_node << "," << edge->at(i)->out_node << ",cost=" << edge->at(i)->cost << endl;
     }
     return edge;
 }
@@ -84,8 +77,7 @@ std::unique_ptr<Graph> Graph::MST(int node_idx) {
     priority_queue<EdgeNode, vector<EdgeNode>, greater<EdgeNode>> cost_queue;
     while (V_new.size() != adjacent_table.size()) {
         // cout<<node_idx<<endl;
-        for (auto it = adjacent_table[node_idx].begin();
-             it != adjacent_table[node_idx].end(); ++it) {
+        for (auto it = adjacent_table[node_idx].begin(); it != adjacent_table[node_idx].end(); ++it) {
             if (V_new.find(it->first) == V_new.end()) {
                 EdgeNode e = *it->second;
                 cost_queue.push(e);
@@ -93,21 +85,18 @@ std::unique_ptr<Graph> Graph::MST(int node_idx) {
             // cout<<"size="<<cost_queue.size()<<endl;
         }
         // EdgeNode minEdge = cost_queue.top();
-        while (!cost_queue.empty() &&
-               V_new.find(cost_queue.top().in_node) != V_new.end()) {
+        while (!cost_queue.empty() && V_new.find(cost_queue.top().in_node) != V_new.end()) {
             cost_queue.pop();
         }
         if (cost_queue.size()) {
             EdgeNode minEdge = cost_queue.top();
             g->addEdge(minEdge);
-            EdgeNode inverseEdge(minEdge.in_node, minEdge.out_node,
-                                 minEdge.cost);
+            EdgeNode inverseEdge(minEdge.in_node, minEdge.out_node, minEdge.cost);
             g->addEdge(inverseEdge);
             V_new.insert(minEdge.in_node);
             node_idx = minEdge.in_node;
         } else {
-            for (auto it = adjacent_table.begin(); it != adjacent_table.end();
-                 ++it) {
+            for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
                 if (V_new.find(it->first) == V_new.end()) {
                     node_idx = it->first;
                     break;
@@ -121,9 +110,7 @@ std::unique_ptr<Graph> Graph::MST(int node_idx) {
     return g;
 }
 
-void Graph::updateCost(int u, int v, float cost) {
-    adjacent_table[u][v]->cost = cost;
-}
+void Graph::updateCost(int u, int v, float cost) { adjacent_table[u][v]->cost = cost; }
 
 void Graph::deleteVertex(int v) {
     if (adjacent_table.find(v) != adjacent_table.end()) {
@@ -134,8 +121,7 @@ void Graph::deleteVertex(int v) {
     }
     for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
         int u = it->first;
-        for (auto edge_it = it->second.begin(); edge_it != it->second.end();
-             ++edge_it) {
+        for (auto edge_it = it->second.begin(); edge_it != it->second.end(); ++edge_it) {
             if (edge_it->first == v) {
                 delete edge_it->second;
                 adjacent_table[u].erase(v);
@@ -150,26 +136,21 @@ void Graph::printGraph() {
     for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
         cout << it->first << ": ";
         size += it->second.size();
-        for (auto edge_it = it->second.begin(); edge_it != it->second.end();
-             ++edge_it) {
+        for (auto edge_it = it->second.begin(); edge_it != it->second.end(); ++edge_it) {
             assert(it->first == edge_it->second->out_node);
             assert(edge_it->second->out_node != edge_it->second->in_node);
-            assert(adjacent_table.find(edge_it->second->in_node) !=
-                   adjacent_table.end());
-            cout << "(" << edge_it->second->in_node << ", "
-                 << edge_it->second->cost << "), ";
+            assert(adjacent_table.find(edge_it->second->in_node) != adjacent_table.end());
+            cout << "(" << edge_it->second->in_node << ", " << edge_it->second->cost << "), ";
         }
         cout << endl;
     }
     cout << "total edge size=" << size << endl;
 }
 
-void Graph::depthFirstTraverse(int idx, vector<Vector3f> &v,
-                               vector<bool> &visited) {
+void Graph::depthFirstTraverse(int idx, vector<Vector3f> &v, vector<bool> &visited) {
     size_t n = v.size();
     visited[idx] = true;
-    for (auto it = adjacent_table[idx].begin(); it != adjacent_table[idx].end();
-         ++it) {
+    for (auto it = adjacent_table[idx].begin(); it != adjacent_table[idx].end(); ++it) {
         if (!visited[it->first]) {
             if (v[idx].dot(v[it->first]) < 0) {
                 // cout<<idx<<" "<<it->first<<endl;
@@ -198,8 +179,7 @@ void Graph::EMST(vector<Vector3f> &points) {
             // cout<<"size="<<cost_queue.size()<<endl;
         }
         // EdgeNode minEdge = cost_queue.top();
-        while (!cost_queue.empty() &&
-               V_new.find(cost_queue.top().in_node) != V_new.end()) {
+        while (!cost_queue.empty() && V_new.find(cost_queue.top().in_node) != V_new.end()) {
             cost_queue.pop();
         }
         EdgeNode minEdge = cost_queue.top();
@@ -213,13 +193,11 @@ void Graph::EMST(vector<Vector3f> &points) {
 
 void Graph::verifycost() {
     for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
-        for (auto edge_it = it->second.begin(); edge_it != it->second.end();
-             ++edge_it) {
+        for (auto edge_it = it->second.begin(); edge_it != it->second.end(); ++edge_it) {
             float pos = adjacent_table[it->first][edge_it->first]->cost;
             float neg = adjacent_table[edge_it->first][it->first]->cost;
             if (pos != neg)
-                cout << it->first << "," << edge_it->first << " | " << pos
-                     << " " << neg << endl;
+                cout << it->first << "," << edge_it->first << " | " << pos << " " << neg << endl;
         }
     }
 }
@@ -247,27 +225,27 @@ std::list<int> Graph::topologicalSort() {
         in_degree[u.first] = 0;
     }
     for (auto &u : adjacent_table) {
-        for (auto &v: u.second) {
-            if (in_degree.find(v.first) == in_degree.end()){
+        for (auto &v : u.second) {
+            if (in_degree.find(v.first) == in_degree.end()) {
                 in_degree[v.first] = 1;
             } else {
                 ++in_degree[v.first];
             }
         }
     }
-    for (auto v: in_degree) {
-        cout<<"id="<<v.first<<",degree="<<v.second<<endl;
+    for (auto v : in_degree) {
+        cout << "id=" << v.first << ",degree=" << v.second << endl;
     }
-    for (auto v: in_degree) {
+    for (auto v : in_degree) {
         if (v.second == 0) {
             q.push(v.first);
         }
     }
-    while(!q.empty()) {
+    while (!q.empty()) {
         int node_id = q.front();
         res.emplace_back(node_id);
         q.pop();
-        for (auto &v: adjacent_table[node_id]) {
+        for (auto &v : adjacent_table[node_id]) {
             --in_degree[v.first];
             if (in_degree[v.first] == 0)
                 q.push(v.first);
@@ -276,10 +254,10 @@ std::list<int> Graph::topologicalSort() {
         ++num;
     }
     if (num < vertex_num) {
-        for (auto &v: res) {
+        for (auto &v : res) {
             in_degree.erase(v);
         }
-        for (auto &v: in_degree)
+        for (auto &v : in_degree)
             res.emplace_back(v.first);
     }
     adjacent_table = tmp_table;
@@ -290,14 +268,13 @@ Graph::~Graph() {
     std::vector<pair<int, int>> edges;
     for (auto it = adjacent_table.begin(); it != adjacent_table.end(); ++it) {
         int u = it->first;
-        for (auto edge_it = it->second.begin(); edge_it != it->second.end();
-             ++edge_it) {
+        for (auto edge_it = it->second.begin(); edge_it != it->second.end(); ++edge_it) {
             int v = edge_it->first;
             edges.emplace_back(pair<int, int>(u, v));
         }
     }
-    for(auto &edge: edges)
+    for (auto &edge : edges)
         deleteEdge(edge.first, edge.second);
 }
 
-}
+} // namespace Vernon

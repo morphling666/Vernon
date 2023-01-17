@@ -5,7 +5,7 @@
 
 namespace Vernon {
 
-enum SerializeFormat {SerializeJson};
+enum SerializeFormat { SerializeJson };
 
 class Serializer {
 public:
@@ -13,16 +13,15 @@ public:
         filename = name + ".json";
         format = format_;
     }
-	template<typename T>
-    void serialize(T&& obj) {
+    template <typename T> void serialize(T &&obj) {
         using K = std::decay_t<T>;
-        std::cout<<"class name: "<<reflection::TypeInfo<K>::name<<std::endl;
-        reflection::TypeInfo<K>::forEachVar(std::forward<T>(obj), [](auto field, auto&& var) {
-			if constexpr(field.is_member_var) {
-                std::cout<<"field name: "<<field.name<<",value: "<<var<<std::endl;
-			}
-		});
-	}
+        std::cout << "class name: " << reflection::TypeInfo<K>::name << std::endl;
+        reflection::TypeInfo<K>::forEachVar(std::forward<T>(obj), [](auto field, auto &&var) {
+            if constexpr (field.is_member_var) {
+                std::cout << "field name: " << field.name << ",value: " << var << std::endl;
+            }
+        });
+    }
     SerializeFormat format;
     std::string filename;
 };
@@ -33,15 +32,11 @@ public:
         filename = name + ".json";
         format = format_;
     }
-    template<typename T>
-    T *deserialize() {
-        return new T();
-    }
+    template <typename T> T *deserialize() { return new T(); }
     SerializeFormat format;
     std::string filename;
 };
 
-}
-
+} // namespace Vernon
 
 #endif

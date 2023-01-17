@@ -5,10 +5,9 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Coordinator::Coordinator(): PolygonMesh() {
+Coordinator::Coordinator() : PolygonMesh() {
     faceShader.shaderDelete();
-    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert",
-                          vernon_base_dir + "shaders/coordinate.frag");
+    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
     vector<Vector3f> obj_vertex;
     // bottom square
     obj_vertex.emplace_back(Vector3f(-0.01, 0.02, -0.01));
@@ -27,7 +26,7 @@ Coordinator::Coordinator(): PolygonMesh() {
     obj_vertex.emplace_back(Vector3f(0.02, 0.3, -0.02));
     obj_vertex.emplace_back(Vector3f(0.0, 0.4, 0.0));
     int total_size = obj_vertex.size();
-    for(int i = 0; i < total_size; ++i) {
+    for (int i = 0; i < total_size; ++i) {
         addVertex(i, obj_vertex[i]);
     }
     vector<int> face_bottom{3, 2, 1, 0};
@@ -60,67 +59,55 @@ Coordinator::Coordinator(): PolygonMesh() {
     meshFinalized();
 
     color = Eigen::Vector3f(1.0, 0.0, 0.0);
-
 }
 
-void Coordinator::setColor(const Eigen::Vector3f &rgb) {
-    color = rgb;
-}
+void Coordinator::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
 
 void Coordinator::renderFace() {
     faceShader.shaderBind();
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model(1.0);
     glm::mat4x4 view = viewers->getView();
-    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                    "projection");
-    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                    "model");
+    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     prepareForRender();
     Texture tex;
 
-    for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER,
-            triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-            triangle_index_buffer[mg->first][mg->second.material].data(),
-            GL_STATIC_DRAW);
-        glDrawElements(
-            GL_TRIANGLES,
-            triangle_index_buffer[mg->first][mg->second.material].size(),
-            GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
 
     faceShader.shaderRelease();
-
 }
 
-Rotator::Rotator(): PolygonMesh() {
+Rotator::Rotator() : PolygonMesh() {
     faceShader.shaderDelete();
-    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert",
-                          vernon_base_dir + "shaders/coordinate.frag");
+    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
     vector<Vector3f> obj_vertex;
     float inner_radius = 0.2;
     float outer_radius = 0.3;
 
     float theta_stride = PI / 12;
     int arc_points = 7;
-    for(int i = 0; i < arc_points; ++i) {
+    for (int i = 0; i < arc_points; ++i) {
         float theta = i * theta_stride;
         obj_vertex.emplace_back(Vector3f(inner_radius * cos(theta), inner_radius * sin(theta), 0.0));
         obj_vertex.emplace_back(Vector3f(outer_radius * cos(theta), outer_radius * sin(theta), 0.0));
     }
     int total_size = obj_vertex.size();
-    for(int i = 0; i < total_size; ++i) {
+    for (int i = 0; i < total_size; ++i) {
         addVertex(i, obj_vertex[i]);
     }
     vector<int> tmp_face{0, 1, 3, 2};
@@ -140,38 +127,29 @@ Rotator::Rotator(): PolygonMesh() {
     color = Eigen::Vector3f(1.0, 0.0, 0.0);
 }
 
-void Rotator::setColor(const Eigen::Vector3f &rgb) {
-    color = rgb;
-}
+void Rotator::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
 
 void Rotator::renderFace() {
     faceShader.shaderBind();
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model(1.0);
     glm::mat4x4 view = viewers->getView();
-    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                    "projection");
-    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                    "model");
+    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     Texture tex;
     prepareForRender();
 
-    for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER,
-            triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-            triangle_index_buffer[mg->first][mg->second.material].data(),
-            GL_STATIC_DRAW);
-        glDrawElements(
-            GL_TRIANGLES,
-            triangle_index_buffer[mg->first][mg->second.material].size(),
-            GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
@@ -182,8 +160,7 @@ void Rotator::renderFace() {
 CoordinateComponentor::CoordinateComponentor()
     : cube_center(0.04, 0.04, 0.04), cube_x(0.28, 0.02, 0.02), cube_y(0.02, 0.28, 0.02), cube_z(0.02, 0.02, 0.28),
       scale_x(0.04, 0.04, 0.04), scale_y(0.04, 0.04, 0.04), scale_z(0.04, 0.04, 0.04), translate_mat(1.0),
-      scale_mat(1.0), rotate_mat(1.0), transform_mat(1.0)
-{
+      scale_mat(1.0), rotate_mat(1.0), transform_mat(1.0) {
     mode = MOVE_MODE;
     origin.setZero();
     coord_scale_vec.setOnes();
@@ -227,9 +204,9 @@ void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o, const BoundBo
     float avg_len = (x_len + y_len + z_len) / 3.0;
     glm::mat4 prev_mat = transform_mat;
 
-    glm::mat4 coord_scale_mat = glm::scale(glm::mat4(1.0), glm::vec3(avg_len / coord_scale_vec.x(),
-                                                                     avg_len / coord_scale_vec.y(),
-                                                                     avg_len / coord_scale_vec.z()));
+    glm::mat4 coord_scale_mat =
+        glm::scale(glm::mat4(1.0), glm::vec3(avg_len / coord_scale_vec.x(), avg_len / coord_scale_vec.y(),
+                                             avg_len / coord_scale_vec.z()));
     coord_scale_vec = Eigen::Vector3f(avg_len, avg_len, avg_len);
 
     glm::mat4 trans = glm::translate(glm::mat4(1.0), glm::vec3(move_vector.x(), move_vector.y(), move_vector.z()));
@@ -253,7 +230,6 @@ void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o, const BoundBo
     rotate_x.objectTransform(coord_trans);
     rotate_y.objectTransform(coord_trans);
     rotate_z.objectTransform(coord_trans);
-
 }
 
 glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset) {
@@ -292,8 +268,8 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
         float len = tmp.norm();
         scale_factor = proj_space_vec.dot(tmp.normalized()) / len;
         move_vector = coord_z * scale_factor;
-        cout<<"move="<<tmp<<endl;
-        cout<<"sc="<<screen_offset<<endl;
+        cout << "move=" << tmp << endl;
+        cout << "sc=" << screen_offset << endl;
         break;
     }
     case COMPONENT_CENTER:
@@ -325,7 +301,6 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
     translate_mat = trans * translate_mat;
     transform_mat = translate_mat * rotate_mat * scale_mat;
     return trans;
-
 }
 
 glm::mat4 CoordinateComponentor::updateScale(const Eigen::Vector2f &screen_offset) {
@@ -522,7 +497,7 @@ void CoordinateComponentor::updateActiveComponent(Ray &ray) {
         Intersection intersect_sy = scale_y.rayIntersect(ray);
         Intersection intersect_sz = scale_z.rayIntersect(ray);
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit ||
-                intersect_sx.is_hit || intersect_sy.is_hit || intersect_sz.is_hit;
+                           intersect_sx.is_hit || intersect_sy.is_hit || intersect_sz.is_hit;
         if (intersect_c.is_hit && intersect_c.t < intersect.t) {
             intersect.t = intersect_c.t;
             active_component = COMPONENT_CENTER;
@@ -615,7 +590,7 @@ void CoordinateComponentor::highlightHitComponent(Ray &ray) {
         Intersection intersect_sy = scale_y.rayIntersect(ray);
         Intersection intersect_sz = scale_z.rayIntersect(ray);
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit ||
-                intersect_sx.is_hit || intersect_sy.is_hit || intersect_sz.is_hit;
+                           intersect_sx.is_hit || intersect_sy.is_hit || intersect_sz.is_hit;
         if (intersect_c.is_hit && intersect_c.t < intersect.t) {
             intersect.t = intersect_c.t;
             hit_component = COMPONENT_CENTER;
@@ -747,4 +722,4 @@ void CoordinateComponentor::render() {
     }
 }
 
-}
+} // namespace Vernon

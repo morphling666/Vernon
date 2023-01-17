@@ -8,8 +8,7 @@
 //#include "utils/sample_algorithm.h"
 namespace Vernon {
 
-class PBRPrecompute
-{
+class PBRPrecompute {
 public:
     PBRPrecompute();
     static void preComputeEnergy(std::string &picture, int resolute);
@@ -20,6 +19,6 @@ private:
     static Eigen::Vector3f IntegrateEmu(Eigen::Vector3f &outgoing, float roughness, float o_dot_n, Eigen::Vector3f &Ei);
 };
 
-}
+} // namespace Vernon
 
 #endif // PBRPRECOMPUTE_H

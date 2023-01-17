@@ -4,9 +4,9 @@
 #include "cloth.h"
 #include "elastic_body.h"
 #include "fluid.h"
+#include "geometry/mesh/polygon_mesh.h"
 #include "liquid.h"
 #include "rigid_body.h"
-#include "geometry/mesh/polygon_mesh.h"
 
 namespace Vernon {
 
@@ -24,6 +24,6 @@ private:
     float frame_interval;
 };
 
-}
+} // namespace Vernon
 
 #endif // MOTION_H

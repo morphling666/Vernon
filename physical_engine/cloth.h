@@ -1,9 +1,9 @@
 #ifndef CLOTH_H
 #define CLOTH_H
 
+#include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
 #include "physical_element.h"
-#include "geometry/mesh/mesh.h"
 
 namespace Vernon {
 
@@ -34,6 +34,6 @@ public:
     std::unordered_set<int> fixed_points;
 };
 
-}
+} // namespace Vernon
 
 #endif

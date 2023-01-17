@@ -1,12 +1,12 @@
 #ifndef CLASS_FACTORY_H
 #define CLASS_FACTORY_H
 
-#include <unordered_map>
-#include <string>
 #include <iostream>
+#include <string>
+#include <unordered_map>
 namespace Vernon {
 
-typedef void* (*ConstructFunc)();
+typedef void *(*ConstructFunc)();
 
 class MaterialNodeFactory {
 public:
@@ -15,10 +15,10 @@ public:
         return cls_factory;
     }
     void registerClass(const std::string_view &cls_name, ConstructFunc func);
-    void registerClassToCategory(const std::string_view &category_name, const std::string_view &cls_name, ConstructFunc func);
-    template <typename T>
-    T *makeObject(const std::string &cls_name) {
-        std::cout << "make instance cls="<<cls_name<<std::endl;
+    void registerClassToCategory(const std::string_view &category_name, const std::string_view &cls_name,
+                                 ConstructFunc func);
+    template <typename T> T *makeObject(const std::string &cls_name) {
+        std::cout << "make instance cls=" << cls_name << std::endl;
         if (construct_map.find(cls_name) == construct_map.end()) {
             printf("not find class\n");
             return NULL;
@@ -37,10 +37,10 @@ public:
         return cls_factory;
     }
     void registerClass(const std::string_view &cls_name, ConstructFunc func);
-    void registerClassToCategory(const std::string_view &category_name, const std::string_view &cls_name, ConstructFunc func);
-    template <typename T>
-    T *makeObject(const std::string &cls_name) {
-        std::cout << "make instance cls="<<cls_name<<std::endl;
+    void registerClassToCategory(const std::string_view &category_name, const std::string_view &cls_name,
+                                 ConstructFunc func);
+    template <typename T> T *makeObject(const std::string &cls_name) {
+        std::cout << "make instance cls=" << cls_name << std::endl;
         if (construct_map.find(cls_name) == construct_map.end()) {
             printf("not find class\n");
             return NULL;
@@ -52,6 +52,6 @@ public:
     std::unordered_map<std::string_view, std::unordered_map<std::string_view, ConstructFunc>> category_construct_map;
 };
 
-}
+} // namespace Vernon
 
 #endif // CLASS_FACTORY_H

@@ -6,9 +6,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-WaveRectangle::WaveRectangle() {
-
-}
+WaveRectangle::WaveRectangle() {}
 
 WaveRectangle::WaveRectangle(const Vector3f &bottom_left_, const Vector3f &top_right_, const Vector3f &ref_dir) {
     bottom_left = bottom_left_;
@@ -18,8 +16,8 @@ WaveRectangle::WaveRectangle(const Vector3f &bottom_left_, const Vector3f &top_r
     height_dir = cross_dir - width_dir;
     height = height_dir.norm();
     width = width_dir.norm();
-    cout<<"height dir="<<height_dir<<endl;
-    cout<<"height="<<height<<",width="<<width<<endl;
+    cout << "height dir=" << height_dir << endl;
+    cout << "height=" << height << ",width=" << width << endl;
     Vector3f bottom_right = bottom_left_ + width_dir;
     bottom_center = (bottom_left_ + bottom_right) / 2.0;
 }
@@ -43,20 +41,17 @@ WaveRectangle &WaveRectangle::operator=(const WaveRectangle &rec) {
     return *this;
 }
 
-WavePacket::WavePacket() {
+WavePacket::WavePacket() {}
 
-}
-
-WavePacket::WavePacket(const WaveRectangle &rec, const Vector3f &v1, const Vector3f &v2,
-                       float a, float k_min, float k_max, float delta, float g, float rou)
-    : amplitude(a), min_wavenumber(k_min), max_wavenumber(k_max), surface_tension(delta),
-      gravity(g), water_density(rou), extent(rec), p1(v1), p2(v2)
-{
+WavePacket::WavePacket(const WaveRectangle &rec, const Vector3f &v1, const Vector3f &v2, float a, float k_min,
+                       float k_max, float delta, float g, float rou)
+    : amplitude(a), min_wavenumber(k_min), max_wavenumber(k_max), surface_tension(delta), gravity(g),
+      water_density(rou), extent(rec), p1(v1), p2(v2) {
     wavenumber = (k_min + k_max) / 2.0;
     Xpg = 0.0;
     Xg = 0.0;
     wave_length = 3.0 * lambda();
-    cout<<"bottom center="<<extent.bottom_center<<endl;
+    cout << "bottom center=" << extent.bottom_center << endl;
 }
 
 WavePacket::WavePacket(const WavePacket &wave) {
@@ -90,17 +85,11 @@ WavePacket &WavePacket::operator=(const WavePacket &wave) {
     return *this;
 }
 
-float WavePacket::lambda() {
-    return 2.0 * PI / wavenumber;
-}
+float WavePacket::lambda() { return 2.0 * PI / wavenumber; }
 
-float WavePacket::steepness(float h) {
-    return h * wavenumber / (2.0 * PI);
-}
+float WavePacket::steepness(float h) { return h * wavenumber / (2.0 * PI); }
 
-float WavePacket::vertexDistance() {
-    return (p1 - p2).norm();
-}
+float WavePacket::vertexDistance() { return (p1 - p2).norm(); }
 
 float WavePacket::groupVelocityDistance(float h) {
     return groupVelocity(max_wavenumber, h) - groupVelocity(min_wavenumber, h);
@@ -120,17 +109,11 @@ float WavePacket::phaseVelocity(float k, float h) {
     return std::sqrt((gravity / k + surface_tension * k / water_density) * std::tanh(k * h));
 }
 
-float WavePacket::angularFrequency(float h) {
-    return angularFrequency(wavenumber, h);
-}
+float WavePacket::angularFrequency(float h) { return angularFrequency(wavenumber, h); }
 
-float WavePacket::groupVelocity(float h) {
-    return groupVelocity(wavenumber, h);
-}
+float WavePacket::groupVelocity(float h) { return groupVelocity(wavenumber, h); }
 
-float WavePacket::phaseVelocity(float h) {
-    return phaseVelocity(wavenumber, h);
-}
+float WavePacket::phaseVelocity(float h) { return phaseVelocity(wavenumber, h); }
 
 float WavePacket::groupVelocityAngle() {
     Vector3f p1_dir = (p1 - extent.bottom_center).normalized();
@@ -142,8 +125,9 @@ pair<WavePacket, WavePacket> WavePacket::dispersiveSubdivision() {
     float sub_k = (max_wavenumber + min_wavenumber) / 2.0;
     float k1 = (min_wavenumber + sub_k) / 2.0;
     float k2 = (sub_k + max_wavenumber) / 2.0;
-    float am1 = amplitude * k2 * std::sqrt((water_density * gravity + surface_tension * wavenumber * wavenumber) /
-                                           (water_density * gravity * (k1 * k1 + k2 * k2) + 2.0 * surface_tension * k1 * k1 * k2 * k2));
+    float am1 = amplitude * k2 *
+                std::sqrt((water_density * gravity + surface_tension * wavenumber * wavenumber) /
+                          (water_density * gravity * (k1 * k1 + k2 * k2) + 2.0 * surface_tension * k1 * k1 * k2 * k2));
     float am2 = am1 * k1 / k2;
     WavePacket left(extent, p1, p2, am1, min_wavenumber, sub_k, surface_tension);
     WavePacket right(extent, p1, p2, am2, sub_k, max_wavenumber, surface_tension);
@@ -166,26 +150,25 @@ Eigen::Vector3f WavePacket::mapToLocalCoord(Eigen::Vector3f &pos) {
     Vector3f top_center = (p1 + p2) / 2.0;
     Vector3f center_dir = top_center - extent.bottom_center;
     Vector3f p_map = extent.bottom_center + dist * center_dir.normalized();
-    //cout<<"coord="<<p_map - top_center<<endl;
+    // cout<<"coord="<<p_map - top_center<<endl;
     return p_map - top_center;
-    //return p_map - (Xg * center_dir.normalized() + extent.bottom_center);
-
+    // return p_map - (Xg * center_dir.normalized() + extent.bottom_center);
 }
 
 void WavePacket::updatePacket(float delta_t, float new_height, int N, WavePacketEvent event) {
     Xpg += delta_t * (phaseVelocity(new_height) - groupVelocity(new_height));
     Xg += delta_t * groupVelocity(new_height);
     float A_origin = (p1 - p2).norm() * wave_length;
-    //wave_length += delta_t * std::abs(groupVelocityDistance(new_height));
+    // wave_length += delta_t * std::abs(groupVelocityDistance(new_height));
     wave_length += delta_t * groupVelocityDistance(new_height);
     float prev_k = wavenumber;
     float tmp_wavennumber = wavenumber;
-    //wavenumber = angularFrequency(new_height) / phaseVelocity(new_height);
+    // wavenumber = angularFrequency(new_height) / phaseVelocity(new_height);
     do {
         tmp_wavennumber = wavenumber;
         wavenumber = angularFrequency(new_height) / phaseVelocity(new_height);
-        //cout<<"error="<<std::abs(tmp_wavennumber- wavenumber)<<endl;
-    } while(std::abs(tmp_wavennumber- wavenumber) > 1e-5);
+        // cout<<"error="<<std::abs(tmp_wavennumber- wavenumber)<<endl;
+    } while (std::abs(tmp_wavennumber - wavenumber) > 1e-5);
     p1 += delta_t * groupVelocity(new_height) * (p1 - extent.bottom_center).normalized();
     p2 += delta_t * groupVelocity(new_height) * (p2 - extent.bottom_center).normalized();
     float A_next = (p1 - p2).norm() * wave_length;
@@ -205,8 +188,11 @@ void WavePacket::updatePacket(float delta_t, float new_height, int N, WavePacket
                                 std::pow(angularFrequency(new_height) / (2.0 * viscosity), 0.5) / 2.0);
         break;
     case Dissipation:
-        amplitude = amplitude * std::exp(-(2.0 * viscosity * wavenumber * wavenumber + viscosity * wavenumber *
-                                          std::pow(angularFrequency(new_height) / (2.0 * viscosity), 0.5)) * alpha * delta_t);
+        amplitude =
+            amplitude *
+            std::exp(-(2.0 * viscosity * wavenumber * wavenumber +
+                       viscosity * wavenumber * std::pow(angularFrequency(new_height) / (2.0 * viscosity), 0.5)) *
+                     alpha * delta_t);
         break;
     case Reflection:
         break;
@@ -230,13 +216,13 @@ void Liquid::initStatus() {
     plane->getVertices(particle);
     init_particle = particle;
     int id = allocatePacketID();
-    cout<<"id1="<<id<<endl;
+    cout << "id1=" << id << endl;
     WaveRectangle rec(Vector3f(-1, 0, -1), Vector3f(1, 0, 1), Vector3f(0, 0, 1));
     packets[id] = WavePacket(rec, Vector3f(-0.1, 0, 1), Vector3f(0.1, 0, 1), 2.0, 0.02, 0.08, 0.072);
-//    id = allocatePacketID();
-//    cout<<"id2="<<id<<endl;
-//    WaveRectangle rec1(Vector3f(-30, 0, -1), Vector3f(-28, 0, 1), Vector3f(0, 0, 1));
-//    packets[id] = WavePacket(rec1, Vector3f(-29.1, 0, 1), Vector3f(-28.9, 0, 1), 6.0, 0.02, 0.08, 0.072);
+    //    id = allocatePacketID();
+    //    cout<<"id2="<<id<<endl;
+    //    WaveRectangle rec1(Vector3f(-30, 0, -1), Vector3f(-28, 0, 1), Vector3f(0, 0, 1));
+    //    packets[id] = WavePacket(rec1, Vector3f(-29.1, 0, 1), Vector3f(-28.9, 0, 1), 6.0, 0.02, 0.08, 0.072);
 }
 
 void Liquid::resetStatus() {
@@ -247,13 +233,13 @@ void Liquid::resetStatus() {
 }
 
 float Liquid::evalPhi(float u, float v) {
-    u = u > 1.0? 1.0: u;
-    v = v > 1.0? 1.0: v;
+    u = u > 1.0 ? 1.0 : u;
+    v = v > 1.0 ? 1.0 : v;
     return (1.0 - std::cos(2.0 * PI * u)) * (1.0 - std::cos(2.0 * PI * v)) / 4.0;
 }
 
 float Liquid::evalPhi(Eigen::Vector3f &x) {
-    //cout<<"phi="<<exp(-x.squaredNorm())<<endl;
+    // cout<<"phi="<<exp(-x.squaredNorm())<<endl;
     return std::exp(-x.squaredNorm());
 }
 
@@ -275,12 +261,12 @@ int Liquid::allocatePacketID() {
 void Liquid::subdividePacket(float delta_t) {
     vector<int> packets_to_erase;
     vector<WavePacket> packets_to_subdivide;
-    for(auto it = packets.begin(); it != packets.end(); ++it) {
+    for (auto it = packets.begin(); it != packets.end(); ++it) {
         int i = it->first;
         if (packets[i].amplitude < 1e-6)
             packets_to_erase.emplace_back(i);
         if (packets[i].vertexDistance() > 3.0 * packets[i].lambda() ||
-                packets[i].groupVelocityAngle() > PI / 5.0) { // dist > 3 * lambda or angle > 18
+            packets[i].groupVelocityAngle() > PI / 5.0) { // dist > 3 * lambda or angle > 18
             pair<WavePacket, WavePacket> sub_wave = packets[i].geometricSubdivision();
             packets_to_subdivide.emplace_back(sub_wave.first);
             packets_to_subdivide.emplace_back(sub_wave.second);
@@ -292,11 +278,11 @@ void Liquid::subdividePacket(float delta_t) {
             packets_to_erase.emplace_back(i);
         }
     }
-    for(auto it = packets_to_erase.begin(); it != packets_to_erase.end(); ++it) {
+    for (auto it = packets_to_erase.begin(); it != packets_to_erase.end(); ++it) {
         packets.erase(*it);
         packet_id_usage.erase(*it);
     }
-    for(auto it = packets_to_subdivide.begin(); it != packets_to_subdivide.end(); ++it) {
+    for (auto it = packets_to_subdivide.begin(); it != packets_to_subdivide.end(); ++it) {
         int packet_id = allocatePacketID();
         packets[packet_id] = *it;
     }
@@ -312,39 +298,38 @@ void Liquid::emitWavePacket(int num, float v, float delta_t) {
         int id = allocatePacketID();
         float left = prev_x + v * delta_t;
         WaveRectangle rec1(Vector3f(left, 0, -1), Vector3f(left + 2.0, 0, 1), Vector3f(0, 0, 1));
-        packets[id] = WavePacket(rec1, Vector3f(left + 0.9, 0, 1), Vector3f(left + 1.1, 0, 1), 2.0, k * 0.5, k * 1.5, 0.072);
+        packets[id] =
+            WavePacket(rec1, Vector3f(left + 0.9, 0, 1), Vector3f(left + 1.1, 0, 1), 2.0, k * 0.5, k * 1.5, 0.072);
     }
     prev_x = prev_x + v * delta_t;
 }
 
 void Liquid::preprocessStatus(float delta_t) {
-    //cout<<"times="<<delta_t<<endl;
+    // cout<<"times="<<delta_t<<endl;
     emitWavePacket(1, 100.0, delta_t);
     int size = packets.size();
     for (auto vert = particle.begin(); vert != particle.end(); ++vert) {
         float height = 0.0;
-        for(auto it = packets.begin(); it != packets.end(); ++it) {
+        for (auto it = packets.begin(); it != packets.end(); ++it) {
             int i = it->first;
             Vector3f coord = packets[i].mapToLocalCoord(vert->second);
             height += packets[i].amplitude * evalPhi(coord) *
-                    std::cos(it->second.wavenumber * (coord.norm() - packets[i].Xpg));
+                      std::cos(it->second.wavenumber * (coord.norm() - packets[i].Xpg));
         }
         vert->second.y() = height;
     }
-    for(auto it = packets.begin(); it != packets.end(); ++it) {
+    for (auto it = packets.begin(); it != packets.end(); ++it) {
         int i = it->first;
         packets[i].updatePacket(delta_t, 100.0, size, WavePacket::Dissipation);
     }
     subdividePacket(delta_t);
 }
 
-void Liquid::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
-
-}
+void Liquid::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {}
 
 void Liquid::postprocessStatus() {
     Plane *plane = dynamic_cast<Plane *>(obj);
     plane->updateVertex(particle);
 }
 
-}
+} // namespace Vernon

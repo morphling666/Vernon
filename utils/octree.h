@@ -16,8 +16,7 @@ struct OctreeNode {
         y_range = {bb.minVertex.y(), bb.maxVertex.y()};
         z_range = {bb.minVertex.z(), bb.maxVertex.z()};
     }
-    OctreeNode(std::pair<float, float> &x, std::pair<float, float> &y,
-               std::pair<float, float> &z) {
+    OctreeNode(std::pair<float, float> &x, std::pair<float, float> &y, std::pair<float, float> &z) {
         x_range = x;
         y_range = y;
         z_range = z;
@@ -38,16 +37,16 @@ public:
     Octree();
     std::unique_ptr<std::vector<OctreeNode *>> getLeefNode();
     std::unique_ptr<std::vector<BoundBox>> getChildrenNode(OctreeNode *node);
-    void buildHierarchy(std::vector<Eigen::Vector3f> &points,
-                        int max_level = 4);
+    void buildHierarchy(std::vector<Eigen::Vector3f> &points, int max_level = 4);
     void deleteNode(OctreeNode *node);
     ~Octree();
+
 private:
     void generateTree();
     OctreeNode *root;
     size_t depth;
 };
 
-}
+} // namespace Vernon
 
 #endif

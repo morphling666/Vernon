@@ -1,23 +1,22 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
-#include "utils/boundbox.h"
 #include "mesh/gbuffer.h"
+#include "physical_engine/physical_element.h"
+#include "render/material/material.h"
+#include "types/types.h"
+#include "utils/boundbox.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include "types/types.h"
-#include "render/material/material.h"
-#include "physical_engine/physical_element.h"
 //#include "coordinate.h"
 
-#define ENABLE_COORD    0x00000001
-#define ENABLE_FACE     0x00000002
-#define ENABLE_EDGE     0x00000004
-#define ENABLE_NORMAL   0x00000008
-#define ENABLE_VERTEX   0x00000010
+#define ENABLE_COORD 0x00000001
+#define ENABLE_FACE 0x00000002
+#define ENABLE_EDGE 0x00000004
+#define ENABLE_NORMAL 0x00000008
+#define ENABLE_VERTEX 0x00000010
 #define ENABLE_GEODESIC 0x00000020
-
 
 namespace Vernon {
 
@@ -110,5 +109,5 @@ protected:
     bool colidable = false;
     bool freeze = true;
 };
-}
+} // namespace Vernon
 #endif

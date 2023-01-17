@@ -55,25 +55,18 @@ void Cloth::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
             float r = rigid->sbb.radius();
             for (auto it = points.begin(); it != points.end(); ++it) {
                 int i = it->first;
-                if (fixed_points.find(i) == fixed_points.end() &&
-                    rigid->sbb.isInBox(points[i])) {
-                    Vector3f delta_v =
-                        (centroid + r * (points[i] - centroid).normalized() -
-                         points[i]) /
-                        delta_t;
+                if (fixed_points.find(i) == fixed_points.end() && rigid->sbb.isInBox(points[i])) {
+                    Vector3f delta_v = (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
                     delta_v *= dampling;
                     velocity[i] += delta_v;
-                    points[i] =
-                        centroid + r * (points[i] - centroid).normalized();
+                    points[i] = centroid + r * (points[i] - centroid).normalized();
                 }
             }
         }
     }
 }
 
-void Cloth::postprocessStatus() {
-    dynamic_cast<PolygonMesh *>(obj)->updateVertex(points);
-}
+void Cloth::postprocessStatus() { dynamic_cast<PolygonMesh *>(obj)->updateVertex(points); }
 
 void Cloth::resetStatus() {
     points = init_points;
@@ -102,8 +95,7 @@ void Cloth::implicitClothSolver(float delta_t) {
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
-                gradient[i] =
-                    mass * (points[i] - points_bar[i]) / pow(delta_t, 2.0f);
+                gradient[i] = mass * (points[i] - points_bar[i]) / pow(delta_t, 2.0f);
             }
         }
         for (auto &edge : edges) {
@@ -112,21 +104,17 @@ void Cloth::implicitClothSolver(float delta_t) {
             Vector3f tmp = points[u] - points[v];
             float cur_len = tmp.lpNorm<1>();
             if (fixed_points.find(u) == fixed_points.end()) {
-                gradient[u] +=
-                    elasticity * (1.0f - edge.length / cur_len) * tmp;
+                gradient[u] += elasticity * (1.0f - edge.length / cur_len) * tmp;
             }
             if (fixed_points.find(v) == fixed_points.end()) {
-                gradient[v] -=
-                    elasticity * (1.0f - edge.length / cur_len) * tmp;
+                gradient[v] -= elasticity * (1.0f - edge.length / cur_len) * tmp;
             }
         }
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
                 gradient[i] -= Vector3f(0.0f, -mass * g, 0.0f);
-                points[i] -= 1.0f /
-                             (mass / pow(delta_t, 2.0) + 4 * elasticity) *
-                             gradient[i];
+                points[i] -= 1.0f / (mass / pow(delta_t, 2.0) + 4 * elasticity) * gradient[i];
             }
         }
     }
@@ -167,26 +155,22 @@ void Cloth::PBDSolver(float delta_t) {
             float len = edge.length;
             Vector3f tmp = points[u] - points[v];
             if (fixed_points.find(u) == fixed_points.end()) {
-                sum_x[u] +=
-                    (points[u] + points[v] + len * tmp.normalized()) / 2.0f;
+                sum_x[u] += (points[u] + points[v] + len * tmp.normalized()) / 2.0f;
                 sum_n[u] += 1;
             }
             if (fixed_points.find(v) == fixed_points.end()) {
-                sum_x[v] +=
-                    (points[u] + points[v] - len * tmp.normalized()) / 2.0f;
+                sum_x[v] += (points[u] + points[v] - len * tmp.normalized()) / 2.0f;
                 sum_n[v] += 1;
             }
         }
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
-                velocity[i] +=
-                    ((a * points[i] + sum_x[i]) / (a + sum_n[i]) - points[i]) /
-                    delta_t;
+                velocity[i] += ((a * points[i] + sum_x[i]) / (a + sum_n[i]) - points[i]) / delta_t;
                 points[i] = (a * points[i] + sum_x[i]) / (a + sum_n[i]);
             }
         }
     }
 }
 
-}
+} // namespace Vernon

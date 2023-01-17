@@ -4,8 +4,8 @@
 #include "stroke.h"
 
 namespace Vernon {
-    
-class ShadingStroke: public Stroke {
+
+class ShadingStroke : public Stroke {
 public:
     ShadingStroke(Scene *sc);
     ShadingStroke(Scene *sc, const std::string &tex_path);
@@ -14,6 +14,7 @@ public:
     void strokeDisplay() override;
     void strokeTerminate() override;
     ~ShadingStroke();
+
 protected:
     void display_valid_region();
     void strokeParameterize();
@@ -28,13 +29,6 @@ protected:
     Eigen::Vector2f v_range;
 };
 
-
-
 } // namespace Vernon
-
-
-
-
-
 
 #endif

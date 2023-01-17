@@ -87,25 +87,19 @@ void Octree::generateTree() {
                 pair<float, float> y;
                 pair<float, float> z;
                 if (j % 2 == 0) {
-                    x = {(node->x_range.second + node->x_range.first) / 2,
-                         node->x_range.second};
+                    x = {(node->x_range.second + node->x_range.first) / 2, node->x_range.second};
                 } else {
-                    x = {node->x_range.first,
-                         (node->x_range.second + node->x_range.first) / 2};
+                    x = {node->x_range.first, (node->x_range.second + node->x_range.first) / 2};
                 }
                 if (j % 4 < 2) {
-                    y = {(node->y_range.second + node->y_range.first) / 2,
-                         node->y_range.second};
+                    y = {(node->y_range.second + node->y_range.first) / 2, node->y_range.second};
                 } else {
-                    y = {node->y_range.first,
-                         (node->y_range.second + node->y_range.first) / 2};
+                    y = {node->y_range.first, (node->y_range.second + node->y_range.first) / 2};
                 }
                 if (j < 4) {
-                    z = {node->z_range.first,
-                         (node->z_range.second + node->z_range.first) / 2};
+                    z = {node->z_range.first, (node->z_range.second + node->z_range.first) / 2};
                 } else {
-                    z = {(node->z_range.second + node->z_range.first) / 2,
-                         node->z_range.second};
+                    z = {(node->z_range.second + node->z_range.first) / 2, node->z_range.second};
                 }
                 // cout<<"point="<<x.first<<", "<<x.second<<", "<<y.first<<",
                 // "<<y.second<<", "<<z.first<<", "<<z.second<<endl;
@@ -173,40 +167,28 @@ void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
                 if (j == 0) {
                     box = BoundBox(node->box.minVertex, centroid);
                 } else if (j == 1) {
-                    Vector3f minVertex(centroid.x(), node->box.minVertex.y(),
-                                       node->box.minVertex.z());
-                    Vector3f maxVertex(node->box.maxVertex.x(), centroid.y(),
-                                       centroid.z());
+                    Vector3f minVertex(centroid.x(), node->box.minVertex.y(), node->box.minVertex.z());
+                    Vector3f maxVertex(node->box.maxVertex.x(), centroid.y(), centroid.z());
                     box = BoundBox(minVertex, maxVertex);
                 } else if (j == 2) {
-                    Vector3f minVertex(node->box.minVertex.x(),
-                                       node->box.minVertex.y(), centroid.z());
-                    Vector3f maxVertex(centroid.x(), centroid.y(),
-                                       node->box.maxVertex.z());
+                    Vector3f minVertex(node->box.minVertex.x(), node->box.minVertex.y(), centroid.z());
+                    Vector3f maxVertex(centroid.x(), centroid.y(), node->box.maxVertex.z());
                     box = BoundBox(minVertex, maxVertex);
                 } else if (j == 3) {
-                    Vector3f minVertex(centroid.x(), node->box.minVertex.y(),
-                                       centroid.z());
-                    Vector3f maxVertex(node->box.maxVertex.x(), centroid.y(),
-                                       node->box.maxVertex.z());
+                    Vector3f minVertex(centroid.x(), node->box.minVertex.y(), centroid.z());
+                    Vector3f maxVertex(node->box.maxVertex.x(), centroid.y(), node->box.maxVertex.z());
                     box = BoundBox(minVertex, maxVertex);
                 } else if (j == 4) {
-                    Vector3f minVertex(node->box.minVertex.x(), centroid.y(),
-                                       node->box.minVertex.z());
-                    Vector3f maxVertex(centroid.x(), node->box.maxVertex.y(),
-                                       centroid.z());
+                    Vector3f minVertex(node->box.minVertex.x(), centroid.y(), node->box.minVertex.z());
+                    Vector3f maxVertex(centroid.x(), node->box.maxVertex.y(), centroid.z());
                     box = BoundBox(minVertex, maxVertex);
                 } else if (j == 5) {
-                    Vector3f minVertex(centroid.x(), centroid.y(),
-                                       node->box.minVertex.z());
-                    Vector3f maxVertex(node->box.maxVertex.x(),
-                                       node->box.maxVertex.y(), centroid.z());
+                    Vector3f minVertex(centroid.x(), centroid.y(), node->box.minVertex.z());
+                    Vector3f maxVertex(node->box.maxVertex.x(), node->box.maxVertex.y(), centroid.z());
                     box = BoundBox(minVertex, maxVertex);
                 } else if (j == 6) {
-                    Vector3f minVertex(node->box.minVertex.x(), centroid.y(),
-                                       centroid.z());
-                    Vector3f maxVertex(centroid.x(), node->box.maxVertex.y(),
-                                       node->box.maxVertex.z());
+                    Vector3f minVertex(node->box.minVertex.x(), centroid.y(), centroid.z());
+                    Vector3f maxVertex(centroid.x(), node->box.maxVertex.y(), node->box.maxVertex.z());
                     box = BoundBox(minVertex, maxVertex);
                 } else if (j == 7) {
                     box = BoundBox(centroid, node->box.maxVertex);
@@ -235,14 +217,12 @@ void Octree::deleteNode(OctreeNode *node) {
     if (!node)
         return;
     int size = node->nodeList.size();
-    for(int i = 0; i < size; ++i) {
+    for (int i = 0; i < size; ++i) {
         deleteNode(node->nodeList[i]);
     }
     delete node;
 }
 
-Octree::~Octree() {
-    deleteNode(root);
-}
+Octree::~Octree() { deleteNode(root); }
 
-}
+} // namespace Vernon

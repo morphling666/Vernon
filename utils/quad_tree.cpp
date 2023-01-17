@@ -2,9 +2,6 @@
 
 namespace Vernon {
 
-QuadTree::QuadTree()
-{
+QuadTree::QuadTree() {}
 
-}
-
-}
+} // namespace Vernon

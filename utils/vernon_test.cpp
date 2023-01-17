@@ -6,5 +6,4 @@ VernonTest::VernonTest() {}
 
 void VernonTest::checkVector() {}
 
-
-}
+} // namespace Vernon

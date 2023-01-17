@@ -20,6 +20,6 @@ struct PropertyTag {
     static std::string property_tags[8];
 };
 
-}
+} // namespace Vernon
 
 #endif

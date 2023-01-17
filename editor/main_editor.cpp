@@ -2,74 +2,48 @@
 #include "ui_main_editor.h"
 #include <QToolBar>
 
-MainEditor::MainEditor(QWidget *parent)
-    : QMainWindow(parent), material_editor(NULL), ui(new Ui::MainEditor) {
+MainEditor::MainEditor(QWidget *parent) : QMainWindow(parent), material_editor(NULL), ui(new Ui::MainEditor) {
     ui->setupUi(this);
     ui->mainEditorViewer->setMouseTracking(true);
-    connect(ui->actionload_file_obj, SIGNAL(triggered()), this,
-            SLOT(set_mesh()));
-    connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this,
-            SLOT(reconstruct_mesh()));
+    connect(ui->actionload_file_obj, SIGNAL(triggered()), this, SLOT(set_mesh()));
+    connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this, SLOT(reconstruct_mesh()));
     connect(ui->actionLoad_GLTF, SIGNAL(triggered()), this, SLOT(load_gltf()));
     connect(ui->actionUV_map, SIGNAL(triggered()), this, SLOT(get_uvmap()));
-    connect(ui->Delaunay, SIGNAL(stateChanged(int)), this,
-            SLOT(set_delaunay()));
+    connect(ui->Delaunay, SIGNAL(stateChanged(int)), this, SLOT(set_delaunay()));
     connect(ui->Voronoi, SIGNAL(stateChanged(int)), this, SLOT(set_voronoi()));
-    connect(ui->pointsCount, SIGNAL(valueChanged(int)), this,
-            SLOT(set_points_count()));
-    connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this,
-            SLOT(set_smooth_level()));
-    connect(ui->Subdivsion, SIGNAL(valueChanged(int)), this,
-            SLOT(set_subdivision_level()));
-    connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this,
-            SLOT(set_smooth_level()));
-    connect(ui->LOD, SIGNAL(valueChanged(int)), this,
-            SLOT(set_level_of_detail()));
-    connect(ui->actionPoints_Mode, SIGNAL(triggered()), this,
-            SLOT(set_display_mode()));
-    connect(ui->actionEdges_Mode, SIGNAL(triggered()), this,
-            SLOT(set_display_mode()));
-    connect(ui->actionFaces_Mode, SIGNAL(triggered()), this,
-            SLOT(set_display_mode()));
+    connect(ui->pointsCount, SIGNAL(valueChanged(int)), this, SLOT(set_points_count()));
+    connect(ui->smoothLevel, SIGNAL(valueChanged(int)), this, SLOT(set_smooth_level()));
+    connect(ui->Subdivsion, SIGNAL(valueChanged(int)), this, SLOT(set_subdivision_level()));
+    connect(ui->globalSmooth, SIGNAL(stateChanged(int)), this, SLOT(set_smooth_level()));
+    connect(ui->LOD, SIGNAL(valueChanged(int)), this, SLOT(set_level_of_detail()));
+    connect(ui->actionPoints_Mode, SIGNAL(triggered()), this, SLOT(set_display_mode()));
+    connect(ui->actionEdges_Mode, SIGNAL(triggered()), this, SLOT(set_display_mode()));
+    connect(ui->actionFaces_Mode, SIGNAL(triggered()), this, SLOT(set_display_mode()));
     connect(ui->Sphere, SIGNAL(clicked()), this, SLOT(generate_sphere()));
     connect(ui->Cube, SIGNAL(clicked()), this, SLOT(generate_cube()));
     connect(ui->Curve, SIGNAL(clicked()), this, SLOT(generate_curve()));
     connect(ui->Plane, SIGNAL(clicked()), this, SLOT(generate_plane()));
-    connect(ui->tabWidget, SIGNAL(tabBarClicked(int)), this,
-            SLOT(on_tabWidget_tabBarClicked(int)));
+    connect(ui->tabWidget, SIGNAL(tabBarClicked(int)), this, SLOT(on_tabWidget_tabBarClicked(int)));
 
     connect(ui->sim_start, SIGNAL(clicked()), this, SLOT(simulation_start()));
     connect(ui->sim_reset, SIGNAL(clicked()), this, SLOT(simulation_reset()));
 
-    connect(ui->material_apply, SIGNAL(clicked()), this,
-            SLOT(material_apply()));
-    connect(ui->material_reset, SIGNAL(clicked()), this,
-            SLOT(material_reset()));
+    connect(ui->material_apply, SIGNAL(clicked()), this, SLOT(material_apply()));
+    connect(ui->material_reset, SIGNAL(clicked()), this, SLOT(material_reset()));
 
-    connect(ui->property_apply, SIGNAL(clicked()), this,
-            SLOT(property_apply()));
-    connect(ui->property_reset, SIGNAL(clicked()), this,
-            SLOT(property_reset()));
+    connect(ui->property_apply, SIGNAL(clicked()), this, SLOT(property_apply()));
+    connect(ui->property_reset, SIGNAL(clicked()), this, SLOT(property_reset()));
 
-    connect(ui->actionGlobal_Illumination, SIGNAL(triggered()), this,
-            SLOT(set_render_option()));
+    connect(ui->actionGlobal_Illumination, SIGNAL(triggered()), this, SLOT(set_render_option()));
 
-    connect(ui->actionCreate_Material, SIGNAL(triggered()), this,
-            SLOT(create_material()));
-    connect(ui->viewStroke, SIGNAL(clicked()), this,
-            SLOT(active_view_stroke()));
-    connect(ui->engraveStroke, SIGNAL(clicked()), this,
-            SLOT(active_engrave_stroke()));
-    connect(ui->reliefStroke, SIGNAL(clicked()), this,
-            SLOT(active_relief_stroke()));
-    connect(ui->creaveStroke, SIGNAL(clicked()), this,
-            SLOT(active_creave_stroke()));
-    connect(ui->shadingStroke, SIGNAL(clicked()), this,
-            SLOT(active_shading_stroke()));
-    connect(ui->extrusionStroke, SIGNAL(clicked()), this,
-            SLOT(active_extrusion_stroke()));
-    connect(ui->moveStroke, SIGNAL(clicked()), this,
-            SLOT(active_move_stroke()));
+    connect(ui->actionCreate_Material, SIGNAL(triggered()), this, SLOT(create_material()));
+    connect(ui->viewStroke, SIGNAL(clicked()), this, SLOT(active_view_stroke()));
+    connect(ui->engraveStroke, SIGNAL(clicked()), this, SLOT(active_engrave_stroke()));
+    connect(ui->reliefStroke, SIGNAL(clicked()), this, SLOT(active_relief_stroke()));
+    connect(ui->creaveStroke, SIGNAL(clicked()), this, SLOT(active_creave_stroke()));
+    connect(ui->shadingStroke, SIGNAL(clicked()), this, SLOT(active_shading_stroke()));
+    connect(ui->extrusionStroke, SIGNAL(clicked()), this, SLOT(active_extrusion_stroke()));
+    connect(ui->moveStroke, SIGNAL(clicked()), this, SLOT(active_move_stroke()));
     ui->tabWidget->setTabText(0, "Property");
     ui->tabWidget->setTabText(1, "Material");
     ui->tabWidget->setTabText(2, "Animation");
@@ -85,8 +59,7 @@ MainEditor::MainEditor(QWidget *parent)
 }
 
 void MainEditor::set_mesh() {
-    QString objFilename =
-        QFileDialog::getOpenFileName(NULL, "Open Object File", ".", "*.obj");
+    QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Object File", ".", "*.obj");
     string filename = objFilename.toStdString();
     ui->mainEditorViewer->loadObject(filename);
 }
@@ -106,15 +79,13 @@ void MainEditor::set_display_mode() {
 }
 
 void MainEditor::reconstruct_mesh() {
-    QString objFilename = QFileDialog::getOpenFileName(
-        NULL, "Open Points Cloud File", ".", "*.obj");
+    QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Points Cloud File", ".", "*.obj");
     string filename = objFilename.toStdString();
     ui->mainEditorViewer->reconstruct_mesh(filename);
 }
 
 void MainEditor::load_gltf() {
-    QString objFilename =
-        QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
+    QString objFilename = QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
     string filename = objFilename.toStdString();
     ui->mainEditorViewer->load_gltf(filename);
 }
@@ -175,8 +146,7 @@ void MainEditor::property_apply() { ui->mainEditorViewer->property_apply(); }
 void MainEditor::property_reset() { ui->mainEditorViewer->property_reset(); }
 
 void MainEditor::set_render_option() {
-    bool enable_global_illumination =
-        ui->actionGlobal_Illumination->isChecked();
+    bool enable_global_illumination = ui->actionGlobal_Illumination->isChecked();
     ui->mainEditorViewer->set_render_option(enable_global_illumination);
 }
 
@@ -186,33 +156,19 @@ void MainEditor::create_material() {
     material_editor->showMaximized();
 }
 
-void MainEditor::active_view_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::VIEW_STROKE);
-}
+void MainEditor::active_view_stroke() { ui->mainEditorViewer->active_stroke(Vernon::VIEW_STROKE); }
 
-void MainEditor::active_engrave_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::ENGRAVE_STROKE);
-}
+void MainEditor::active_engrave_stroke() { ui->mainEditorViewer->active_stroke(Vernon::ENGRAVE_STROKE); }
 
-void MainEditor::active_relief_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::RELIEF_STROKE);
-}
+void MainEditor::active_relief_stroke() { ui->mainEditorViewer->active_stroke(Vernon::RELIEF_STROKE); }
 
-void MainEditor::active_creave_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::CREASE_STROKE);
-}
+void MainEditor::active_creave_stroke() { ui->mainEditorViewer->active_stroke(Vernon::CREASE_STROKE); }
 
-void MainEditor::active_shading_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::SHADING_STROKE);
-}
+void MainEditor::active_shading_stroke() { ui->mainEditorViewer->active_stroke(Vernon::SHADING_STROKE); }
 
-void MainEditor::active_extrusion_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::EXTRUSION_STROKE);
-}
+void MainEditor::active_extrusion_stroke() { ui->mainEditorViewer->active_stroke(Vernon::EXTRUSION_STROKE); }
 
-void MainEditor::active_move_stroke() {
-    ui->mainEditorViewer->active_stroke(Vernon::MOVE_STROKE);
-}
+void MainEditor::active_move_stroke() { ui->mainEditorViewer->active_stroke(Vernon::MOVE_STROKE); }
 
 MainEditor::~MainEditor() {
     if (material_editor)

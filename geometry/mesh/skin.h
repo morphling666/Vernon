@@ -12,9 +12,9 @@ enum TransformType { TRANSLATION, SCALE, ROTATION };
 
 struct Joint {
     Joint();
-    //Joint(index, bindMatrix)
+    // Joint(index, bindMatrix)
     Joint(int index, glm::mat4 &mat);
-    //bind invbind
+    // bind invbind
     Joint(int index, glm::mat4 &mat, glm::mat4 &invmat);
     Joint(const Joint &joint);
     Joint &operator=(const Joint &joint);
@@ -40,8 +40,7 @@ struct Joint {
     glm::mat4 invBindMatrix;
 };
 
-class Skin
-{
+class Skin {
 public:
     Skin();
     Skin(const Skin &s);
@@ -65,6 +64,6 @@ public:
     Joint *root;
 };
 
-}
+} // namespace Vernon
 
 #endif // SKIN_H

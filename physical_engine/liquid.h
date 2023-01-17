@@ -1,20 +1,20 @@
 #ifndef LIQUID_H
 #define LIQUID_H
 
+#include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
 #include "physical_element.h"
-#include "geometry/mesh/mesh.h"
 
 namespace Vernon {
 
 class Plane;
 
-
 // reference: Water Wave Packets, siggraph17
 
 struct WaveRectangle {
     WaveRectangle();
-    WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::Vector3f &top_right_, const Eigen::Vector3f &ref_dir);
+    WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::Vector3f &top_right_,
+                  const Eigen::Vector3f &ref_dir);
     WaveRectangle(const WaveRectangle &rec);
     WaveRectangle &operator=(const WaveRectangle &rec);
     float width;
@@ -28,8 +28,8 @@ struct WaveRectangle {
 struct WavePacket {
     enum WavePacketEvent { No_WaveEvent, Reflection, Dispresion, Viscosity, Surface_Contamination, Dissipation };
     WavePacket();
-    WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, float a,
-               float k_min, float k_max, float delta, float g = 9.8, float rou = 1.0);
+    WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, float a, float k_min,
+               float k_max, float delta, float g = 9.8, float rou = 1.0);
     WavePacket(const WavePacket &wave);
     WavePacket &operator=(const WavePacket &wave);
     float angularFrequency(float h);
@@ -85,6 +85,6 @@ public:
     std::unordered_set<int> packet_id_usage;
 };
 
-}
+} // namespace Vernon
 
 #endif

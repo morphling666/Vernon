@@ -4,7 +4,7 @@ using namespace std;
 
 namespace Vernon {
 
-Cube::Cube(): width(1.0), height(1.0), depth(1.0) {
+Cube::Cube() : width(1.0), height(1.0), depth(1.0) {
     trait = POLYGON_MESH;
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
@@ -12,7 +12,7 @@ Cube::Cube(): width(1.0), height(1.0), depth(1.0) {
     // triangleMesh();
 }
 
-Cube::Cube(float w, float h, float d): width(w), height(h), depth(d) {
+Cube::Cube(float w, float h, float d) : width(w), height(h), depth(d) {
     trait = POLYGON_MESH;
     cube_vertex[0] = Eigen::Vector3f(-width / 2.0, -height / 2.0, -depth / 2.0);
     cube_vertex[1] = Eigen::Vector3f(-width / 2.0, -height / 2.0, depth / 2.0);
@@ -39,29 +39,22 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     glm::mat4x4 model(1.0);
     glm::mat4x4 view = viewers->getView();
     Eigen::Vector3f color = rgb;
-    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                    "projection");
-    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                    "model");
+    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     Texture tex;
     prepareForRender();
 
-    for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER,
-            triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-            triangle_index_buffer[mg->first][mg->second.material].data(),
-            GL_STATIC_DRAW);
-        glDrawElements(
-            GL_TRIANGLES,
-            triangle_index_buffer[mg->first][mg->second.material].size(),
-            GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
@@ -166,7 +159,6 @@ void Cube::triangleMesh() {
     meshFinalized();
 }
 
-
 Cube::~Cube() { reset(); }
 
-}
+} // namespace Vernon

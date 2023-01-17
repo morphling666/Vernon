@@ -1,15 +1,15 @@
 #ifndef ELASTIC_BODY_H
 #define ELASTIC_BODY_H
 
+#include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
 #include "physical_element.h"
-#include "geometry/mesh/mesh.h"
 
 namespace Vernon {
 
-enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL};
+enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL };
 
-class ElasticBody: public PhysicalElement {
+class ElasticBody : public PhysicalElement {
 public:
     ElasticBody(BoundBoxType type = AXIS_ALIGNED_BOX);
     ElasticBody(Object *o, float m = 1.0f);
@@ -34,6 +34,6 @@ public:
     std::unordered_map<int, Eigen::Vector3f> init_particle;
 };
 
-}
+} // namespace Vernon
 
 #endif

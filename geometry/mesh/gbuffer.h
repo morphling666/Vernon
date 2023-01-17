@@ -19,8 +19,7 @@ public:
     GBuffer();
     GBuffer(const GBuffer &buffer);
     GBuffer &operator=(const GBuffer &buffer);
-    GBufferStatus prepareGBufferTexture(GLuint &frameBufferID, int width,
-                                        int height);
+    GBufferStatus prepareGBufferTexture(GLuint &frameBufferID, int width, int height);
     void release();
     Texture texture;
     GLuint normalTextureID;
@@ -35,6 +34,6 @@ public:
     std::vector<GLuint> frameBuffers;
 };
 
-}
+} // namespace Vernon
 
 #endif

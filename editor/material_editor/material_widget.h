@@ -21,8 +21,7 @@ QT_END_NAMESPACE
 
 class MaterialWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
-    explicit MaterialWidget(QWidget *parent = nullptr):
-        QOpenGLWidget(parent) {
+    explicit MaterialWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
         scene = make_unique<Vernon::Scene>(width(), height());
         scene->setCurrentWindow(this);
         setFocusPolicy(Qt::StrongFocus);
@@ -38,6 +37,7 @@ public:
     void keyReleaseEvent(QKeyEvent *event) override;
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
     ~MaterialWidget();
+
 protected:
     bool active = false;
     unsigned long long timestamp = 0;

@@ -4,22 +4,17 @@ namespace Vernon {
 // Author @patriciogv - 2015
 // http://patriciogonzalezvivo.com
 
-float fract(float v) {
-    return v - std::floor(v);
-}
+float fract(float v) { return v - std::floor(v); }
 
 Eigen::Vector2f fract(const Eigen::Vector2f &v) {
-    return Eigen::Vector2f(v.x() - std::floor(v.x()),
-                           v.y() - std::floor(v.y()));
+    return Eigen::Vector2f(v.x() - std::floor(v.x()), v.y() - std::floor(v.y()));
 }
 
-float random (const Eigen::Vector2f &xy) {
-    return fract(std::sin(xy.dot(Eigen::Vector2f(12.9898,78.233))) * 43758.5453123);
+float random(const Eigen::Vector2f &xy) {
+    return fract(std::sin(xy.dot(Eigen::Vector2f(12.9898, 78.233))) * 43758.5453123);
 }
 
-float mix(float a, float b, float alpha) {
-    return a * (1.0 - alpha) + b * alpha;
-}
+float mix(float a, float b, float alpha) { return a * (1.0 - alpha) + b * alpha; }
 
 Eigen::Vector2f vectorMult(const Eigen::Vector2f &a, const Eigen::Vector2f &b) {
     return Eigen::Vector2f(a.x() * b.x(), a.y() * b.y());
@@ -38,11 +33,8 @@ float noise(const Eigen::Vector2f &xy) {
     Eigen::Vector2f const_val(3.0, 3.0);
     Eigen::Vector2f u = vectorMult(vectorMult(f, f), (const_val - 2.0 * f));
 
-    return mix(a, b, u.x()) +
-            (c - a)* u.y() * (1.0 - u.x()) +
-            (d - b) * u.x() * u.y();
+    return mix(a, b, u.x()) + (c - a) * u.y() * (1.0 - u.x()) + (d - b) * u.x() * u.y();
 }
-
 
 float fractalNoise(const Eigen::Vector2f &xy, int octave, float amplitude, float lacunarity, float gain) {
     float value = 0.0;
@@ -55,5 +47,4 @@ float fractalNoise(const Eigen::Vector2f &xy, int octave, float amplitude, float
     return value;
 }
 
-
-}
+} // namespace Vernon

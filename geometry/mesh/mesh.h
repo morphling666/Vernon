@@ -2,8 +2,8 @@
 #define MESH_H
 
 #include "HalfEdge.h"
-#include "render/material/material.h"
 #include "physical_engine/physical_element.h"
+#include "render/material/material.h"
 #include "utils/BVH.h"
 #include <iostream>
 #include <map>
@@ -50,9 +50,7 @@ struct EdgePair {
         length = ep.length;
         return *this;
     }
-    bool operator==(const EdgePair &ep) const {
-        return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u);
-    }
+    bool operator==(const EdgePair &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
     bool operator<(const EdgePair &ep) const {
         //        if(abs(error - ep.error) < 1e-6){
         //            if(u == ep.u)
@@ -80,23 +78,18 @@ struct Grid {
 };
 
 struct VectorCmp {
-    bool operator()(const Eigen::Vector3f &v1,
-                    const Eigen::Vector3f &v2) const {
-        return (v1.y() > v2.y()) ||
-               (abs(v1.y() - v2.y()) < 1e-6 && (v1.x() < v2.x()));
+    bool operator()(const Eigen::Vector3f &v1, const Eigen::Vector3f &v2) const {
+        return (v1.y() > v2.y()) || (abs(v1.y() - v2.y()) < 1e-6 && (v1.x() < v2.x()));
     }
 };
 
 struct EdgePairHash {
-    size_t operator()(const EdgePair &ep) const {
-        return std::hash<int>()(ep.u) ^ std::hash<int>()(ep.v);
-    }
+    size_t operator()(const EdgePair &ep) const { return std::hash<int>()(ep.u) ^ std::hash<int>()(ep.v); }
 };
 
 struct Vector3iHash {
     size_t operator()(const Eigen::Vector3i &index) const {
-        return std::hash<int>()(index(0)) ^ std::hash<int>()(index(1)) ^
-               std::hash<int>()(index(2));
+        return std::hash<int>()(index(0)) ^ std::hash<int>()(index(1)) ^ std::hash<int>()(index(2));
     }
 };
 
@@ -105,7 +98,7 @@ struct LocalCoord {
         u = 0.0f;
         v = 0.0f;
     }
-    LocalCoord(float u1, float u2): u(u1), v(u2) {}
+    LocalCoord(float u1, float u2) : u(u1), v(u2) {}
     LocalCoord(const LocalCoord &lc) {
         u = lc.u;
         v = lc.v;
@@ -166,8 +159,8 @@ struct NormalCoord {
 
 struct PolarCoord {
     PolarCoord() {
-       rou = 1.0;
-       theta = 0.0;
+        rou = 1.0;
+        theta = 0.0;
     }
     float rou;
     float theta;
@@ -191,9 +184,7 @@ struct GeodesicCoord {
 };
 
 struct ExponentialMap {
-    ExponentialMap() {
-        uv = Eigen::Vector2f::Zero();
-    }
+    ExponentialMap() { uv = Eigen::Vector2f::Zero(); }
     ExponentialMap(const ExponentialMap &em) {
         local_coord = em.local_coord;
         uv = em.uv;
@@ -209,7 +200,7 @@ struct ExponentialMap {
 
 class PolygonMesh;
 
-struct MeshIntersection: public Intersection {
+struct MeshIntersection : public Intersection {
     int face_index;
     Eigen::Vector3f hit_pos;
 };
@@ -219,9 +210,7 @@ struct MeshGroup {
     MeshGroup(PolygonMesh *p);
     MeshGroup(const MeshGroup &mg);
     MeshGroup &operator=(const MeshGroup &mg);
-    BoundBox &getBoundBox() {
-        return box;
-    }
+    BoundBox &getBoundBox() { return box; }
     MeshIntersection rayIntersectWithMesh(Ray &ray);
     Intersection rayIntersect(Ray &ray);
     std::unordered_set<int> face_index;
@@ -248,6 +237,6 @@ struct Boundry {
     float length;
 };
 
-}
+} // namespace Vernon
 
 #endif

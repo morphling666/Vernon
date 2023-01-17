@@ -70,33 +70,27 @@ Joint &Joint::operator=(const Joint &joint) {
 }
 
 glm::mat4 Joint::TRS() {
-    //transform = translation * rotation * scale * transform;
-    //return transform;
+    // transform = translation * rotation * scale * transform;
+    // return transform;
     return translation * rotation * scale;
 }
 
 glm::mat4 Joint::calcJointMatrix() {
-    if(parent == NULL) {
+    if (parent == NULL) {
         return bindMatrix;
     }
     return parent->calcJointMatrix() * TRS();
-    //return TRS();
+    // return TRS();
 }
 
-void Joint::setScale(glm::mat4 &s) {
-    scale = s;
-}
+void Joint::setScale(glm::mat4 &s) { scale = s; }
 
-void Joint::setTranslation(glm::mat4 &t) {
-    translation = t;
-}
+void Joint::setTranslation(glm::mat4 &t) { translation = t; }
 
-void Joint::setRotation(glm::mat4 &r) {
-    rotation = r;
-}
+void Joint::setRotation(glm::mat4 &r) { rotation = r; }
 
 void Joint::setTransform(glm::mat4 &trans, TransformType type) {
-    switch(type) {
+    switch (type) {
     case ROTATION:
         rotation = trans;
         break;
@@ -107,15 +101,12 @@ void Joint::setTransform(glm::mat4 &trans, TransformType type) {
         translation = trans;
         break;
     default:
-        cout<<"unkonwn type"<<endl;
+        cout << "unkonwn type" << endl;
         break;
     }
 }
 
-Skin::Skin()
-{
-
-}
+Skin::Skin() {}
 
 Skin::Skin(const Skin &s) {
     joints = s.joints;
@@ -128,58 +119,47 @@ Skin &Skin::operator=(const Skin &s) {
     return *this;
 }
 
-Skeleton::Skeleton() {
-    root = NULL;
-}
+Skeleton::Skeleton() { root = NULL; }
 
-Skeleton::Skeleton(Joint *node) {
-    root = node;
-}
+Skeleton::Skeleton(Joint *node) { root = node; }
 
 void Skeleton::insertChildrenJoints(Joint *joint, std::vector<Joint *> &joints) {
     joint->children = joints;
-    for(auto &j : joint->children) {
+    for (auto &j : joint->children) {
         j->parent = joint;
     }
 }
 
 void Skeleton::deleteJoint(Joint *joint) {
-    if(!joint->children.size()) {
+    if (!joint->children.size()) {
         delete joint;
         return;
     }
-    for(auto &child : joint->children)
+    for (auto &child : joint->children)
         deleteJoint(child);
 }
 
-void Skeleton::buildHeirachy() {
+void Skeleton::buildHeirachy() {}
 
-}
-
-void Skeleton::printHierarchy() {
-    printf("print\n");
-}
+void Skeleton::printHierarchy() { printf("print\n"); }
 
 void Skeleton::set_skeleton(Joint *node) {
     node->parent = NULL;
     printf("chilren number=%lu\n", node->children.size());
 }
 
-void Skeleton::calcBindPosMatrix(Joint *joint) {
-
-}
+void Skeleton::calcBindPosMatrix(Joint *joint) {}
 
 void Skeleton::calcBindPosMatrix() {
-    if(!root)
+    if (!root)
         return;
     calcBindPosMatrix(root);
 }
 
 Skeleton::~Skeleton() {
-    if(!root)
+    if (!root)
         return;
     deleteJoint(root);
-
 }
 
-}
+} // namespace Vernon

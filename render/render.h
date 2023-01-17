@@ -3,8 +3,8 @@
 
 #include "Shader.h"
 #include "reflection/reflection.h"
-#include <eigen3/Eigen/Eigen>
 #include <any>
+#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 
@@ -25,9 +25,7 @@ struct Sampler2D {
         tex_id = s.tex_id;
         return *this;
     }
-    void generateSamplerID(Shader &shader) {
-        sampler = shader.allocateSamplerID();
-    }
+    void generateSamplerID(Shader &shader) { sampler = shader.allocateSamplerID(); }
     int sampler;
     int tex_id;
     std::string tex_name;
@@ -35,9 +33,9 @@ struct Sampler2D {
 
 CLASS_REFLECTION(Sampler2D)
 FIELD_BEGIN(Sampler2D, "Sampler2D")
-    FIELD(tex_name, Sampler2D, PROPERTY("Img Panel", "IMG (*.jpg *.jpeg *.png)"), PROPERTY("Hint", "texture path"))
+FIELD(tex_name, Sampler2D, PROPERTY("Img Panel", "IMG (*.jpg *.jpeg *.png)"), PROPERTY("Hint", "texture path"))
 FIELD_END
-    REGISTER_TO_F(ClassFactory)
+REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
 struct UniformAttribute {
@@ -57,7 +55,7 @@ struct VertexAttribute {
     size_t offset;
 };
 
-enum RenderStatus {RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND};
+enum RenderStatus { RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND };
 
 struct RenderNode {
 public:
@@ -70,6 +68,7 @@ public:
     void deleteAttribute(const std::string &name);
     void commitToElementBuffer(int slot_id, int value);
     void render(int primitive_type);
+
 private:
     Shader shader;
     std::unordered_map<std::string, UniformAttribute> uniform_attribute;
@@ -89,12 +88,11 @@ public:
     RenderGraph();
     void insertRenderNode(RenderNode *node);
     void render();
+
 protected:
     std::unordered_map<int, RenderNode> configs;
-
 };
 
-}
-
+} // namespace Vernon
 
 #endif

@@ -1,9 +1,9 @@
 #ifndef PRT_H
 #define PRT_H
 
+#include "geometry/mesh/HalfEdge.h"
 #include <eigen3/Eigen/Eigen>
 #include <unordered_map>
-#include "geometry/mesh/HalfEdge.h"
 
 namespace Vernon {
 
@@ -45,8 +45,7 @@ public:
 
     double HardcodedSH20(const Eigen::Vector3d &d) {
         // 0.25 * sqrt(5/pi) * (-x^2-y^2+2z^2)
-        return 0.315392 *
-               (-d.x() * d.x() - d.y() * d.y() + 2.0 * d.z() * d.z());
+        return 0.315392 * (-d.x() * d.x() - d.y() * d.y() + 2.0 * d.z() * d.z());
     }
 
     double HardcodedSH2p1(const Eigen::Vector3d &d) {
@@ -71,21 +70,17 @@ public:
 
     double HardcodedSH3n1(const Eigen::Vector3d &d) {
         // -0.25 * sqrt(21/(2pi)) * y * (4z^2-x^2-y^2)
-        return -0.457046 * d.y() *
-               (4.0 * d.z() * d.z() - d.x() * d.x() - d.y() * d.y());
+        return -0.457046 * d.y() * (4.0 * d.z() * d.z() - d.x() * d.x() - d.y() * d.y());
     }
 
     double HardcodedSH30(const Eigen::Vector3d &d) {
         // 0.25 * sqrt(7/pi) * z * (2z^2 - 3x^2 - 3y^2)
-        return 0.373176 * d.z() *
-               (2.0 * d.z() * d.z() - 3.0 * d.x() * d.x() -
-                3.0 * d.y() * d.y());
+        return 0.373176 * d.z() * (2.0 * d.z() * d.z() - 3.0 * d.x() * d.x() - 3.0 * d.y() * d.y());
     }
 
     double HardcodedSH3p1(const Eigen::Vector3d &d) {
         // -0.25 * sqrt(21/(2pi)) * x * (4z^2-x^2-y^2)
-        return -0.457046 * d.x() *
-               (4.0 * d.z() * d.z() - d.x() * d.x() - d.y() * d.y());
+        return -0.457046 * d.x() * (4.0 * d.z() * d.z() - d.x() * d.x() - d.y() * d.y());
     }
 
     double HardcodedSH3p2(const Eigen::Vector3d &d) {
@@ -105,8 +100,7 @@ public:
 
     double HardcodedSH4n3(const Eigen::Vector3d &d) {
         // -0.75 * sqrt(35/(2pi)) * y * z * (3x^2-y^2)
-        return -1.770131 * d.y() * d.z() *
-               (3.0 * d.x() * d.x() - d.y() * d.y());
+        return -1.770131 * d.y() * d.z() * (3.0 * d.x() * d.x() - d.y() * d.y());
     }
 
     double HardcodedSH4n2(const Eigen::Vector3d &d) {
@@ -132,14 +126,12 @@ public:
 
     double HardcodedSH4p2(const Eigen::Vector3d &d) {
         // 3/8 * sqrt(5/pi) * (x^2 - y^2) * (7z^2 - 1)
-        return 0.473087 * (d.x() * d.x() - d.y() * d.y()) *
-               (7.0 * d.z() * d.z() - 1.0);
+        return 0.473087 * (d.x() * d.x() - d.y() * d.y()) * (7.0 * d.z() * d.z() - 1.0);
     }
 
     double HardcodedSH4p3(const Eigen::Vector3d &d) {
         // -0.75 * sqrt(35/(2pi)) * x * z * (x^2 - 3y^2)
-        return -1.770131 * d.x() * d.z() *
-               (d.x() * d.x() - 3.0 * d.y() * d.y());
+        return -1.770131 * d.x() * d.z() * (d.x() * d.x() - 3.0 * d.y() * d.y());
     }
 
     double HardcodedSH4p4(const Eigen::Vector3d &d) {
@@ -174,8 +166,7 @@ public:
 
     // Return floating mod x % m.
     double FastFMod(double x, double m) { return x - (m * floor(x / m)); }
-    void ToSphericalCoords(const Eigen::Vector3d &dir, double *phi,
-                           double *theta) {
+    void ToSphericalCoords(const Eigen::Vector3d &dir, double *phi, double *theta) {
         //      CHECK(NearByMargin(dir.squaredNorm(), 1.0), "dir is not unit");
         // Explicitly clamp the z coordinate so that numeric errors don't cause
         // it to fall just outside of acos' domain.
@@ -202,10 +193,8 @@ public:
     }
     double Factorial(int x) {
         static const double factorial_cache[kCacheSize] = {
-            1,         1,          2,           6,
-            24,        120,        720,         5040,
-            40320,     362880,     3628800,     39916800,
-            479001600, 6227020800, 87178291200, 1307674368000};
+            1,     1,      2,       6,        24,        120,        720,         5040,
+            40320, 362880, 3628800, 39916800, 479001600, 6227020800, 87178291200, 1307674368000};
 
         if (x < kCacheSize) {
             return factorial_cache[x];
@@ -218,9 +207,8 @@ public:
         }
     }
     double DoubleFactorial(int x) {
-        static const double dbl_factorial_cache[kCacheSize] = {
-            1,   1,   2,    3,     8,     15,     48,     105,
-            384, 945, 3840, 10395, 46080, 135135, 645120, 2027025};
+        static const double dbl_factorial_cache[kCacheSize] = {1,   1,   2,    3,     8,     15,     48,     105,
+                                                               384, 945, 3840, 10395, 46080, 135135, 645120, 2027025};
 
         if (x < kCacheSize) {
             return dbl_factorial_cache[x];
@@ -283,14 +271,11 @@ public:
         //      CHECK(l >= 0, "l must be at least 0.");
         //      CHECK(-l <= m && m <= l, "m must be between -l and l.");
 
-        double kml = sqrt((2.0 * l + 1) * Factorial(l - abs(m)) /
-                          (4.0 * M_PI * Factorial(l + abs(m))));
+        double kml = sqrt((2.0 * l + 1) * Factorial(l - abs(m)) / (4.0 * M_PI * Factorial(l + abs(m))));
         if (m > 0) {
-            return sqrt(2.0) * kml * cos(m * phi) *
-                   EvalLegendrePolynomial(l, m, cos(theta));
+            return sqrt(2.0) * kml * cos(m * phi) * EvalLegendrePolynomial(l, m, cos(theta));
         } else if (m < 0) {
-            return sqrt(2.0) * kml * sin(-m * phi) *
-                   EvalLegendrePolynomial(l, -m, cos(theta));
+            return sqrt(2.0) * kml * sin(-m * phi) * EvalLegendrePolynomial(l, -m, cos(theta));
         } else {
             return kml * EvalLegendrePolynomial(l, 0, cos(theta));
         }
@@ -389,24 +374,16 @@ public:
     PrecomputedRadianceTransfer();
     void init(int &width, int &height, int order = 3);
 
-    std::vector<float> &
-    PrecomputeCubemapSH(const int &width, const int &height,
-                        std::vector<Eigen::Vector3f> &pixels);
+    std::vector<float> &PrecomputeCubemapSH(const int &width, const int &height, std::vector<Eigen::Vector3f> &pixels);
 
     std::unordered_map<int, std::vector<float>> &
-    PrecomputeLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex,
-                               BRDF &brdf);
-    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex,
-                                          BRDF &brdf);
-    std::unordered_map<int, std::vector<float>> &
-    evalLightTransport(std::unordered_map<int, HalfEdgeVertex *> &vertex,
-                       Eigen::Vector3f &view);
-    float CalcPreArea(const float &x, const float &y) {
-        return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0));
-    }
+    PrecomputeLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex, BRDF &brdf);
+    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex, BRDF &brdf);
+    std::unordered_map<int, std::vector<float>> &evalLightTransport(std::unordered_map<int, HalfEdgeVertex *> &vertex,
+                                                                    Eigen::Vector3f &view);
+    float CalcPreArea(const float &x, const float &y) { return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0)); }
 
-    float CalcArea(const float &u_, const float &v_, const int &width,
-                   const int &height) {
+    float CalcArea(const float &u_, const float &v_, const int &width, const int &height) {
         // transform from [0..res - 1] to [- (1 - 1 / res) .. (1 - 1 / res)]
         // ( 0.5 is for texel center addressing)
         float u = (2.0 * (u_ + 0.5) / width) - 1.0;
@@ -422,8 +399,7 @@ public:
         float y0 = v - invResolutionH;
         float x1 = u + invResolutionW;
         float y1 = v + invResolutionH;
-        float angle = CalcPreArea(x0, y0) - CalcPreArea(x0, y1) -
-                      CalcPreArea(x1, y0) + CalcPreArea(x1, y1);
+        float angle = CalcPreArea(x0, y0) - CalcPreArea(x0, y1) - CalcPreArea(x1, y0) + CalcPreArea(x1, y1);
 
         return angle;
     }
@@ -446,6 +422,6 @@ public:
     int viewSamples = 64;
 };
 
-}
+} // namespace Vernon
 
 #endif

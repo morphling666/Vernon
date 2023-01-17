@@ -1,16 +1,14 @@
 #ifndef LOGGER_H
 #define LOGGER_H
 
-#include <iostream>
 #include <fstream>
+#include <iostream>
 
 namespace Vernon {
 
-enum LoggerLevel {INFO, WARNING, ERROR, FATAL};
+enum LoggerLevel { INFO, WARNING, ERROR, FATAL };
 
-struct OutputLoggerStream {
-
-};
+struct OutputLoggerStream {};
 
 class Logger {
 public:
@@ -22,9 +20,8 @@ public:
     std::ofstream log_file;
 };
 
-
 #define VERNON_LOG(level) Logger(level).stream(__LINE__, __FUNCTION__)
 
-}
+} // namespace Vernon
 
 #endif

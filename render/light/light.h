@@ -12,8 +12,7 @@ enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
 class Light {
 public:
-    virtual glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
-                                       Eigen::Vector3f &right_top) = 0;
+    virtual glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top) = 0;
     LightType type;
     Eigen::Vector3f position;
     virtual ~Light() {}
@@ -54,8 +53,7 @@ public:
         type = l.type;
         return *this;
     }
-    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
-                               Eigen::Vector3f &right_top);
+    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
     Eigen::Vector3f intensity;
     // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
     float constant;
@@ -72,8 +70,7 @@ public:
         radiance = Eigen::Vector3f(10, 10, 10);
         type = DIRECTIONAL_LIGHT;
     }
-    DirectionalLight(const Eigen::Vector3f &rad, const Eigen::Vector3f &dir,
-                     const Eigen::Vector3f &pos) {
+    DirectionalLight(const Eigen::Vector3f &rad, const Eigen::Vector3f &dir, const Eigen::Vector3f &pos) {
         direction = dir;
         radiance = rad;
         position = pos;
@@ -92,16 +89,15 @@ public:
         type = dl.type;
         return *this;
     }
-    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
-                               Eigen::Vector3f &right_top);
+    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
     Eigen::Vector3f direction;
     Eigen::Vector3f radiance;
     ~DirectionalLight() {}
 };
 
-class SpotLight: public PointLight {
+class SpotLight : public PointLight {
 public:
-    SpotLight(): PointLight() {
+    SpotLight() : PointLight() {
         constant = 1.0;
         linear = 0.09;
         quadratic = 0.032;
@@ -112,7 +108,8 @@ public:
         intensity = Eigen::Vector3f(10000, 10000, 10000);
         type = SPOT_LIGHT;
     }
-    SpotLight(const Eigen::Vector3f &pos, const Eigen::Vector3f &dir, const Eigen::Vector3f &inten, float inner, float outer) {
+    SpotLight(const Eigen::Vector3f &pos, const Eigen::Vector3f &dir, const Eigen::Vector3f &inten, float inner,
+              float outer) {
         constant = 1.0;
         linear = 0.09;
         quadratic = 0.032;
@@ -146,13 +143,12 @@ public:
         type = sl.type;
         return *this;
     }
-    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom,
-                               Eigen::Vector3f &right_top);
+    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
     Eigen::Vector3f direction;
     float cutoff;
     float outer_cutoff;
 };
 
-}
+} // namespace Vernon
 
 #endif

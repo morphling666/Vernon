@@ -55,8 +55,7 @@ KdTree::KdTree(vector<Vector3f> &points) {
     root->right = generateNode(root, points, index + 1, points.size(), Y_AXIS);
 }
 
-KdTreeNode *KdTree::generateNode(KdTreeNode *parent, vector<Vector3f> &points,
-                                 int left, int right, int split) {
+KdTreeNode *KdTree::generateNode(KdTreeNode *parent, vector<Vector3f> &points, int left, int right, int split) {
     if (right <= left) {
         return NULL;
     }
@@ -97,8 +96,7 @@ bool isSmaller(Vector3f &v, KdTreeNode *node) {
     }
 }
 
-void search_node(KdTreeNode *tmp, stack<KdTreeNode *> &vertex_stack,
-                 Vector3f &v) {
+void search_node(KdTreeNode *tmp, stack<KdTreeNode *> &vertex_stack, Vector3f &v) {
     while (tmp) {
         vertex_stack.push(tmp);
         if (isSmaller(v, tmp)) {
@@ -115,8 +113,7 @@ bool isLeef(KdTreeNode *node) {
     return true;
 }
 
-vector<int> *KdTree::verify(float radius, int k, vector<Vector3f> &points,
-                            Vector3f &v) {
+vector<int> *KdTree::verify(float radius, int k, vector<Vector3f> &points, Vector3f &v) {
     vector<int> *index = new vector<int>();
     priority_queue<float, vector<float>, greater<float>> dist;
     unordered_map<float, int> dist_to_vert;
@@ -167,8 +164,7 @@ vector<int> *KdTree::kNN(float radius, int k, Vector3f &v) {
             dist_to_vert[dist] = tmp;
         }
         // vertex_stack.pop();
-        if (!isLeef(tmp) &&
-            (abs(tmp->value[tmp->split] - v[tmp->split]) < distance.top())) {
+        if (!isLeef(tmp) && (abs(tmp->value[tmp->split] - v[tmp->split]) < distance.top())) {
             if (tmp->left == prev_node)
                 search_node(tmp->right, vertex_stack, v);
             else if (tmp->right == prev_node) {
@@ -196,8 +192,7 @@ void KdTree::printNode() {
         cout << "split=" << q.front()->split << " ";
         while (!q.empty()) {
             KdTreeNode *node = q.front();
-            cout << "(" << node->value.x() << "," << node->value.y() << ","
-                 << node->value.z() << ") ";
+            cout << "(" << node->value.x() << "," << node->value.y() << "," << node->value.z() << ") ";
             if (node->left)
                 tmp.push(node->left);
             if (node->right)
@@ -209,4 +204,4 @@ void KdTree::printNode() {
     }
 }
 
-}
+} // namespace Vernon

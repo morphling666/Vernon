@@ -33,9 +33,7 @@ class SkinAnimation : public Animation {
 public:
     SkinAnimation();
     void loadSkeleton(std::vector<std::unique_ptr<Skeleton>> &skeleton);
-    void
-    loadSkinAnimation(std::vector<KeyFrame> &keyFrame,
-                      std::vector<std::unordered_map<int, Joint *>> &joint);
+    void loadSkinAnimation(std::vector<KeyFrame> &keyFrame, std::vector<std::unordered_map<int, Joint *>> &joint);
     void update(float time_stamp);
     void reset();
     ~SkinAnimation();
@@ -44,6 +42,6 @@ public:
     std::vector<std::unordered_map<int, Joint *>> joints;
 };
 
-}
+} // namespace Vernon
 
 #endif

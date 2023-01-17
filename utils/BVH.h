@@ -9,11 +9,8 @@ namespace Vernon {
 
 class Object;
 
-template <typename T>
-struct BVHNode {
-    BVHNode() : left(NULL), right(NULL) {
-        obj = std::make_shared<T>();
-    }
+template <typename T> struct BVHNode {
+    BVHNode() : left(NULL), right(NULL) { obj = std::make_shared<T>(); }
     BVHNode(BoundBox &b, size_t n, const std::shared_ptr<T> &o = std::make_shared<T>())
         : primtives(n), left(NULL), right(NULL), obj(o) {
         box = b;
@@ -33,23 +30,18 @@ struct BVHNode {
         obj = bvh_node.obj;
         return *this;
     }
-    Intersection rayIntersect(Ray &ray) {
-        return obj->rayIntersect(ray);
-    }
+    Intersection rayIntersect(Ray &ray) { return obj->rayIntersect(ray); }
     size_t primtives;
     BoundBox box;
     BVHNode *left;
     BVHNode *right;
-    //Object *obj;
+    // Object *obj;
     std::shared_ptr<T> obj;
 };
 
-template <typename T>
-class BVHTree {
+template <typename T> class BVHTree {
 public:
-    BVHTree() {
-        root = NULL;
-    }
+    BVHTree() { root = NULL; }
     void buildBVHTree(std::vector<std::shared_ptr<T>> &objs) {
         if (!objs.size())
             return;
@@ -97,7 +89,7 @@ public:
         // cout << "before primtives=" << node->primtives << endl;
         Intersection res = node->box.intersection(ray);
         // cout << "atfer=" << res.first << ",t=" << res.second << endl;
-        //node intersection
+        // node intersection
         if (!res.is_hit)
             return Intersection();
         if (node->primtives == 1) {
@@ -117,7 +109,7 @@ public:
         }
         Intersection res = node->box.intersection(ray);
         // cout << "atfer=" << res.first << ",t=" << res.second << endl;
-        //node intersection
+        // node intersection
         if (!res.is_hit)
             return {NULL, Intersection()};
         if (node->primtives == 1) {
@@ -135,13 +127,9 @@ public:
         std::pair<BVHNode<T> *, Intersection> intersect = rayIntersectionWithNode(root, ray);
         return intersect.first;
     }
-    Intersection rayIntersect(Ray &ray) {
-        return rayIntersection(root, ray);
-    }
+    Intersection rayIntersect(Ray &ray) { return rayIntersection(root, ray); }
 
-    void flattenBVHTree() {
-        depthFirstTraverse(root);
-    }
+    void flattenBVHTree() { depthFirstTraverse(root); }
     void deleteNode(BVHNode<T> *node) {
         if (!node)
             return;
@@ -160,11 +148,11 @@ public:
         deleteNode(root);
         root = NULL;
     }
-    ~BVHTree() {
-        clear();
-    }
+    ~BVHTree() { clear(); }
+
 private:
-    void recursiveBuildBVHTree(std::vector<std::shared_ptr<T>> &objects, int start, int end, BVHNode<T> *node, int axis) {
+    void recursiveBuildBVHTree(std::vector<std::shared_ptr<T>> &objects, int start, int end, BVHNode<T> *node,
+                               int axis) {
         if (end - start <= 1)
             return;
         BoundBox A, B;
@@ -185,7 +173,8 @@ private:
             recursiveBuildBVHTree(objects, index, end, node->right, axis);
         }
     }
-    int partitionWithSAH(std::vector<std::shared_ptr<T>> &objects, int start, int end, BoundBox &res_A, BoundBox &res_B) {
+    int partitionWithSAH(std::vector<std::shared_ptr<T>> &objects, int start, int end, BoundBox &res_A,
+                         BoundBox &res_B) {
         if (end - start <= 1) {
             return start;
         }
@@ -199,8 +188,7 @@ private:
             for (int j = i; j < end; ++j) {
                 B.Union(objects[j]->getBoundBox());
             }
-            float cost =
-                A.surfaceArea() * (i - start) + B.surfaceArea() * (end - i);
+            float cost = A.surfaceArea() * (i - start) + B.surfaceArea() * (end - i);
             if (cost < minCost) {
                 index = i;
                 res_A = A;
@@ -220,6 +208,6 @@ private:
     BVHNode<T> *root;
 };
 
-}
+} // namespace Vernon
 
 #endif // BVH_H

@@ -1,9 +1,9 @@
 #ifndef FLUID_H
 #define FLUID_H
 
+#include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
 #include "physical_element.h"
-#include "geometry/mesh/mesh.h"
 
 namespace Vernon {
 
@@ -34,6 +34,6 @@ public:
     size_t N;
 };
 
-}
+} // namespace Vernon
 
 #endif

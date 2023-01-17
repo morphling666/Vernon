@@ -31,4 +31,4 @@ void Sphere::generateShpere() {
     generateImplicitSurface(region, 5, sphere_surface);
 }
 
-}
+} // namespace Vernon

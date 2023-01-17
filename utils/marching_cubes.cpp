@@ -53,4 +53,4 @@ MarchingCubes::MarchingCubes(int level) {
     octree = make_unique<Octree>(level);
 }
 
-}
+} // namespace Vernon

@@ -5,9 +5,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-SphereBoundBox::SphereBoundBox() : BoundBox() {
-    box_type = SPHERE_BOX;
-}
+SphereBoundBox::SphereBoundBox() : BoundBox() { box_type = SPHERE_BOX; }
 
 SphereBoundBox::SphereBoundBox(vector<Vector3f> &points) : BoundBox(points) {
     float diameter = maxVertex.x() - minVertex.x();
@@ -111,4 +109,4 @@ Intersection SphereBoundBox::intersection(Ray &ray) {
     return Intersection{true, 0};
 }
 
-}
+} // namespace Vernon
