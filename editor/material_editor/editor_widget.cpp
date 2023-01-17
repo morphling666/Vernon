@@ -5,10 +5,11 @@
 #include <QWheelEvent>
 #include <QPixmap>
 #include <QColorDialog>
+#include <QFileDialog>
 #include <iostream>
 
 #include "material_editor.h"
-#include "render/material/material.h"
+
 using namespace Vernon;
 
 void DisplayRegion::mouseDoubleClickEvent(QMouseEvent *event) {
@@ -71,7 +72,7 @@ void Connector::registerConnectorResponseHandle(const std::string &pname, std::a
             MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
             QString imgFilename = QFileDialog::getOpenFileName(
                         NULL, "Open Img File", ".", QString(std::any_cast<const char *>(value)));
-            string filename = imgFilename.toStdString();
+            std::string filename = imgFilename.toStdString();
             property_values[pname] = filename;
             node_widget->material_node->setValue(name, filename);
         };
@@ -721,7 +722,7 @@ void EditorWidget::compile(const std::string &mat_name) {
     }
     std::list<int> topo = material_graph.topologicalSort();
     std::string frag_shader;
-    std::shared_ptr<Material> material = make_shared<Material>();
+    std::shared_ptr<Material> material = std::make_shared<Material>();
     material->material_name = mat_name;
     std::cout<<"topological sort: ";
     for (auto &node_id: topo) {

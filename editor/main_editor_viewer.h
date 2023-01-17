@@ -1,5 +1,5 @@
-#ifndef MYOPENGLWIDGET_H
-#define MYOPENGLWIDGET_H
+#ifndef MAIN_EDITOR_VIEWER_H
+#define MAIN_EDITOR_VIEWER_H
 
 #include "Scene.h"
 #include "utils/gltf.h"
@@ -22,13 +22,13 @@
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
-class MainWindow;
+class MainEditor;
 }
 QT_END_NAMESPACE
 
-class MyOpenGLWidget : public QOpenGLWidget, protected QOpenGLFunctions {
+class MainEditorViewer : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
-    explicit MyOpenGLWidget(QWidget *parent = nullptr):
+    explicit MainEditorViewer(QWidget *parent = nullptr):
         QOpenGLWidget(parent) {
         scene = make_unique<Vernon::Scene>(width(), height());
         scene->setCurrentWindow(this);
@@ -65,12 +65,12 @@ public:
     void property_reset();
     void set_render_option(bool enable_GI);
     void active_stroke(Vernon::StrokeType type);
-    void setUI(Ui::MainWindow *main_ui) { ui = main_ui; }
-    Ui::MainWindow *getUI() { return ui; }
+    void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
+    Ui::MainEditor *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
-    ~MyOpenGLWidget();
+    ~MainEditorViewer();
 
-    Ui::MainWindow *ui;
+    Ui::MainEditor *ui;
     bool active = false;
     unsigned long long timestamp = 0;
     float time_stamp = 0.0f;
@@ -81,4 +81,4 @@ public:
     // Vernon::ThreadPool thread_pool;
 };
 
-#endif // MYOPENGLWIDGET_H
+#endif // MAIN_EDITOR_VIEWER_H

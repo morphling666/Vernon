@@ -171,7 +171,7 @@ bool RayMarch(vec3 ori, vec3 dir, out vec3 hitPos) {
     return false;
 }
 
-#define SAMPLE_NUM 8
+#define SAMPLE_NUM 4
 
 void main() {
     float s = InitRand(gl_FragCoord.xy);

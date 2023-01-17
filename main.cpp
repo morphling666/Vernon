@@ -1,6 +1,6 @@
-#include "mainwindow.h"
+#include "editor/main_editor.h"
 
-#include <MyOpenGLWidget.h>
+#include "editor/main_editor_viewer.h"
 #include <filesystem>
 #include <QApplication>
 #include "env.h"
@@ -32,7 +32,7 @@ int main(int argc, char *argv[]) {
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
 
-    MainWindow w;
+    MainEditor w;
     // maximized window
     w.showMaximized();
     // w.show();

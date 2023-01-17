@@ -1,5 +1,5 @@
-#include "MyOpenGLWidget.h"
-#include "ui_mainwindow.h"
+#include "editor/main_editor_viewer.h"
+//#include "ui_main_editor.h"
 #include "geometry/mesh/polygon_mesh.h"
 #include "geometry/mesh/triangle_mesh.h"
 #include <fstream>

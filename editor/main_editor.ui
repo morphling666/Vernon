@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>MainWindow</class>
- <widget class="QMainWindow" name="MainWindow">
+ <class>MainEditor</class>
+ <widget class="QMainWindow" name="MainEditor">
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -24,7 +24,7 @@
     <item>
      <layout class="QHBoxLayout" name="horizontalLayout">
       <item>
-       <widget class="MyOpenGLWidget" name="openGLWidget">
+       <widget class="MainEditorViewer" name="mainEditorViewer">
         <property name="focusPolicy">
          <enum>Qt::StrongFocus</enum>
         </property>
@@ -1419,9 +1419,9 @@
  </widget>
  <customwidgets>
   <customwidget>
-   <class>MyOpenGLWidget</class>
+   <class>MainEditorViewer</class>
    <extends>QOpenGLWidget</extends>
-   <header>MyOpenGLWidget.h</header>
+   <header>editor/main_editor_viewer.h</header>
    <slots>
     <slot>set_mesh()</slot>
    </slots>

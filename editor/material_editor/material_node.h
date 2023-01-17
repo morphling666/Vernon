@@ -10,7 +10,7 @@
 #include <any>
 #include <eigen3/Eigen/Eigen>
 
-#include "material.h"
+#include "render/material/material.h"
 #include "reflection/reflection.h"
 
 namespace Vernon {

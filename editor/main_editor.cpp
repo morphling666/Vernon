@@ -1,11 +1,11 @@
-#include "mainwindow.h"
-#include "ui_mainwindow.h"
+#include "main_editor.h"
+#include "ui_main_editor.h"
 #include <QToolBar>
 
-MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), material_editor(NULL), ui(new Ui::MainWindow) {
+MainEditor::MainEditor(QWidget *parent)
+    : QMainWindow(parent), material_editor(NULL), ui(new Ui::MainEditor) {
     ui->setupUi(this);
-    ui->openGLWidget->setMouseTracking(true);
+    ui->mainEditorViewer->setMouseTracking(true);
     connect(ui->actionload_file_obj, SIGNAL(triggered()), this,
             SLOT(set_mesh()));
     connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this,
@@ -81,17 +81,17 @@ MainWindow::MainWindow(QWidget *parent)
     //    ui->assetWidget->setWindowTitle("Assets File");
     //    ui->propertyWidget->setWindowTitle("Settings");
 
-    ui->openGLWidget->setUI(ui);
+    ui->mainEditorViewer->setUI(ui);
 }
 
-void MainWindow::set_mesh() {
+void MainEditor::set_mesh() {
     QString objFilename =
         QFileDialog::getOpenFileName(NULL, "Open Object File", ".", "*.obj");
     string filename = objFilename.toStdString();
-    ui->openGLWidget->loadObject(filename);
+    ui->mainEditorViewer->loadObject(filename);
 }
 
-void MainWindow::set_display_mode() {
+void MainEditor::set_display_mode() {
     bool points_mode = ui->actionPoints_Mode->isChecked();
     bool edges_mode = ui->actionEdges_Mode->isChecked();
     bool faces_mode = ui->actionFaces_Mode->isChecked();
@@ -102,124 +102,124 @@ void MainWindow::set_display_mode() {
         render_mode |= ENABLE_EDGE;
     if (faces_mode)
         render_mode |= ENABLE_FACE;
-    ui->openGLWidget->setRenderMode(render_mode);
+    ui->mainEditorViewer->setRenderMode(render_mode);
 }
 
-void MainWindow::reconstruct_mesh() {
+void MainEditor::reconstruct_mesh() {
     QString objFilename = QFileDialog::getOpenFileName(
         NULL, "Open Points Cloud File", ".", "*.obj");
     string filename = objFilename.toStdString();
-    ui->openGLWidget->reconstruct_mesh(filename);
+    ui->mainEditorViewer->reconstruct_mesh(filename);
 }
 
-void MainWindow::load_gltf() {
+void MainEditor::load_gltf() {
     QString objFilename =
         QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
     string filename = objFilename.toStdString();
-    ui->openGLWidget->load_gltf(filename);
+    ui->mainEditorViewer->load_gltf(filename);
 }
 
-void MainWindow::set_delaunay() {
+void MainEditor::set_delaunay() {
     bool is_checked = ui->Delaunay->isChecked();
-    ui->openGLWidget->set_delaunay(is_checked);
+    ui->mainEditorViewer->set_delaunay(is_checked);
 }
 
-void MainWindow::set_voronoi() {
+void MainEditor::set_voronoi() {
     bool is_checked = ui->Voronoi->isChecked();
-    ui->openGLWidget->set_voronoi(is_checked);
+    ui->mainEditorViewer->set_voronoi(is_checked);
 }
 
-void MainWindow::set_points_count() {
+void MainEditor::set_points_count() {
     int count = ui->pointsCount->value();
-    ui->openGLWidget->set_points_count(count);
+    ui->mainEditorViewer->set_points_count(count);
 }
 
-void MainWindow::set_smooth_level() {
+void MainEditor::set_smooth_level() {
     int level = ui->smoothLevel->value();
     bool is_global = ui->globalSmooth->isChecked();
-    ui->openGLWidget->set_smooth_level(level, is_global);
+    ui->mainEditorViewer->set_smooth_level(level, is_global);
 }
 
-void MainWindow::set_subdivision_level() {
+void MainEditor::set_subdivision_level() {
     int level = ui->Subdivsion->value();
-    ui->openGLWidget->set_subdivision_level(level);
+    ui->mainEditorViewer->set_subdivision_level(level);
 }
 
-void MainWindow::get_uvmap() { ui->openGLWidget->get_uvmap(); }
+void MainEditor::get_uvmap() { ui->mainEditorViewer->get_uvmap(); }
 
-void MainWindow::set_level_of_detail() {
+void MainEditor::set_level_of_detail() {
     int level = ui->LOD->value();
-    ui->openGLWidget->set_level_of_detail(level);
+    ui->mainEditorViewer->set_level_of_detail(level);
 }
 
-void MainWindow::generate_sphere() { ui->openGLWidget->generate_sphere(); }
+void MainEditor::generate_sphere() { ui->mainEditorViewer->generate_sphere(); }
 
-void MainWindow::generate_cube() { ui->openGLWidget->generate_cube(); }
+void MainEditor::generate_cube() { ui->mainEditorViewer->generate_cube(); }
 
-void MainWindow::generate_curve() {}
+void MainEditor::generate_curve() {}
 
-void MainWindow::generate_plane() { ui->openGLWidget->generate_plane(); }
+void MainEditor::generate_plane() { ui->mainEditorViewer->generate_plane(); }
 
-void MainWindow::status_update() { ui->openGLWidget->status_update(); }
+void MainEditor::status_update() { ui->mainEditorViewer->status_update(); }
 
-void MainWindow::simulation_start() { ui->openGLWidget->simulation_start(); }
+void MainEditor::simulation_start() { ui->mainEditorViewer->simulation_start(); }
 
-void MainWindow::simulation_reset() { ui->openGLWidget->simulation_reset(); }
+void MainEditor::simulation_reset() { ui->mainEditorViewer->simulation_reset(); }
 
-void MainWindow::material_apply() { ui->openGLWidget->material_apply(); }
+void MainEditor::material_apply() { ui->mainEditorViewer->material_apply(); }
 
-void MainWindow::material_reset() { ui->openGLWidget->material_reset(); }
+void MainEditor::material_reset() { ui->mainEditorViewer->material_reset(); }
 
-void MainWindow::property_apply() { ui->openGLWidget->property_apply(); }
+void MainEditor::property_apply() { ui->mainEditorViewer->property_apply(); }
 
-void MainWindow::property_reset() { ui->openGLWidget->property_reset(); }
+void MainEditor::property_reset() { ui->mainEditorViewer->property_reset(); }
 
-void MainWindow::set_render_option() {
+void MainEditor::set_render_option() {
     bool enable_global_illumination =
         ui->actionGlobal_Illumination->isChecked();
-    ui->openGLWidget->set_render_option(enable_global_illumination);
+    ui->mainEditorViewer->set_render_option(enable_global_illumination);
 }
 
-void MainWindow::create_material() {
+void MainEditor::create_material() {
     if (!material_editor)
         material_editor = new MaterialEditor(this);
     material_editor->showMaximized();
 }
 
-void MainWindow::active_view_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::VIEW_STROKE);
+void MainEditor::active_view_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::VIEW_STROKE);
 }
 
-void MainWindow::active_engrave_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::ENGRAVE_STROKE);
+void MainEditor::active_engrave_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::ENGRAVE_STROKE);
 }
 
-void MainWindow::active_relief_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::RELIEF_STROKE);
+void MainEditor::active_relief_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::RELIEF_STROKE);
 }
 
-void MainWindow::active_creave_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::CREASE_STROKE);
+void MainEditor::active_creave_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::CREASE_STROKE);
 }
 
-void MainWindow::active_shading_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::SHADING_STROKE);
+void MainEditor::active_shading_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::SHADING_STROKE);
 }
 
-void MainWindow::active_extrusion_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::EXTRUSION_STROKE);
+void MainEditor::active_extrusion_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::EXTRUSION_STROKE);
 }
 
-void MainWindow::active_move_stroke() {
-    ui->openGLWidget->active_stroke(Vernon::MOVE_STROKE);
+void MainEditor::active_move_stroke() {
+    ui->mainEditorViewer->active_stroke(Vernon::MOVE_STROKE);
 }
 
-MainWindow::~MainWindow() {
+MainEditor::~MainEditor() {
     if (material_editor)
         delete material_editor;
     delete ui;
 }
 
-void MainWindow::on_tabWidget_tabBarClicked(int index) {
+void MainEditor::on_tabWidget_tabBarClicked(int index) {
     // printf("index=%d\n", index);
 }

@@ -1,7 +1,7 @@
 #ifndef MATERIAL_EDITOR_H
 #define MATERIAL_EDITOR_H
 
-#include "MyOpenGLWidget.h"
+//#include "MyOpenGLWidget.h"
 #include "editor_widget.h"
 #include "nodes_panel.h"
 

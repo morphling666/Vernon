@@ -6,7 +6,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_VERBOSE_MAKEFILEON ON)
+#set(CMAKE_VERBOSE_MAKEFILEON ON)
 
 add_compile_options(-O2)
 # add_compile_options(-std=gnu++1z)
@@ -31,7 +31,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-file(GLOB BASE_SOURCES Scene.cpp MyOpenGLWidget.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
+file(GLOB BASE_SOURCES Scene.cpp editor/*.cpp editor/material_editor/*cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
 
 file(GLOB QRC_SOURCES theme/dark/*.qrc)
 
@@ -40,9 +40,8 @@ qt_add_resources(QRC_FILES ${QRC_SOURCES})
 set(PROJECT_SOURCES
         ${QRC_FILES}
         main.cpp
-        mainwindow.cpp
-        mainwindow.h
-        mainwindow.ui
+        editor/main_editor.ui
+		editor/material_editor/material_editor.ui
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
