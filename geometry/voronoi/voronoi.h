@@ -27,21 +27,21 @@ public:
     DelaunayVoronoi2D(std::vector<Vector3f> &points);
     std::shared_ptr<PolygonMesh> &getDelanuaryMesh();
     std::shared_ptr<PolygonMesh> &getVoronoiMesh();
+
 protected:
     void generateDefault(std::vector<Vector3f> &points);
     void generateFast(std::vector<Vector3f> &points);
     std::shared_ptr<PolygonMesh> DelaunayMesh;
     std::shared_ptr<PolygonMesh> VoronoiMesh;
+
 private:
     Triangle *generateDelaunay(int left, int right, std::vector<Vector3f> &points);
     Triangle *mergeDelaunay(Triangle *left, Triangle *right);
 };
 
-
 struct Event {
     Event() {}
-    Event(Eigen::Vector3f &o, float y, AVLNode *node1, AVLNode *node2,
-          AVLNode *node3)
+    Event(Eigen::Vector3f &o, float y, AVLNode *node1, AVLNode *node2, AVLNode *node3)
         : left(node1), middle(node2), right(node3), center(o), lowest_y(y) {}
     Event(const Event &e) {
         center = e.center;
@@ -103,8 +103,7 @@ public:
     void drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
     // void getPoints(GLFWwindow *window, int button, int action, int mods);
     // void getBeachLine(GLFWwindow *window, double x, double y);
-    ~Voronoi() {
-    }
+    ~Voronoi() {}
 
 private:
     void resetRuntimeResource();
@@ -126,7 +125,6 @@ private:
     int display_mode;
 };
 
-
-}
+} // namespace Vernon
 
 #endif

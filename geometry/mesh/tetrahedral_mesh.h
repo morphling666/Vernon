@@ -10,7 +10,6 @@ public:
     TetrahedralMesh();
 };
 
-}
-
+} // namespace Vernon
 
 #endif

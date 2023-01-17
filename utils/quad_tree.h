@@ -3,12 +3,11 @@
 
 namespace Vernon {
 
-class QuadTree
-{
+class QuadTree {
 public:
     QuadTree();
 };
 
-}
+} // namespace Vernon
 
 #endif // QUAD_TREE_H

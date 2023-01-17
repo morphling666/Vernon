@@ -1,15 +1,23 @@
 #ifndef STROKE_H
 #define STROKE_H
 
-#include "render/Shader.h"
-#include "geometry/mesh/voxel_mesh.h"
 #include "geometry/curve.h"
+#include "geometry/mesh/voxel_mesh.h"
+#include "render/Shader.h"
 
 namespace Vernon {
 
 class Scene;
 
-enum StrokeType {VIEW_STROKE, ENGRAVE_STROKE, RELIEF_STROKE, CREASE_STROKE, SHADING_STROKE, EXTRUSION_STROKE, MOVE_STROKE};
+enum StrokeType {
+    VIEW_STROKE,
+    ENGRAVE_STROKE,
+    RELIEF_STROKE,
+    CREASE_STROKE,
+    SHADING_STROKE,
+    EXTRUSION_STROKE,
+    MOVE_STROKE
+};
 
 struct Aperture {
     Aperture() {
@@ -30,6 +38,7 @@ public:
     virtual void strokeDisplay();
     virtual void strokeTerminate();
     virtual ~Stroke();
+
 protected:
     float calculateWorldRadius(float scene_radius);
     Scene *scene;
@@ -42,7 +51,7 @@ protected:
     std::unordered_set<int> mesh_faces;
     std::unordered_set<int> mesh_vertices;
     std::vector<float> mesh_points_buffer;
-    //std::unordered_map<int, bool> boundry_vertex;
+    // std::unordered_map<int, bool> boundry_vertex;
     GLuint VAO, VBO;
     Shader vertexShader;
     Shader faceShader;
@@ -51,7 +60,7 @@ protected:
     float radius;
 };
 
-class SubdivisionStroke: public Stroke {
+class SubdivisionStroke : public Stroke {
 public:
     SubdivisionStroke(Scene *sc);
     void strokeDisplay();
@@ -60,7 +69,7 @@ public:
     ~SubdivisionStroke() {}
 };
 
-class RelaxationStroke: public Stroke {
+class RelaxationStroke : public Stroke {
 public:
     RelaxationStroke(Scene *sc);
     void strokeDisplay();
@@ -69,7 +78,7 @@ public:
     ~RelaxationStroke() {}
 };
 
-class MoveStroke: public Stroke {
+class MoveStroke : public Stroke {
 public:
     MoveStroke(Scene *sc);
     void strokeDisplay();
@@ -78,7 +87,7 @@ public:
     ~MoveStroke() {}
 };
 
-class ExtrusionStroke: public Stroke {
+class ExtrusionStroke : public Stroke {
 public:
     ExtrusionStroke(Scene *sc);
     void strokeDisplay() override;
@@ -87,8 +96,7 @@ public:
     ~ExtrusionStroke() {}
 };
 
-
-class ReliefStroke: public Stroke {
+class ReliefStroke : public Stroke {
 public:
     ReliefStroke(Scene *sc);
     void strokeDisplay() override;
@@ -97,7 +105,7 @@ public:
     ~ReliefStroke() {}
 };
 
-class CreaseStroke: public Stroke {
+class CreaseStroke : public Stroke {
 public:
     CreaseStroke(Scene *sc);
     void strokeDisplay() override;
@@ -106,7 +114,7 @@ public:
     ~CreaseStroke() {}
 };
 
-class SmoothStroke: public Stroke {
+class SmoothStroke : public Stroke {
 public:
     SmoothStroke(Scene *sc);
     void strokeDisplay() override;
@@ -115,7 +123,7 @@ public:
     ~SmoothStroke() {}
 };
 
-class FlattenStroke: public Stroke {
+class FlattenStroke : public Stroke {
 public:
     FlattenStroke(Scene *sc);
     void strokeDisplay() override;
@@ -124,7 +132,7 @@ public:
     ~FlattenStroke() {}
 };
 
-class ShadingStroke: public Stroke {
+class ShadingStroke : public Stroke {
 public:
     ShadingStroke(Scene *sc);
     ShadingStroke(Scene *sc, const std::string &tex_path);
@@ -133,6 +141,7 @@ public:
     void strokeDisplay() override;
     void strokeTerminate() override;
     ~ShadingStroke();
+
 protected:
     void display_valid_region();
     void strokeParameterize();
@@ -148,7 +157,7 @@ protected:
     Eigen::Vector2f v_range;
 };
 
-class EngraveStroke: public ShadingStroke {
+class EngraveStroke : public ShadingStroke {
 public:
     EngraveStroke(Scene *sc);
     void strokeDisplay() override;
@@ -156,6 +165,6 @@ public:
     void strokeTerminate() override;
 };
 
-}
+} // namespace Vernon
 
 #endif

@@ -5,8 +5,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-MatrixXf pinv(MatrixXf &A)
-{
+MatrixXf pinv(MatrixXf &A) {
     /*
     A = U * S * V.transpose()
     A.pinv() = V * S.inv * U.transpose()
@@ -15,23 +14,21 @@ MatrixXf pinv(MatrixXf &A)
     Eigen::JacobiSVD<Eigen::MatrixXf> svd(A, Eigen::ComputeFullU | Eigen::ComputeFullV);
     int row = A.rows();
     int col = A.cols();
-    int k = min(row,col);
-    MatrixXf A_inv = Eigen::MatrixXf::Zero(col,row);
+    int k = min(row, col);
+    MatrixXf A_inv = Eigen::MatrixXf::Zero(col, row);
     MatrixXf singularValues = svd.singularValues();
     MatrixXf singularValues_inv = Eigen::MatrixXf::Zero(col, row);
-    for (int i = 0; i < k; ++i)
-    {
+    for (int i = 0; i < k; ++i) {
         singularValues_inv(i, i) = 1.0f / singularValues(i);
     }
     A_inv = svd.matrixV() * singularValues_inv * svd.matrixU().transpose();
 
     return A_inv;
-
 }
 
 void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixXf &b) {
     X = pinv(A) * b;
-    //X = A.inverse() * b;
+    // X = A.inverse() * b;
 }
 
 float sign(float x) {
@@ -80,7 +77,7 @@ int firstMissingPositive(vector<int> &nums) {
     return n + 1;
 }
 
-int firstMissingNonNegative(std::unordered_set<int>& nums) {
+int firstMissingNonNegative(std::unordered_set<int> &nums) {
     int size = nums.size();
     for (int i = 0; i < size; ++i) {
         if (nums.find(i) == nums.end())
@@ -89,54 +86,52 @@ int firstMissingNonNegative(std::unordered_set<int>& nums) {
     return size;
 }
 
-bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2,
-                            double x3, double y3, double x4, double y4,
+bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4,
                             double *x, double *y) {
-    double mua,mub;
-    double denom,numera,numerb;
+    double mua, mub;
+    double denom, numera, numerb;
     float eps = 1e-6;
-    denom  = (y4-y3) * (x2-x1) - (x4-x3) * (y2-y1);
-    numera = (x4-x3) * (y1-y3) - (y4-y3) * (x1-x3);
-    numerb = (x2-x1) * (y1-y3) - (y2-y1) * (x1-x3);
+    denom = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1);
+    numera = (x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3);
+    numerb = (x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3);
 
     /* Are the line coincident? */
     if (abs(numera) < eps && abs(numerb) < eps && abs(denom) < eps) {
-    *x = (x1 + x2) / 2;
-    *y = (y1 + y2) / 2;
-    return true;
+        *x = (x1 + x2) / 2;
+        *y = (y1 + y2) / 2;
+        return true;
     }
 
     /* Are the line parallel */
     if (abs(denom) < eps) {
-    *x = 0;
-    *y = 0;
-    return false;
+        *x = 0;
+        *y = 0;
+        return false;
     }
 
     /* Is the intersection along the the segments */
     mua = numera / denom;
     mub = numerb / denom;
     if (mua < 0 || mua > 1 || mub < 0 || mub > 1) {
-    *x = 0;
-    *y = 0;
-    return false;
+        *x = 0;
+        *y = 0;
+        return false;
     }
     *x = x1 + mua * (x2 - x1);
     *y = y1 + mua * (y2 - y1);
     return true;
 }
 
-bool lineSegmentIntersectWithTriangle2D(const Vector2f &x1, const Vector2f &x2, const Vector2f &x3,
-                                        const Vector2f &p1, const Vector2f &p2) {
-    double x,y;
-    bool intersect1 = lineSegmentIntersect2D((double)x1.x(), (double)x1.y(), (double)x2.x(), (double)x2.y(), (double)p1.x(),
-                                             (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
-    bool intersect2 = lineSegmentIntersect2D((double)x1.x(), (double)x1.y(), (double)x3.x(), (double)x3.y(), (double)p1.x(),
-                                             (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
-    bool intersect3 = lineSegmentIntersect2D((double)x2.x(), (double)x2.y(), (double)x3.x(), (double)x3.y(), (double)p1.x(),
-                                             (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
+bool lineSegmentIntersectWithTriangle2D(const Vector2f &x1, const Vector2f &x2, const Vector2f &x3, const Vector2f &p1,
+                                        const Vector2f &p2) {
+    double x, y;
+    bool intersect1 = lineSegmentIntersect2D((double)x1.x(), (double)x1.y(), (double)x2.x(), (double)x2.y(),
+                                             (double)p1.x(), (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
+    bool intersect2 = lineSegmentIntersect2D((double)x1.x(), (double)x1.y(), (double)x3.x(), (double)x3.y(),
+                                             (double)p1.x(), (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
+    bool intersect3 = lineSegmentIntersect2D((double)x2.x(), (double)x2.y(), (double)x3.x(), (double)x3.y(),
+                                             (double)p1.x(), (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
     return intersect1 || intersect2 || intersect3;
 }
 
-
-}
+} // namespace Vernon

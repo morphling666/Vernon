@@ -1,13 +1,13 @@
 #ifndef EDITORWIDGET_H
 #define EDITORWIDGET_H
 
-#include <QWidget>
+#include <QGridLayout>
+#include <QGroupBox>
 #include <QMenu>
+#include <QRadioButton>
+#include <QWidget>
 #include <unordered_map>
 #include <unordered_set>
-#include <QGroupBox>
-#include <QGridLayout>
-#include <QRadioButton>
 
 #include "material_node.h"
 #include "utils/graph.h"
@@ -15,14 +15,12 @@
 class Connector;
 
 enum DisplayType { DISPLAY_PICTURE, DISPLAY_COLOR };
-struct DisplayRegion: public QWidget {
-    DisplayRegion(DisplayType type_, Connector *owner_, QWidget *parent_ = nullptr): QWidget(parent_) {
+struct DisplayRegion : public QWidget {
+    DisplayRegion(DisplayType type_, Connector *owner_, QWidget *parent_ = nullptr) : QWidget(parent_) {
         owner = owner_;
         type = type_;
     }
-    void setPosition(int x, int y) {
-        setGeometry(x, y, region_width, region_height);
-    }
+    void setPosition(int x, int y) { setGeometry(x, y, region_width, region_height); }
     void setSize(int rwidth, int rheight) {
         region_width = rwidth;
         region_height = rheight;
@@ -35,12 +33,12 @@ struct DisplayRegion: public QWidget {
     int region_width;
     int region_height;
     Connector *owner;
-
 };
 
-class Connector: public QWidget {
+class Connector : public QWidget {
 public:
-    explicit Connector(const QString &tile, bool expand = false, QWidget *parent = nullptr, bool hide = false, bool reverse = false);
+    explicit Connector(const QString &tile, bool expand = false, QWidget *parent = nullptr, bool hide = false,
+                       bool reverse = false);
     void registerConnectorResponseHandle(const std::string &property_name, std::any &value);
     void setPosition(int x, int y);
     void setSize(int cwidth, int cheight);
@@ -61,6 +59,7 @@ public:
     int connector_height;
 
     std::unique_ptr<DisplayRegion> display_region;
+
 protected:
     void paintEvent(QPaintEvent *event) override;
     bool is_hit;
@@ -69,12 +68,12 @@ protected:
     bool reverse_display;
     bool is_expand;
     std::unordered_map<std::string, std::function<void(QMouseEvent *)>> double_click_handle;
-    //QString name;
+    // QString name;
     QPoint connector_pos;
     QPoint mouse_move_point;
 };
 
-class MaterialNodeWidget: public QGroupBox {
+class MaterialNodeWidget : public QGroupBox {
 public:
     explicit MaterialNodeWidget(const QString &tile, Vernon::MaterialNode *node, QWidget *parent = nullptr);
     void initConnectorResponseHandle();
@@ -97,6 +96,7 @@ public:
     int width_dim;
     int input_width = 0;
     int output_width = 0;
+
 protected:
     bool can_be_expand;
     QRect expander_region;
@@ -105,8 +105,7 @@ protected:
     QPoint mouse_start_point;
 };
 
-class EditorWidget: public QWidget
-{
+class EditorWidget : public QWidget {
 public:
     explicit EditorWidget(QWidget *parent = nullptr);
     void mousePressEvent(QMouseEvent *event) override;
@@ -127,6 +126,7 @@ public:
     QPoint mouse_start_point;
     QPoint mouse_move_point;
     std::pair<float, float> grid_size;
+
 protected:
     int allocateNodeID();
     void paintEvent(QPaintEvent *event) override;
@@ -137,9 +137,9 @@ protected:
     Vernon::Graph material_graph;
     bool is_moving;
     QPoint scale_factor;
-//    QPoint mouse_start_point;
-//    QPoint mouse_move_point;
-//    std::list<std::pair<QPoint, QPoint>> lines;
+    //    QPoint mouse_start_point;
+    //    QPoint mouse_move_point;
+    //    std::list<std::pair<QPoint, QPoint>> lines;
 };
 
 #endif // EDITORWIDGET_H

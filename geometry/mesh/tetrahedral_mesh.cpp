@@ -2,8 +2,6 @@
 
 namespace Vernon {
 
-TetrahedralMesh::TetrahedralMesh() {
+TetrahedralMesh::TetrahedralMesh() {}
 
-}
-
-}
+} // namespace Vernon

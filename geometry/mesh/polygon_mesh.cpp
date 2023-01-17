@@ -23,7 +23,6 @@ PolygonMesh::PolygonMesh(const std::string &objFilePath) {
     model = glm::mat4(1.0);
     loadObjectFile(objFilePath);
     initShader();
-
 }
 
 PolygonMesh::PolygonMesh(const PolygonMesh &pm) {
@@ -57,8 +56,7 @@ Vector3f ComputeNormal(Vector3f &p, unique_ptr<vector<HalfEdgeEdge *>> edge_set)
     for (int i = n - 1; i >= 0; --i) {
         if (edge_set->at(i)->face != NULL) {
             Vector3f direction0 = edge_set->at(i)->vertex->position - p;
-            Vector3f direction1 =
-                edge_set->at(i)->prev->prev->vertex->position - p;
+            Vector3f direction1 = edge_set->at(i)->prev->prev->vertex->position - p;
             Vector3f face_norm = direction0.cross(direction1);
             normal += face_norm;
             edge_set->at(i)->face->normal = face_norm.normalized();
@@ -68,20 +66,14 @@ Vector3f ComputeNormal(Vector3f &p, unique_ptr<vector<HalfEdgeEdge *>> edge_set)
     return normal.normalized();
 }
 
-unordered_map<int, HalfEdgeVertex *> &PolygonMesh::getVertices() {
-    return vertex_map;
-}
+unordered_map<int, HalfEdgeVertex *> &PolygonMesh::getVertices() { return vertex_map; }
 
-std::map<std::pair<int, int>, HalfEdgeEdge *> &PolygonMesh::getEdges() {
-    return edge_map;
-}
+std::map<std::pair<int, int>, HalfEdgeEdge *> &PolygonMesh::getEdges() { return edge_map; }
 
-std::unordered_map<int, HalfEdgeFace *> &PolygonMesh::getFaces() {
-    return face_map;
-}
+std::unordered_map<int, HalfEdgeFace *> &PolygonMesh::getFaces() { return face_map; }
 
 void PolygonMesh::getVertices(unordered_map<int, Vector3f> &vertices) {
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         vertices[it->first] = it->second->position;
     }
 }
@@ -92,20 +84,15 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
     for (int i = 0; i < n; ++i) {
         Vector3f c = edge_set->at(i)->vertex->position - p;
         Vector3f b = edge_set->at(i)->next->vertex->position - p;
-        Vector3f a = edge_set->at(i)->next->vertex->position -
-                     edge_set->at(i)->vertex->position;
-        float S =
-            sqrtf(c.lpNorm<2>() * b.lpNorm<2>() - c.dot(b) * c.dot(b)) / 2.0;
-        float cot_B = a.dot(-c) / sqrtf(a.lpNorm<2>() * c.lpNorm<2>() -
-                                        a.dot(-c) * a.dot(-c));
-        float cot_C = -a.dot(-b) / sqrtf(a.lpNorm<2>() * b.lpNorm<2>() -
-                                         (-a).dot(-b) * (-a).dot(-b));
+        Vector3f a = edge_set->at(i)->next->vertex->position - edge_set->at(i)->vertex->position;
+        float S = sqrtf(c.lpNorm<2>() * b.lpNorm<2>() - c.dot(b) * c.dot(b)) / 2.0;
+        float cot_B = a.dot(-c) / sqrtf(a.lpNorm<2>() * c.lpNorm<2>() - a.dot(-c) * a.dot(-c));
+        float cot_C = -a.dot(-b) / sqrtf(a.lpNorm<2>() * b.lpNorm<2>() - (-a).dot(-b) * (-a).dot(-b));
         if (b.dot(c) < 0) {
             A_mixed += S / 2.0;
         } else {
             if (a.dot(-c) >= 0 && (-a).dot(-b) >= 0) {
-                float A =
-                    (c.lpNorm<2>() * cot_B + b.lpNorm<2>() * cot_C) / 8.0f;
+                float A = (c.lpNorm<2>() * cot_B + b.lpNorm<2>() * cot_C) / 8.0f;
                 A_mixed += A;
             } else
                 A_mixed += S / 4.0;
@@ -232,10 +219,8 @@ void PolygonMesh::renderVertex() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = translation * rotation * scale;
     glm::mat4x4 view = viewers->getView();
-    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                    "projection");
-    vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                    "model");
+    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     vertexShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     glm::vec3 red(1.0f, 0.0f, 0.0f);
     vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
@@ -248,8 +233,7 @@ void PolygonMesh::renderVertex() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         vertex_index.emplace_back(it->first);
     }
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int),
-                 vertex_index.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(), GL_STATIC_DRAW);
     glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
     // glDrawArrays(GL_POINTS, 0, vertex_data.size() / 3);
     glDeleteVertexArrays(1, &VAO);
@@ -263,8 +247,7 @@ void PolygonMesh::renderEdge() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = translation * rotation * scale;
     glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                  "projection");
+    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     prepareForRender();
@@ -276,15 +259,13 @@ void PolygonMesh::renderEdge() {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
             int j = *it;
             int poly_num = faces_index[j].size();
-            for(int i = 0; i < poly_num; ++i) {
+            for (int i = 0; i < poly_num; ++i) {
                 triangle_index.emplace_back(faces_index[j][i]);
                 triangle_index.emplace_back(faces_index[j][(i + 1) % poly_num]);
             }
         }
     }
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                 triangle_index.size() * sizeof(int), triangle_index.data(),
-                 GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index.size() * sizeof(int), triangle_index.data(), GL_STATIC_DRAW);
     glDrawElements(GL_LINES, triangle_index.size(), GL_UNSIGNED_INT, 0);
     glDeleteBuffers(1, &EBO);
     glDeleteVertexArrays(1, &VAO);
@@ -297,8 +278,7 @@ void PolygonMesh::renderNormal() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = translation * rotation * scale;
     glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                  "projection");
+    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
@@ -312,20 +292,14 @@ void PolygonMesh::renderNormal() {
         vertex_data.emplace_back(it->second->position(0));
         vertex_data.emplace_back(it->second->position(1));
         vertex_data.emplace_back(it->second->position(2));
-        vertex_data.emplace_back(it->second->position(0) +
-                                 0.1 * it->second->normal(0));
-        vertex_data.emplace_back(it->second->position(1) +
-                                 0.1 * it->second->normal(1));
-        vertex_data.emplace_back(it->second->position(2) +
-                                 0.1 * it->second->normal(2));
+        vertex_data.emplace_back(it->second->position(0) + 0.1 * it->second->normal(0));
+        vertex_data.emplace_back(it->second->position(1) + 0.1 * it->second->normal(1));
+        vertex_data.emplace_back(it->second->position(2) + 0.1 * it->second->normal(2));
     }
-    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
-                 vertex_data.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                          (void *)0);
+    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat), vertex_data.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                          (void *)(3 * sizeof(float)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glDrawArrays(GL_LINES, 0, vertex_data.size() / 3);
     glDeleteVertexArrays(1, &NVAO);
@@ -341,86 +315,58 @@ void PolygonMesh::renderFace() {
     Camera camera = viewers->getCamera();
     for (auto &light : viewers->getLight()) {
         if (!globalIllumination) {
-            for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+            for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
                 Shader &shader = mg->second.material->shader;
                 shader.shaderBind();
-                shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4,
-                                          1, "depthMVP");
+                shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
                 int shadowMap = shader.allocateSamplerID();
-                shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1,
-                                              "shadowMap");
+                shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
                 // std::cout << "shadow_map sampler="<<shadowMap << std::endl;
                 Texture tex;
                 tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
                 glm::mat4x4 projection = viewers->getProjection();
                 glm::mat4x4 view = viewers->getView();
-                shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4,
-                                              1, "projection");
-                shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                              "model");
-                shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1,
-                                              "view");
+                shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+                shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
+                shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
-                shader.SetUniformLocation(camera.position.data(), VECTOR3, 1,
-                                              "cameraPos");
-                shader.SetUniformLocation(light->position.data(), VECTOR3, 1,
-                                              "lightPos");
+                shader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "cameraPos");
+                shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
                 if (light->type == DIRECTIONAL_LIGHT) {
-                    DirectionalLight *dl =
-                        dynamic_cast<DirectionalLight *>(light.get());
-                    shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1,
-                                                  "lightDir");
-                    shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1,
-                                                  "lightRadiance");
+                    DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                    shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
                 } else if (light->type == POINT_LIGHT) {
                     PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                    shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1,
-                                                  "intensity");
-                    shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1,
-                                                  "constant");
-                    shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1,
-                                                  "linear");
-                    shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1,
-                                                  "quadratic");
+                    shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                    shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
+                    shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
+                    shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
                 } else if (light->type == SPOT_LIGHT) {
                     SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
-                    shader.SetUniformLocation(sl->position.data(), VECTOR3, 1,
-                                                  "lightPos");
-                    shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1,
-                                                  "lightDir");
-                    shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1,
-                                                  "intensity");
-                    shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1,
-                                                  "cutoff");
-                    shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1,
-                                                  "outer_cutoff");
-                    shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1,
-                                                  "constant");
-                    shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1,
-                                                  "linear");
-                    shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1,
-                                                  "quadratic");
+                    shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                    shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                    shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
+                    shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
+                    shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
+                    shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
+                    shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
                 }
-                shader.SetUniformLocation(&(light->type), SCALE_INT, 1,
-                                              "lightType");
+                shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
 
                 prepareForRender();
-                shader.SetUniformLocation(&mg->second.material->type,
-                                              SCALE_INT, 1, "material_type");
+                shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
                 mg->second.material->loadUniformData();
                 GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-                glBufferData(
-                    GL_ELEMENT_ARRAY_BUFFER,
-                    triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                    triangle_index_buffer[mg->first][mg->second.material].data(),
-                    GL_STATIC_DRAW);
-                glDrawElements(
-                    GL_TRIANGLES,
-                    triangle_index_buffer[mg->first][mg->second.material].size(),
-                    GL_UNSIGNED_INT, 0);
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                             triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(),
+                               GL_UNSIGNED_INT, 0);
                 // cout<<"EBO="<<EBO<<endl;
                 glDeleteBuffers(1, &EBO);
                 glDeleteVertexArrays(1, &VAO);
@@ -429,34 +375,24 @@ void PolygonMesh::renderFace() {
             }
         } else {
             GlobalIllumionShader.shaderBind();
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(lightMVP),
-                                                    MATRIX4x4, 1, "lightMVP");
+            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "lightMVP");
 
             glm::mat4x4 projection = viewers->getProjection();
 
             glm::mat4x4 view = viewers->getView();
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection),
-                                                    MATRIX4x4, 1, "projection");
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model),
-                                                    MATRIX4x4, 1, "model");
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view),
-                                                    MATRIX4x4, 1, "view");
+            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
+            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
-            GlobalIllumionShader.SetUniformLocation(camera.position.data(),
-                                                    VECTOR3, 1, "uCameraPos");
-            GlobalIllumionShader.SetUniformLocation(light->position.data(),
-                                                    VECTOR3, 1, "lightPos");
+            GlobalIllumionShader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "uCameraPos");
+            GlobalIllumionShader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
-                DirectionalLight *dl =
-                    dynamic_cast<DirectionalLight *>(light.get());
-                GlobalIllumionShader.SetUniformLocation(
-                    dl->direction.data(), VECTOR3, 1, "uLightDir");
-                GlobalIllumionShader.SetUniformLocation(
-                    dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                GlobalIllumionShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "uLightDir");
+                GlobalIllumionShader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
             } else if (light->type == POINT_LIGHT) {
                 PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                GlobalIllumionShader.SetUniformLocation(
-                    pl->intensity.data(), VECTOR3, 1, "intensity");
+                GlobalIllumionShader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
             }
             GlobalIllumionShader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
 
@@ -483,19 +419,15 @@ void PolygonMesh::renderFace() {
 
             prepareForRender();
 
-            for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+            for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
                 GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-                glBufferData(
-                    GL_ELEMENT_ARRAY_BUFFER,
-                    triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                    triangle_index_buffer[mg->first][mg->second.material].data(),
-                    GL_STATIC_DRAW);
-                glDrawElements(
-                    GL_TRIANGLES,
-                    triangle_index_buffer[mg->first][mg->second.material].size(),
-                    GL_UNSIGNED_INT, 0);
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                             triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(),
+                               GL_UNSIGNED_INT, 0);
                 glDeleteBuffers(1, &EBO);
             }
             glDeleteVertexArrays(1, &VAO);
@@ -513,15 +445,11 @@ void PolygonMesh::prepareForRender() {
         int joint_size = it->second->skin.joints.size();
         if (joint_size) {
             glm::vec4 s_pos =
-                glm::vec4(it->second->position.x(), it->second->position.y(),
-                          it->second->position.z(), 1.0);
-            glm::vec4 s_norm =
-                glm::vec4(it->second->normal.x(), it->second->normal.y(),
-                          it->second->normal.z(), 1.0);
+                glm::vec4(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+            glm::vec4 s_norm = glm::vec4(it->second->normal.x(), it->second->normal.y(), it->second->normal.z(), 1.0);
             glm::mat4 skinMatrix(0.0);
             for (int j = 0; j < joint_size; ++j) {
-                skinMatrix += it->second->skin.weights[j] *
-                              it->second->skin.joints[j]->jointMatrix;
+                skinMatrix += it->second->skin.weights[j] * it->second->skin.joints[j]->jointMatrix;
             }
             s_pos = skinMatrix * s_pos;
             // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
@@ -538,39 +466,32 @@ void PolygonMesh::prepareForRender() {
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat),
-                 render_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
-                          (void *)0);
+    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat), render_buffer.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
-                          (void *)(3 * sizeof(float)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
-                          (void *)(6 * sizeof(float)));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
-                          (void *)(8 * sizeof(float)));
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
     glEnableVertexAttribArray(3);
     // weight
-    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
-                          (void *)(11 * sizeof(float)));
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
     glEnableVertexAttribArray(4);
     // joint size
-    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
-                          (void *)(15 * sizeof(float)));
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
     glEnableVertexAttribArray(5);
 }
 
 void PolygonMesh::objectTranslate(const Eigen::Vector3f &offset) {
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         it->second->position += offset;
     }
     meshUpdate();
 }
 
 void PolygonMesh::objectScale(const Eigen::Vector3f &sc) {
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         it->second->position.x() *= sc.x();
         it->second->position.y() *= sc.y();
         it->second->position.z() *= sc.z();
@@ -580,7 +501,7 @@ void PolygonMesh::objectScale(const Eigen::Vector3f &sc) {
 
 void PolygonMesh::objectRotate(float angle, const Eigen::Vector3f &axis) {
     glm::mat4 rot = glm::rotate(glm::mat4(1.0), angle, glm::vec3(axis.x(), axis.y(), axis.z()));
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
         tmp_v = rot * tmp_v;
         it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
@@ -589,7 +510,7 @@ void PolygonMesh::objectRotate(float angle, const Eigen::Vector3f &axis) {
 }
 
 void PolygonMesh::objectTransform(const glm::mat4 &trans) {
-    for(auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
         tmp_v = trans * tmp_v;
         it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
@@ -598,7 +519,7 @@ void PolygonMesh::objectTransform(const glm::mat4 &trans) {
 }
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
-    for(auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
+    for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
         std::shared_ptr<Material> mat = it->second.material;
         triangle_index_buffer[it->first][material] = std::move(triangle_index_buffer[it->first][it->second.material]);
         triangle_index_buffer[it->first].erase(mat);
@@ -613,28 +534,22 @@ void PolygonMesh::applyMaterial(const shared_ptr<Material> &material, const stri
     mesh_group[mesh_group_name].material = material;
 }
 
-void PolygonMesh::resetMaterial() {
-    applyMaterial(MaterialFactory::material_library["VernonDefaultMaterial"]);
-}
+void PolygonMesh::resetMaterial() { applyMaterial(MaterialFactory::material_library["VernonDefaultMaterial"]); }
 
 void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicalElement> &pe) {
     physical_elem = pe;
     physical_elem->bindObject(this);
 }
 
-void PolygonMesh::resetPhysicalTrait() {
-    physical_elem.reset();
-}
+void PolygonMesh::resetPhysicalTrait() { physical_elem.reset(); }
 
 void PolygonMesh::renderCoordinates() {
     coordShader.shaderBind();
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = translation * rotation * scale;
     glm::mat4x4 view = viewers->getView();
-    coordShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                   "projection");
-    coordShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1,
-                                   "model");
+    coordShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
+    coordShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     coordShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     unsigned int NVBO, NVAO;
     glGenVertexArrays(1, &NVAO);
@@ -665,13 +580,10 @@ void PolygonMesh::renderCoordinates() {
         vertex_data.emplace_back(vert_normal.y());
         vertex_data.emplace_back(vert_normal.z());
     }
-    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat),
-                 vertex_data.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                          (void *)0);
+    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat), vertex_data.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                          (void *)(3 * sizeof(float)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glDrawArrays(GL_LINES, 0, vertex_data.size() / 6);
     glDeleteVertexArrays(1, &NVAO);
@@ -679,9 +591,7 @@ void PolygonMesh::renderCoordinates() {
     coordShader.shaderRelease();
 }
 
-void PolygonMesh::renderGeodesic() {
-
-}
+void PolygonMesh::renderGeodesic() {}
 
 void PolygonMesh::renderSilhouette() {
     findSilhouette();
@@ -689,8 +599,7 @@ void PolygonMesh::renderSilhouette() {
     glm::mat4x4 projection = viewers->getProjection();
     glm::mat4x4 model = translation * rotation * scale;
     glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1,
-                                  "projection");
+    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
     edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
     edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
     prepareForRender();
@@ -698,9 +607,7 @@ void PolygonMesh::renderSilhouette() {
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                 silhouette.size() * sizeof(int), silhouette.data(),
-                 GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, silhouette.size() * sizeof(int), silhouette.data(), GL_STATIC_DRAW);
     glDrawElements(GL_LINES, silhouette.size(), GL_UNSIGNED_INT, 0);
     glDeleteBuffers(1, &EBO);
     glDeleteVertexArrays(1, &VAO);
@@ -711,19 +618,14 @@ void PolygonMesh::renderSilhouette() {
 void PolygonMesh::renderShadowMap() {
     prepareForRender();
 
-    for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER,
-            triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-            triangle_index_buffer[mg->first][mg->second.material].data(),
-            GL_STATIC_DRAW);
-        glDrawElements(
-            GL_TRIANGLES,
-            triangle_index_buffer[mg->first][mg->second.material].size(),
-            GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
         // cout<<"shadow EBO="<<EBO<<endl;
     }
@@ -737,7 +639,7 @@ void PolygonMesh::renderGBuffers() {
     tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
     prepareForRender();
 
-    for(auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         if (mg->second.material->diffuseTextureId != -1) {
             tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
         }
@@ -747,15 +649,10 @@ void PolygonMesh::renderGBuffers() {
         GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER,
-            triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-            triangle_index_buffer[mg->first][mg->second.material].data(),
-            GL_STATIC_DRAW);
-        glDrawElements(
-            GL_TRIANGLES,
-            triangle_index_buffer[mg->first][mg->second.material].size(),
-            GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
+                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
@@ -764,7 +661,7 @@ void PolygonMesh::renderGBuffers() {
 
 void PolygonMesh::findSilhouette() {
     silhouette.clear();
-    for(auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
+    for (auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
         std::pair<int, int> tmp_edge(it->u, it->v);
         HalfEdgeEdge *edge = edge_map[tmp_edge];
         HalfEdgeFace *face1 = edge->face;
@@ -780,10 +677,10 @@ void PolygonMesh::findSilhouette() {
             silhouette.emplace_back(it->u);
             silhouette.emplace_back(it->v);
         }
-//        if (edge->isBoundary || edge->pair->isBoundary) {
-//            silhouette.emplace_back(it->u);
-//            silhouette.emplace_back(it->v);
-//        }
+        //        if (edge->isBoundary || edge->pair->isBoundary) {
+        //            silhouette.emplace_back(it->u);
+        //            silhouette.emplace_back(it->v);
+        //        }
     }
 }
 
@@ -830,12 +727,13 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
             if (value == "newmtl") {
                 ss >> value;
                 name = value;
-                cout<<"mat name="<<name<<endl;
+                cout << "mat name=" << name << endl;
                 MaterialFactory::registerMaterial(name, make_shared<BlinnPhongMaterial>());
             }
             if (value == "Ns") {
                 ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setShininess(stof(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
+                    ->setShininess(stof(value));
             }
             if (value == "Ni") {
                 ss >> value;
@@ -875,16 +773,19 @@ void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
             }
             if (value == "d") {
                 ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setTransparency(stof(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
+                    ->setTransparency(stof(value));
             }
             if (value == "illum") {
                 ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setIllumModel(stoi(value));
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
+                    ->setIllumModel(stoi(value));
             }
             if (value == "map_Kd") {
                 ss >> value;
                 string diffuse_texture = mtl_dir + value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setDiffuseMap(diffuse_texture);
+                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
+                    ->setDiffuseMap(diffuse_texture);
             }
         }
     }
@@ -963,16 +864,13 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
                     else if (res.size() == 2) {
                         v_idx = res[0];
                         vt_idx = res[1];
-                        vertex_map[stoi(v_idx) - 1]->tex =
-                            textures[stoi(vt_idx) - 1];
+                        vertex_map[stoi(v_idx) - 1]->tex = textures[stoi(vt_idx) - 1];
                     } else if (res.size() == 3) {
                         v_idx = res[0];
                         vt_idx = res[1];
                         vn_idx = res[2];
-                        vertex_map[stoi(v_idx) - 1]->tex =
-                            textures[stoi(vt_idx) - 1];
-                        vertex_map[stoi(v_idx) - 1]->normal =
-                            normals[stoi(vn_idx) - 1];
+                        vertex_map[stoi(v_idx) - 1]->tex = textures[stoi(vt_idx) - 1];
+                        vertex_map[stoi(v_idx) - 1]->normal = normals[stoi(vn_idx) - 1];
                     }
                     idx.emplace_back(stoi(v_idx) - 1);
                 }
@@ -981,11 +879,10 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
                 continue;
             } else if (value == "usemtl") {
                 ss >> value;
-                cout<<"use mat name="<<value<<endl;
-                if (MaterialFactory::material_library.find(value) != MaterialFactory::material_library.end())
-                {
+                cout << "use mat name=" << value << endl;
+                if (MaterialFactory::material_library.find(value) != MaterialFactory::material_library.end()) {
                     mesh_group[cur_mesh_group_name].material = MaterialFactory::material_library[value];
-                    cout << "diffuse id="<<mesh_group[cur_mesh_group_name].material->diffuseTextureId<<endl;
+                    cout << "diffuse id=" << mesh_group[cur_mesh_group_name].material->diffuseTextureId << endl;
                 }
                 // cout<<"usemtl="<<current_material_name <<", "<<
                 // max_face_idx<<endl;
@@ -1014,11 +911,11 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
             }
         }
     }
-    for(auto c = mesh_group.begin(); c != mesh_group.end(); ++c) {
-        cout<< "mesh group: " << c->first<<endl;
-        cout<<"vertex number="<<c->second.vertex_index.size()<<endl;
-        cout<<"face number="<<c->second.face_index.size()<<endl;
-        cout<<endl;
+    for (auto c = mesh_group.begin(); c != mesh_group.end(); ++c) {
+        cout << "mesh group: " << c->first << endl;
+        cout << "vertex number=" << c->second.vertex_index.size() << endl;
+        cout << "face number=" << c->second.face_index.size() << endl;
+        cout << endl;
     }
     file.close();
     meshFinalized();
@@ -1026,29 +923,28 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
 }
 
 void PolygonMesh::buildHierachyMeshGroup(std::shared_ptr<MeshGroup> &parent_mesh, int level) {
-    if(level >= 3) {
+    if (level >= 3) {
         hierarchy_mesh.emplace_back(parent_mesh);
         return;
     }
     unique_ptr<vector<BoundBox>> boxes = parent_mesh->box.getOctNodes();
-    for(int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 8; ++i) {
         std::shared_ptr<MeshGroup> group = make_shared<MeshGroup>(parent_mesh->parent);
-        for(auto it = parent_mesh->vertex_index.begin(); it != parent_mesh->vertex_index.end(); ++it) {
+        for (auto it = parent_mesh->vertex_index.begin(); it != parent_mesh->vertex_index.end(); ++it) {
             HalfEdgeVertex *v = vertex_map[*it];
-            if(boxes->at(i).isInBox(v->position)){
+            if (boxes->at(i).isInBox(v->position)) {
                 group->vertex_index.insert(v->vertex_id);
                 unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(*it);
                 int sz = face_set->size();
-                for(int j = 0; j < sz; ++j) {
+                for (int j = 0; j < sz; ++j) {
                     group->face_index.insert(face_set->at(j)->face_id);
                 }
             }
         }
-        if(group->vertex_index.size()) {
+        if (group->vertex_index.size()) {
             group->box = boxes->at(i);
             buildHierachyMeshGroup(group, level + 1);
         }
-
     }
 }
 
@@ -1061,11 +957,9 @@ void PolygonMesh::buildHierachyBoundBox() {
     float max_y = -min_y;
     float max_z = -min_z;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        glm::vec4 tmp_vertex(it->second->position(0), it->second->position(1),
-                             it->second->position(2), 1.0);
+        glm::vec4 tmp_vertex(it->second->position(0), it->second->position(1), it->second->position(2), 1.0);
         tmp_vertex = model * tmp_vertex;
-        true_vertex_position[it->first] =
-            Vector3f(tmp_vertex.x, tmp_vertex.y, tmp_vertex.z);
+        true_vertex_position[it->first] = Vector3f(tmp_vertex.x, tmp_vertex.y, tmp_vertex.z);
         min_x = tmp_vertex.x < min_x ? tmp_vertex.x : min_x;
         min_y = tmp_vertex.y < min_y ? tmp_vertex.y : min_y;
         min_z = tmp_vertex.z < min_z ? tmp_vertex.z : min_z;
@@ -1076,57 +970,48 @@ void PolygonMesh::buildHierachyBoundBox() {
     }
     topBoundBox.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
 
-//    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-//        std::shared_ptr<MeshGroup> sub_mesh = make_shared<MeshGroup>(this);
-//        sub_mesh->face_index.insert(it->first);
-//        min_x = numeric_limits<float>::max();
-//        min_y = numeric_limits<float>::max();
-//        min_z = numeric_limits<float>::max();
-//        max_x = -min_x;
-//        max_y = -min_y;
-//        max_z = -min_z;
-//        for(size_t i = 0; i < faces_index[it->first].size(); ++i) {
-//            Vector3f tmp_vertex = true_vertex_position[faces_index[it->first][i]];
-//            sub_mesh->vertex_index.insert(faces_index[it->first][i]);
-//            min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
-//            min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
-//            min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
+    //    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+    //        std::shared_ptr<MeshGroup> sub_mesh = make_shared<MeshGroup>(this);
+    //        sub_mesh->face_index.insert(it->first);
+    //        min_x = numeric_limits<float>::max();
+    //        min_y = numeric_limits<float>::max();
+    //        min_z = numeric_limits<float>::max();
+    //        max_x = -min_x;
+    //        max_y = -min_y;
+    //        max_z = -min_z;
+    //        for(size_t i = 0; i < faces_index[it->first].size(); ++i) {
+    //            Vector3f tmp_vertex = true_vertex_position[faces_index[it->first][i]];
+    //            sub_mesh->vertex_index.insert(faces_index[it->first][i]);
+    //            min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
+    //            min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
+    //            min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
 
-//            max_x = tmp_vertex.x() > max_x ? tmp_vertex.x() : max_x;
-//            max_y = tmp_vertex.y() > max_y ? tmp_vertex.y() : max_y;
-//            max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
-//        }
-//        sub_mesh->box.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
-//        hierarchy_mesh.emplace_back(sub_mesh);
-//    }
+    //            max_x = tmp_vertex.x() > max_x ? tmp_vertex.x() : max_x;
+    //            max_y = tmp_vertex.y() > max_y ? tmp_vertex.y() : max_y;
+    //            max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
+    //        }
+    //        sub_mesh->box.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
+    //        hierarchy_mesh.emplace_back(sub_mesh);
+    //    }
 
-//    cout<<"start build bvh"<<endl;
-//    bvh.buildBVHTree(hierarchy_mesh);
+    //    cout<<"start build bvh"<<endl;
+    //    bvh.buildBVHTree(hierarchy_mesh);
     // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
-    grids.v[0] =
-        Vector3f(x * grid_len - 2.0f, y * grid_len - 2.0f, z * grid_len - 2.0f);
-    grids.v[1] =
-        Vector3f(grids.v[0](0) + grid_len, grids.v[0](1), grids.v[0](2));
-    grids.v[2] =
-        Vector3f(grids.v[1](0), grids.v[1](1), grids.v[1](2) + grid_len);
-    grids.v[3] =
-        Vector3f(grids.v[0](0), grids.v[0](1), grids.v[0](2) + grid_len);
+    grids.v[0] = Vector3f(x * grid_len - 2.0f, y * grid_len - 2.0f, z * grid_len - 2.0f);
+    grids.v[1] = Vector3f(grids.v[0](0) + grid_len, grids.v[0](1), grids.v[0](2));
+    grids.v[2] = Vector3f(grids.v[1](0), grids.v[1](1), grids.v[1](2) + grid_len);
+    grids.v[3] = Vector3f(grids.v[0](0), grids.v[0](1), grids.v[0](2) + grid_len);
 
-    grids.v[4] =
-        Vector3f(grids.v[0](0), grids.v[0](1) + grid_len, grids.v[0](2));
-    grids.v[5] =
-        Vector3f(grids.v[4](0) + grid_len, grids.v[4](1), grids.v[4](2));
-    grids.v[6] =
-        Vector3f(grids.v[5](0), grids.v[5](1), grids.v[5](2) + grid_len);
-    grids.v[7] =
-        Vector3f(grids.v[4](0), grids.v[4](1), grids.v[4](2) + grid_len);
+    grids.v[4] = Vector3f(grids.v[0](0), grids.v[0](1) + grid_len, grids.v[0](2));
+    grids.v[5] = Vector3f(grids.v[4](0) + grid_len, grids.v[4](1), grids.v[4](2));
+    grids.v[6] = Vector3f(grids.v[5](0), grids.v[5](1), grids.v[5](2) + grid_len);
+    grids.v[7] = Vector3f(grids.v[4](0), grids.v[4](1), grids.v[4](2) + grid_len);
 }
 
-void generateGrids(BoundBox &bb, ImplicitSurface *surface, float grid_len,
-                   vector<Grid> &grids) {
+void generateGrids(BoundBox &bb, ImplicitSurface *surface, float grid_len, vector<Grid> &grids) {
     Vector3f min_vert = bb.minVertex;
     Vector3f max_vert = bb.maxVertex;
     float truncation = 0.16;
@@ -1171,8 +1056,7 @@ void generateGrids(BoundBox &bb, ImplicitSurface *surface, float grid_len,
     }
 }
 
-void DownSample(vector<Vector3f> &points, vector<Vector3f> &normals,
-                float grid_len) {
+void DownSample(vector<Vector3f> &points, vector<Vector3f> &normals, float grid_len) {
     unordered_map<Vector3i, pair<int, int>, Vector3iHash> grid_set;
     vector<Vector3f> old_points = points;
     vector<Vector3f> old_normals = normals;
@@ -1205,8 +1089,7 @@ void DownSample(vector<Vector3f> &points, vector<Vector3f> &normals,
     }
 }
 
-size_t getNearestNodeID(Vector3f &v, vector<Vector3f> &points,
-                        vector<Vector3f> &normals) {
+size_t getNearestNodeID(Vector3f &v, vector<Vector3f> &points, vector<Vector3f> &normals) {
     float minDist = numeric_limits<float>::max();
     size_t index = 0;
     for (size_t i = 0; i < normals.size(); ++i) {
@@ -1293,8 +1176,7 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
     g.EMST(points);
     cout << "Generate dense graph: " << g.adjacent_table.size() << endl;
     for (int i = 0; i < n; ++i) {
-        for (auto it = g.adjacent_table[i].begin();
-             it != g.adjacent_table[i].end(); ++it) {
+        for (auto it = g.adjacent_table[i].begin(); it != g.adjacent_table[i].end(); ++it) {
             float cost = 1.0f - abs(normals[it->first].dot(normals[i]));
             g.updateCost(it->first, i, cost);
         }
@@ -1410,8 +1292,7 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
     //    }
 }
 
-void PolygonMesh::generateImplicitSurface(const BoundBox &region, int level,
-                                          unique_ptr<ImplicitSurface> &surface) {
+void PolygonMesh::generateImplicitSurface(const BoundBox &region, int level, unique_ptr<ImplicitSurface> &surface) {
     unique_ptr<MarchingCubes> mc = make_unique<MarchingCubes>(region, level);
     unique_ptr<vector<OctreeNode *>> nodeList = mc->octree->getLeefNode();
     int vertex_idx = 0;
@@ -1422,22 +1303,14 @@ void PolygonMesh::generateImplicitSurface(const BoundBox &region, int level,
         OctreeNode *node = nodeList->at(i);
         int cubeindex = 0;
         vector<Vector3f> v(8, Vector3f::Zero());
-        v[0] = Vector3f(node->x_range.first, node->y_range.first,
-                        node->z_range.first);
-        v[1] = Vector3f(node->x_range.second, node->y_range.first,
-                        node->z_range.first);
-        v[2] = Vector3f(node->x_range.second, node->y_range.first,
-                        node->z_range.second);
-        v[3] = Vector3f(node->x_range.first, node->y_range.first,
-                        node->z_range.second);
-        v[4] = Vector3f(node->x_range.first, node->y_range.second,
-                        node->z_range.first);
-        v[5] = Vector3f(node->x_range.second, node->y_range.second,
-                        node->z_range.first);
-        v[6] = Vector3f(node->x_range.second, node->y_range.second,
-                        node->z_range.second);
-        v[7] = Vector3f(node->x_range.first, node->y_range.second,
-                        node->z_range.second);
+        v[0] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.first);
+        v[1] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.first);
+        v[2] = Vector3f(node->x_range.second, node->y_range.first, node->z_range.second);
+        v[3] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.second);
+        v[4] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.first);
+        v[5] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.first);
+        v[6] = Vector3f(node->x_range.second, node->y_range.second, node->z_range.second);
+        v[7] = Vector3f(node->x_range.first, node->y_range.second, node->z_range.second);
         if (surface->compute(v[0]) < 0)
             cubeindex |= 1;
         if (surface->compute(v[1]) < 0)
@@ -1462,52 +1335,40 @@ void PolygonMesh::generateImplicitSurface(const BoundBox &region, int level,
         vector<Vector3f> vertlist(12, Vector3f::Zero());
         if (mc->edgeTable[cubeindex] & 1)
             vertlist[0] =
-                v[0] - surface->compute(v[0]) * (v[1] - v[0]) /
-                           (surface->compute(v[1]) - surface->compute(v[0]));
+                v[0] - surface->compute(v[0]) * (v[1] - v[0]) / (surface->compute(v[1]) - surface->compute(v[0]));
         if (mc->edgeTable[cubeindex] & 2)
             vertlist[1] =
-                v[1] - surface->compute(v[1]) * (v[2] - v[1]) /
-                           (surface->compute(v[2]) - surface->compute(v[1]));
+                v[1] - surface->compute(v[1]) * (v[2] - v[1]) / (surface->compute(v[2]) - surface->compute(v[1]));
         if (mc->edgeTable[cubeindex] & 4)
             vertlist[2] =
-                v[2] - surface->compute(v[2]) * (v[3] - v[2]) /
-                           (surface->compute(v[3]) - surface->compute(v[2]));
+                v[2] - surface->compute(v[2]) * (v[3] - v[2]) / (surface->compute(v[3]) - surface->compute(v[2]));
         if (mc->edgeTable[cubeindex] & 8)
             vertlist[3] =
-                v[3] - surface->compute(v[3]) * (v[0] - v[3]) /
-                           (surface->compute(v[0]) - surface->compute(v[3]));
+                v[3] - surface->compute(v[3]) * (v[0] - v[3]) / (surface->compute(v[0]) - surface->compute(v[3]));
         if (mc->edgeTable[cubeindex] & 16)
             vertlist[4] =
-                v[4] - surface->compute(v[4]) * (v[5] - v[4]) /
-                           (surface->compute(v[5]) - surface->compute(v[4]));
+                v[4] - surface->compute(v[4]) * (v[5] - v[4]) / (surface->compute(v[5]) - surface->compute(v[4]));
         if (mc->edgeTable[cubeindex] & 32)
             vertlist[5] =
-                v[5] - surface->compute(v[5]) * (v[6] - v[5]) /
-                           (surface->compute(v[6]) - surface->compute(v[5]));
+                v[5] - surface->compute(v[5]) * (v[6] - v[5]) / (surface->compute(v[6]) - surface->compute(v[5]));
         if (mc->edgeTable[cubeindex] & 64)
             vertlist[6] =
-                v[6] - surface->compute(v[6]) * (v[7] - v[6]) /
-                           (surface->compute(v[7]) - surface->compute(v[6]));
+                v[6] - surface->compute(v[6]) * (v[7] - v[6]) / (surface->compute(v[7]) - surface->compute(v[6]));
         if (mc->edgeTable[cubeindex] & 128)
             vertlist[7] =
-                v[7] - surface->compute(v[7]) * (v[4] - v[7]) /
-                           (surface->compute(v[4]) - surface->compute(v[7]));
+                v[7] - surface->compute(v[7]) * (v[4] - v[7]) / (surface->compute(v[4]) - surface->compute(v[7]));
         if (mc->edgeTable[cubeindex] & 256)
             vertlist[8] =
-                v[0] - surface->compute(v[0]) * (v[4] - v[0]) /
-                           (surface->compute(v[4]) - surface->compute(v[0]));
+                v[0] - surface->compute(v[0]) * (v[4] - v[0]) / (surface->compute(v[4]) - surface->compute(v[0]));
         if (mc->edgeTable[cubeindex] & 512)
             vertlist[9] =
-                v[1] - surface->compute(v[1]) * (v[5] - v[1]) /
-                           (surface->compute(v[5]) - surface->compute(v[1]));
+                v[1] - surface->compute(v[1]) * (v[5] - v[1]) / (surface->compute(v[5]) - surface->compute(v[1]));
         if (mc->edgeTable[cubeindex] & 1024)
             vertlist[10] =
-                v[2] - surface->compute(v[2]) * (v[6] - v[2]) /
-                           (surface->compute(v[6]) - surface->compute(v[2]));
+                v[2] - surface->compute(v[2]) * (v[6] - v[2]) / (surface->compute(v[6]) - surface->compute(v[2]));
         if (mc->edgeTable[cubeindex] & 2048)
             vertlist[11] =
-                v[3] - surface->compute(v[3]) * (v[7] - v[3]) /
-                           (surface->compute(v[7]) - surface->compute(v[3]));
+                v[3] - surface->compute(v[3]) * (v[7] - v[3]) / (surface->compute(v[7]) - surface->compute(v[3]));
 
         /* Create the triangle */
         for (int j = 0; mc->triTable[cubeindex][j] != -1; j += 3) {
@@ -1552,8 +1413,7 @@ void PolygonMesh::generateImplicitSurface(const BoundBox &region, int level,
     meshFinalized();
 }
 
-void PolygonMesh::generateImplicitSurface(ImplicitSurface *surface, float iso,
-                                   Grid &grid) {
+void PolygonMesh::generateImplicitSurface(ImplicitSurface *surface, float iso, Grid &grid) {
     MarchingCubes *mc = new MarchingCubes();
     int cubeindex = 0;
     vector<Vector3f> v(8, Vector3f::Zero());
@@ -1584,52 +1444,40 @@ void PolygonMesh::generateImplicitSurface(ImplicitSurface *surface, float iso,
     vector<Vector3f> vertlist(12, Vector3f::Zero());
     if (mc->edgeTable[cubeindex] & 1)
         vertlist[0] =
-            v[0] + (iso - surface->compute(v[0])) * (v[1] - v[0]) /
-                       (surface->compute(v[1]) - surface->compute(v[0]));
+            v[0] + (iso - surface->compute(v[0])) * (v[1] - v[0]) / (surface->compute(v[1]) - surface->compute(v[0]));
     if (mc->edgeTable[cubeindex] & 2)
         vertlist[1] =
-            v[1] + (iso - surface->compute(v[1])) * (v[2] - v[1]) /
-                       (surface->compute(v[2]) - surface->compute(v[1]));
+            v[1] + (iso - surface->compute(v[1])) * (v[2] - v[1]) / (surface->compute(v[2]) - surface->compute(v[1]));
     if (mc->edgeTable[cubeindex] & 4)
         vertlist[2] =
-            v[2] + (iso - surface->compute(v[2])) * (v[3] - v[2]) /
-                       (surface->compute(v[3]) - surface->compute(v[2]));
+            v[2] + (iso - surface->compute(v[2])) * (v[3] - v[2]) / (surface->compute(v[3]) - surface->compute(v[2]));
     if (mc->edgeTable[cubeindex] & 8)
         vertlist[3] =
-            v[3] + (iso - surface->compute(v[3])) * (v[0] - v[3]) /
-                       (surface->compute(v[0]) - surface->compute(v[3]));
+            v[3] + (iso - surface->compute(v[3])) * (v[0] - v[3]) / (surface->compute(v[0]) - surface->compute(v[3]));
     if (mc->edgeTable[cubeindex] & 16)
         vertlist[4] =
-            v[4] + (iso - surface->compute(v[4])) * (v[5] - v[4]) /
-                       (surface->compute(v[5]) - surface->compute(v[4]));
+            v[4] + (iso - surface->compute(v[4])) * (v[5] - v[4]) / (surface->compute(v[5]) - surface->compute(v[4]));
     if (mc->edgeTable[cubeindex] & 32)
         vertlist[5] =
-            v[5] + (iso - surface->compute(v[5])) * (v[6] - v[5]) /
-                       (surface->compute(v[6]) - surface->compute(v[5]));
+            v[5] + (iso - surface->compute(v[5])) * (v[6] - v[5]) / (surface->compute(v[6]) - surface->compute(v[5]));
     if (mc->edgeTable[cubeindex] & 64)
         vertlist[6] =
-            v[6] + (iso - surface->compute(v[6])) * (v[7] - v[6]) /
-                       (surface->compute(v[7]) - surface->compute(v[6]));
+            v[6] + (iso - surface->compute(v[6])) * (v[7] - v[6]) / (surface->compute(v[7]) - surface->compute(v[6]));
     if (mc->edgeTable[cubeindex] & 128)
         vertlist[7] =
-            v[7] + (iso - surface->compute(v[7])) * (v[4] - v[7]) /
-                       (surface->compute(v[4]) - surface->compute(v[7]));
+            v[7] + (iso - surface->compute(v[7])) * (v[4] - v[7]) / (surface->compute(v[4]) - surface->compute(v[7]));
     if (mc->edgeTable[cubeindex] & 256)
         vertlist[8] =
-            v[0] + (iso - surface->compute(v[0])) * (v[4] - v[0]) /
-                       (surface->compute(v[4]) - surface->compute(v[0]));
+            v[0] + (iso - surface->compute(v[0])) * (v[4] - v[0]) / (surface->compute(v[4]) - surface->compute(v[0]));
     if (mc->edgeTable[cubeindex] & 512)
         vertlist[9] =
-            v[1] + (iso - surface->compute(v[1])) * (v[5] - v[1]) /
-                       (surface->compute(v[5]) - surface->compute(v[1]));
+            v[1] + (iso - surface->compute(v[1])) * (v[5] - v[1]) / (surface->compute(v[5]) - surface->compute(v[1]));
     if (mc->edgeTable[cubeindex] & 1024)
         vertlist[10] =
-            v[2] + (iso - surface->compute(v[2])) * (v[6] - v[2]) /
-                       (surface->compute(v[6]) - surface->compute(v[2]));
+            v[2] + (iso - surface->compute(v[2])) * (v[6] - v[2]) / (surface->compute(v[6]) - surface->compute(v[2]));
     if (mc->edgeTable[cubeindex] & 2048)
         vertlist[11] =
-            v[3] + (iso - surface->compute(v[3])) * (v[7] - v[3]) /
-                       (surface->compute(v[7]) - surface->compute(v[3]));
+            v[3] + (iso - surface->compute(v[3])) * (v[7] - v[3]) / (surface->compute(v[7]) - surface->compute(v[3]));
 
     /* Create the triangle */
     for (int j = 0; mc->triTable[cubeindex][j] != -1; j += 3) {
@@ -1664,7 +1512,7 @@ std::unique_ptr<std::vector<HalfEdgeEdge *>> PolygonMesh::getAdjacentEdge(int in
         return edge_set;
     HalfEdgeVertex *vertex = vertex_map[index];
     if (!vertex) {
-        cout<<"vertex is null"<<endl;
+        cout << "vertex is null" << endl;
         return edge_set;
     }
     HalfEdgeEdge *edge = vertex->edge;
@@ -1672,17 +1520,17 @@ std::unique_ptr<std::vector<HalfEdgeEdge *>> PolygonMesh::getAdjacentEdge(int in
         return edge_set;
     do {
         if (!edge->pair) {
-            cout<<"no pair edge error"<<endl;
+            cout << "no pair edge error" << endl;
             break;
         }
         if (!edge->pair->next) {
-            cout<<"adjacent edge error"<<endl;
+            cout << "adjacent edge error" << endl;
             break;
         }
         edge = edge->pair->next;
         edge_set->emplace_back(edge);
     } while (edge != vertex->edge);
-    //cout<<"getAdjacentEdge end"<<endl;
+    // cout<<"getAdjacentEdge end"<<endl;
     return edge_set;
 }
 
@@ -1779,8 +1627,7 @@ void PolygonMesh::CatmullClarkSubdivision() {
             point /= 2.0;
         } else {
             // cout<<"3"<<endl;
-            point += face_point[edge->face->face_id] +
-                     face_point[edge->pair->face->face_id];
+            point += face_point[edge->face->face_id] + face_point[edge->pair->face->face_id];
             point /= 4.0;
         }
         edge_point[it->first] = point;
@@ -1793,8 +1640,7 @@ void PolygonMesh::CatmullClarkSubdivision() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int index = it->first;
         if (it->second->isBoundary) {
-            unique_ptr<vector<HalfEdgeEdge *>> edge_set =
-                getAdjacentEdge(index);
+            unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
             int degree = edge_set->size();
             if (degree < 2)
                 new_vertex_point[index] = it->second->position;
@@ -1813,15 +1659,12 @@ void PolygonMesh::CatmullClarkSubdivision() {
                         ++boundry_num;
                     }
                 }
-                new_vertex_point[index] =
-                    3 * it->second->position / 4 + (v0 + v1) / 8;
+                new_vertex_point[index] = 3 * it->second->position / 4 + (v0 + v1) / 8;
             }
 
         } else {
-            unique_ptr<vector<HalfEdgeEdge *>> edge_set =
-                getAdjacentEdge(index);
-            unique_ptr<vector<HalfEdgeFace *>> face_set =
-                getAdjacentFace(index);
+            unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(index);
+            unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(index);
             int degree = std::min(edge_set->size(), face_set->size());
             // face_points avergae
             Vector3f F(Vector3f::Zero());
@@ -1832,14 +1675,11 @@ void PolygonMesh::CatmullClarkSubdivision() {
             }
             F /= degree;
             for (int i = 0; i < degree; ++i) {
-                pair<int, int> edge_pair(
-                    edge_set->at(i)->vertex->vertex_id,
-                    edge_set->at(i)->pair->vertex->vertex_id);
+                pair<int, int> edge_pair(edge_set->at(i)->vertex->vertex_id, edge_set->at(i)->pair->vertex->vertex_id);
                 R += edge_point[edge_pair];
             }
             R /= degree;
-            new_vertex_point[index] =
-                (F + 2 * R + (degree - 3) * it->second->position) / degree;
+            new_vertex_point[index] = (F + 2 * R + (degree - 3) * it->second->position) / degree;
         }
     }
     // cout<<"subdivsion start"<<endl;
@@ -1856,23 +1696,19 @@ void PolygonMesh::CatmullClarkSubdivision() {
         HalfEdgeEdge *tmp = edge;
         // cout<<"first add"<<endl;
         do {
-            pair<int, int> endpoint(tmp->vertex->vertex_id,
-                                    tmp->pair->vertex->vertex_id);
-            subdivision_mesh.addVertex(edge_point_index[endpoint],
-                                       edge_point[endpoint]);
+            pair<int, int> endpoint(tmp->vertex->vertex_id, tmp->pair->vertex->vertex_id);
+            subdivision_mesh.addVertex(edge_point_index[endpoint], edge_point[endpoint]);
             tmp = tmp->next;
         } while (tmp != edge);
         vector<int> edges_vector(4, 0);
         edges_vector[0] = face_point_index[index];
         // cout<<"second add"<<endl;
         do {
-            pair<int, int> endpoint(tmp->vertex->vertex_id,
-                                    tmp->pair->vertex->vertex_id);
+            pair<int, int> endpoint(tmp->vertex->vertex_id, tmp->pair->vertex->vertex_id);
             edges_vector[1] = edge_point_index[endpoint];
             edges_vector[2] = tmp->vertex->vertex_id;
             tmp = tmp->next;
-            endpoint = pair<int, int>(tmp->vertex->vertex_id,
-                                      tmp->pair->vertex->vertex_id);
+            endpoint = pair<int, int>(tmp->vertex->vertex_id, tmp->pair->vertex->vertex_id);
             edges_vector[3] = edge_point_index[endpoint];
             subdivision_mesh.addFace(face_idx++, edges_vector);
         } while (tmp != edge);
@@ -1907,8 +1743,7 @@ void PolygonMesh::localSubdivision(unordered_set<int> &face_index, unordered_map
         HalfEdgeEdge *edge = face_map[*it]->edge;
         HalfEdgeEdge *tmp = edge;
         do {
-            pair<int, int> edge_pair(tmp->vertex->vertex_id,
-                                    tmp->pair->vertex->vertex_id);
+            pair<int, int> edge_pair(tmp->vertex->vertex_id, tmp->pair->vertex->vertex_id);
             pair<int, int> edge_pair_reverse(edge_pair.second, edge_pair.first);
             local_edge_map[edge_pair] = edge_map[edge_pair];
             local_edge_map[edge_pair_reverse] = edge_map[edge_pair_reverse];
@@ -1926,9 +1761,7 @@ void PolygonMesh::localSubdivision(unordered_set<int> &face_index, unordered_map
             point /= 2.0;
         } else {
             point = 3.0 * point / 8.0;
-            Vector3f cross_point = (edge->next->vertex->position +
-                                    edge->pair->next->vertex->position) /
-                                   8.0;
+            Vector3f cross_point = (edge->next->vertex->position + edge->pair->next->vertex->position) / 8.0;
             point += cross_point;
         }
         edge_point[it->first] = point;
@@ -1966,10 +1799,8 @@ void PolygonMesh::localSubdivision(unordered_set<int> &face_index, unordered_map
             vector<int> original_vertex_index;
             vector<int> edge_vertex_index;
             do {
-                pair<int, int> endpoint(tmp->vertex->vertex_id,
-                                        tmp->pair->vertex->vertex_id);
-                subdivision_mesh.addVertex(edge_point_index[endpoint],
-                                           edge_point[endpoint]);
+                pair<int, int> endpoint(tmp->vertex->vertex_id, tmp->pair->vertex->vertex_id);
+                subdivision_mesh.addVertex(edge_point_index[endpoint], edge_point[endpoint]);
                 edge_vertex_index.emplace_back(edge_point_index[endpoint]);
                 original_vertex_index.emplace_back(tmp->vertex->vertex_id);
                 tmp = tmp->next;
@@ -2029,10 +1860,8 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
         int degree = edge_set->size();
         for (int k = 0; k < degree; ++k) {
             if (edge_set->at(k)->face) {
-                Vector3f e0 =
-                    edge_set->at(k)->vertex->position - it->second->position;
-                Vector3f e1 = edge_set->at(k)->next->vertex->position -
-                              it->second->position;
+                Vector3f e0 = edge_set->at(k)->vertex->position - it->second->position;
+                Vector3f e1 = edge_set->at(k)->next->vertex->position - it->second->position;
                 float area = e0.cross(e1).norm() / 2.0;
                 Ai += area;
             }
@@ -2047,25 +1876,17 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
             float cot_beta = 0.0;
             HalfEdgeEdge *neighbor = edge_set->at(k)->pair->next;
             if (edge_set->at(k)->face) {
-                Vector3f left_vec = (vertex_map[i]->position -
-                                     edge_set->at(k)->next->vertex->position)
-                                        .normalized();
+                Vector3f left_vec = (vertex_map[i]->position - edge_set->at(k)->next->vertex->position).normalized();
                 Vector3f left_pair_vec =
-                    (edge_set->at(k)->vertex->position -
-                     edge_set->at(k)->next->vertex->position)
-                        .normalized();
+                    (edge_set->at(k)->vertex->position - edge_set->at(k)->next->vertex->position).normalized();
                 float cos_alpha = left_vec.dot(left_pair_vec);
                 float sin_alpha = left_vec.cross(left_pair_vec).norm();
                 // cout<<"cos_alpha="<<cos_alpha<<",sin_alpha="<<sin_alpha<<endl;
                 cot_alpha = cos_alpha / sin_alpha;
             }
             if (edge_set->at(k)->pair->face) {
-                Vector3f right_vec =
-                    (vertex_map[i]->position - neighbor->vertex->position)
-                        .normalized();
-                Vector3f right_vec_pair = (edge_set->at(k)->vertex->position -
-                                           neighbor->vertex->position)
-                                              .normalized();
+                Vector3f right_vec = (vertex_map[i]->position - neighbor->vertex->position).normalized();
+                Vector3f right_vec_pair = (edge_set->at(k)->vertex->position - neighbor->vertex->position).normalized();
                 float cos_beta = right_vec.dot(right_vec_pair);
                 float sin_beta = right_vec.cross(right_vec_pair).norm();
                 // cout<<"cos_beta="<<cos_beta<<",sin_beta="<<sin_beta<<endl;
@@ -2132,19 +1953,14 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
                 int v0 = edge_set->at(i)->pair->vertex->vertex_id;
                 int v1 = edge_set->at(i)->vertex->vertex_id;
                 int v2 = edge_set->at(i)->pair->next->vertex->vertex_id;
-                Vector3f e0 =
-                    vertex_map[v2]->position - vertex_map[v1]->position;
-                Vector3f e1 =
-                    vertex_map[v2]->position - vertex_map[v0]->position;
-                Vector3f e2 =
-                    vertex_map[v1]->position - vertex_map[v0]->position;
+                Vector3f e0 = vertex_map[v2]->position - vertex_map[v1]->position;
+                Vector3f e1 = vertex_map[v2]->position - vertex_map[v0]->position;
+                Vector3f e2 = vertex_map[v1]->position - vertex_map[v0]->position;
                 float cos_theta1 = e0.normalized().dot(-e2.normalized());
-                float sin_theta1 =
-                    e0.normalized().cross(-e2.normalized()).norm();
+                float sin_theta1 = e0.normalized().cross(-e2.normalized()).norm();
                 float cot_theta1 = cos_theta1 / sin_theta1;
                 float cos_theta2 = e0.normalized().dot(e1.normalized());
-                float sin_theta2 =
-                    e0.normalized().cross(e1.normalized()).norm();
+                float sin_theta2 = e0.normalized().cross(e1.normalized()).norm();
                 float cot_theta2 = cos_theta2 / sin_theta2;
                 if (isnan(cot_theta1))
                     cot_theta1 = 0.0;
@@ -2157,8 +1973,7 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
                 cot_theta2 = std::clamp(cot_theta2, -cotan_max, cotan_max);
                 int face_id = edge_set->at(i)->pair->face->face_id;
                 // <<"X="<<X[face_id]<<endl;
-                divergence_X(index) += cot_theta1 * e1.dot(X[face_id]) +
-                                       cot_theta2 * e2.dot(X[face_id]);
+                divergence_X(index) += cot_theta1 * e1.dot(X[face_id]) + cot_theta2 * e2.dot(X[face_id]);
             }
         }
         divergence_X(index) /= 2.0;
@@ -2182,8 +1997,8 @@ void PolygonMesh::geodesicDistanceWithHeatFlow(int vertex_id) {
 }
 
 void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_set<int> &vertices,
-                                         unordered_map<int, bool> &boundry_vertex, int face_id,
-                                  Vector3f &center_point, float radius) {
+                                         unordered_map<int, bool> &boundry_vertex, int face_id, Vector3f &center_point,
+                                         float radius) {
     if (faces.find(face_id) != faces.end())
         return;
     faces.insert(face_id);
@@ -2198,27 +2013,26 @@ void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_se
         }
         vertices.insert(tmp->vertex->vertex_id);
         tmp = tmp->next;
-    }while(tmp != edge);
-    for(auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
+    } while (tmp != edge);
+    for (auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
         float dist = (vertex_map[it->first]->position - center_point).norm();
         if (dist >= radius)
             it->second = true;
     }
 
-    for(auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
-        if(!it->second) {
+    for (auto it = increment_boundry.begin(); it != increment_boundry.end(); ++it) {
+        if (!it->second) {
             unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(it->first);
             int sz = face_set->size();
-            for(int i = 0; i < sz; ++i) {
+            for (int i = 0; i < sz; ++i) {
                 getNeighbourFaceRegion(faces, vertices, boundry_vertex, face_set->at(i)->face_id, center_point, radius);
             }
         }
     }
 }
 
-void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_set<int> &vertices,
-                                         int face_id, Vector3f &center_point, float radius)
-{
+void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_set<int> &vertices, int face_id,
+                                         Vector3f &center_point, float radius) {
     unordered_map<int, bool> boundry_vertex;
     getNeighbourFaceRegion(faces, vertices, boundry_vertex, face_id, center_point, radius);
 }
@@ -2226,8 +2040,7 @@ void PolygonMesh::getNeighbourFaceRegion(unordered_set<int> &faces, unordered_se
 void PolygonMesh::ComputeVertexNormal() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        Vector3f normal =
-            ComputeNormal(it->second->position, getAdjacentEdge(i));
+        Vector3f normal = ComputeNormal(it->second->position, getAdjacentEdge(i));
         vertex_map[i]->normal = normal;
         // std::cout << "normal x="<<normal.x() <<",y="<<normal.y()<<",z="<<normal.z()<<std::endl;
     }
@@ -2236,7 +2049,7 @@ void PolygonMesh::ComputeVertexNormal() {
 void PolygonMesh::meshFinalized() {
     // use for PolygonMesh simplify (qudric error algorithm)
     if (!mesh_group.size()) {
-        std::cout<<"no mesh group"<<std::endl;
+        std::cout << "no mesh group" << std::endl;
         MeshGroup whole_mesh(this);
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             whole_mesh.vertex_index.insert(it->first);
@@ -2250,9 +2063,9 @@ void PolygonMesh::meshFinalized() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         unique_ptr<vector<HalfEdgeEdge *>> adj_edges = getAdjacentEdge(i);
-        //cout<<"adj edge="<<adj_edges->size()<<endl;
+        // cout<<"adj edge="<<adj_edges->size()<<endl;
         unique_ptr<vector<HalfEdgeFace *>> adj_faces = getAdjacentFace(i);
-        //cout<<"adj face="<<adj_faces->size()<<endl;
+        // cout<<"adj face="<<adj_faces->size()<<endl;
         if (adj_edges->size() != adj_faces->size() || !adj_edges->size() || !adj_faces->size())
             it->second->isBoundary = true;
         else
@@ -2288,14 +2101,10 @@ void PolygonMesh::meshFinalized() {
         render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
         // weight
         int joint_size = it->second->skin.joints.size();
-        render_buffer[i * 16 + 11] =
-            joint_size ? it->second->skin.weights[0] : 0.25;
-        render_buffer[i * 16 + 12] =
-            joint_size ? it->second->skin.weights[1] : 0.25;
-        render_buffer[i * 16 + 13] =
-            joint_size ? it->second->skin.weights[2] : 0.25;
-        render_buffer[i * 16 + 14] =
-            joint_size ? it->second->skin.weights[3] : 0.25;
+        render_buffer[i * 16 + 11] = joint_size ? it->second->skin.weights[0] : 0.25;
+        render_buffer[i * 16 + 12] = joint_size ? it->second->skin.weights[1] : 0.25;
+        render_buffer[i * 16 + 13] = joint_size ? it->second->skin.weights[2] : 0.25;
+        render_buffer[i * 16 + 14] = joint_size ? it->second->skin.weights[3] : 0.25;
         // joint size
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
@@ -2308,14 +2117,15 @@ void PolygonMesh::meshFinalized() {
             group->second.material->diffuseTextureId = tex.createTexture(kd);
         }
         if (group->second.material->normTextureId == -1) {
-            //align with calculated normal
+            // align with calculated normal
             Vector3f default_normal(0.5, 0.5, 1.0);
             group->second.material->normTextureId = tex.createTexture(default_normal);
         }
-        for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end(); ++face_iter) {
+        for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
+             ++face_iter) {
             int j = *face_iter;
             int face_vertex_size = faces_index[j].size();
-            for(int i = 1; i < face_vertex_size - 1; ++i) {
+            for (int i = 1; i < face_vertex_size - 1; ++i) {
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][0]);
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i]);
                 triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i + 1]);
@@ -2324,7 +2134,7 @@ void PolygonMesh::meshFinalized() {
         group->second.parent = this;
     }
     buildHierachyBoundBox();
-    cout<<"edge map size="<<edge_map.size()<<endl;
+    cout << "edge map size=" << edge_map.size() << endl;
     findBoundries();
     // cout<<"final"<<endl;
 }
@@ -2347,13 +2157,11 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
             render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
         }
         if ((update_mode & 0x8) && viewers) {
-            unordered_map<int, vector<float>> light_transport_coeff =
-                viewers->getLightTransportCoeff(this);
+            unordered_map<int, vector<float>> light_transport_coeff = viewers->getLightTransportCoeff(this);
             vector<float> &light_coeff = viewers->getLightCoeff();
             Vector3f La(0.0f, 0.0f, 0.0f);
             for (int order = 0; order < light_coeff.size() / 3; ++order) {
-                Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1],
-                             light_coeff[3 * order + 2]);
+                Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1], light_coeff[3 * order + 2]);
                 La += tmp * light_transport_coeff[i][order];
             }
             render_buffer[16 * i + 8] = La.x();
@@ -2365,7 +2173,7 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
 
 int PolygonMesh::allocateVertexID() {
     vector<int> nums;
-    for (auto &vertex_id: vertex_index_usage)
+    for (auto &vertex_id : vertex_index_usage)
         nums.emplace_back(vertex_id);
     return firstMissingPositive(nums);
 }
@@ -2405,18 +2213,18 @@ HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
 
 int PolygonMesh::allocateFaceID() {
     vector<int> nums;
-    for (auto &face_id: face_index_usage)
+    for (auto &face_id : face_index_usage)
         nums.emplace_back(face_id);
     return firstMissingPositive(nums);
 }
 
 VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const string &mesh_group_name) {
     if (face_map.find(idx) != face_map.end()) {
-        cout << "face "<<idx<<"is existed"<<endl;
+        cout << "face " << idx << "is existed" << endl;
         return VERNON_ERROR;
     }
     if (vert_idx.size() < 3) {
-        cout << "vertex number is less than 3"<<endl;
+        cout << "vertex number is less than 3" << endl;
         return VERNON_ERROR;
     }
     // cout<<"face idx="<<idx<<endl;
@@ -2463,9 +2271,9 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         }
         edge_map[pair<int, int>(u, v)]->face = face;
     }
-//    for(auto it = edge_to_trait.begin(); it != edge_to_trait.end(); ++it) {
-//        cout<<"u="<<it->first.first<<",v="<<it->first.second<<", trait="<<it->second<<endl;
-//    }
+    //    for(auto it = edge_to_trait.begin(); it != edge_to_trait.end(); ++it) {
+    //        cout<<"u="<<it->first.first<<",v="<<it->first.second<<", trait="<<it->second<<endl;
+    //    }
     for (int i = 0; i < size; ++i) {
         int j = (i + 1) % size;
         int k = (i + 2) % size;
@@ -2476,7 +2284,8 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         HalfEdgeEdge *edge_vw = edge_map[pair<int, int>(v, w)];
         int edge_uv_trait = edge_to_trait[pair<int, int>(u, v)];
         int edge_vw_trait = edge_to_trait[pair<int, int>(v, w)];
-        if (edge_uv_trait == HAVE_EDGE && edge_vw_trait == HAVE_EDGE) { // edge uv and vw are all edges existed in prev mesh
+        if (edge_uv_trait == HAVE_EDGE &&
+            edge_vw_trait == HAVE_EDGE) { // edge uv and vw are all edges existed in prev mesh
             // cout<<"have edge, have edge, u="<<u<<",v="<<v<<",w="<<w<<endl;
             HalfEdgeEdge *uv_next = edge_uv->next;
             HalfEdgeEdge *vw_prev = edge_vw->prev;
@@ -2522,10 +2331,10 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         edge_uv->isBoundary = false;
         edge_vw->isBoundary = false;
     }
-//    for(auto it = edge_map.begin(); it != edge_map.end(); ++it) {
-//        cout<<"u="<<it->first.first<<",v="<<it->first.second<<", isboundry="<<it->second->isBoundary<<endl;
-//    }
-    for(auto it = vert_idx.begin(); it != vert_idx.end(); ++it) {
+    //    for(auto it = edge_map.begin(); it != edge_map.end(); ++it) {
+    //        cout<<"u="<<it->first.first<<",v="<<it->first.second<<", isboundry="<<it->second->isBoundary<<endl;
+    //    }
+    for (auto it = vert_idx.begin(); it != vert_idx.end(); ++it) {
         int edge_size = getAdjacentEdge(*it)->size();
         int face_size = getAdjacentFace(*it)->size();
         if (edge_size != face_size || !edge_size || !face_size)
@@ -2556,8 +2365,7 @@ void PolygonMesh::updateErrorMap(int idx, unique_ptr<vector<HalfEdgeEdge *>> edg
     for (int j = m - 1; j >= 0; --j) {
         if (edge_set->at(j)->face != NULL) {
             Vector3f normal = edge_set->at(j)->face->normal;
-            float d = -(normal.x() * pos.x() + normal.y() * pos.y() +
-                        normal.z() * pos.z());
+            float d = -(normal.x() * pos.x() + normal.y() * pos.y() + normal.z() * pos.z());
             Vector4f p(normal.x(), normal.y(), normal.z(), d);
             // cout << "a, b, c, d = " << normal.x() <<", "<< normal.y() << ", "
             // << normal.z() << "," << d << endl;
@@ -2584,10 +2392,8 @@ void PolygonMesh::updateEdgePair(EdgePair &ep) {
 void PolygonMesh::updateQuadricError(int idx) {
     unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(idx);
     for (size_t i = 0; i < edge_set->size(); ++i) {
-        auto it =
-            edge_pair.find(EdgePair(idx, edge_set->at(i)->vertex->vertex_id));
-        vector<int> adjacent_vert =
-            *getAdjacentVertexOfEdge(idx, edge_set->at(i)->vertex->vertex_id);
+        auto it = edge_pair.find(EdgePair(idx, edge_set->at(i)->vertex->vertex_id));
+        vector<int> adjacent_vert = *getAdjacentVertexOfEdge(idx, edge_set->at(i)->vertex->vertex_id);
         if (it == edge_pair.end()) {
             EdgePair ep(idx, edge_set->at(i)->vertex->vertex_id);
             updateErrorMap(idx, std::move(edge_set));
@@ -2615,16 +2421,14 @@ void PolygonMesh::updateQuadricError(int idx) {
 
 void PolygonMesh::deleteQuadricError(int idx, unique_ptr<vector<HalfEdgeEdge *>> edge_set) {
     for (size_t i = 0; i < edge_set->size(); ++i) {
-        auto it =
-            edge_pair.find(EdgePair(idx, edge_set->at(i)->vertex->vertex_id));
+        auto it = edge_pair.find(EdgePair(idx, edge_set->at(i)->vertex->vertex_id));
         EdgePair ep = *it;
         quadric_error.erase(ep);
         edge_pair.erase(it);
     }
 }
 
-void PolygonMesh::edgeContraction(int u, int v, Vector3f &newPos,
-                           vector<int> &adjacent_vert) {
+void PolygonMesh::edgeContraction(int u, int v, Vector3f &newPos, vector<int> &adjacent_vert) {
     if (vertex_map[v]->isBoundary) {
         cout << "boundry" << endl;
         vertex_map[u]->isBoundary = true;
@@ -2682,68 +2486,55 @@ void PolygonMesh::edgeContraction(int u, int v, Vector3f &newPos,
                 if (edge_set->size() == 1) {
                     prev_boundry->next = succ_boundry;
                     record_edge = succ_boundry;
-                    cout << "p=" << prev_boundry << ",s=" << succ_boundry
-                         << endl;
+                    cout << "p=" << prev_boundry << ",s=" << succ_boundry << endl;
                 }
             }
         } else {
             edge->pair->vertex = vertex_map[u];
             if (edge_map.find(pair<int, int>(u, vert_id)) != edge_map.end()) {
-                if (edge_map[pair<int, int>(v, vert_id)]->next ==
-                    edge_map[pair<int, int>(vert_id, u)]) {
+                if (edge_map[pair<int, int>(v, vert_id)]->next == edge_map[pair<int, int>(vert_id, u)]) {
                     cout << "shared face1" << endl;
                     record_edge = edge_map[pair<int, int>(u, vert_id)];
                     edge_map.erase(pair<int, int>(vert_id, u));
                     edge_map.erase(pair<int, int>(v, vert_id));
                     edge_map[pair<int, int>(vert_id, u)] = edge->pair;
-                    edge_map[pair<int, int>(vert_id, u)]->pair =
-                        edge_map[pair<int, int>(u, vert_id)];
-                    edge_map[pair<int, int>(u, vert_id)]->pair =
-                        edge_map[pair<int, int>(vert_id, u)];
+                    edge_map[pair<int, int>(vert_id, u)]->pair = edge_map[pair<int, int>(u, vert_id)];
+                    edge_map[pair<int, int>(u, vert_id)]->pair = edge_map[pair<int, int>(vert_id, u)];
                     prev_edge = edge_map[pair<int, int>(vert_id, u)];
                     vertex_map[vert_id]->edge = prev_edge;
                 } else {
                     cout << "shared face2" << endl;
                     face2_exist = true;
-                    HalfEdgeEdge *next_edge =
-                        edge_map[pair<int, int>(v, vert_id)]->next;
+                    HalfEdgeEdge *next_edge = edge_map[pair<int, int>(v, vert_id)]->next;
                     record_edge = edge_map[pair<int, int>(u, vert_id)];
                     edge_map[pair<int, int>(u, vert_id)]->next = next_edge;
                     if (prev_edge) {
                         prev_edge->next = edge_map[pair<int, int>(u, vert_id)];
                         if (prev_edge->face) {
-                            edge_map[pair<int, int>(u, vert_id)]->face =
-                                prev_edge->face;
-                            prev_edge->face->edge =
-                                edge_map[pair<int, int>(u, vert_id)];
+                            edge_map[pair<int, int>(u, vert_id)]->face = prev_edge->face;
+                            prev_edge->face->edge = edge_map[pair<int, int>(u, vert_id)];
                         } else {
-                            edge_map[pair<int, int>(u, vert_id)]->face =
-                                nullptr;
-                            edge_map[pair<int, int>(u, vert_id)]->isBoundary =
-                                true;
+                            edge_map[pair<int, int>(u, vert_id)]->face = nullptr;
+                            edge_map[pair<int, int>(u, vert_id)]->isBoundary = true;
                         }
                     } else {
                         edge_map[pair<int, int>(u, vert_id)]->face = nullptr;
                         edge_map[pair<int, int>(u, vert_id)]->isBoundary = true;
-                        prev_boundry->next =
-                            edge_map[pair<int, int>(u, vert_id)];
+                        prev_boundry->next = edge_map[pair<int, int>(u, vert_id)];
                     }
                     edge_map.erase(pair<int, int>(v, vert_id));
                     edge_map.erase(pair<int, int>(vert_id, v));
-                    vertex_map[vert_id]->edge =
-                        edge_map[pair<int, int>(vert_id, u)];
+                    vertex_map[vert_id]->edge = edge_map[pair<int, int>(vert_id, u)];
                 }
             } else {
                 cout << "new face3" << endl;
-                HalfEdgeEdge *next_edge =
-                    edge_map[pair<int, int>(v, vert_id)]->next;
+                HalfEdgeEdge *next_edge = edge_map[pair<int, int>(v, vert_id)]->next;
                 //                if(prev_edge)
                 //                    next_edge->next = prev_edge;
                 edge_map.erase(pair<int, int>(v, vert_id));
                 edge_map.erase(pair<int, int>(vert_id, v));
                 edge_map[pair<int, int>(vert_id, u)] = edge->pair;
-                edge_map[pair<int, int>(u, vert_id)] =
-                    new HalfEdgeEdge(edge->vertex);
+                edge_map[pair<int, int>(u, vert_id)] = new HalfEdgeEdge(edge->vertex);
                 record_edge = edge_map[pair<int, int>(u, vert_id)];
                 edge_map[pair<int, int>(u, vert_id)]->pair = edge->pair;
                 edge->pair->pair = edge_map[pair<int, int>(u, vert_id)];
@@ -2751,8 +2542,7 @@ void PolygonMesh::edgeContraction(int u, int v, Vector3f &newPos,
                 if (prev_edge) {
                     prev_edge->next = edge_map[pair<int, int>(u, vert_id)];
                     if (prev_edge->face) {
-                        edge_map[pair<int, int>(u, vert_id)]->face =
-                            prev_edge->face;
+                        edge_map[pair<int, int>(u, vert_id)]->face = prev_edge->face;
                         prev_edge->face->edge = prev_edge;
                     } else {
                         edge_map[pair<int, int>(u, vert_id)]->face = nullptr;
@@ -2807,7 +2597,7 @@ void PolygonMesh::deleteFace(int idx) {
     int edge_size = edge_set.size();
     std::unordered_map<int, int> edge_traits;
     std::unordered_map<int, int> vertex_adj_edges;
-    cout<<"edge size="<<edge_size<<endl;
+    cout << "edge size=" << edge_size << endl;
     for (int i = 0; i < edge_size; ++i) {
         int u = edge_set[i]->pair->vertex->vertex_id;
         vertex_adj_edges[u] = getAdjacentEdge(u)->size();
@@ -2818,31 +2608,31 @@ void PolygonMesh::deleteFace(int idx) {
         }
     }
     for (int i = 0; i < edge_size; ++i) {
-        int k = (i - 1) < 0? (edge_size - 1): (i - 1);
+        int k = (i - 1) < 0 ? (edge_size - 1) : (i - 1);
         int v = edge_set[i]->vertex->vertex_id;
         int u = edge_set[i]->pair->vertex->vertex_id;
         if (edge_traits[i] == 0) {
-            cout<<"cur is boundry"<<endl;
+            cout << "cur is boundry" << endl;
             if (edge_traits[k] == 1) {
-                cout<<"prev is not boundry"<<endl;
+                cout << "prev is not boundry" << endl;
                 edge_map[pair<int, int>(u, v)]->prev->next = edge_map[pair<int, int>(v, u)]->next;
                 edge_map[pair<int, int>(v, u)]->next->prev = edge_map[pair<int, int>(u, v)]->prev;
                 vertex_map[u]->edge = edge_map[pair<int, int>(v, u)]->next;
             } else {
-                cout<<"prev is boundry adjacent size="<<vertex_adj_edges[u]<<endl;
+                cout << "prev is boundry adjacent size=" << vertex_adj_edges[u] << endl;
                 if (vertex_adj_edges[u] > 3) {
                     edge_map[pair<int, int>(u, v)]->prev->pair->prev->next = edge_map[pair<int, int>(u, v)]->pair->next;
                     edge_map[pair<int, int>(u, v)]->pair->next->prev = edge_map[pair<int, int>(u, v)]->prev->pair->prev;
-                    vertex_map[u]->edge= edge_map[pair<int, int>(u, v)]->pair->next;
+                    vertex_map[u]->edge = edge_map[pair<int, int>(u, v)]->pair->next;
                 } else
-                    vertex_map[u]->edge= NULL;
+                    vertex_map[u]->edge = NULL;
             }
         } else {
-            cout<<"cur is not boundry"<<endl;
+            cout << "cur is not boundry" << endl;
             edge_set[i]->isBoundary = true;
             edge_set[i]->face = NULL;
             if (edge_traits[k] == 0) {
-                cout<<"prev is boundry"<<endl;
+                cout << "prev is boundry" << endl;
                 edge_map[pair<int, int>(u, v)]->prev = edge_map[pair<int, int>(u, v)]->prev->pair->prev;
                 edge_map[pair<int, int>(u, v)]->prev->next = edge_map[pair<int, int>(u, v)];
                 vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
@@ -2868,7 +2658,7 @@ void PolygonMesh::deleteFace(int idx) {
             it->second.face_index.erase(idx);
     }
     face_index_usage.erase(idx);
-    cout<<"delete end, max face_idx="<<max_face_idx<<",delete idx="<<idx<<endl;
+    cout << "delete end, max face_idx=" << max_face_idx << ",delete idx=" << idx << endl;
 }
 
 void PolygonMesh::generateLOD(int level) {
@@ -2967,8 +2757,7 @@ void PolygonMesh::deleteVertex(int idx) {
                     edge_map[pair<int, int>(u, v)]->isBoundary = true;
                 }
                 if (j < r - 2) {
-                    edge_map[pair<int, int>(u, v)]->next =
-                        edge_map[pair<int, int>(v, w)];
+                    edge_map[pair<int, int>(u, v)]->next = edge_map[pair<int, int>(v, w)];
                 }
                 if (j == r - 1) {
                     vertex_map[u]->edge = s_edge;
@@ -2987,11 +2776,9 @@ void PolygonMesh::deleteVertex(int idx) {
             int v = vert_idx[(i + 1) % m];
             int w = vert_idx[(i + 2) % m];
             vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
-            edge_map[pair<int, int>(u, v)]->next =
-                edge_map[pair<int, int>(v, w)];
+            edge_map[pair<int, int>(u, v)]->next = edge_map[pair<int, int>(v, w)];
             if (i == 0 && m > 2) {
-                newFace =
-                    new HalfEdgeFace(face_idx, edge_map[pair<int, int>(u, v)]);
+                newFace = new HalfEdgeFace(face_idx, edge_map[pair<int, int>(u, v)]);
                 face_map[face_idx] = newFace;
             }
             edge_map[pair<int, int>(u, v)]->face = newFace;
@@ -3017,8 +2804,7 @@ void PolygonMesh::smooth(float lambda, int times) {
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             int i = it->first;
             if (!vertex_map[i]->isBoundary) {
-                newpos[i]->position =
-                    vertex_map[i]->position + lambda * vertex_map[i]->dir;
+                newpos[i]->position = vertex_map[i]->position + lambda * vertex_map[i]->dir;
                 // cout<<newpos[j](0)<<" "<<newpos[j](1)<<"
                 // "<<newpos[j](2)<<endl;
             }
@@ -3046,7 +2832,7 @@ void PolygonMesh::globalSmooth(int mode) {
             ++index;
         }
     }
-    cout<<"boundry num = " << boundry_count <<endl;
+    cout << "boundry num = " << boundry_count << endl;
     int sz = vertex_map.size() - boundry_count;
     Eigen::VectorXf delta_x = VectorXf::Zero(sz);
     Eigen::VectorXf delta_y = VectorXf::Zero(sz);
@@ -3065,16 +2851,11 @@ void PolygonMesh::globalSmooth(int mode) {
                 float wij = 1.0f / n;
                 if (mode == CotangentWeight) {
                     HalfEdgeEdge *neighbor = edge_set->at(k)->pair->next;
-                    Vector3f right_vec =
-                        vertex_map[i]->position -
-                        edge_set->at(k)->next->vertex->position;
-                    Vector3f left_vec =
-                        vertex_map[i]->position - neighbor->vertex->position;
-                    Vector3f left_vec_pair = neighbor->next->vertex->position -
-                                             neighbor->vertex->position;
+                    Vector3f right_vec = vertex_map[i]->position - edge_set->at(k)->next->vertex->position;
+                    Vector3f left_vec = vertex_map[i]->position - neighbor->vertex->position;
+                    Vector3f left_vec_pair = neighbor->next->vertex->position - neighbor->vertex->position;
                     Vector3f right_vec_pair =
-                        edge_set->at(k)->vertex->position -
-                        edge_set->at(k)->next->vertex->position;
+                        edge_set->at(k)->vertex->position - edge_set->at(k)->next->vertex->position;
                     float cos_alpha = left_vec.dot(left_vec_pair);
                     float cos_beta = right_vec.dot(right_vec_pair);
                     float sin_alpha = left_vec.cross(left_vec_pair).norm();
@@ -3083,18 +2864,11 @@ void PolygonMesh::globalSmooth(int mode) {
                 }
                 L_value[pair<int, int>(index, index)] += wij;
                 if (edge_set->at(k)->vertex->isBoundary) {
-                    delta_x(index) +=
-                        uv_map.position[edge_set->at(k)->vertex->vertex_id](0) *
-                        wij;
-                    delta_y(index) +=
-                        uv_map.position[edge_set->at(k)->vertex->vertex_id](1) *
-                        wij;
-                    delta_z(index) +=
-                        uv_map.position[edge_set->at(k)->vertex->vertex_id](2) *
-                        wij;
+                    delta_x(index) += uv_map.position[edge_set->at(k)->vertex->vertex_id](0) * wij;
+                    delta_y(index) += uv_map.position[edge_set->at(k)->vertex->vertex_id](1) * wij;
+                    delta_z(index) += uv_map.position[edge_set->at(k)->vertex->vertex_id](2) * wij;
                 } else {
-                    int col =
-                        vertex_to_index[edge_set->at(k)->vertex->vertex_id];
+                    int col = vertex_to_index[edge_set->at(k)->vertex->vertex_id];
                     L_value[pair<int, int>(index, col)] -= wij;
                 }
             }
@@ -3104,8 +2878,7 @@ void PolygonMesh::globalSmooth(int mode) {
 
     for (auto it = L_value.begin(); it != L_value.end(); ++it) {
         float val = it->second;
-        coefficients.emplace_back(
-            Triplet<float>(it->first.first, it->first.second, val));
+        coefficients.emplace_back(Triplet<float>(it->first.first, it->first.second, val));
     }
     L.setFromTriplets(coefficients.begin(), coefficients.end());
     SparseLU<SparseMatrix<float>> SolverSparse;
@@ -3157,9 +2930,7 @@ void PolygonMesh::getNeighbourEdges(vector<EdgePair> &edge_pair) {
             int v = edge.second->pair->next->vertex->vertex_id;
             EdgePair e(u, v);
             if (edge_set.find(e) == edge_set.end()) {
-                e.length =
-                    (vertex_map[e.u]->position - vertex_map[e.v]->position)
-                        .lpNorm<1>();
+                e.length = (vertex_map[e.u]->position - vertex_map[e.v]->position).lpNorm<1>();
                 edge_set.insert(e);
                 edge_pair.emplace_back(e);
             }
@@ -3183,9 +2954,9 @@ void PolygonMesh::findBoundries() {
             do {
                 tmp_boundry.length += (edge->vertex->position - vertex->position).norm();
                 vertex = edge->vertex;
-                //vertex_map[vertex->vertex_id]->isBoundary = true;
+                // vertex_map[vertex->vertex_id]->isBoundary = true;
                 tmp_boundry.boundry.emplace_back(vertex->vertex_id);
-                //cout<<"vert id="<<vertex->vertex_id<<endl;
+                // cout<<"vert id="<<vertex->vertex_id<<endl;
                 exist_boundry_vertex.insert(vertex->vertex_id);
                 edge = edge->next;
             } while (vertex != it->second);
@@ -3197,13 +2968,13 @@ void PolygonMesh::findBoundries() {
 unique_ptr<vector<int>> PolygonMesh::findBoundryFromEndToEnd(int start, int end) {
     unique_ptr<vector<int>> bd = make_unique<vector<int>>();
     if (!vertex_map[start]->isBoundary || !vertex_map[end]->isBoundary) {
-        cout << "start or end point is not boundry"<<endl;
+        cout << "start or end point is not boundry" << endl;
         return bd;
     }
     HalfEdgeVertex *vertex = vertex_map[start];
     HalfEdgeEdge *edge = vertex->edge;
     if (!edge) {
-        cout << "start point has no edge"<<endl;
+        cout << "start point has no edge" << endl;
         return bd;
     }
     vector<HalfEdgeEdge *> candidate_edge;
@@ -3250,14 +3021,14 @@ void PolygonMesh::generateUVMap() {
     findBoundries();
     Boundry boundry = getLongestBoundry();
     int n = boundry.boundry.size();
-    cout<<"boundry="<<n<<endl;
+    cout << "boundry=" << n << endl;
     if (!n) {
         VERNON_LOG(INFO) << "PolygonMesh should be cut" << endl;
         return;
     }
     // Tutte algorithm with fix boundry (circle)
     uv_mapping = new PolygonMesh(*this);
-    cout<<"after clone"<<endl;
+    cout << "after clone" << endl;
     float boundryLen = 0.0;
     vector<float> length;
 
@@ -3283,15 +3054,15 @@ void PolygonMesh::generateUVMap() {
         uv_mapping->uv_map.position[idx] = {radius * std::cos(angle), -radius * std::sin(angle), 0.0f};
         // uv_map.position[idx] = {0.5 + std::cos(angle) / 2.0, 0.5 - std::sin(angle) / 2.0, 0.0f};
     }
-    //meshUpdate();
+    // meshUpdate();
     uv_mapping->globalSmooth(CotangentWeight);
-    //globalSmooth(CotangentWeight);
+    // globalSmooth(CotangentWeight);
     // Efficient Bijective Parameterizations Section 5.1
     int size = max_vert_idx;
     VectorXf gradient(size * 2);
     gradient.setZero();
     VectorXf uv_coord(size * 2);
-    for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+    for (auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
         uv_coord(2 * it->first, 0) = it->second->position.x();
         uv_coord(2 * it->first + 1, 0) = it->second->position.y();
     }
@@ -3307,13 +3078,13 @@ void PolygonMesh::generateUVMap() {
     uv_mapping->meshUpdate();
     float width = uv_mapping->topBoundBox.maxVertex.x() - uv_mapping->topBoundBox.minVertex.x();
     float height = uv_mapping->topBoundBox.maxVertex.y() - uv_mapping->topBoundBox.minVertex.y();
-    float uv_scale = width > height? width: height;
-    for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+    float uv_scale = width > height ? width : height;
+    for (auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
         int i = it->first;
         float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / uv_scale;
         float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / uv_scale;
-//        float u_coord = it->second->position.x();
-//        float v_coord = it->second->position.y();
+        //        float u_coord = it->second->position.x();
+        //        float v_coord = it->second->position.y();
         vertex_map[i]->tex.x() = u_coord;
         vertex_map[i]->tex.y() = v_coord;
     }
@@ -3321,9 +3092,10 @@ void PolygonMesh::generateUVMap() {
     extern_tex = TextureEntry("texture/black_red_checker.jpg", COLOR_TEXTURE);
 }
 
-void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy, int size, bool Hessain_mask) {
+void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy,
+                                           int size, bool Hessain_mask) {
     total_energy = 0.0;
-    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         Vector3f p1 = vertex_map[faces_index[it->first][0]]->position;
         Vector3f p2 = vertex_map[faces_index[it->first][1]]->position;
         Vector3f p3 = vertex_map[faces_index[it->first][2]]->position;
@@ -3342,11 +3114,12 @@ void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::Vect
         float dotP = (p3 - p1).dot(p2 - p1);
 
         float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
-        float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
-                                                 (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
-                                                ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
+        float term2 =
+            ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() + (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
+                (4 * pow(orig_area, 2.0)) -
+            ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
         total_energy += term1 * term2;
-        //cout<<"term1="<<term1<<",term2="<<term2<<endl;
+        // cout<<"term1="<<term1<<",term2="<<term2<<endl;
         Vector2f u2_minus_u3_rot90((u2 - u3).y(), -(u2 - u3).x());
         Vector2f u3_minus_u1_rot90((u3 - u1).y(), -(u3 - u1).x());
         Vector2f u1_minus_u2_rot90((u1 - u2).y(), -(u1 - u2).x());
@@ -3356,13 +3129,16 @@ void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::Vect
         float cot_theta1 = (p3 - p1).dot(p2 - p1) / (p2 - p1).cross(p3 - p1).norm();
         float cot_theta2 = (p3 - p2).dot(p1 - p2) / (p3 - p2).cross(p1 - p2).norm();
         float cot_theta3 = (p1 - p3).dot(p2 - p3) / (p1 - p3).cross(p2 - p3).norm();
-//        Vector2f derive_u1_term2 = -cot_theta2 * u3 - cot_theta3 * u2 + (cot_theta2 + cot_theta3) * u1;
-//        Vector2f derive_u2_term2 = -cot_theta3 * u1 - cot_theta1 * u3 + (cot_theta3 + cot_theta1) * u2;
-//        Vector2f derive_u3_term2 = -cot_theta2 * u1 - cot_theta1 * u2 + (cot_theta2 + cot_theta1) * u3;
+        //        Vector2f derive_u1_term2 = -cot_theta2 * u3 - cot_theta3 * u2 + (cot_theta2 + cot_theta3) * u1;
+        //        Vector2f derive_u2_term2 = -cot_theta3 * u1 - cot_theta1 * u3 + (cot_theta3 + cot_theta1) * u2;
+        //        Vector2f derive_u3_term2 = -cot_theta2 * u1 - cot_theta1 * u2 + (cot_theta2 + cot_theta1) * u3;
         Vector2f derive_u1_term2 = (-(u3 - u1) * (p2 - p1).squaredNorm() - (u2 - u1) * (p3 - p1).squaredNorm() -
-                                    (2 * u1 - u2 - u3) * (p2 - p1).dot(p3 - p1)) / (2 * pow(orig_area, 2.0));
-        Vector2f derive_u2_term2 = ((u2 - u1) * (p3 - p1).squaredNorm() - (u3 - u1) * (p2 - p1).dot(p3 - p1)) / (2 * pow(orig_area, 2.0));
-        Vector2f derive_u3_term2 = ((u3 - u1) * (p2 - p1).squaredNorm() - (u2 - u1) * (p2 - p1).dot(p3 - p1)) / (2 * pow(orig_area, 2.0));
+                                    (2 * u1 - u2 - u3) * (p2 - p1).dot(p3 - p1)) /
+                                   (2 * pow(orig_area, 2.0));
+        Vector2f derive_u2_term2 =
+            ((u2 - u1) * (p3 - p1).squaredNorm() - (u3 - u1) * (p2 - p1).dot(p3 - p1)) / (2 * pow(orig_area, 2.0));
+        Vector2f derive_u3_term2 =
+            ((u3 - u1) * (p2 - p1).squaredNorm() - (u2 - u1) * (p2 - p1).dot(p3 - p1)) / (2 * pow(orig_area, 2.0));
         Vector2f derive_u1 = derive_u1_term1 * term2 + derive_u1_term2 * term1;
         Vector2f derive_u2 = derive_u2_term1 * term2 + derive_u2_term2 * term1;
         Vector2f derive_u3 = derive_u3_term1 * term2 + derive_u3_term2 * term1;
@@ -3373,31 +3149,35 @@ void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::Vect
         gradient(2 * faces_index[it->first][2], 0) += derive_u3.x();
         gradient(2 * faces_index[it->first][2] + 1, 0) += derive_u3.y();
         if (!Hessain_mask) {
-            cout<<"calcu hessian"<<endl;
-            //calculate Hessian
+            cout << "calcu hessian" << endl;
+            // calculate Hessian
             Matrix2f h_hessian = Matrix2f::Identity();
-            float alpha = (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm() + (u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() -
-                    8 * param_area * orig_area - 2 * (u2 - u1).dot(u3 -u1) * (p2 - p1).dot(p3 - p1);
-            float beta = (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm() + (u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
-                    8 * param_area * orig_area - 2 * (u2 - u1).dot(u3 -u1) * (p2 - p1).dot(p3 - p1);
+            float alpha = (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm() +
+                          (u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() - 8 * param_area * orig_area -
+                          2 * (u2 - u1).dot(u3 - u1) * (p2 - p1).dot(p3 - p1);
+            float beta = (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm() +
+                         (u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() + 8 * param_area * orig_area -
+                         2 * (u2 - u1).dot(u3 - u1) * (p2 - p1).dot(p3 - p1);
             float sigma1 = (sqrt(alpha) + sqrt(beta)) / (4 * orig_area);
             float sigma2 = (sqrt(alpha) - sqrt(beta)) / (4 * orig_area);
             h_hessian(0, 0) = 2.0 + 6.0 / pow(sigma1, 4.0);
             h_hessian(1, 1) = 2.0 + 6.0 / pow(sigma2, 4.0);
             MatrixXf gi(2, 2 * size);
             gi.setZero();
-            Vector2f alpha_derive_u1 = 2 * ((u1-u2)*(p3-p1).squaredNorm()+(u1-u3)*(p2-p1).squaredNorm()+2*orig_area*u2_minus_u3_rot90-
-                                            (2*u1-u2-u3)*(p2 - p1).dot(p3 - p1));
-            Vector2f alpha_derive_u2 = 2 * (-(u1-u2)*(p3-p1).squaredNorm()+2*orig_area*u3_minus_u1_rot90+
-                                            (u1-u3)*(p2 - p1).dot(p3 - p1));
-            Vector2f alpha_derive_u3 = 2 * (-(u1-u3)*(p2-p1).squaredNorm()+2*orig_area*u1_minus_u2_rot90+
-                                            (u1-u2)*(p2 - p1).dot(p3 - p1));
-            Vector2f beta_derive_u1 = 2 * ((u1-u2)*(p3-p1).squaredNorm()+(u1-u3)*(p2-p1).squaredNorm()-2*orig_area*u2_minus_u3_rot90-
-                                            (2*u1-u2-u3)*(p2 - p1).dot(p3 - p1));
-            Vector2f beta_derive_u2 = 2 * (-(u1-u2)*(p3-p1).squaredNorm()-2*orig_area*u3_minus_u1_rot90+
-                                            (u1-u3)*(p2 - p1).dot(p3 - p1));
-            Vector2f beta_derive_u3 = 2 * (-(u1-u3)*(p2-p1).squaredNorm()-2*orig_area*u1_minus_u2_rot90+
-                                            (u1-u2)*(p2 - p1).dot(p3 - p1));
+            Vector2f alpha_derive_u1 =
+                2 * ((u1 - u2) * (p3 - p1).squaredNorm() + (u1 - u3) * (p2 - p1).squaredNorm() +
+                     2 * orig_area * u2_minus_u3_rot90 - (2 * u1 - u2 - u3) * (p2 - p1).dot(p3 - p1));
+            Vector2f alpha_derive_u2 = 2 * (-(u1 - u2) * (p3 - p1).squaredNorm() + 2 * orig_area * u3_minus_u1_rot90 +
+                                            (u1 - u3) * (p2 - p1).dot(p3 - p1));
+            Vector2f alpha_derive_u3 = 2 * (-(u1 - u3) * (p2 - p1).squaredNorm() + 2 * orig_area * u1_minus_u2_rot90 +
+                                            (u1 - u2) * (p2 - p1).dot(p3 - p1));
+            Vector2f beta_derive_u1 =
+                2 * ((u1 - u2) * (p3 - p1).squaredNorm() + (u1 - u3) * (p2 - p1).squaredNorm() -
+                     2 * orig_area * u2_minus_u3_rot90 - (2 * u1 - u2 - u3) * (p2 - p1).dot(p3 - p1));
+            Vector2f beta_derive_u2 = 2 * (-(u1 - u2) * (p3 - p1).squaredNorm() - 2 * orig_area * u3_minus_u1_rot90 +
+                                           (u1 - u3) * (p2 - p1).dot(p3 - p1));
+            Vector2f beta_derive_u3 = 2 * (-(u1 - u3) * (p2 - p1).squaredNorm() - 2 * orig_area * u1_minus_u2_rot90 +
+                                           (u1 - u2) * (p2 - p1).dot(p3 - p1));
             gi(0, 2 * faces_index[it->first][0]) = alpha_derive_u1.x() / (8 * orig_area * sqrt(alpha));
             gi(0, 2 * faces_index[it->first][0] + 1) = alpha_derive_u1.y() / (8 * orig_area * sqrt(alpha));
             gi(0, 2 * faces_index[it->first][1]) = alpha_derive_u2.x() / (8 * orig_area * sqrt(alpha));
@@ -3431,325 +3211,450 @@ void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::Vect
             float h_derive_sigma1 = 2 * sigma1 - 2.0 / pow(sigma1, 3.0);
             float h_derive_sigma2 = 2 * sigma2 - 2.0 / pow(sigma2, 3.0);
             // u1_derive_u1 2
-            float alpha_derive_u1x_du1x = (((p3-p1).squaredNorm() + (p2-p1).squaredNorm()-2*dotP) * sqrt(alpha) -
-                    alpha_derive_u1.x() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1y_du1y = (((p3-p1).squaredNorm() + (p2-p1).squaredNorm()-2*dotP) * sqrt(alpha) -
-                    alpha_derive_u1.y() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1x_du1x =
+                (((p3 - p1).squaredNorm() + (p2 - p1).squaredNorm() - 2 * dotP) * sqrt(alpha) -
+                 alpha_derive_u1.x() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) /
+                alpha;
+            float alpha_derive_u1y_du1y =
+                (((p3 - p1).squaredNorm() + (p2 - p1).squaredNorm() - 2 * dotP) * sqrt(alpha) -
+                 alpha_derive_u1.y() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) /
+                alpha;
 
-            float beta_derive_u1x_du1x = (((p3-p1).squaredNorm() + (p2-p1).squaredNorm()-2*dotP) * sqrt(beta) -
-                    beta_derive_u1.x() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1y_du1y = (((p3-p1).squaredNorm() + (p2-p1).squaredNorm()-2*dotP) * sqrt(beta) -
-                    beta_derive_u1.y() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1x_du1x = (((p3 - p1).squaredNorm() + (p2 - p1).squaredNorm() - 2 * dotP) * sqrt(beta) -
+                                          beta_derive_u1.x() * beta_derive_u1.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u1y_du1y = (((p3 - p1).squaredNorm() + (p2 - p1).squaredNorm() - 2 * dotP) * sqrt(beta) -
+                                          beta_derive_u1.y() * beta_derive_u1.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             // u1_derive_u2 2
-            float alpha_derive_u1x_du2x = ((-(p3-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u1.x() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1x_du2y = (-detP * sqrt(alpha) -
-                    alpha_derive_u1.x() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1y_du2x = (detP * sqrt(alpha) -
-                    alpha_derive_u1.y() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1y_du2y = ((-(p3-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u1.y() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1x_du2x = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u1.x() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) /
+                                          alpha;
+            float alpha_derive_u1x_du2y =
+                (-detP * sqrt(alpha) - alpha_derive_u1.x() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1y_du2x =
+                (detP * sqrt(alpha) - alpha_derive_u1.y() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1y_du2y = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u1.y() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) /
+                                          alpha;
 
-            float beta_derive_u1x_du2x = ((-(p3-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u1.x() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1x_du2y = (detP * sqrt(beta) -
-                    beta_derive_u1.x() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1y_du2x = (-detP * sqrt(beta) -
-                    beta_derive_u1.y() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1y_du2y = ((-(p3-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u1.y() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1x_du2x = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u1.x() * beta_derive_u2.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u1x_du2y =
+                (detP * sqrt(beta) - beta_derive_u1.x() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1y_du2x =
+                (-detP * sqrt(beta) - beta_derive_u1.y() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1y_du2y = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u1.y() * beta_derive_u2.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             // u1_derive_u3 2
-            float alpha_derive_u1x_du3x = ((-(p2-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u1.x() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1x_du3y = (detP * sqrt(alpha) -
-                    alpha_derive_u1.x() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1y_du3x = (-detP * sqrt(alpha) -
-                    alpha_derive_u1.y() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u1y_du3y = ((-(p2-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u1.y() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1x_du3x = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u1.x() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) /
+                                          alpha;
+            float alpha_derive_u1x_du3y =
+                (detP * sqrt(alpha) - alpha_derive_u1.x() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1y_du3x =
+                (-detP * sqrt(alpha) - alpha_derive_u1.y() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u1y_du3y = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u1.y() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) /
+                                          alpha;
 
-            float beta_derive_u1x_du3x = ((-(p2-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u1.x() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1x_du3y = (-detP * sqrt(beta) -
-                    beta_derive_u1.x() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1y_du3x = (detP * sqrt(beta) -
-                    beta_derive_u1.y() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u1y_du3y = ((-(p2-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u1.y() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1x_du3x = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u1.x() * beta_derive_u3.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u1x_du3y =
+                (-detP * sqrt(beta) - beta_derive_u1.x() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1y_du3x =
+                (detP * sqrt(beta) - beta_derive_u1.y() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u1y_du3y = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u1.y() * beta_derive_u3.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             // u2_derive_u1 2
-            float alpha_derive_u2x_du1x = ((-(p3-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u2.x() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2x_du1y = (detP * sqrt(alpha) -
-                    alpha_derive_u2.x() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2y_du1x = (-detP * sqrt(alpha) -
-                    alpha_derive_u2.y() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2y_du1y = ((-(p3-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u2.y() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2x_du1x = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u2.x() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) /
+                                          alpha;
+            float alpha_derive_u2x_du1y =
+                (detP * sqrt(alpha) - alpha_derive_u2.x() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2y_du1x =
+                (-detP * sqrt(alpha) - alpha_derive_u2.y() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2y_du1y = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u2.y() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) /
+                                          alpha;
 
-            float beta_derive_u2x_du1x = ((-(p3-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u2.x() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2x_du1y = (-detP * sqrt(beta) -
-                    beta_derive_u2.x() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2y_du1x = (detP * sqrt(beta) -
-                    beta_derive_u2.y() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2y_du1y = ((-(p3-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u2.y() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2x_du1x = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u2.x() * beta_derive_u1.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u2x_du1y =
+                (-detP * sqrt(beta) - beta_derive_u2.x() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2y_du1x =
+                (detP * sqrt(beta) - beta_derive_u2.y() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2y_du1y = ((-(p3 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u2.y() * beta_derive_u1.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             // u2_derive_u2 2
-            float alpha_derive_u2x_du2x = (((p3-p1).squaredNorm()) * sqrt(alpha) -
-                    alpha_derive_u2.x() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2y_du2y = (((p3-p1).squaredNorm()) * sqrt(alpha) -
-                    alpha_derive_u2.y() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2x_du2x = (((p3 - p1).squaredNorm()) * sqrt(alpha) -
+                                           alpha_derive_u2.x() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) /
+                                          alpha;
+            float alpha_derive_u2y_du2y = (((p3 - p1).squaredNorm()) * sqrt(alpha) -
+                                           alpha_derive_u2.y() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) /
+                                          alpha;
 
-            float beta_derive_u2x_du2x = (((p3-p1).squaredNorm()) * sqrt(beta) -
-                    beta_derive_u2.x() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2y_du2y = (((p3-p1).squaredNorm()) * sqrt(beta) -
-                    beta_derive_u2.y() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2x_du2x = (((p3 - p1).squaredNorm()) * sqrt(beta) -
+                                          beta_derive_u2.x() * beta_derive_u2.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u2y_du2y = (((p3 - p1).squaredNorm()) * sqrt(beta) -
+                                          beta_derive_u2.y() * beta_derive_u2.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             // u2_derive_u3 2
-            float alpha_derive_u2x_du3x = ((-dotP) * sqrt(alpha) -
-                    alpha_derive_u2.x() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2x_du3y = (-detP * sqrt(alpha) -
-                    alpha_derive_u2.x() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2y_du3x = (detP * sqrt(alpha) -
-                    alpha_derive_u2.y() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u2y_du3y = ((-dotP) * sqrt(alpha) -
-                    alpha_derive_u2.y() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2x_du3x =
+                ((-dotP) * sqrt(alpha) - alpha_derive_u2.x() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2x_du3y =
+                (-detP * sqrt(alpha) - alpha_derive_u2.x() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2y_du3x =
+                (detP * sqrt(alpha) - alpha_derive_u2.y() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u2y_du3y =
+                ((-dotP) * sqrt(alpha) - alpha_derive_u2.y() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
 
-            float beta_derive_u2x_du3x = ((dotP) * sqrt(beta) -
-                    beta_derive_u2.x() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2x_du3y = (detP * sqrt(beta) -
-                    beta_derive_u2.x() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2y_du3x = (-detP * sqrt(beta) -
-                    beta_derive_u2.y() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u2y_du3y = ((dotP) * sqrt(beta) -
-                    beta_derive_u2.y() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2x_du3x =
+                ((dotP)*sqrt(beta) - beta_derive_u2.x() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2x_du3y =
+                (detP * sqrt(beta) - beta_derive_u2.x() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2y_du3x =
+                (-detP * sqrt(beta) - beta_derive_u2.y() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u2y_du3y =
+                ((dotP)*sqrt(beta) - beta_derive_u2.y() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
             // u3_derive_u1 2
-            float alpha_derive_u3x_du1x = ((-(p2-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u3.x() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3x_du1y = (-detP * sqrt(alpha) -
-                    alpha_derive_u3.x() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3y_du1x = (detP * sqrt(alpha) -
-                    alpha_derive_u3.y() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3y_du1y = ((-(p2-p1).squaredNorm() + dotP) * sqrt(alpha) -
-                    alpha_derive_u3.y() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3x_du1x = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u3.x() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) /
+                                          alpha;
+            float alpha_derive_u3x_du1y =
+                (-detP * sqrt(alpha) - alpha_derive_u3.x() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3y_du1x =
+                (detP * sqrt(alpha) - alpha_derive_u3.y() * alpha_derive_u1.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3y_du1y = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(alpha) -
+                                           alpha_derive_u3.y() * alpha_derive_u1.y() / (4.0 * sqrt(alpha))) /
+                                          alpha;
 
-            float beta_derive_u3x_du1x = ((-(p2-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u3.x() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3x_du1y = (detP * sqrt(beta) -
-                    beta_derive_u3.x() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3y_du1x = (-detP * sqrt(beta) -
-                    beta_derive_u3.y() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3y_du1y = ((-(p2-p1).squaredNorm() + dotP) * sqrt(beta) -
-                    beta_derive_u3.y() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3x_du1x = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u3.x() * beta_derive_u1.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u3x_du1y =
+                (detP * sqrt(beta) - beta_derive_u3.x() * beta_derive_u1.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3y_du1x =
+                (-detP * sqrt(beta) - beta_derive_u3.y() * beta_derive_u1.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3y_du1y = ((-(p2 - p1).squaredNorm() + dotP) * sqrt(beta) -
+                                          beta_derive_u3.y() * beta_derive_u1.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             // u3_derive_u2 2
-            float alpha_derive_u3x_du2x = ((-dotP) * sqrt(alpha) -
-                    alpha_derive_u3.x() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3x_du2y = (detP * sqrt(alpha) -
-                    alpha_derive_u3.x() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3y_du2x = (-detP * sqrt(alpha) -
-                    alpha_derive_u3.y() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3y_du2y = ((-dotP) * sqrt(alpha) -
-                    alpha_derive_u3.y() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3x_du2x =
+                ((-dotP) * sqrt(alpha) - alpha_derive_u3.x() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3x_du2y =
+                (detP * sqrt(alpha) - alpha_derive_u3.x() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3y_du2x =
+                (-detP * sqrt(alpha) - alpha_derive_u3.y() * alpha_derive_u2.x() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3y_du2y =
+                ((-dotP) * sqrt(alpha) - alpha_derive_u3.y() * alpha_derive_u2.y() / (4.0 * sqrt(alpha))) / alpha;
 
-            float beta_derive_u3x_du2x = ((-dotP) * sqrt(beta) -
-                    beta_derive_u3.x() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3x_du2y = (-detP * sqrt(beta) -
-                    beta_derive_u3.x() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3y_du2x = (detP * sqrt(beta) -
-                    beta_derive_u3.y() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3y_du2y = ((-dotP) * sqrt(beta) -
-                    beta_derive_u3.y() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3x_du2x =
+                ((-dotP) * sqrt(beta) - beta_derive_u3.x() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3x_du2y =
+                (-detP * sqrt(beta) - beta_derive_u3.x() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3y_du2x =
+                (detP * sqrt(beta) - beta_derive_u3.y() * beta_derive_u2.x() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3y_du2y =
+                ((-dotP) * sqrt(beta) - beta_derive_u3.y() * beta_derive_u2.y() / (4.0 * sqrt(beta))) / beta;
             // u3_derive_u3 2
-            float alpha_derive_u3x_du3x = (((p2-p1).squaredNorm()) * sqrt(alpha) -
-                    alpha_derive_u3.x() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) / alpha;
-            float alpha_derive_u3y_du3y = (((p2-p1).squaredNorm()) * sqrt(alpha) -
-                    alpha_derive_u3.y() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) / alpha;
+            float alpha_derive_u3x_du3x = (((p2 - p1).squaredNorm()) * sqrt(alpha) -
+                                           alpha_derive_u3.x() * alpha_derive_u3.x() / (4.0 * sqrt(alpha))) /
+                                          alpha;
+            float alpha_derive_u3y_du3y = (((p2 - p1).squaredNorm()) * sqrt(alpha) -
+                                           alpha_derive_u3.y() * alpha_derive_u3.y() / (4.0 * sqrt(alpha))) /
+                                          alpha;
 
-            float beta_derive_u3x_du3x = (((p2-p1).squaredNorm()) * sqrt(beta) -
-                    beta_derive_u3.x() * beta_derive_u3.x() / (4.0 * sqrt(beta))) / beta;
-            float beta_derive_u3y_du3y = (((p2-p1).squaredNorm()) * sqrt(beta) -
-                    beta_derive_u3.y() * beta_derive_u3.y() / (4.0 * sqrt(beta))) / beta;
+            float beta_derive_u3x_du3x = (((p2 - p1).squaredNorm()) * sqrt(beta) -
+                                          beta_derive_u3.x() * beta_derive_u3.x() / (4.0 * sqrt(beta))) /
+                                         beta;
+            float beta_derive_u3y_du3y = (((p2 - p1).squaredNorm()) * sqrt(beta) -
+                                          beta_derive_u3.y() * beta_derive_u3.y() / (4.0 * sqrt(beta))) /
+                                         beta;
             if (h_derive_sigma1 > 0) {
                 MatrixXf g_pos_Hessian(size * 2, size * 2);
                 g_pos_Hessian.setZero();
                 // u1_derive_u1 2
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0]) = (alpha_derive_u1x_du1x + beta_derive_u1x_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u1x_du1x + beta_derive_u1x_du1x) / (2.0 * detP);
                 g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0] + 1) = 0.0;
                 g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0]) = 0.0;
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0] + 1) = (alpha_derive_u1y_du1y + beta_derive_u1y_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u1y_du1y + beta_derive_u1y_du1y) / (2.0 * detP);
                 // u1_derive_u2 2
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1]) = (alpha_derive_u1x_du2x + beta_derive_u1x_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1] + 1) = (alpha_derive_u1x_du2y + beta_derive_u1x_du2y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1]) = (alpha_derive_u1y_du2x + beta_derive_u1y_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1] + 1) = (alpha_derive_u1y_du2y + beta_derive_u1y_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u1x_du2x + beta_derive_u1x_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u1x_du2y + beta_derive_u1x_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u1y_du2x + beta_derive_u1y_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u1y_du2y + beta_derive_u1y_du2y) / (2.0 * detP);
                 // u1_derive_u3 2
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2]) = (alpha_derive_u1x_du3x + beta_derive_u1x_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2] + 1) = (alpha_derive_u1x_du3y + beta_derive_u1x_du3y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2]) = (alpha_derive_u1y_du3x + beta_derive_u1y_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2] + 1)= (alpha_derive_u1y_du3y + beta_derive_u1y_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u1x_du3x + beta_derive_u1x_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u1x_du3y + beta_derive_u1x_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u1y_du3x + beta_derive_u1y_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u1y_du3y + beta_derive_u1y_du3y) / (2.0 * detP);
                 // u2_derive_u1 2
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0]) = (alpha_derive_u2x_du1x + beta_derive_u2x_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0] + 1) = (alpha_derive_u2x_du1y + beta_derive_u2x_du1y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0]) = (alpha_derive_u2y_du1x + beta_derive_u2y_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0] + 1) = (alpha_derive_u2y_du1y + beta_derive_u2y_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u2x_du1x + beta_derive_u2x_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u2x_du1y + beta_derive_u2x_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u2y_du1x + beta_derive_u2y_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u2y_du1y + beta_derive_u2y_du1y) / (2.0 * detP);
                 // u2_derive_u2 2
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1]) = (alpha_derive_u2x_du2x + beta_derive_u2x_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u2x_du2x + beta_derive_u2x_du2x) / (2.0 * detP);
                 g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1] + 1) = 0.0;
                 g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1]) = 0.0;
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1] + 1) = (alpha_derive_u2y_du2y + beta_derive_u2y_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u2y_du2y + beta_derive_u2y_du2y) / (2.0 * detP);
                 // u2_derive_u3 2
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2]) = (alpha_derive_u2x_du3x + beta_derive_u2x_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2] + 1) = (alpha_derive_u2x_du3y + beta_derive_u2x_du3y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2]) = (alpha_derive_u2y_du3x + beta_derive_u2y_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2] + 1) = (alpha_derive_u2y_du3y + beta_derive_u2y_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u2x_du3x + beta_derive_u2x_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u2x_du3y + beta_derive_u2x_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u2y_du3x + beta_derive_u2y_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u2y_du3y + beta_derive_u2y_du3y) / (2.0 * detP);
                 // u3_derive_u1 2
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0]) = (alpha_derive_u3x_du1x + beta_derive_u3x_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0] + 1) = (alpha_derive_u3x_du1y + beta_derive_u3x_du1y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0]) = (alpha_derive_u3y_du1x + beta_derive_u3y_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0] + 1) = (alpha_derive_u3y_du1y + beta_derive_u3y_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u3x_du1x + beta_derive_u3x_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u3x_du1y + beta_derive_u3x_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u3y_du1x + beta_derive_u3y_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u3y_du1y + beta_derive_u3y_du1y) / (2.0 * detP);
                 // u3_derive_u2 2
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1]) = (alpha_derive_u3x_du2x + beta_derive_u3x_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1] + 1) = (alpha_derive_u3x_du2y + beta_derive_u3x_du2y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1]) = (alpha_derive_u3y_du2x + beta_derive_u3y_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1] + 1) = (alpha_derive_u3y_du2y + beta_derive_u3y_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u3x_du2x + beta_derive_u3x_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u3x_du2y + beta_derive_u3x_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u3y_du2x + beta_derive_u3y_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u3y_du2y + beta_derive_u3y_du2y) / (2.0 * detP);
                 // u3_derive_u3 2
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2]) = (alpha_derive_u3x_du3x + beta_derive_u3x_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u3x_du3x + beta_derive_u3x_du3x) / (2.0 * detP);
                 g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2] + 1) = 0.0;
                 g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2]) = 0.0;
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2] + 1) = (alpha_derive_u3y_du3y + beta_derive_u3y_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u3y_du3y + beta_derive_u3y_du3y) / (2.0 * detP);
                 Hessian += h_derive_sigma1 * g_pos_Hessian;
             }
             if (h_derive_sigma2 > 0) {
                 MatrixXf g_pos_Hessian(size * 2, size * 2);
                 g_pos_Hessian.setZero();
                 // u1_derive_u1 2
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0]) = (alpha_derive_u1x_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u1x_du1x) / (2.0 * detP);
                 g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0] + 1) = 0.0;
                 g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0]) = 0.0;
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0] + 1) = (alpha_derive_u1y_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u1y_du1y) / (2.0 * detP);
                 // u1_derive_u2 2
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1]) = (alpha_derive_u1x_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1] + 1) = (alpha_derive_u1x_du2y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1]) = (alpha_derive_u1y_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1] + 1) = (alpha_derive_u1y_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u1x_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u1x_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u1y_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u1y_du2y) / (2.0 * detP);
                 // u1_derive_u3 2
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2]) = (alpha_derive_u1x_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2] + 1) = (alpha_derive_u1x_du3y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2]) = (alpha_derive_u1y_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2] + 1)= (alpha_derive_u1y_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u1x_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u1x_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u1y_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u1y_du3y) / (2.0 * detP);
                 // u2_derive_u1 2
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0]) = (alpha_derive_u2x_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0] + 1) = (alpha_derive_u2x_du1y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0]) = (alpha_derive_u2y_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0] + 1) = (alpha_derive_u2y_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u2x_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u2x_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u2y_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u2y_du1y) / (2.0 * detP);
                 // u2_derive_u2 2
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1]) = (alpha_derive_u2x_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u2x_du2x) / (2.0 * detP);
                 g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1] + 1) = 0.0;
                 g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1]) = 0.0;
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1] + 1) = (alpha_derive_u2y_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u2y_du2y) / (2.0 * detP);
                 // u2_derive_u3 2
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2]) = (alpha_derive_u2x_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2] + 1) = (alpha_derive_u2x_du3y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2]) = (alpha_derive_u2y_du3x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2] + 1) = (alpha_derive_u2y_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u2x_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u2x_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u2y_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u2y_du3y) / (2.0 * detP);
                 // u3_derive_u1 2
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0]) = (alpha_derive_u3x_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0] + 1) = (alpha_derive_u3x_du1y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0]) = (alpha_derive_u3y_du1x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0] + 1) = (alpha_derive_u3y_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u3x_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u3x_du1y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0]) =
+                    (alpha_derive_u3y_du1x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (alpha_derive_u3y_du1y) / (2.0 * detP);
                 // u3_derive_u2 2
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1]) = (alpha_derive_u3x_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1] + 1) = (alpha_derive_u3x_du2y) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1]) = (alpha_derive_u3y_du2x) / (2.0 * detP);
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1] + 1) = (alpha_derive_u3y_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u3x_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u3x_du2y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1]) =
+                    (alpha_derive_u3y_du2x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (alpha_derive_u3y_du2y) / (2.0 * detP);
                 // u3_derive_u3 2
-                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2]) = (alpha_derive_u3x_du3x) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2]) =
+                    (alpha_derive_u3x_du3x) / (2.0 * detP);
                 g_pos_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2] + 1) = 0.0;
                 g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2]) = 0.0;
-                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2] + 1) = (alpha_derive_u3y_du3y) / (2.0 * detP);
+                g_pos_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (alpha_derive_u3y_du3y) / (2.0 * detP);
                 Hessian += h_derive_sigma2 * g_pos_Hessian;
             } else {
                 MatrixXf g_neg_Hessian(size * 2, size * 2);
                 g_neg_Hessian.setZero();
                 // u1_derive_u1 2
-                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0]) = (-beta_derive_u1x_du1x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0]) =
+                    (-beta_derive_u1x_du1x) / (2.0 * detP);
                 g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][0] + 1) = 0.0;
                 g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0]) = 0.0;
-                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0] + 1) = (-beta_derive_u1y_du1y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (-beta_derive_u1y_du1y) / (2.0 * detP);
                 // u1_derive_u2 2
-                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1]) = (-beta_derive_u1x_du2x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1] + 1) = (-beta_derive_u1x_du2y) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1]) = (-beta_derive_u1y_du2x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1] + 1) = (-beta_derive_u1y_du2y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1]) =
+                    (-beta_derive_u1x_du2x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][1] + 1) =
+                    (-beta_derive_u1x_du2y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1]) =
+                    (-beta_derive_u1y_du2x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (-beta_derive_u1y_du2y) / (2.0 * detP);
                 // u1_derive_u3 2
-                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2]) = (-beta_derive_u1x_du3x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2] + 1) = (-beta_derive_u1x_du3y) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2]) = (-beta_derive_u1y_du3x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2] + 1)= (-beta_derive_u1y_du3y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2]) =
+                    (-beta_derive_u1x_du3x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0], 2 * faces_index[it->first][2] + 1) =
+                    (-beta_derive_u1x_du3y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2]) =
+                    (-beta_derive_u1y_du3x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][0] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (-beta_derive_u1y_du3y) / (2.0 * detP);
                 // u2_derive_u1 2
-                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0]) = (-beta_derive_u2x_du1x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0] + 1) = (-beta_derive_u2x_du1y) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0]) = (-beta_derive_u2y_du1x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0] + 1) = (-beta_derive_u2y_du1y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0]) =
+                    (-beta_derive_u2x_du1x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][0] + 1) =
+                    (-beta_derive_u2x_du1y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0]) =
+                    (-beta_derive_u2y_du1x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (-beta_derive_u2y_du1y) / (2.0 * detP);
                 // u2_derive_u2 2
-                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1]) = (-beta_derive_u2x_du2x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1]) =
+                    (-beta_derive_u2x_du2x) / (2.0 * detP);
                 g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][1] + 1) = 0.0;
                 g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1]) = 0.0;
-                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1] + 1) = (-beta_derive_u2y_du2y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (-beta_derive_u2y_du2y) / (2.0 * detP);
                 // u2_derive_u3 2
-                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2]) = (-beta_derive_u2x_du3x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2] + 1) = (-beta_derive_u2x_du3y) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2]) = (-beta_derive_u2y_du3x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2] + 1) = (-beta_derive_u2y_du3y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2]) =
+                    (-beta_derive_u2x_du3x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1], 2 * faces_index[it->first][2] + 1) =
+                    (-beta_derive_u2x_du3y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2]) =
+                    (-beta_derive_u2y_du3x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][1] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (-beta_derive_u2y_du3y) / (2.0 * detP);
                 // u3_derive_u1 2
-                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0]) = (-beta_derive_u3x_du1x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0] + 1) = (-beta_derive_u3x_du1y) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0]) = (-beta_derive_u3y_du1x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0] + 1) = (-beta_derive_u3y_du1y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0]) =
+                    (-beta_derive_u3x_du1x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][0] + 1) =
+                    (-beta_derive_u3x_du1y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0]) =
+                    (-beta_derive_u3y_du1x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][0] + 1) =
+                    (-beta_derive_u3y_du1y) / (2.0 * detP);
                 // u3_derive_u2 2
-                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1]) = (-beta_derive_u3x_du2x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1] + 1) = (-beta_derive_u3x_du2y) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1]) = (-beta_derive_u3y_du2x) / (2.0 * detP);
-                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1] + 1) = (-beta_derive_u3y_du2y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1]) =
+                    (-beta_derive_u3x_du2x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][1] + 1) =
+                    (-beta_derive_u3x_du2y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1]) =
+                    (-beta_derive_u3y_du2x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][1] + 1) =
+                    (-beta_derive_u3y_du2y) / (2.0 * detP);
                 // u3_derive_u3 2
-                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2]) = (-beta_derive_u3x_du3x) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2]) =
+                    (-beta_derive_u3x_du3x) / (2.0 * detP);
                 g_neg_Hessian(2 * faces_index[it->first][2], 2 * faces_index[it->first][2] + 1) = 0.0;
                 g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2]) = 0.0;
-                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2] + 1) = (-beta_derive_u3y_du3y) / (2.0 * detP);
+                g_neg_Hessian(2 * faces_index[it->first][2] + 1, 2 * faces_index[it->first][2] + 1) =
+                    (-beta_derive_u3y_du3y) / (2.0 * detP);
                 Hessian += h_derive_sigma2 * g_neg_Hessian;
             }
         }
     }
-    cout<<"energy1="<<total_energy<<endl;
-//    for (int i = 0; i < n; ++i) {
-//        int cur_pos = boundry.boundry[i];
-//        int next_pos = boundry.boundry[(i + 1) % n];
-//        // boundry barrier function
-//        float E_ev = 0;
-//        float edge_len = (uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[next_pos]->position).norm();
-//        for(int j = 0; j < n; ++j) {
-//            if(j != cur_pos && j != next_pos) {
-//                float tmp = ((uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[j]->position).norm() +
-//                        (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm() - edge_len) / 2.0;
-//                float energy = pow(std::max(epsilon / tmp - 1.0, 0.0), 2.0);
-//                if (abs(energy) > 1e-4) {
-//                    float dist1 = (uv_mapping->vertex_map[cur_pos]->position - uv_mapping->vertex_map[j]->position).norm();
-//                    float dist2 = (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm();
-//                    gradient(2 * cur_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
-//                    gradient(2 * cur_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
-//                    gradient(2 * next_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len) / 2.0;
-//                    gradient(2 * next_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len) / 2.0;
-//                    gradient(2 * j, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2) / 2.0;
-//                    gradient(2 * j + 1, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2) / 2.0;
-//                }
-//                E_ev += energy;
-//            }
-//        }
-//        total_energy += lambda_barrier * E_ev;
-//    }
-    cout<<"energy2="<<total_energy<<endl;
+    cout << "energy1=" << total_energy << endl;
+    //    for (int i = 0; i < n; ++i) {
+    //        int cur_pos = boundry.boundry[i];
+    //        int next_pos = boundry.boundry[(i + 1) % n];
+    //        // boundry barrier function
+    //        float E_ev = 0;
+    //        float edge_len = (uv_mapping->vertex_map[cur_pos]->position -
+    //        uv_mapping->vertex_map[next_pos]->position).norm(); for(int j = 0; j < n; ++j) {
+    //            if(j != cur_pos && j != next_pos) {
+    //                float tmp = ((uv_mapping->vertex_map[cur_pos]->position -
+    //                uv_mapping->vertex_map[j]->position).norm() +
+    //                        (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm()
+    //                        - edge_len) / 2.0;
+    //                float energy = pow(std::max(epsilon / tmp - 1.0, 0.0), 2.0);
+    //                if (abs(energy) > 1e-4) {
+    //                    float dist1 = (uv_mapping->vertex_map[cur_pos]->position -
+    //                    uv_mapping->vertex_map[j]->position).norm(); float dist2 =
+    //                    (uv_mapping->vertex_map[next_pos]->position - uv_mapping->vertex_map[j]->position).norm();
+    //                    gradient(2 * cur_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len) / 2.0;
+    //                    gradient(2 * cur_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist1 - 1.0 / edge_len)
+    //                    / 2.0; gradient(2 * next_pos, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 / edge_len)
+    //                    / 2.0; gradient(2 * next_pos + 1, 0) += (epsilon / energy - 1.0) * (1.0 / dist2 + 1.0 /
+    //                    edge_len) / 2.0; gradient(2 * j, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2)
+    //                    / 2.0; gradient(2 * j + 1, 0) += -(epsilon / energy - 1.0) * (1.0 / dist1 + 1.0 / dist2)
+    //                    / 2.0;
+    //                }
+    //                E_ev += energy;
+    //            }
+    //        }
+    //        total_energy += lambda_barrier * E_ev;
+    //    }
+    cout << "energy2=" << total_energy << endl;
 }
 
-void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, VectorXf &uv_coord, float total_energy, int size) {
+void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, VectorXf &uv_coord, float total_energy,
+                                   int size) {
     // L-BFGS algorithm
     int M = 10;
     int iter = 1;
@@ -3761,9 +3666,9 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
     float error = 1e-4;
     float prev_energy = 0.0f;
     float energy_gap = total_energy - prev_energy;
-    while(total_energy > 100 && iter < 10000) {
-    //while(gradient.norm() > error || energy_gap > error || iter < 3) {
-        cout<<energy_gap<<","<<gradient.norm()<<endl;
+    while (total_energy > 100 && iter < 10000) {
+        // while(gradient.norm() > error || energy_gap > error || iter < 3) {
+        cout << energy_gap << "," << gradient.norm() << endl;
         VectorXf pk = -r;
         VectorXf prev_gradient = gradient;
         prev_energy = total_energy;
@@ -3771,7 +3676,7 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
         float alpha = 0.9;
         // find suitable step
         bool flip = false;
-        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
             Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
             Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
             Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
@@ -3779,43 +3684,45 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
             Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
             Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
             Matrix2f mat;
-            mat << u2.x() - u1.x(), u2.y() - u1.y(),
-                   u3.x() - u1.x(), u3.y() - u1.y();
+            mat << u2.x() - u1.x(), u2.y() - u1.y(), u3.x() - u1.x(), u3.y() - u1.y();
             if (mat.determinant() < 0)
-                cout<<"flipped="<<mat.determinant()<<",face="<<it->first<<endl;
+                cout << "flipped=" << mat.determinant() << ",face=" << it->first << endl;
 
             float a = (v3.y() - v1.y()) * (v2.x() - v1.x()) - (v3.x() - v1.x()) * (v2.y() - v1.y());
             float c = (u2.x() - u1.x()) * (u3.y() - u1.y()) - (u2.y() - u1.y()) * (u3.x() - u1.x());
             float b = (u2.x() - u1.x()) * (v3.y() - v1.y()) + (u3.y() - u1.y()) * (v2.x() - v1.x()) -
-                    ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
+                      ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
             float delta = pow(b, 2.0) - 4.0 * a * c;
             if (delta < 0)
                 continue;
             float root_1 = (-b - sqrt(delta)) / (2.0 * a);
             float root_2 = (-b + sqrt(delta)) / (2.0 * a);
-            float left = root_1 < root_2? root_1: root_2;
-            float right = root_1 > root_2? root_1: root_2;
+            float left = root_1 < root_2 ? root_1 : root_2;
+            float right = root_1 > root_2 ? root_1 : root_2;
             // cout<<"a="<<a<<", b="<<b<<", c="<<c<<endl;
             // cout<<"delta="<<delta<<",root="<<left<<", "<<right<<endl;
-            float candidate_t = (left > 0)? left : right;
+            float candidate_t = (left > 0) ? left : right;
             if (candidate_t <= 0.0)
                 continue;
             if (candidate_t < tmax)
                 tmax = candidate_t;
         }
-        cout<<"tmax="<<tmax<<endl;
+        cout << "tmax=" << tmax << endl;
         tmax *= alpha;
         do {
             total_energy = 0.0f;
             VectorXf tmp_coord_uv = uv_coord + tmax * pk;
             flip = false;
-            for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+            for (auto it = face_map.begin(); it != face_map.end(); ++it) {
                 Vector3f p1 = vertex_map[faces_index[it->first][0]]->position;
                 Vector3f p2 = vertex_map[faces_index[it->first][1]]->position;
                 Vector3f p3 = vertex_map[faces_index[it->first][2]]->position;
-                Vector2f u1 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][0], 0), tmp_coord_uv(2 * faces_index[it->first][0] + 1, 0));
-                Vector2f u2 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][1], 0), tmp_coord_uv(2 * faces_index[it->first][1] + 1, 0));
-                Vector2f u3 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][2], 0), tmp_coord_uv(2 * faces_index[it->first][2] + 1, 0));
+                Vector2f u1 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][0], 0),
+                                       tmp_coord_uv(2 * faces_index[it->first][0] + 1, 0));
+                Vector2f u2 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][1], 0),
+                                       tmp_coord_uv(2 * faces_index[it->first][1] + 1, 0));
+                Vector2f u3 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][2], 0),
+                                       tmp_coord_uv(2 * faces_index[it->first][2] + 1, 0));
                 Vector3f U1 = Vector3f(u1.x(), u1.y(), 0.0);
                 Vector3f U2 = Vector3f(u2.x(), u2.y(), 0.0);
                 Vector3f U3 = Vector3f(u3.x(), u3.y(), 0.0);
@@ -3823,18 +3730,18 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
                 Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
                 Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
                 Matrix2f mat;
-                mat << u2.x() - u1.x(), u2.y() - u1.y(),
-                       u3.x() - u1.x(), u3.y() - u1.y();
-                //cout<<"mat="<<mat<<endl;
+                mat << u2.x() - u1.x(), u2.y() - u1.y(), u3.x() - u1.x(), u3.y() - u1.y();
+                // cout<<"mat="<<mat<<endl;
                 // symmetric Dirichlet energy
                 // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
                 float orig_area = triangleArea<3>(p1, p2, p3);
                 float param_area = triangleArea<3>(U1, U2, U3);
                 float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
                 float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
-                                                         (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
-                                                        ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
-                //cout<<"param_area="<<param_area<<",det="<<mat.determinant()<<endl;
+                               (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
+                                  (4 * pow(orig_area, 2.0)) -
+                              ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
+                // cout<<"param_area="<<param_area<<",det="<<mat.determinant()<<endl;
                 total_energy += term1 * term2;
                 if (mat.determinant() <= 0.0 || isnan(mat.determinant())) {
                     flip = true;
@@ -3845,20 +3752,20 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
             if (energy_gap > 0.0 || flip)
                 tmax *= alpha;
             if (!flip)
-                cout<<"find energy="<<total_energy<<endl;
-            if(tmax < 1e-44) {
+                cout << "find energy=" << total_energy << endl;
+            if (tmax < 1e-44) {
                 break;
             }
-        }while(energy_gap > 0.0 || flip);
-        cout<<"find t="<<tmax<<endl;
-        if(tmax < 1e-44) {
+        } while (energy_gap > 0.0 || flip);
+        cout << "find t=" << tmax << endl;
+        if (tmax < 1e-44) {
             break;
         }
         uv_coord += tmax * pk;
         alpha = tmax;
-        for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
-            uv_mapping->vertex_map[it->first]->position = Vector3f(uv_coord(2 * it->first, 0),
-                                                                  uv_coord(2 * it->first + 1, 0), 0.0);
+        for (auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+            uv_mapping->vertex_map[it->first]->position =
+                Vector3f(uv_coord(2 * it->first, 0), uv_coord(2 * it->first + 1, 0), 0.0);
         }
         total_energy = 0.0;
         gradient.setZero();
@@ -3866,32 +3773,32 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
         updateGradientAndHessian(Hessian, gradient, total_energy, size, true);
         s_k.emplace_back(alpha * pk);
         if ((gradient - prev_gradient).norm() < 1e-6) {
-            for(int i = 0; i < size * 2; ++i)
+            for (int i = 0; i < size * 2; ++i)
                 gradient(i, 0) = gradient(i, 0) - 1e-6;
         }
         y_k.emplace_back(gradient - prev_gradient);
 
         rou_k.emplace_back(1.0 / ((gradient - prev_gradient).transpose() * (alpha * pk)));
         int store_num = s_k.size();
-        if(store_num > M) {
+        if (store_num > M) {
             s_k.pop_front();
             y_k.pop_front();
             rou_k.pop_front();
         }
         int bound = iter;
         int inc = 0;
-        if(iter > M) {
+        if (iter > M) {
             inc = iter - M;
             bound = M;
         }
         VectorXf q = gradient;
-        for(int i = bound - 1; i >= 0; --i) {
+        for (int i = bound - 1; i >= 0; --i) {
             alpha_k[i] = rou_k[i] * s_k[i].transpose() * q;
             q = q - alpha_k[i] * y_k[i];
         }
         r = q * ((s_k[bound - 1].transpose() * y_k[bound - 1]) / (y_k[bound - 1].transpose() * y_k[bound - 1]));
 
-        for(int i = 0; i < bound; ++i) {
+        for (int i = 0; i < bound; ++i) {
             r = r + s_k[i] * (alpha_k[i] - rou_k[i] * y_k[i].transpose() * r);
         }
         ++iter;
@@ -3899,16 +3806,17 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
     }
 }
 
-void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, VectorXf &uv_coord, float total_energy, int size) {
+void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, VectorXf &uv_coord, float total_energy,
+                                    int size) {
     // CM algorithm
     int iter = 1;
     VectorXf r = gradient;
     float error = 1e-4;
     float prev_energy = 0.0f;
     float energy_gap = total_energy - prev_energy;
-    while(total_energy > 100 && iter < 100) {
-    //while(gradient.norm() > error || energy_gap > error || iter < 3) {
-        cout<<energy_gap<<","<<gradient.norm()<<endl;
+    while (total_energy > 100 && iter < 100) {
+        // while(gradient.norm() > error || energy_gap > error || iter < 3) {
+        cout << energy_gap << "," << gradient.norm() << endl;
         VectorXf pk = -Hessian.inverse() * gradient;
         VectorXf prev_gradient = gradient;
         prev_energy = total_energy;
@@ -3916,7 +3824,7 @@ void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vecto
         float alpha = 0.9;
         // find suitable step
         bool flip = false;
-        for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
             Vector2f u1 = uv_mapping->vertex_map[faces_index[it->first][0]]->position.head<2>();
             Vector2f u2 = uv_mapping->vertex_map[faces_index[it->first][1]]->position.head<2>();
             Vector2f u3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position.head<2>();
@@ -3924,43 +3832,45 @@ void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vecto
             Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
             Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
             Matrix2f mat;
-            mat << u2.x() - u1.x(), u2.y() - u1.y(),
-                   u3.x() - u1.x(), u3.y() - u1.y();
+            mat << u2.x() - u1.x(), u2.y() - u1.y(), u3.x() - u1.x(), u3.y() - u1.y();
             if (mat.determinant() < 0)
-                cout<<"flipped="<<mat.determinant()<<",face="<<it->first<<endl;
+                cout << "flipped=" << mat.determinant() << ",face=" << it->first << endl;
 
             float a = (v3.y() - v1.y()) * (v2.x() - v1.x()) - (v3.x() - v1.x()) * (v2.y() - v1.y());
             float c = (u2.x() - u1.x()) * (u3.y() - u1.y()) - (u2.y() - u1.y()) * (u3.x() - u1.x());
             float b = (u2.x() - u1.x()) * (v3.y() - v1.y()) + (u3.y() - u1.y()) * (v2.x() - v1.x()) -
-                    ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
+                      ((u2.y() - u1.y()) * (v3.x() - v1.x()) + (u3.x() - u1.x()) * (v2.y() - v1.y()));
             float delta = pow(b, 2.0) - 4.0 * a * c;
             if (delta < 0)
                 continue;
             float root_1 = (-b - sqrt(delta)) / (2.0 * a);
             float root_2 = (-b + sqrt(delta)) / (2.0 * a);
-            float left = root_1 < root_2? root_1: root_2;
-            float right = root_1 > root_2? root_1: root_2;
+            float left = root_1 < root_2 ? root_1 : root_2;
+            float right = root_1 > root_2 ? root_1 : root_2;
             // cout<<"a="<<a<<", b="<<b<<", c="<<c<<endl;
             // cout<<"delta="<<delta<<",root="<<left<<", "<<right<<endl;
-            float candidate_t = (left > 0)? left : right;
+            float candidate_t = (left > 0) ? left : right;
             if (candidate_t <= 0.0)
                 continue;
             if (candidate_t < tmax)
                 tmax = candidate_t;
         }
-        cout<<"tmax="<<tmax<<endl;
+        cout << "tmax=" << tmax << endl;
         tmax *= alpha;
         do {
             total_energy = 0.0f;
             VectorXf tmp_coord_uv = uv_coord + tmax * pk;
             flip = false;
-            for(auto it = face_map.begin(); it != face_map.end(); ++it) {
+            for (auto it = face_map.begin(); it != face_map.end(); ++it) {
                 Vector3f p1 = vertex_map[faces_index[it->first][0]]->position;
                 Vector3f p2 = vertex_map[faces_index[it->first][1]]->position;
                 Vector3f p3 = vertex_map[faces_index[it->first][2]]->position;
-                Vector2f u1 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][0], 0), tmp_coord_uv(2 * faces_index[it->first][0] + 1, 0));
-                Vector2f u2 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][1], 0), tmp_coord_uv(2 * faces_index[it->first][1] + 1, 0));
-                Vector2f u3 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][2], 0), tmp_coord_uv(2 * faces_index[it->first][2] + 1, 0));
+                Vector2f u1 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][0], 0),
+                                       tmp_coord_uv(2 * faces_index[it->first][0] + 1, 0));
+                Vector2f u2 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][1], 0),
+                                       tmp_coord_uv(2 * faces_index[it->first][1] + 1, 0));
+                Vector2f u3 = Vector2f(tmp_coord_uv(2 * faces_index[it->first][2], 0),
+                                       tmp_coord_uv(2 * faces_index[it->first][2] + 1, 0));
                 Vector3f U1 = Vector3f(u1.x(), u1.y(), 0.0);
                 Vector3f U2 = Vector3f(u2.x(), u2.y(), 0.0);
                 Vector3f U3 = Vector3f(u3.x(), u3.y(), 0.0);
@@ -3968,18 +3878,18 @@ void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vecto
                 Vector2f v2 = Vector2f(pk(2 * faces_index[it->first][1], 0), pk(2 * faces_index[it->first][1] + 1, 0));
                 Vector2f v3 = Vector2f(pk(2 * faces_index[it->first][2], 0), pk(2 * faces_index[it->first][2] + 1, 0));
                 Matrix2f mat;
-                mat << u2.x() - u1.x(), u2.y() - u1.y(),
-                       u3.x() - u1.x(), u3.y() - u1.y();
-                //cout<<"mat="<<mat<<endl;
+                mat << u2.x() - u1.x(), u2.y() - u1.y(), u3.x() - u1.x(), u3.y() - u1.y();
+                // cout<<"mat="<<mat<<endl;
                 // symmetric Dirichlet energy
                 // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
                 float orig_area = triangleArea<3>(p1, p2, p3);
                 float param_area = triangleArea<3>(U1, U2, U3);
                 float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
                 float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
-                                                         (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) / (4 * pow(orig_area, 2.0)) -
-                                                        ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
-                //cout<<"param_area="<<param_area<<",det="<<mat.determinant()<<endl;
+                               (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
+                                  (4 * pow(orig_area, 2.0)) -
+                              ((u3 - u1).dot(u2 - u1) * (p3 - p1).dot(p2 - p1)) / (2 * pow(orig_area, 2.0));
+                // cout<<"param_area="<<param_area<<",det="<<mat.determinant()<<endl;
                 total_energy += term1 * term2;
                 if (mat.determinant() <= 0.0 || isnan(mat.determinant())) {
                     flip = true;
@@ -3990,20 +3900,20 @@ void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vecto
             if (energy_gap > 0.0 || flip)
                 tmax *= alpha;
             if (!flip)
-                cout<<"find energy="<<total_energy<<endl;
-            if(tmax < 1e-44) {
+                cout << "find energy=" << total_energy << endl;
+            if (tmax < 1e-44) {
                 break;
             }
-        }while(energy_gap > 0.0 || flip);
-        cout<<"find t="<<tmax<<endl;
-        if(tmax < 1e-44) {
+        } while (energy_gap > 0.0 || flip);
+        cout << "find t=" << tmax << endl;
+        if (tmax < 1e-44) {
             break;
         }
         uv_coord += tmax * pk;
         alpha = tmax;
-        for(auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
-            uv_mapping->vertex_map[it->first]->position = Vector3f(uv_coord(2 * it->first, 0),
-                                                                  uv_coord(2 * it->first + 1, 0), 0.0);
+        for (auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
+            uv_mapping->vertex_map[it->first]->position =
+                Vector3f(uv_coord(2 * it->first, 0), uv_coord(2 * it->first + 1, 0), 0.0);
         }
         total_energy = 0.0;
         gradient.setZero();
@@ -4059,7 +3969,7 @@ void PolygonMesh::getUVMap(int mode) {
 }
 
 void PolygonMesh::generateUV() {
-    //getUVMap(CotangentWeight);
+    // getUVMap(CotangentWeight);
     generateUVMap();
 }
 
@@ -4068,33 +3978,25 @@ void PolygonMesh::LaplaceBeltramiCompute() {
         int i = it->first;
         if (!vertex_map[i]->isBoundary) {
             unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(i);
-            float voronoi_area =
-                voronoiAreaCompute(std::move(edge_set), vertex_map[i]->position);
+            float voronoi_area = voronoiAreaCompute(std::move(edge_set), vertex_map[i]->position);
             // cout<<voronoi_area<<endl;
             int n = edge_set->size();
             vertex_map[i]->curvate = 0.0f;
             Vector3f sum(0.0f, 0.0f, 0.0f);
             for (int k = 0; k < n; ++k) {
-                Vector3f PQ =
-                    edge_set->at(k)->vertex->position - vertex_map[i]->position;
+                Vector3f PQ = edge_set->at(k)->vertex->position - vertex_map[i]->position;
                 HalfEdgeEdge *neighbor = edge_set->at(k)->pair->next;
-                Vector3f right_vec = vertex_map[i]->position -
-                                     edge_set->at(k)->next->vertex->position;
-                Vector3f left_vec =
-                    vertex_map[i]->position - neighbor->vertex->position;
-                Vector3f left_vec_pair = neighbor->next->vertex->position -
-                                         neighbor->vertex->position;
-                Vector3f right_vec_pair =
-                    edge_set->at(k)->vertex->position -
-                    edge_set->at(k)->next->vertex->position;
+                Vector3f right_vec = vertex_map[i]->position - edge_set->at(k)->next->vertex->position;
+                Vector3f left_vec = vertex_map[i]->position - neighbor->vertex->position;
+                Vector3f left_vec_pair = neighbor->next->vertex->position - neighbor->vertex->position;
+                Vector3f right_vec_pair = edge_set->at(k)->vertex->position - edge_set->at(k)->next->vertex->position;
                 float cos_alpha = left_vec.dot(left_vec_pair);
                 float cos_beta = right_vec.dot(right_vec_pair);
                 float sin_alpha = left_vec.cross(left_vec_pair).norm();
                 float sin_beta = right_vec.cross(right_vec_pair).norm();
                 sum += PQ * (cos_alpha / sin_alpha + cos_beta / sin_beta);
                 // cout<<"alpha="<<tanf(alpha)<<",beta="<<tanf(beta)<<endl;
-                vertex_map[i]->curvate +=
-                    PQ.norm() * (cos_alpha / sin_alpha + cos_beta / sin_beta);
+                vertex_map[i]->curvate += PQ.norm() * (cos_alpha / sin_alpha + cos_beta / sin_beta);
             }
             vertex_map[i]->curvate /= 2.0 * voronoi_area;
             vertex_map[i]->dir = sum; ///(4.0*voronoi_area);
@@ -4108,20 +4010,16 @@ void PolygonMesh::GaussBonnetCompute() {
         int i = it->first;
         if (!vertex_map[i]->isBoundary) {
             unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(i);
-            float voronoi_area =
-                voronoiAreaCompute(std::move(edge_set), vertex_map[i]->position);
+            float voronoi_area = voronoiAreaCompute(std::move(edge_set), vertex_map[i]->position);
             // cout<<voronoi_area<<endl;
             int n = edge_set->size();
             float sum = 0.0f;
             for (int k = 0; k < n; ++k) {
-                Vector3f left_vec =
-                    edge_set->at(k)->vertex->position - vertex_map[i]->position;
-                Vector3f right_vec = edge_set->at(k)->next->vertex->position -
-                                     vertex_map[i]->position;
+                Vector3f left_vec = edge_set->at(k)->vertex->position - vertex_map[i]->position;
+                Vector3f right_vec = edge_set->at(k)->next->vertex->position - vertex_map[i]->position;
                 // Vector3f PQ = edge_set->at(k)->vertex->position -
                 // vertex_map[i]->position;
-                float theta = acosf(left_vec.dot(right_vec) /
-                                    (left_vec.norm() * right_vec.norm()));
+                float theta = acosf(left_vec.dot(right_vec) / (left_vec.norm() * right_vec.norm()));
                 sum += theta;
             }
             vertex_map[i]->curvate = (2 * M_PI - sum) / voronoi_area;
@@ -4131,8 +4029,7 @@ void PolygonMesh::GaussBonnetCompute() {
 
 bool circle(Vector3f &a, Vector3f &b, Vector3f &c, Vector3f &o) {
     // Check that bc is a "right turn" from ab.
-    if ((b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y()) >
-        0)
+    if ((b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y()) > 0)
         return false;
 
     // Algorithm from O'Rourke 2ed p. 189.
@@ -4156,7 +4053,7 @@ bool circle(Vector3f &a, Vector3f &b, Vector3f &c, Vector3f &o) {
 }
 
 void PolygonMesh::generateVoronoi(std::shared_ptr<PolygonMesh> &voronoi) {
-    //std::map<Eigen::Vector3f, int, VectorCmp> vertex_set;
+    // std::map<Eigen::Vector3f, int, VectorCmp> vertex_set;
     std::unordered_set<int> vertex_set;
     int idx = 0;
     int face_idx = 0;
@@ -4173,8 +4070,7 @@ void PolygonMesh::generateVoronoi(std::shared_ptr<PolygonMesh> &voronoi) {
                     HalfEdgeVertex *u = edge_set->at(u_idx)->vertex;
                     Vector3f o;
                     int v_id;
-                    if (circle(vertex_map[i]->position, u->position,
-                               v->position, o)) {
+                    if (circle(vertex_map[i]->position, u->position, v->position, o)) {
                         int face_id = edge_set->at(j)->face->face_id;
                         if (vertex_set.find(face_id) == vertex_set.end()) {
                             voronoi->addVertex(face_id, o);
@@ -4235,8 +4131,7 @@ void PolygonMesh::meshImprove(std::map<Eigen::Vector3f, int, VectorCmp> &points_
     points_map.clear();
     for (int i = 0; i < n; ++i) {
         if (points_map.find(new_vertex[i]) == points_map.end())
-            points_map.insert(
-                pair<Vector3f, int>(new_vertex[i], points_map.size()));
+            points_map.insert(pair<Vector3f, int>(new_vertex[i], points_map.size()));
     }
 }
 
@@ -4248,4 +4143,4 @@ void PolygonMesh::scalePoints(int width, int height) {
     }
 }
 
-}
+} // namespace Vernon

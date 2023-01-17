@@ -50,14 +50,13 @@ public:
     std::list<int> topologicalSort();
     void printGraph();
     void verifycost();
-    void depthFirstTraverse(int idx, std::vector<Eigen::Vector3f> &v,
-                            std::vector<bool> &visited);
+    void depthFirstTraverse(int idx, std::vector<Eigen::Vector3f> &v, std::vector<bool> &visited);
     ~Graph();
     // private:
     // std::unordered_map<int, std::vector<EdgeNode *>> adjacent_table;
     std::unordered_map<int, std::unordered_map<int, EdgeNode *>> adjacent_table;
 };
 
-}
+} // namespace Vernon
 
 #endif // GRAPH_H

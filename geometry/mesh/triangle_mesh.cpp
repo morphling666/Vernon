@@ -4,11 +4,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-
-TriangleMesh::TriangleMesh()
-{
-
-}
+TriangleMesh::TriangleMesh() {}
 
 void TriangleMesh::loopSubdivision() {
     // if(non_triangle_face_index.size())
@@ -29,9 +25,7 @@ void TriangleMesh::loopSubdivision() {
         } else {
             // cout<<"3"<<endl;
             point = 3.0 * point / 8.0;
-            Vector3f cross_point = (edge->next->vertex->position +
-                                    edge->pair->next->vertex->position) /
-                                   8.0;
+            Vector3f cross_point = (edge->next->vertex->position + edge->pair->next->vertex->position) / 8.0;
             point += cross_point;
         }
         edge_point[it->first] = point;
@@ -66,10 +60,8 @@ void TriangleMesh::loopSubdivision() {
         vector<int> original_vertex_index;
         vector<int> edge_vertex_index;
         do {
-            pair<int, int> endpoint(tmp->vertex->vertex_id,
-                                    tmp->pair->vertex->vertex_id);
-            subdivision_mesh.addVertex(edge_point_index[endpoint],
-                                       edge_point[endpoint]);
+            pair<int, int> endpoint(tmp->vertex->vertex_id, tmp->pair->vertex->vertex_id);
+            subdivision_mesh.addVertex(edge_point_index[endpoint], edge_point[endpoint]);
             edge_vertex_index.emplace_back(edge_point_index[endpoint]);
             original_vertex_index.emplace_back(tmp->vertex->vertex_id);
             tmp = tmp->next;
@@ -111,8 +103,6 @@ void TriangleMesh::subdivision(SubdivisionType type, int level) {
     }
 }
 
-TriangleMesh::~TriangleMesh() {
-    reset();
-}
+TriangleMesh::~TriangleMesh() { reset(); }
 
-}
+} // namespace Vernon

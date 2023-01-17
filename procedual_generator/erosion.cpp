@@ -4,8 +4,9 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Erosion::Erosion(shared_ptr<PolygonMesh> &m, vector<float> &h,
-                 vector<Eigen::Vector3f> &pos, vector<float> &lift, int sim_step): step(sim_step) {
+Erosion::Erosion(shared_ptr<PolygonMesh> &m, vector<float> &h, vector<Eigen::Vector3f> &pos, vector<float> &lift,
+                 int sim_step)
+    : step(sim_step) {
     mesh = m;
     int size = h.size();
     nodes_position.resize(size);
@@ -37,7 +38,7 @@ void Erosion::run() {
         }
     }
     unordered_map<int, HalfEdgeVertex *> &vertex = mesh->getVertices();
-    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
+    for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         // it->second->position = nodes_position[it->first];
         it->second->position.x() = nodes_position[it->first].x();
         it->second->position.y() = nodes_position[it->first].z();
@@ -61,7 +62,6 @@ void Erosion::thermalErosion(int node_index) {
             nodes_position[vert_idx].z() = nodes_position[vert_idx].z() + ct * (delta - talus_angle);
         }
     }
-
 }
 
 void Erosion::hydraulicErosion(int node_index) {
@@ -85,8 +85,8 @@ void Erosion::hydraulicErosion(int node_index) {
     if (!candidate_size)
         return;
     int vert_idx = candidate_vert[rand() % candidate_size];
-    float delta_water = std::min(water_volume[node_index], nodes_position[node_index].z() +
-                                 water_volume[node_index] - nodes_position[vert_idx].z() - water_volume[vert_idx]);
+    float delta_water = std::min(water_volume[node_index], nodes_position[node_index].z() + water_volume[node_index] -
+                                                               nodes_position[vert_idx].z() - water_volume[vert_idx]);
     if (delta_water <= 0.0) {
         /*float after_erosion = nodes_position[node_index].z() + Kd * sediment[node_index];
         float delta_h = after_erosion - nodes_position[node_index].z();
@@ -113,7 +113,6 @@ void Erosion::hydraulicErosion(int node_index) {
             sediment[node_index] = 0.0;
         }
     }
-
 }
 
-}
+} // namespace Vernon

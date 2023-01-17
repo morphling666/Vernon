@@ -103,8 +103,7 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     MatrixXf b(plane->M + 1, plane->N + 1);
     for (size_t i = 0; i <= plane->M; ++i) {
         for (size_t j = 0; j <= plane->N; ++j) {
-            new_height[i][j] =
-                height[i][j] + dampling * (height[i][j] - old_height[i][j]);
+            new_height[i][j] = height[i][j] + dampling * (height[i][j] - old_height[i][j]);
             if (i > 0)
                 new_height[i][j] += rate * (height[i - 1][j] - height[i][j]);
             if (i < plane->M)
@@ -128,17 +127,13 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     for (size_t i = 0; i <= plane->M; ++i) {
         for (size_t j = 0; j <= plane->N; ++j) {
             if (i > 0)
-                new_height[i][j] +=
-                    rate * gamma * (velocity[i - 1][j] - velocity[i][j]);
+                new_height[i][j] += rate * gamma * (velocity[i - 1][j] - velocity[i][j]);
             if (i < plane->M)
-                new_height[i][j] +=
-                    rate * gamma * (velocity[i + 1][j] - velocity[i][j]);
+                new_height[i][j] += rate * gamma * (velocity[i + 1][j] - velocity[i][j]);
             if (j > 0)
-                new_height[i][j] +=
-                    rate * gamma * (velocity[i][j - 1] - velocity[i][j]);
+                new_height[i][j] += rate * gamma * (velocity[i][j - 1] - velocity[i][j]);
             if (j < plane->N)
-                new_height[i][j] +=
-                    rate * gamma * (velocity[i][j + 1] - velocity[i][j]);
+                new_height[i][j] += rate * gamma * (velocity[i][j + 1] - velocity[i][j]);
             old_height[i][j] = height[i][j];
             height[i][j] = new_height[i][j];
         }
@@ -157,4 +152,4 @@ void Fluid::postprocessStatus() {
     plane->updateVertex(particle);
 }
 
-}
+} // namespace Vernon

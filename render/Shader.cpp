@@ -27,9 +27,7 @@ void Shader::shaderInit(const string &vert, const string &frag) {
     }
 }
 
-GLuint Shader::getProgramID() {
-    return shader.programId();
-}
+GLuint Shader::getProgramID() { return shader.programId(); }
 
 void Shader::shaderBind() { shader.bind(); }
 
@@ -38,16 +36,12 @@ void Shader::shaderRelease() {
     shader.release();
 }
 
-void Shader::shaderDelete() {
-    shader.removeAllShaders();
-}
+void Shader::shaderDelete() { shader.removeAllShaders(); }
 
-void Shader::SetUniformLocation(void *value, UniformType type, size_t count,
-                                const std::string &name) {
+void Shader::SetUniformLocation(void *value, UniformType type, size_t count, const std::string &name) {
     GLuint loc = glGetUniformLocation(shader.programId(), name.c_str());
     if (type == MATRIX4x4) {
-        glUniformMatrix4fv(loc, count, GL_FALSE,
-                           static_cast<const GLfloat *>(value));
+        glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR4) {
         glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR3) {
@@ -64,8 +58,7 @@ void Shader::SetUniformLocation(void *value, UniformType type, size_t count,
 }
 
 void Shader::bindUniformBlock(const std::string &name) {
-    unsigned int uniformBlockIndex =
-        glGetUniformBlockIndex(shader.programId(), name.c_str());
+    unsigned int uniformBlockIndex = glGetUniformBlockIndex(shader.programId(), name.c_str());
     glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
 }
 
@@ -75,8 +68,6 @@ int Shader::allocateSamplerID() {
     return id;
 }
 
-Shader::~Shader() {
-    shader.removeAllShaders();
-}
+Shader::~Shader() { shader.removeAllShaders(); }
 
-}
+} // namespace Vernon

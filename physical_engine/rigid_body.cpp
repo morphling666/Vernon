@@ -122,8 +122,7 @@ void RigidBody::preprocessStatus(float delta_t) {
     for (auto it = particle.begin(); it != particle.end(); ++it) {
         int i = it->first;
         Eigen::Vector3f ri = particle[i] - centroid;
-        Ibody += m * (ri.transpose() * ri * Eigen::Matrix3f::Identity() -
-                      ri * ri.transpose());
+        Ibody += m * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
     }
     for (size_t i = 0; i < F_index.size(); ++i) {
         int index = F_index[i];
@@ -136,8 +135,7 @@ void RigidBody::preprocessStatus(float delta_t) {
     Eigen::Vector3f tmp_omega = delta_t * omega / 2.0f;
     Eigen::Quaternionf tmp_q(0.0f, tmp_omega.x(), tmp_omega.y(), tmp_omega.z());
     Eigen::Quaternion res = tmp_q * q;
-    q = Eigen::Quaternion(q.w() + res.w(), q.x() + res.x(), q.y() + res.y(),
-                          q.z() + res.z());
+    q = Eigen::Quaternion(q.w() + res.w(), q.x() + res.x(), q.y() + res.y(), q.z() + res.z());
     q.normalize();
     R = q.toRotationMatrix();
     // cout<<R<<endl;
@@ -159,7 +157,6 @@ void RigidBody::postprocessStatus() {
     }
     centroid = x;
     dynamic_cast<PolygonMesh *>(obj)->updateVertex(particle);
-
 }
 
 void RigidBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
@@ -200,19 +197,16 @@ void RigidBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) 
         Vector3f tmp_v = v + omega.cross(tmp);
         Vector3f v_N = (tmp_v.dot(Normal)) * Normal;
         Vector3f v_T = tmp_v - v_N;
-        float a =
-            max(0.0f, 1 - u_T * (1 + u_N) * v_N.lpNorm<1>() / v_T.lpNorm<1>());
+        float a = max(0.0f, 1 - u_T * (1 + u_N) * v_N.lpNorm<1>() / v_T.lpNorm<1>());
         Vector3f v_N_new = -u_N * v_N;
         Vector3f v_T_new = a * v_T;
         Vector3f v_new = v_N_new + v_T_new;
-        Matrix3f K = Matrix3f::Identity() / mass -
-                     Star(tmp) * Iinv.inverse() * Star(tmp);
+        Matrix3f K = Matrix3f::Identity() / mass - Star(tmp) * Iinv.inverse() * Star(tmp);
         Vector3f impluse = K.inverse() * (v_new - tmp_v);
         v += impluse / mass;
         omega += Iinv.inverse() * tmp.cross(impluse);
-        x = centroid + (rigid->aabb.maxVertex[1] - collide_point[1]) *
-                           (record_point - centroid).normalized();
+        x = centroid + (rigid->aabb.maxVertex[1] - collide_point[1]) * (record_point - centroid).normalized();
     }
 }
 
-}
+} // namespace Vernon

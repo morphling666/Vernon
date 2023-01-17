@@ -33,13 +33,13 @@ void ElasticBody::initStatus() {
     }
     faces_index = dynamic_cast<PolygonMesh *>(obj)->getFaceIndex();
     size_t faces = faces_index.size();
-    cout<<"p="<<size<<",f="<<faces<<endl;
-    for(size_t i = 0; i < faces; ++i) {
+    cout << "p=" << size << ",f=" << faces << endl;
+    for (size_t i = 0; i < faces; ++i) {
         size_t vert_size = faces_index[i].size();
         MatrixXf dim(3, vert_size - 1);
         Vector3f X0 = particle[faces_index[i][0]];
-        for(size_t j = 1; j < vert_size; ++j) {
-            dim.col(j-1) = particle[faces_index[i][j]] - X0;
+        for (size_t j = 1; j < vert_size; ++j) {
+            dim.col(j - 1) = particle[faces_index[i][j]] - X0;
         }
         Vector3f e10 = particle[faces_index[i][1]] - X0;
         Vector3f e20 = particle[faces_index[i][2]] - X0;
@@ -63,17 +63,13 @@ void ElasticBody::resetStatus() {
     }
 }
 
-void ElasticBody::preprocessStatus(float delta_t) {
-    StVKSolver(delta_t);
-}
-
+void ElasticBody::preprocessStatus(float delta_t) { StVKSolver(delta_t); }
 
 void ElasticBody::StVKSolver(float delta_t) {
     float lambda = 1000.0;
     float miu = 1000.0f;
-    switch(basic_elem) {
-    case TRIANGULAR:
-    {
+    switch (basic_elem) {
+    case TRIANGULAR: {
         for (auto it = particle.begin(); it != particle.end(); ++it) {
             int i = it->first;
             velocity[i] += force[i] / mass * delta_t;
@@ -82,12 +78,12 @@ void ElasticBody::StVKSolver(float delta_t) {
         }
         size_t face_size = faces_index.size();
         std::vector<Eigen::Matrix3f> F(face_size, Matrix3f::Zero());
-        for(size_t i = 0; i < face_size; ++i) {
+        for (size_t i = 0; i < face_size; ++i) {
             size_t vert_size = faces_index[i].size();
             MatrixXf dim(3, vert_size - 1);
             Vector3f X0 = particle[faces_index[i][0]];
-            for(size_t j = 1; j < vert_size; ++j) {
-                dim.col(j-1) = particle[faces_index[i][j]] - X0;
+            for (size_t j = 1; j < vert_size; ++j) {
+                dim.col(j - 1) = particle[faces_index[i][j]] - X0;
             }
             F[i] = dim * dim_inv[i];
             Matrix3f G = (F[i].transpose() * F[i] - Matrix3f::Identity()) / 2.0f;
@@ -96,9 +92,9 @@ void ElasticBody::StVKSolver(float delta_t) {
             Vector3f f1 = f.col(0);
             Vector3f f2 = f.col(1);
             Vector3f f0 = -f1 - f2;
-            cout<<"f1="<<f1<<endl;
-            cout<<"f2="<<f2<<endl;
-            cout<<"f0="<<f0<<endl;
+            cout << "f1=" << f1 << endl;
+            cout << "f2=" << f2 << endl;
+            cout << "f0=" << f0 << endl;
             force[particle[i][0]] += f0;
             force[particle[i][1]] += f1;
             force[particle[i][2]] += f2;
@@ -112,42 +108,37 @@ void ElasticBody::StVKSolver(float delta_t) {
     }
 }
 
-void ElasticBody::postprocessStatus() {
-    dynamic_cast<PolygonMesh *>(obj)->updateVertex(particle);
-}
+void ElasticBody::postprocessStatus() { dynamic_cast<PolygonMesh *>(obj)->updateVertex(particle); }
 
 void ElasticBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
-    if(pe->trait == CLOTH)
+    if (pe->trait == CLOTH)
         return;
     float dampling = 1.0;
-    if(pe->trait == RIGID_BODY) {
+    if (pe->trait == RIGID_BODY) {
         shared_ptr<RigidBody> rigid = dynamic_pointer_cast<RigidBody>(pe);
         Vector3f centroid = rigid->sbb.getCenter();
         float r = rigid->sbb.radius();
         for (size_t i = 0; i < particle.size(); ++i) {
-            if(rigid->box_type == SPHERE_BOX) {
+            if (rigid->box_type == SPHERE_BOX) {
                 pair<Vector3f, Vector3f> collide = rigid->sbb.getNormal(particle[i]);
                 if (rigid->sbb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
-                    Vector3f delta_v =
-                        collide.first / delta_t;
+                    Vector3f delta_v = collide.first / delta_t;
                     delta_v *= dampling;
                     velocity[i] += delta_v;
                     particle[i] = centroid + r * collide.second;
-
                 }
             } else if (rigid->box_type == AXIS_ALIGNED_BOX) {
                 pair<Vector3f, Vector3f> collide = rigid->aabb.getNormal(particle[i]);
                 if (rigid->aabb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
-                    Vector3f delta_v =
-                        collide.first / delta_t;
+                    Vector3f delta_v = collide.first / delta_t;
                     delta_v *= dampling;
                     velocity[i] += delta_v;
                     particle[i] += collide.first;
-                    cout<<"paricle="<<particle[i]<<endl;
+                    cout << "paricle=" << particle[i] << endl;
                 }
             }
         }
     }
 }
 
-}
+} // namespace Vernon

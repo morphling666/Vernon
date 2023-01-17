@@ -29,8 +29,7 @@ float sign(float x);
 
 /// \brief print helper function for gml::mat
 /// \param mat: glm matrix to be printed
-template<int row, int col>
-void printMatrix(glm::mat<row, col, float> &mat) {
+template <int row, int col> void printMatrix(glm::mat<row, col, float> &mat) {
     for (int i = 0; i < row; ++i) {
         for (int j = 0; j < col; ++j) {
             printf("%f ", mat[i][j]);
@@ -42,13 +41,12 @@ void printMatrix(glm::mat<row, col, float> &mat) {
 /// \brief dowmsamoling helper function
 /// \param data: full data to be down sampled
 /// \param freq: tsampling frequency
-template<typename T>
-void downSampling(std::vector<T> &data, float freq) {
+template <typename T> void downSampling(std::vector<T> &data, float freq) {
     assert(freq > 0);
     std::vector<T> tmp;
     int data_size = data.size();
     int stride = std::max(1, static_cast<int>(data_size * freq));
-    for(int i = 0; i < data_size; i += stride) {
+    for (int i = 0; i < data_size; i += stride) {
         tmp.emplace_back(data[i]);
     }
     data = tmp;
@@ -59,10 +57,7 @@ void downSampling(std::vector<T> &data, float freq) {
 /// \param b: right value
 /// \param t: factor in [0, 1]
 /// \return result of (1 - t) * a + t * b
-template<typename T>
-T lerp(T a, T b, T t) {
-    return a + t * (b - a);
-}
+template <typename T> T lerp(T a, T b, T t) { return a + t * (b - a); }
 
 /// \brief get the vector rotated along axis with theta in right-hand coord
 /// \param vec: origin vector
@@ -83,7 +78,7 @@ Eigen::Vector3f projection(const Eigen::Vector3f &normal, const Eigen::Vector3f 
 /// \param v2: vertex2 of triangle
 /// \param v3: vertex3 of triangle
 /// \return area of triangle enclosed by three vertices
-template<int Dynamic>
+template <int Dynamic>
 float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dynamic, 1> &v2,
                    Eigen::Matrix<float, Dynamic, 1> &v3) {
     return ((v2 - v1).cross(v3 - v1)).norm() / 2.0;
@@ -91,17 +86,16 @@ float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dy
 
 void dumpPixelToFile(const std::string &filename, int width, int height, void *pixels);
 
-int firstMissingPositive(std::vector<int>& nums);
+int firstMissingPositive(std::vector<int> &nums);
 
-int firstMissingNonNegative(std::unordered_set<int>& nums);
+int firstMissingNonNegative(std::unordered_set<int> &nums);
 
-bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2,
-                            double x3, double y3, double x4, double y4,
+bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4,
                             double *x, double *y);
 
 bool lineSegmentIntersectWithTriangle2D(const Eigen::Vector2f &x1, const Eigen::Vector2f &x2, const Eigen::Vector2f &x3,
                                         const Eigen::Vector2f &p1, const Eigen::Vector2f &p2);
 
-}
+} // namespace Vernon
 
 #endif

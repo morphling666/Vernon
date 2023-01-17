@@ -6,13 +6,9 @@ using namespace std;
 
 namespace Vernon {
 
-Logger::Logger(LoggerLevel l): level(l) {
-    log_file.open("vernon.log", ios_base::app);
-}
+Logger::Logger(LoggerLevel l) : level(l) { log_file.open("vernon.log", ios_base::app); }
 
-std::ostream &Logger::getStream() {
-    return log_file.is_open()? log_file: std::cout;
-}
+std::ostream &Logger::getStream() { return log_file.is_open() ? log_file : std::cout; }
 
 std::ostream &Logger::stream(const int line, const std::string &function) {
     time_t tm;
@@ -44,4 +40,4 @@ Logger::~Logger() {
         log_file.close();
 }
 
-}
+} // namespace Vernon

@@ -14,7 +14,7 @@ MicrofacetBRDF::MicrofacetBRDF() {
 MicrofacetBRDF::MicrofacetBRDF(double rough, double metal, NormalDistributionFunction *f) {
     F0 = Vector3f(0.04, 0.04, 0.04);
     metallic = metal;
-    //F0 = mix(F0, albedo, metallic);
+    // F0 = mix(F0, albedo, metallic);
     roughness = rough;
     NDF = f;
 }
@@ -28,8 +28,8 @@ Vector3f MicrofacetBRDF::computeBRDF(Vector3f &incident, Vector3f &outgoing, Vec
     double n_dot_v = max(n.dot(view_dir), 0.0f);
     double n_dot_l = max(n.dot(light_dir), 0.0f);
 
-    return computeFresnelTerm(h_dot_n) * computeShadowMaskingTerm(n_dot_l, n_dot_v) *
-           computeNormalDistribution(n, h) / max(4 * n_dot_v * n_dot_l, 0.001);
+    return computeFresnelTerm(h_dot_n) * computeShadowMaskingTerm(n_dot_l, n_dot_v) * computeNormalDistribution(n, h) /
+           max(4 * n_dot_v * n_dot_l, 0.001);
 }
 
 Vector3f MicrofacetBRDF::computeFresnelTerm(double h_dot_n) {
@@ -38,16 +38,14 @@ Vector3f MicrofacetBRDF::computeFresnelTerm(double h_dot_n) {
 }
 
 double MicrofacetBRDF::computeShadowMaskingTerm(double l_dot_n, double v_dot_n) {
-    //double k = pow(roughness + 1, 2) / 8;
+    // double k = pow(roughness + 1, 2) / 8;
     double k = pow(roughness, 2) / 2;
     double G_lh = l_dot_n / (l_dot_n * (1.0 - k) + k);
     double G_vh = v_dot_n / (v_dot_n * (1.0 - k) + k);
     return G_lh * G_vh;
 }
 
-double MicrofacetBRDF::computeNormalDistribution(Vector3f &n, Vector3f &h) {
-    return NDF->compute(n, h, roughness);
-}
+double MicrofacetBRDF::computeNormalDistribution(Vector3f &n, Vector3f &h) { return NDF->compute(n, h, roughness); }
 
 CLASS_REGISTER(BlinnPhongMaterial)
 CLASS_REGISTER(PBRMaterial)
@@ -105,15 +103,16 @@ void Material::setShader(const std::string &mat_shader) {
     target_file << mat_shader + main_str;
     template_file.close();
     target_file.close();
-    shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert", vernon_base_dir + "shaders/customed_material.frag");
+    shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert",
+                      vernon_base_dir + "shaders/customed_material.frag");
 }
 
 void Material::loadUniformData() {
-    for (auto &attr: uniform_attrs) {
-        //std::cout << "attr name="<<attr.name<<std::endl;
+    for (auto &attr : uniform_attrs) {
+        // std::cout << "attr name="<<attr.name<<std::endl;
         if (attr.name == "time_ms") {
             float time_ms = VernonTimer::getSceneRunningTime();
-            std::cout << "time ms="<<time_ms<<std::endl;
+            std::cout << "time ms=" << time_ms << std::endl;
             attr.ptr = &time_ms;
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
         } else if (attr.type == SAMPLER2D) {
@@ -129,17 +128,17 @@ void Material::loadUniformData() {
             if (attr.type == SCALE_INT) {
                 int val = std::any_cast<int>(attr.value);
                 attr.ptr = &val;
-//                int *val_ = new int;
-//                *val_ = std::any_cast<int>(attr.value);
-//                attr.ptr = val_;
+                //                int *val_ = new int;
+                //                *val_ = std::any_cast<int>(attr.value);
+                //                attr.ptr = val_;
                 // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == SCALE_FLOAT) {
                 float val = std::any_cast<float>(attr.value);
                 attr.ptr = &val;
-//                float *val_ = new float;
-//                *val_ = std::any_cast<float>(attr.value);
-//                attr.ptr = val_;
+                //                float *val_ = new float;
+                //                *val_ = std::any_cast<float>(attr.value);
+                //                attr.ptr = val_;
                 // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR2) {
@@ -148,14 +147,16 @@ void Material::loadUniformData() {
                 attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR3) {
-                // std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl;
-                // attr.ptr = std::any_cast<Eigen::Vector3f>(attr.value).data();
+                // std::cout << "attr name=" << attr.name << ",value="
+                // <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl; attr.ptr =
+                // std::any_cast<Eigen::Vector3f>(attr.value).data();
                 Eigen::Vector3f val = std::any_cast<Eigen::Vector3f>(attr.value);
                 attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR4) {
-                // std::cout << "attr name=" << attr.name << ",value=" <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl;
-                // attr.ptr = std::any_cast<Eigen::Vector4f>(attr.value).data();
+                // std::cout << "attr name=" << attr.name << ",value="
+                // <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl; attr.ptr =
+                // std::any_cast<Eigen::Vector4f>(attr.value).data();
                 Eigen::Vector4f val = std::any_cast<Eigen::Vector4f>(attr.value);
                 attr.ptr = val.data();
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
@@ -191,7 +192,7 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
-                   const Eigen::Vector3f &specular) {
+                                       const Eigen::Vector3f &specular) {
     type = BLINPHONG_MATERIAL;
     ambient_color = ambient;
     diffuse_color = diffuse;
@@ -240,19 +241,15 @@ BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &mate
 
 void BlinnPhongMaterial::loadUniformData() {
     int diffuseMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&diffuseMap, SAMPLER2D, 1,
-                                  "diffuseMap");
+    shader.SetUniformLocation(&diffuseMap, SAMPLER2D, 1, "diffuseMap");
 
     int normalMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1,
-                                  "normalMap");
+    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1, "normalMap");
 
     int emissiveMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1,
-                                  "emissiveMap");
+    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1, "emissiveMap");
     int occlusionMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1,
-                                  "occlusionMap");
+    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1, "occlusionMap");
 
     shader.SetUniformLocation(ambient_color.data(), VECTOR3, 1, "ka");
     shader.SetUniformLocation(diffuse_color.data(), VECTOR3, 1, "kd");
@@ -328,19 +325,15 @@ PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
 
 void PBRMaterial::loadUniformData() {
     int albedoMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&albedoMap, SAMPLER2D, 1,
-                                  "albedoMap");
+    shader.SetUniformLocation(&albedoMap, SAMPLER2D, 1, "albedoMap");
 
     int normalMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1,
-                                  "normalMap");
+    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1, "normalMap");
 
     int emissiveMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1,
-                                  "emissiveMap");
+    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1, "emissiveMap");
     int occlusionMap = shader.allocateSamplerID();
-    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1,
-                                  "occlusionMap");
+    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1, "occlusionMap");
     int EmuMap = shader.allocateSamplerID();
     shader.SetUniformLocation(&EmuMap, SAMPLER2D, 1, "EmuMap");
     int EavgMap = shader.allocateSamplerID();
@@ -364,14 +357,14 @@ void MaterialFactory::initMaterialFactory() {
     material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
 }
 
-void MaterialFactory::registerMaterial(const std::string &name, const std::shared_ptr<Material>& material) {
+void MaterialFactory::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
     material_library[name] = material;
 }
 
 void MaterialFactory::printMaterials() {
-    for(auto it = material_library.begin(); it != material_library.end(); ++it) {
-        cout<<"material name: "<<it->first<<", material type: "<<it->second->type<<endl;
+    for (auto it = material_library.begin(); it != material_library.end(); ++it) {
+        cout << "material name: " << it->first << ", material type: " << it->second->type << endl;
     }
 }
 
-}
+} // namespace Vernon

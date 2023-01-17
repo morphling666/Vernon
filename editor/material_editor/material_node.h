@@ -1,31 +1,28 @@
 #ifndef MATERIALNODE_H
 #define MATERIALNODE_H
 
+#include <any>
+#include <eigen3/Eigen/Eigen>
+#include <list>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
-#include <list>
-#include <string>
 #include <vector>
-#include <any>
-#include <eigen3/Eigen/Eigen>
 
-#include "render/material/material.h"
 #include "reflection/reflection.h"
+#include "render/material/material.h"
 
 namespace Vernon {
 
-class MaterialNode
-{
+class MaterialNode {
 public:
     MaterialNode() {}
-    template<typename T>
-    void insertInput(const std::string &name, T&& value) {
+    template <typename T> void insertInput(const std::string &name, T &&value) {
         node_inputs[name] = value;
         inputs_sequence.emplace_back(name);
     }
-    template<typename T>
-    void insertOutput(const std::string &name, T&& value) {
+    template <typename T> void insertOutput(const std::string &name, T &&value) {
         node_outputs[name] = value;
         outputs_sequence.emplace_back(name);
     }
@@ -33,36 +30,24 @@ public:
         node_name = name;
         node_id = id;
     }
-    template<typename T>
-    void insertNodeProperty(const std::string &name, const std::string &pname, T&& value) {
+    template <typename T> void insertNodeProperty(const std::string &name, const std::string &pname, T &&value) {
         node_property[name][pname] = value;
     }
-    template<typename T>
-    void setInput(const std::string &name, T&& value) {
-        node_inputs[name] = value;
-    }
-    template<typename T>
-    void setOutput(const std::string &name, T&& value) {
-        node_outputs[name] = value;
-    }
-    template<typename T>
-    void setValue(const std::string &name, T&& value) {
-        //std::cout << "type name=" << typeid (T).name() << std::endl;
+    template <typename T> void setInput(const std::string &name, T &&value) { node_inputs[name] = value; }
+    template <typename T> void setOutput(const std::string &name, T &&value) { node_outputs[name] = value; }
+    template <typename T> void setValue(const std::string &name, T &&value) {
+        // std::cout << "type name=" << typeid (T).name() << std::endl;
         if (node_inputs.find(name) != node_inputs.end()) {
             node_inputs[name] = value;
-            //std::decay_t<T> val = value;
+            // std::decay_t<T> val = value;
             _setInput(name, std::decay_t<T>(value));
         } else if (node_outputs.find(name) != node_inputs.end()) {
             node_outputs[name] = value;
             _setOutput(name, std::decay_t<T>(value));
         }
     }
-    virtual void _setInput(const std::string &name, std::any&& value) {
-
-    }
-    virtual void _setOutput(const std::string &name, std::any&& value) {
-
-    }
+    virtual void _setInput(const std::string &name, std::any &&value) {}
+    virtual void _setOutput(const std::string &name, std::any &&value) {}
     void setFunctionCode(const std::string &code) { function_code = code; }
     void codeClear() {
         function_code.clear();
@@ -76,26 +61,26 @@ public:
     std::string &getFunctionCode() { return function_code; }
     virtual void dumpUniformParameters(std::vector<UniformAttribute> &attrs) {
         std::string prefix = node_name + std::to_string(node_id) + "_";
-        for (auto &param: uniform_param_list) {
+        for (auto &param : uniform_param_list) {
             UniformAttribute attr;
             attr.name = prefix + param.first;
             attr.count = 1;
             attr.value = node_inputs[param.first];
-            if (node_inputs[param.first].type() == typeid (float)) {
+            if (node_inputs[param.first].type() == typeid(float)) {
                 attr.type = SCALE_FLOAT;
-            } else if (node_inputs[param.first].type() == typeid (int)) {
+            } else if (node_inputs[param.first].type() == typeid(int)) {
                 attr.type = SCALE_INT;
-            } else if (node_inputs[param.first].type() == typeid (Sampler2D)) {
+            } else if (node_inputs[param.first].type() == typeid(Sampler2D)) {
                 attr.type = SAMPLER2D;
-            } else if (node_inputs[param.first].type() == typeid (Eigen::Vector2f)) {
+            } else if (node_inputs[param.first].type() == typeid(Eigen::Vector2f)) {
                 attr.type = VECTOR2;
-            } else if (node_inputs[param.first].type() == typeid (Eigen::Vector3f)) {
+            } else if (node_inputs[param.first].type() == typeid(Eigen::Vector3f)) {
                 attr.type = VECTOR3;
-            } else if (node_inputs[param.first].type() == typeid (Eigen::Vector4f)) {
+            } else if (node_inputs[param.first].type() == typeid(Eigen::Vector4f)) {
                 attr.type = VECTOR4;
-            } else if (node_inputs[param.first].type() == typeid (Eigen::Matrix3f)) {
+            } else if (node_inputs[param.first].type() == typeid(Eigen::Matrix3f)) {
                 attr.type = MATRIX3x3;
-            } else if (node_inputs[param.first].type() == typeid (Eigen::Matrix4f)) {
+            } else if (node_inputs[param.first].type() == typeid(Eigen::Matrix4f)) {
                 attr.type = MATRIX4x4;
             }
             attrs.emplace_back(attr);
@@ -132,14 +117,13 @@ public:
     std::unordered_map<std::string, std::string> expr;
 };
 
-class BlinnPhongMaterialNode : public MaterialNode
-{
+class BlinnPhongMaterialNode : public MaterialNode {
 public:
     BlinnPhongMaterialNode() {
         insertInput<Eigen::Vector3f>("normal", Eigen::Vector3f(0.5, 0.5, 0.5));
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         BlinnPhongMaterial material;
-        reflection::TypeInfo<BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto&& var) {
+        reflection::TypeInfo<BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
             insertInput(name, var);
             field.property_list.forEach([&](auto property) {
@@ -147,10 +131,10 @@ public:
                 insertNodeProperty(name, property_name, property.value);
             });
         });
-        for(auto &property: node_property) {
-            std::cout << "input name: "<<property.first;
-            for(auto &p: property.second) {
-                std::cout << ", property name: "<<p.first;
+        for (auto &property : node_property) {
+            std::cout << "input name: " << property.first;
+            for (auto &p : property.second) {
+                std::cout << ", property name: " << p.first;
             }
             std::cout << std::endl;
         }
@@ -171,8 +155,7 @@ public:
     ~BlinnPhongMaterialNode() {}
 };
 
-class PBRMaterialNode : public MaterialNode
-{
+class PBRMaterialNode : public MaterialNode {
 public:
     PBRMaterialNode() {
         insertInput<Eigen::Vector3f>("base_color", Eigen::Vector3f::Zero());
@@ -180,7 +163,7 @@ public:
         insertInput<Eigen::Vector3f>("emissive_color", Eigen::Vector3f::Zero());
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         PBRMaterial material;
-        reflection::TypeInfo<PBRMaterial>::forEachVar(material, [&](auto field, auto&& var) {
+        reflection::TypeInfo<PBRMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
             insertInput(name, var);
             field.property_list.forEach([&](auto property) {
@@ -208,9 +191,7 @@ public:
 
 class ConstantNode : public MaterialNode {
 public:
-    ConstantNode() {
-        insertOutput<float>("out", 0.0);
-    }
+    ConstantNode() { insertOutput<float>("out", 0.0); }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "constant_" + std::to_string(node_id);
@@ -239,7 +220,7 @@ public:
     std::string &codeGenerate() override {
         function_code = "vec2 " + function_name + "() {\n\treturn ";
         function_code += "vec2(" + std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["out"]).x()) + ", " +
-                    std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["out"]).y()) + ");\n}\n";
+                         std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["out"]).y()) + ");\n}\n";
         return function_code;
     }
     ~ConstantVector2Node() {}
@@ -262,8 +243,8 @@ public:
     std::string &codeGenerate() override {
         function_code = "vec3 " + function_name + "() {\n\treturn ";
         function_code += "vec3(" + std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).x()) + ", " +
-                    std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).y()) + ", "+
-                    std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).z()) + ");\n}\n";
+                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).y()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).z()) + ");\n}\n";
         return function_code;
     }
     ~ConstantVector3Node() {}
@@ -286,9 +267,9 @@ public:
     std::string &codeGenerate() override {
         function_code = "vec4 " + function_name + "() {\n\treturn ";
         function_code += "vec4(" + std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).x()) + ", " +
-                    std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).y()) + ", "+
-                    std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).z()) + ", "+
-                    std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).w()) + ");\n}\n";
+                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).y()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).z()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).w()) + ");\n}\n";
         return function_code;
     }
     ~ConstantVector4Node() {}
@@ -306,7 +287,7 @@ public:
         node_outputs_expand["RGBA"].emplace_back(std::pair("A", 0.0f));
         node_outputs_expand["RGBA"].emplace_back(std::pair("RGB", Eigen::Vector3f::Zero()));
         Sampler2D sampler;
-        reflection::TypeInfo<Sampler2D>::forEachVar(sampler, [&](auto field, auto&& var) {
+        reflection::TypeInfo<Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
             std::string name = "Sampler";
             field.property_list.forEach([&](auto property) {
                 std::string property_name(property.name.data());
@@ -315,12 +296,12 @@ public:
         });
         expandable = true;
     }
-    void _setInput(const std::string &name, std::any&& value) override {
-        std::cout << "Sampler node set input="<<value.type().name()<<std::endl;
-        if (value.type() == typeid (std::string) && name == "Sampler") {
+    void _setInput(const std::string &name, std::any &&value) override {
+        std::cout << "Sampler node set input=" << value.type().name() << std::endl;
+        if (value.type() == typeid(std::string) && name == "Sampler") {
             insertInput<Sampler2D>("Sampler", Sampler2D(std::any_cast<std::string>(value)));
         } else {
-            std::cout << "sampler type name="<<value.type().name()<<std::endl;
+            std::cout << "sampler type name=" << value.type().name() << std::endl;
         }
     }
     void nodeInit(const std::string &name, int id) override {
@@ -329,32 +310,32 @@ public:
     }
 
     std::string &codeGenerate() override {
-        for (auto &input: node_inputs) {
+        for (auto &input : node_inputs) {
             if (inputs_connection.find(input.first) != inputs_connection.end()) {
-                if (node_inputs[input.first].type() == typeid (float)) {
+                if (node_inputs[input.first].type() == typeid(float)) {
                     param_list[input.first] = std::string("float " + input.first);
-                } else if (node_inputs[input.first].type() == typeid (int)) {
+                } else if (node_inputs[input.first].type() == typeid(int)) {
                     param_list[input.first] = std::string("int " + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Eigen::Vector2f)) {
+                } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                     param_list[input.first] = std::string("vec2 " + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Eigen::Vector3f)) {
+                } else if (node_inputs[input.first].type() == typeid(Eigen::Vector3f)) {
                     param_list[input.first] = std::string("vec3 " + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Eigen::Vector4f)) {
+                } else if (node_inputs[input.first].type() == typeid(Eigen::Vector4f)) {
                     param_list[input.first] = std::string("vec4 " + input.first);
                 }
             } else {
                 std::string prefix = node_name + std::to_string(node_id) + "_";
-                if (node_inputs[input.first].type() == typeid (float)) {
+                if (node_inputs[input.first].type() == typeid(float)) {
                     uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid (int)) {
+                } else if (node_inputs[input.first].type() == typeid(int)) {
                     uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Sampler2D)) {
+                } else if (node_inputs[input.first].type() == typeid(Sampler2D)) {
                     uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Eigen::Vector2f)) {
+                } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                     uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Eigen::Vector3f)) {
+                } else if (node_inputs[input.first].type() == typeid(Eigen::Vector3f)) {
                     uniform_param_list[input.first] = std::string("uniform vec3 " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid (Eigen::Vector4f)) {
+                } else if (node_inputs[input.first].type() == typeid(Eigen::Vector4f)) {
                     uniform_param_list[input.first] = std::string("uniform vec4 " + prefix + input.first);
                 }
                 function_code += uniform_param_list[input.first] + ";\n";
@@ -366,7 +347,7 @@ public:
         std::string prefix = node_name + std::to_string(node_id) + "_input_";
         std::string sampler_name = node_name + std::to_string(node_id) + "_Sampler";
         caller_code += function_name + "(" + sampler_name + ", ";
-        for (auto &param: param_list) {
+        for (auto &param : param_list) {
             caller_code += prefix + param.first;
         }
         caller_code += ").rgb;\n";
@@ -377,9 +358,7 @@ public:
 
 class TextureCoordNode : public MaterialNode {
 public:
-    TextureCoordNode() {
-        insertOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-    }
+    TextureCoordNode() { insertOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero()); }
     std::string &codeGenerate() override {
         function_code = "";
         return function_code;
@@ -393,9 +372,7 @@ public:
 
 class GlobalTimeNode : public MaterialNode {
 public:
-    GlobalTimeNode() {
-        insertOutput<float>("out", 0.0);
-    }
+    GlobalTimeNode() { insertOutput<float>("out", 0.0); }
     void dumpUniformParameters(std::vector<UniformAttribute> &attrs) override {
         UniformAttribute attr;
         attr.name = "time_ms";
@@ -442,24 +419,24 @@ public:
         if (A_index == -1 || B_index == -1) {
             return false;
         }
-        if (connection[A_index].second.type() == typeid (int)) {
+        if (connection[A_index].second.type() == typeid(int)) {
             setInput<int>("A", 0);
             setInput<int>("B", 0);
             setOutput<int>("out", 0);
             return true;
-        } else if (connection[A_index].second.type() == typeid (float)) {
+        } else if (connection[A_index].second.type() == typeid(float)) {
             return true;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector2f)) {
+        } else if (connection[A_index].second.type() == typeid(Eigen::Vector2f)) {
             setInput<Eigen::Vector2f>("A", Eigen::Vector2f::Zero());
             setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
             setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
             return true;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector3f)) {
+        } else if (connection[A_index].second.type() == typeid(Eigen::Vector3f)) {
             setInput<Eigen::Vector3f>("A", Eigen::Vector3f::Zero());
             setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
             setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
             return true;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector4f)) {
+        } else if (connection[A_index].second.type() == typeid(Eigen::Vector4f)) {
             setInput<Eigen::Vector4f>("A", Eigen::Vector4f::Zero());
             setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
             setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
@@ -553,9 +530,7 @@ public:
         }
         return false;*/
     }
-    std::string &codeGenerate() override {
-        return function_code;
-    }
+    std::string &codeGenerate() override { return function_code; }
     std::string &codeCaller() override {
         std::string prefix = node_name + std::to_string(node_id) + "_input_";
         caller_code += prefix + "A + " + prefix + "B;\n";
@@ -575,7 +550,7 @@ public:
         MaterialNode::nodeInit(name, id);
         function_name = "mult_" + std::to_string(node_id);
     }
-    bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection)  override {
+    bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) override {
         if (connection.size() != 2) {
             return false;
         }
@@ -591,85 +566,85 @@ public:
         if (A_index == -1 || B_index == -1) {
             return false;
         }
-        if (connection[A_index].second.type() == typeid (int)) {
+        if (connection[A_index].second.type() == typeid(int)) {
             setInput<int>("A", 0);
-            if (connection[B_index].second.type() == typeid (int)) {
+            if (connection[B_index].second.type() == typeid(int)) {
                 setInput<int>("B", 0);
                 setOutput<int>("out", 0);
                 return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
+            } else if (connection[B_index].second.type() == typeid(float)) {
                 setInput<float>("B", 0.0f);
                 setOutput<float>("out", 0.0f);
                 return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector2f)) {
+            } else if (connection[B_index].second.type() == typeid(Eigen::Vector2f)) {
                 setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
                 setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector3f)) {
+            } else if (connection[B_index].second.type() == typeid(Eigen::Vector3f)) {
                 setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
                 setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector4f)) {
+            } else if (connection[B_index].second.type() == typeid(Eigen::Vector4f)) {
                 setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
                 setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
                 return true;
             }
             return false;
-        } else if (connection[A_index].second.type() == typeid (float)) {
+        } else if (connection[A_index].second.type() == typeid(float)) {
             setInput<float>("A", 0.0f);
-            if (connection[B_index].second.type() == typeid (int)) {
+            if (connection[B_index].second.type() == typeid(int)) {
                 setInput<int>("B", 0);
                 setOutput<float>("out", 0);
                 return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
+            } else if (connection[B_index].second.type() == typeid(float)) {
                 setInput<float>("B", 0.0f);
                 setOutput<float>("out", 0.0f);
                 return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector2f)) {
+            } else if (connection[B_index].second.type() == typeid(Eigen::Vector2f)) {
                 setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
                 setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector3f)) {
+            } else if (connection[B_index].second.type() == typeid(Eigen::Vector3f)) {
                 setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
                 setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector4f)) {
+            } else if (connection[B_index].second.type() == typeid(Eigen::Vector4f)) {
                 setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
                 setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
                 return true;
             }
             return false;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector2f)) {
+        } else if (connection[A_index].second.type() == typeid(Eigen::Vector2f)) {
             setInput<Eigen::Vector2f>("A", Eigen::Vector2f::Zero());
-            if (connection[B_index].second.type() == typeid (int)) {
+            if (connection[B_index].second.type() == typeid(int)) {
                 setInput<int>("B", 0);
                 setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
+            } else if (connection[B_index].second.type() == typeid(float)) {
                 setInput<float>("B", 0.0f);
                 setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
                 return true;
             }
             return false;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector3f)) {
+        } else if (connection[A_index].second.type() == typeid(Eigen::Vector3f)) {
             setInput<Eigen::Vector3f>("A", Eigen::Vector3f::Zero());
-            if (connection[B_index].second.type() == typeid (int)) {
+            if (connection[B_index].second.type() == typeid(int)) {
                 setInput<int>("B", 0);
                 setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
+            } else if (connection[B_index].second.type() == typeid(float)) {
                 setInput<float>("B", 0.0f);
                 setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
                 return true;
             }
             return false;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector4f)) {
+        } else if (connection[A_index].second.type() == typeid(Eigen::Vector4f)) {
             setInput<Eigen::Vector4f>("A", Eigen::Vector4f::Zero());
-            if (connection[B_index].second.type() == typeid (int)) {
+            if (connection[B_index].second.type() == typeid(int)) {
                 setInput<int>("B", 0);
                 setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
                 return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
+            } else if (connection[B_index].second.type() == typeid(float)) {
                 setInput<float>("B", 0.0f);
                 setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
                 return true;
@@ -678,9 +653,7 @@ public:
         }
         return false;
     }
-    std::string &codeGenerate() override {
-        return function_code;
-    }
+    std::string &codeGenerate() override { return function_code; }
     std::string &codeCaller() override {
         std::string prefix = node_name + std::to_string(node_id) + "_input_";
         caller_code += prefix + "A * " + prefix + "B;\n";
@@ -691,8 +664,7 @@ public:
 
 class CustomedNode : public MaterialNode {
 public:
-    CustomedNode() {
-    }
+    CustomedNode() {}
     std::string &codeGenerate() { return function_code; }
     std::string &codeCaller() { return caller_code; }
     ~CustomedNode() {}
@@ -700,92 +672,92 @@ public:
 
 CLASS_REFLECTION(BlinnPhongMaterialNode)
 FIELD_BEGIN(BlinnPhongMaterialNode, "BlinnPhongMaterial")
-    FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
+REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(PBRMaterialNode)
 FIELD_BEGIN(PBRMaterialNode, "PBRMaterial")
-    FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
+REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantNode)
 FIELD_BEGIN(ConstantNode, "Constant")
-    FIELD(node_inputs, ConstantNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, ConstantNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, ConstantNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, ConstantNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Constants")
+REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantVector2Node)
 FIELD_BEGIN(ConstantVector2Node, "ConstantVector2")
-    FIELD(node_inputs, ConstantVector2Node, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, ConstantVector2Node, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, ConstantVector2Node, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, ConstantVector2Node, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Constants")
+REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantVector3Node)
 FIELD_BEGIN(ConstantVector3Node, "ConstantVector3")
-    FIELD(node_inputs, ConstantVector3Node, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, ConstantVector3Node, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, ConstantVector3Node, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, ConstantVector3Node, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Constants")
+REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantVector4Node)
 FIELD_BEGIN(ConstantVector4Node, "ConstantVector4")
-    FIELD(node_inputs, ConstantVector4Node, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, ConstantVector4Node, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, ConstantVector4Node, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, ConstantVector4Node, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Constants")
+REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(TextureSamplerNode)
 FIELD_BEGIN(TextureSamplerNode, "TextureSampler")
-    FIELD(node_inputs, TextureSamplerNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, TextureSamplerNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, TextureSamplerNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, TextureSamplerNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Samplers")
+REGISTER_TO_FC(MaterialNodeFactory, "Samplers")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(TextureCoordNode)
 FIELD_BEGIN(TextureCoordNode, "TextureCoord")
-    FIELD(node_inputs, TextureCoordNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, TextureCoordNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, TextureCoordNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, TextureCoordNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Inputs")
+REGISTER_TO_FC(MaterialNodeFactory, "Inputs")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(GlobalTimeNode)
 FIELD_BEGIN(GlobalTimeNode, "GlobalTime")
-    FIELD(node_inputs, GlobalTimeNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, GlobalTimeNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, GlobalTimeNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, GlobalTimeNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Inputs")
+REGISTER_TO_FC(MaterialNodeFactory, "Inputs")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(AddNode)
 FIELD_BEGIN(AddNode, "Add")
-    FIELD(node_inputs, AddNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, AddNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, AddNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, AddNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Utils")
+REGISTER_TO_FC(MaterialNodeFactory, "Utils")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(MultNode)
 FIELD_BEGIN(MultNode, "Mult")
-    FIELD(node_inputs, MultNode, PROPERTY("inputs", SERIALIZABLE))
-    FIELD(node_outputs, MultNode, PROPERTY("outputs", SERIALIZABLE))
+FIELD(node_inputs, MultNode, PROPERTY("inputs", SERIALIZABLE))
+FIELD(node_outputs, MultNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
-    REGISTER_TO_FC(MaterialNodeFactory, "Utils")
+REGISTER_TO_FC(MaterialNodeFactory, "Utils")
 CLASS_REFLECTION_END
 
-}
+} // namespace Vernon
 
 #endif // MATERIALNODE_H

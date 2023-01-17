@@ -2,12 +2,12 @@
 #define MAIN_EDITOR_VIEWER_H
 
 #include "Scene.h"
+#include "geometry/voronoi/voronoi.h"
 #include "utils/gltf.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
 #include "utils/marching_cubes.h"
 #include "utils/thread_pool.h"
-#include "geometry/voronoi/voronoi.h"
 
 #include <QFileDialog>
 #include <QKeyEvent>
@@ -28,8 +28,7 @@ QT_END_NAMESPACE
 
 class MainEditorViewer : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
-    explicit MainEditorViewer(QWidget *parent = nullptr):
-        QOpenGLWidget(parent) {
+    explicit MainEditorViewer(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
         scene = make_unique<Vernon::Scene>(width(), height());
         scene->setCurrentWindow(this);
         setFocusPolicy(Qt::StrongFocus);

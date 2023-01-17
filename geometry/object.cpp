@@ -3,8 +3,8 @@
 namespace Vernon {
 
 Coordinate::Coordinate() {
-   mode = MOVE_MODE;
-   origin.setZero();
+    mode = MOVE_MODE;
+    origin.setZero();
 }
 
 Coordinate::Coordinate(const Coordinate &cd) {
@@ -102,21 +102,12 @@ void Object::resetPhysicalTrait() {}
 
 void Object::generateUV() {}
 
-void Object::smooth(int level, bool is_global) {
+void Object::smooth(int level, bool is_global) {}
 
-}
+void Object::subdivision(SubdivisionType type, int level) {}
 
-void Object::subdivision(SubdivisionType type, int level) {
+void Object::generateLOD(int level) {}
 
-}
+void Object::addToScene(Scene *scene) { viewers = scene; }
 
-void Object::generateLOD(int level) {
-
-}
-
-void Object::addToScene(Scene *scene) {
-    viewers = scene;
-}
-
-
-}
+} // namespace Vernon

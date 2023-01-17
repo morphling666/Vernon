@@ -4,13 +4,10 @@ using namespace std;
 
 namespace Vernon {
 
-EngraveStroke::EngraveStroke(Scene *sc)
-    : ShadingStroke(sc) {
-
-}
+EngraveStroke::EngraveStroke(Scene *sc) : ShadingStroke(sc) {}
 
 void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
-    if(!scene->getSelectedObject().size()) {
+    if (!scene->getSelectedObject().size()) {
         return;
     }
     sample_points.emplace_back(pos);
@@ -24,13 +21,12 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
     if (sample_points.size() > 1) {
         curve.reset(new Curve(sample_points));
         vector<Vector3f> inter_points = curve->cubicSpineFit();
-        for(auto &p: inter_points) {
+        for (auto &p : inter_points) {
             glm::vec4 screen_pos(p.x(), p.y(), 1.0f, 1.0f);
-            //cout<<"p="<<p.x()<<", "<<p.y()<<endl;
+            // cout<<"p="<<p.x()<<", "<<p.y()<<endl;
             glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
-            Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w,
-                              world_pos.z / world_pos.w);
+            Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
@@ -44,7 +40,6 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             }
             strokeParameterize();
         }
-
     }
 }
 
@@ -54,7 +49,7 @@ void EngraveStroke::strokeTerminate() {
         if (uvValid(stroke_local_coord[*it].uv)) {
             float v = radius - stroke_local_coord[*it].uv.y();
             mesh->getVertices()[*it]->position -= v * scene->getCamera().direction;
-            //mesh->getVertices()[*it]->position -= v * mesh->getVertices()[*it]->normal;
+            // mesh->getVertices()[*it]->position -= v * mesh->getVertices()[*it]->normal;
         }
     }
     if (mesh)
@@ -69,4 +64,4 @@ void EngraveStroke::strokeTerminate() {
         mesh.reset();
 }
 
-}
+} // namespace Vernon

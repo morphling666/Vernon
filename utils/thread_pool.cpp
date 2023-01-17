@@ -1,5 +1,3 @@
 #include "thread_pool.h"
 
-namespace Vernon {
-
-}
+namespace Vernon {}

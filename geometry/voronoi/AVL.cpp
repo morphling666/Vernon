@@ -370,8 +370,7 @@ void AVL::printTree(AVLNode *node) {
                 q.push(t->rnode);
                 ++next_size;
             }
-            cout << "(" << t->value.focus.x() << "," << t->value.focus.y()
-                 << ") ";
+            cout << "(" << t->value.focus.x() << "," << t->value.focus.y() << ") ";
             q.pop();
         }
         prev_size = next_size;
@@ -382,8 +381,7 @@ void AVL::InorderTraverse(AVLNode *node) {
     if (!node)
         return;
     InorderTraverse(node->lnode);
-    cout << "(" << node->value.focus.x() << "," << node->value.focus.y()
-         << ") ";
+    cout << "(" << node->value.focus.x() << "," << node->value.focus.y() << ") ";
     InorderTraverse(node->rnode);
 }
 
@@ -422,4 +420,4 @@ vector<AVLNode *> &AVL::updateBeachLine(float BeachLine) {
     return *node_list;
 }
 
-}
+} // namespace Vernon

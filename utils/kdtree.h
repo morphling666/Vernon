@@ -25,19 +25,15 @@ public:
     KdTree() {}
     KdTree(std::vector<Eigen::Vector3f> &points);
     std::vector<int> *kNN(float radius, int k, Eigen::Vector3f &v);
-    std::vector<int> *verify(float radius, int k,
-                             std::vector<Eigen::Vector3f> &points,
-                             Eigen::Vector3f &v);
+    std::vector<int> *verify(float radius, int k, std::vector<Eigen::Vector3f> &points, Eigen::Vector3f &v);
     void printNode();
 
 private:
-    KdTreeNode *generateNode(KdTreeNode *parent,
-                             std::vector<Eigen::Vector3f> &points, int left,
-                             int right, int split);
+    KdTreeNode *generateNode(KdTreeNode *parent, std::vector<Eigen::Vector3f> &points, int left, int right, int split);
     KdTreeNode *root;
     size_t size;
 };
 
-}
+} // namespace Vernon
 
 #endif // KDTREE_H

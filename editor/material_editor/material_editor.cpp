@@ -2,13 +2,10 @@
 #include "editor/main_editor.h"
 #include "ui_material_editor.h"
 #include <QGridLayout>
-#include <QSpinBox>
 #include <QLineEdit>
+#include <QSpinBox>
 
-MaterialEditor::MaterialEditor(QWidget *parent) :
-    QMainWindow(parent),
-    ui(new Ui::MaterialEditor)
-{
+MaterialEditor::MaterialEditor(QWidget *parent) : QMainWindow(parent), ui(new Ui::MaterialEditor) {
     ui->setupUi(this);
     ui->property_panel->setTabText(0, "Parameter");
     ui->property_panel->setTabText(1, "Property");
@@ -21,11 +18,10 @@ MaterialEditor::MaterialEditor(QWidget *parent) :
     ui->edit_panel->menu.addAction("CustomedNode");
     ui->edit_panel->menu.addAction("ConstantNode");
     ui->edit_panel->menu.addAction("AddNode");
-    connect(ui->actioncompile, SIGNAL(triggered()), this,
-            SLOT(compileMaterial()));
+    connect(ui->actioncompile, SIGNAL(triggered()), this, SLOT(compileMaterial()));
     addCategory();
     setAttribute(Qt::WA_DeleteOnClose);
-    std::cout<<"init_window="<<this<<std::endl;
+    std::cout << "init_window=" << this << std::endl;
 }
 
 void MaterialEditor::addCategory() {
@@ -59,8 +55,8 @@ void MaterialEditor::compileMaterial() {
 
 void MaterialEditor::moveNodeToEditPanel(const QString &name, const QPoint &pos) {
     QPoint local_pos = ui->edit_panel->mapFromGlobal(pos);
-    if (local_pos.x() >= 0 && local_pos.x() <= ui->edit_panel->geometry().width() &&
-            local_pos.y() >= 0 && local_pos.y() <= ui->edit_panel->geometry().height()) {
+    if (local_pos.x() >= 0 && local_pos.x() <= ui->edit_panel->geometry().width() && local_pos.y() >= 0 &&
+        local_pos.y() <= ui->edit_panel->geometry().height()) {
         ui->edit_panel->createNode(name, local_pos);
     }
 }
@@ -192,8 +188,7 @@ void MaterialEditor::propertyPanelDisplay(MaterialNodeWidget *wn_widget) {
     cur_widget->setLayout(grid_layout);*/
 }
 
-MaterialEditor::~MaterialEditor()
-{
+MaterialEditor::~MaterialEditor() {
     MainEditor *main_editor = dynamic_cast<MainEditor *>(parent());
     main_editor->material_editor = NULL;
     delete tree_widget;

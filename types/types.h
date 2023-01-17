@@ -1,47 +1,44 @@
 #ifndef TYPES_H
 #define TYPES_H
 
+#include "reflection/reflection.h"
 #include <eigen3/Eigen/Eigen>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <memory>
-#include "reflection/reflection.h"
 
 namespace Vernon {
 
 enum VernonResult { VERNON_SUCCESS, VERNON_ERROR };
 
-template <typename T>
-struct reflection::TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
+template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
     static constexpr std::string_view name = "Eigen::Vector2";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T&(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::x), attr},
-        reflection::Field{"y", static_cast<T&(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::y), attr},
+        reflection::Field{"x", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::x), attr},
+        reflection::Field{"y", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::y), attr},
     };
 };
 
-template <typename T>
-struct reflection::TypeInfo<Eigen::Vector<T, 3>> : reflection::TypeInfoBase<Eigen::Vector<T, 3>> {
+template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 3>> : reflection::TypeInfoBase<Eigen::Vector<T, 3>> {
     static constexpr std::string_view name = "Eigen::Vector3";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T&(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::x), attr},
-        reflection::Field{"y", static_cast<T&(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::y), attr},
-        reflection::Field{"z", static_cast<T&(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::z), attr},
+        reflection::Field{"x", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::x), attr},
+        reflection::Field{"y", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::y), attr},
+        reflection::Field{"z", static_cast<T &(Eigen::Vector<T, 3>::*)()>(&Eigen::Vector<T, 3>::z), attr},
     };
 };
 
-template <typename T>
-struct reflection::TypeInfo<Eigen::Vector<T, 4>> : reflection::TypeInfoBase<Eigen::Vector<T, 4>> {
+template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 4>> : reflection::TypeInfoBase<Eigen::Vector<T, 4>> {
     static constexpr std::string_view name = "Eigen::Vector4";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::x), attr},
-        reflection::Field{"y", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::y), attr},
-        reflection::Field{"z", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::z), attr},
-        reflection::Field{"w", static_cast<T&(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::w), attr},
+        reflection::Field{"x", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::x), attr},
+        reflection::Field{"y", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::y), attr},
+        reflection::Field{"z", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::z), attr},
+        reflection::Field{"w", static_cast<T &(Eigen::Vector<T, 4>::*)()>(&Eigen::Vector<T, 4>::w), attr},
     };
 };
 
@@ -50,13 +47,13 @@ struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eig
     static constexpr std::string_view name = "Eigen::Quaternion";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
-        reflection::Field{"x", static_cast<T&(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::x), attr},
-        reflection::Field{"y", static_cast<T&(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::y), attr},
-        reflection::Field{"z", static_cast<T&(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::z), attr},
-        reflection::Field{"w", static_cast<T&(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::w), attr},
+        reflection::Field{"x", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::x), attr},
+        reflection::Field{"y", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::y), attr},
+        reflection::Field{"z", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::z), attr},
+        reflection::Field{"w", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::w), attr},
     };
 };
 
-}
+} // namespace Vernon
 
 #endif

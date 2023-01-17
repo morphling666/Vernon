@@ -5,16 +5,15 @@
 
 namespace Vernon {
 
-class VoxelMesh: public Object
-{
+class VoxelMesh : public Object {
 public:
     VoxelMesh();
     ~VoxelMesh() {}
+
 protected:
     TriangleMesh triangular_mesh;
-
 };
 
-}
+} // namespace Vernon
 
 #endif // VOXEL_MESH_H

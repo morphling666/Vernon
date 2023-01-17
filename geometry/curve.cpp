@@ -6,7 +6,7 @@ namespace Vernon {
 
 Curve::Curve(std::vector<Eigen::Vector2f> &points) {
     sample_size = points.size();
-    for(auto &p : points) {
+    for (auto &p : points) {
         ControlPoint.emplace_back(p.x());
         ControlPoint.emplace_back(p.y());
         ControlPoint.emplace_back(0.0);
@@ -15,7 +15,7 @@ Curve::Curve(std::vector<Eigen::Vector2f> &points) {
 
 Curve::Curve(std::vector<Eigen::Vector3f> &points) {
     sample_size = points.size();
-    for(auto &p : points) {
+    for (auto &p : points) {
         ControlPoint.emplace_back(p.x());
         ControlPoint.emplace_back(p.y());
         ControlPoint.emplace_back(p.z());
@@ -33,9 +33,7 @@ std::vector<Eigen::Vector3f> &Curve::cubicSpineFit() {
     return interpolation_points;
 }
 
-void Curve::renderCurve() {
-    draw(interpolation_points.size(), InterpolationPoint, GL_LINE_STRIP);
-}
+void Curve::renderCurve() { draw(interpolation_points.size(), InterpolationPoint, GL_LINE_STRIP); }
 
 void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
     //顶点数组对象：Vertex Array Object，VAO
@@ -49,10 +47,8 @@ void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 3 * idx * sizeof(GLfloat), point.data(),
-                 GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                          (void *)0);
+    glBufferData(GL_ARRAY_BUFFER, 3 * idx * sizeof(GLfloat), point.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
     glDrawArrays(mode, 0, idx); // draw point
     glDeleteVertexArrays(1, &VAO);
@@ -115,31 +111,22 @@ void Curve::ComputeStride(std::vector<float> &t, int mode) {
     }
 }
 
-float Curve::CubicCompute(int i, float x, vector<float> &t,
-                          Eigen::VectorXf &vec_M, Eigen::VectorXf &h,
-                          int x_y_z) {
+float Curve::CubicCompute(int i, float x, vector<float> &t, Eigen::VectorXf &vec_M, Eigen::VectorXf &h, int x_y_z) {
     float sum = 0.0f;
     if (i == 0) {
         float vec_m = (t.size() > 2) ? vec_M(i) : 0;
         sum += vec_m * pow(x, 3) / (6 * t[1]);
-        sum +=
-            (ControlPoint[3 * (i + 1) + x_y_z] / t[1] - vec_m * t[1] / 6) * x;
+        sum += (ControlPoint[3 * (i + 1) + x_y_z] / t[1] - vec_m * t[1] / 6) * x;
         sum += (ControlPoint[3 * i + x_y_z] / t[1]) * (t[1] - x);
     } else if (i > 0 && i == t.size() - 2) {
         sum += vec_M(i - 1) * pow(t[i + 1] - x, 3) / (6 * h(i - 1));
         sum += (ControlPoint[3 * (i + 1) + x_y_z] / h(i - 1)) * (x - t[i]);
-        sum += (ControlPoint[3 * i + x_y_z] / h(i - 1) -
-                vec_M(i - 1) * h(i - 1) / 6) *
-               (t[i + 1] - x);
+        sum += (ControlPoint[3 * i + x_y_z] / h(i - 1) - vec_M(i - 1) * h(i - 1) / 6) * (t[i + 1] - x);
     } else {
         sum += vec_M(i - 1) * pow(t[i + 1] - x, 3) / (6 * h(i - 1));
         sum += vec_M(i) * pow(x - t[i], 3) / (6 * h(i - 1));
-        sum += (ControlPoint[3 * (i + 1) + x_y_z] / h(i - 1) -
-                vec_M(i) * h(i - 1) / 6) *
-               (x - t[i]);
-        sum += (ControlPoint[3 * i + x_y_z] / h(i - 1) -
-                vec_M(i - 1) * h(i - 1) / 6) *
-               (t[i + 1] - x);
+        sum += (ControlPoint[3 * (i + 1) + x_y_z] / h(i - 1) - vec_M(i) * h(i - 1) / 6) * (x - t[i]);
+        sum += (ControlPoint[3 * i + x_y_z] / h(i - 1) - vec_M(i - 1) * h(i - 1) / 6) * (t[i + 1] - x);
     }
     return sum;
 }
@@ -161,25 +148,14 @@ void Curve::CubicSplineCurve(vector<float> &t) {
         Eigen::VectorXf vz(n - 1);
         for (int i = 0; i < n - 1; i++) {
             h(i) = t[i + 2] - t[i + 1];
-            bx(i) = 6 *
-                    (ControlPoint[3 * (i + 2)] - ControlPoint[3 * (i + 1)]) /
-                    h(i);
-            by(i) = 6 *
-                    (ControlPoint[3 * (i + 2) + 1] -
-                     ControlPoint[3 * (i + 1) + 1]) /
-                    h(i);
-            bz(i) = 6 *
-                    (ControlPoint[3 * (i + 2) + 2] -
-                     ControlPoint[3 * (i + 1) + 2]) /
-                    h(i);
+            bx(i) = 6 * (ControlPoint[3 * (i + 2)] - ControlPoint[3 * (i + 1)]) / h(i);
+            by(i) = 6 * (ControlPoint[3 * (i + 2) + 1] - ControlPoint[3 * (i + 1) + 1]) / h(i);
+            bz(i) = 6 * (ControlPoint[3 * (i + 2) + 2] - ControlPoint[3 * (i + 1) + 2]) / h(i);
             if (i == 0) {
                 u(i) = 2 * (h(i) + t[1] - t[0]);
-                vx(i) = bx(i) -
-                        6 * (ControlPoint[3] - ControlPoint[0]) / (t[1] - t[0]);
-                vy(i) = by(i) -
-                        6 * (ControlPoint[4] - ControlPoint[1]) / (t[1] - t[0]);
-                vz(i) = bz(i) -
-                        6 * (ControlPoint[5] - ControlPoint[2]) / (t[1] - t[0]);
+                vx(i) = bx(i) - 6 * (ControlPoint[3] - ControlPoint[0]) / (t[1] - t[0]);
+                vy(i) = by(i) - 6 * (ControlPoint[4] - ControlPoint[1]) / (t[1] - t[0]);
+                vz(i) = bz(i) - 6 * (ControlPoint[5] - ControlPoint[2]) / (t[1] - t[0]);
             } else {
                 u(i) = 2 * (h(i) + h(i - 1));
                 vx(i) = bx(i) - bx(i - 1);
@@ -205,15 +181,15 @@ void Curve::CubicSplineCurve(vector<float> &t) {
         for (int i = 0; i < n; ++i) {
             for (float s = t[i]; s <= t[i + 1]; s += 0.01f) {
                 Eigen::Vector3f inter_point(CubicCompute(i, s, t, vec_Mx, h, 0), CubicCompute(i, s, t, vec_My, h, 1),
-                                     CubicCompute(i, s, t, vec_Mz, h, 2));
+                                            CubicCompute(i, s, t, vec_Mz, h, 2));
                 InterpolationPoint.push_back(inter_point.x());
                 InterpolationPoint.push_back(inter_point.y());
                 InterpolationPoint.push_back(inter_point.z());
                 interpolation_points.emplace_back(inter_point);
             }
         }
-//        int size = InterpolationPoint.size() / 3;
-//        draw(size, InterpolationPoint, GL_LINE_STRIP);
+        //        int size = InterpolationPoint.size() / 3;
+        //        draw(size, InterpolationPoint, GL_LINE_STRIP);
     }
 }
 
@@ -279,16 +255,13 @@ void Curve::Polynomial(int n) {
         float smallest = ControlPoint[0];
         float biggest = ControlPoint[0];
         for (int i = 0; i < n; ++i) {
-            biggest =
-                (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
-            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i]
-                                                        : smallest;
+            biggest = (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
+            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i] : smallest;
         }
         int gap = (int)((biggest - smallest) / stride);
         for (int j = 0; j < gap + 1; ++j) {
             InterpolationPoint.push_back(smallest + j * stride);
-            InterpolationPoint.push_back(
-                PolynomialCompute(InterpolationPoint[3 * j], vec_a, n));
+            InterpolationPoint.push_back(PolynomialCompute(InterpolationPoint[3 * j], vec_a, n));
             InterpolationPoint.push_back(0.0f);
         }
         if (n > 1)
@@ -314,9 +287,7 @@ void Curve::Gauss(int n) {
         Eigen::MatrixXf mat_x(n, n);
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++)
-                mat_x(i, j) =
-                    exp(-pow(ControlPoint[3 * i] - ControlPoint[3 * j], 2) /
-                        (2 * 1.0f));
+                mat_x(i, j) = exp(-pow(ControlPoint[3 * i] - ControlPoint[3 * j], 2) / (2 * 1.0f));
         }
         Eigen::VectorXf vec_b(n);
         vec_b = mat_x.inverse() * vec_y;
@@ -324,16 +295,13 @@ void Curve::Gauss(int n) {
         float smallest = ControlPoint[0];
         float biggest = ControlPoint[0];
         for (int i = 0; i < n; ++i) {
-            biggest =
-                (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
-            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i]
-                                                        : smallest;
+            biggest = (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
+            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i] : smallest;
         }
         int gap = (int)((biggest - smallest) / stride);
         for (int j = 0; j < gap + 1; ++j) {
             InterpolationPoint.push_back(smallest + j * stride);
-            InterpolationPoint.push_back(
-                b0 + GaussCompute(smallest + j * stride, vec_b, n));
+            InterpolationPoint.push_back(b0 + GaussCompute(smallest + j * stride, vec_b, n));
             InterpolationPoint.push_back(0.0f);
         }
         if (n > 1)
@@ -367,16 +335,13 @@ void Curve::LeastSquaresMethod(int n, int m) {
         float smallest = ControlPoint[0];
         float biggest = ControlPoint[0];
         for (int i = 0; i < n; ++i) {
-            biggest =
-                (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
-            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i]
-                                                        : smallest;
+            biggest = (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
+            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i] : smallest;
         }
         int gap = (int)((biggest - smallest) / stride);
         for (int j = 0; j < gap + 1; ++j) {
             InterpolationPoint.push_back(smallest + j * stride);
-            InterpolationPoint.push_back(
-                LeastSquaresCompute(InterpolationPoint[3 * j], vec_b, m));
+            InterpolationPoint.push_back(LeastSquaresCompute(InterpolationPoint[3 * j], vec_b, m));
             InterpolationPoint.push_back(0.0f);
             // InterpolationPoint[3*j] = smallest + j*stride;
             // InterpolationPoint[3*j+1] =
@@ -411,16 +376,13 @@ void Curve::RidgeRegression(int n, int m) {
         float smallest = ControlPoint[0];
         float biggest = ControlPoint[0];
         for (int i = 0; i < n; ++i) {
-            biggest =
-                (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
-            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i]
-                                                        : smallest;
+            biggest = (ControlPoint[3 * i] > biggest) ? ControlPoint[3 * i] : biggest;
+            smallest = (ControlPoint[3 * i] < smallest) ? ControlPoint[3 * i] : smallest;
         }
         int gap = (int)((biggest - smallest) / stride);
         for (int j = 0; j < gap + 1; ++j) {
             InterpolationPoint.push_back(smallest + j * stride);
-            InterpolationPoint.push_back(
-                LeastSquaresCompute(InterpolationPoint[3 * j], vec_b, m));
+            InterpolationPoint.push_back(LeastSquaresCompute(InterpolationPoint[3 * j], vec_b, m));
             InterpolationPoint.push_back(0.0f);
         }
         if (n > 1)
@@ -522,8 +484,7 @@ void Curve::ChaikinMethod(int n, int power, int level) {
                     InterpolationPoint.push_back(mat_p1(i, 1));
                     InterpolationPoint.push_back(mat_p1(i, 2));
                 }
-                draw(InterpolationPoint.size() / 3, InterpolationPoint,
-                     GL_LINE_STRIP);
+                draw(InterpolationPoint.size() / 3, InterpolationPoint, GL_LINE_STRIP);
             } else {
                 mat_p0.resize(row, 3);
                 mat_p0 = mat_p1;
@@ -551,14 +512,11 @@ void Curve::InterpolationSubvision(int n, float alpha, int level) {
                         mat_transform(i, j) = 1.0f;
                     else if ((i % 2) && (i / 2 == j))
                         mat_transform(i, j) = 0.5 + alpha / 2;
-                    else if ((i % 2) &&
-                             (i / 2 == (((j - 1) < 0) ? j + row - 1 : j - 1)))
+                    else if ((i % 2) && (i / 2 == (((j - 1) < 0) ? j + row - 1 : j - 1)))
                         mat_transform(i, j) = 0.5 + alpha / 2;
-                    else if ((i % 2) &&
-                             (i / 2 == (((j - 2) < 0) ? j + row - 2 : j - 2)))
+                    else if ((i % 2) && (i / 2 == (((j - 2) < 0) ? j + row - 2 : j - 2)))
                         mat_transform(i, j) = -alpha / 2;
-                    else if ((i % 2) &&
-                             (i / 2 == (((j - 3) < 0) ? j + row - 3 : j - 3)))
+                    else if ((i % 2) && (i / 2 == (((j - 3) < 0) ? j + row - 3 : j - 3)))
                         mat_transform(i, j) = -alpha / 2;
                     else
                         mat_transform(i, j) = 0.0f;
@@ -574,8 +532,7 @@ void Curve::InterpolationSubvision(int n, float alpha, int level) {
                     InterpolationPoint.push_back(mat_p1(i, 1));
                     InterpolationPoint.push_back(mat_p1(i, 2));
                 }
-                draw(InterpolationPoint.size() / 3, InterpolationPoint,
-                     GL_LINE_LOOP);
+                draw(InterpolationPoint.size() / 3, InterpolationPoint, GL_LINE_LOOP);
             } else {
                 mat_p0.resize(row, 3);
                 mat_p0 = mat_p1;
@@ -584,4 +541,4 @@ void Curve::InterpolationSubvision(int n, float alpha, int level) {
     }
 }
 
-}
+} // namespace Vernon

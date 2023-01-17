@@ -1,8 +1,8 @@
 #ifndef MAIN_EDITOR_H
 #define MAIN_EDITOR_H
 
-#include <QMainWindow>
 #include "material_editor/material_editor.h"
+#include <QMainWindow>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -16,6 +16,7 @@ public:
     MainEditor(QWidget *parent = nullptr);
     ~MainEditor();
     MaterialEditor *material_editor;
+
 private:
     Ui::MainEditor *ui;
 public slots:

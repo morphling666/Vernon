@@ -15,32 +15,32 @@ CLASS_REGISTER(AddNode)
 CLASS_REGISTER(MultNode)
 
 std::string &MaterialNode::codeGenerate() {
-    for (auto &input: node_inputs) {
+    for (auto &input : node_inputs) {
         if (inputs_connection.find(input.first) != inputs_connection.end()) {
-            if (node_inputs[input.first].type() == typeid (float)) {
+            if (node_inputs[input.first].type() == typeid(float)) {
                 param_list[input.first] = std::string("float " + input.first);
-            } else if (node_inputs[input.first].type() == typeid (int)) {
+            } else if (node_inputs[input.first].type() == typeid(int)) {
                 param_list[input.first] = std::string("int " + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector2f)) {
+            } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                 param_list[input.first] = std::string("vec2 " + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector3f)) {
+            } else if (node_inputs[input.first].type() == typeid(Eigen::Vector3f)) {
                 param_list[input.first] = std::string("vec3 " + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector4f)) {
+            } else if (node_inputs[input.first].type() == typeid(Eigen::Vector4f)) {
                 param_list[input.first] = std::string("vec4 " + input.first);
             }
         } else {
             std::string prefix = node_name + std::to_string(node_id) + "_";
-            if (node_inputs[input.first].type() == typeid (float)) {
+            if (node_inputs[input.first].type() == typeid(float)) {
                 uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid (int)) {
+            } else if (node_inputs[input.first].type() == typeid(int)) {
                 uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Sampler2D)) {
+            } else if (node_inputs[input.first].type() == typeid(Sampler2D)) {
                 uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector2f)) {
+            } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                 uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector3f)) {
+            } else if (node_inputs[input.first].type() == typeid(Eigen::Vector3f)) {
                 uniform_param_list[input.first] = std::string("uniform vec3 " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid (Eigen::Vector4f)) {
+            } else if (node_inputs[input.first].type() == typeid(Eigen::Vector4f)) {
                 uniform_param_list[input.first] = std::string("uniform vec4 " + prefix + input.first);
             }
             function_code += uniform_param_list[input.first] + ";\n";
@@ -49,7 +49,7 @@ std::string &MaterialNode::codeGenerate() {
     function_code += "\nvec3 " + function_name + "(";
     int param_size = param_list.size();
     int i = 0;
-    for (auto &param: param_list) {
+    for (auto &param : param_list) {
         function_code += param.second;
         if (i != param_size - 1)
             function_code += ", ";
@@ -63,7 +63,7 @@ std::string &MaterialNode::codeCaller() {
     int i = 0;
     caller_code += function_name + "(";
     std::string prefix = node_name + std::to_string(node_id) + "_input_";
-    for (auto &param: param_list) {
+    for (auto &param : param_list) {
         caller_code += prefix + param.first;
         if (i != param_size - 1)
             caller_code += ", ";
@@ -137,7 +137,7 @@ std::string &BlinnPhongMaterialNode::codeGenerate() {
 }
 
 std::string &PBRMaterialNode::codeGenerate() {
-    function_code ="float DistributionGGX(vec3 N, vec3 H, float roughness)\n \
+    function_code = "float DistributionGGX(vec3 N, vec3 H, float roughness)\n \
     {\n \
         float alpha_2 = pow(roughness, 4);\n \
         float NdotH = max(dot(N, H), 0.0);\n \
@@ -238,4 +238,4 @@ std::string &PBRMaterialNode::codeGenerate() {
     return function_code;
 }
 
-}
+} // namespace Vernon

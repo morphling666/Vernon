@@ -2,8 +2,8 @@
 #define RIGID_BODY_H
 
 #include "geometry/mesh/polygon_mesh.h"
-#include "types/types.h"
 #include "physical_element.h"
+#include "types/types.h"
 
 namespace Vernon {
 
@@ -45,6 +45,6 @@ struct RigidBody : public PhysicalElement {
     SphereBoundBox sbb;
 };
 
-}
+} // namespace Vernon
 
 #endif

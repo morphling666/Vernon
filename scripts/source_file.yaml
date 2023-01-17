@@ -1,63 +1,137 @@
-Scene.cpp
-texture.cpp
-prt.cpp
-utils/BVH.cpp
-utils/marching_cubes.cpp
-utils/graph.cpp
-utils/octree.cpp
-utils/kdtree.cpp
-utils/boundbox.cpp
-utils/sphere_boundbox.cpp
-utils/base64.cpp
-utils/gltf.cpp
-Shader.cpp
-mainwindow.cpp
-voronoi/voronoi.cpp
-voronoi/AVL.cpp
-basic_shape/mesh/mesh.cpp
-basic_shape/mesh/gbuffer.cpp
-basic_shape/curve.cpp
-basic_shape/triangle.cpp
-basic_shape/cube.cpp
-basic_shape/plane.cpp
-MyOpenGLWidget.cpp
-main.cpp
-physical_engine/motion.cpp
-physical_engine/rigid_body.cpp
-physical_engine/cloth.cpp
-physical_engine/fluid.cpp
-animation/animation.cpp
-types/types.h
-Shader.h
-mainwindow.h
-utils/kdtree.h
-utils/octree.h
-utils/graph.h
-utils/marching_cubes.h
-utils/BVH.h
-utils/boundbox.h
-utils/sphere_boundbox.h
-utils/base64.h
-utils/gltf.h
-voronoi/AVL.h
-voronoi/voronoi.h
-MyOpenGLWidget.h
-basic_shape/mesh/mesh.h
-basic_shape/mesh/HalfEdge.h
-basic_shape/mesh/gbuffer.h
-basic_shape/plane.h
-basic_shape/cube.h
-basic_shape/curve.h
-basic_shape/object.h
-basic_shape/triangle.h
-light/light.h
-material/material.h
-physical_engine/motion.h
-physical_engine/rigid_body.h
-physical_engine/cloth.h
-physical_engine/physical_element.h
-physical_engine/fluid.h
-Scene.h
-prt.h
-texture.h
-animation/animation.h
+- /Users/yuanxinyu/Vernon/scripts/../env.h
+- /Users/yuanxinyu/Vernon/scripts/../ui_main_editor.h
+- /Users/yuanxinyu/Vernon/scripts/../ui_material_editor.h
+- /Users/yuanxinyu/Vernon/scripts/../Scene.h
+- /Users/yuanxinyu/Vernon/scripts/../Scene.cpp
+- /Users/yuanxinyu/Vernon/scripts/../moc_material_editor.cpp
+- /Users/yuanxinyu/Vernon/scripts/../env.cpp
+- /Users/yuanxinyu/Vernon/scripts/../qrc_darkstyle.cpp
+- /Users/yuanxinyu/Vernon/scripts/../qrc_lightstyle.cpp
+- /Users/yuanxinyu/Vernon/scripts/../moc_main_editor.cpp
+- /Users/yuanxinyu/Vernon/scripts/../main.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/main_editor.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/main_editor_viewer.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_node.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/editor_widget.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/nodes_panel.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_editor.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_widget.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/main_editor.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/main_editor_viewer.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/editor_widget.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/nodes_panel.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_widget.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_node.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_editor.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/perlin.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/sample_algorithm.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/utils.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/vernon_test.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/noise.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/gltf.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/kdtree.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/base64.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/octree.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/graph.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/thread_pool.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/marching_cubes.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/BVH.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/sphere_boundbox.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/quad_tree.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/boundbox.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/BVH.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/utils.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/sphere_boundbox.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/marching_cubes.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/base64.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/gltf.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/graph.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/samplealgorithm.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/boundbox.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/noise.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/vernon_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/quad_tree.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/octree.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/thread_pool.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/perlin.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/kdtree.cpp
+- /Users/yuanxinyu/Vernon/scripts/../types/types.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/sphere.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/coordinate.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/plane.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/cube.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/curve.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/object.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/polygon_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/HalfEdge.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/skin.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/gbuffer.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/voxel_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/curve.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/object.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/coordinate.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/sphere.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/cube.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/plane.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/voxel_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/skin.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/polygon_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/gbuffer.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/Shader.h
+- /Users/yuanxinyu/Vernon/scripts/../render/prt.h
+- /Users/yuanxinyu/Vernon/scripts/../render/texture.h
+- /Users/yuanxinyu/Vernon/scripts/../render/render.h
+- /Users/yuanxinyu/Vernon/scripts/../render/light/light.h
+- /Users/yuanxinyu/Vernon/scripts/../render/material/material.h
+- /Users/yuanxinyu/Vernon/scripts/../render/material/pbr_precompute.h
+- /Users/yuanxinyu/Vernon/scripts/../render/render.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/texture.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/Shader.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/prt.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/light/light.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/material/material.cpp
+- /Users/yuanxinyu/Vernon/scripts/../render/material/pbr_precompute.cpp
+- /Users/yuanxinyu/Vernon/scripts/../logger/logger.h
+- /Users/yuanxinyu/Vernon/scripts/../logger/logger.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/elastic_body.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/physical_element.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/liquid.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/motion.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/cloth.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/fluid.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/rigid_body.h
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/elastic_body.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/rigid_body.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/fluid.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/physical_element.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/motion.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/cloth.cpp
+- /Users/yuanxinyu/Vernon/scripts/../physical_engine/liquid.cpp
+- /Users/yuanxinyu/Vernon/scripts/../reflection/class_factory.h
+- /Users/yuanxinyu/Vernon/scripts/../reflection/serialization.h
+- /Users/yuanxinyu/Vernon/scripts/../reflection/reflection.h
+- /Users/yuanxinyu/Vernon/scripts/../reflection/class_factory.cpp
+- /Users/yuanxinyu/Vernon/scripts/../procedual_generator/erosion.h
+- /Users/yuanxinyu/Vernon/scripts/../procedual_generator/terrain.h
+- /Users/yuanxinyu/Vernon/scripts/../procedual_generator/divide_tree.h
+- /Users/yuanxinyu/Vernon/scripts/../procedual_generator/divide_tree.cpp
+- /Users/yuanxinyu/Vernon/scripts/../procedual_generator/terrain.cpp
+- /Users/yuanxinyu/Vernon/scripts/../procedual_generator/erosion.cpp
+- /Users/yuanxinyu/Vernon/scripts/../animation/animation.h
+- /Users/yuanxinyu/Vernon/scripts/../animation/animation.cpp
+- /Users/yuanxinyu/Vernon/scripts/../stroke/engrave_stroke.h
+- /Users/yuanxinyu/Vernon/scripts/../stroke/stroke.h
+- /Users/yuanxinyu/Vernon/scripts/../stroke/shading_stroke.h
+- /Users/yuanxinyu/Vernon/scripts/../stroke/engrave_stroke.cpp
+- /Users/yuanxinyu/Vernon/scripts/../stroke/shading_stroke.cpp
+- /Users/yuanxinyu/Vernon/scripts/../stroke/stroke.cpp

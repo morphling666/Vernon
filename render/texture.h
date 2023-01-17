@@ -13,9 +13,8 @@
 
 namespace Vernon {
 
-
 enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
-enum TextureType { COLOR_TEXTURE, NORMAL_TEXTURE};
+enum TextureType { COLOR_TEXTURE, NORMAL_TEXTURE };
 
 struct TextureEntry {
     TextureEntry() { tex_id = 0xffffffff; }
@@ -38,23 +37,19 @@ class Texture {
 public:
     Texture();
     GLuint loadTexture(const std::string &name);
-    GLuint loadTexture(std::string &name,
-                       std::vector<std::pair<GLenum, GLuint>> &texParam);
+    GLuint loadTexture(std::string &name, std::vector<std::pair<GLenum, GLuint>> &texParam);
     GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type);
     GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type,
                        std::vector<std::pair<GLenum, GLuint>> &texParam);
     GLuint createTexture(Eigen::Vector3f &color);
     GLuint loadCubeMapTexture(std::vector<std::string> &cube_map);
     void bindTexture(GLenum target, GLenum targeType, GLuint textureId);
-    void loadCubeMapPixels(std::vector<std::string> &cube_map,
-                           std::vector<Eigen::Vector3f> &pixels);
+    void loadCubeMapPixels(std::vector<std::string> &cube_map, std::vector<Eigen::Vector3f> &pixels);
     std::pair<int, int> getCubeMapWH(std::vector<std::string> &cube_map);
 };
 
-class VirtualTexture {
+class VirtualTexture {};
 
-};
-
-}
+} // namespace Vernon
 
 #endif

@@ -2,10 +2,10 @@
 #define MATERIAL_H
 
 #include "physical_engine/physical_element.h"
-#include "render/texture.h"
-#include "utils/sample_algorithm.h"
 #include "reflection/serialization.h"
 #include "render/render.h"
+#include "render/texture.h"
+#include "utils/sample_algorithm.h"
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
@@ -14,17 +14,14 @@
 namespace Vernon {
 
 struct NormalDistributionFunction {
-    virtual double compute(Eigen::Vector3f &n, Eigen::Vector3f &h,
-                           double rough) = 0;
+    virtual double compute(Eigen::Vector3f &n, Eigen::Vector3f &h, double rough) = 0;
 };
 
 struct GGX : public NormalDistributionFunction {
     double compute(Eigen::Vector3f &n, Eigen::Vector3f &h, double rough) {
         double alpha_2 = pow(rough, 4);
         double n_dot_h = std::max(n.dot(h), 0.0f);
-        return alpha_2 /
-               std::max(M_PI * pow(pow(n_dot_h, 2) * (alpha_2 - 1) + 1, 2),
-                        0.0001);
+        return alpha_2 / std::max(M_PI * pow(pow(n_dot_h, 2) * (alpha_2 - 1) + 1, 2), 0.0001);
     }
 };
 
@@ -32,9 +29,7 @@ class MicrofacetBRDF {
 public:
     MicrofacetBRDF();
     MicrofacetBRDF(double rough, double metal, NormalDistributionFunction *f);
-    Eigen::Vector3f computeBRDF(Eigen::Vector3f &incident,
-                                Eigen::Vector3f &outgoing,
-                                Eigen::Vector3f &normal);
+    Eigen::Vector3f computeBRDF(Eigen::Vector3f &incident, Eigen::Vector3f &outgoing, Eigen::Vector3f &normal);
     Eigen::Vector3f computeFresnelTerm(double h_dot_n);
     double computeShadowMaskingTerm(double l_dot_n, double v_dot_n);
     double computeNormalDistribution(Eigen::Vector3f &n, Eigen::Vector3f &h);
@@ -59,9 +54,7 @@ public:
     void setShader(const std::string &mat_shader);
     virtual void loadUniformData();
     void releaseShader() { shader.shaderDelete(); }
-    virtual ~Material() {
-        shader.shaderDelete();
-    }
+    virtual ~Material() { shader.shaderDelete(); }
     int normTextureId = -1;
 
     int diffuseTextureId = -1;
@@ -79,32 +72,25 @@ public:
     std::vector<UniformAttribute> uniform_attrs;
 };
 
-class MaterialSerializer: public Serializer {
+class MaterialSerializer : public Serializer {
 public:
-    MaterialSerializer(const std::string &name, SerializeFormat format_ = SerializeJson): Serializer(name, format_) {
-    }
-    void serialize(Material *mat) {
-
-    }
+    MaterialSerializer(const std::string &name, SerializeFormat format_ = SerializeJson) : Serializer(name, format_) {}
+    void serialize(Material *mat) {}
 };
 
-class MaterialDeserializer: public Deserializer {
+class MaterialDeserializer : public Deserializer {
 public:
-    MaterialDeserializer(const std::string &name, SerializeFormat format_ = SerializeJson): Deserializer(name, format_) {
-    }
-    Material *deserialize() {
-        return new Material();
-    }
+    MaterialDeserializer(const std::string &name, SerializeFormat format_ = SerializeJson)
+        : Deserializer(name, format_) {}
+    Material *deserialize() { return new Material(); }
 };
-
 
 // see http://devernay.free.fr/cours/opengl/materials.html get information
 
-class BlinnPhongMaterial: public Material {
+class BlinnPhongMaterial : public Material {
 public:
     BlinnPhongMaterial();
-    BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
-             const Eigen::Vector3f &specular);
+    BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse, const Eigen::Vector3f &specular);
     BlinnPhongMaterial(const BlinnPhongMaterial &material);
     BlinnPhongMaterial &operator=(const BlinnPhongMaterial &material);
     void loadUniformData() override;
@@ -170,22 +156,22 @@ public:
 
 CLASS_REFLECTION(BlinnPhongMaterial)
 FIELD_BEGIN(BlinnPhongMaterial, "BlinnPhongMaterial")
-    FIELD(diffuse_color, BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
-    FIELD(specular_color, BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
-    FIELD(ambient_color, BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
-    FIELD(emissive_color, BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
-    FIELD(Ni, BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
-    FIELD(shininess, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)), PROPERTY("Hint", "focus of specular"))
-    FIELD(d, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
-    FIELD(illum, BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
-    FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
-    FIELD(emissive_factor, BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
-    FIELD(strength, BlinnPhongMaterial, PROPERTY("Hint", "strength"))
+FIELD(diffuse_color, BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
+FIELD(specular_color, BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
+FIELD(ambient_color, BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
+FIELD(emissive_color, BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
+FIELD(Ni, BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
+FIELD(shininess, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)), PROPERTY("Hint", "focus of specular"))
+FIELD(d, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
+FIELD(illum, BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
+FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
+FIELD(emissive_factor, BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
+FIELD(strength, BlinnPhongMaterial, PROPERTY("Hint", "strength"))
 FIELD_END
-    REGISTER_TO_F(ClassFactory)
+REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
-class PBRMaterial: public Material {
+class PBRMaterial : public Material {
 public:
     PBRMaterial();
     PBRMaterial(float rough, float metallic);
@@ -213,23 +199,23 @@ public:
 
 CLASS_REFLECTION(PBRMaterial)
 FIELD_BEGIN(PBRMaterial, "PBRMaterial")
-    FIELD(roughness, PBRMaterial, PROPERTY("Hint", "rouphness"))
-    FIELD(metallic, PBRMaterial, PROPERTY("Hint", "metallic"))
-    FIELD(base_color_factor, PBRMaterial, PROPERTY("Hint", "base color factor"))
-    FIELD(emissive_factor, PBRMaterial, PROPERTY("Hint", "emissive factor"))
-    FIELD(strength, PBRMaterial, PROPERTY("Hint", "strength"))
+FIELD(roughness, PBRMaterial, PROPERTY("Hint", "rouphness"))
+FIELD(metallic, PBRMaterial, PROPERTY("Hint", "metallic"))
+FIELD(base_color_factor, PBRMaterial, PROPERTY("Hint", "base color factor"))
+FIELD(emissive_factor, PBRMaterial, PROPERTY("Hint", "emissive factor"))
+FIELD(strength, PBRMaterial, PROPERTY("Hint", "strength"))
 FIELD_END
-    REGISTER_TO_F(ClassFactory)
+REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
 class MaterialFactory {
 public:
     static void initMaterialFactory();
-    static void registerMaterial(const std::string &name, const std::shared_ptr<Material>& material);
+    static void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
     static void printMaterials();
     static std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
 };
 
-}
+} // namespace Vernon
 
 #endif

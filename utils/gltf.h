@@ -13,7 +13,6 @@
 
 namespace Vernon {
 
-
 struct GLTFScene {
     GLTFScene();
     GLTFScene(const GLTFScene &gs);
@@ -131,14 +130,7 @@ struct GLTFImage {
 };
 
 enum AccessorDataType { SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4 };
-enum AccessorComponentType {
-    BYTE,
-    UNSIGNED_BYTE,
-    SHORT,
-    UNSIGNED_SHORT,
-    UNSIGNED_INT,
-    FLOAT
-};
+enum AccessorComponentType { BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT, UNSIGNED_INT, FLOAT };
 
 struct GLTFAccessor {
     GLTFAccessor();
@@ -223,14 +215,12 @@ public:
     void parserBinaryFormat(std::string &filename, std::fstream &gltf);
     void addToScene(Scene *sc);
     void jsonParser(std::string &filename, Json::Value &root);
-    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes,
-                                 glm::mat4 &parent_trans);
-    void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index,
-                                GLTFNode &node, glm::mat4 &parent_trans);
+    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes, glm::mat4 &parent_trans);
+    void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
+                                glm::mat4 &parent_trans);
     void fillPositionData(int pos_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id);
     void fillFaceIndex(int indices_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id);
-    void fillJointData(std::vector<int> &joint_idx, int skin_idx,
-                       std::shared_ptr<PolygonMesh> &obj);
+    void fillJointData(std::vector<int> &joint_idx, int skin_idx, std::shared_ptr<PolygonMesh> &obj);
     void fillTexCoordData(std::vector<int> &tex_idx, std::shared_ptr<PolygonMesh> &obj);
     void fillNormalData(int norm_idx, std::shared_ptr<PolygonMesh> &obj);
     void fillWeightData(std::vector<int> &weight_idx, std::shared_ptr<PolygonMesh> &obj);
@@ -260,6 +250,6 @@ public:
     std::string version;
 };
 
-}
+} // namespace Vernon
 
 #endif

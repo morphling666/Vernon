@@ -1,9 +1,9 @@
 #include "main_editor_viewer.h"
-#include "ui_main_editor.h"
-#include "geometry/mesh/triangle_mesh.h"
 #include "geometry/cube.h"
+#include "geometry/mesh/triangle_mesh.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
+#include "ui_main_editor.h"
 #include <chrono>
 using namespace glm;
 using namespace Vernon;
@@ -112,8 +112,7 @@ void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
 }
 
 void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
-    if (event->modifiers() == Qt::ControlModifier &&
-        event->buttons() == Qt::LeftButton) {
+    if (event->modifiers() == Qt::ControlModifier && event->buttons() == Qt::LeftButton) {
         QPointF cur_pos = event->position();
         QPointF prev_pos = press_pos;
         scene->updateCursorMove(cur_pos, prev_pos);
@@ -183,8 +182,7 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
         scene->cameraMove(DOWN);
         break;
     }
-    case Qt::Key_Backspace:
-    {
+    case Qt::Key_Backspace: {
         scene->deleteSelectedGroup();
         break;
     }
@@ -192,14 +190,12 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
         time_stamp = 0;
         while (time_stamp < 22) {
             auto now = chrono::system_clock::now();
-            auto ms = chrono::duration_cast<chrono::milliseconds>(
-                now.time_since_epoch());
+            auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
             // printf("time=%f\n", time_stamp);
             scene->animation->update(time_stamp);
             repaint();
             auto end = chrono::system_clock::now();
-            auto end_ms = chrono::duration_cast<chrono::milliseconds>(
-                end.time_since_epoch());
+            auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
             time_stamp += (end_ms.count() - ms.count()) / 1000.0;
         }
         break;
@@ -228,11 +224,9 @@ void animitionPlay(MainEditorViewer *window) {
     window->scene->initMotion(fps);
     while (true) {
         auto now = chrono::system_clock::now();
-        auto ms =
-            chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
+        auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
         window->timestamp = ms.count();
-        if (window->timestamp - window->prev_timpstamp >
-            static_cast<unsigned long long>(interval)) {
+        if (window->timestamp - window->prev_timpstamp > static_cast<unsigned long long>(interval)) {
             window->scene->animationPlay(window->timestamp);
             window->repaint();
             window->prev_timpstamp = window->timestamp;
@@ -241,8 +235,8 @@ void animitionPlay(MainEditorViewer *window) {
 }
 
 void MainEditorViewer::simulation_start() {
-    //std::future<void> result = thread_pool.submit(animitionPlay, this);
-    //result.get();
+    // std::future<void> result = thread_pool.submit(animitionPlay, this);
+    // result.get();
     double sim_time = ui->sim_time->value();
     float fps = ui->fps->value();
     double interval = 1000.0 / fps;
@@ -250,11 +244,9 @@ void MainEditorViewer::simulation_start() {
     int times = static_cast<int>(sim_time * fps);
     while (times) {
         auto now = chrono::system_clock::now();
-        auto ms =
-            chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
+        auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
         timestamp = ms.count();
-        if (timestamp - prev_timpstamp >
-            static_cast<unsigned long long>(interval)) {
+        if (timestamp - prev_timpstamp > static_cast<unsigned long long>(interval)) {
             scene->animationPlay(time_stamp);
             repaint();
             --times;
@@ -269,13 +261,13 @@ void MainEditorViewer::simulation_reset() {
 }
 
 void MainEditorViewer::material_apply() {
-    //scene->applyMaterial();
+    // scene->applyMaterial();
     scene->applyPhysicalTrait();
     update();
 }
 
 void MainEditorViewer::material_reset() {
-    //scene->resetMaterial();
+    // scene->resetMaterial();
     scene->resetPhysicalTrait();
     update();
 }
@@ -326,5 +318,4 @@ void MainEditorViewer::active_stroke(Vernon::StrokeType type) {
     update();
 }
 
-MainEditorViewer::~MainEditorViewer() {
-}
+MainEditorViewer::~MainEditorViewer() {}

@@ -11,9 +11,7 @@ namespace Vernon {
 
 struct Parabola {
     Parabola() {}
-    Parabola(Eigen::Vector3f &f, int i)
-        : focus(f), lbreakpoint(f), rbreakpoint(f), guideline(f.y()), index(i) {
-    }
+    Parabola(Eigen::Vector3f &f, int i) : focus(f), lbreakpoint(f), rbreakpoint(f), guideline(f.y()), index(i) {}
     Parabola(const Parabola &p) {
         focus = p.focus;
         guideline = p.guideline;
@@ -45,8 +43,7 @@ struct Parabola {
 };
 
 struct AVLNode {
-    AVLNode(Parabola &v, AVLNode *p = nullptr, AVLNode *l = nullptr,
-            AVLNode *r = nullptr) {
+    AVLNode(Parabola &v, AVLNode *p = nullptr, AVLNode *l = nullptr, AVLNode *r = nullptr) {
         value = v;
         rnode = r;
         lnode = l;
@@ -125,9 +122,7 @@ struct AVLNode {
                 if (abs(tmp1) > 1e-6 && abs(tmp2) > 1e-6) {
                     float a = value.focus.y() - f.y();
                     float b = -2.0 * (f.x() * tmp1 - value.focus.x() * tmp2);
-                    float c = f.x() * f.x() * tmp1 -
-                              value.focus.x() * value.focus.x() * tmp2 -
-                              a * tmp1 * tmp2;
+                    float c = f.x() * f.x() * tmp1 - value.focus.x() * value.focus.x() * tmp2 - a * tmp1 * tmp2;
                     float delta = sqrt(b * b - 4.0 * a * c);
                     // std::cout<<"this y="<<value.focus.y()<<", f
                     // y="<<f.y()<<std::endl; std::cout<<"delta
@@ -148,9 +143,7 @@ struct AVLNode {
                 if (abs(tmp1) > 1e-6 && abs(tmp2) > 1e-6) {
                     float a = value.focus.y() - f.y();
                     float b = -2.0 * (f.x() * tmp1 - value.focus.x() * tmp2);
-                    float c = f.x() * f.x() * tmp1 -
-                              value.focus.x() * value.focus.x() * tmp2 -
-                              a * tmp1 * tmp2;
+                    float c = f.x() * f.x() * tmp1 - value.focus.x() * value.focus.x() * tmp2 - a * tmp1 * tmp2;
                     if (abs(a) < 1e-6)
                         value.lbreakpoint.x() = -c / b;
                     else {
@@ -172,9 +165,7 @@ struct AVLNode {
                 if (abs(tmp1) > 1e-6 && abs(tmp2) > 1e-6) {
                     float a = value.focus.y() - f.y();
                     float b = -2.0 * (f.x() * tmp1 - value.focus.x() * tmp2);
-                    float c = f.x() * f.x() * tmp1 -
-                              value.focus.x() * value.focus.x() * tmp2 -
-                              a * tmp1 * tmp2;
+                    float c = f.x() * f.x() * tmp1 - value.focus.x() * value.focus.x() * tmp2 - a * tmp1 * tmp2;
                     if (abs(a) < 1e-6)
                         value.rbreakpoint.x() = -c / b;
                     else {
@@ -201,9 +192,7 @@ struct AVLNode {
             if (abs(tmp1) > 1e-6 && abs(tmp2) > 1e-6) {
                 float a = value.focus.y() - f.y();
                 float b = -2.0 * (f.x() * tmp1 - value.focus.x() * tmp2);
-                float c = f.x() * f.x() * tmp1 -
-                          value.focus.x() * value.focus.x() * tmp2 -
-                          a * tmp1 * tmp2;
+                float c = f.x() * f.x() * tmp1 - value.focus.x() * value.focus.x() * tmp2 - a * tmp1 * tmp2;
                 if (abs(a) < 1e-6)
                     value.lbreakpoint.x() = -c / b;
                 else {
@@ -217,8 +206,7 @@ struct AVLNode {
                     value.lbreakpoint.x() = (ans1 < ans2) ? ans2 : ans1;
                 }
             }
-            value.rbreakpoint.x() =
-                std::numeric_limits<float>::max(); // FLT_MAX;
+            value.rbreakpoint.x() = std::numeric_limits<float>::max(); // FLT_MAX;
             // std::cout<<"no_succ_l="<<value.lbreakpoint.x()<<std::endl;
         } else if (succ_node && !prev_node) {
             Eigen::Vector3f f = succ_node->value.focus;
@@ -227,9 +215,7 @@ struct AVLNode {
             if (abs(tmp1) > 1e-6 && abs(tmp2) > 1e-6) {
                 float a = value.focus.y() - f.y();
                 float b = -2.0 * (f.x() * tmp1 - value.focus.x() * tmp2);
-                float c = f.x() * f.x() * tmp1 -
-                          value.focus.x() * value.focus.x() * tmp2 -
-                          a * tmp1 * tmp2;
+                float c = f.x() * f.x() * tmp1 - value.focus.x() * value.focus.x() * tmp2 - a * tmp1 * tmp2;
                 if (abs(a) < 1e-6)
                     value.rbreakpoint.x() = -c / b;
                 else {
@@ -243,15 +229,12 @@ struct AVLNode {
                     value.rbreakpoint.x() = (ans1 < ans2) ? ans1 : ans2;
                 }
             }
-            value.lbreakpoint.x() =
-                -std::numeric_limits<float>::max(); //-FLT_MAX;
+            value.lbreakpoint.x() = -std::numeric_limits<float>::max(); //-FLT_MAX;
             // std::cout<<"no_prev_r="<<value.rbreakpoint.x()<<std::endl;
         } else {
-            value.lbreakpoint.x() =
-                -std::numeric_limits<float>::max(); //-FLT_MAX;
-            value.rbreakpoint.x() =
-                std::numeric_limits<float>::max(); // FLT_MAX;
-            // std::cout<<"no_prev_no_succ"<<std::endl;
+            value.lbreakpoint.x() = -std::numeric_limits<float>::max(); //-FLT_MAX;
+            value.rbreakpoint.x() = std::numeric_limits<float>::max();  // FLT_MAX;
+                                                                        // std::cout<<"no_prev_no_succ"<<std::endl;
         }
     }
     Parabola value;
@@ -294,6 +277,6 @@ private:
     AVLNode *root;
 };
 
-}
+} // namespace Vernon
 
 #endif

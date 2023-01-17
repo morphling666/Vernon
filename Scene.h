@@ -1,23 +1,23 @@
 #ifndef SCENE_H
 #define SCENE_H
 
-#include "render/Shader.h"
 #include "animation/animation.h"
-#include "geometry/sphere.h"
+#include "env.h"
+#include "geometry/coordinate.h"
 #include "geometry/cube.h"
 #include "geometry/plane.h"
-#include "geometry/coordinate.h"
-#include "render/light/light.h"
-#include "render/material/pbr_precompute.h"
+#include "geometry/sphere.h"
 #include "physical_engine/motion.h"
 #include "procedual_generator/terrain.h"
+#include "render/Shader.h"
+#include "render/light/light.h"
+#include "render/material/pbr_precompute.h"
 #include "render/prt.h"
-#include "stroke/stroke.h"
+#include "render/render.h"
 #include "render/texture.h"
+#include "stroke/stroke.h"
 #include "utils/BVH.h"
 #include "utils/vernon_test.h"
-#include "render/render.h"
-#include "env.h"
 #include <QMatrix4x4>
 #include <QVector3D>
 #include <vector>
@@ -28,7 +28,7 @@ namespace Vernon {
 
 enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
-enum RenderView {EDIT_VIEW, GAME_VIEW};
+enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 struct Camera {
     Camera() { up = Eigen::Vector3f(0.0, 1.0, 0.0); }
@@ -95,17 +95,13 @@ public:
 
     void objectUpdate();
     VernonResult loadObject(const std::string &objPath, objectType type = POLY_MESH);
-    void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) {
-        animation = std::move(anim);
-    }
+    void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     void animationStart() { animation_init = true; }
     void animationPlay(float ts);
     std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
-    void AddLight(std::unique_ptr<Light> &&l) {
-        lights.emplace_back(std::move(l));
-    }
+    void AddLight(std::unique_ptr<Light> &&l) { lights.emplace_back(std::move(l)); }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void recordCursorPos(const QPointF &cur_pos);
     void releaseCursor();
@@ -116,15 +112,13 @@ public:
     void cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos);
     void cameraMove(Direction dir);
     void updateWheelMove(QPointF &delta);
-    //void setCurrentWindow(MyOpenGLWidget *widget);
+    // void setCurrentWindow(MyOpenGLWidget *widget);
     void setCurrentWindow(QOpenGLWidget *widget);
     void render_default();
     void renderEnvironment();
     void render();
     void setRenderMode(int mode);
-    void setRenderOption(bool enable_GI) {
-        enableGlobalIllumination = enable_GI;
-    }
+    void setRenderOption(bool enable_GI) { enableGlobalIllumination = enable_GI; }
     void renderEditView();
     void renderGameView();
     void enterEditMode() { render_view = EDIT_VIEW; }
@@ -169,7 +163,7 @@ private:
     int renderMode;
     RenderView render_view = GAME_VIEW;
     bool enableGlobalIllumination;
-    //MyOpenGLWidget *current_window;
+    // MyOpenGLWidget *current_window;
     QOpenGLWidget *current_window;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
     std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
@@ -218,33 +212,32 @@ private:
     Eigen::Vector3f screen_pos;
     GLfloat skyboxVertices[108] = {
         // posx
-        1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
+        1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f,
+        -1.0f,
         // negx
-        -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
-        1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f,
+        -1.0f, 1.0f,
         // posy
-        -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-        1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f,
+        -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f,
+        -1.0f,
         // negy
-        -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
-        -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f,
+        -1.0f, 1.0f,
         // posz
-        -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-        1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
+        -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
+        1.0f,
         // negz
-        -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
-        -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f};
+        -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
+        -1.0f};
 };
 
 struct BRDF {
     void setScene(Scene *s);
     float computeDiffuse(Eigen::Vector3f &normal, Ray &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle,
-                          Ray &ray);
+    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ray &ray);
     Scene *scene;
 };
 
-}
+} // namespace Vernon
 
 #endif

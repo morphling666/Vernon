@@ -2,10 +2,10 @@
 #define POLYGON_MESH_H
 
 #include "HalfEdge.h"
-#include "render/Shader.h"
 #include "gbuffer.h"
-#include "mesh.h"
 #include "geometry/object.h"
+#include "mesh.h"
+#include "render/Shader.h"
 #include "utils/BVH.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -44,17 +44,13 @@
 
 namespace Vernon {
 
-
-class PolygonMesh: public Object
-{
+class PolygonMesh : public Object {
 public:
     PolygonMesh();
     PolygonMesh(const PolygonMesh &pm);
     PolygonMesh &operator=(const PolygonMesh &pm);
     PolygonMesh(const std::string &objFilePath);
-    VernonResult loadMesh(const std::string &objFilePath) {
-        return loadObjectFile(objFilePath);
-    }
+    VernonResult loadMesh(const std::string &objFilePath) { return loadObjectFile(objFilePath); }
     void deepCopyWithMesh(const PolygonMesh &mesh);
     void reconstructMesh(const std::string &pointsCloudFilePath);
     // subdivision
@@ -69,18 +65,16 @@ public:
     // estimate geodesic distance with Heat Flow method
     void geodesicDistanceWithHeatFlow(int vertex_id);
     void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_set<int> &vertices,
-                                std::unordered_map<int, bool> &boundry_vertex,
-                                int face_id, Eigen::Vector3f &center_point, float radius);
-    void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_set<int> &vertices,
-                                int face_id, Eigen::Vector3f &center_point, float radius);
+                                std::unordered_map<int, bool> &boundry_vertex, int face_id,
+                                Eigen::Vector3f &center_point, float radius);
+    void getNeighbourFaceRegion(std::unordered_set<int> &faces, std::unordered_set<int> &vertices, int face_id,
+                                Eigen::Vector3f &center_point, float radius);
     /// \brief generte mesh according to defined surface (sucn as z = x + y)
     /// \param define generated mesh region
     /// \param define resolution of mesh, cell width is about width / 2 ^ level
     /// \param surface to be generated
-    void generateImplicitSurface(const BoundBox &region, int level,
-                                 std::unique_ptr<ImplicitSurface> &surface);
-    void generateImplicitSurface(ImplicitSurface *surface, float iso,
-                                 Grid &grid);
+    void generateImplicitSurface(const BoundBox &region, int level, std::unique_ptr<ImplicitSurface> &surface);
+    void generateImplicitSurface(ImplicitSurface *surface, float iso, Grid &grid);
     int allocateFaceID();
     int allocateVertexID();
     // add vertex in mesh
@@ -91,8 +85,7 @@ public:
     /// \return automatically generated vertex index
     int addVertex(const Eigen::Vector3f &vert, const std::string &mesh_group_name = "MeshGroup0");
     // add faces in mesh
-    VernonResult addFace(int idx, const std::vector<int> &vert_idx,
-                         const std::string &mesh_group_name = "MeshGroup0");
+    VernonResult addFace(int idx, const std::vector<int> &vert_idx, const std::string &mesh_group_name = "MeshGroup0");
     /// \brief add face into current mesh
     /// \param vert_idx: define vertex index in counter-clockwise manner
     /// \param mesh_group_name: define mesh group name
@@ -100,11 +93,10 @@ public:
     int addFace(const std::vector<int> &vert_idx, const std::string &mesh_group_name = "MeshGroup0");
     // delete vertex in mesh
     void deleteVertex(int idx);
-    //delete face in mesh
+    // delete face in mesh
     void deleteFace(int idx);
     // edge contraction in mesh
-    void edgeContraction(int u, int v, Eigen::Vector3f &newPos,
-                         std::vector<int> &adjacent_vert);
+    void edgeContraction(int u, int v, Eigen::Vector3f &newPos, std::vector<int> &adjacent_vert);
     // postprocess for mesh
     void meshFinalized();
 
@@ -230,18 +222,10 @@ public:
     Eigen::Vector3f &getCentriod() { return coord.origin; }
     BoundBox &getBoundBox() override { return topBoundBox; }
     // runtime modify vertex data
-    void setVertexTextureCoord(int idx, Eigen::Vector2f &tex) {
-        vertex_map[idx]->tex = tex;
-    }
-    void setVertexNormal(int idx, Eigen::Vector3f &normal) {
-        vertex_map[idx]->normal = normal;
-    }
-    void setVertexWeight(int idx, std::vector<float> &weights) {
-        vertex_map[idx]->skin.weights = weights;
-    }
-    void setVertexJoint(int idx, std::vector<Joint *> &joints) {
-        vertex_map[idx]->skin.joints = joints;
-    }
+    void setVertexTextureCoord(int idx, Eigen::Vector2f &tex) { vertex_map[idx]->tex = tex; }
+    void setVertexNormal(int idx, Eigen::Vector3f &normal) { vertex_map[idx]->normal = normal; }
+    void setVertexWeight(int idx, std::vector<float> &weights) { vertex_map[idx]->skin.weights = weights; }
+    void setVertexJoint(int idx, std::vector<Joint *> &joints) { vertex_map[idx]->skin.joints = joints; }
     std::unique_ptr<Graph> mapToGraph();
     std::unique_ptr<std::vector<int>> findBoundryFromEndToEnd(int start, int end);
     // transform on mesh
@@ -252,6 +236,7 @@ public:
     ~PolygonMesh();
 
     std::shared_ptr<PhysicalElement> physical_elem;
+
 protected:
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
@@ -268,9 +253,12 @@ protected:
     void globalSmooth(int mode = CotangentWeight);
 
     /// \brief update Hessian and gradient
-    void updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy, int size, bool Hessain_mask = false);
-    void firstOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, Eigen::VectorXf &uv_coord, float total_energy, int size);
-    void secondOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, Eigen::VectorXf &uv_coord, float total_energy, int size);
+    void updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy, int size,
+                                  bool Hessain_mask = false);
+    void firstOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, Eigen::VectorXf &uv_coord,
+                          float total_energy, int size);
+    void secondOrderSolver(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, Eigen::VectorXf &uv_coord,
+                           float total_energy, int size);
 
     void LaplaceBeltramiCompute();
     void GaussBonnetCompute();
@@ -301,8 +289,7 @@ protected:
     // mesh finalize
     std::vector<float> render_buffer;
     std::vector<float> uniform_buffer;
-    std::unordered_map<std::string,
-                       std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
+    std::unordered_map<std::string, std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
         triangle_index_buffer;
     // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
@@ -311,7 +298,7 @@ protected:
 
     std::unordered_map<int, HeatFlowBasedMethod> heat;
     bool globalIllumination = false;
-    //Eigen::Vector3f centriod;
+    // Eigen::Vector3f centriod;
     std::unordered_map<std::string, MeshGroup> mesh_group;
     std::vector<std::shared_ptr<MeshGroup>> hierarchy_mesh;
     BVHTree<MeshGroup> bvh;
@@ -334,6 +321,6 @@ protected:
     TextureEntry extern_tex;
 };
 
-}
+} // namespace Vernon
 
 #endif // POLYGON_MESH_H

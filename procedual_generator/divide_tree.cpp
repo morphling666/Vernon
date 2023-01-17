@@ -2,9 +2,6 @@
 
 namespace Vernon {
 
-DivideTree::DivideTree()
-{
+DivideTree::DivideTree() {}
 
-}
-
-}
+} // namespace Vernon

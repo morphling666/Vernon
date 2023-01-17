@@ -1,9 +1,9 @@
 #ifndef CURVE_H
 #define CURVE_H
 
-#include <vector>
-#include <eigen3/Eigen/Eigen>
 #include <QOpenGLFunctions>
+#include <eigen3/Eigen/Eigen>
+#include <vector>
 
 #define PolynomialMode 0
 #define GaussMode 1
@@ -24,7 +24,6 @@
 
 namespace Vernon {
 
-
 class Curve {
 public:
     Curve(std::vector<Eigen::Vector2f> &points);
@@ -32,10 +31,10 @@ public:
     void draw(int mode, int submode = 0, int method = 0);
     std::vector<Eigen::Vector3f> &cubicSpineFit();
     void renderCurve();
+
 private:
     void draw(int idx, std::vector<GLfloat> &point, int mode);
-    float CubicCompute(int i, float x, std::vector<float> &t,
-                       Eigen::VectorXf &vec_M, Eigen::VectorXf &h, int x_y_z);
+    float CubicCompute(int i, float x, std::vector<float> &t, Eigen::VectorXf &vec_M, Eigen::VectorXf &h, int x_y_z);
     void CubicSplineCurve(std::vector<float> &t);
     void NormalCurve(int n, std::vector<float> &stride);
     void ComputeStride(std::vector<float> &t, int mode);
@@ -57,6 +56,6 @@ private:
     std::vector<Eigen::Vector3f> interpolation_points;
 };
 
-}
+} // namespace Vernon
 
 #endif

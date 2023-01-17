@@ -10,97 +10,87 @@ using namespace Eigen;
 namespace Vernon {
 
 DelaunayVoronoi2D::DelaunayVoronoi2D() {}
-DelaunayVoronoi2D::DelaunayVoronoi2D(std::vector<Vector3f> &points) {
-    generateDefault(points);
-}
+DelaunayVoronoi2D::DelaunayVoronoi2D(std::vector<Vector3f> &points) { generateDefault(points); }
 
-std::shared_ptr<PolygonMesh> &DelaunayVoronoi2D::getDelanuaryMesh() {
-    return DelaunayMesh;
-}
-std::shared_ptr<PolygonMesh> &DelaunayVoronoi2D::getVoronoiMesh() {
-    return VoronoiMesh;
-}
+std::shared_ptr<PolygonMesh> &DelaunayVoronoi2D::getDelanuaryMesh() { return DelaunayMesh; }
+std::shared_ptr<PolygonMesh> &DelaunayVoronoi2D::getVoronoiMesh() { return VoronoiMesh; }
 
-void DelaunayVoronoi2D::generateDefault(std::vector<Vector3f> &points) {
-    generateFast(points);
-}
+void DelaunayVoronoi2D::generateDefault(std::vector<Vector3f> &points) { generateFast(points); }
 
 void DelaunayVoronoi2D::generateFast(std::vector<Vector3f> &points) {
-//    BoundBox box(points);
-//    float width = box.maxVertex.x() - box.minVertex.x();
-//    float height = box.maxVertex.y() - box.minVertex.y();
-//    float epi = 0.001;
-//    int size = points.size();
-//    vector<Vector3f> regular_points(size);
-//    // promise {x, y} in (0.0, 1.0) x (0.0, 1.0)
-//    for (int i = 0; i < size; ++i) {
-//        regular_points[i].x() = (points[i].x() - box.minVertex.x()) / (width + epi);
-//        regular_points[i].y() = (points[i].y() - box.minVertex.y()) / (height + epi);
-//        regular_points[i].z() = 0.0f;
-//    }
-//    // Step0: Sort Sites into Buckets
-//    int m = std::ceil(size / std::log2(size));
-//    vector<vector<map<Eigen::Vector3f, int, VectorCmp>>> bucket(m, vector<map<Eigen::Vector3f, int, VectorCmp>>(m));
-//    for (int i = 0; i < size; ++i) {
-//        int row_index = std::floor(regular_points[i].x() * m);
-//        int col_index = std::floor(regular_points[i].x() * m);
-//        bucket[row_index][col_index].insert({points[i], i});
-//    }
-//    // Step1: Triangulate Cells
-//    for(int i = 0; i < m; ++i) {
-//        for(int j = 0; j < m; ++j) {
-//            generateDelaunay(bucket[i][j]);
-//        }
-//    }
-//    // Step 2: Merge Cells into Rows
-//    for(int k = 0; k < std::ceil(log10(m)); ++k) {
-//        for(int i = 0; i < m; ++i) {
-//            for(int j = 0; j < m; j += (1 << (k + 1))) {
-//                mergeDelaunay(bucket[i][j]);
-//            }
-//        }
-//    }
-//    // Step 3: Merge Rows
-//    for(int k = 0; k < std::ceil(log10(m)); ++k) {
-//        for(int i = 0; i < m; i += (1 << (k + 1))) {
-//            mergeDelaunay(bucket[i][0]);
-//        }
-//    }
+    //    BoundBox box(points);
+    //    float width = box.maxVertex.x() - box.minVertex.x();
+    //    float height = box.maxVertex.y() - box.minVertex.y();
+    //    float epi = 0.001;
+    //    int size = points.size();
+    //    vector<Vector3f> regular_points(size);
+    //    // promise {x, y} in (0.0, 1.0) x (0.0, 1.0)
+    //    for (int i = 0; i < size; ++i) {
+    //        regular_points[i].x() = (points[i].x() - box.minVertex.x()) / (width + epi);
+    //        regular_points[i].y() = (points[i].y() - box.minVertex.y()) / (height + epi);
+    //        regular_points[i].z() = 0.0f;
+    //    }
+    //    // Step0: Sort Sites into Buckets
+    //    int m = std::ceil(size / std::log2(size));
+    //    vector<vector<map<Eigen::Vector3f, int, VectorCmp>>> bucket(m, vector<map<Eigen::Vector3f, int,
+    //    VectorCmp>>(m)); for (int i = 0; i < size; ++i) {
+    //        int row_index = std::floor(regular_points[i].x() * m);
+    //        int col_index = std::floor(regular_points[i].x() * m);
+    //        bucket[row_index][col_index].insert({points[i], i});
+    //    }
+    //    // Step1: Triangulate Cells
+    //    for(int i = 0; i < m; ++i) {
+    //        for(int j = 0; j < m; ++j) {
+    //            generateDelaunay(bucket[i][j]);
+    //        }
+    //    }
+    //    // Step 2: Merge Cells into Rows
+    //    for(int k = 0; k < std::ceil(log10(m)); ++k) {
+    //        for(int i = 0; i < m; ++i) {
+    //            for(int j = 0; j < m; j += (1 << (k + 1))) {
+    //                mergeDelaunay(bucket[i][j]);
+    //            }
+    //        }
+    //    }
+    //    // Step 3: Merge Rows
+    //    for(int k = 0; k < std::ceil(log10(m)); ++k) {
+    //        for(int i = 0; i < m; i += (1 << (k + 1))) {
+    //            mergeDelaunay(bucket[i][0]);
+    //        }
+    //    }
 }
 
 Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<Vector3f> &points) {
-//    if (right - left <= 3) {
-//        Triangle *triangles = new Triangle();
-//        for(int i = left; i < right; ++i)
-//            triangles->vertex[i] = points[i];
-//        if (right - left == 3) {
-//            vector<int> vert(3);
-//            Vector3f edge1 = points[left + 1] - points[left];
-//            Vector3f edge2 = points[right] - points[left + 1];
-//            if (edge1.cross(edge2).z() > 0) {
-//                vert[0] = left;
-//                vert[1] = left + 1;
-//                vert[2] = right;
-//            } else {
-//                vert[0] = left;
-//                vert[1] = right;
-//                vert[2] = left + 1;
-//            }
-//            triangles->face.emplace_back(vert);
-//        } else if (right - left == 2) {
-//            triangles->edge.emplace_back(std::pair(left, right));
-//        }
-//        return triangles;
-//    }
-//    int mid = (left + right) / 2;
-//    Triangle *DT_left = generateDelaunay(left, mid, points);
-//    Triangle *DT_right = generateDelaunay(mid, right, points);
-//    return mergeDelaunay(DT_left, DT_right);
+    //    if (right - left <= 3) {
+    //        Triangle *triangles = new Triangle();
+    //        for(int i = left; i < right; ++i)
+    //            triangles->vertex[i] = points[i];
+    //        if (right - left == 3) {
+    //            vector<int> vert(3);
+    //            Vector3f edge1 = points[left + 1] - points[left];
+    //            Vector3f edge2 = points[right] - points[left + 1];
+    //            if (edge1.cross(edge2).z() > 0) {
+    //                vert[0] = left;
+    //                vert[1] = left + 1;
+    //                vert[2] = right;
+    //            } else {
+    //                vert[0] = left;
+    //                vert[1] = right;
+    //                vert[2] = left + 1;
+    //            }
+    //            triangles->face.emplace_back(vert);
+    //        } else if (right - left == 2) {
+    //            triangles->edge.emplace_back(std::pair(left, right));
+    //        }
+    //        return triangles;
+    //    }
+    //    int mid = (left + right) / 2;
+    //    Triangle *DT_left = generateDelaunay(left, mid, points);
+    //    Triangle *DT_right = generateDelaunay(mid, right, points);
+    //    return mergeDelaunay(DT_left, DT_right);
 }
 
-Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) {
-
-}
+Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) {}
 
 void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     size_t n = points_map.size();
@@ -121,10 +111,8 @@ void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point,
-                 GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                          (void *)0);
+    glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
     glDrawArrays(GL_POINTS, 0, n); // draw point
     // shader.release();
@@ -145,12 +133,10 @@ void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
 }
 
 void Voronoi::setDisplay(bool is_displayed, int mode) {
-    display_mode =
-        is_displayed ? (display_mode | mode) : (~mode & display_mode);
+    display_mode = is_displayed ? (display_mode | mode) : (~mode & display_mode);
 }
 
-void Voronoi::drawBeachLine(QOpenGLWidget *window,
-                            QOpenGLShaderProgram &shader) {
+void Voronoi::drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     size_t n = node_list.size();
     int width = window->width();
     int height = window->height();
@@ -158,13 +144,10 @@ void Voronoi::drawBeachLine(QOpenGLWidget *window,
     for (int i = 0; i < n; ++i) {
         Parabola p = node_list[i]->value;
         Vector3f focus = p.focus;
-        GLfloat left =
-            (p.lbreakpoint.x() < (-width)) ? (-width) : p.lbreakpoint.x();
+        GLfloat left = (p.lbreakpoint.x() < (-width)) ? (-width) : p.lbreakpoint.x();
         GLfloat right = (p.rbreakpoint.x() > width) ? width : p.rbreakpoint.x();
         for (GLfloat x = left; x <= right; x += 0.1) {
-            GLfloat y =
-                pow(x - focus.x(), 2) / (2.0f * (focus.y() - guideline)) +
-                (focus.y() + guideline) / 2.0f;
+            GLfloat y = pow(x - focus.x(), 2) / (2.0f * (focus.y() - guideline)) + (focus.y() + guideline) / 2.0f;
             lines.emplace_back(x / 700.f);
             lines.emplace_back(y / 600.f);
             lines.emplace_back(0.0f);
@@ -177,10 +160,8 @@ void Voronoi::drawBeachLine(QOpenGLWidget *window,
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(),
-                 GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                          (void *)0);
+    glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
     glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
     shader.release();
@@ -190,8 +171,7 @@ void Voronoi::drawBeachLine(QOpenGLWidget *window,
 
 bool circle(Vector3f &a, Vector3f &b, Vector3f &c, float &y, Vector3f &o) {
     // Check that bc is a "right turn" from ab.
-    if ((b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y()) >
-        0)
+    if ((b.x() - a.x()) * (c.y() - a.y()) - (c.x() - a.x()) * (b.y() - a.y()) > 0)
         return false;
 
     // Algorithm from O'Rourke 2ed p. 189.
@@ -220,8 +200,7 @@ void Voronoi::addCircleEvent(AVLNode *node) {
         return;
     float y;
     Vector3f o;
-    if (circle(node->prev_node->value.focus, node->value.focus,
-               node->succ_node->value.focus, y, o)) {
+    if (circle(node->prev_node->value.focus, node->value.focus, node->succ_node->value.focus, y, o)) {
         // cout<<"circle="<<o.x()<<", "<<o.y()<<endl;
         Event e(o, y, node->prev_node, node, node->succ_node);
         events.push(e);
@@ -340,8 +319,7 @@ bool equal(priority_queue<Event> &a, priority_queue<Event> &b) {
     while (!tmp1.empty()) {
         Event e1 = tmp1.top();
         Event e2 = tmp2.top();
-        if (e1.left == e2.left && e1.middle == e2.middle &&
-            e1.right == e2.right) {
+        if (e1.left == e2.left && e1.middle == e2.middle && e1.right == e2.right) {
             tmp1.pop();
             tmp2.pop();
         } else {
@@ -442,9 +420,7 @@ void Voronoi::randomMovePoints() {
 
     srand((unsigned)time(NULL));
     auto now = chrono::system_clock::now();
-    auto ms =
-        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
-        1000;
+    auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) % 1000;
     timestamp = ms.count();
 
     if (timestamp - prev_timestamp > (unsigned long long)20) {
@@ -465,9 +441,7 @@ void Voronoi::randomMovePoints() {
 
 void Voronoi::improveMesh() {
     auto now = chrono::system_clock::now();
-    auto ms =
-        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
-        1000;
+    auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) % 1000;
     timestamp = ms.count();
 
     if (timestamp - prev_timestamp > (unsigned long long)20) {
@@ -509,7 +483,7 @@ void Voronoi::genDVPair() {
 }
 
 void Voronoi::genDVPair(vector<Vector3f> &points) {
-    cout<<"before gen delaunay"<<endl;
+    cout << "before gen delaunay" << endl;
     resetRuntimeResource();
     int points_num = points.size();
     for (int i = 0; i < points_num; ++i) {
@@ -533,9 +507,9 @@ void Voronoi::genDVPair(vector<Vector3f> &points) {
     while (!events.empty()) {
         processEvent(idx++);
     }
-    cout<<"before finalize"<<endl;
+    cout << "before finalize" << endl;
     DelaunayMesh->meshFinalized();
-    cout<<"after finalize"<<endl;
+    cout << "after finalize" << endl;
     DelaunayMesh->generateVoronoi(VoronoiMesh);
 }
 
@@ -596,8 +570,7 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
         int u = it->u;
         int v = it->v;
         map<pair<int, int>, HalfEdgeEdge *> &edges = DelaunayMesh->getEdges();
-        if (edges.find(pair<int, int>(u, v)) != edges.end() ||
-                edges.find(pair<int, int>(v, u)) != edges.end()) {
+        if (edges.find(pair<int, int>(u, v)) != edges.end() || edges.find(pair<int, int>(v, u)) != edges.end()) {
             continue;
         }
         Vector3f v_u = DelaunayMesh->getVertices()[u]->position;
@@ -612,28 +585,27 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
                 Vector3f v0 = DelaunayMesh->getVertices()[faces_index[i][0]]->position;
                 Vector3f v1 = DelaunayMesh->getVertices()[faces_index[i][j]]->position;
                 Vector3f v2 = DelaunayMesh->getVertices()[faces_index[i][j + 1]]->position;
-                if (lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(),
-                                                       v2.head<2>(), v_u.head<2>(), v_v.head<2>())) {
+                if (lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
+                                                       v_v.head<2>())) {
                     need_deleted_faces.insert(i);
                     break;
                 }
             }
         }
-        for(auto face_it = need_deleted_faces.begin(); face_it != need_deleted_faces.end(); ++face_it) {
+        for (auto face_it = need_deleted_faces.begin(); face_it != need_deleted_faces.end(); ++face_it) {
             int face_idx = *face_it;
-            cout<<"delete face idx="<<face_idx<<endl;
+            cout << "delete face idx=" << face_idx << endl;
             DelaunayMesh->deleteFace(face_idx);
         }
-        cout<<"start find boundry"<<endl;
+        cout << "start find boundry" << endl;
         unique_ptr<vector<int>> boundry_side1 = DelaunayMesh->findBoundryFromEndToEnd(u, v);
-        cout<<"boundry_side1="<<boundry_side1->size()<<endl;
+        cout << "boundry_side1=" << boundry_side1->size() << endl;
         reTriangularize(*boundry_side1);
         unique_ptr<vector<int>> boundry_side2 = DelaunayMesh->findBoundryFromEndToEnd(v, u);
-        cout<<"boundry_side2="<<boundry_side2->size()<<endl;
+        cout << "boundry_side2=" << boundry_side2->size() << endl;
         reTriangularize(*boundry_side2);
     }
     DelaunayMesh->meshFinalized();
-
 }
 
 void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
@@ -653,4 +625,4 @@ void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
     }
 }
 
-}
+} // namespace Vernon
