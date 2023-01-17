@@ -138,12 +138,12 @@
   <customwidget>
    <class>MaterialWidget</class>
    <extends>QOpenGLWidget</extends>
-   <header>material_widget.h</header>
+   <header>editor/material_editor/material_widget.h</header>
   </customwidget>
   <customwidget>
    <class>EditorWidget</class>
    <extends>QWidget</extends>
-   <header>editor_widget.h</header>
+   <header>editor/material_editor/editor_widget.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

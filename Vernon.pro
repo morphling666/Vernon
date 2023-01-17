@@ -11,15 +11,11 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
-    MyOpenGLWidget.cpp \
-    editor_widget.cpp \
-    nodes_panel.cpp \
     main.cpp \
-    material_widget.cpp \
-    mainwindow.cpp \
+    editor/*.cpp \
+    editor/material_editor/*.cpp \
     Scene.cpp \
     animation/animation.cpp \
-    material_editor.cpp \
     stroke/stroke.cpp \
     env.cpp \
     logger/logger.cpp \
@@ -35,13 +31,9 @@ SOURCES += \
     utils/*.cpp
 
 HEADERS += \
-    MyOpenGLWidget.h \
-    editor_widget.h \
-    nodes_panel.h \
-    material_widget.h \
-    mainwindow.h \
+    editor/*.h \
+    editor/material_editor/*.h \
     Scene.h \
-    material_editor.h \
     reflection/class_factory.h \
     types/types.h \
     animation/animation.h \
@@ -60,8 +52,8 @@ HEADERS += \
     utils/*.h
 
 FORMS += \
-    mainwindow.ui \
-    material_editor.ui
+    editor/main_editor.ui \
+    editor/material_editor/material_editor.ui
 
 RESOURCES += theme/dark/darkstyle.qrc \
         theme/light/lightstyle.qrc

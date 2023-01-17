@@ -1,5 +1,5 @@
-#include "MyOpenGLWidget.h"
-#include "ui_mainwindow.h"
+#include "main_editor_viewer.h"
+#include "ui_main_editor.h"
 #include "geometry/mesh/triangle_mesh.h"
 #include "geometry/cube.h"
 #include "geometry/plane.h"
@@ -8,7 +8,7 @@
 using namespace glm;
 using namespace Vernon;
 
-void MyOpenGLWidget::initializeGL() {
+void MainEditorViewer::initializeGL() {
 
     initializeOpenGLFunctions();
     glPointSize(5.0);
@@ -23,76 +23,76 @@ void MyOpenGLWidget::initializeGL() {
     VernonTimer::sceneStartup();
 }
 
-void MyOpenGLWidget::paintGL() {
+void MainEditorViewer::paintGL() {
 
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     scene->render();
 }
 
-void MyOpenGLWidget::loadObject(string &filename) {
+void MainEditorViewer::loadObject(string &filename) {
     scene->loadObject(filename);
     update();
 }
 
-void MyOpenGLWidget::setRenderMode(int mode) {
+void MainEditorViewer::setRenderMode(int mode) {
     scene->setRenderMode(mode);
     update();
 }
 
-void MyOpenGLWidget::reconstruct_mesh(std::string &points_cloud_file) {
+void MainEditorViewer::reconstruct_mesh(std::string &points_cloud_file) {
     scene->loadObject(points_cloud_file, POINTS_CLOUD);
     update();
 }
 
-void MyOpenGLWidget::load_gltf(std::string &gltf_file) {
+void MainEditorViewer::load_gltf(std::string &gltf_file) {
     GLTF gltf;
     gltf.loadGLTF(gltf_file);
     gltf.addToScene(scene.get());
     update();
 }
 
-void MyOpenGLWidget::get_uvmap() {
+void MainEditorViewer::get_uvmap() {
     scene->get_uv();
     update();
 }
 
-void MyOpenGLWidget::set_delaunay(bool is_displayed) {
+void MainEditorViewer::set_delaunay(bool is_displayed) {
     voro->setDisplay(is_displayed, DELAUNAY);
     update();
 }
 
-void MyOpenGLWidget::set_voronoi(bool is_displayed) {
+void MainEditorViewer::set_voronoi(bool is_displayed) {
     voro->setDisplay(is_displayed, VORONOI);
     update();
 }
 
-void MyOpenGLWidget::set_points_count(int count) {
+void MainEditorViewer::set_points_count(int count) {
     voro->genRandomPoint(this, count);
     update();
 }
 
-void MyOpenGLWidget::set_smooth_level(int level, bool is_global) {
+void MainEditorViewer::set_smooth_level(int level, bool is_global) {
     scene->smooth(level, is_global);
     update();
 }
 
-void MyOpenGLWidget::set_subdivision_level(int level) {
+void MainEditorViewer::set_subdivision_level(int level) {
     scene->subdivision(level);
     update();
 }
 
-void MyOpenGLWidget::set_level_of_detail(int level) {
+void MainEditorViewer::set_level_of_detail(int level) {
     scene->genLOD(level);
     update();
 }
 
-void MyOpenGLWidget::status_update() {
+void MainEditorViewer::status_update() {
     scene->objectUpdate();
     update();
 }
 
-void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
+void MainEditorViewer::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         press_pos = event->position();
 
@@ -105,13 +105,13 @@ void MyOpenGLWidget::mousePressEvent(QMouseEvent *event) {
     }
 }
 
-void MyOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
+void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
     // scene->strokeTerminate();
     scene->releaseCursor();
     update();
 }
 
-void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
+void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
     if (event->modifiers() == Qt::ControlModifier &&
         event->buttons() == Qt::LeftButton) {
         QPointF cur_pos = event->position();
@@ -130,7 +130,7 @@ void MyOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
     update();
 }
 
-void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
+void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     int key = event->key();
     if (event->modifiers() == Qt::ControlModifier) {
         switch (key) {
@@ -222,7 +222,7 @@ void MyOpenGLWidget::keyPressEvent(QKeyEvent *event) {
     update();
 }
 
-void animitionPlay(MyOpenGLWidget *window) {
+void animitionPlay(MainEditorViewer *window) {
     float fps = window->ui->fps->value();
     double interval = 1000.0 / fps;
     window->scene->initMotion(fps);
@@ -240,7 +240,7 @@ void animitionPlay(MyOpenGLWidget *window) {
     }
 }
 
-void MyOpenGLWidget::simulation_start() {
+void MainEditorViewer::simulation_start() {
     //std::future<void> result = thread_pool.submit(animitionPlay, this);
     //result.get();
     double sim_time = ui->sim_time->value();
@@ -263,68 +263,68 @@ void MyOpenGLWidget::simulation_start() {
     }
 }
 
-void MyOpenGLWidget::simulation_reset() {
+void MainEditorViewer::simulation_reset() {
     scene->resetMotion();
     update();
 }
 
-void MyOpenGLWidget::material_apply() {
+void MainEditorViewer::material_apply() {
     //scene->applyMaterial();
     scene->applyPhysicalTrait();
     update();
 }
 
-void MyOpenGLWidget::material_reset() {
+void MainEditorViewer::material_reset() {
     //scene->resetMaterial();
     scene->resetPhysicalTrait();
     update();
 }
 
-void MyOpenGLWidget::property_apply() { status_update(); }
+void MainEditorViewer::property_apply() { status_update(); }
 
-void MyOpenGLWidget::property_reset() { update(); }
+void MainEditorViewer::property_reset() { update(); }
 
-void MyOpenGLWidget::set_render_option(bool enable_GI) {
+void MainEditorViewer::set_render_option(bool enable_GI) {
     scene->setRenderOption(enable_GI);
     update();
 }
 
-void MyOpenGLWidget::keyReleaseEvent(QKeyEvent *event) {
+void MainEditorViewer::keyReleaseEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_E) {
         // qDebug() << "e released";
     }
     update();
 }
 
-void MyOpenGLWidget::wheelEvent(QWheelEvent *event) {
+void MainEditorViewer::wheelEvent(QWheelEvent *event) {
     QPointF delta = event->angleDelta();
     scene->updateWheelMove(delta);
     update();
 }
 
-void MyOpenGLWidget::generate_sphere() {
+void MainEditorViewer::generate_sphere() {
     shared_ptr<Sphere> sphere = make_shared<Sphere>();
     sphere->generateShpere();
     scene->AddObject(sphere);
     update();
 }
 
-void MyOpenGLWidget::generate_cube() {
+void MainEditorViewer::generate_cube() {
     shared_ptr<Cube> cube = make_shared<Cube>();
     scene->AddObject(cube);
     update();
 }
 
-void MyOpenGLWidget::generate_plane() {
+void MainEditorViewer::generate_plane() {
     shared_ptr<Plane> plane = make_shared<Plane>();
     scene->AddObject(plane);
     update();
 }
 
-void MyOpenGLWidget::active_stroke(Vernon::StrokeType type) {
+void MainEditorViewer::active_stroke(Vernon::StrokeType type) {
     scene->activeStroke(type);
     update();
 }
 
-MyOpenGLWidget::~MyOpenGLWidget() {
+MainEditorViewer::~MainEditorViewer() {
 }

@@ -1,23 +1,23 @@
-#ifndef MAINWINDOW_H
-#define MAINWINDOW_H
+#ifndef MAIN_EDITOR_H
+#define MAIN_EDITOR_H
 
 #include <QMainWindow>
-#include "material_editor.h"
+#include "material_editor/material_editor.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
-class MainWindow;
+class MainEditor;
 }
 QT_END_NAMESPACE
 
-class MainWindow : public QMainWindow {
+class MainEditor : public QMainWindow {
     Q_OBJECT
 public:
-    MainWindow(QWidget *parent = nullptr);
-    ~MainWindow();
+    MainEditor(QWidget *parent = nullptr);
+    ~MainEditor();
     MaterialEditor *material_editor;
 private:
-    Ui::MainWindow *ui;
+    Ui::MainEditor *ui;
 public slots:
     void set_mesh();
     void reconstruct_mesh();
@@ -53,4 +53,4 @@ public slots:
 private slots:
     void on_tabWidget_tabBarClicked(int index);
 };
-#endif // MAINWINDOW_H
+#endif // MAIN_EDITOR_H

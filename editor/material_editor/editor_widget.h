@@ -9,7 +9,7 @@
 #include <QGridLayout>
 #include <QRadioButton>
 
-#include "render/material/material_node.h"
+#include "material_node.h"
 #include "utils/graph.h"
 
 class Connector;

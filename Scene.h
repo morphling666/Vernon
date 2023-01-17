@@ -22,7 +22,7 @@
 #include <QVector3D>
 #include <vector>
 
-class MyOpenGLWidget;
+class MainEditorViewer;
 
 namespace Vernon {
 
