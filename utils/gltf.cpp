@@ -642,31 +642,31 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     for (int i = 0; i < samplers_size; ++i) {
         GLTFSampler gs;
         if (samples[i].isMember("magFilter")) {
-            pair<GLenum, GLuint> tex_param;
-            tex_param.first = GL_TEXTURE_MAG_FILTER;
+            GLTextureParameter tex_param;
+            tex_param.parameter_name = GL_TEXTURE_MAG_FILTER;
             int value = stoi(samples[i]["magFilter"].asString());
             if (value == 9728)
-                tex_param.second = GL_NEAREST;
+                tex_param.parameter = GL_NEAREST;
             else if (value == 9729)
-                tex_param.second = GL_LINEAR;
+                tex_param.parameter = GL_LINEAR;
             gs.texParams.emplace_back(tex_param);
         }
         if (samples[i].isMember("minFilter")) {
-            pair<GLenum, GLuint> tex_param;
-            tex_param.first = GL_TEXTURE_MIN_FILTER;
+            GLTextureParameter tex_param;
+            tex_param.parameter_name = GL_TEXTURE_MIN_FILTER;
             int value = stoi(samples[i]["minFilter"].asString());
             if (value == 9728)
-                tex_param.second = GL_NEAREST;
+                tex_param.parameter = GL_NEAREST;
             else if (value == 9729)
-                tex_param.second = GL_LINEAR;
+                tex_param.parameter = GL_LINEAR;
             else if (value == 9984)
-                tex_param.second = GL_NEAREST_MIPMAP_NEAREST;
+                tex_param.parameter = GL_NEAREST_MIPMAP_NEAREST;
             else if (value == 9985)
-                tex_param.second = GL_LINEAR_MIPMAP_NEAREST;
+                tex_param.parameter = GL_LINEAR_MIPMAP_NEAREST;
             else if (value == 9986)
-                tex_param.second = GL_NEAREST_MIPMAP_LINEAR;
+                tex_param.parameter = GL_NEAREST_MIPMAP_LINEAR;
             else if (value == 9987)
-                tex_param.second = GL_LINEAR_MIPMAP_LINEAR;
+                tex_param.parameter = GL_LINEAR_MIPMAP_LINEAR;
             gs.texParams.emplace_back(tex_param);
         }
         gltfSampler.emplace_back(gs);
@@ -1184,10 +1184,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_
                     pbr_material->base_color_factor = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorFactor;
                     pbr_material->emissive_factor = gltfMaterial[material_idx].emissiveFactor;
 
-                    if (norm_tex_id == -1) {
-                        Vector3f default_normal(0.5, 0.5, 1.0);
-                        pbr_material->normTextureId = texture.createTexture(default_normal);
-                    } else {
+                    if (norm_tex_id != -1) {
                         int normSampler = gltfTexture[norm_tex_id].sampler;
 
                         int source = gltfTexture[norm_tex_id].source;
@@ -1198,16 +1195,16 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_
                             size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                             uint8_t *image_data =
                                 reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
-                            pbr_material->normTextureId = texture.loadTexture(image_data, image_bytes, IMAGE_JPEG,
-                                                                              gltfSampler[normSampler].texParams);
+                            pbr_material->normalTexture.loadTexture(image_data, image_bytes,
+                                                                    gltfSampler[normSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            pbr_material->normTextureId =
-                                texture.loadTexture(gltfImage[source].uri, gltfSampler[normSampler].texParams);
+                            pbr_material->normalTexture.loadTexture(gltfImage[source].uri,
+                                                                    gltfSampler[normSampler].texParams);
                         }
                     }
                     if (base_color_id == -1) {
                         Vector3f kd(0.7216, 0.451, 0.2);
-                        pbr_material->diffuseTextureId = texture.createTexture(kd);
+                        pbr_material->diffuseTexture.loadTexture(kd);
                     } else {
                         int diffuseSampler = gltfTexture[base_color_id].sampler;
 
@@ -1219,16 +1216,16 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_
                             size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                             uint8_t *image_data =
                                 reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
-                            pbr_material->diffuseTextureId = texture.loadTexture(image_data, image_bytes, IMAGE_JPEG,
-                                                                                 gltfSampler[diffuseSampler].texParams);
+                            pbr_material->diffuseTexture.loadTexture(image_data, image_bytes,
+                                                                     gltfSampler[diffuseSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            pbr_material->diffuseTextureId =
-                                texture.loadTexture(gltfImage[source].uri, gltfSampler[diffuseSampler].texParams);
+                            pbr_material->diffuseTexture.loadTexture(gltfImage[source].uri,
+                                                                     gltfSampler[diffuseSampler].texParams);
                         }
                     }
                     if (emissive_tex_id == -1) {
                         Vector3f em(0.0, 0.0, 0.0);
-                        pbr_material->emissiveTextureId = texture.createTexture(em);
+                        pbr_material->emissiveTexture.loadTexture(em);
                     } else {
                         int emissiveSampler = gltfTexture[emissive_tex_id].sampler;
 
@@ -1240,16 +1237,16 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_
                             size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                             uint8_t *image_data =
                                 reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
-                            pbr_material->emissiveTextureId = texture.loadTexture(
-                                image_data, image_bytes, IMAGE_JPEG, gltfSampler[emissiveSampler].texParams);
+                            pbr_material->emissiveTexture.loadTexture(image_data, image_bytes,
+                                                                      gltfSampler[emissiveSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            pbr_material->emissiveTextureId =
-                                texture.loadTexture(gltfImage[source].uri, gltfSampler[emissiveSampler].texParams);
+                            pbr_material->emissiveTexture.loadTexture(gltfImage[source].uri,
+                                                                      gltfSampler[emissiveSampler].texParams);
                         }
                     }
                     if (occlusion_tex_id == -1) {
                         Vector3f oc(0.0, 0.0, 0.0);
-                        pbr_material->occlusionTextureId = texture.createTexture(oc);
+                        pbr_material->occlusionTexture.loadTexture(oc);
                     } else {
                         pbr_material->strength = gltfMaterial[material_idx].occlusionTexture.strength;
                         int occlusionSampler = gltfTexture[occlusion_tex_id].sampler;
@@ -1262,11 +1259,11 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_
                             size_t image_offset = gltfBufferView[image_buffer_view].byteOffset;
                             uint8_t *image_data =
                                 reinterpret_cast<uint8_t *>(gltfBufferData[image_buffer]->data() + image_offset);
-                            pbr_material->occlusionTextureId = texture.loadTexture(
-                                image_data, image_bytes, IMAGE_JPEG, gltfSampler[occlusionSampler].texParams);
+                            pbr_material->occlusionTexture.loadTexture(image_data, image_bytes,
+                                                                       gltfSampler[occlusionSampler].texParams);
                         } else if (gltfImage[source].uri.size()) {
-                            pbr_material->occlusionTextureId =
-                                texture.loadTexture(gltfImage[source].uri, gltfSampler[occlusionSampler].texParams);
+                            pbr_material->occlusionTexture.loadTexture(gltfImage[source].uri,
+                                                                       gltfSampler[occlusionSampler].texParams);
                         }
                     }
                     std::string mesh_group_name = "MeshGroup" + std::to_string(k);

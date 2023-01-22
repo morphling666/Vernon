@@ -156,7 +156,7 @@ struct GLTFSampler {
     GLTFSampler();
     GLTFSampler(const GLTFSampler &gs);
     GLTFSampler &operator=(const GLTFSampler &gs);
-    std::vector<std::pair<GLenum, GLuint>> texParams;
+    std::vector<GLTextureParameter> texParams;
 };
 
 struct GLTFSkin {

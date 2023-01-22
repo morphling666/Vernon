@@ -19,6 +19,7 @@ struct DisplayRegion : public QWidget {
     DisplayRegion(DisplayType type_, Connector *owner_, QWidget *parent_ = nullptr) : QWidget(parent_) {
         owner = owner_;
         type = type_;
+        load_result = false;
     }
     void setPosition(int x, int y) { setGeometry(x, y, region_width, region_height); }
     void setSize(int rwidth, int rheight) {
@@ -28,8 +29,8 @@ struct DisplayRegion : public QWidget {
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     DisplayType type;
-    QColor color;
-    std::string img_path;
+    QPixmap img_path;
+    bool load_result;
     int region_width;
     int region_height;
     Connector *owner;
@@ -71,6 +72,9 @@ protected:
     // QString name;
     QPoint connector_pos;
     QPoint mouse_move_point;
+
+    QPixmap hit_pic;
+    QPixmap non_hit_pic;
 };
 
 class MaterialNodeWidget : public QGroupBox {

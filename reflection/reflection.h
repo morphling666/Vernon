@@ -20,6 +20,8 @@ namespace reflection {
 
 #define STR(s) #s
 
+#define ENABLE_ALL_REFLECTION(c) friend struct Vernon::reflection::TypeInfo<c>;
+
 #define BASE_CLASS(c) Vernon::reflection::Base<c>
 
 #define VIRTUAL_BASE(c) Vernon::reflection::Base<c, true>

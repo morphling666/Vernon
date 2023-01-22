@@ -101,7 +101,7 @@ public:
     std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
-    void AddLight(std::unique_ptr<Light> &&l) { lights.emplace_back(std::move(l)); }
+    void AddLight(std::unique_ptr<Light> &&l) { lights.emplace_back(std::forward<std::unique_ptr<Light>>(l)); }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void recordCursorPos(const QPointF &cur_pos);
     void releaseCursor();

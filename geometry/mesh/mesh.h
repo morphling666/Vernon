@@ -217,6 +217,7 @@ struct MeshGroup {
     std::unordered_set<int> vertex_index;
     BoundBox box;
     std::shared_ptr<Material> material;
+    // std::unique_ptr<Material> material;
     std::shared_ptr<PhysicalElement> sim_elem;
     int subdivision_level = 0;
     int smooth_level = 0;

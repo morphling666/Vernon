@@ -14,12 +14,15 @@ void MainEditorViewer::initializeGL() {
     glPointSize(5.0);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_LINE_SMOOTH);
-    //    glEnable(GL_CULL_FACE);
-    //    glCullFace(GL_BACK);
+    // glEnable(GL_CULL_FACE);
+    // glCullFace(GL_BACK);
 
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+    QSurfaceFormat::setDefaultFormat(sf);
     scene->initScene();
+    // initilized default materials
+    MaterialFactory::initMaterialFactory();
     VernonTimer::sceneStartup();
 }
 
@@ -28,6 +31,7 @@ void MainEditorViewer::paintGL() {
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     scene->render();
+    // scene->renderEnvironment();
 }
 
 void MainEditorViewer::loadObject(string &filename) {

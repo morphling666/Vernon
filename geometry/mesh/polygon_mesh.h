@@ -232,7 +232,7 @@ public:
     void setTransform(glm::mat4 &transform) { model = transform * model; }
     // release mesh occupied memory
     void reset();
-    void setExternalTexture(TextureEntry &tex) { extern_tex = tex; }
+
     ~PolygonMesh();
 
     std::shared_ptr<PhysicalElement> physical_elem;
@@ -289,8 +289,9 @@ protected:
     // mesh finalize
     std::vector<float> render_buffer;
     std::vector<float> uniform_buffer;
-    std::unordered_map<std::string, std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
-        triangle_index_buffer;
+    //    std::unordered_map<std::string, std::unordered_map<std::shared_ptr<Material>, std::vector<int>>>
+    //        triangle_index_buffer;
+    std::unordered_map<std::string, std::vector<int>> triangle_index_buffer;
     // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
     // store vertex position after transforming
@@ -317,8 +318,6 @@ protected:
 
     std::unordered_set<int> vertex_index_usage;
     std::unordered_set<int> face_index_usage;
-
-    TextureEntry extern_tex;
 };
 
 } // namespace Vernon
