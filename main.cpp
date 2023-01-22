@@ -1,10 +1,10 @@
-#include "editor/main_editor.h"
+#include <QApplication>
+#include <filesystem>
 
+#include "editor/main_editor.h"
 #include "editor/main_editor_viewer.h"
 #include "env.h"
 #include "logger/logger.h"
-#include <QApplication>
-#include <filesystem>
 
 using namespace std;
 

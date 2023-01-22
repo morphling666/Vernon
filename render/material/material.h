@@ -50,26 +50,28 @@ public:
     Material();
     Material(const Material &material);
     Material &operator=(const Material &material);
-
     void setShader(const std::string &mat_shader);
-    virtual void loadUniformData();
     void releaseShader() { shader.shaderDelete(); }
-    virtual ~Material() { shader.shaderDelete(); }
-    int normTextureId = -1;
+    virtual void loadUniformData();
+    virtual ~Material();
 
-    int diffuseTextureId = -1;
     Eigen::Vector4f base_color_factor;
-
-    int emissiveTextureId = -1;
     Eigen::Vector3f emissive_factor;
-
-    int occlusionTextureId = -1;
     float strength = 1.0;
+
+    TextureEntry diffuseTexture;
+    TextureEntry normalTexture;
+    TextureEntry emissiveTexture;
+    TextureEntry occlusionTexture;
+
     MaterialType type;
 
     Shader shader;
     std::string material_name;
     std::vector<UniformAttribute> uniform_attrs;
+
+    TextureEntry basicEmuTexture;
+    TextureEntry basicEavgTexture;
 };
 
 class MaterialSerializer : public Serializer {
@@ -104,13 +106,11 @@ public:
     void setIllumModel(int illumin) { illum = illumin; }
     void setDiffuseMap(const std::string &filename) {
         map_Kd = filename;
-        Texture tex;
-        diffuseTextureId = tex.loadTexture(map_Kd);
+        diffuseTexture.loadTexture(map_Kd);
     }
     void setSpecularMap(const std::string &filename) {
         map_Ks = filename;
-        Texture tex;
-        specularTextureId = tex.loadTexture(map_Ks);
+        specularTexture.loadTexture(map_Ks);
     }
     ~BlinnPhongMaterial() {}
     // color of the surface under diffuse lighting.
@@ -151,7 +151,7 @@ public:
                         // reflectivity of the material
     std::string map_Ks; // color texture file to be applied to the specular
                         // reflectivity of the material
-    int specularTextureId = -1;
+    TextureEntry specularTexture;
 };
 
 CLASS_REFLECTION(BlinnPhongMaterial)
@@ -178,23 +178,17 @@ public:
     PBRMaterial(const PBRMaterial &material);
     PBRMaterial &operator=(const PBRMaterial &material);
     void loadUniformData() override;
-    void setAlbedoMap(const std::string &filename) {
-        Texture tex;
-        diffuseTextureId = tex.loadTexture(filename);
-    }
-    void setNormalMap(const std::string &filename) {
-        Texture tex;
-        normTextureId = tex.loadTexture(filename);
-    }
+    void setAlbedoMap(const std::string &filename) { diffuseTexture.loadTexture(filename); }
+    void setNormalMap(const std::string &filename) { normalTexture.loadTexture(filename); }
     float &getRoughness() { return roughness; }
     float &getMetallic() { return metallic; }
-    GLuint &getEmuTextureId() { return EmuTextureId; }
-    GLuint &getEavgTextureId() { return EavgTextureId; }
+
     ~PBRMaterial() {}
     float roughness;
     float metallic;
-    GLuint EmuTextureId;
-    GLuint EavgTextureId;
+
+    TextureEntry EmuTexture;
+    TextureEntry EavgTexture;
 };
 
 CLASS_REFLECTION(PBRMaterial)
@@ -213,6 +207,8 @@ public:
     static void initMaterialFactory();
     static void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
     static void printMaterials();
+    static Material *makeInstance(const std::string &name);
+    static Material *makeInstance(Material *material);
     static std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
 };
 

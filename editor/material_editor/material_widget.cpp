@@ -19,13 +19,14 @@ void MaterialWidget::initializeGL() {
 
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+    QSurfaceFormat::setDefaultFormat(sf);
     if (scene) {
         scene->initScene();
-        shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
-        sphere->moveCentroid(Eigen::Vector3f::Zero());
-        sphere->sizeScale(Eigen::Vector3f(0.5, 0.5, 0.5));
-        //        shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f(0.0, 0.0, 0.0), 0.4);
-        //        sphere->generateShpere();
+        // shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
+        shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/capsule/capsule.obj");
+        sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
+        sphere->sizeScale(Eigen::Vector3f(0.4, 0.4, 0.4));
+
         scene->AddObject(sphere);
     }
 }
@@ -49,12 +50,12 @@ void MaterialWidget::setMaterial(std::shared_ptr<Vernon::Material> &material) {
     //            prev_timpstamp = timestamp;
     //        }
     //    }
-    update();
+    repaint();
 }
 
 void MaterialWidget::paintGL() {
 
-    glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     if (scene) {

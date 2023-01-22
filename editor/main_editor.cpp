@@ -49,12 +49,6 @@ MainEditor::MainEditor(QWidget *parent) : QMainWindow(parent), material_editor(N
     ui->tabWidget->setTabText(2, "Animation");
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
-
-    //    ui->sceneNodeWidget->setWindowTitle("Scene Nodes");
-    //    ui->toolWidget->setWindowTitle("Tools");
-    //    ui->assetWidget->setWindowTitle("Assets File");
-    //    ui->propertyWidget->setWindowTitle("Settings");
-
     ui->mainEditorViewer->setUI(ui);
 }
 

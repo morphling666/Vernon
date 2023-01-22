@@ -211,7 +211,7 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 vec3 constant_1() {
-	return vec3(0.113725, 0.231373, 1.000000);
+	return vec3(0.129412, 1.000000, 0.854902);
 }
 
 uniform vec3 BlinnPhongMaterial0_emissive_factor;
@@ -271,8 +271,8 @@ vec3 blinnPhong0(vec3 diffuse_color) {
 }
 
 vec3 material_func() {
-	vec3 ConstantVector31_output_out = constant_1();
-	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_out;
+	vec3 ConstantVector31_output_RGB = constant_1();
+	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_RGB;
 	return blinnPhong0(BlinnPhongMaterial0_input_diffuse_color);
 }
 void main()

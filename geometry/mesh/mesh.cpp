@@ -30,12 +30,14 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
 
 MeshGroup::MeshGroup() {
     parent = NULL;
+    // material.reset(MaterialFactory::makeInstance("VernonDefaultMaterial"));
     material = MaterialFactory::material_library["VernonDefaultMaterial"];
     // sim_elem = make_unique<PhysicalElement>();
 }
 
 MeshGroup::MeshGroup(PolygonMesh *p) {
     parent = p;
+    // material.reset(MaterialFactory::makeInstance("VernonDefaultMaterial"));
     material = MaterialFactory::material_library["VernonDefaultMaterial"];
     // sim_elem = make_unique<PhysicalElement>();
 }

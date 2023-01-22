@@ -14,6 +14,9 @@ using namespace Vernon;
 
 void DisplayRegion::mouseDoubleClickEvent(QMouseEvent *event) {
     owner->mouseDoubleClickEvent(event);
+    if (owner->properties.find("Img Panel") != owner->properties.end()) {
+        load_result = img_path.load(QString(std::any_cast<std::string>(owner->property_values["Img Panel"]).c_str()));
+    }
     update();
 }
 
@@ -29,16 +32,21 @@ void DisplayRegion::paintEvent(QPaintEvent *event) {
             QRect display_rec(0, 0, grid_w * 20, grid_h * 20);
             painter.drawRect(display_rec);
         } else if (p.first == "Img Panel") {
-            QPixmap img_path(QString(std::any_cast<std::string>(owner->property_values[p.first]).c_str()));
-            // std::cout<<"img width="<<img_path.width()<<std::endl;
             QRect display_rec(0, 0, grid_w * 20, grid_h * 20);
-            painter.drawPixmap(display_rec, img_path);
+            if (load_result)
+                painter.drawPixmap(display_rec, img_path);
+            else {
+                QBrush brush(QColor(0, 0, 0));
+                painter.setBrush(brush);
+                painter.drawRect(display_rec);
+            }
         }
     }
 }
 
 Connector::Connector(const QString &tile, bool expand, QWidget *parent, bool hide, bool reverse)
-    : QWidget(parent), hide_name(hide), reverse_display(reverse), is_expand(expand) {
+    : QWidget(parent), hide_name(hide), reverse_display(reverse), is_expand(expand),
+      hit_pic("./theme/dark/rc/radio_unchecked.png"), non_hit_pic("./theme/dark/rc/radio_checked_disabled.png") {
     is_hit = false;
     is_connected = false;
     name = tile.toStdString();
@@ -58,23 +66,24 @@ void Connector::registerConnectorResponseHandle(const std::string &pname, std::a
         property_values[pname] = QColor(0, 0, 0);
         double_click_handle[pname] = [&](QMouseEvent *event) {
             QColor color = QColorDialog::getColor(Qt::white, this, "Color Selector", QColorDialog::DontUseNativeDialog);
-            MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
-            property_values[pname] = color;
-            std::cout << "r=" << color.red() << ",g=" << color.green() << ",b=" << color.blue() << std::endl;
-            std::cout << "port name=" << name << std::endl;
-            std::cout << "material node ptr=" << node_widget->material_node << std::endl;
-            node_widget->material_node->setValue<Eigen::Vector3f>(
-                name, Eigen::Vector3f(color.red() / 255.0, color.green() / 255.0, color.blue() / 255.0));
+            if (color.isValid()) {
+                MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
+                property_values[pname] = color;
+                node_widget->material_node->setValue<Eigen::Vector3f>(
+                    name, Eigen::Vector3f(color.red() / 255.0, color.green() / 255.0, color.blue() / 255.0));
+            }
         };
     } else if (pname == "Img Panel") {
-        property_values[pname] = std::string("./models/cave/siEoZ_2K_Albedo.jpg");
+        property_values[pname] = std::string();
         double_click_handle[pname] = [&](QMouseEvent *event) {
             MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
             QString imgFilename =
                 QFileDialog::getOpenFileName(NULL, "Open Img File", ".", QString(std::any_cast<const char *>(value)));
             std::string filename = imgFilename.toStdString();
-            property_values[pname] = filename;
-            node_widget->material_node->setValue(name, filename);
+            if (filename.size()) {
+                property_values[pname] = filename;
+                node_widget->material_node->setValue(name, filename);
+            }
         };
     }
 }
@@ -151,8 +160,7 @@ void Connector::paintEvent(QPaintEvent *event) {
     QPainter painter(this);
 
     painter.setPen(QColor(255, 255, 255));
-    QPixmap hit_pic("./theme/dark/rc/radio_unchecked.png");
-    QPixmap non_hit_pic("./theme/dark/rc/radio_checked_disabled.png");
+
     EditorWidget *main_widget = dynamic_cast<EditorWidget *>(parent()->parent());
     float grid_h = main_widget->grid_size.first;
     float grid_w = main_widget->grid_size.second;
@@ -173,25 +181,6 @@ void Connector::paintEvent(QPaintEvent *event) {
         painter.drawPixmap(pic_rec, non_hit_pic);
     else
         painter.drawPixmap(pic_rec, hit_pic);
-    //    for (auto &p: properties) {
-    //        if (p.first == "Color Panel") {
-    //            QBrush brush(std::any_cast<QColor>(property_values[p.first]));
-    //            painter.setBrush(brush);
-    //            QRect display_rec(0, grid_h * 5, grid_w * 20, grid_h * 20);
-    //            if (reverse_display) {
-    //                display_rec = QRect(0, 0, grid_w * 20, grid_h * 20);
-    //            }
-    //            painter.drawRect(display_rec);
-    //        } else if (p.first == "Img Panel") {
-    //            QPixmap img_path(QString(std::any_cast<std::string>(property_values[p.first]).c_str()));
-    //            //std::cout<<"img width="<<img_path.width()<<std::endl;
-    //            QRect display_rec(0, grid_h * 5, grid_w * 20, grid_h * 20);
-    //            if (reverse_display) {
-    //                display_rec = QRect(0, 0, grid_w * 20, grid_h * 20);
-    //            }
-    //            painter.drawPixmap(display_rec, img_path);
-    //        }
-    //    }
 }
 
 bool Connector::seachHitPos(const QPoint &pos, Connector *&ret) {
@@ -567,7 +556,7 @@ void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
     std::cout << "box name=" << box_name << ",id=" << box_id << std::endl;
     name_to_index[box_name] = box_id;
     nodes_index.insert(box_id);
-    QGridLayout *box_layout = new QGridLayout;
+    // QGridLayout *box_layout = new QGridLayout;
     MaterialNode *node = MaterialNodeFactory::instance().makeObject<MaterialNode>(name.toStdString());
     if (!node) {
         std::cout << "Node " << name.toStdString() << "is not existed." << std::endl;

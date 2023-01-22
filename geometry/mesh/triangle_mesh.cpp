@@ -103,6 +103,6 @@ void TriangleMesh::subdivision(SubdivisionType type, int level) {
     }
 }
 
-TriangleMesh::~TriangleMesh() { reset(); }
+TriangleMesh::~TriangleMesh() {}
 
 } // namespace Vernon

@@ -30,7 +30,7 @@ Cube::Cube(float w, float h, float d) : width(w), height(h), depth(d) {
 
 void Cube::changeToCoordinatesShader() {
     faceShader.shaderDelete();
-    faceShader.shaderInit("shaders/coordinate.vert", "shaders/coordinate.frag");
+    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
 }
 
 void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
@@ -44,17 +44,15 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
-    Texture tex;
     prepareForRender();
 
     for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
@@ -159,6 +157,6 @@ void Cube::triangleMesh() {
     meshFinalized();
 }
 
-Cube::~Cube() { reset(); }
+Cube::~Cube() {}
 
 } // namespace Vernon

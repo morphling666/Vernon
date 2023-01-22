@@ -74,16 +74,14 @@ void Coordinator::renderFace() {
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     prepareForRender();
-    Texture tex;
 
     for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
@@ -139,17 +137,15 @@ void Rotator::renderFace() {
     faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
     faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
-    Texture tex;
     prepareForRender();
 
     for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);

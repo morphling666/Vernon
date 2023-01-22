@@ -4,7 +4,7 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Plane::Plane() : texture("./texture/ocean.jpg", COLOR_TEXTURE) {
+Plane::Plane() {
     //    M = N = 10;
     //    int m_res = 2;
     //    int n_res = 2;
@@ -14,7 +14,6 @@ Plane::Plane() : texture("./texture/ocean.jpg", COLOR_TEXTURE) {
     trait = TRIANGLE_MESH;
     height_map.resize(m_res + 1, vector<float>(n_res + 1, 0.0f));
     constructPlane(m_res, n_res);
-    setExternalTexture(texture);
 }
 
 Plane::Plane(size_t m, size_t n, size_t m_res, size_t n_res, const vector<vector<float>> &heights) {

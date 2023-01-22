@@ -5,71 +5,127 @@ using namespace Eigen;
 
 namespace Vernon {
 
-TextureEntry::TextureEntry(const std::string &path, TextureType type) {
-    loadTexture(path, type);
-    generateTexture();
+void TextureEntry::loadTexture(const std::string &path, const std::initializer_list<GLTextureParameter> &plist) {
+    texture_content = imread(path, IMREAD_COLOR);
+    cvtColor(texture_content, texture_content, COLOR_BGR2RGB);
+    GLsizei height = texture_content.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = texture_content.row(i).clone();
+        texture_content.row(i) = texture_content.row(height - 1 - i) + 0;
+        texture_content.row(height - 1 - i) = tmp + 0;
+    }
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(const Eigen::Vector3f &color, const std::initializer_list<GLTextureParameter> &plist) {
+    uint8_t single_color[4] = {static_cast<uint8_t>(color.x() * 255), static_cast<uint8_t>(color.y() * 255),
+                               static_cast<uint8_t>(color.z() * 255), 255};
+    texture_content = cv::Mat(1, 1, CV_8U, single_color);
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(uint8_t *data, size_t data_bytes,
+                               const std::initializer_list<GLTextureParameter> &plist) {
+    vector<uint8_t> texture_data(data, data + data_bytes);
+    texture_content = imdecode(cv::Mat(texture_data), IMREAD_COLOR);
+    cvtColor(texture_content, texture_content, COLOR_BGR2RGB);
+    GLsizei height = texture_content.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = texture_content.row(i).clone();
+        texture_content.row(i) = texture_content.row(height - 1 - i) + 0;
+        texture_content.row(height - 1 - i) = tmp + 0;
+    }
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(const cv::Mat &content, const std::initializer_list<GLTextureParameter> &plist) {
+    texture_content = content;
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(const std::string &path, const std::vector<GLTextureParameter> &plist) {
+    texture_content = imread(path, IMREAD_COLOR);
+    cvtColor(texture_content, texture_content, COLOR_BGR2RGB);
+    GLsizei height = texture_content.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = texture_content.row(i).clone();
+        texture_content.row(i) = texture_content.row(height - 1 - i) + 0;
+        texture_content.row(height - 1 - i) = tmp + 0;
+    }
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(const Eigen::Vector3f &color, const std::vector<GLTextureParameter> &plist) {
+    uint8_t single_color[4] = {static_cast<uint8_t>(color.x() * 255), static_cast<uint8_t>(color.y() * 255),
+                               static_cast<uint8_t>(color.z() * 255), 255};
+
+    texture_content = cv::Mat(1, 1, CV_8U, single_color);
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(uint8_t *data, size_t data_bytes, const std::vector<GLTextureParameter> &plist) {
+    vector<uint8_t> texture_data(data, data + data_bytes);
+    texture_content = imdecode(cv::Mat(texture_data), IMREAD_COLOR);
+    cvtColor(texture_content, texture_content, COLOR_BGR2RGB);
+    GLsizei height = texture_content.rows;
+    for (int i = 0; i < height / 2; ++i) {
+        Mat tmp = texture_content.row(i).clone();
+        texture_content.row(i) = texture_content.row(height - 1 - i) + 0;
+        texture_content.row(height - 1 - i) = tmp + 0;
+    }
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::loadTexture(const cv::Mat &content, const std::vector<GLTextureParameter> &plist) {
+    texture_content = content;
+    _loadTexture(plist.begin(), plist.end());
+}
+
+void TextureEntry::bindTexture(GLenum sampler_targe) {
+    if (valid) {
+        glActiveTexture(sampler_targe);
+        glBindTexture(texture_target, texture_id);
+    }
 }
 
 TextureEntry::TextureEntry(const TextureEntry &te) {
-    tex_type = te.tex_type;
-    tex_id = te.tex_id;
-    tex_path = te.tex_path;
-    img = te.img;
+    texture_target = te.texture_target;
+    valid = false;
+    if (te.valid) {
+        texture_content = te.texture_content;
+        _loadTexture(te.param_list.begin(), te.param_list.end());
+        std::cout << "texture copy" << std::endl;
+    }
 }
 
 TextureEntry &TextureEntry::operator=(const TextureEntry &te) {
-    tex_type = te.tex_type;
-    tex_id = te.tex_id;
-    tex_path = te.tex_path;
-    img = te.img;
+    texture_target = te.texture_target;
+    valid = false;
+    if (te.valid) {
+        texture_content = te.texture_content;
+        _loadTexture(te.param_list.begin(), te.param_list.end());
+        std::cout << "texture assign" << std::endl;
+    }
     return *this;
 }
 
 Eigen::Vector3f TextureEntry::samplePixel(int i, int j) {
-    return Vector3f(static_cast<float>(img.at<Vec3b>(i, j)[0]) / 255.0f,
-                    static_cast<float>(img.at<Vec3b>(i, j)[1]) / 255.0f,
-                    static_cast<float>(img.at<Vec3b>(i, j)[2]) / 255.0f);
+    return Vector3f(static_cast<float>(texture_content.at<Vec3b>(i, j)[0]) / 255.0f,
+                    static_cast<float>(texture_content.at<Vec3b>(i, j)[1]) / 255.0f,
+                    static_cast<float>(texture_content.at<Vec3b>(i, j)[2]) / 255.0f);
 }
 
-void TextureEntry::loadTexture(const std::string &path, TextureType type) {
-    tex_type = type;
-    tex_path = path;
-    img = imread(path, IMREAD_COLOR);
-    cvtColor(img, img, COLOR_BGR2RGB);
-    GLsizei height = img.rows;
-    for (int i = 0; i < height / 2; ++i) {
-        Mat tmp = img.row(i).clone();
-        img.row(i) = img.row(height - 1 - i) + 0;
-        img.row(height - 1 - i) = tmp + 0;
+void TextureEntry::releaseTexture() {
+    if (valid) {
+        std::cout << "release texture=" << texture_id << std::endl;
+        glDeleteTextures(1, &texture_id);
     }
 }
 
-void TextureEntry::generateTexture(GLint param) {
-    GLsizei width = img.cols;
-    GLsizei height = img.rows;
-    // create texture on GPU
+TextureEntry::~TextureEntry() {
+    std::cout << "deconstruct texture entry" << std::endl;
     releaseTexture();
-    glGenTextures(1, &tex_id);
-    glBindTexture(GL_TEXTURE_2D, tex_id);
-    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    //    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, param);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, param);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, img.data);
-    glGenerateMipmap(GL_TEXTURE_2D);
-    // restore texture status
-    glBindTexture(GL_TEXTURE_2D, 0);
 }
-
-void TextureEntry::bindTexture(GLenum target, GLenum targeType) {
-    glActiveTexture(target);
-    glBindTexture(targeType, tex_id);
-}
-
-void TextureEntry::releaseTexture() { glDeleteTextures(1, &tex_id); }
 
 Texture::Texture() {}
 

@@ -17,7 +17,6 @@ public:
     std::vector<std::vector<float>> height_map;
     size_t M;
     size_t N;
-    TextureEntry texture;
 };
 
 } // namespace Vernon

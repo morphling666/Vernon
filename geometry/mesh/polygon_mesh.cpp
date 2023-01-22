@@ -321,7 +321,7 @@ void PolygonMesh::renderFace() {
                 shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
                 int shadowMap = shader.allocateSamplerID();
                 shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
-                // std::cout << "shadow_map sampler="<<shadowMap << std::endl;
+
                 Texture tex;
                 tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
@@ -355,22 +355,21 @@ void PolygonMesh::renderFace() {
                     shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
                 }
                 shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
-
                 prepareForRender();
                 shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
                 mg->second.material->loadUniformData();
+
                 GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-                glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                             triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(),
-                               GL_UNSIGNED_INT, 0);
-                // cout<<"EBO="<<EBO<<endl;
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+
                 glDeleteBuffers(1, &EBO);
                 glDeleteVertexArrays(1, &VAO);
                 glDeleteBuffers(1, &VBO);
+
                 shader.shaderRelease();
             }
         } else {
@@ -423,11 +422,9 @@ void PolygonMesh::renderFace() {
                 GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-                glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                             triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                             triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(),
-                               GL_UNSIGNED_INT, 0);
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
                 glDeleteBuffers(1, &EBO);
             }
             glDeleteVertexArrays(1, &VAO);
@@ -520,21 +517,19 @@ void PolygonMesh::objectTransform(const glm::mat4 &trans) {
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
     for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
-        std::shared_ptr<Material> mat = it->second.material;
-        triangle_index_buffer[it->first][material] = std::move(triangle_index_buffer[it->first][it->second.material]);
-        triangle_index_buffer[it->first].erase(mat);
         it->second.material = material;
     }
 }
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material, const string &mesh_group_name) {
-    std::shared_ptr<Material> mat = mesh_group[mesh_group_name].material;
-    triangle_index_buffer[mesh_group_name][material] = std::move(triangle_index_buffer[mesh_group_name][mat]);
-    triangle_index_buffer[mesh_group_name].erase(mat);
     mesh_group[mesh_group_name].material = material;
 }
 
-void PolygonMesh::resetMaterial() { applyMaterial(MaterialFactory::material_library["VernonDefaultMaterial"]); }
+void PolygonMesh::resetMaterial() {
+    for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
+        it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
+    }
+}
 
 void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicalElement> &pe) {
     physical_elem = pe;
@@ -622,10 +617,9 @@ void PolygonMesh::renderShadowMap() {
         GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
         // cout<<"shadow EBO="<<EBO<<endl;
     }
@@ -640,19 +634,14 @@ void PolygonMesh::renderGBuffers() {
     prepareForRender();
 
     for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-        if (mg->second.material->diffuseTextureId != -1) {
-            tex.bindTexture(GL_TEXTURE1, GL_TEXTURE_2D, mg->second.material->diffuseTextureId);
-        }
-        if (mg->second.material->normTextureId != -1) {
-            tex.bindTexture(GL_TEXTURE2, GL_TEXTURE_2D, mg->second.material->normTextureId);
-        }
+        mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
+        mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
         GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                     triangle_index_buffer[mg->first][mg->second.material].size() * sizeof(int),
-                     triangle_index_buffer[mg->first][mg->second.material].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first][mg->second.material].size(), GL_UNSIGNED_INT, 0);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
         glDeleteBuffers(1, &EBO);
     }
     glDeleteVertexArrays(1, &VAO);
@@ -882,7 +871,6 @@ VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
                 cout << "use mat name=" << value << endl;
                 if (MaterialFactory::material_library.find(value) != MaterialFactory::material_library.end()) {
                     mesh_group[cur_mesh_group_name].material = MaterialFactory::material_library[value];
-                    cout << "diffuse id=" << mesh_group[cur_mesh_group_name].material->diffuseTextureId << endl;
                 }
                 // cout<<"usemtl="<<current_material_name <<", "<<
                 // max_face_idx<<endl;
@@ -2048,17 +2036,6 @@ void PolygonMesh::ComputeVertexNormal() {
 
 void PolygonMesh::meshFinalized() {
     // use for PolygonMesh simplify (qudric error algorithm)
-    if (!mesh_group.size()) {
-        std::cout << "no mesh group" << std::endl;
-        MeshGroup whole_mesh(this);
-        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-            whole_mesh.vertex_index.insert(it->first);
-        }
-        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
-            whole_mesh.face_index.insert(it->first);
-        }
-        mesh_group["VernonDefaultMeshGroup"] = whole_mesh;
-    }
     ComputeVertexNormal();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
@@ -2111,24 +2088,15 @@ void PolygonMesh::meshFinalized() {
     coord.origin /= vertex_map.size();
     Texture tex;
     for (auto group = mesh_group.begin(); group != mesh_group.end(); ++group) {
-        triangle_index_buffer[group->first][group->second.material].clear();
-        if (group->second.material->diffuseTextureId == -1) {
-            Eigen::Vector3f kd(0.5, 0.5, 0.5);
-            group->second.material->diffuseTextureId = tex.createTexture(kd);
-        }
-        if (group->second.material->normTextureId == -1) {
-            // align with calculated normal
-            Vector3f default_normal(0.5, 0.5, 1.0);
-            group->second.material->normTextureId = tex.createTexture(default_normal);
-        }
+        triangle_index_buffer[group->first].clear();
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
              ++face_iter) {
             int j = *face_iter;
             int face_vertex_size = faces_index[j].size();
             for (int i = 1; i < face_vertex_size - 1; ++i) {
-                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][0]);
-                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i]);
-                triangle_index_buffer[group->first][group->second.material].emplace_back(faces_index[j][i + 1]);
+                triangle_index_buffer[group->first].emplace_back(faces_index[j][0]);
+                triangle_index_buffer[group->first].emplace_back(faces_index[j][i]);
+                triangle_index_buffer[group->first].emplace_back(faces_index[j][i + 1]);
             }
         }
         group->second.parent = this;
@@ -3089,7 +3057,6 @@ void PolygonMesh::generateUVMap() {
         vertex_map[i]->tex.y() = v_coord;
     }
     meshUpdate();
-    extern_tex = TextureEntry("texture/black_red_checker.jpg", COLOR_TEXTURE);
 }
 
 void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy,

@@ -87,6 +87,29 @@ public:
         }
     }
     virtual ~MaterialNode() {}
+
+    static std::string typeConvert(const std::type_info &type) {
+        if (typeid(int) == type) {
+            return "int";
+        } else if (typeid(float) == type) {
+            return "float";
+        } else if (typeid(double) == type) {
+            return "double";
+        } else if (typeid(Eigen::Vector2f) == type) {
+            return "vec2";
+        } else if (typeid(Eigen::Vector3f) == type) {
+            return "vec3";
+        } else if (typeid(Eigen::Vector4f) == type) {
+            return "vec4";
+        } else if (typeid(Eigen::Matrix<float, 3, 3>) == type) {
+            return "mat3";
+        } else if (typeid(Eigen::Matrix<float, 4, 4>) == type) {
+            return "mat4";
+        } else {
+            std::cout << "not supported type" << type.name() << std::endl;
+        }
+        return "";
+    }
     // control node ui port
     std::unordered_map<std::string, std::any> node_inputs;
     std::unordered_map<std::string, std::any> node_outputs;
@@ -97,7 +120,7 @@ public:
     // control node property panel
     // <port_name, <property, value>, ...>
     std::unordered_map<std::string, std::unordered_map<std::string, std::any>> node_property;
-
+    // port insert sequence
     std::vector<std::string> inputs_sequence;
     std::vector<std::string> outputs_sequence;
     // <port_name, <node_id, set<port_names>>>
@@ -175,7 +198,7 @@ public:
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "physicalBasedRender" + std::to_string(node_id);
-        expr["base_color"] = "\tvec3 albedo = vec3(1.0);\n";
+        expr["base_color"] = "\tvec3 albedo = pow(vec3(0.5), vec3(2.2));\n";
         expr["normal"] = "\tvec3 t, b;\n \
                 LocalBasis(outNormal, t, b);\n \
                 vec3 nt =vec3(0, 0, 1);\n \
@@ -191,14 +214,14 @@ public:
 
 class ConstantNode : public MaterialNode {
 public:
-    ConstantNode() { insertOutput<float>("out", 0.0); }
+    ConstantNode() { insertOutput<float>("R", 0.0); }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "constant_" + std::to_string(node_id);
     }
     std::string &codeGenerate() override {
         function_code = "float " + function_name + "() {\n\treturn ";
-        function_code += std::to_string(std::any_cast<float>(node_outputs["out"])) + ";\n}\n";
+        function_code += std::to_string(std::any_cast<float>(node_outputs["R"])) + ";\n}\n";
 
         return function_code;
     }
@@ -208,9 +231,9 @@ public:
 class ConstantVector2Node : public MaterialNode {
 public:
     ConstantVector2Node() {
-        insertOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-        node_outputs_expand["out"].emplace_back(std::pair("x", 0.0f));
-        node_outputs_expand["out"].emplace_back(std::pair("y", 0.0f));
+        insertOutput<Eigen::Vector2f>("RG", Eigen::Vector2f::Zero());
+        node_outputs_expand["RG"].emplace_back(std::pair("R", 0.0f));
+        node_outputs_expand["RG"].emplace_back(std::pair("G", 0.0f));
         expandable = true;
     }
     void nodeInit(const std::string &name, int id) override {
@@ -219,8 +242,8 @@ public:
     }
     std::string &codeGenerate() override {
         function_code = "vec2 " + function_name + "() {\n\treturn ";
-        function_code += "vec2(" + std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["out"]).x()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["out"]).y()) + ");\n}\n";
+        function_code += "vec2(" + std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).x()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).y()) + ");\n}\n";
         return function_code;
     }
     ~ConstantVector2Node() {}
@@ -229,11 +252,11 @@ public:
 class ConstantVector3Node : public MaterialNode {
 public:
     ConstantVector3Node() {
-        insertOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-        insertNodeProperty<Eigen::Vector3f>("out", "Color Panel", Eigen::Vector3f::Zero());
-        node_outputs_expand["out"].emplace_back(std::pair("R", 0.0f));
-        node_outputs_expand["out"].emplace_back(std::pair("G", 0.0f));
-        node_outputs_expand["out"].emplace_back(std::pair("B", 0.0f));
+        insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
+        insertNodeProperty<Eigen::Vector3f>("RGB", "Color Panel", Eigen::Vector3f::Zero());
+        node_outputs_expand["RGB"].emplace_back(std::pair("R", 0.0f));
+        node_outputs_expand["RGB"].emplace_back(std::pair("G", 0.0f));
+        node_outputs_expand["RGB"].emplace_back(std::pair("B", 0.0f));
         expandable = true;
     }
     void nodeInit(const std::string &name, int id) override {
@@ -242,9 +265,9 @@ public:
     }
     std::string &codeGenerate() override {
         function_code = "vec3 " + function_name + "() {\n\treturn ";
-        function_code += "vec3(" + std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).x()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).y()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["out"]).z()) + ");\n}\n";
+        function_code += "vec3(" + std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).x()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).y()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).z()) + ");\n}\n";
         return function_code;
     }
     ~ConstantVector3Node() {}
@@ -253,11 +276,12 @@ public:
 class ConstantVector4Node : public MaterialNode {
 public:
     ConstantVector4Node() {
-        insertOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-        node_outputs_expand["out"].emplace_back(std::pair("R", 0.0f));
-        node_outputs_expand["out"].emplace_back(std::pair("G", 0.0f));
-        node_outputs_expand["out"].emplace_back(std::pair("B", 0.0f));
-        node_outputs_expand["out"].emplace_back(std::pair("A", 0.0f));
+        insertOutput<Eigen::Vector4f>("RGBA", Eigen::Vector4f::Zero());
+        insertNodeProperty<Eigen::Vector4f>("RGBA", "Color Panel", Eigen::Vector4f::Zero());
+        node_outputs_expand["RGBA"].emplace_back(std::pair("R", 0.0f));
+        node_outputs_expand["RGBA"].emplace_back(std::pair("G", 0.0f));
+        node_outputs_expand["RGBA"].emplace_back(std::pair("B", 0.0f));
+        node_outputs_expand["RGBA"].emplace_back(std::pair("A", 0.0f));
         expandable = true;
     }
     void nodeInit(const std::string &name, int id) override {
@@ -266,10 +290,10 @@ public:
     }
     std::string &codeGenerate() override {
         function_code = "vec4 " + function_name + "() {\n\treturn ";
-        function_code += "vec4(" + std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).x()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).y()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).z()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["out"]).w()) + ");\n}\n";
+        function_code += "vec4(" + std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).x()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).y()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).z()) + ", " +
+                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).w()) + ");\n}\n";
         return function_code;
     }
     ~ConstantVector4Node() {}
@@ -280,12 +304,12 @@ public:
     TextureSamplerNode() {
         insertInput<Eigen::Vector2f>("UVs", Eigen::Vector2f::Zero());
         insertInput<Sampler2D>("Sampler", Sampler2D());
-        insertOutput<Eigen::Vector3f>("RGBA", Eigen::Vector3f::Zero());
-        node_outputs_expand["RGBA"].emplace_back(std::pair("R", 0.0f));
-        node_outputs_expand["RGBA"].emplace_back(std::pair("G", 0.0f));
-        node_outputs_expand["RGBA"].emplace_back(std::pair("B", 0.0f));
-        node_outputs_expand["RGBA"].emplace_back(std::pair("A", 0.0f));
-        node_outputs_expand["RGBA"].emplace_back(std::pair("RGB", Eigen::Vector3f::Zero()));
+        insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
+        node_outputs_expand["RGB"].emplace_back(std::pair("R", 0.0f));
+        node_outputs_expand["RGB"].emplace_back(std::pair("G", 0.0f));
+        node_outputs_expand["RGB"].emplace_back(std::pair("B", 0.0f));
+        node_outputs_expand["RGB"].emplace_back(std::pair("A", 0.0f));
+        node_outputs_expand["RGB"].emplace_back(std::pair("RGBA", Eigen::Vector4f::Zero()));
         Sampler2D sampler;
         reflection::TypeInfo<Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
             std::string name = "Sampler";

@@ -247,7 +247,6 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     tmp.insert(index);
     cout << "allocate obj id=" << index << endl;
     packToGroup(tmp);
-
     bvhRebuild();
     // prt
     /* if (obj->trait != VOXEL_MESH) {
@@ -406,16 +405,16 @@ void Scene::initScene() {
     //            new DirectionalLight(radiance, lightDir, pos));
 
     // pbr light
-    //    Eigen::Vector3f pos(100, 0, 100);
+    //    Eigen::Vector3f pos(30, 30, 30);
     //    Eigen::Vector3f radiance(100, 100, 100);
-    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    Eigen::Vector3f lightDir(-1, -1, -1);
     //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
-    //     Eigen::Vector3f pos(0, 300, 300);
-    //     Eigen::Vector3f intensity(10000, 10000, 10000);
-    //     Eigen::Vector3f radiance(2, 2, 2);
-    //     Eigen::Vector3f lightDir(0, -1, -1);
-    //     unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    Eigen::Vector3f pos(0, 300, 300);
+    Eigen::Vector3f intensity(10000, 10000, 10000);
+    Eigen::Vector3f radiance(2, 2, 2);
+    Eigen::Vector3f lightDir(0, -1, -1);
+    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     // spolt light
     //    unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
@@ -424,10 +423,10 @@ void Scene::initScene() {
     //                                                      glm::cos(glm::radians(12.5f)),
     //                                                      glm::cos(glm::radians(17.5f))));
     // terrain light
-    Eigen::Vector3f pos(0, 300, 300);
-    Eigen::Vector3f radiance(5, 5, 5);
-    Eigen::Vector3f lightDir(0, -1, -1);
-    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    //    Eigen::Vector3f pos(0, 300, 300);
+    //    Eigen::Vector3f radiance(5, 5, 5);
+    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     AddLight(std::move(default_light));
 
     projection = glm::mat4(1.0f);
@@ -508,8 +507,9 @@ void Scene::initScene() {
     vert = vernon_base_dir + "shaders/gbuffer.vert";
     frag = vernon_base_dir + "shaders/gbuffer.frag";
     gbufferShader.shaderInit(vert, frag);
-    // initilized default materials
-    MaterialFactory::initMaterialFactory();
+    GLint texture_units;
+    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &texture_units);
+    std::cout << "max texture unit=" << texture_units << std::endl;
     // terrain generating
     //    terrain = make_unique<Terrain>(300, 300, 20);
     //    terrain->generate();
@@ -912,8 +912,8 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
 
 void Scene::renderGameView() {
     int resolution = 2048;
-    GLint qt_buffer;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
+    // get qt default framebuffer id
+    GLint qt_buffer = current_window->defaultFramebufferObject();
 
     GLuint shadowMapFrameBuffer;
     glGenFramebuffers(1, &shadowMapFrameBuffer);

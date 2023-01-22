@@ -68,6 +68,6 @@ int Shader::allocateSamplerID() {
     return id;
 }
 
-Shader::~Shader() { shader.removeAllShaders(); }
+Shader::~Shader() { shaderDelete(); }
 
 } // namespace Vernon

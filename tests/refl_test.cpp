@@ -9,13 +9,15 @@ using namespace Vernon::reflection;
 
 class Point {
 public:
+    ENABLE_ALL_REFLECTION(Point)
     Point(int a, int b): x(a), y(b) {}
-    void printPoint() {
-        cout<< "x="<<x<<",y="<<y<<endl;
-    }
     static int addToValue(int sum) {
         cout<<"sum="<<sum<<endl;
         return sum;
+    }
+private:
+    void printPoint() {
+        cout<< "x="<<x<<",y="<<y<<endl;
     }
     int x;
     int y;
@@ -26,54 +28,58 @@ struct B : virtual A { float b; };
 struct C : virtual A { float c; };
 struct D : B, C { float d; };
 
-VERNON_REGISTER(A)
-BODY_BEGIN(A)
-	FIELD(a, A)
-BODY_END
+//VERNON_REGISTER(A)
+//BODY_BEGIN(A)
+//	FIELD(a, A)
+//BODY_END
 
-VERNON_REGISTER(B) INHERIT(VIRTUAL_BASE(A))
-BODY_BEGIN(B)
-	FIELD(b, B)
-BODY_END
+//VERNON_REGISTER(B) INHERIT(VIRTUAL_BASE(A))
+//BODY_BEGIN(B)
+//	FIELD(b, B)
+//BODY_END
 
-VERNON_REGISTER(C) INHERIT(VIRTUAL_BASE(A))
-BODY_BEGIN(C)
-	FIELD(c, C)
-BODY_END
+//VERNON_REGISTER(C) INHERIT(VIRTUAL_BASE(A))
+//BODY_BEGIN(C)
+//	FIELD(c, C)
+//BODY_END
 
-VERNON_REGISTER(D) INHERIT(BASE_CLASS(B), BASE_CLASS(C))
-BODY_BEGIN(D)
-    FIELD(d, D, PROPERTY("serializable", true))
-BODY_END
+//VERNON_REGISTER(D) INHERIT(BASE_CLASS(B), BASE_CLASS(C))
+//BODY_BEGIN(D)
+//    FIELD(d, D, PROPERTY("serializable", true))
+//BODY_END
 
 #define SERIABLE 10
 #define SLIDABLE 11
 #define MEMBER_FUNC 12
 #define STATIC_FUNC 13
 
-VERNON_REGISTER(Point)
-BODY_BEGIN(Point)
-    FIELD(x, Point, PROPERTY("serilizable", SERIABLE))
-    FIELD(y, Point, PROPERTY("slidable", SLIDABLE))
-    FIELD(printPoint, Point, PROPERTY("mem", MEMBER_FUNC))
-    FIELD(addToValue, Point, PROPERTY("static", STATIC_FUNC))
-BODY_END
+CLASS_REFLECTION(Point)
+FIELD_BEGIN(Point, "Point")
+FIELD(x, Point, PROPERTY("Hint", "rouphness"))
+FIELD(y, Point, PROPERTY("Hint", "metallic"))
+FIELD(printPoint, Point, PROPERTY("Hint", "base color factor"))
+FIELD(addToValue, Point, PROPERTY("Hint", "emissive factor"))
+FIELD_END
+CLASS_REFLECTION_END
 
 int main() {
-    /*Point p{10,20};
-    Vernon::Serializer::serialize(p, "test.json");
-    Point *de = Vernon::Deserializer::deserialize<Point>("test.json");
-    de->printPoint();
+    Point p{10,20};
+//    Vernon::Serializer::serialize(p, "test.json");
+//    Point *de = Vernon::Deserializer::deserialize<Point>("test.json");
+//    de->printPoint();
     TypeInfo<Point>::fields.forEach([&p](auto field) {
-		cout << "variable: "<<field.name<< "func: "<<field.is_static<< endl;
+        cout << "variable: "<<field.name<< ",is_static: "<<field.is_static<< endl;
 		if constexpr(field.is_static) {
-			cout<<"memm func:"<<field.name<<endl;
+            cout<<"static func:"<<field.name<<endl;
 			(*(field.value))(7);
 		} else if constexpr(field.is_member_func) {
+            cout<<"mem func:"<<field.name<<endl;
 			(p.*(field.value))();
-		}
+        } else {
+            cout<<"mem val="<<p.*(field.value)<<endl;
+        }
     });
-	cout << "[Virtual Bases]" << endl;
+    /*cout << "[Virtual Bases]" << endl;
 	constexpr auto vbs = TypeInfo<D>::getVirtualBases();
 	vbs.forEach([](auto info) {
 		cout << info.name << endl;
@@ -113,7 +119,7 @@ int main() {
 		cout << field.name << " : " << var << endl;
 	});
     Vernon::Serializer::serialize(d, "test.json");*/
-    Eigen::Vector3f pf{0.1,0.2,0.3};
+    /*Eigen::Vector3f pf{0.1,0.2,0.3};
     TypeInfo<Eigen::Vector3f>::fields.forEach([&pf](auto field) {
         cout << "variable: "<<field.name<< ", func: "<<field.is_static<< endl;
         if constexpr(field.is_member_func) {
@@ -126,7 +132,7 @@ int main() {
         if constexpr(field.is_member_func) {
             cout << (pd.*(field.value))() << endl;;
         }
-    });
+    });*/
 	return 0;
 }
 

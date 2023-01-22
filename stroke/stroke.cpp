@@ -397,7 +397,7 @@ ShadingStroke::ShadingStroke(Scene *sc) : Stroke(sc) {
     radius = 0.1;
 }
 
-ShadingStroke::ShadingStroke(Scene *sc, const std::string &tex_path) : Stroke(sc), texture(tex_path, COLOR_TEXTURE) {
+ShadingStroke::ShadingStroke(Scene *sc, const std::string &tex_path) : Stroke(sc) {
     u_range.x() = std::numeric_limits<float>::max();
     u_range.y() = -std::numeric_limits<float>::max();
     v_range.x() = std::numeric_limits<float>::max();
@@ -436,7 +436,8 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - scene->getCamera().position).normalized();
 
             Ray ray(scene->getCamera().position, dir);
-            mesh->setExternalTexture(texture);
+            // Fixme: change texture in material
+            // mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(intersect.hit_pos);
@@ -607,7 +608,8 @@ void ShadingStroke::strokeParameterize() {
         }
         mesh->updateVertexTexCoord(vertices);
     }
-    texture.generateTexture(GL_REPEAT);
+    // Fixme: change to legal usgae
+    // texture.generateTexture(GL_REPEAT);
 }
 
 void ShadingStroke::drawTexture() {
