@@ -14,7 +14,7 @@ uniform float quadratic;
 uniform float cutoff;
 uniform float outer_cutoff;
 
-uniform int material_type;
+uniform float time_ms;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
@@ -210,9 +210,8 @@ vec3 calcProgCoord() {
     progCoord = progCoord * 0.5 + 0.5;
     return progCoord;
 }
-vec3 constant_1() {
-	return vec3(0.129412, 1.000000, 0.854902);
-}
+
+uniform sampler2D TextureSampler1_Sampler;
 
 uniform vec3 BlinnPhongMaterial0_emissive_factor;
 uniform int BlinnPhongMaterial0_illum;
@@ -224,10 +223,9 @@ uniform float BlinnPhongMaterial0_d;
 uniform vec3 BlinnPhongMaterial0_specular_color;
 uniform vec3 BlinnPhongMaterial0_occlusion_color;
 uniform vec3 BlinnPhongMaterial0_ambient_color;
-uniform vec4 BlinnPhongMaterial0_base_color_factor;
 uniform vec3 BlinnPhongMaterial0_normal;
 
-vec3 blinnPhong0(vec3 diffuse_color) {
+vec3 blinnPhong0(vec4 base_color_factor, vec3 diffuse_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
@@ -271,9 +269,14 @@ vec3 blinnPhong0(vec3 diffuse_color) {
 }
 
 vec3 material_func() {
-	vec3 ConstantVector31_output_RGB = constant_1();
-	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_RGB;
-	return blinnPhong0(BlinnPhongMaterial0_input_diffuse_color);
+	vec2 TextureCoord2_output_out = texCoord;
+	vec2 TextureSampler1_input_UVs = TextureCoord2_output_out;
+	vec4 TextureSampler1_output_RGBA = texture(TextureSampler1_Sampler, TextureSampler1_input_UVs);
+	vec3 TextureSampler1_output_RGB = TextureSampler1_output_RGBA.rgb;
+	vec3 BlinnPhongMaterial0_input_diffuse_color = TextureSampler1_output_RGB;
+	vec4 BlinnPhongMaterial0_input_base_color_factor = TextureSampler1_output_RGBA;
+	vec3 BlinnPhongMaterial0_output_RGB = blinnPhong0(BlinnPhongMaterial0_input_base_color_factor, BlinnPhongMaterial0_input_diffuse_color);
+	return BlinnPhongMaterial0_output_RGB;
 }
 void main()
      {

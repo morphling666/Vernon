@@ -302,7 +302,8 @@ void BlinnPhongMaterial::loadUniformData() {
     shader.SetUniformLocation(&strength, SCALE_FLOAT, 1, "strength");
     shader.SetUniformLocation(emissive_factor.data(), VECTOR3, 1, "emissive_factor");
     shader.SetUniformLocation(base_color_factor.data(), VECTOR4, 1, "base_color_factor");
-    std::cout << "diffuse id=" << diffuseTexture.texture_id << ",normal id=" << normalTexture.texture_id << std::endl;
+    // std::cout << "diffuse id=" << diffuseTexture.texture_id << ",normal id=" << normalTexture.texture_id <<
+    // std::endl;
     diffuseTexture.bindTexture(GL_TEXTURE0 + diffuseMap);
     normalTexture.bindTexture(GL_TEXTURE0 + normalMap);
     emissiveTexture.bindTexture(GL_TEXTURE0 + emissiveMap);

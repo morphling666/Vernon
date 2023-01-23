@@ -48,25 +48,68 @@ std::string &MaterialNode::codeGenerate() {
     }
     function_code += "\nvec3 " + function_name + "(";
     int param_size = param_list.size();
+    int output_size = node_outputs.size();
     int i = 0;
     for (auto &param : param_list) {
         function_code += param.second;
         if (i != param_size - 1)
             function_code += ", ";
+        else if (output_size > 1) {
+            function_code += ", ";
+            int j = 0;
+            for (auto &output : node_outputs) {
+                function_code += "out " + typeConvert(output.second.type()) + " " + output.first;
+                if (j != output_size - 1)
+                    function_code += ", ";
+                ++j;
+            }
+        }
         ++i;
     }
     return function_code;
 }
 
 std::string &MaterialNode::codeCaller() {
+    int output_size = node_outputs.size();
     int param_size = param_list.size();
+    std::string prefix = node_name + std::to_string(node_id);
+    if (output_size == 1) {
+        // when we have only 1 output, just use something like vec3 var = ...;
+        std::string output_name = prefix + "_output_" + node_outputs.begin()->first;
+        caller_code += typeConvert(node_outputs.begin()->second.type()) + " " + output_name + " = ";
+    } else if (output_size > 1) {
+        for (auto &output : node_outputs) {
+            // when we have only two or more outputs, the impl is like void func(in vec3 v1, in vec3 var2);
+            // caller use format like
+            // vec3 var1;
+            // vec3 var2;
+            // func(var1, var2);
+            std::string output_name = prefix + "_output_" + output.first;
+            caller_code += typeConvert(output.second.type()) + output_name + ";\n";
+        }
+    }
     int i = 0;
     caller_code += function_name + "(";
-    std::string prefix = node_name + std::to_string(node_id) + "_input_";
     for (auto &param : param_list) {
-        caller_code += prefix + param.first;
+        caller_code += prefix + "_input_" + param.first;
         if (i != param_size - 1)
             caller_code += ", ";
+        else if (output_size > 2) {
+            int j = 0;
+            caller_code += ", ";
+            for (auto &output : node_outputs) {
+                // when we have only two or more outputs, the impl is like void func(in vec3 v1, in vec3 var2);
+                // caller use format like
+                // vec3 var1;
+                // vec3 var2;
+                // func(var1, var2);
+                std::string output_name = prefix + "_output_" + output.first;
+                caller_code += output_name;
+                if (j != output_size - 1)
+                    caller_code += ", ";
+                ++j;
+            }
+        }
         ++i;
     }
     caller_code += ");\n";

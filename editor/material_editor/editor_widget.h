@@ -122,7 +122,7 @@ public:
     void deleteNode(const QString &name);
     bool searchConnectorHitPos(const QPoint &pos, Connector *&ret);
     void updateConnection(Connector *src, Connector *dst);
-    void compile(const std::string &mat_name);
+    bool compile(const std::string &mat_name);
     ~EditorWidget();
 
     QMenu menu;

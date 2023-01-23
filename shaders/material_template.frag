@@ -14,7 +14,7 @@ uniform float quadratic;
 uniform float cutoff;
 uniform float outer_cutoff;
 
-uniform int material_type;
+uniform float time_ms;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
