@@ -490,6 +490,7 @@ void Scene::initScene() {
     //    };
     Texture texture;
     envTextureId = texture.loadCubeMapTexture(faces);
+    std::cout << "env id=" << envTextureId << std::endl;
     texture.loadCubeMapPixels(faces, env_pixels);
     env_wh = texture.getCubeMapWH(faces);
     prt.init(env_wh.first, env_wh.second);
@@ -1174,6 +1175,7 @@ void Scene::resetMaterial() {
 Scene::~Scene() {
     objects.clear();
     glDeleteTextures(1, &envTextureId);
+    std::cout << "delete env id=" << envTextureId << std::endl;
 }
 
 } // namespace Vernon

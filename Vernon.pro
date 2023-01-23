@@ -34,7 +34,6 @@ HEADERS += \
     editor/*.h \
     editor/material_editor/*.h \
     Scene.h \
-    reflection/class_factory.h \
     types/types.h \
     animation/animation.h \
     stroke/stroke.h \

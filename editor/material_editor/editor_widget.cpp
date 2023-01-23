@@ -65,12 +65,14 @@ void Connector::registerConnectorResponseHandle(const std::string &pname, std::a
     if (pname == "Color Panel") {
         property_values[pname] = QColor(0, 0, 0);
         double_click_handle[pname] = [&](QMouseEvent *event) {
-            QColor color = QColorDialog::getColor(Qt::white, this, "Color Selector", QColorDialog::DontUseNativeDialog);
+            QColor color = QColorDialog::getColor(Qt::white, this, "Color Selector",
+                                                  QColorDialog::DontUseNativeDialog | QColorDialog::ShowAlphaChannel);
             if (color.isValid()) {
                 MaterialNodeWidget *node_widget = dynamic_cast<MaterialNodeWidget *>(parent());
                 property_values[pname] = color;
-                node_widget->material_node->setValue<Eigen::Vector3f>(
-                    name, Eigen::Vector3f(color.red() / 255.0, color.green() / 255.0, color.blue() / 255.0));
+                Eigen::Vector4f color_val(color.red() / 255.0, color.green() / 255.0, color.blue() / 255.0,
+                                          color.alpha() / 255.0);
+                node_widget->material_node->setValue(name, color_val);
             }
         };
     } else if (pname == "Img Panel") {
@@ -356,7 +358,6 @@ void MaterialNodeWidget::paintConnector() {
     int connector_interval = grid_h;
     int input_num = 0;
     int output_num = 0;
-    int display_region_num = 0;
     int input_y = 40;
     int input_x = 10;
     QRect text_len = QFontMetrics(font()).boundingRect(QString(name.c_str()));
@@ -368,9 +369,8 @@ void MaterialNodeWidget::paintConnector() {
         input_connectors[name]->setPosition(input_x, input_y);
         input_y += input_connectors[name]->connector_height + connector_interval;
         for (auto &subname : material_node->node_inputs_expand[name]) {
-            std::cout << "input subpoart=" << subname.first << std::endl;
+            // std::cout << "input subpoart=" << subname.first << std::endl;
             if (!is_expand) {
-                // input_connectors[subname.first]->setParent(NULL);
                 input_connectors[subname.first]->setParent(this);
                 input_connectors[subname.first]->hide();
             } else {
@@ -389,8 +389,8 @@ void MaterialNodeWidget::paintConnector() {
     for (auto &name : material_node->inputs_sequence) {
         if (input_connectors[name]->display_region) {
             input_connectors[name]->display_region->setParent(this);
-            input_connectors[name]->display_region->setPosition(input_x, input_y);
             input_connectors[name]->display_region->region_width = input_width;
+            input_connectors[name]->display_region->setPosition(input_x, input_y);
             input_y += input_connectors[name]->display_region->region_height + connector_interval;
             for (auto &subname : material_node->node_inputs_expand[name]) {
                 if (input_connectors[subname.first]->display_region) {
@@ -413,8 +413,14 @@ void MaterialNodeWidget::paintConnector() {
     for (auto &name : material_node->outputs_sequence) {
         if (output_connectors[name]->display_region) {
             output_connectors[name]->display_region->setParent(this);
-            output_connectors[name]->display_region->setPosition(input_x, input_y);
+            // sometimes window have no input port, so display region with will be default val or title len
+            if (!input_width) {
+                input_width = output_connectors[name]->display_region->region_width > text_len.width()
+                                  ? output_connectors[name]->display_region->region_width
+                                  : text_len.width();
+            }
             output_connectors[name]->display_region->region_width = input_width;
+            output_connectors[name]->display_region->setPosition(input_x, input_y);
             input_y += output_connectors[name]->display_region->region_height + connector_interval;
             for (auto &subname : material_node->node_outputs_expand[name]) {
                 if (output_connectors[subname.first]->display_region) {
@@ -672,26 +678,7 @@ void EditorWidget::updateConnection(Connector *src, Connector *dst) {
     std::cout << "update connection end" << std::endl;
 }
 
-std::string typeConvert(const std::type_info &type) {
-    if (typeid(int) == type) {
-        return "int";
-    } else if (typeid(float) == type) {
-        return "float";
-    } else if (typeid(Eigen::Vector2f) == type) {
-        return "vec2";
-    } else if (typeid(Eigen::Vector3f) == type) {
-        return "vec3";
-    } else if (typeid(Eigen::Vector4f) == type) {
-        return "vec4";
-    } else if (typeid(Eigen::Matrix<float, 4, 4>) == type) {
-        return "mat4";
-    } else {
-        std::cout << "not supported type" << type.name() << std::endl;
-    }
-    return "";
-}
-
-void EditorWidget::compile(const std::string &mat_name) {
+bool EditorWidget::compile(const std::string &mat_name) {
     for (auto &node : nodes) {
         node.second->material_node->codeClear();
     }
@@ -708,64 +695,68 @@ void EditorWidget::compile(const std::string &mat_name) {
     std::cout << std::endl;
     frag_shader += "vec3 material_func() {\n";
     for (auto &node_id : topo) {
-        std::vector<std::string> input_vector;
         std::vector<std::pair<std::string, std::any>> connection_vector;
         for (auto &input_connect : nodes[node_id]->material_node->inputs_connection) {
             std::string input_name = nodes[node_id]->name + "_input_" + input_connect.first;
-            input_vector.emplace_back(input_name);
             for (auto &out_node : input_connect.second) {
                 int out_node_id = out_node.first;
                 std::string output_name = nodes[out_node_id]->name + "_output_";
                 assert(out_node.second.size() == 1);
                 for (auto &port_name : out_node.second) {
                     output_name += port_name;
-                    connection_vector.emplace_back(std::pair<std::string, std::any>(
-                        input_connect.first, nodes[out_node_id]->material_node->node_outputs[port_name]));
+                    if (nodes[out_node_id]->material_node->node_outputs.find(port_name) !=
+                        nodes[out_node_id]->material_node->node_outputs.end()) {
+                        connection_vector.emplace_back(std::pair<std::string, std::any>(
+                            input_connect.first, nodes[out_node_id]->material_node->node_outputs[port_name]));
+                    } else {
+                        for (auto &output : nodes[out_node_id]->material_node->node_outputs) {
+                            for (auto &expand_out :
+                                 nodes[out_node_id]->material_node->node_outputs_expand[output.first]) {
+                                if (expand_out.first == port_name)
+                                    connection_vector.emplace_back(
+                                        std::pair<std::string, std::any>(input_connect.first, expand_out.second));
+                            }
+                        }
+                    }
                 }
             }
         }
         if (!nodes[node_id]->material_node->connectionCheck(connection_vector)) {
             std::cout << "compile failed, " << nodes[node_id]->name << " input type not consistent with connection"
                       << std::endl;
-            return;
+            return false;
         }
         nodes[node_id]->material_node->dumpUniformParameters(material->uniform_attrs);
     }
     uint32_t i = 0;
     for (auto &node_id : topo) {
-        std::vector<std::string> input_vector;
-        for (auto &input_connect : nodes[node_id]->material_node->inputs_connection) {
-            std::string input_name = nodes[node_id]->name + "_input_" + input_connect.first;
-            input_vector.emplace_back(input_name);
-            for (auto &out_node : input_connect.second) {
-                int out_node_id = out_node.first;
-                std::string output_name = nodes[out_node_id]->name + "_output_";
-                assert(out_node.second.size() == 1);
-                for (auto &port_name : out_node.second) {
-                    output_name += port_name;
-                }
-                std::string expr = typeConvert(nodes[node_id]->material_node->node_inputs[input_connect.first].type()) +
-                                   " " + input_name + " = " + output_name + ";\n";
-                frag_shader += "\t" + expr;
-            }
-        }
-        frag_shader += "\t";
+        frag_shader += "\t" + nodes[node_id]->material_node->codeCaller();
         for (auto &output_connect : nodes[node_id]->material_node->outputs_connection) {
             std::string output_name = nodes[node_id]->name + "_output_" + output_connect.first;
-            std::string type_str =
-                typeConvert(nodes[node_id]->material_node->node_outputs[output_connect.first].type());
-            frag_shader += type_str + " " + output_name + " = ";
+            for (auto &in_node : output_connect.second) {
+                int in_node_id = in_node.first;
+                std::string input_name = nodes[in_node_id]->name + "_input_";
+                for (auto &port_name : in_node.second) {
+                    input_name += port_name;
+                    std::string expr =
+                        MaterialNode::typeConvert(nodes[in_node_id]->material_node->node_inputs[port_name].type()) +
+                        " " + input_name + " = " + output_name + ";\n";
+                    frag_shader += "\t" + expr;
+                }
+            }
         }
         if (i == topo.size() - 1) {
-            frag_shader += "return ";
+            std::string prefix = nodes[node_id]->name + "_output_";
+            std::string output_name = prefix + nodes[node_id]->material_node->node_outputs.begin()->first;
+            frag_shader += "\treturn " + output_name + ";\n";
         }
-        frag_shader += nodes[node_id]->material_node->codeCaller();
         ++i;
     }
     frag_shader += "}\n";
     // std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
     MaterialFactory::registerMaterial(mat_name, material);
+    return true;
 }
 
 EditorWidget::~EditorWidget() {

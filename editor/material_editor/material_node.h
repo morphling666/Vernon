@@ -57,7 +57,15 @@ public:
     }
     virtual std::string &codeGenerate();
     virtual std::string &codeCaller();
-    virtual bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) { return true; }
+    virtual bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) {
+        for (auto &c : connection) {
+            // type is not equal
+            if (node_inputs[c.first].type() != c.second.type()) {
+                return false;
+            }
+        }
+        return true;
+    }
     std::string &getFunctionCode() { return function_code; }
     virtual void dumpUniformParameters(std::vector<UniformAttribute> &attrs) {
         std::string prefix = node_name + std::to_string(node_id) + "_";
@@ -145,6 +153,7 @@ public:
     BlinnPhongMaterialNode() {
         insertInput<Eigen::Vector3f>("normal", Eigen::Vector3f(0.5, 0.5, 0.5));
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
+        insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
         BlinnPhongMaterial material;
         reflection::TypeInfo<BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
@@ -185,6 +194,7 @@ public:
         insertInput<Eigen::Vector3f>("normal", Eigen::Vector3f(0.5, 0.5, 0.5));
         insertInput<Eigen::Vector3f>("emissive_color", Eigen::Vector3f::Zero());
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
+        insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
         PBRMaterial material;
         reflection::TypeInfo<PBRMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
@@ -246,6 +256,21 @@ public:
                          std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).y()) + ");\n}\n";
         return function_code;
     }
+    std::string &codeCaller() override {
+        std::string prefix = node_name + std::to_string(node_id);
+        caller_code += "vec2 " + prefix + "_output_RG = ";
+        caller_code += function_name + "();\n";
+        for (auto &output_connect : outputs_connection) {
+            if (output_connect.first == "R") {
+                caller_code += "\tfloat " + prefix + "_output_R = ";
+                caller_code += prefix + "_output_RG.r;\n";
+            } else if (output_connect.first == "G") {
+                caller_code += "\tfloat " + prefix + "_output_G = ";
+                caller_code += prefix + "_output_RG.g;\n";
+            }
+        }
+        return caller_code;
+    }
     ~ConstantVector2Node() {}
 };
 
@@ -259,6 +284,10 @@ public:
         node_outputs_expand["RGB"].emplace_back(std::pair("B", 0.0f));
         expandable = true;
     }
+    void _setOutput(const std::string &name, std::any &&value) override {
+        Eigen::Vector4f val = std::any_cast<Eigen::Vector4f>(value);
+        setOutput<Eigen::Vector3f>(name, Eigen::Vector3f(val.x(), val.y(), val.z()));
+    }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
         function_name = "constant_" + std::to_string(node_id);
@@ -269,6 +298,24 @@ public:
                          std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).y()) + ", " +
                          std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).z()) + ");\n}\n";
         return function_code;
+    }
+    std::string &codeCaller() override {
+        std::string prefix = node_name + std::to_string(node_id);
+        caller_code += "vec3 " + prefix + "_output_RGB = ";
+        caller_code += function_name + "();\n";
+        for (auto &output_connect : outputs_connection) {
+            if (output_connect.first == "R") {
+                caller_code += "\tfloat " + prefix + "_output_R = ";
+                caller_code += prefix + "_output_RGB.r;\n";
+            } else if (output_connect.first == "G") {
+                caller_code += "\tfloat " + prefix + "_output_G = ";
+                caller_code += prefix + "_output_RGB.g;\n";
+            } else if (output_connect.first == "B") {
+                caller_code += "\tfloat " + prefix + "_output_B = ";
+                caller_code += prefix + "_output_RGB.b;\n";
+            }
+        }
+        return caller_code;
     }
     ~ConstantVector3Node() {}
 };
@@ -282,6 +329,8 @@ public:
         node_outputs_expand["RGBA"].emplace_back(std::pair("G", 0.0f));
         node_outputs_expand["RGBA"].emplace_back(std::pair("B", 0.0f));
         node_outputs_expand["RGBA"].emplace_back(std::pair("A", 0.0f));
+        node_outputs_expand["RGBA"].emplace_back(
+            std::pair<std::string, Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero()));
         expandable = true;
     }
     void nodeInit(const std::string &name, int id) override {
@@ -296,6 +345,30 @@ public:
                          std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).w()) + ");\n}\n";
         return function_code;
     }
+    std::string &codeCaller() override {
+        std::string prefix = node_name + std::to_string(node_id);
+        caller_code += "vec4 " + prefix + "_output_RGBA = ";
+        caller_code += function_name + "();\n";
+        for (auto &output_connect : outputs_connection) {
+            if (output_connect.first == "R") {
+                caller_code += "\tfloat " + prefix + "_output_R = ";
+                caller_code += prefix + "_output_RGBA.r;\n";
+            } else if (output_connect.first == "G") {
+                caller_code += "\tfloat " + prefix + "_output_G = ";
+                caller_code += prefix + "_output_RGBA.g;\n";
+            } else if (output_connect.first == "B") {
+                caller_code += "\tfloat " + prefix + "_output_B = ";
+                caller_code += prefix + "_output_RGBA.b;\n";
+            } else if (output_connect.first == "A") {
+                caller_code += "\tfloat " + prefix + "_output_A = ";
+                caller_code += prefix + "_output_RGBA.a;\n";
+            } else if (output_connect.first == "RGB") {
+                caller_code += "\tvec3 " + prefix + "_output_RGB = ";
+                caller_code += prefix + "_output_RGBA.rgb;\n";
+            }
+        }
+        return caller_code;
+    }
     ~ConstantVector4Node() {}
 };
 
@@ -309,7 +382,8 @@ public:
         node_outputs_expand["RGB"].emplace_back(std::pair("G", 0.0f));
         node_outputs_expand["RGB"].emplace_back(std::pair("B", 0.0f));
         node_outputs_expand["RGB"].emplace_back(std::pair("A", 0.0f));
-        node_outputs_expand["RGB"].emplace_back(std::pair("RGBA", Eigen::Vector4f::Zero()));
+        node_outputs_expand["RGB"].emplace_back(
+            std::pair<std::string, Eigen::Vector4f>("RGBA", Eigen::Vector4f::Zero()));
         Sampler2D sampler;
         reflection::TypeInfo<Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
             std::string name = "Sampler";
@@ -323,7 +397,7 @@ public:
     void _setInput(const std::string &name, std::any &&value) override {
         std::cout << "Sampler node set input=" << value.type().name() << std::endl;
         if (value.type() == typeid(std::string) && name == "Sampler") {
-            insertInput<Sampler2D>("Sampler", Sampler2D(std::any_cast<std::string>(value)));
+            setInput<Sampler2D>("Sampler", Sampler2D(std::any_cast<std::string>(value)));
         } else {
             std::cout << "sampler type name=" << value.type().name() << std::endl;
         }
@@ -368,13 +442,32 @@ public:
         return function_code;
     }
     std::string &codeCaller() override {
-        std::string prefix = node_name + std::to_string(node_id) + "_input_";
-        std::string sampler_name = node_name + std::to_string(node_id) + "_Sampler";
+        std::string prefix = node_name + std::to_string(node_id);
+        std::string sampler_name = prefix + "_Sampler";
+        caller_code += "vec4 " + prefix + "_output_RGBA = ";
         caller_code += function_name + "(" + sampler_name + ", ";
         for (auto &param : param_list) {
-            caller_code += prefix + param.first;
+            caller_code += prefix + "_input_" + param.first;
         }
-        caller_code += ").rgb;\n";
+        caller_code += ");\n";
+        for (auto &output_connect : outputs_connection) {
+            if (output_connect.first == "R") {
+                caller_code += "\tfloat " + prefix + "_output_R = ";
+                caller_code += prefix + "_output_RGBA.r;\n";
+            } else if (output_connect.first == "G") {
+                caller_code += "\tfloat " + prefix + "_output_G = ";
+                caller_code += prefix + "_output_RGBA.g;\n";
+            } else if (output_connect.first == "B") {
+                caller_code += "\tfloat " + prefix + "_output_B = ";
+                caller_code += prefix + "_output_RGBA.b;\n";
+            } else if (output_connect.first == "A") {
+                caller_code += "\tfloat " + prefix + "_output_A = ";
+                caller_code += prefix + "_output_RGBA.a;\n";
+            } else if (output_connect.first == "RGB") {
+                caller_code += "\tvec3 " + prefix + "_output_RGB = ";
+                caller_code += prefix + "_output_RGBA.rgb;\n";
+            }
+        }
         return caller_code;
     }
     ~TextureSamplerNode() {}
@@ -388,6 +481,8 @@ public:
         return function_code;
     }
     std::string &codeCaller() override {
+        std::string output_name = node_name + std::to_string(node_id) + "_output_" + node_outputs.begin()->first;
+        caller_code += typeConvert(node_outputs.begin()->second.type()) + " " + output_name + " = ";
         caller_code += "texCoord;\n";
         return caller_code;
     }
@@ -406,10 +501,12 @@ public:
         attrs.emplace_back(attr);
     }
     std::string &codeGenerate() override {
-        function_code += "uniform float time_ms;";
+        function_code = "";
         return function_code;
     }
     std::string &codeCaller() override {
+        std::string output_name = node_name + std::to_string(node_id) + "_output_" + node_outputs.begin()->first;
+        caller_code += typeConvert(node_outputs.begin()->second.type()) + " " + output_name + " = ";
         caller_code += "time_ms;\n";
         return caller_code;
     }
@@ -556,8 +653,11 @@ public:
     }
     std::string &codeGenerate() override { return function_code; }
     std::string &codeCaller() override {
-        std::string prefix = node_name + std::to_string(node_id) + "_input_";
-        caller_code += prefix + "A + " + prefix + "B;\n";
+        std::string prefix = node_name + std::to_string(node_id);
+        std::string output_name = prefix + "_output_" + node_outputs.begin()->first;
+        caller_code += typeConvert(node_outputs.begin()->second.type()) + " " + output_name + " = ";
+        std::string input_prefix = prefix + "_input_";
+        caller_code += input_prefix + "A + " + input_prefix + "B;\n";
         return caller_code;
     }
     ~AddNode() {}
@@ -679,8 +779,11 @@ public:
     }
     std::string &codeGenerate() override { return function_code; }
     std::string &codeCaller() override {
-        std::string prefix = node_name + std::to_string(node_id) + "_input_";
-        caller_code += prefix + "A * " + prefix + "B;\n";
+        std::string prefix = node_name + std::to_string(node_id);
+        std::string output_name = prefix + "_output_" + node_outputs.begin()->first;
+        caller_code += typeConvert(node_outputs.begin()->second.type()) + " " + output_name + " = ";
+        std::string input_prefix = prefix + "_input_";
+        caller_code += input_prefix + "A * " + input_prefix + "B;\n";
         return caller_code;
     }
     ~MultNode() {}
