@@ -4,6 +4,7 @@
 #include <any>
 #include <eigen3/Eigen/Eigen>
 #include <list>
+#include <regex>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -61,6 +62,8 @@ public:
         for (auto &c : connection) {
             // type is not equal
             if (node_inputs[c.first].type() != c.second.type()) {
+                std::cout << "input type=" << node_inputs[c.first].type().name()
+                          << ",out type=" << c.second.type().name() << std::endl;
                 return false;
             }
         }
@@ -227,13 +230,17 @@ public:
     ConstantNode() { insertOutput<float>("R", 0.0); }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
-        function_name = "constant_" + std::to_string(node_id);
+        function_name = "";
     }
     std::string &codeGenerate() override {
-        function_code = "float " + function_name + "() {\n\treturn ";
-        function_code += std::to_string(std::any_cast<float>(node_outputs["R"])) + ";\n}\n";
-
+        function_code = "";
         return function_code;
+    }
+    std::string &codeCaller() override {
+        std::string prefix = node_name + std::to_string(node_id);
+        caller_code += "float " + prefix + "_output_R = ";
+        caller_code += std::to_string(std::any_cast<float>(node_outputs["R"])) + ";\n";
+        return caller_code;
     }
     ~ConstantNode() {}
 };
@@ -248,18 +255,17 @@ public:
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
-        function_name = "constant_" + std::to_string(node_id);
+        function_name = "vec2";
     }
     std::string &codeGenerate() override {
-        function_code = "vec2 " + function_name + "() {\n\treturn ";
-        function_code += "vec2(" + std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).x()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).y()) + ");\n}\n";
+        function_code = "";
         return function_code;
     }
     std::string &codeCaller() override {
         std::string prefix = node_name + std::to_string(node_id);
         caller_code += "vec2 " + prefix + "_output_RG = ";
-        caller_code += function_name + "();\n";
+        caller_code += function_name + "(" + std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).x()) +
+                       ", " + std::to_string(std::any_cast<Eigen::Vector2f>(node_outputs["RG"]).y()) + ");\n";
         for (auto &output_connect : outputs_connection) {
             if (output_connect.first == "R") {
                 caller_code += "\tfloat " + prefix + "_output_R = ";
@@ -290,19 +296,18 @@ public:
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
-        function_name = "constant_" + std::to_string(node_id);
+        function_name = "vec3";
     }
     std::string &codeGenerate() override {
-        function_code = "vec3 " + function_name + "() {\n\treturn ";
-        function_code += "vec3(" + std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).x()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).y()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).z()) + ");\n}\n";
+        function_code = "";
         return function_code;
     }
     std::string &codeCaller() override {
         std::string prefix = node_name + std::to_string(node_id);
         caller_code += "vec3 " + prefix + "_output_RGB = ";
-        caller_code += function_name + "();\n";
+        caller_code += function_name + "(" + std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).x()) +
+                       ", " + std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).y()) + ", " +
+                       std::to_string(std::any_cast<Eigen::Vector3f>(node_outputs["RGB"]).z()) + ");\n";
         for (auto &output_connect : outputs_connection) {
             if (output_connect.first == "R") {
                 caller_code += "\tfloat " + prefix + "_output_R = ";
@@ -335,20 +340,19 @@ public:
     }
     void nodeInit(const std::string &name, int id) override {
         MaterialNode::nodeInit(name, id);
-        function_name = "constant_" + std::to_string(node_id);
+        function_name = "vec4";
     }
     std::string &codeGenerate() override {
-        function_code = "vec4 " + function_name + "() {\n\treturn ";
-        function_code += "vec4(" + std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).x()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).y()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).z()) + ", " +
-                         std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).w()) + ");\n}\n";
+        function_code = "";
         return function_code;
     }
     std::string &codeCaller() override {
         std::string prefix = node_name + std::to_string(node_id);
         caller_code += "vec4 " + prefix + "_output_RGBA = ";
-        caller_code += function_name + "();\n";
+        caller_code += function_name + "(" + std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).x()) +
+                       ", " + std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).y()) + ", " +
+                       std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).z()) + ", " +
+                       std::to_string(std::any_cast<Eigen::Vector4f>(node_outputs["RGBA"]).w()) + ");\n";
         for (auto &output_connect : outputs_connection) {
             if (output_connect.first == "R") {
                 caller_code += "\tfloat " + prefix + "_output_R = ";
@@ -525,131 +529,83 @@ public:
         function_name = "add_" + std::to_string(node_id);
     }
     bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) override {
+        // basic check to promise A and B are connected
         if (connection.size() != 2) {
             return false;
         }
         int A_index = -1;
         int B_index = -1;
+        std::string input_param[2];
         for (int i = 0; i < 2; ++i) {
             if (connection[i].first == "A") {
                 A_index = i;
+                input_param[i] = typeConvert(connection[i].second.type());
             } else if (connection[i].first == "B") {
                 B_index = i;
+                input_param[i] = typeConvert(connection[i].second.type());
             }
         }
         if (A_index == -1 || B_index == -1) {
             return false;
         }
-        if (connection[A_index].second.type() == typeid(int)) {
-            setInput<int>("A", 0);
-            setInput<int>("B", 0);
+        // match A, B and output type
+        std::smatch result;
+        std::vector<std::pair<std::regex, std::string>> node_rules;
+        node_rules.emplace_back(std::pair(std::regex("(int),(int)"), "int"));
+        node_rules.emplace_back(std::pair(std::regex("(int),(float)"), "float"));
+        node_rules.emplace_back(std::pair(std::regex("(float),(int)"), "float"));
+        node_rules.emplace_back(std::pair(std::regex("(float),(.+)"), "2"));
+        node_rules.emplace_back(std::pair(std::regex("(.+),(float)"), "1"));
+        node_rules.emplace_back(std::pair(std::regex("(.+),(.+)"), "="));
+
+        std::string param_list = input_param[A_index] + "," + input_param[B_index];
+        std::string output_type;
+        std::unordered_map<std::string, std::string> input_type;
+        for (auto &rule : node_rules) {
+            if (std::regex_match(param_list, result, rule.first)) {
+                input_type["A"] = result[1].str();
+                input_type["B"] = result[2].str();
+                output_type = rule.second;
+                if (output_type == "2") {
+                    output_type = result[2].str();
+                } else if (output_type == "1") {
+                    output_type = result[1].str();
+                } else if (output_type == "=" && input_type["A"] == input_type["B"]) {
+                    output_type = input_type["A"];
+                }
+                break;
+            }
+        }
+        // there is no valid output type which means match nothing
+        if (output_type.size() <= 1)
+            return false;
+        for (auto &c : connection) {
+            if (input_type[c.first] == "int") {
+                setInput<int>(c.first, 0);
+            } else if (input_type[c.first] == "float") {
+                setInput<float>("A", 0.0f);
+            } else if (input_type[c.first] == "vec2") {
+                setInput<Eigen::Vector2f>(c.first, Eigen::Vector2f::Zero());
+            } else if (input_type[c.first] == "vec3") {
+                setInput<Eigen::Vector3f>(c.first, Eigen::Vector3f::Zero());
+            } else if (input_type[c.first] == "vec4") {
+                setInput<Eigen::Vector4f>(c.first, Eigen::Vector4f::Zero());
+            }
+        }
+        if (output_type == "int") {
             setOutput<int>("out", 0);
-            return true;
-        } else if (connection[A_index].second.type() == typeid(float)) {
-            return true;
-        } else if (connection[A_index].second.type() == typeid(Eigen::Vector2f)) {
-            setInput<Eigen::Vector2f>("A", Eigen::Vector2f::Zero());
-            setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
+        } else if (output_type == "float") {
+            setOutput<float>("out", 0.0f);
+        } else if (output_type == "vec2") {
             setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-            return true;
-        } else if (connection[A_index].second.type() == typeid(Eigen::Vector3f)) {
-            setInput<Eigen::Vector3f>("A", Eigen::Vector3f::Zero());
-            setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
+        } else if (output_type == "vec3") {
             setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-            return true;
-        } else if (connection[A_index].second.type() == typeid(Eigen::Vector4f)) {
-            setInput<Eigen::Vector4f>("A", Eigen::Vector4f::Zero());
-            setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
+        } else if (output_type == "vec4") {
             setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-            return true;
         }
-        return false;
-        /*if (connection[A_index].second.type() == typeid (int)) {
-            setInput<int>("A", 0);
-            if (connection[B_index].second.type() == typeid (int)) {
-                setInput<int>("B", 0);
-                setOutput<int>("out", 0);
-                return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<float>("out", 0.0f);
-                return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector2f)) {
-                setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector3f)) {
-                setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector4f)) {
-                setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid (float)) {
-            setInput<float>("A", 0.0f);
-            if (connection[B_index].second.type() == typeid (int)) {
-                setInput<int>("B", 0);
-                setOutput<float>("out", 0);
-                return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<float>("out", 0.0f);
-                return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector2f)) {
-                setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector3f)) {
-                setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (Eigen::Vector4f)) {
-                setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector2f)) {
-            setInput<Eigen::Vector2f>("A", Eigen::Vector2f::Zero());
-            if (connection[B_index].second.type() == typeid (int)) {
-                setInput<int>("B", 0);
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector3f)) {
-            setInput<Eigen::Vector3f>("A", Eigen::Vector3f::Zero());
-            if (connection[B_index].second.type() == typeid (int)) {
-                setInput<int>("B", 0);
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid (Eigen::Vector4f)) {
-            setInput<Eigen::Vector4f>("A", Eigen::Vector4f::Zero());
-            if (connection[B_index].second.type() == typeid (int)) {
-                setInput<int>("B", 0);
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid (float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            }
-            return false;
-        }
-        return false;*/
+        std::cout << "A_type=" << input_type["A"] << ",B_type=" << input_type["B"] << std::endl;
+        std::cout << "output_type=" << output_type << std::endl;
+        return true;
     }
     std::string &codeGenerate() override { return function_code; }
     std::string &codeCaller() override {
@@ -675,107 +631,83 @@ public:
         function_name = "mult_" + std::to_string(node_id);
     }
     bool connectionCheck(std::vector<std::pair<std::string, std::any>> &connection) override {
+        // basic check to promise A and B are connected
         if (connection.size() != 2) {
             return false;
         }
         int A_index = -1;
         int B_index = -1;
+        std::string input_param[2];
         for (int i = 0; i < 2; ++i) {
             if (connection[i].first == "A") {
                 A_index = i;
+                input_param[i] = typeConvert(connection[i].second.type());
             } else if (connection[i].first == "B") {
                 B_index = i;
+                input_param[i] = typeConvert(connection[i].second.type());
             }
         }
         if (A_index == -1 || B_index == -1) {
             return false;
         }
-        if (connection[A_index].second.type() == typeid(int)) {
-            setInput<int>("A", 0);
-            if (connection[B_index].second.type() == typeid(int)) {
-                setInput<int>("B", 0);
-                setOutput<int>("out", 0);
-                return true;
-            } else if (connection[B_index].second.type() == typeid(float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<float>("out", 0.0f);
-                return true;
-            } else if (connection[B_index].second.type() == typeid(Eigen::Vector2f)) {
-                setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(Eigen::Vector3f)) {
-                setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(Eigen::Vector4f)) {
-                setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
+        // match A, B and output type
+        std::smatch result;
+        std::vector<std::pair<std::regex, std::string>> node_rules;
+        node_rules.emplace_back(std::pair(std::regex("(int),(int)"), "int"));
+        node_rules.emplace_back(std::pair(std::regex("(int),(float)"), "float"));
+        node_rules.emplace_back(std::pair(std::regex("(float),(int)"), "float"));
+        node_rules.emplace_back(std::pair(std::regex("(float),(.+)"), "2"));
+        node_rules.emplace_back(std::pair(std::regex("(.+),(float)"), "1"));
+        node_rules.emplace_back(std::pair(std::regex("(.+),(.+)"), "="));
+
+        std::string param_list = input_param[A_index] + "," + input_param[B_index];
+        std::string output_type;
+        std::unordered_map<std::string, std::string> input_type;
+        for (auto &rule : node_rules) {
+            if (std::regex_match(param_list, result, rule.first)) {
+                input_type["A"] = result[1].str();
+                input_type["B"] = result[2].str();
+                output_type = rule.second;
+                if (output_type == "2") {
+                    output_type = result[2].str();
+                } else if (output_type == "1") {
+                    output_type = result[1].str();
+                } else if (output_type == "=" && input_type["A"] == input_type["B"]) {
+                    output_type = input_type["A"];
+                }
+                break;
             }
-            return false;
-        } else if (connection[A_index].second.type() == typeid(float)) {
-            setInput<float>("A", 0.0f);
-            if (connection[B_index].second.type() == typeid(int)) {
-                setInput<int>("B", 0);
-                setOutput<float>("out", 0);
-                return true;
-            } else if (connection[B_index].second.type() == typeid(float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<float>("out", 0.0f);
-                return true;
-            } else if (connection[B_index].second.type() == typeid(Eigen::Vector2f)) {
-                setInput<Eigen::Vector2f>("B", Eigen::Vector2f::Zero());
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(Eigen::Vector3f)) {
-                setInput<Eigen::Vector3f>("B", Eigen::Vector3f::Zero());
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(Eigen::Vector4f)) {
-                setInput<Eigen::Vector4f>("B", Eigen::Vector4f::Zero());
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid(Eigen::Vector2f)) {
-            setInput<Eigen::Vector2f>("A", Eigen::Vector2f::Zero());
-            if (connection[B_index].second.type() == typeid(int)) {
-                setInput<int>("B", 0);
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid(Eigen::Vector3f)) {
-            setInput<Eigen::Vector3f>("A", Eigen::Vector3f::Zero());
-            if (connection[B_index].second.type() == typeid(int)) {
-                setInput<int>("B", 0);
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
-                return true;
-            }
-            return false;
-        } else if (connection[A_index].second.type() == typeid(Eigen::Vector4f)) {
-            setInput<Eigen::Vector4f>("A", Eigen::Vector4f::Zero());
-            if (connection[B_index].second.type() == typeid(int)) {
-                setInput<int>("B", 0);
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            } else if (connection[B_index].second.type() == typeid(float)) {
-                setInput<float>("B", 0.0f);
-                setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
-                return true;
-            }
-            return false;
         }
-        return false;
+        // there is no valid output type which means match nothing
+        if (output_type.size() <= 1)
+            return false;
+        for (auto &c : connection) {
+            if (input_type[c.first] == "int") {
+                setInput<int>(c.first, 0);
+            } else if (input_type[c.first] == "float") {
+                setInput<float>("A", 0.0f);
+            } else if (input_type[c.first] == "vec2") {
+                setInput<Eigen::Vector2f>(c.first, Eigen::Vector2f::Zero());
+            } else if (input_type[c.first] == "vec3") {
+                setInput<Eigen::Vector3f>(c.first, Eigen::Vector3f::Zero());
+            } else if (input_type[c.first] == "vec4") {
+                setInput<Eigen::Vector4f>(c.first, Eigen::Vector4f::Zero());
+            }
+        }
+        if (output_type == "int") {
+            setOutput<int>("out", 0);
+        } else if (output_type == "float") {
+            setOutput<float>("out", 0.0f);
+        } else if (output_type == "vec2") {
+            setOutput<Eigen::Vector2f>("out", Eigen::Vector2f::Zero());
+        } else if (output_type == "vec3") {
+            setOutput<Eigen::Vector3f>("out", Eigen::Vector3f::Zero());
+        } else if (output_type == "vec4") {
+            setOutput<Eigen::Vector4f>("out", Eigen::Vector4f::Zero());
+        }
+        std::cout << "A_type=" << input_type["A"] << ",B_type=" << input_type["B"] << std::endl;
+        std::cout << "output_type=" << output_type << std::endl;
+        return true;
     }
     std::string &codeGenerate() override { return function_code; }
     std::string &codeCaller() override {
