@@ -211,21 +211,22 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 
-uniform sampler2D TextureSampler1_Sampler;
 
-uniform vec3 BlinnPhongMaterial0_emissive_factor;
-uniform int BlinnPhongMaterial0_illum;
-uniform float BlinnPhongMaterial0_shininess;
-uniform float BlinnPhongMaterial0_Ni;
-uniform vec3 BlinnPhongMaterial0_emissive_color;
-uniform float BlinnPhongMaterial0_strength;
-uniform float BlinnPhongMaterial0_d;
-uniform vec3 BlinnPhongMaterial0_specular_color;
-uniform vec3 BlinnPhongMaterial0_occlusion_color;
-uniform vec3 BlinnPhongMaterial0_ambient_color;
-uniform vec3 BlinnPhongMaterial0_normal;
 
-vec3 blinnPhong0(vec4 base_color_factor, vec3 diffuse_color) {
+uniform vec3 BlinnPhongMaterial2_emissive_factor;
+uniform int BlinnPhongMaterial2_illum;
+uniform float BlinnPhongMaterial2_shininess;
+uniform float BlinnPhongMaterial2_Ni;
+uniform vec3 BlinnPhongMaterial2_emissive_color;
+uniform float BlinnPhongMaterial2_strength;
+uniform float BlinnPhongMaterial2_d;
+uniform vec3 BlinnPhongMaterial2_specular_color;
+uniform vec3 BlinnPhongMaterial2_occlusion_color;
+uniform vec3 BlinnPhongMaterial2_ambient_color;
+uniform vec4 BlinnPhongMaterial2_base_color_factor;
+uniform vec3 BlinnPhongMaterial2_normal;
+
+vec3 blinnPhong2(vec3 diffuse_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
@@ -260,23 +261,23 @@ vec3 blinnPhong0(vec4 base_color_factor, vec3 diffuse_color) {
          vec3 view_norm = normalize(cameraPos - outPos);
          vec3 middle = normalize(view_norm + light_dir_norm);
          vec3 La = outLa;
-	La = 0.05 * BlinnPhongMaterial0_ambient_color * kd;
-	float specular = pow(max(dot(middle, pos_normal), 0), BlinnPhongMaterial0_shininess);
-	vec3 Ls = BlinnPhongMaterial0_specular_color * radiance * specular;
+	La = 0.05 * BlinnPhongMaterial2_ambient_color * kd;
+	float specular = pow(max(dot(middle, pos_normal), 0), BlinnPhongMaterial2_shininess);
+	vec3 Ls = BlinnPhongMaterial2_specular_color * radiance * specular;
 	vec3 res_color = Ld + Ls + La;
          res_color = pow((res_color) / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
          return res_color;
 }
 
 vec3 material_func() {
-	vec2 TextureCoord2_output_out = texCoord;
-	vec2 TextureSampler1_input_UVs = TextureCoord2_output_out;
-	vec4 TextureSampler1_output_RGBA = texture(TextureSampler1_Sampler, TextureSampler1_input_UVs);
-	vec3 TextureSampler1_output_RGB = TextureSampler1_output_RGBA.rgb;
-	vec3 BlinnPhongMaterial0_input_diffuse_color = TextureSampler1_output_RGB;
-	vec4 BlinnPhongMaterial0_input_base_color_factor = TextureSampler1_output_RGBA;
-	vec3 BlinnPhongMaterial0_output_RGB = blinnPhong0(BlinnPhongMaterial0_input_base_color_factor, BlinnPhongMaterial0_input_diffuse_color);
-	return BlinnPhongMaterial0_output_RGB;
+	vec3 ConstantVector30_output_RGB = vec3( 0.972549, 0.145098, 1.000000);
+	vec3 Add3_input_A = ConstantVector30_output_RGB;
+	float Constant1_output_R = 0.000000;
+	float Add3_input_B = Constant1_output_R;
+	vec3 Add3_output_out = Add3_input_A + Add3_input_B;
+	vec3 BlinnPhongMaterial2_input_diffuse_color = Add3_output_out;
+	vec3 BlinnPhongMaterial2_output_RGB = blinnPhong2(BlinnPhongMaterial2_input_diffuse_color);
+	return BlinnPhongMaterial2_output_RGB;
 }
 void main()
      {
