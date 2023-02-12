@@ -10,6 +10,7 @@
 #include "physical_engine/motion.h"
 #include "procedual_generator/terrain.h"
 #include "render/Shader.h"
+#include "render/camera.h"
 #include "render/light/light.h"
 #include "render/material/pbr_precompute.h"
 #include "render/prt.h"
@@ -17,6 +18,7 @@
 #include "render/texture.h"
 #include "stroke/stroke.h"
 #include "utils/BVH.h"
+#include "utils/spatial_hashing.h"
 #include "utils/vernon_test.h"
 #include <QMatrix4x4>
 #include <QVector3D>
@@ -30,41 +32,13 @@ enum objectType { POLY_MESH, POINTS_CLOUD, CURVE };
 enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 enum RenderView { EDIT_VIEW, GAME_VIEW };
 
-struct Camera {
-    Camera() { up = Eigen::Vector3f(0.0, 1.0, 0.0); }
-    Camera(const Camera &camera) {
-        position = camera.position;
-        direction = camera.direction;
-        up = camera.up;
-        v = camera.v;
-        u = camera.u;
-    }
-    Camera &operator=(Camera &camera) {
-        position = camera.position;
-        direction = camera.direction;
-        up = camera.up;
-        v = camera.v;
-        u = camera.u;
-        return *this;
-    }
-    glm::mat4 getRotateMatrix();
-    glm::mat4 getTranslationMatrix();
-    Eigen::Vector3f position;
-    Eigen::Vector3f direction;
-    Eigen::Vector3f up;
-    Eigen::Vector3f v;
-    Eigen::Vector3f u;
-};
-
 class Scene {
 public:
     Scene() {
         current_window = nullptr;
         renderMode = ENABLE_FACE;
         enableGlobalIllumination = false;
-        model = glm::mat4x4(1.0);
-        translation = glm::mat4x4(1.0);
-        rotation = glm::mat4x4(1.0);
+        active_camera = NULL;
     }
     Scene(int scr_width, int scr_height) {
         current_window = nullptr;
@@ -72,9 +46,7 @@ public:
         enableGlobalIllumination = false;
         screenWidth = scr_width;
         screenHeight = scr_height;
-        model = glm::mat4x4(1.0);
-        translation = glm::mat4x4(1.0);
-        rotation = glm::mat4x4(1.0);
+        active_camera = NULL;
     }
     void setName(std::string name) { scene_name = name; }
     // object related functions
@@ -101,7 +73,37 @@ public:
     std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
-    void AddLight(std::unique_ptr<Light> &&l) { lights.emplace_back(std::forward<std::unique_ptr<Light>>(l)); }
+    // light related functions
+    void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
+        int light_num = lights.size();
+        int light_id = light_num;
+        for (int i = 0; i < light_num; ++i) {
+            if (lights.find(i) == lights.end()) {
+                light_id = i;
+                break;
+            }
+        }
+        std::string light_name = name;
+        if (!name.size())
+            light_name = "Light_" + std::to_string(light_id);
+        if (light_name_to_id.find(light_name) == light_name_to_id.end()) {
+            light_name_to_id[light_name] = light_id;
+            lights[light_id] = std::forward<std::unique_ptr<Light>>(l);
+        } else {
+            throw std::string("Light name is duplicated");
+        }
+        // lights.emplace_back(std::forward<std::unique_ptr<Light>>(l));
+    }
+    // camera related functions
+    void addCamera(std::unique_ptr<Camera> &&camera, const std::string &name = "");
+    void setActiveCamera(const std::string &name) {
+        if (camera_name_to_id.find(name) != camera_name_to_id.end()) {
+            int camera_id = camera_name_to_id[name];
+            active_camera = cameras[camera_id].get();
+        } else {
+            throw std::string("Camera name is not found");
+        }
+    }
     void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
     void recordCursorPos(const QPointF &cur_pos);
     void releaseCursor();
@@ -128,14 +130,38 @@ public:
 
     Eigen::Vector3f projectionSpaceToWorldSpace(const Eigen::Vector3f &proj_vec);
     Eigen::Vector3f worldSpaceToProjectionSpace(const Eigen::Vector3f &world_vec);
-    glm::mat4x4 &getProjection() { return projection; }
-    glm::mat4x4 &getModel() { return model; }
-    glm::mat4x4 &getView() { return view; }
-    std::vector<std::unique_ptr<Light>> &getLight() { return lights; }
+    //    glm::mat4 &getProjection() { return active_camera->projection; }
+    //    glm::mat4 &getModel() { return active_camera->model; }
+    //    glm::mat4 &getView() { return active_camera->view; }
+    glm::mat4 &getProjection() {
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                projection[i][j] = active_camera->projection(j, i);
+            }
+        }
+        return projection;
+    }
+    glm::mat4 &getModel() {
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                model[i][j] = active_camera->model(j, i);
+            }
+        }
+        return model;
+    }
+    glm::mat4 &getView() {
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                view[i][j] = active_camera->view(j, i);
+            }
+        }
+        return view;
+    }
+    std::unordered_map<int, std::unique_ptr<Light>> &getLight() { return lights; }
     int getScreenWidth() { return screenWidth; }
     int getScreenHeigth() { return screenHeight; }
-    Camera &getCamera() { return camera; }
-    Eigen::Vector3f &getCurrentCursorPos() { return screen_pos; }
+    Camera *getCamera() { return active_camera; }
+    Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
     std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
         return light_transport_coeff[obj];
     }
@@ -158,6 +184,7 @@ public:
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
+    Transform transform;
 
 private:
     int renderMode;
@@ -182,12 +209,22 @@ private:
     // terrain
     std::unique_ptr<Terrain> terrain;
     std::string scene_name;
-    Camera camera;
+    // <id, camera>
+    std::unordered_map<int, std::unique_ptr<Camera>> cameras;
+    // <name, id>
+    std::unordered_map<std::string, int> camera_name_to_id;
+    Camera *active_camera;
+    // <id, light>
+    std::unordered_map<int, std::unique_ptr<Light>> lights;
+    // <name, id>
+    std::unordered_map<std::string, int> light_name_to_id;
+
     Motion motion;
     // std::unique_ptr<SkinAnimation> animation;
     bool animation_init = false;
-    float time_stamp = 0.0;
+
     BVHTree<Object> bvh;
+    SpatialHashing3D obj_hash;
     RenderGraph edit_graph;
     RenderGraph game_graph;
     Shader sceneShader;
@@ -201,15 +238,13 @@ private:
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
     // std::vector<Light> lights;
-    std::vector<std::unique_ptr<Light>> lights;
-    glm::mat4x4 projection;
-    glm::mat4x4 model;
-    glm::mat4x4 view;
-    glm::mat4x4 translation;
-    glm::mat4x4 rotation;
+    // std::vector<std::unique_ptr<Light>> lights;
+    glm::mat4 projection;
+    glm::mat4 model;
+    glm::mat4 view;
+
     int screenWidth;
     int screenHeight;
-    Eigen::Vector3f screen_pos;
     GLfloat skyboxVertices[108] = {
         // posx
         1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f,

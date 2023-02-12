@@ -22,10 +22,26 @@ void MaterialWidget::initializeGL() {
     QSurfaceFormat::setDefaultFormat(sf);
     if (scene) {
         scene->initScene();
+
+        unique_ptr<PointLight> default_light(
+            new PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, 300, 300)));
+        scene->AddLight(std::move(default_light));
+
+        float near = 0.1;
+        float far = 1000.0f;
+        // default camera
+        std::unique_ptr<PerspectiveCamera> default_camera =
+            std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
+        default_camera->setPerspective(45.0, width(), height(), near, far);
+        scene->addCamera(std::move(default_camera), "Default Viewer");
+
+        scene->setActiveCamera("Default Viewer");
+
         // shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
         shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/capsule/capsule.obj");
         sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
         sphere->sizeScale(Eigen::Vector3f(0.4, 0.4, 0.4));
+        // shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f::Zero(), 0.4);
 
         scene->AddObject(sphere);
     }

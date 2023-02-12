@@ -7,5 +7,7 @@ int main() {
 	int a = 10;
 	VERNON_LOG(ERROR) << a << std::endl;
 	VERNON_LOG(INFO) << str << std::endl;
+    VERNON_LOGTOFILE(ERROR, "test.log") << a << std::endl;
+    VERNON_LOGTOFILE(INFO, "test.log") << str << std::endl;
 	return 0;
 }

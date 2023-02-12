@@ -1,6 +1,5 @@
 #include "main_editor_viewer.h"
 #include "geometry/cube.h"
-#include "geometry/mesh/triangle_mesh.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
 #include "ui_main_editor.h"
@@ -16,13 +15,146 @@ void MainEditorViewer::initializeGL() {
     glEnable(GL_LINE_SMOOTH);
     // glEnable(GL_CULL_FACE);
     // glCullFace(GL_BACK);
-
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     QSurfaceFormat::setDefaultFormat(sf);
     scene->initScene();
     // initilized default materials
     MaterialFactory::initMaterialFactory();
+    // default light
+    //    Eigen::Vector3f pos(0, 80, 80);
+    //    Eigen::Vector3f intensity(5000, 5000, 5000);
+    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
+    // cave light
+    //     Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    //     Eigen::Vector3f radiance(20, 20, 20);
+    //     Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    //     unique_ptr<DirectionalLight> default_light(
+    //            new DirectionalLight(radiance, lightDir, pos));
+
+    // pbr light
+    //    Eigen::Vector3f pos(30, 30, 30);
+    //    Eigen::Vector3f radiance(100, 100, 100);
+    //    Eigen::Vector3f lightDir(-1, -1, -1);
+    //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+
+    Eigen::Vector3f pos(0, 300, 300);
+    Eigen::Vector3f intensity(10000, 10000, 10000);
+    Eigen::Vector3f radiance(2, 2, 2);
+    Eigen::Vector3f lightDir(0, -1, -1);
+    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    // spolt light
+    //    unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
+    //                                                      Eigen::Vector3f(0, -1, -1),
+    //                                                      Eigen::Vector3f(9000, 9000, 9000),
+    //                                                      glm::cos(glm::radians(12.5f)),
+    //                                                      glm::cos(glm::radians(17.5f))));
+    // terrain light
+    //    Eigen::Vector3f pos(0, 300, 300);
+    //    Eigen::Vector3f radiance(5, 5, 5);
+    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    scene->AddLight(std::move(default_light));
+
+    float near = 0.1;
+    float far = 1000.0f;
+    // default camera
+    std::unique_ptr<PerspectiveCamera> default_camera =
+        std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
+    default_camera->setPerspective(45.0f, width(), height(), near, far);
+
+    std::unique_ptr<OrthographicCamera> front_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 1000.0f), Eigen::Vector3f::Zero());
+    front_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+
+    std::unique_ptr<OrthographicCamera> back_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -1000.0f), Eigen::Vector3f::Zero());
+    back_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+
+    std::unique_ptr<OrthographicCamera> left_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(-1000.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+    left_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+
+    std::unique_ptr<OrthographicCamera> right_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(1000.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+    right_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+
+    std::unique_ptr<OrthographicCamera> top_viewer = std::make_unique<OrthographicCamera>(
+        Eigen::Vector3f(0.0f, 1000.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
+    top_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+
+    std::unique_ptr<OrthographicCamera> bottom_viewer = std::make_unique<OrthographicCamera>(
+        Eigen::Vector3f(0.0f, -1000.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
+    bottom_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+
+    scene->addCamera(std::move(default_camera), "Default Viewer");
+    scene->addCamera(std::move(front_viewer), "Front Viewer");
+    scene->addCamera(std::move(back_viewer), "Back Viewer");
+    scene->addCamera(std::move(left_viewer), "Left Viewer");
+    scene->addCamera(std::move(right_viewer), "Right Viewer");
+    scene->addCamera(std::move(top_viewer), "Top Viewer");
+    scene->addCamera(std::move(bottom_viewer), "Bottom Viewer");
+
+    scene->setActiveCamera("Default Viewer");
+    // cave camera
+    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(4.18927, 1.0313, 2.07331),
+    //                                                               Eigen::Vector3f(2.92191, 0.98, 1.55037));
+    //     camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    //     Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    //     camera.direction = (target - camera.position).normalized();
+
+    // pbr camera
+    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(0.0f, 80, 300),
+    //                                                               Eigen::Vector3f(0.0f, 0.0f, -1.0f));
+    // camera.position = Eigen::Vector3f(0.0f, 80, 300);
+    // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    CubeMapEnvironmentPass *env_pass = new CubeMapEnvironmentPass();
+    env_pass->attachShader(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
+    vector<std::string> faces{
+        vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
+    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/Skybox/posx.jpg",
+    //        "models/cubemap/Skybox/negx.jpg",
+    //        "models/cubemap/Skybox/posy.jpg",
+    //        "models/cubemap/Skybox/negy.jpg",
+    //        "models/cubemap/Skybox/posz.jpg",
+    //        "models/cubemap/Skybox/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/Indoor/posx.jpg",
+    //        "models/cubemap/Indoor/negx.jpg",
+    //        "models/cubemap/Indoor/posy.jpg",
+    //        "models/cubemap/Indoor/negy.jpg",
+    //        "models/cubemap/Indoor/posz.jpg",
+    //        "models/cubemap/Indoor/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/GraceCathedral/posx.jpg",
+    //        "models/cubemap/GraceCathedral/negx.jpg",
+    //        "models/cubemap/GraceCathedral/posy.jpg",
+    //        "models/cubemap/GraceCathedral/negy.jpg",
+    //        "models/cubemap/GraceCathedral/posz.jpg",
+    //        "models/cubemap/GraceCathedral/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/CornellBox/posx.jpg",
+    //        "models/cubemap/CornellBox/negx.jpg",
+    //        "models/cubemap/CornellBox/posy.jpg",
+    //        "models/cubemap/CornellBox/negy.jpg",
+    //        "models/cubemap/CornellBox/posz.jpg",
+    //        "models/cubemap/CornellBox/negz.jpg",
+    //    };
+    env_pass->setCubeMap(faces);
+
     VernonTimer::sceneStartup();
 }
 
@@ -97,37 +229,60 @@ void MainEditorViewer::status_update() {
 }
 
 void MainEditorViewer::mousePressEvent(QMouseEvent *event) {
+    press_pos = event->position();
+    move_pos = press_pos;
     if (event->button() == Qt::LeftButton) {
-        press_pos = event->position();
-
         if (event->modifiers() == Qt::ShiftModifier) {
-            Vernon::VERNON_LOG(Vernon::INFO) << "shift & left click" << endl;
             scene->hitObject(press_pos, true);
         } else if (event->modifiers() == Qt::NoModifier) {
             scene->hitObject(press_pos);
+            left_drag = true;
+        }
+    } else if (event->button() == Qt::RightButton) {
+        if (event->modifiers() == Qt::NoModifier) {
+            right_drag = true;
         }
     }
 }
 
 void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
+    release_pos = event->position();
+    if (scene->getCamera()->type == ORTHOGRAPHIC_TYPE) {
+        // Rect rect = release_pos - press_pos;
+        // scene->getCamera()->selectRegion(rect);
+    }
     // scene->strokeTerminate();
     scene->releaseCursor();
+    left_drag = false;
+    right_drag = false;
+    left_right_drag = false;
     update();
 }
 
 void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
-    if (event->modifiers() == Qt::ControlModifier && event->buttons() == Qt::LeftButton) {
-        QPointF cur_pos = event->position();
-        QPointF prev_pos = press_pos;
-        scene->updateCursorMove(cur_pos, prev_pos);
-        press_pos = cur_pos;
-        // cout<<"move"<<endl;
-    } else if (event->buttons() == Qt::LeftButton) {
-        QPointF cur_pos = event->position();
-        QPointF prev_pos = press_pos;
-        scene->cursorMoveCatch(cur_pos, prev_pos);
-        press_pos = cur_pos;
+    QPointF cur_pos = event->position();
+    QPointF prev_pos = move_pos;
+    QPointF screen_offset = cur_pos - prev_pos;
+    if (event->buttons() == Qt::LeftButton) {
+        if (event->modifiers() == Qt::ControlModifier) {
+            scene->updateCursorMove(cur_pos, prev_pos);
+            // cout<<"move"<<endl;
+        } else if (event->modifiers() == Qt::NoModifier) {
+            scene->cursorMoveCatch(cur_pos, prev_pos);
+            if (scene->getCamera()->type == PERSPECTIVE_TYPE) {
+                scene->getCamera()->moveOnDirection(
+                    Eigen::Vector2f(screen_offset.x() / width(), -screen_offset.y() / height()));
+            }
+        }
+    } else if (event->buttons() == Qt::RightButton) {
+        if (scene->getCamera()->type == PERSPECTIVE_TYPE) {
+            scene->getCamera()->rotateView(Eigen::Vector2f(screen_offset.x() / width(), -screen_offset.y() / height()));
+        } else if (scene->getCamera()->type == ORTHOGRAPHIC_TYPE) {
+            scene->getCamera()->moveOnPlane(
+                Eigen::Vector2f(screen_offset.x() / width(), -screen_offset.y() / height()));
+        }
     }
+    move_pos = cur_pos;
     scene->recordCursorPos(event->position());
 
     update();
@@ -155,6 +310,32 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
             break;
         default:
             Vernon::VERNON_LOG(Vernon::INFO) << "unsupported ctl cmd" << endl;
+        }
+    } else if (event->modifiers() == Qt::AltModifier) {
+        switch (key) {
+        case Qt::Key_1:
+            scene->setActiveCamera("Default Viewer");
+            break;
+        case Qt::Key_2:
+            scene->setActiveCamera("Front Viewer");
+            break;
+        case Qt::Key_3:
+            scene->setActiveCamera("Back Viewer");
+            break;
+        case Qt::Key_4:
+            scene->setActiveCamera("Left Viewer");
+            break;
+        case Qt::Key_5:
+            scene->setActiveCamera("Right Viewer");
+            break;
+        case Qt::Key_6:
+            scene->setActiveCamera("Top Viewer");
+            break;
+        case Qt::Key_7:
+            scene->setActiveCamera("Bottom Viewer");
+            break;
+        default:
+            std::cout << "unsupported alt cmd" << endl;
         }
     }
     switch (key) {

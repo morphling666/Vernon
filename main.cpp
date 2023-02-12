@@ -27,7 +27,7 @@ int main(int argc, char *argv[]) {
     QSurfaceFormat format;
     format.setDepthBufferSize(32);
     format.setMajorVersion(3);
-    format.setMinorVersion(2);
+    format.setMinorVersion(3);
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
 

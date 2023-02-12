@@ -269,7 +269,7 @@ glm::mat4 CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset
         break;
     }
     case COMPONENT_CENTER:
-        move_vector = -scene->getCamera().u * screen_offset.x() + scene->getCamera().v * screen_offset.y();
+        move_vector = -scene->getCamera()->u * screen_offset.x() + scene->getCamera()->v * screen_offset.y();
         break;
     default:
         break;

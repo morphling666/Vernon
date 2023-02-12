@@ -54,6 +54,30 @@ struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eig
     };
 };
 
+#ifdef USE_DOUBLE
+using VernonMatrix2 = Eigen::Matrix2d;
+using VernonMatrix3 = Eigen::Matrix3d;
+using VernonMatrix4 = Eigen::Matrix4d;
+using VernonMatrixX = Eigen::MatrixXd;
+
+using VernonVector2 = Eigen::Vector2d;
+using VernonVector3 = Eigen::Vector3d;
+using VernonVector4 = Eigen::Vector4d;
+using VernonVectorX = Eigen::VectorXd;
+#else
+
+using VernonMatrix2 = Eigen::Matrix2f;
+using VernonMatrix3 = Eigen::Matrix3f;
+using VernonMatrix4 = Eigen::Matrix4f;
+using VernonMatrixX = Eigen::MatrixXf;
+
+using VernonVector2 = Eigen::Vector2f;
+using VernonVector3 = Eigen::Vector3f;
+using VernonVector4 = Eigen::Vector4f;
+using VernonVectorX = Eigen::VectorXf;
+
+#endif
+
 } // namespace Vernon
 
 #endif

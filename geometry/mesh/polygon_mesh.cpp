@@ -312,8 +312,9 @@ void PolygonMesh::renderFace() {
         uv_mapping->renderEdge();
         return;
     }*/
-    Camera camera = viewers->getCamera();
-    for (auto &light : viewers->getLight()) {
+    Camera *camera = viewers->getCamera();
+    for (auto &l : viewers->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
         if (!globalIllumination) {
             for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
                 Shader &shader = mg->second.material->shader;
@@ -331,7 +332,7 @@ void PolygonMesh::renderFace() {
                 shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
                 shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
-                shader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "cameraPos");
+                shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
                 shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
                 if (light->type == DIRECTIONAL_LIGHT) {
                     DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
@@ -383,7 +384,7 @@ void PolygonMesh::renderFace() {
             GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
             GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
 
-            GlobalIllumionShader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "uCameraPos");
+            GlobalIllumionShader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
             GlobalIllumionShader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
@@ -657,10 +658,10 @@ void PolygonMesh::findSilhouette() {
         HalfEdgeFace *face2 = edge->pair->face;
         float sillhouette_val = 1.0;
         if (face1) {
-            sillhouette_val *= face1->normal.dot(viewers->getCamera().direction);
+            sillhouette_val *= face1->normal.dot(viewers->getCamera()->direction);
         }
         if (face2) {
-            sillhouette_val *= face2->normal.dot(viewers->getCamera().direction);
+            sillhouette_val *= face2->normal.dot(viewers->getCamera()->direction);
         }
         if (sillhouette_val <= 0) {
             silhouette.emplace_back(it->u);
