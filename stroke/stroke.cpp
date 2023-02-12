@@ -160,16 +160,16 @@ void Stroke::strokeDisplay() {
     // cout<<pos<<endl;
     centroid = pos;
     NormalCoord coord;
-    coord.n = scene->getCamera().direction;
-    coord.e1 = scene->getCamera().u.normalized();
+    coord.n = scene->getCamera()->direction;
+    coord.e1 = scene->getCamera()->u.normalized();
     coord.e2 = coord.n.cross(coord.e1);
     MeshIntersection intersect;
     if (mesh) {
         glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
         Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
-        Vector3f dir = (position - scene->getCamera().position).normalized();
-        Ray ray(scene->getCamera().position, dir);
+        Vector3f dir = (position - scene->getCamera()->position).normalized();
+        Ray ray(scene->getCamera()->position, dir);
         intersect = mesh->rayIntersectWithMesh(ray);
         if (intersect.is_hit) {
             radius = 0.1;
@@ -330,9 +330,9 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
             Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
-            Vector3f dir = (position - scene->getCamera().position).normalized();
+            Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Ray ray(scene->getCamera().position, dir);
+            Ray ray(scene->getCamera()->position, dir);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(intersect.hit_pos);
@@ -349,7 +349,7 @@ void EngraveStroke::strokeTerminate() {
     for (auto it = mesh_vertices.begin(); it != mesh_vertices.end(); ++it) {
         if (uvValid(stroke_local_coord[*it].uv)) {
             float v = radius - stroke_local_coord[*it].uv.y();
-            mesh->getVertices()[*it]->position -= v * scene->getCamera().direction;
+            mesh->getVertices()[*it]->position -= v * scene->getCamera()->direction;
             // mesh->getVertices()[*it]->position -= v * mesh->getVertices()[*it]->normal;
         }
     }
@@ -433,9 +433,9 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
             Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
-            Vector3f dir = (position - scene->getCamera().position).normalized();
+            Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Ray ray(scene->getCamera().position, dir);
+            Ray ray(scene->getCamera()->position, dir);
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
             MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
@@ -550,7 +550,7 @@ void ShadingStroke::strokeParameterize() {
                 dir = mesh_points[i] - mesh_points[i - 1];
                 exp_map[i].local_coord.e1 = projection(exp_map[i].local_coord.n, dir).normalized();
             } else if (points_size == 1) {
-                dir = -scene->getCamera().u;
+                dir = -scene->getCamera()->u;
                 exp_map[i].local_coord.e1 = projection(exp_map[i].local_coord.n, dir).normalized();
             }
             exp_map[i].uv(1) = 0.0;

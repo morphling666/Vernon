@@ -40,7 +40,8 @@ float sign(float x) {
         return -1.0;
 }
 
-Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, float sin_theta, float cos_theta) {
+Eigen::Vector3f rotateWithAxis(const Eigen::Vector3f &vec, const Eigen::Vector3f &axis, float sin_theta,
+                               float cos_theta) {
     // Rodrigues’ Rotation Formula
     // v′ = v cosθ + u × v * sinθ + (u . v) u (1 − cosθ)
     return vec * cos_theta + axis.cross(vec) * sin_theta + axis.dot(vec) * (1.0 - cos_theta) * axis;

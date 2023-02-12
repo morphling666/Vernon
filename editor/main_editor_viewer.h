@@ -77,6 +77,11 @@ public:
     std::unique_ptr<Vernon::Scene> scene;
     Vernon::Voronoi *voro;
     QPointF press_pos;
+    QPointF move_pos;
+    QPointF release_pos;
+    bool left_drag = false;
+    bool right_drag = false;
+    bool left_right_drag = false;
     // Vernon::ThreadPool thread_pool;
 };
 
