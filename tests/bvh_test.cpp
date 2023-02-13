@@ -25,7 +25,7 @@ struct VertexTest : public Primitive {
 };
 
 int main() {
-    const int test_num = 10000000;
+    const int test_num = 1000000;
     std::random_device r;
     std::default_random_engine e{r()};
     std::uniform_real_distribution<float> u(-100.0f, 100.0f);
@@ -41,10 +41,11 @@ int main() {
     VertexTest *vertex = new VertexTest(VernonVector3(3, 3, 3));
     primitives.emplace_back(vertex);
     std::cout << "generate vertex end" <<std::endl;
-    BVHTree bvh(primitives.begin(), primitives.end());
+    BVHTree bvh(primitives.begin(), primitives.end(), BVHTree::HLBVH);
+    //BVHTree bvh(primitives.begin(), primitives.end());
     std::cout << "build bvh end" <<std::endl;
     Intersection intersect = bvh.rayIntersect(Ray3f(Vernon::VernonVector3(0, 0, 0), VernonVector3(1, 1, 1)));
-    std::cout << "inter=" << intersect.is_hit<<",t="<<intersect.t<<std::endl;
+    std::cerr << "inter=" << intersect.is_hit<<",t="<<intersect.t<<std::endl;
     int size = primitives.size();
     for (int i = 0; i < size; ++i)
         delete primitives[i];

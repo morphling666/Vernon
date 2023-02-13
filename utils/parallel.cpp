@@ -1,46 +1,44 @@
 #include "parallel.h"
+#include <cmath>
+#include <iostream>
 #include <vector>
-
 namespace Vernon {
 
 namespace parallel {
 
 std::vector<std::thread> loop_threads;
-const int core_num = 4;
 
-void loopHandler(std::function<void(int)> &&iter_func, int start, int end) {
-    for (int i = start; i < end; ++i) {
-        iter_func(i);
-    }
-}
-
-void parallelForLoop(std::function<void(int)> &&iter_func, int total_iters, int iter_per_thread) {
-    if (iter_per_thread >= total_iters) {
-        for (int i = 0; i < total_iters; ++i) {
-            iter_func(i);
-        }
+void parallelFor(int begin, int end, std::function<void(int)> &&iter_func) {
+    if (end <= begin)
         return;
-    }
-    int start = iter_per_thread;
-    int end = iter_per_thread;
-    if (loop_threads.size()) {
+    int core_num = getCoreNum();
+    int stride = std::max(1, (end - begin + core_num - 1) / core_num);
+    std::cout << "stride=" << stride << std::endl;
+    ParallelFor loop(begin, end, stride, std::forward<std::function<void(int)>>(iter_func));
+    if (!loop_threads.size()) {
         loop_threads.resize(core_num - 1);
     }
-    int extra_threads = 0;
+    int left = begin;
+    loop.begin_index += stride;
     for (int i = 0; i < core_num - 1; ++i) {
-        if (start >= total_iters)
-            break;
-        ++extra_threads;
-        end = std::min(start + iter_per_thread, total_iters);
-        loop_threads.emplace_back(
-            std::thread(loopHandler, std::forward<std::function<void(int)>>(iter_func), start, end));
-        start = end;
+        loop_threads[i] = std::thread([&loop]() {
+            int left;
+            {
+                std::lock_guard<std::mutex> guard(loop.lock);
+                if (loop.finished())
+                    return;
+                left = loop.begin_index;
+                loop.begin_index += loop.stride;
+            }
+            for (int i = left; i < std::min(left + loop.stride, loop.end_index); ++i)
+                loop.func(i);
+        });
     }
-    for (int i = start; i < end; ++i) {
-        iter_func(i);
-    }
-    for (int i = 0; i < extra_threads; ++i)
+    for (int i = left; i < left + stride; ++i)
+        loop.func(i);
+    for (int i = 0; i < core_num - 1; ++i) {
         loop_threads[i].join();
+    }
 }
 
 } // namespace parallel

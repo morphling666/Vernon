@@ -100,9 +100,8 @@ struct BVHTreelet {
 };
 
 class BVHTree {
-    enum BVHSplitMethod { HLBVH, MIDDLE };
-
 public:
+    enum BVHSplitMethod { HLBVH, MIDDLE };
     BVHTree() : root(nullptr), total_nodes(0) {}
     template <typename Iterator, typename GetValue>
     BVHTree(Iterator begin, Iterator end, GetValue func, BVHSplitMethod method = MIDDLE) {
@@ -133,9 +132,9 @@ public:
             root = buildHLBVHTree(ordered_prim);
 
         std::swap(primitives, ordered_prim);
-        //        nodes.resize(total_nodes, LinearBVHNode());
-        //        int offset = 0;
-        //        flattenBVHTree(root, offset);
+        /*nodes.resize(total_nodes, LinearBVHNode());
+        int offset = 0;
+        flattenBVHTree(root, offset);*/
     }
     BVHNode *recursiveBuildBVHTree(int start, int end, std::vector<Primitive *> &ordered_prim,
                                    int &ordered_prim_offset) {
@@ -174,8 +173,6 @@ public:
                                      return a->aabb.centroid[axis] < b->aabb.centroid[axis];
                                  });
             } else {
-                //                std::cout<<"centroid bound min="<<centroid_bound.minVertex<<std::endl;
-                //                std::cout<<"centroid bound max="<<centroid_bound.maxVertex<<std::endl;
                 mid = partitionWithSAH(start, end, centroid_bound, axis);
             }
             BVHNode *child[2] = {recursiveBuildBVHTree(start, mid, ordered_prim, ordered_prim_offset),
@@ -232,20 +229,21 @@ public:
                 bucket_index = bucket_num - 1;
             return bucket_index <= min_bucket_index;
         });
-        //        std::cout << "start=" <<start <<",end=" <<end << std::endl;
-        //        std::cout << "mid=" <<mid_iter - primitives.begin() << std::endl;
         return mid_iter - primitives.begin();
     }
 
     BVHNode *buildUpperOnSAH(std::vector<BVHTreelet> &treelets, int start, int end) {
         int prim_size = end - start;
+        if (prim_size < 1) {
+            // std::cout<<"no node"<<std::endl;
+            return nullptr;
+        }
         if (prim_size == 1)
             return treelets[start].nodes;
         ++total_nodes;
         BoundBox3f bound;
         for (int i = start; i < end; ++i) {
-            BoundBox3f box = primitives[i]->aabb;
-            bound.Union(box);
+            bound.Union(treelets[i].nodes->box);
         }
         BVHNode *node = new BVHNode();
         BoundBox3f centroid_bound;
@@ -254,6 +252,7 @@ public:
         }
         int axis = centroid_bound.longestDim();
         int mid = partitionTreeletWithSAH(treelets, start, end, centroid_bound, axis);
+        // printf("start=%d,end=%d,mid=%d\n", start, end, mid);
         BVHNode *child[2] = {buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end)};
         // std::cout<<"child0="<<child[0]<<",child1="<<child[1]<<std::endl;
         node->initInterior(axis, child[0], child[1]);
@@ -318,14 +317,20 @@ public:
         }
         std::vector<MortonCode> mortons(prim_size);
         // multi-thread execute loop
-        parallel::parallelForLoop(
-            [&](int i) {
-                float morton_scale = 1024;
-                VernonVector3 offset = res.normalization(primitives[i]->centroid);
-                mortons[i].EncodeMorton3(offset * morton_scale);
-                mortons[i].prim = ordered_prim[i];
-            },
-            prim_size, 512);
+        //        #pragma omp parallel
+        //        for(int i = 0; i < prim_size; ++i) {
+        //            float morton_scale = 1024;
+        //            VernonVector3 offset = res.normalization(primitives[i]->centroid);
+        //            mortons[i].EncodeMorton3(offset * morton_scale);
+        //            mortons[i].prim = primitives[i];
+        //        }
+        parallel::parallelFor(0, prim_size, [&](int i) {
+            float morton_scale = 1024;
+            VernonVector3 offset = res.normalization(primitives[i]->centroid);
+            mortons[i].EncodeMorton3(offset * morton_scale);
+            mortons[i].prim = primitives[i];
+        });
+        std::cout << "stage 1" << std::endl;
         radixSort(mortons, 30, 6, [](auto it) { return it->morton_code; });
         std::vector<BVHTreelet> treelets;
         for (int start = 0, end = 1; end <= (int)mortons.size(); ++end) {
@@ -338,20 +343,28 @@ public:
                 start = end;
             }
         }
-        std::vector<Primitive *> ordered_prims(primitives.size());
         std::atomic<int> atomic_nodes(0);
         std::atomic<int> first_prim_offset(0);
-        parallel::parallelForLoop(
-            [&](int i) {
-                BVHTreelet &treelet = treelets[i];
-                int nodes_created = 0;
-                // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
-                treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prims,
-                                                   treelet.primitive_size, nodes_created, first_prim_offset);
-                atomic_nodes += nodes_created;
-            },
-            treelets.size(), 4);
+        std::cout << "build treelet, size=" << treelets.size() << std::endl;
+        //        #pragma omp parallel
+        //        for(int i = 0; i < (int)treelets.size(); ++i) {
+        //            BVHTreelet &treelet = treelets[i];
+        //            int nodes_created = 0;
+        //            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
+        //            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
+        //                                               treelet.primitive_size, nodes_created, first_prim_offset);
+        //            atomic_nodes += nodes_created;
+        //        }
+        parallel::parallelFor(0, treelets.size(), [&](int i) {
+            BVHTreelet &treelet = treelets[i];
+            int nodes_created = 0;
+            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
+            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
+                                               treelet.primitive_size, nodes_created, first_prim_offset);
+            atomic_nodes += nodes_created;
+        });
         total_nodes = atomic_nodes;
+        std::cout << "stage 2" << std::endl;
         return buildUpperOnSAH(treelets, 0, treelets.size());
     }
     BVHNode *emitHLBVHTreeNodes(int node_idx, MortonCode *mortons, std::vector<Primitive *> &ordered_prims,
@@ -374,16 +387,15 @@ public:
                                       ordered_prim_offset);
         }
         int left_idx = 0;
-        int right_idx = primitive_size;
-        while (right_idx - left_idx > 1) {
+        int right_idx = primitive_size - 1;
+        while (left_idx + 1 != right_idx) {
             int mid = (left_idx + right_idx) / 2;
-            if ((mortons[left_idx].morton_code & mask) != (mortons[mid].morton_code & mask)) {
-                right_idx = mid;
-            } else {
+            if ((mortons[left_idx].morton_code & mask) == (mortons[mid].morton_code & mask))
                 left_idx = mid;
-            }
+            else
+                right_idx = mid;
         }
-        int split_offset = left_idx;
+        int split_offset = right_idx;
         BVHNode *node = new BVHNode();
         BVHNode *child[2] = {
             emitHLBVHTreeNodes(node_idx - 1, mortons, ordered_prims, split_offset, total_nodes, ordered_prim_offset),
