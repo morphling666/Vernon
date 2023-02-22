@@ -2,6 +2,7 @@
 //#include "ui_main_editor.h"
 #include "geometry/mesh/polygon_mesh.h"
 #include "geometry/mesh/triangle_mesh.h"
+#include "utils/parallel.h"
 #include <fstream>
 #include <iostream>
 using namespace std;
@@ -749,7 +750,8 @@ void Scene::renderEnvironment() {
     // glm::mat4 new_view = glm::mat4x4(glm::mat3(active_camera->view));
     // envShader.SetUniformLocation(glm::value_ptr(new_view), MATRIX4x4, 1, "view");
     VernonMatrix4 new_view = active_camera->view;
-    new_view(3, 3) = 0.0;
+    new_view.col(3).setZero();
+    new_view.row(3).setZero();
     envShader.SetUniformLocation(new_view.data(), MATRIX4x4, 1, "view");
     envShader.SetUniformLocation(active_camera->model.data(), MATRIX4x4, 1, "model");
     envShader.SetUniformLocation(active_camera->projection.data(), MATRIX4x4, 1, "projection");
@@ -913,6 +915,7 @@ void Scene::renderGameView() {
     gbufferShader.shaderBind();
 
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
+    // glViewport(current_window->width(), current_window->height(), current_window->width(), current_window->height());
     glBindFramebuffer(GL_FRAMEBUFFER, gbufferFrameBuffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -949,6 +952,7 @@ void Scene::renderGameView() {
     gbufferShader.shaderRelease();
     // camera pass
     glViewport(0, 0, 2 * current_window->width(), 2 * current_window->height());
+    // glViewport(current_window->width(), current_window->height(), current_window->width(), current_window->height());
     glBindFramebuffer(GL_FRAMEBUFFER, qt_buffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -967,6 +971,7 @@ void Scene::renderGameView() {
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->renderSilhouette();
         }
     }
+
     // release resource
     buffer.release();
     //    cout<<"shadowTexture="<<shadowTexture<<endl;
@@ -976,8 +981,8 @@ void Scene::renderGameView() {
     glDeleteBuffers(1, attachments);
     glDeleteFramebuffers(1, &shadowMapFrameBuffer);
     glDeleteRenderbuffers(1, &rboDepth);
-    // renderEnvironment();
-    render_default();
+    renderEnvironment();
+    // render_default();
     if (active_stroke) {
         active_stroke->strokeDisplay();
     }

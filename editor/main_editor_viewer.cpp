@@ -3,9 +3,50 @@
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
 #include "ui_main_editor.h"
+#include <QThread>
+#include <QTimer>
 #include <chrono>
 using namespace glm;
 using namespace Vernon;
+
+RenderThread::RenderThread(MainEditorViewer *w) : QThread(), widget(w) {
+    is_run = true;
+    stop_update = false;
+}
+void RenderThread::run() {
+    widget->makeCurrent();
+    while (is_run) {
+        std::lock_guard<std::mutex> render_lock(render_mutex);
+        if (!stop_update) {
+            widget->paintGL();
+        }
+    }
+    widget->doneCurrent();
+}
+
+void RenderThread::stopExecute() {
+    // printf("compose start\n");
+    std::lock_guard<std::mutex> render_lock(render_mutex);
+    stop_update = true;
+}
+
+void RenderThread::continueExecute() {
+    // printf("compose end\n");
+    std::lock_guard<std::mutex> render_lock(render_mutex);
+    stop_update = false;
+}
+
+RenderThread::~RenderThread() { quit(); }
+
+MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent) {
+    scene = make_unique<Vernon::Scene>(width(), height());
+    scene->setCurrentWindow(this);
+    setFocusPolicy(Qt::StrongFocus);
+    // proxy.setProxy(this);
+    timer = new QTimer(this);
+    render_thread = new RenderThread(this);
+    connect(timer, SIGNAL(timeout()), this, SLOT(repaint()));
+}
 
 void MainEditorViewer::initializeGL() {
 
@@ -18,6 +59,7 @@ void MainEditorViewer::initializeGL() {
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     QSurfaceFormat::setDefaultFormat(sf);
+    // proxy.initScene();
     scene->initScene();
     // initilized default materials
     MaterialFactory::initMaterialFactory();
@@ -159,12 +201,19 @@ void MainEditorViewer::initializeGL() {
 }
 
 void MainEditorViewer::paintGL() {
-
+    auto begin = std::chrono::steady_clock::now();
+    auto begin_ms = chrono::duration_cast<chrono::milliseconds>(begin.time_since_epoch());
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
     scene->render();
-    // scene->renderEnvironment();
+    auto end = std::chrono::steady_clock::now();
+    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
+    printf("fps=%f\n", 1000.0 / (end_ms.count() - begin_ms.count()));
+    // proxy.render();
 }
+
+void MainEditorViewer::paintEvent(QPaintEvent *event) { QOpenGLWidget::paintEvent(event); }
 
 void MainEditorViewer::loadObject(string &filename) {
     scene->loadObject(filename);
@@ -284,12 +333,12 @@ void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
     }
     move_pos = cur_pos;
     scene->recordCursorPos(event->position());
-
     update();
 }
 
 void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     int key = event->key();
+    // proxy.respondKeyboardOperation(event->modifiers(), key);
     if (event->modifiers() == Qt::ControlModifier) {
         switch (key) {
         case Qt::Key_Z:
@@ -395,6 +444,19 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     }
     case Qt::Key_F: {
         scene->switchCoordinateComponent(Vernon::SCALE_MODE);
+        break;
+    }
+    case Qt::Key_B: {
+        /*context()->moveToThread(render_thread);
+        connect(this, SIGNAL(aboutToCompose()), render_thread, SLOT(stopExecute()));
+        connect(this, SIGNAL(frameSwapped()), render_thread, SLOT(continueExecute()));
+
+        render_thread->start();*/
+        timer->start(30);
+        break;
+    }
+    case Qt::Key_N: {
+        timer->stop();
         break;
     }
     default:
@@ -503,4 +565,7 @@ void MainEditorViewer::active_stroke(Vernon::StrokeType type) {
     update();
 }
 
-MainEditorViewer::~MainEditorViewer() {}
+MainEditorViewer::~MainEditorViewer() {
+    delete timer;
+    delete render_thread;
+}

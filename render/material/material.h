@@ -74,19 +74,6 @@ public:
     TextureEntry basicEavgTexture;
 };
 
-class MaterialSerializer : public Serializer {
-public:
-    MaterialSerializer(const std::string &name, SerializeFormat format_ = SerializeJson) : Serializer(name, format_) {}
-    void serialize(Material *mat) {}
-};
-
-class MaterialDeserializer : public Deserializer {
-public:
-    MaterialDeserializer(const std::string &name, SerializeFormat format_ = SerializeJson)
-        : Deserializer(name, format_) {}
-    Material *deserialize() { return new Material(); }
-};
-
 // see http://devernay.free.fr/cours/opengl/materials.html get information
 
 class BlinnPhongMaterial : public Material {

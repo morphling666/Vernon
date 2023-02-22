@@ -16,8 +16,8 @@ struct Primitive {
     std::string name;
 };
 
-struct Vertex : public Primitive {
-    Vertex(int id, const VernonVector3 &pos, const VernonVector3 &n) : vertex_id(id), position(pos), normal(n) {}
+struct MeshVertex : public Primitive {
+    MeshVertex(int id, const VernonVector3 &pos, const VernonVector3 &n) : vertex_id(id), position(pos), normal(n) {}
     void assignUV(int port_id, const VernonVectorX &uv) {
         if (uv.size() <= port_id) {
             uvs.resize(port_id + 1);
@@ -31,13 +31,13 @@ struct Vertex : public Primitive {
     std::vector<VernonVectorX> uvs;
 };
 
-struct Edge : public Primitive {
+struct MeshEdge : public Primitive {
     int edge_id;
     std::pair<int, int> endpoints;
 };
 
-struct PolygonFace : public Primitive {
-    PolygonFace(int id, const std::vector<int> &vertex_idx) : face_id(id), vertex_indice(vertex_idx) {}
+struct MeshFace : public Primitive {
+    MeshFace(int id, const std::vector<int> &vertex_idx) : face_id(id), vertex_indice(vertex_idx) {}
     int face_id;
     VernonVector3 normal;
     std::vector<int> vertex_indice;
