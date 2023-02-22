@@ -335,6 +335,7 @@ public:
         std::vector<BVHTreelet> treelets;
         for (int start = 0, end = 1; end <= (int)mortons.size(); ++end) {
             uint32_t mask = 0b00111111111111000000000000000000;
+            // uint32_t mask = 0b00111111111111111111000000000000;
             if (end == (int)mortons.size() ||
                 ((mortons[start].morton_code & mask) != (mortons[end].morton_code & mask))) {
                 int primitive_size = end - start;

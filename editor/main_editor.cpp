@@ -1,5 +1,6 @@
 #include "main_editor.h"
 #include "ui_main_editor.h"
+#include <QTimer>
 #include <QToolBar>
 
 MainEditor::MainEditor(QWidget *parent) : QMainWindow(parent), material_editor(NULL), ui(new Ui::MainEditor) {

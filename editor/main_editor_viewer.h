@@ -3,6 +3,7 @@
 
 #include "Scene.h"
 #include "geometry/voronoi/voronoi.h"
+#include "main_editor_proxy.h"
 #include "utils/gltf.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -15,10 +16,10 @@
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
+#include <QThread>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-//#include <QMainWindow>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -26,13 +27,27 @@ class MainEditor;
 }
 QT_END_NAMESPACE
 
+class RenderThread : public QThread {
+    Q_OBJECT
+public:
+    RenderThread(MainEditorViewer *w);
+    void run() override;
+    ~RenderThread();
+    std::mutex render_mutex;
+    bool stop_update;
+
+private:
+    MainEditorViewer *widget;
+    bool is_run;
+    // bool stop_update;
+public slots:
+    void stopExecute();
+    void continueExecute();
+};
+
 class MainEditorViewer : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
-    explicit MainEditorViewer(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
-        scene = make_unique<Vernon::Scene>(width(), height());
-        scene->setCurrentWindow(this);
-        setFocusPolicy(Qt::StrongFocus);
-    }
+    explicit MainEditorViewer(QWidget *parent = nullptr);
     void initializeGL() override;
     void paintGL() override;
     void mousePressEvent(QMouseEvent *event) override;
@@ -41,6 +56,7 @@ public:
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
     void loadObject(string &filename);
     void setRenderMode(int mode);
     void reconstruct_mesh(std::string &points_cloud_file);
@@ -67,9 +83,10 @@ public:
     void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
     Ui::MainEditor *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
-    ~MainEditorViewer();
+    virtual ~MainEditorViewer();
 
     Ui::MainEditor *ui;
+    // Vernon::MainEditorProxy proxy;
     bool active = false;
     unsigned long long timestamp = 0;
     float time_stamp = 0.0f;
@@ -82,6 +99,10 @@ public:
     bool left_drag = false;
     bool right_drag = false;
     bool left_right_drag = false;
+    QTimer *timer;
+    // QThread *render_thread;
+    RenderThread *render_thread;
+    bool is_run = false;
     // Vernon::ThreadPool thread_pool;
 };
 

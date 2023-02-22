@@ -15,6 +15,7 @@ SOURCES += \
     editor/*.cpp \
     editor/material_editor/*.cpp \
     Scene.cpp \
+    main_editor_proxy.cpp \
     animation/animation.cpp \
     stroke/stroke.cpp \
     env.cpp \
@@ -34,6 +35,7 @@ HEADERS += \
     editor/*.h \
     editor/material_editor/*.h \
     Scene.h \
+    main_editor_proxy.h \
     types/types.h \
     animation/animation.h \
     stroke/stroke.h \
@@ -52,6 +54,7 @@ HEADERS += \
 
 FORMS += \
     editor/main_editor.ui \
+    editor/main_editor_widget.ui \
     editor/material_editor/material_editor.ui
 
 RESOURCES += theme/dark/darkstyle.qrc \
