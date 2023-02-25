@@ -2,6 +2,7 @@
 #define RENDER_H
 
 #include <any>
+#include <cxxabi.h>
 #include <eigen3/Eigen/Eigen>
 
 #include "Shader.h"
@@ -59,11 +60,14 @@ struct VertexAttribute {
     size_t offset;
 };
 
+class Scene;
+
 enum RenderStatus { RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND };
 
 class RenderPass {
 public:
-    RenderPass();
+    RenderPass(Scene *scene_ = nullptr);
+    void setScene(Scene *scene_) { scene = scene_; }
     void attachShader(const std::string &vert, const std::string &frag);
     void allocateVertexBuffer(int vertex_size, int size_per_vertex);
     void allocateElementBuffer(int elem_size);
@@ -73,8 +77,10 @@ public:
     void commitToElementBuffer(int slot_id, int value);
     virtual void render(int primitive_type);
     virtual void resourceRelease();
+    virtual ~RenderPass() {}
 
 protected:
+    Scene *scene;
     Shader shader;
     std::unordered_map<std::string, UniformAttribute> uniform_attribute;
     std::vector<VertexAttribute> vertex_attribute;
@@ -89,22 +95,19 @@ protected:
 
 class EnvironmentPass : public RenderPass {
 public:
-    EnvironmentPass();
+    EnvironmentPass(Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+};
+
+class CubeMapEnvironmentPass : public RenderPass {
+public:
+    CubeMapEnvironmentPass(const std::vector<std::string> &paths, Scene *scene_ = nullptr);
+    void setCubeMap(const std::vector<std::string> &paths);
     void render(int primitive_type) override;
 
 protected:
     PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
-    // std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
-};
-
-class CubeMapEnvironmentPass : public EnvironmentPass {
-public:
-    CubeMapEnvironmentPass();
-    void setCubeMap(const std::vector<std::string> &paths);
-    void render(int primitive_type) override;
-
-protected:
     GLuint envTextureId;
     std::pair<int, int> env_wh;
     std::vector<Eigen::Vector3f> env_pixels;
@@ -130,54 +133,118 @@ protected:
 
 class CascadedShadowMapPass : public RenderPass {
 public:
-    CascadedShadowMapPass(int slice = 1);
+    CascadedShadowMapPass(int width, int height, Scene *scene_ = nullptr, int slice = 1);
     void render(int primitive_type) override;
 
 protected:
-    int cascaded_slice;
     int resolution_width;
     int resolution_height;
+    int cascaded_slice;
     GLuint shadowmap_framebuffer;
     std::vector<GLuint> shadow_texture;
 };
 
 class GBufferPass : RenderPass {
 public:
-    GBufferPass();
+    GBufferPass(int width, int height, Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+
+protected:
+    int resolution_width;
+    int resolution_height;
+    GLuint shadow_texture;
+    GLuint gbuffer_framebuffer;
+    GBuffer gbuffer;
+};
+
+template <typename... Args> class RenderPassFactory {
+public:
+    static RenderPassFactory &instance() {
+        static RenderPassFactory factory;
+        return factory;
+    }
+    void *getObject(const std::string &cls_name, Args &&...args) {
+        if (construct_func_map.find(cls_name) == construct_func_map.end())
+            return nullptr;
+        return construct_func_map[cls_name](std::forward<Args>(args)...);
+    }
+    void registerClass(const std::string &cls_name, std::function<void *(Args &&...)> func) {
+        construct_func_map[cls_name] = func;
+    }
+
+private:
+    RenderPassFactory() {}
+    std::unordered_map<std::string, std::function<void *(Args &&...)>> construct_func_map;
+};
+
+template <typename T, typename... Args> class RenderPassCreator {
+public:
+    struct RegisterHelper {
+        RegisterHelper() {
+            //            char* demangle_name = nullptr;
+            //            std::string type_name;
+            //#ifdef __GNUC__
+            //            demangle_name = abi::__cxa_demangle(typeid(T).name(), nullptr, nullptr, nullptr);
+            //#else
+            //            demangle_name = abi::__cxa_demangle(typeid(T).name(), nullptr, nullptr, nullptr);
+            //#endif
+            //            if (demangle_name)
+            //            {
+            //                type_name = demangle_name;
+            //                free(demangle_name);
+            //            }
+            RenderPassFactory<Args...>::instance().registerClass(typeid(T).name(), constructObject);
+        }
+        inline void do_nothing() {}
+    };
+    static T *constructObject(Args &&...args) { return new T(std::forward<Args>(args)...); }
+
+private:
+    RegisterHelper cls_register;
+};
+
+void registerRenderPasses();
+
+class RenderGraph {
+public:
+    RenderGraph();
+    void setFixedThreadNumber(int thread_num);
+    template <typename T, typename... Args> void buildPass(Args &&...args) {
+        RenderPass *pass = (RenderPass *)RenderPassFactory<Args...>::instance().getObject(typeid(T).name(),
+                                                                                          std::forward<Args>(args)...);
+        if (pass == nullptr) {
+            printf("not find render pass\n");
+            return;
+        }
+        render_passes.emplace_back(pass);
+    }
+    void finalize();
+    void render();
+    ~RenderGraph();
+
+protected:
+    int thread_num;
+    std::list<int> sequence;
+    std::vector<RenderPass *> render_passes;
+    Graph render_graph;
+};
+
+class MeshRenderPass : public RenderPass {
+public:
+    MeshRenderPass(Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+};
+
+class ForwardRenderPass : public RenderPass {
+public:
+    ForwardRenderPass(Scene *scene_ = nullptr);
+    ForwardRenderPass(GBuffer &buffer, Scene *scene_ = nullptr);
     void render(int primitive_type) override;
 
 protected:
     int resolution_width;
     int resolution_height;
     GBuffer gbuffer;
-};
-
-class RenderGraph {
-public:
-    RenderGraph();
-    void setFixedThreadNumber(int thread_num);
-    void build_pass(RenderPass *pass);
-    void render();
-
-protected:
-    int thread_num;
-    Graph render_graph;
-};
-
-class MeshFaceRenderPass : public RenderPass {
-public:
-    MeshFaceRenderPass();
-    void render(int primitive_type) override;
-};
-
-class ForwardRenderPass : public RenderPass {
-public:
-    ForwardRenderPass();
-    void render(int primitive_type) override;
-
-protected:
-    int resolution_width;
-    int resolution_height;
     RenderGraph sub_graph;
 };
 

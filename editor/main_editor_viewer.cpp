@@ -153,49 +153,6 @@ void MainEditorViewer::initializeGL() {
     //                                                               Eigen::Vector3f(0.0f, 0.0f, -1.0f));
     // camera.position = Eigen::Vector3f(0.0f, 80, 300);
     // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-    CubeMapEnvironmentPass *env_pass = new CubeMapEnvironmentPass();
-    env_pass->attachShader(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
-    vector<std::string> faces{
-        vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
-    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/Skybox/posx.jpg",
-    //        "models/cubemap/Skybox/negx.jpg",
-    //        "models/cubemap/Skybox/posy.jpg",
-    //        "models/cubemap/Skybox/negy.jpg",
-    //        "models/cubemap/Skybox/posz.jpg",
-    //        "models/cubemap/Skybox/negz.jpg",
-    //    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/Indoor/posx.jpg",
-    //        "models/cubemap/Indoor/negx.jpg",
-    //        "models/cubemap/Indoor/posy.jpg",
-    //        "models/cubemap/Indoor/negy.jpg",
-    //        "models/cubemap/Indoor/posz.jpg",
-    //        "models/cubemap/Indoor/negz.jpg",
-    //    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/GraceCathedral/posx.jpg",
-    //        "models/cubemap/GraceCathedral/negx.jpg",
-    //        "models/cubemap/GraceCathedral/posy.jpg",
-    //        "models/cubemap/GraceCathedral/negy.jpg",
-    //        "models/cubemap/GraceCathedral/posz.jpg",
-    //        "models/cubemap/GraceCathedral/negz.jpg",
-    //    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/CornellBox/posx.jpg",
-    //        "models/cubemap/CornellBox/negx.jpg",
-    //        "models/cubemap/CornellBox/posy.jpg",
-    //        "models/cubemap/CornellBox/negy.jpg",
-    //        "models/cubemap/CornellBox/posz.jpg",
-    //        "models/cubemap/CornellBox/negz.jpg",
-    //    };
-    env_pass->setCubeMap(faces);
 
     VernonTimer::sceneStartup();
 }

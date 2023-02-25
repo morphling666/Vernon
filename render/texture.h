@@ -100,10 +100,10 @@ public:
     GLuint loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type,
                        std::vector<std::pair<GLenum, GLuint>> &texParam);
     GLuint createTexture(Eigen::Vector3f &color);
-    GLuint loadCubeMapTexture(std::vector<std::string> &cube_map);
+    GLuint loadCubeMapTexture(const std::vector<std::string> &cube_map);
     void bindTexture(GLenum target, GLenum targeType, GLuint textureId);
-    void loadCubeMapPixels(std::vector<std::string> &cube_map, std::vector<Eigen::Vector3f> &pixels);
-    std::pair<int, int> getCubeMapWH(std::vector<std::string> &cube_map);
+    void loadCubeMapPixels(const std::vector<std::string> &cube_map, std::vector<Eigen::Vector3f> &pixels);
+    std::pair<int, int> getCubeMapWH(const std::vector<std::string> &cube_map);
 };
 
 class VirtualTexture {};
