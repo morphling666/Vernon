@@ -214,7 +214,7 @@ GLuint Texture::loadTexture(string &name, vector<pair<GLenum, GLuint>> &texParam
     return textureId;
 }
 
-GLuint Texture::loadCubeMapTexture(vector<string> &cube_map) {
+GLuint Texture::loadCubeMapTexture(const vector<string> &cube_map) {
     GLuint textureID;
     glGenTextures(1, &textureID);
     glBindTexture(GL_TEXTURE_CUBE_MAP, textureID);
@@ -261,7 +261,7 @@ void Texture::bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
     glBindTexture(targeType, textureId);
 }
 
-void Texture::loadCubeMapPixels(vector<string> &cube_map, vector<Vector3f> &pixels) {
+void Texture::loadCubeMapPixels(const vector<string> &cube_map, vector<Vector3f> &pixels) {
     for (size_t i = 0; i < cube_map.size(); i++) {
         Mat img = imread(cube_map[i], IMREAD_COLOR);
         cvtColor(img, img, COLOR_BGR2RGB);
@@ -284,7 +284,7 @@ void Texture::loadCubeMapPixels(vector<string> &cube_map, vector<Vector3f> &pixe
     // cout<<pixels.size()<<endl;
 }
 
-pair<int, int> Texture::getCubeMapWH(vector<string> &cube_map) {
+pair<int, int> Texture::getCubeMapWH(const vector<string> &cube_map) {
     pair<int, int> wh;
     Mat img = imread(cube_map[0], IMREAD_COLOR);
     wh.first = img.cols;

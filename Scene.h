@@ -49,6 +49,9 @@ public:
         active_camera = NULL;
     }
     void setName(std::string name) { scene_name = name; }
+    int width() { return current_window->width(); }
+    int height() { return current_window->height(); }
+    QOpenGLWidget *getWindow() { return current_window; }
     // object related functions
     int allocateObjectID();
     void AddObject(const std::shared_ptr<Object> &obj);
@@ -73,6 +76,8 @@ public:
     std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
+    std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return objects; }
+    BoundBox getBoundBox() { return bvh.getRootBoundbox(); }
     // light related functions
     void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
         int light_num = lights.size();
@@ -116,8 +121,6 @@ public:
     void updateWheelMove(QPointF &delta);
     // void setCurrentWindow(MyOpenGLWidget *widget);
     void setCurrentWindow(QOpenGLWidget *widget);
-    void render_default();
-    void renderEnvironment();
     void render();
     void setRenderMode(int mode);
     void setRenderOption(bool enable_GI) { enableGlobalIllumination = enable_GI; }
@@ -225,16 +228,9 @@ private:
 
     BVHTree<Object> bvh;
     SpatialHashing3D obj_hash;
-    RenderGraph edit_graph;
-    RenderGraph game_graph;
-    Shader sceneShader;
-    Shader envShader;
-    Shader shadowShader;
-    Shader gbufferShader;
-    GLuint envTextureId;
-    std::pair<int, int> env_wh;
-    std::vector<Eigen::Vector3f> env_pixels;
-    PrecomputedRadianceTransfer prt;
+
+    RenderGraph render_graph;
+
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
     // std::vector<Light> lights;
@@ -245,25 +241,6 @@ private:
 
     int screenWidth;
     int screenHeight;
-    GLfloat skyboxVertices[108] = {
-        // posx
-        1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f,
-        -1.0f,
-        // negx
-        -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f,
-        -1.0f, 1.0f,
-        // posy
-        -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f,
-        -1.0f,
-        // negy
-        -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f,
-        -1.0f, 1.0f,
-        // posz
-        -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
-        1.0f,
-        // negz
-        -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
-        -1.0f};
 };
 
 struct BRDF {

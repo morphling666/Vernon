@@ -23,6 +23,12 @@ private:
     int y;
 };
 
+class NewPoint : public Point {
+public:
+    NewPoint(int a, int b, int c) : Point(a, b), z(c) {}
+    int z;
+};
+
 struct A { float a; };
 struct B : virtual A { float b; };
 struct C : virtual A { float c; };
@@ -62,11 +68,14 @@ FIELD(addToValue, Point, PROPERTY("Hint", "emissive factor"))
 FIELD_END
 CLASS_REFLECTION_END
 
+CLASS_REFLECTION(NewPoint) INHERIT(BASE_CLASS(Point))
+FIELD_BEGIN(NewPoint, "NewPoint")
+FIELD(z, NewPoint, PROPERTY("Hint", "rouphness"))
+FIELD_END
+CLASS_REFLECTION_END
+
 int main() {
-    Point p{10,20};
-//    Vernon::Serializer::serialize(p, "test.json");
-//    Point *de = Vernon::Deserializer::deserialize<Point>("test.json");
-//    de->printPoint();
+    /*Point p{10,20};
     TypeInfo<Point>::fields.forEach([&p](auto field) {
         cout << "variable: "<<field.name<< ",is_static: "<<field.is_static<< endl;
 		if constexpr(field.is_static) {
@@ -78,6 +87,12 @@ int main() {
         } else {
             cout<<"mem val="<<p.*(field.value)<<endl;
         }
+    });*/
+    NewPoint new_p{10,20,30};
+    Point &p_ref = new_p;
+    TypeInfo<NewPoint>::forEachVar(new_p, [](auto field, auto&& var) {
+        if constexpr (field.is_member_var)
+            cout << "name="<<field.name<<",var="<<var << endl;
     });
     /*cout << "[Virtual Bases]" << endl;
 	constexpr auto vbs = TypeInfo<D>::getVirtualBases();
@@ -100,7 +115,7 @@ int main() {
                 cout << "  property name: " << property.name << ", value="<<property.value<<endl;
                 });
 			});
-	});
+    });
 
 	cout << "[var]" << endl;
 	D d;
