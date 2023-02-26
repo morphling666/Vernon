@@ -18,7 +18,8 @@
 #include "render/texture.h"
 #include "stroke/stroke.h"
 #include "utils/BVH.h"
-#include "utils/spatial_hashing.h"
+//#include "utils/spatial_hashing.h"
+#include "reflection/serialization.h"
 #include "utils/vernon_test.h"
 #include <QMatrix4x4>
 #include <QVector3D>
@@ -52,6 +53,10 @@ public:
     int width() { return current_window->width(); }
     int height() { return current_window->height(); }
     QOpenGLWidget *getWindow() { return current_window; }
+    // save scene
+    void serialize(BinarySerializer &s);
+    // restore scene
+    void deserialize(BinaryDeserializer &s);
     // object related functions
     int allocateObjectID();
     void AddObject(const std::shared_ptr<Object> &obj);
@@ -227,7 +232,8 @@ private:
     bool animation_init = false;
 
     BVHTree<Object> bvh;
-    SpatialHashing3D obj_hash;
+
+    // SpatialHashing3D obj_hash;
 
     RenderGraph render_graph;
 

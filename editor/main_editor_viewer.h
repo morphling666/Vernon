@@ -46,6 +46,7 @@ public slots:
 };
 
 class MainEditorViewer : public QOpenGLWidget, protected QOpenGLFunctions {
+    // Q_OBJECT
 public:
     explicit MainEditorViewer(QWidget *parent = nullptr);
     void initializeGL() override;
@@ -57,6 +58,30 @@ public:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+    void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
+    Ui::MainEditor *getUI() { return ui; }
+    void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
+    virtual ~MainEditorViewer();
+
+    Ui::MainEditor *ui;
+    Vernon::MainEditorProxy proxy;
+    bool active = false;
+    unsigned long long timestamp = 0;
+    float time_stamp = 0.0f;
+    unsigned long long prev_timpstamp = 0;
+    // std::unique_ptr<Vernon::Scene> scene;
+    Vernon::Voronoi *voro;
+    QPointF press_pos;
+    QPointF move_pos;
+    QPointF release_pos;
+    bool left_drag = false;
+    bool right_drag = false;
+    bool left_right_drag = false;
+    QTimer *timer;
+    RenderThread *render_thread;
+    std::unordered_map<std::string, uint32_t> cmd_map;
+    bool is_run = false;
+    // public slots:
     void loadObject(string &filename);
     void setRenderMode(int mode);
     void reconstruct_mesh(std::string &points_cloud_file);
@@ -80,30 +105,6 @@ public:
     void property_reset();
     void set_render_option(bool enable_GI);
     void active_stroke(Vernon::StrokeType type);
-    void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
-    Ui::MainEditor *getUI() { return ui; }
-    void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
-    virtual ~MainEditorViewer();
-
-    Ui::MainEditor *ui;
-    // Vernon::MainEditorProxy proxy;
-    bool active = false;
-    unsigned long long timestamp = 0;
-    float time_stamp = 0.0f;
-    unsigned long long prev_timpstamp = 0;
-    std::unique_ptr<Vernon::Scene> scene;
-    Vernon::Voronoi *voro;
-    QPointF press_pos;
-    QPointF move_pos;
-    QPointF release_pos;
-    bool left_drag = false;
-    bool right_drag = false;
-    bool left_right_drag = false;
-    QTimer *timer;
-    // QThread *render_thread;
-    RenderThread *render_thread;
-    bool is_run = false;
-    // Vernon::ThreadPool thread_pool;
 };
 
 #endif // MAIN_EDITOR_VIEWER_H

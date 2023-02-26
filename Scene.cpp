@@ -160,17 +160,31 @@ void Scene::hitObject(QPointF &pos, bool keep) {
         active_stroke->setTargetObject(dynamic_pointer_cast<PolygonMesh>(objects[index]));
     }
     Vector3f centroid = selected->obj->getCentriod();
-    //    current_window->getUI()->pos_x->setValue(centroid.x());
-    //    current_window->getUI()->pos_y->setValue(centroid.y());
-    //    current_window->getUI()->pos_z->setValue(centroid.z());
-    //    current_window->getUI()->scale_x->setValue(1.0);
-    //    current_window->getUI()->scale_y->setValue(1.0);
-    //    current_window->getUI()->scale_z->setValue(1.0);
-    //    current_window->getUI()->angle_x->setValue(0.0);
-    //    current_window->getUI()->angle_y->setValue(0.0);
-    //    current_window->getUI()->angle_z->setValue(0.0);
-    //    current_window->getUI()->freezed->setChecked(selected->obj->is_freezed());
-    //    current_window->getUI()->colidable->setChecked(selected->obj->is_colidable());
+}
+
+void Scene::serialize(BinarySerializer &s) {
+    s << scene_name << renderMode;
+    // s << render_view << enableGlobalIllumination;
+    // s << objects << object_to_index << current_object_ids;
+    s << object_to_group << selected_groups << current_group_ids;
+    // s << cameras << camera_name_to_id << lights << light_name_to_id;
+}
+
+void Scene::deserialize(BinaryDeserializer &s) {
+    s >> scene_name;
+    s >> renderMode;
+    // s >> render_view;
+    // s >> enableGlobalIllumination;
+    // s >> objects;
+    // s >> object_to_index;
+    s >> current_object_ids;
+    s >> object_to_group;
+    s >> selected_groups;
+    s >> current_group_ids;
+    // s >> cameras;
+    s >> camera_name_to_id;
+    // s >> lights;
+    s >> light_name_to_id;
 }
 
 void Scene::bvhRebuild() {
