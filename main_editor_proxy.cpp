@@ -2,24 +2,78 @@
 
 namespace Vernon {
 
-MainEditorProxy::MainEditorProxy() : is_run(true) {
-    window = nullptr;
-    transition<const VernonVector2 &>(NormalEdit, InputEvent(), SelectedEdit,
-                                      [this](const VernonVector2 &screen_pos) -> bool {
-                                          Camera *camera = scene->getCamera();
-                                          return false;
-                                      })
-        .transition<const VernonVector2 &>(NormalEdit, InputEvent(), SelectedEdit,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               Camera *camera = scene->getCamera();
-                                               return false;
-                                           });
-}
-
-MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : is_run(true) {
-    window = w;
+MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), cur_state(NormalEditMode) {
     scene.reset(new Scene(width(), height()));
     scene->setCurrentWindow(w);
+
+    transition<const VernonVector2 &>(NormalEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                      ObjectSelectMode,
+                                      [this](const VernonVector2 &screen_pos) -> bool {
+                                          std::cout << "mouse left press=" << screen_pos << std::endl;
+                                          selected_objs.clear();
+                                          int obj_id = 1; // scene->hitObject(screen_pos);
+                                          if (obj_id == -1)
+                                              return false;
+                                          selected_objs.insert(obj_id);
+
+                                          return true;
+                                      })
+        .transition<const VernonVector2 &>(
+            NormalEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), ObjectSelectMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                int obj_id = -1; // scene->hitObject(screen_pos);
+                if (obj_id == -1)
+                    return false;
+                selected_objs.insert(obj_id);
+                return true;
+            })
+        .transition<const VernonVector2 &>(NormalEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           NormalEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               std::cout << "normal mouse move=" << screen_pos << std::endl;
+                                               return true;
+                                           })
+        .transition<const VernonVector2 &>(
+            ObjectSelectMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease), ObjectSelectMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                std::cout << "sel mouse release=" << screen_pos << std::endl;
+                return true;
+            })
+        .transition<const VernonVector2 &>(
+            ObjectSelectMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), ObjectSelectMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                std::cout << "sel mouse left release=" << screen_pos << std::endl;
+                return true;
+            })
+        .transition<const VernonVector2 &>(ObjectSelectMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           ObjectSelectMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               std::cout << "sel mouse move=" << screen_pos << std::endl;
+                                               return true;
+                                           })
+        .transition<const std::string &>(NormalEditMode, VernonCommandEvent(0), NormalEditMode,
+                                         [this](const std::string &filename) -> bool {
+                                             scene->loadObject(filename);
+                                             return true;
+                                         });
+    //        .transition<int>(NormalEditMode, VernonCommandEvent(1),
+    //                                               NormalEditMode, [this](int mode) -> bool {
+    //                                                    scene->setRenderMode(mode);
+    //                                                    return true;
+    //                                        })
+    //        .transition<const std::string &, objectType>(NormalEditMode, VernonCommandEvent(2),
+    //                                               NormalEditMode, [this](const std::string &filename, objectType
+    //                                               type) -> bool {
+    //                                                    scene->loadObject(filename, type);
+    //                                                    return true;
+    //                                        })
+    //        .transition<const std::string &>(NormalEditMode, VernonCommandEvent(3),
+    //                                               NormalEditMode, [this](const std::string &filename) -> bool {
+    //                                                     GLTF gltf;
+    //                                                     gltf.loadGLTF(filename);
+    //                                                     gltf.addToScene(scene.get());
+    //                                                    return true;
+    //                                        });
 }
 
 void MainEditorProxy::setProxy(QOpenGLWidget *w) {
@@ -127,9 +181,17 @@ void MainEditorProxy::initScene() {
 }
 
 void MainEditorProxy::render() {
+    auto begin = std::chrono::steady_clock::now();
+    auto begin_ms = chrono::duration_cast<chrono::milliseconds>(begin.time_since_epoch());
+    glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
     scene->render();
     if (active_stroke)
         active_stroke->strokeDisplay();
+    auto end = std::chrono::steady_clock::now();
+    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
+    printf("fps=%f\n", 1000.0 / (end_ms.count() - begin_ms.count()));
 }
 
 // FSM
@@ -162,19 +224,6 @@ void MainEditorProxy::render() {
  *
  *
  */
-
-void MainEditorProxy::waitForUpdate() {}
-
-void MainEditorProxy::respondMouseOperation(Qt::KeyboardModifiers modifiers, Qt::MouseButtons buttons,
-                                            const VernonVector2 &pos) {
-    InputEvent event;
-    step<const VernonVector2 &>(event, pos);
-}
-
-void MainEditorProxy::respondKeyboardOperation(Qt::KeyboardModifiers modifiers, int key) {
-    InputEvent event;
-    step<>(event);
-}
 
 void MainEditorProxy::cursorMoveHandle(VernonVector2 &screen_move) {}
 
@@ -209,6 +258,6 @@ void MainEditorProxy::activeStroke(StrokeType type) {
 
 void MainEditorProxy::rollBack() {}
 
-MainEditorProxy::~MainEditorProxy() { is_run = false; }
+MainEditorProxy::~MainEditorProxy() {}
 
 } // namespace Vernon

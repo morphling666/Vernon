@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string.h>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 //#include "reflection.h"
@@ -122,6 +123,21 @@ template <typename DataType> void serialize(BinarySerializer &s, Eigen::Quaterni
     serialize(s, obj.w());
 }
 
+template <> void serialize(BinarySerializer &s, char &obj);
+template <> void serialize(BinarySerializer &s, unsigned char &obj);
+template <> void serialize(BinarySerializer &s, short int &obj);
+template <> void serialize(BinarySerializer &s, unsigned short int &obj);
+template <> void serialize(BinarySerializer &s, int &obj);
+template <> void serialize(BinarySerializer &s, unsigned int &obj);
+template <> void serialize(BinarySerializer &s, long int &obj);
+template <> void serialize(BinarySerializer &s, unsigned long int &obj);
+template <> void serialize(BinarySerializer &s, long long int &obj);
+template <> void serialize(BinarySerializer &s, unsigned long long int &obj);
+template <> void serialize(BinarySerializer &s, float &obj);
+template <> void serialize(BinarySerializer &s, double &obj);
+
+template <> void serialize(BinarySerializer &s, std::string &obj);
+
 class BinarySerializer {
 public:
     BinarySerializer() : os(std::ios::binary) {}
@@ -156,7 +172,11 @@ public:
         std::copy(obj.begin(), obj.end(), std::back_inserter(tmp));
         return *this << tmp;
     }
-
+    template <typename SerializableType> BinarySerializer &operator<<(std::unordered_set<SerializableType> &obj) {
+        std::vector<SerializableType> tmp;
+        std::copy(obj.begin(), obj.end(), std::back_inserter(tmp));
+        return *this << tmp;
+    }
     template <typename SerializableTypeA, typename SerializableTypeB>
     BinarySerializer &operator<<(std::map<SerializableTypeA, SerializableTypeB> &obj) {
         std::vector<SerializableTypeA> tmp_key;
@@ -287,6 +307,21 @@ template <typename DataType> void deserialize(BinaryDeserializer &s, Eigen::Quat
     obj.w() = tmp;
 }
 
+template <> void deserialize(BinaryDeserializer &s, char &obj);
+template <> void deserialize(BinaryDeserializer &s, unsigned char &obj);
+template <> void deserialize(BinaryDeserializer &s, short int &obj);
+template <> void deserialize(BinaryDeserializer &s, unsigned short int &obj);
+template <> void deserialize(BinaryDeserializer &s, int &obj);
+template <> void deserialize(BinaryDeserializer &s, unsigned int &obj);
+template <> void deserialize(BinaryDeserializer &s, long int &obj);
+template <> void deserialize(BinaryDeserializer &s, unsigned long int &obj);
+template <> void deserialize(BinaryDeserializer &s, long long int &obj);
+template <> void deserialize(BinaryDeserializer &s, unsigned long long int &obj);
+template <> void deserialize(BinaryDeserializer &s, float &obj);
+template <> void deserialize(BinaryDeserializer &s, double &obj);
+
+template <> void deserialize(BinaryDeserializer &s, std::string &obj);
+
 class BinaryDeserializer {
 public:
     BinaryDeserializer(const std::string &str) : binary(str) {}
@@ -318,7 +353,12 @@ public:
         for (auto &elem : tmp)
             obj.insert(elem);
     }
-
+    template <typename SerializableType> void operator>>(std::unordered_set<SerializableType> &obj) {
+        std::vector<SerializableType> tmp;
+        *this >> tmp;
+        for (auto &elem : tmp)
+            obj.insert(elem);
+    }
     template <typename SerializableTypeA, typename SerializableTypeB>
     void operator>>(std::map<SerializableTypeA, SerializableTypeB> &obj) {
         std::vector<SerializableTypeA> tmp_key;
@@ -412,6 +452,19 @@ void serialize(Json::Value &val, const std::string &name,
     serialize(val, name + "_key", tmp_key);
     serialize(val, name + "_value", tmp_value);
 }
+
+template <> void serialize(Json::Value &val, const std::string &name, char &obj);
+template <> void serialize(Json::Value &val, const std::string &name, unsigned char &obj);
+template <> void serialize(Json::Value &val, const std::string &name, short int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, unsigned short int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, unsigned int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, long int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, unsigned long int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, long long int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, unsigned long long int &obj);
+template <> void serialize(Json::Value &val, const std::string &name, float &obj);
+template <> void serialize(Json::Value &val, const std::string &name, double &obj);
 
 class JsonSerializer {
 public:
@@ -529,6 +582,19 @@ void deserialize(Json::Value &val, const std::string &name, std::vector<Serializ
     }
 }
 
+template <> void deserialize(Json::Value &val, const std::string &name, char &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, unsigned char &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, short int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, unsigned short int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, unsigned int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, long int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, unsigned long int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, long long int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, unsigned long long int &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, float &obj);
+template <> void deserialize(Json::Value &val, const std::string &name, double &obj);
+
 class JsonDeserializer {
 public:
     JsonDeserializer(const std::string &name) { filename = name + ".json"; }
@@ -588,19 +654,6 @@ private:
     Json::Value root;
     Json::Reader json_reader;
 };
-
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(char)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(unsigned char)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(short int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(unsigned short int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(unsigned int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(long int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(unsigned long int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(long long int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(unsigned long long int)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(float)
-BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(double)
 
 } // namespace Vernon
 
