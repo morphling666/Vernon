@@ -6,31 +6,23 @@
 
 namespace Vernon {
 
-class Memento {
-public:
-    Memento(std::string state) { s = state; }
-    std::string getSavedState() { return s; }
-    std::string s;
-};
-
-class Originator {
-public:
-    std::string state;
-    // The class could also contain additional data that is not part of the
-    // state saved in the memento..
-
-    void set(std::string state) { state = state; }
-
-    Memento *saveToMemento() { return new Memento(state); }
-
-    void restoreFromMemento(Memento *memento) { state = memento->getSavedState(); }
-};
-
 class CareTaker {
-    std::deque<Memento *> saved_states;
-    CareTaker() {}
-    void createMemento(Originator &orig) { saved_states.emplace_back(orig.saveToMemento()); }
-    void restoreFromMemento(Originator &orig) { orig.restoreFromMemento(saved_states.front()); }
+public:
+    CareTaker(size_t entries = 10) : max_entry(entries) {}
+    void push(std::string &s) {
+        if (saved_states.size() == max_entry)
+            saved_states.pop_front();
+        saved_states.push_back(s);
+    }
+    std::string pop() {
+        std::string &state = saved_states.back();
+        saved_states.pop_back();
+        return state;
+    }
+
+protected:
+    size_t max_entry;
+    std::deque<std::string> saved_states;
 };
 
 } // namespace Vernon

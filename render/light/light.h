@@ -12,9 +12,11 @@ enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
 class Light {
 public:
-    virtual glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top) = 0;
+    virtual Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top) = 0;
+    Eigen::Matrix4f &getLightVPMatrix() { return lightVP; }
     LightType type;
     Eigen::Vector3f position;
+    Eigen::Matrix4f lightVP;
     virtual ~Light() {}
 };
 
@@ -53,7 +55,7 @@ public:
         type = l.type;
         return *this;
     }
-    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
+    Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
     Eigen::Vector3f intensity;
     // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
     float constant;
@@ -89,7 +91,7 @@ public:
         type = dl.type;
         return *this;
     }
-    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
+    Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
     Eigen::Vector3f direction;
     Eigen::Vector3f radiance;
     ~DirectionalLight() {}
@@ -143,7 +145,7 @@ public:
         type = sl.type;
         return *this;
     }
-    glm::mat4 getLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
+    Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
     Eigen::Vector3f direction;
     float cutoff;
     float outer_cutoff;

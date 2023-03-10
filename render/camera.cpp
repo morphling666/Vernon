@@ -86,6 +86,16 @@ void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
     view = rotation * translation;
 }
 
+VernonVector3 Camera::NDCSpaceToWorldSpace(const VernonVector3 &ndc_pos) {
+    VernonVector4 world_pos = (projection * view).inverse() * VernonVector4(ndc_pos.x(), ndc_pos.y(), ndc_pos.z(), 1.0);
+    return VernonVector3(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
+}
+
+VernonVector3 Camera::worldSpaceToNDCSpace(const VernonVector3 &world_pos) {
+    VernonVector4 ndc_pos = projection * view * VernonVector4(world_pos.x(), world_pos.y(), world_pos.z(), 1.0);
+    return VernonVector3(ndc_pos.x() / ndc_pos.w(), ndc_pos.y() / ndc_pos.w(), ndc_pos.z() / ndc_pos.w());
+}
+
 OrthographicCamera::OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
                                        const Eigen::Vector3f &up_vec) {
     position = pos;

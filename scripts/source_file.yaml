@@ -87,10 +87,13 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/skin.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/gbuffer.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/voxel_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/marching_cubes_33_c_library/marching_cubes_33.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/marching_cubes_33_c_library/MC33_LookUpTable.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/curve.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/object.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/coordinate.cpp
@@ -99,6 +102,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/sphere.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/cube.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/plane.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh_loader.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/voxel_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/skin.cpp

@@ -120,7 +120,7 @@ void ElasticBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t
         float r = rigid->sbb.radius();
         for (size_t i = 0; i < particle.size(); ++i) {
             if (rigid->box_type == SPHERE_BOX) {
-                pair<Vector3f, Vector3f> collide = rigid->sbb.getNormal(particle[i]);
+                pair<Vector3f, Vector3f> collide; // = rigid->sbb.getNormal(particle[i]);
                 if (rigid->sbb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
                     Vector3f delta_v = collide.first / delta_t;
                     delta_v *= dampling;
@@ -128,7 +128,7 @@ void ElasticBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t
                     particle[i] = centroid + r * collide.second;
                 }
             } else if (rigid->box_type == AXIS_ALIGNED_BOX) {
-                pair<Vector3f, Vector3f> collide = rigid->aabb.getNormal(particle[i]);
+                pair<Vector3f, Vector3f> collide; // = rigid->aabb.getNormal(particle[i]);
                 if (rigid->aabb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
                     Vector3f delta_v = collide.first / delta_t;
                     delta_v *= dampling;

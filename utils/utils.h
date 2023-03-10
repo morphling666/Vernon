@@ -98,6 +98,14 @@ int firstMissingPositive(std::vector<int> &nums);
 
 int firstMissingNonNegative(std::unordered_set<int> &nums);
 
+template <typename T>
+float pointDistanceToLineSegment(const Eigen::Vector3<T> &v, const Eigen::Vector3<T> &a, const Eigen::Vector3<T> &b) {
+    Eigen::Vector3<T> ab = b - a;
+    Eigen::Vector3<T> av = v - a;
+    T sin_theta = ab.normalized().cross(av.normalized()).norm();
+    return sin_theta * av.norm();
+}
+
 bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4,
                             double *x, double *y);
 

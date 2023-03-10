@@ -47,6 +47,8 @@ struct Camera {
     void moveOnPlane(const Eigen::Vector2f &screen_offset);
     void moveOnDirection(const Eigen::Vector2f &screen_offset);
     VernonMatrix4 &getView() { return view; }
+    VernonVector3 NDCSpaceToWorldSpace(const VernonVector3 &ndc_pos);
+    VernonVector3 worldSpaceToNDCSpace(const VernonVector3 &world_pos);
     void updateViewMatrix();
     virtual void setScaleFactor(float scale);
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top);

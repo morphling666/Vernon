@@ -409,7 +409,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             const Json::Value primitive = meshes[i]["primitives"];
             int p_size = primitive.size();
             for (int j = 0; j < p_size; ++j) {
-                Primitive pri;
+                GLTFPrimitive pri;
                 if (primitive[j].isMember("attributes")) {
                     const Json::Value attr = primitive[j]["attributes"];
                     if (attr.isMember("POSITION")) {
@@ -1117,26 +1117,28 @@ void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
     }
 }
 
-void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_trans) {
+void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &parent_trans) {
     int node_size = node.children.size();
     Matrix3d rot = node.rotation.toRotationMatrix();
     // cout<<"rot="<<rot<<endl;
-    glm::mat4 scale(1.0);
-    glm::mat4 translation(1.0);
-    glm::mat4 rotation(1.0);
-    scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
-    translation =
-        glm::translate(translation, glm::vec3(node.translation.x(), node.translation.y(), node.translation.z()));
+    // glm::mat4 scale(1.0);
+    // glm::mat4 translation(1.0);
+    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
+    // scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
+    Eigen::Matrix4f scale = TransformUtils::scale(Eigen::Matrix4f::Identity(),
+                                                  Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
+    Eigen::Matrix4f translation = TransformUtils::translate(
+        Eigen::Matrix4f::Identity(), Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
     // cout<<"trans="<<node.translation<<endl;
     for (int i = 0; i < 3; ++i) {
         for (int j = 0; j < 3; ++j) {
-            rotation[i][j] = rot(j, i);
+            rotation(i, j) = rot(i, j);
         }
     }
-    glm::mat4 transform(1.0);
+    Eigen::Matrix4f transform;
     for (int i = 0; i < 4; ++i) {
         for (int j = 0; j < 4; ++j) {
-            transform[i][j] = node.transform(j, i);
+            transform(i, j) = node.transform(i, j);
         }
     }
     // cout<<"trans="<<node.transform<<endl;
@@ -1271,7 +1273,8 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, glm::mat4 &parent_
                 }
             }
             obj->meshFinalized();
-            obj->setTransform(transform);
+            // obj->setTransform(transform);
+            obj->objectTransform(transform);
             sc->AddObject(obj);
         }
     } else {
@@ -1344,7 +1347,7 @@ void GLTF::addToScene(Scene *sc) {
 
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
-            glm::mat4 transform(1.0);
+            Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
             recursiveGLTFNodeHandle(sc, gltfNode[node_idx], transform);
         }
     }

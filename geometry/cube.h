@@ -16,6 +16,7 @@ public:
     ~Cube();
 
 private:
+    Shader coord_shader;
     float width;
     float height;
     float depth;

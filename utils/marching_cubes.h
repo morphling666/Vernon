@@ -151,7 +151,7 @@ private:
 class MarchingCubes {
 public:
     MarchingCubes();
-    MarchingCubes(const BoundBox &box, int level);
+    MarchingCubes(const BoundBox3f &box, int level);
     MarchingCubes(int level);
     ~MarchingCubes() { octree.reset(); }
     std::unique_ptr<Octree> octree;

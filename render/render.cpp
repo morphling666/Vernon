@@ -244,13 +244,13 @@ void CascadedShadowMapPass::render(int primitive_type) {
     std::unordered_map<int, std::unique_ptr<Light>> &lights = scene->getLight();
     BoundBox aabb_orig = scene->getBoundBox();
     for (auto it = lights.begin(); it != lights.end(); ++it) {
-        glm::mat4 lightVP = it->second->getLightVPMatrix(aabb_orig.minVertex, aabb_orig.maxVertex);
+        Eigen::Matrix4f &lightVP = it->second->calcLightVPMatrix(aabb_orig.minVertex, aabb_orig.maxVertex);
         for (auto &obj : scene->getObjects()) {
             if (obj.second->trait != VOXEL_MESH) {
-                glm::mat4 obj_model = dynamic_pointer_cast<PolygonMesh>(obj.second)->getModel();
-                glm::mat4 lightMVP = lightVP * obj_model;
-                shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "lightMVP");
-                obj.second->setShadowMap(lightMVP, shadow_texture[0]);
+                Eigen::Matrix4f obj_model = obj.second->transform.getModelMatrix();
+                Eigen::Matrix4f lightMVP = lightVP * obj_model;
+                shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
+                // obj.second->setShadowMap(lightMVP, shadow_texture[0]);
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->renderShadowMap();
             }
         }
@@ -297,7 +297,7 @@ void GBufferPass::render(int primitive_type) {
     std::unordered_map<int, std::unique_ptr<Light>> &lights = scene->getLight();
     BoundBox aabb_orig = scene->getBoundBox();
     for (auto it = lights.begin(); it != lights.end(); ++it) {
-        glm::mat4 lightVP = it->second->getLightVPMatrix(aabb_orig.minVertex, aabb_orig.maxVertex);
+        Eigen::Matrix4f &lightVP = it->second->calcLightVPMatrix(aabb_orig.minVertex, aabb_orig.maxVertex);
         shader.SetUniformLocation(it->second->position.data(), VECTOR3, 1, "lightPos");
         if (it->second->type == DIRECTIONAL_LIGHT) {
             shader.SetUniformLocation(dynamic_cast<DirectionalLight *>(it->second.get())->direction.data(), VECTOR3, 1,
@@ -306,10 +306,10 @@ void GBufferPass::render(int primitive_type) {
         shader.SetUniformLocation(&it->second->type, SCALE_INT, 1, "lightType");
         for (auto &obj : scene->getObjects()) {
             if (obj.second->trait != VOXEL_MESH) {
-                glm::mat obj_model = dynamic_pointer_cast<PolygonMesh>(obj.second)->getModel();
-                shader.SetUniformLocation(glm::value_ptr(obj_model), MATRIX4x4, 1, "model");
-                glm::mat4 lightMVP = lightVP * obj_model;
-                shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "lightMVP");
+                Eigen::Matrix4f obj_model = obj.second->transform.getModelMatrix();
+                shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
+                Eigen::Matrix4f lightMVP = lightVP * obj_model;
+                shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
                 // obj.second->setShadowMap(lightMVP, shadow_texture);
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->renderGBuffers();
             }
@@ -318,66 +318,187 @@ void GBufferPass::render(int primitive_type) {
     shader.shaderRelease();
 }
 
-MeshRenderPass::MeshRenderPass(Scene *scene_) {}
+void MeshRenderPass::prepareRenderBuffer() {
+    for (auto it = obj->getVertices().begin(); it != obj->getVertices().end(); ++it) {
+        int i = it->first;
+        // weight
+        int joint_size = it->second->skin.joints.size();
+        if (joint_size) {
+            glm::vec4 s_pos =
+                glm::vec4(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+            glm::vec4 s_norm = glm::vec4(it->second->normal.x(), it->second->normal.y(), it->second->normal.z(), 1.0);
+            glm::mat4 skinMatrix(0.0);
+            for (int j = 0; j < joint_size; ++j) {
+                skinMatrix += it->second->skin.weights[j] * it->second->skin.joints[j]->jointMatrix;
+            }
+            s_pos = skinMatrix * s_pos;
+            // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
+            // s_norm = skinMatrix * s_norm;
+            render_buffer[i * 16] = s_pos.x;
+            render_buffer[i * 16 + 1] = s_pos.y;
+            render_buffer[i * 16 + 2] = s_pos.z;
+            render_buffer[i * 16 + 3] = s_norm.x;
+            render_buffer[i * 16 + 4] = s_norm.y;
+            render_buffer[i * 16 + 5] = s_norm.z;
+        }
+    }
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat), render_buffer.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    // weight
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    // joint size
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+}
 
-void MeshRenderPass::render(int primitive_type) {
-    //    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-    //        Shader &shader = mg->second.material->shader;
-    //        shader.shaderBind();
-    //        shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
-    //        int shadowMap = shader.allocateSamplerID();
-    //        shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
+MeshFaceRenderPass::MeshFaceRenderPass(PolygonMesh *obj_, GLuint shadow_id, Scene *scene_)
+    : MeshRenderPass(obj_, scene_), shadow_texture(shadow_id) {}
 
-    //        Texture tex;
-    //        tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+void MeshFaceRenderPass::render(int primitive_type) {
+    Camera *camera = scene->getCamera();
+    for (auto &l : scene->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        for (auto mg = obj->getMaterialGroup().begin(); mg != obj->getMaterialGroup().end(); ++mg) {
+            Shader &shader = mg->second.material->shader;
+            shader.shaderBind();
+            VernonMatrix4 model = obj->transform.getModelMatrix();
+            VernonMatrix4 lightMVP = model * light->getLightVPMatrix();
+            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
+            int shadowMap = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
 
-    //        glm::mat4x4 projection = viewers->getProjection();
-    //        glm::mat4x4 view = viewers->getView();
-    //        shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    //        shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    //        shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+            Texture tex;
+            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadow_texture);
 
-    //        shader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "cameraPos");
-    //        shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
-    //        if (light->type == DIRECTIONAL_LIGHT) {
-    //            DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-    //            shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
-    //            shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
-    //        } else if (light->type == POINT_LIGHT) {
-    //            PointLight *pl = dynamic_cast<PointLight *>(light.get());
-    //            shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
-    //            shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
-    //            shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
-    //            shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
-    //        } else if (light->type == SPOT_LIGHT) {
-    //            SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
-    //            shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
-    //            shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
-    //            shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
-    //            shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
-    //            shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
-    //            shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
-    //            shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
-    //            shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
-    //        }
-    //        shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
-    //        prepareForRender();
-    //        shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
-    //        mg->second.material->loadUniformData();
+            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-    //        GLuint EBO;
-    //        glGenBuffers(1, &EBO);
-    //        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    //        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-    //                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-    //        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
+            } else if (light->type == SPOT_LIGHT) {
+                SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
+            }
+            shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+            prepareRenderBuffer();
+            shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
+            mg->second.material->loadUniformData();
 
-    //        glDeleteBuffers(1, &EBO);
-    //        glDeleteVertexArrays(1, &VAO);
-    //        glDeleteBuffers(1, &VBO);
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, obj->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
+                         obj->getTriangleIndexBuffer()[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, obj->getTriangleIndexBuffer()[mg->first].size(), GL_UNSIGNED_INT, 0);
 
-    //        shader.shaderRelease();
-    //    }
+            glDeleteBuffers(1, &EBO);
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
+
+            shader.shaderRelease();
+        }
+    }
+}
+
+ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(PolygonMesh *obj_, GBuffer gbuffer_, Scene *scene_)
+    : MeshRenderPass(obj_, scene_), gbuffer(gbuffer_) {
+    std::string vert = vernon_base_dir + "shaders/ssr.vert";
+    std::string frag = vernon_base_dir + "shaders/ssr.frag";
+    shader.shaderInit(vert, frag);
+}
+
+void ScreenSpaceReflectionPass::render(int primitive_type) {
+    Camera *camera = scene->getCamera();
+    for (auto &l : scene->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        shader.shaderBind();
+        VernonMatrix4 model = obj->transform.getModelMatrix();
+        VernonMatrix4 lightMVP = model * light->getLightVPMatrix();
+        shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
+
+        shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+        shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+        shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+        shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
+        shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+        if (light->type == DIRECTIONAL_LIGHT) {
+            DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+            shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "uLightDir");
+            shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
+        } else if (light->type == POINT_LIGHT) {
+            PointLight *pl = dynamic_cast<PointLight *>(light.get());
+            shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+        }
+        shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+
+        int diffuseMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
+        Texture tex;
+        tex.bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gbuffer.diffuseTextureID);
+
+        int depthMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
+        tex.bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gbuffer.depthTextureID);
+
+        int normalMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
+        tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gbuffer.normalTextureID);
+
+        int shadowMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
+        tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gbuffer.shadowTextureID);
+
+        int posMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
+        tex.bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
+
+        prepareRenderBuffer();
+
+        for (auto mg = obj->getMaterialGroup().begin(); mg != obj->getMaterialGroup().end(); ++mg) {
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, obj->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
+                         obj->getTriangleIndexBuffer()[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, obj->getTriangleIndexBuffer()[mg->first].size(), GL_UNSIGNED_INT, 0);
+            glDeleteBuffers(1, &EBO);
+        }
+        glDeleteVertexArrays(1, &VAO);
+        glDeleteBuffers(1, &VBO);
+
+        shader.shaderRelease();
+    }
 }
 
 ForwardRenderPass::ForwardRenderPass(Scene *scene_) : RenderPass(scene_) {}

@@ -7,26 +7,26 @@ using namespace Eigen;
 namespace Vernon {
 
 Sphere::Sphere() {
-    coord.origin.setZero();
+    centroid.setZero();
     radius = 0.6;
 }
 
 Sphere::Sphere(const Eigen::Vector3f &origin, float r) {
-    coord.origin = origin;
+    centroid = origin;
     radius = r;
 }
 
 void Sphere::generateShpere() {
     unique_ptr<ImplicitSurface> sphere_surface = make_unique<SphereSurface>(radius);
     float epislon = 0.1;
-    float min_x = coord.origin.x() - radius - epislon;
-    float min_y = coord.origin.y() - radius - epislon;
-    float min_z = coord.origin.z() - radius - epislon;
+    float min_x = centroid.x() - radius - epislon;
+    float min_y = centroid.y() - radius - epislon;
+    float min_z = centroid.z() - radius - epislon;
 
-    float max_x = coord.origin.x() + radius + epislon;
-    float max_y = coord.origin.y() + radius + epislon;
-    float max_z = coord.origin.z() + radius + epislon;
-    BoundBox region(min_x, min_y, min_z, max_x, max_y, max_z);
+    float max_x = centroid.x() + radius + epislon;
+    float max_y = centroid.y() + radius + epislon;
+    float max_z = centroid.z() + radius + epislon;
+    BoundBox3f region(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
 
     generateImplicitSurface(region, 5, sphere_surface);
 }

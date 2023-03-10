@@ -49,7 +49,7 @@ void MaterialWidget::initializeGL() {
 
 void MaterialWidget::setMaterial(std::shared_ptr<Vernon::Material> &material) {
     std::cout << "set material" << material << std::endl;
-    scene->getObject(0)->applyMaterial(material);
+    dynamic_pointer_cast<PolygonMesh>(scene->getObject(0))->applyMaterial(material);
     std::cout << "set material end" << std::endl;
     //    float fps = 30;
     //    double interval = 1000.0 / fps;

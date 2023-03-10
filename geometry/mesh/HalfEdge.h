@@ -1,6 +1,7 @@
 #ifndef HALF_EDGE_H
 #define HALF_EDGE_H
 
+#include "geometry/primitive.h"
 #include "skin.h"
 #include <eigen3/Eigen/Eigen>
 
@@ -9,7 +10,7 @@ namespace Vernon {
 struct HalfEdgeVertex;
 struct HalfEdgeFace;
 
-struct HalfEdgeEdge {
+struct HalfEdgeEdge : public Primitive {
     HalfEdgeEdge(HalfEdgeVertex *vert) {
         vertex = vert;
         pair = NULL;
@@ -26,7 +27,7 @@ struct HalfEdgeEdge {
     bool isBoundary;
 };
 
-struct HalfEdgeFace {
+struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e) {
         face_id = index;
         edge = e;
@@ -36,7 +37,7 @@ struct HalfEdgeFace {
     int face_id;
 };
 
-struct HalfEdgeVertex {
+struct HalfEdgeVertex : public Primitive {
     HalfEdgeVertex(int index, const Eigen::Vector3f &pos) {
         position = pos;
         vertex_id = index;

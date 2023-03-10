@@ -4,7 +4,7 @@
 #include "types/types.h"
 
 namespace Vernon {
-
+// nodes transform influence world_pos and local_pos and local_axis and children's world_pos
 class Transform {
 public:
     Transform(Transform *p = nullptr);
@@ -30,6 +30,7 @@ public:
     void translate(const Eigen::Vector3f &offset);
     void rotate(float angle, const Eigen::Vector3f &axis);
     void scale(const Eigen::Vector3f &scale_factor);
+    void rotate(const Eigen::Matrix4f &rotat);
 
     VernonVector3 mapFromGlobalToLocalPoint(const VernonVector3 &pos);
     VernonVector3 mapFromLocalToGlobalPoint(const VernonVector3 &pos);
