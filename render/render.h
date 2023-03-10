@@ -229,9 +229,54 @@ protected:
     Graph render_graph;
 };
 
+class PolygonMesh;
+
 class MeshRenderPass : public RenderPass {
 public:
-    MeshRenderPass(Scene *scene_ = nullptr);
+    MeshRenderPass(PolygonMesh *obj_, Scene *scene_ = nullptr) : RenderPass(scene_), obj(obj_) {}
+    void prepareRenderBuffer();
+
+protected:
+    PolygonMesh *obj;
+    GLuint VAO;
+    GLuint VBO;
+    GLuint VEO;
+    std::vector<float> render_buffer;
+};
+
+class MeshFaceRenderPass : public MeshRenderPass {
+public:
+    MeshFaceRenderPass(PolygonMesh *obj_, GLuint shadow_id, Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+
+protected:
+    GLuint shadow_texture;
+};
+
+class ScreenSpaceReflectionPass : public MeshRenderPass {
+public:
+    ScreenSpaceReflectionPass(PolygonMesh *obj_, GBuffer gbuffer_, Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+
+protected:
+    GBuffer gbuffer;
+};
+
+class MeshVertexRenderPass : public MeshRenderPass {
+public:
+    MeshVertexRenderPass(PolygonMesh *obj, Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+};
+
+class MeshEdgeRenderPass : public MeshRenderPass {
+public:
+    MeshEdgeRenderPass(PolygonMesh *obj, Scene *scene_ = nullptr);
+    void render(int primitive_type) override;
+};
+
+class MeshNormalRenderPass : public MeshRenderPass {
+public:
+    MeshNormalRenderPass(PolygonMesh *obj, Scene *scene_ = nullptr);
     void render(int primitive_type) override;
 };
 

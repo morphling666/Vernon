@@ -2,6 +2,7 @@
 #define OPERATION_PROXY_H
 
 #include "Scene.h"
+#include "utils/memento.h"
 #include <functional>
 #include <thread>
 #include <unordered_map>
@@ -9,12 +10,16 @@
 namespace Vernon {
 
 enum MainEditorState : int {
-    NormalEditMode,
+    // NormalEditMode,
     StrokeEditMode,
-    ObjectSelectMode,
-    VertexSelectMode,
-    EdgeSelectMode,
-    FaceSelectMode,
+    ObjectEditMode,
+    VertexEditMode,
+    EdgeEditMode,
+    FaceEditMode,
+    ObjectTransformMode,
+    VertexTransformMode,
+    EdgeTransformMode,
+    FaceTransformMode,
 };
 
 enum MainEditorAction { SelectVertex, SelectEdge, SelectFace, SelectStroke };
@@ -83,6 +88,9 @@ public:
         transition_table[current_state].insertTransition(event, next_state, guard);
     }
     MainEditorState step(MainEditorState fsm_state, const InputEvent &event, Args... args) {
+        if (transition_table[fsm_state].transition_action.find(event.encoding) ==
+            transition_table[fsm_state].transition_action.end())
+            return fsm_state;
         if (transition_table[fsm_state].transition_action[event.encoding](args...))
             return transition_table[fsm_state].transition_state[event.encoding];
         else
@@ -100,7 +108,19 @@ public:
     void setProxy(QOpenGLWidget *w);
     void initScene();
     void render();
-    void cursorMoveHandle(VernonVector2 &screen_move);
+    void switchEditMode(MainEditorState mode);
+    int checkObjectHit(const VernonVector2 &screen_pos);
+    std::pair<int, int> checkVertexHit(const VernonVector2 &screen_pos);
+    std::pair<int, int> checkEdgeHit(const VernonVector2 &screen_pos);
+    std::pair<int, int> checkFaceHit(const VernonVector2 &screen_pos);
+    void checkCoordinatorHit(const VernonVector2 &screen_pos);
+    void updateObject(const VernonMatrix4 &trans);
+
+    void loadObject(const std::string &filename);
+    void setRenderMode(int mode);
+    void reconstructObject(const std::string &filename);
+    void loadGLTF(const std::string &filename);
+
     void activeStroke(StrokeType type);
     void rollBack();
     template <typename... Args> void step(const InputEvent &event, Args... args) {
@@ -115,14 +135,25 @@ public:
     ~MainEditorProxy();
 
 private:
-    bool rayIntersection(const Ray &ray);
+    bool rayIntersection(const Ray3f &ray);
+    VernonVector3 screenSpaceToGlobal(const VernonVector3 &screen_pos);
+    VernonVector2 globalSpaceToScreen(const VernonVector3 &position);
+    void displayCoordinate();
+    void updateSceneHierarchy();
     inline int width() { return window->width(); }
     inline int height() { return window->height(); }
     QOpenGLWidget *window;
+    CareTaker memo;
+
     MainEditorState cur_state;
     std::unique_ptr<Scene> scene;
+    std::unique_ptr<CoordinateComponentor> coordinator;
     std::unique_ptr<Stroke> active_stroke;
-    std::unordered_set<int> selected_objs;
+
+    std::unordered_set<int> selected_obj_group;
+    std::unordered_map<int, std::unordered_set<int>> selected_face_group;
+    std::unordered_map<int, std::unordered_set<int>> selected_edge_group;
+    std::unordered_map<int, std::unordered_set<int>> selected_vertex_group;
 };
 
 } // namespace Vernon

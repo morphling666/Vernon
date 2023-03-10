@@ -163,18 +163,18 @@ void Stroke::strokeDisplay() {
     coord.n = scene->getCamera()->direction;
     coord.e1 = scene->getCamera()->u.normalized();
     coord.e2 = coord.n.cross(coord.e1);
-    MeshIntersection intersect;
+    MeshFaceIntersection intersect;
     if (mesh) {
         glm::vec4 world_pos = glm::inverse(scene->getProjection() * scene->getView()) * screen_pos;
 
         Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
         Vector3f dir = (position - scene->getCamera()->position).normalized();
-        Ray ray(scene->getCamera()->position, dir);
-        intersect = mesh->rayIntersectWithMesh(ray);
+        Ray3f ray(scene->getCamera()->position, dir);
+        mesh->rayIntersect(ray, intersect);
         if (intersect.is_hit) {
             radius = 0.1;
-            centroid = intersect.hit_pos;
-            coord.n = mesh->getFaces()[intersect.face_index]->normal;
+            centroid = ray.position + intersect.t * ray.direction;
+            coord.n = mesh->getFaces()[intersect.face_id]->normal;
             SampleAlgorithm::LocalBasis(coord.n, coord.e1, coord.e2);
         }
     }
@@ -332,12 +332,13 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
             Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Ray ray(scene->getCamera()->position, dir);
-            MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
+            Ray3f ray(scene->getCamera()->position, dir);
+            MeshFaceIntersection intersect;
+            mesh->rayIntersect(ray, intersect);
             if (intersect.is_hit) {
-                mesh_points.emplace_back(intersect.hit_pos);
-                mesh_faces.insert(intersect.face_index);
-                stroke_face_index.emplace_back(intersect.face_index);
+                mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
+                mesh_faces.insert(intersect.face_id);
+                stroke_face_index.emplace_back(intersect.face_id);
             }
             strokeParameterize();
         }
@@ -435,14 +436,15 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f position(world_pos.x / world_pos.w, world_pos.y / world_pos.w, world_pos.z / world_pos.w);
             Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Ray ray(scene->getCamera()->position, dir);
+            Ray3f ray(scene->getCamera()->position, dir);
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
-            MeshIntersection intersect = mesh->rayIntersectWithMesh(ray);
+            MeshFaceIntersection intersect;
+            mesh->rayIntersect(ray, intersect);
             if (intersect.is_hit) {
-                mesh_points.emplace_back(intersect.hit_pos);
-                mesh_faces.insert(intersect.face_index);
-                stroke_face_index.emplace_back(intersect.face_index);
+                mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
+                mesh_faces.insert(intersect.face_id);
+                stroke_face_index.emplace_back(intersect.face_id);
             }
             strokeParameterize();
         }

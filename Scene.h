@@ -17,7 +17,6 @@
 #include "render/render.h"
 #include "render/texture.h"
 #include "stroke/stroke.h"
-#include "utils/BVH.h"
 //#include "utils/spatial_hashing.h"
 #include "reflection/serialization.h"
 #include "utils/vernon_test.h"
@@ -82,7 +81,7 @@ public:
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
     std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return objects; }
-    BoundBox getBoundBox() { return bvh.getRootBoundbox(); }
+    BoundBox3f &getBoundBox() { return bvh.getRootBoundBox(); }
     // light related functions
     void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
         int light_num = lights.size();
@@ -185,7 +184,12 @@ public:
     void resetMaterial();
     void applyPhysicalTrait();
     void resetPhysicalTrait();
-    Intersection rayIntersect(Ray &ray);
+    template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
+        static_assert(std::is_base_of_v<Intersection, IntersectionType>,
+                      "IntersectionType should be derived from Intersection");
+        bvh.rayIntersect(ray, intersection);
+    }
+    int getGroupID(const std::string &obj_name) { return object_to_group[obj_name_to_index[obj_name]]; }
     void bvhRebuild();
     void RayTracing() {}
     void activeStroke(StrokeType type);
@@ -200,6 +204,7 @@ private:
     bool enableGlobalIllumination;
     // MyOpenGLWidget *current_window;
     QOpenGLWidget *current_window;
+    std::unordered_map<std::string, int> obj_name_to_index;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
     std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
     std::unordered_set<int> current_object_ids;
@@ -231,8 +236,8 @@ private:
     // std::unique_ptr<SkinAnimation> animation;
     bool animation_init = false;
 
-    BVHTree<Object> bvh;
-
+    // BVHTree<Object> bvh;
+    BVHTree bvh;
     // SpatialHashing3D obj_hash;
 
     RenderGraph render_graph;
@@ -251,8 +256,8 @@ private:
 
 struct BRDF {
     void setScene(Scene *s);
-    float computeDiffuse(Eigen::Vector3f &normal, Ray &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ray &ray);
+    float computeDiffuse(Eigen::Vector3f &normal, Ray3f &ray);
+    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ray3f &ray);
     Scene *scene;
 };
 

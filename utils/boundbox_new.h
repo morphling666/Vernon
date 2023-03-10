@@ -25,9 +25,20 @@ using Ray3i = Ray<int, 3>;
 using Ray3f = Ray<float, 3>;
 using Ray3d = Ray<double, 3>;
 
+enum IntersectionType {
+    BASIC_INTERSECTION,
+    OBJECT_INTERSECTION,
+    CURVE_INTERSECTION,
+    MESHFACE_INTERSECTION,
+    MESHEDGE_INTERSECTION,
+    MESHVERTEX_INTERSECTION
+};
 struct Intersection {
-    bool is_hit = false;
-    float t = 0;
+    Intersection() : is_hit(false), t(0), type(BASIC_INTERSECTION) {}
+    Intersection(bool hit_, float step) : is_hit(hit_), t(step), type(BASIC_INTERSECTION) {}
+    bool is_hit;
+    float t;
+    IntersectionType type;
 };
 
 template <typename T, int DIM = 2> class BoundBox {
@@ -150,7 +161,7 @@ public:
             offset(i) /= maxVertex(i) - minVertex(i);
         return offset;
     }
-    Eigen::Vector<T, DIM> &getCenter() const { return centroid; }
+    Eigen::Vector<T, DIM> &getCenter() { return centroid; }
     virtual bool isInBox(const Eigen::Vector<T, DIM> &point) {
         for (int i = 0; i < DIM; ++i) {
             if (point(i) - minVertex(i) > length(i))
@@ -275,7 +286,7 @@ public:
         }
         Eigen::Vector<T, DIM> centroid_to_pos = BoundBox<T, DIM>::centroid - ray.position;
         T projection_len = centroid_to_pos.dot(ray.direction);
-        T dist_square = centroid_to_pos.squareNorm() - projection_len * projection_len;
+        T dist_square = centroid_to_pos.squaredNorm() - projection_len * projection_len;
         if (dist_square < radius_ * radius_) {
             float t = projection_len - std::sqrt(radius_ * radius_ - dist_square);
             return Intersection{true, t};

@@ -4,7 +4,10 @@ using namespace std;
 
 namespace Vernon {
 
-Curve::Curve(std::vector<Eigen::Vector2f> &points) {
+Curve::Curve(Primitive *parent_) : Object(parent_) { trait = PARAMATIC_CURVE; }
+
+Curve::Curve(std::vector<Eigen::Vector2f> &points, Primitive *parent_) : Object(parent_) {
+    trait = PARAMATIC_CURVE;
     sample_size = points.size();
     for (auto &p : points) {
         ControlPoint.emplace_back(p.x());
@@ -13,7 +16,8 @@ Curve::Curve(std::vector<Eigen::Vector2f> &points) {
     }
 }
 
-Curve::Curve(std::vector<Eigen::Vector3f> &points) {
+Curve::Curve(std::vector<Eigen::Vector3f> &points, Primitive *parent_) : Object(parent_) {
+    trait = PARAMATIC_CURVE;
     sample_size = points.size();
     for (auto &p : points) {
         ControlPoint.emplace_back(p.x());

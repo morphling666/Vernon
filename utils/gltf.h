@@ -88,7 +88,7 @@ struct Attribute {
     std::vector<int> WEIGHTS;
 };
 
-struct Primitive {
+struct GLTFPrimitive {
     Attribute attributes;
     int indices;
     int material = -1;
@@ -108,7 +108,7 @@ struct GLTFMesh {
     GLTFMesh(const GLTFMesh &gm);
     GLTFMesh &operator=(const GLTFMesh &gm);
     std::string name;
-    std::vector<Primitive> primitives;
+    std::vector<GLTFPrimitive> primitives;
     std::vector<float> weights;
 };
 
@@ -215,7 +215,7 @@ public:
     void parserBinaryFormat(std::string &filename, std::fstream &gltf);
     void addToScene(Scene *sc);
     void jsonParser(std::string &filename, Json::Value &root);
-    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes, glm::mat4 &parent_trans);
+    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
                                 glm::mat4 &parent_trans);
     void fillPositionData(int pos_idx, std::shared_ptr<PolygonMesh> &obj, int primitive_id);

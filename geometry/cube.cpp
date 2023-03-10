@@ -29,24 +29,21 @@ Cube::Cube(float w, float h, float d) : width(w), height(h), depth(d) {
 }
 
 void Cube::changeToCoordinatesShader() {
-    faceShader.shaderDelete();
-    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
+    coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
 }
 
 void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
-    faceShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model(1.0);
-    glm::mat4x4 view = viewers->getView();
+    coord_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
     Eigen::Vector3f color = rgb;
-    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    coord_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    coord_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-    faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    coord_shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     prepareForRender();
 
-    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
@@ -57,7 +54,7 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    faceShader.shaderRelease();
+    coord_shader.shaderRelease();
 }
 
 void Cube::quadMesh() {

@@ -13,17 +13,18 @@ namespace Vernon {
 
 void BRDF::setScene(Scene *s) { scene = s; }
 
-float BRDF::computeSpecular(Vector3f &normal, Vector3f &middle, Ray &ray) {
+float BRDF::computeSpecular(Vector3f &normal, Vector3f &middle, Ray3f &ray) {
     float specular = pow(middle.dot(normal), 10.0);
     if (specular < 0.0)
         return 0.0;
-    Intersection sect = scene->rayIntersect(ray);
+    Intersection sect;
+    scene->rayIntersect(ray, sect);
     if (sect.is_hit)
         return 0.0;
     return specular;
 }
 
-float BRDF::computeDiffuse(Vector3f &normal, Ray &ray) {
+float BRDF::computeDiffuse(Vector3f &normal, Ray3f &ray) {
     float diffuse = ray.direction.dot(normal);
     if (diffuse < 0.0)
         return 0.0;
@@ -33,8 +34,6 @@ float BRDF::computeDiffuse(Vector3f &normal, Ray &ray) {
     //    }
     return diffuse;
 }
-
-Intersection Scene::rayIntersect(Ray &ray) { return bvh.rayIntersect(ray); }
 
 // void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
 //    current_window = widget;
@@ -73,93 +72,93 @@ void Scene::hitObject(QPointF &pos, bool keep) {
     auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
 
     Ray ray(active_camera->position, dir);
-    BVHNode<Object> *selected = NULL;
-    if (selected_groups.size() > 1 && tmp_coord_component) {
-        Vector3f origin(0.0, 0.0, 0.0);
-        BoundBox box;
-        for (auto &group_id : selected_groups) {
-            Vector3f group_origin(0.0, 0.0, 0.0);
-            BoundBox group_box;
-            for (auto &obj_id : group_to_object[group_id]) {
-                group_origin += objects[obj_id]->getCentriod();
-                group_box.Union(objects[obj_id]->getBoundBox());
-            }
-            group_origin /= group_to_object[group_id].size();
-            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
-            origin += group_to_coord[group_id]->origin;
-            box.Union(group_box);
-        }
-        origin /= selected_groups.size();
-        tmp_coord_component->updateOrigin(origin, box);
-        tmp_coord_component->updateActiveComponent(ray);
-        if (tmp_coord_component->active_component != COMPONENT_NONE)
-            return;
-    } else if (selected_groups.size() == 1) {
-        int group_id = *selected_groups.begin();
-        Vector3f origin(0.0, 0.0, 0.0);
-        BoundBox box;
-        for (auto &obj_id : group_to_object[group_id]) {
-            origin += objects[obj_id]->getCentriod();
-            box.Union(objects[obj_id]->getBoundBox());
-        }
-        origin /= group_to_object[group_id].size();
-        group_to_coord[group_id]->updateOrigin(origin, box);
-        group_to_coord[group_id]->updateActiveComponent(ray);
-        if (group_to_coord[group_id]->active_component != COMPONENT_NONE)
-            return;
-    }
+    //    BVHNode<Object> *selected = NULL;
+    //    if (selected_groups.size() > 1 && tmp_coord_component) {
+    //        Vector3f origin(0.0, 0.0, 0.0);
+    //        BoundBox box;
+    //        for (auto &group_id : selected_groups) {
+    //            Vector3f group_origin(0.0, 0.0, 0.0);
+    //            BoundBox group_box;
+    //            for (auto &obj_id : group_to_object[group_id]) {
+    //                group_origin += objects[obj_id]->getCentriod();
+    //                group_box.Union(objects[obj_id]->getBoundBox());
+    //            }
+    //            group_origin /= group_to_object[group_id].size();
+    //            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
+    //            origin += group_to_coord[group_id]->origin;
+    //            box.Union(group_box);
+    //        }
+    //        origin /= selected_groups.size();
+    //        tmp_coord_component->updateOrigin(origin, box);
+    //        tmp_coord_component->updateActiveComponent(ray);
+    //        if (tmp_coord_component->active_component != COMPONENT_NONE)
+    //            return;
+    //    } else if (selected_groups.size() == 1) {
+    //        int group_id = *selected_groups.begin();
+    //        Vector3f origin(0.0, 0.0, 0.0);
+    //        BoundBox box;
+    //        for (auto &obj_id : group_to_object[group_id]) {
+    //            origin += objects[obj_id]->getCentriod();
+    //            box.Union(objects[obj_id]->getBoundBox());
+    //        }
+    //        origin /= group_to_object[group_id].size();
+    //        group_to_coord[group_id]->updateOrigin(origin, box);
+    //        group_to_coord[group_id]->updateActiveComponent(ray);
+    //        if (group_to_coord[group_id]->active_component != COMPONENT_NONE)
+    //            return;
+    //    }
 
-    if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL) {
-        display_coord = false;
-        return;
-    }
+    //    if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL) {
+    //        display_coord = false;
+    //        return;
+    //    }
 
-    auto end = chrono::system_clock::now();
-    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
+    //    auto end = chrono::system_clock::now();
+    //    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
 
-    VERNON_LOG(INFO) << "bvh ray intersection cost =" << end_ms.count() - ms.count() << endl;
-    if (!keep) {
-        selected_groups.clear();
-    }
-    int index = object_to_index[selected->obj];
-    selected_groups.insert(object_to_group[index]);
-    if (selected_groups.size() > 1) {
-        tmp_coord_component.reset(new CoordinateComponentor());
-        Vector3f origin(0.0, 0.0, 0.0);
-        BoundBox box;
-        for (auto &group_id : selected_groups) {
-            Vector3f group_origin(0.0, 0.0, 0.0);
-            BoundBox group_box;
-            for (auto &obj_id : group_to_object[group_id]) {
-                group_origin += objects[obj_id]->getCentriod();
-                group_box.Union(objects[obj_id]->getBoundBox());
-            }
-            group_origin /= group_to_object[group_id].size();
-            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
-            origin += group_to_coord[group_id]->origin;
-            box.Union(group_box);
-        }
-        origin /= selected_groups.size();
-        tmp_coord_component->addToScene(this);
-        tmp_coord_component->updateOrigin(origin, box);
-        tmp_coord_component->updateActiveComponent(ray);
-    } else {
-        int group_id = *selected_groups.begin();
-        Vector3f origin(0.0, 0.0, 0.0);
-        BoundBox box;
-        for (auto &obj_id : group_to_object[group_id]) {
-            origin += objects[obj_id]->getCentriod();
-            box.Union(objects[obj_id]->getBoundBox());
-        }
-        origin /= group_to_object[group_id].size();
-        group_to_coord[group_id]->updateOrigin(origin, box);
-        group_to_coord[group_id]->updateActiveComponent(ray);
-    }
-    // if enable stroke, set stroke target object
-    if (active_stroke && objects[index]->trait != VOXEL_MESH) {
-        active_stroke->setTargetObject(dynamic_pointer_cast<PolygonMesh>(objects[index]));
-    }
-    Vector3f centroid = selected->obj->getCentriod();
+    //    VERNON_LOG(INFO) << "bvh ray intersection cost =" << end_ms.count() - ms.count() << endl;
+    //    if (!keep) {
+    //        selected_groups.clear();
+    //    }
+    //    int index = object_to_index[selected->obj];
+    //    selected_groups.insert(object_to_group[index]);
+    //    if (selected_groups.size() > 1) {
+    //        tmp_coord_component.reset(new CoordinateComponentor());
+    //        Vector3f origin(0.0, 0.0, 0.0);
+    //        BoundBox box;
+    //        for (auto &group_id : selected_groups) {
+    //            Vector3f group_origin(0.0, 0.0, 0.0);
+    //            BoundBox group_box;
+    //            for (auto &obj_id : group_to_object[group_id]) {
+    //                group_origin += objects[obj_id]->getCentriod();
+    //                group_box.Union(objects[obj_id]->getBoundBox());
+    //            }
+    //            group_origin /= group_to_object[group_id].size();
+    //            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
+    //            origin += group_to_coord[group_id]->origin;
+    //            box.Union(group_box);
+    //        }
+    //        origin /= selected_groups.size();
+    //        tmp_coord_component->addToScene(this);
+    //        tmp_coord_component->updateOrigin(origin, box);
+    //        tmp_coord_component->updateActiveComponent(ray);
+    //    } else {
+    //        int group_id = *selected_groups.begin();
+    //        Vector3f origin(0.0, 0.0, 0.0);
+    //        BoundBox box;
+    //        for (auto &obj_id : group_to_object[group_id]) {
+    //            origin += objects[obj_id]->getCentriod();
+    //            box.Union(objects[obj_id]->getBoundBox());
+    //        }
+    //        origin /= group_to_object[group_id].size();
+    //        group_to_coord[group_id]->updateOrigin(origin, box);
+    //        group_to_coord[group_id]->updateActiveComponent(ray);
+    //    }
+    //    // if enable stroke, set stroke target object
+    //    if (active_stroke && objects[index]->trait != VOXEL_MESH) {
+    //        active_stroke->setTargetObject(dynamic_pointer_cast<PolygonMesh>(objects[index]));
+    //    }
+    //    Vector3f centroid = selected->obj->getCentriod();
 }
 
 void Scene::serialize(BinarySerializer &s) {
@@ -189,46 +188,22 @@ void Scene::deserialize(BinaryDeserializer &s) {
 
 void Scene::bvhRebuild() {
     bvh.clear();
-    std::vector<shared_ptr<Object>> bvh_nodes(objects.size());
-    int i = 0;
-    for (auto it = objects.begin(); it != objects.end(); ++it) {
-        bvh_nodes[i] = it->second;
-        ++i;
-    }
-    bvh.buildBVHTree(bvh_nodes);
+    //    std::vector<shared_ptr<Object>> bvh_nodes(objects.size());
+    //    int i = 0;
+    //    for (auto it = objects.begin(); it != objects.end(); ++it) {
+    //        bvh_nodes[i] = it->second;
+    //        ++i;
+    //    }
+    //    bvh.buildBVHTree(bvh_nodes.begin(), bvh_nodes.end(), [](auto it) {
+    //        return (*it).get();
+    //    });
+    bvh.buildBVHTree(
+        objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size());
 }
 
 void Scene::objectUpdate() {
     if (!selected_groups.size())
         return;
-    //    for(auto &group_id: selected_groups) {
-    //        for (auto &index: group_to_object[group_id]) {
-    //            double x = current_window->getUI()->pos_x->value();
-    //            double y = current_window->getUI()->pos_y->value();
-    //            double z = current_window->getUI()->pos_z->value();
-    //            double scale_x = current_window->getUI()->scale_x->value();
-    //            double scale_y = current_window->getUI()->scale_y->value();
-    //            double scale_z = current_window->getUI()->scale_z->value();
-    //            double angle_x = current_window->getUI()->angle_x->value();
-    //            double angle_y = current_window->getUI()->angle_y->value();
-    //            double angle_z = current_window->getUI()->angle_z->value();
-    //            bool colide = current_window->getUI()->colidable->isChecked();
-    //            bool freeze = current_window->getUI()->freezed->isChecked();
-    //            dynamic_pointer_cast<PolygonMesh>(objects[index])->change_status(colide, freeze);
-    //            unordered_map<int, HalfEdgeVertex *> &points =
-    //            dynamic_pointer_cast<PolygonMesh>(objects[index])->getVertices(); Vector3f centroid =
-    //            dynamic_pointer_cast<PolygonMesh>(objects[index])->getCentriod(); int size = points.size(); for (int i
-    //            = 0; i < size; ++i) {
-    //                points[i]->position.x() += (x - centroid.x());
-    //                points[i]->position.y() += (y - centroid.y());
-    //                points[i]->position.z() += (z - centroid.z());
-    //                points[i]->position.x() *= scale_x;
-    //                points[i]->position.y() *= scale_y;
-    //                points[i]->position.z() *= scale_z;
-    //            }
-    //            dynamic_pointer_cast<PolygonMesh>(objects[index])->updateVertex(points);
-    //        }
-    //    }
     bvhRebuild();
 }
 
@@ -264,7 +239,7 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     cout << "allocate obj id=" << index << endl;
     packToGroup(tmp);
     bvhRebuild();
-    BoundBox aabb_orig = bvh.getRootBoundbox();
+    BoundBox3f &aabb_orig = bvh.getRootBoundBox();
     for (auto &camera : cameras)
         camera.second->scaleViewRegion(aabb_orig.minVertex, aabb_orig.maxVertex);
     // prt
@@ -328,7 +303,7 @@ int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     int group_id = allocateGroupID();
     cout << "allocate group=" << group_id << endl;
     current_group_ids.insert(group_id);
-    BoundBox box;
+    BoundBox3f box;
     for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
         int obj_id = *it;
         object_to_group[obj_id] = group_id;
@@ -338,7 +313,7 @@ int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     origin /= obj_ids.size();
     group_to_object[group_id] = obj_ids;
     group_to_coord[group_id] = make_unique<CoordinateComponentor>();
-    group_to_coord[group_id]->updateOrigin(origin, box);
+    group_to_coord[group_id]->updateOrigin(origin);
     group_to_coord[group_id]->addToScene(this);
     return group_id;
 }
@@ -569,7 +544,7 @@ void Scene::recordCursorPos(const QPointF &cur_pos) {
         VernonVector4 world_pos = (active_camera->projection * active_camera->view).inverse() * sc_pos;
         Vector3f position(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
         Vector3f dir = (position - active_camera->position).normalized();
-        Ray ray(active_camera->position, dir);
+        Ray3f ray(active_camera->position, dir);
         if (selected_groups.size() > 1) {
             tmp_coord_component->highlightHitComponent(ray);
         } else if (selected_groups.size() == 1) {
@@ -612,7 +587,7 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
         p_pos.x() = (prev_pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
         p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
         // update objects
-        glm::mat4 transform(1.0);
+        Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
         if (selected_groups.size() > 1 && tmp_coord_component) {
             transform = tmp_coord_component->updatePosition(c_pos - p_pos);
         } else if (selected_groups.size() == 1) {
@@ -659,8 +634,8 @@ void Scene::updateWheelMove(QPointF &delta) {
 
 void Scene::cameraMove(Direction dir) {
     float scale_factor = 0.1;
-    BoundBox box = bvh.getRootBoundbox();
-    float avg_len = (box.height() + box.width() + box.depth()) / 3.0;
+    BoundBox3f &box = bvh.getRootBoundBox();
+    float avg_len = (box.length(0) + box.length(1) + box.length(2)) / 3.0;
     float move_rate = std::max(1.0f, scale_factor * avg_len);
     Vector3f move_vec(0.0, 0.0, 0.0);
     switch (dir) {

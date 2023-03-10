@@ -323,6 +323,8 @@ void Transform::rotate(float angle, const Eigen::Vector3f &axis) {
     axis_z = mapFromLocalToGlobalDirection(local_axis_z);
 }
 
+void Transform::rotate(const Eigen::Matrix4f &rotat) { m_rotation *= rotat; }
+
 void Transform::scale(const Eigen::Vector3f &scale_factor) {
     for (int i = 0; i < 3; ++i) {
         m_scale(i, i) *= scale_factor(i);

@@ -103,6 +103,7 @@ class BVHTree {
 public:
     enum BVHSplitMethod { HLBVH, MIDDLE };
     BVHTree() : root(nullptr), total_nodes(0) {}
+    BoundBox3f &getRootBoundBox() { return root->box; }
     template <typename Iterator, typename GetValue>
     BVHTree(Iterator begin, Iterator end, GetValue func, BVHSplitMethod method = MIDDLE) {
         buildBVHTree(begin, end, func, method);
@@ -113,8 +114,12 @@ public:
     }
     template <typename Iterator, typename GetValue>
     void buildBVHTree(Iterator begin, Iterator end, GetValue func, BVHSplitMethod method = MIDDLE) {
-        split_method = method;
         int prim_size = end - begin;
+        buildBVHTree(begin, end, func, prim_size, method);
+    }
+    template <typename Iterator, typename GetValue>
+    void buildBVHTree(Iterator begin, Iterator end, GetValue func, int prim_size, BVHSplitMethod method = MIDDLE) {
+        split_method = method;
         if (prim_size <= 0)
             return;
         assert(typeid(decltype(func(begin))) == typeid(Primitive *));
@@ -136,6 +141,7 @@ public:
         int offset = 0;
         flattenBVHTree(root, offset);*/
     }
+
     BVHNode *recursiveBuildBVHTree(int start, int end, std::vector<Primitive *> &ordered_prim,
                                    int &ordered_prim_offset) {
         int prim_size = end - start;
@@ -421,34 +427,50 @@ public:
         }
         return current_offset;
     }
-    Intersection rayIntersection(BVHNode *node, const Ray3f &ray) {
+    template <typename IntersectionType>
+    void rayIntersection(BVHNode *node, const Ray3f &ray, IntersectionType &intersection) {
         if (!node) {
-            return Intersection();
+            intersection.is_hit = false;
+            return;
         }
         // cout << "before primtives=" << node->primtives << endl;
         Intersection res = node->box.intersection(ray);
         // cout << "atfer=" << res.first << ",t=" << res.second << endl;
         // node intersection
-        if (!res.is_hit)
-            return Intersection();
-        if (node->primitive_size == 1) {
-            return primitives[node->first_primitive_offset]->rayIntersect(ray);
+        if (!res.is_hit) {
+            intersection.is_hit = false;
+            return;
         }
-        Intersection left_intersection = rayIntersection(node->left, ray);
-        Intersection right_intersection = rayIntersection(node->right, ray);
-        if (left_intersection.is_hit == false)
-            return right_intersection;
-        if (right_intersection.is_hit == false)
-            return left_intersection;
-        return left_intersection.t < right_intersection.t ? left_intersection : right_intersection;
+        if (node->primitive_size == 1) {
+            primitives[node->first_primitive_offset]->rayIntersect(ray, intersection);
+            return;
+        }
+        IntersectionType left_intersection;
+        rayIntersection(node->left, ray, left_intersection);
+        IntersectionType right_intersection;
+        rayIntersection(node->right, ray, right_intersection);
+        if (left_intersection.is_hit == false) {
+            intersection = right_intersection;
+            return;
+        }
+        if (right_intersection.is_hit == false) {
+            intersection = left_intersection;
+            return;
+        }
+        intersection = left_intersection.t < right_intersection.t ? left_intersection : right_intersection;
     }
-    Intersection rayIntersect(const Ray3f &ray) { return rayIntersection(root, ray); }
+    template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
+        static_assert(std::is_base_of_v<Intersection, IntersectionType>,
+                      "IntersectionType should be derived from Intersection");
+        rayIntersection(root, ray, intersection);
+    }
     void deleteNode(BVHNode *node) {
         if (!node)
             return;
         deleteNode(node->left);
         deleteNode(node->right);
     }
+    void clear() { deleteNode(root); }
     ~BVHTree() { deleteNode(root); }
     BVHSplitMethod split_method;
     std::vector<Primitive *> primitives;
