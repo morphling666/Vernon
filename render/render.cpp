@@ -250,7 +250,7 @@ void CascadedShadowMapPass::render(int primitive_type) {
                 Eigen::Matrix4f obj_model = obj.second->transform.getModelMatrix();
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                // obj.second->setShadowMap(lightMVP, shadow_texture[0]);
+                dynamic_pointer_cast<PolygonMesh>(obj.second)->setShadowMap(lightMVP, shadow_texture[0]);
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->renderShadowMap();
             }
         }
@@ -553,6 +553,7 @@ void RenderGraph::render() {
     //        render_passes[*it]->render(0);
     //    }
     for (auto it = render_passes.begin(); it != render_passes.end(); ++it) {
+        // printf("render pass\n");
         (*it)->render(0);
     }
 }

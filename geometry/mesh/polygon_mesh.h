@@ -320,7 +320,7 @@ protected:
     // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
     // store vertex position after transforming
-    std::vector<Eigen::Vector3f> true_vertex_position;
+    std::unordered_map<int, Eigen::Vector3f> vertex_position;
 
     std::unordered_map<int, HeatFlowBasedMethod> heat;
     bool globalIllumination = false;
@@ -334,7 +334,6 @@ protected:
     GLuint shadowMapTexture;
     GBuffer gBuffer;
 
-    Shader coordShader;
     Shader vertexShader;
     Shader edgeShader;
     // Shader faceShader;
@@ -343,7 +342,7 @@ protected:
     bool isSelectMode = false;
     GLuint VAO, VBO;
     GLuint uniformBlock;
-    Octree BoundBoxHierarchy;
+
     int max_vert_idx = 0;
     int max_face_idx = 0;
 

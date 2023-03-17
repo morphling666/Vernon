@@ -89,8 +89,10 @@ public:
     }
     MainEditorState step(MainEditorState fsm_state, const InputEvent &event, Args... args) {
         if (transition_table[fsm_state].transition_action.find(event.encoding) ==
-            transition_table[fsm_state].transition_action.end())
+            transition_table[fsm_state].transition_action.end()) {
+            printf("find no event\n");
             return fsm_state;
+        }
         if (transition_table[fsm_state].transition_action[event.encoding](args...))
             return transition_table[fsm_state].transition_state[event.encoding];
         else
@@ -117,6 +119,7 @@ public:
     void updateObject(const VernonMatrix4 &trans);
 
     void loadObject(const std::string &filename);
+    void createBasicObject(BasicObjectType type);
     void setRenderMode(int mode);
     void reconstructObject(const std::string &filename);
     void loadGLTF(const std::string &filename);
@@ -143,6 +146,9 @@ private:
     inline int width() { return window->width(); }
     inline int height() { return window->height(); }
     QOpenGLWidget *window;
+    VernonVector2 prev_cursor_pos;
+    VernonVector2 cur_cursor_pos;
+
     CareTaker memo;
 
     MainEditorState cur_state;

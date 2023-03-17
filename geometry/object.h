@@ -23,7 +23,7 @@ namespace Vernon {
 class Scene;
 
 enum ObjectTrait { PARAMATIC_CURVE, PARAMATIC_SURFACE, TRIANGLE_MESH, POLYGON_MESH, VOXEL_MESH };
-
+enum BasicObjectType { MeshPlane, MeshCube, MeshSphere };
 enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
 enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };

@@ -78,7 +78,7 @@ void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
     VernonVector4 screen_dir = projection * rotation * VernonVector4(direction.x(), direction.y(), direction.z(), 1.0);
     VernonVector2 s_dir(screen_dir.x() / screen_dir.w(), screen_dir.y() / screen_dir.w());
     float sign = screen_offset.dot(s_dir) < 0.0 ? -1.0 : 1.0;
-    float radius = 50.0;
+    float radius = 20.0;
     float len = sign * radius * screen_offset.norm();
     VernonVector3 offset = direction * len;
     position += offset;

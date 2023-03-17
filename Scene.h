@@ -81,7 +81,7 @@ public:
     std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
     std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return objects; }
-    BoundBox3f &getBoundBox() { return bvh.getRootBoundBox(); }
+    BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
     // light related functions
     void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
         int light_num = lights.size();
@@ -210,12 +210,12 @@ private:
     std::unordered_set<int> current_object_ids;
     std::unordered_map<int, int> object_to_group;
     std::unordered_map<int, std::unordered_set<int>> group_to_object;
-    std::unordered_map<int, std::unique_ptr<CoordinateComponentor>> group_to_coord;
+    // std::unordered_map<int, std::unique_ptr<CoordinateComponentor>> group_to_coord;
     // selected objects set
     std::unordered_set<int> selected_groups;
     std::unordered_set<int> current_group_ids;
 
-    std::unique_ptr<CoordinateComponentor> tmp_coord_component;
+    // std::unique_ptr<CoordinateComponentor> tmp_coord_component;
     bool display_coord = false;
     // stroke
     std::unique_ptr<Stroke> active_stroke;

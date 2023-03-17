@@ -92,8 +92,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h
-- /Users/yuanxinyu/Vernon/scripts/../geometry/marching_cubes_33_c_library/marching_cubes_33.h
-- /Users/yuanxinyu/Vernon/scripts/../geometry/marching_cubes_33_c_library/MC33_LookUpTable.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/curve.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/object.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/coordinate.cpp

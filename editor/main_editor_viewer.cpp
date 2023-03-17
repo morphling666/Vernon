@@ -93,8 +93,7 @@ void MainEditorViewer::paintGL() { proxy.render(); }
 void MainEditorViewer::paintEvent(QPaintEvent *event) { QOpenGLWidget::paintEvent(event); }
 
 void MainEditorViewer::loadObject(string &filename) {
-    proxy.step<const std::string &>(VernonCommandEvent(cmd_map[SLOT(loadObject)]), filename);
-    // scene->loadObject(filename);
+    proxy.loadObject(filename);
     update();
 }
 
@@ -165,8 +164,7 @@ void MainEditorViewer::status_update() {
 
 void MainEditorViewer::mousePressEvent(QMouseEvent *event) {
     const VernonVector2 pos(event->position().x(), event->position().y());
-    std::cout << "press=" << pos << std::endl;
-    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->button(), MousePress), pos);
+    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MousePress), pos);
     /*press_pos = event->position();
     move_pos = press_pos;
     if (event->button() == Qt::LeftButton) {
@@ -185,8 +183,7 @@ void MainEditorViewer::mousePressEvent(QMouseEvent *event) {
 
 void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
     const VernonVector2 pos(event->position().x(), event->position().y());
-    std::cout << "release=" << pos << std::endl;
-    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->button(), MouseRelease), pos);
+    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseRelease), pos);
     //    release_pos = event->position();
     //    if (scene->getCamera()->type == ORTHOGRAPHIC_TYPE) {
     //        // Rect rect = release_pos - press_pos;
@@ -202,7 +199,7 @@ void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
 
 void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
     const VernonVector2 pos(event->position().x(), event->position().y());
-    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->button(), MouseMove), pos);
+    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseMove), pos);
     //    QPointF cur_pos = event->position();
     //    QPointF prev_pos = move_pos;
     //    QPointF screen_offset = cur_pos - prev_pos;
@@ -436,31 +433,24 @@ void MainEditorViewer::keyReleaseEvent(QKeyEvent *event) {
 }
 
 void MainEditorViewer::wheelEvent(QWheelEvent *event) {
-    proxy.step(VernonWheelEvent(), event->angleDelta());
-    // QPointF delta = event->angleDelta();
-    // scene->updateWheelMove(delta);
+    const VernonVector2 delta(event->angleDelta().x(), event->angleDelta().y());
+    proxy.step<const VernonVector2 &>(VernonWheelEvent(), delta);
+
     update();
 }
 
 void MainEditorViewer::generate_sphere() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(generate_sphere)]));
-    // shared_ptr<Sphere> sphere = make_shared<Sphere>();
-    // sphere->generateShpere();
-    // scene->AddObject(sphere);
+    proxy.createBasicObject(Vernon::MeshSphere);
     update();
 }
 
 void MainEditorViewer::generate_cube() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(generate_cube)]));
-    // shared_ptr<Cube> cube = make_shared<Cube>();
-    // scene->AddObject(cube);
+    proxy.createBasicObject(Vernon::MeshCube);
     update();
 }
 
 void MainEditorViewer::generate_plane() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(generate_plane)]));
-    // shared_ptr<Plane> plane = make_shared<Plane>();
-    // scene->AddObject(plane);
+    proxy.createBasicObject(Vernon::MeshPlane);
     update();
 }
 
