@@ -104,7 +104,9 @@ void MeshGroup::rayIntersection(const Ray3f &ray, Intersection &inter) {
     }
 }
 
-MaterialGroup::MaterialGroup(Primitive *parent_) : MeshGroup(parent_) {}
+MaterialGroup::MaterialGroup(Primitive *parent_) : MeshGroup(parent_) {
+    material = MaterialFactory::material_library["VernonDefaultMaterial"];
+}
 
 MaterialGroup::MaterialGroup(const MaterialGroup &mg) {
     face_index = mg.face_index;

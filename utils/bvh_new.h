@@ -66,10 +66,17 @@ struct BVHNode {
         split_axis = axis;
         left = l;
         right = r;
-        box.Union(l->box);
-        box.Union(r->box);
-        primitive_size = l->primitive_size + r->primitive_size;
-        first_primitive_offset = l->first_primitive_offset;
+        if (l) {
+            box.Union(l->box);
+            primitive_size += l->primitive_size;
+            first_primitive_offset = l->first_primitive_offset;
+        }
+        if (r) {
+            box.Union(r->box);
+            primitive_size += r->primitive_size;
+            if (!l)
+                first_primitive_offset = r->first_primitive_offset;
+        }
         node_type = INTERIOR_NODE;
     }
     int split_axis;
@@ -103,7 +110,13 @@ class BVHTree {
 public:
     enum BVHSplitMethod { HLBVH, MIDDLE };
     BVHTree() : root(nullptr), total_nodes(0) {}
-    BoundBox3f &getRootBoundBox() { return root->box; }
+    BoundBox3f getRootBoundBox() {
+        if (!root) {
+            Eigen::Vector3f vert(0.0, 0.0, 0.0);
+            return BoundBox3f(vert, vert);
+        }
+        return root->box;
+    }
     template <typename Iterator, typename GetValue>
     BVHTree(Iterator begin, Iterator end, GetValue func, BVHSplitMethod method = MIDDLE) {
         buildBVHTree(begin, end, func, method);
@@ -122,7 +135,6 @@ public:
         split_method = method;
         if (prim_size <= 0)
             return;
-        assert(typeid(decltype(func(begin))) == typeid(Primitive *));
         // , "Iterator inner type should be Primitive *"
         primitives.resize(prim_size);
         int i = 0;
@@ -257,8 +269,13 @@ public:
             centroid_bound.Union(treelets[i].nodes->box.centroid);
         }
         int axis = centroid_bound.longestDim();
+        // printf("axis=%d\n", axis);
         int mid = partitionTreeletWithSAH(treelets, start, end, centroid_bound, axis);
         // printf("start=%d,end=%d,mid=%d\n", start, end, mid);
+        if (mid - start < 1)
+            mid = start + 1;
+        else if (end - mid < 1)
+            mid = end - 1;
         BVHNode *child[2] = {buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end)};
         // std::cout<<"child0="<<child[0]<<",child1="<<child[1]<<std::endl;
         node->initInterior(axis, child[0], child[1]);
@@ -294,7 +311,6 @@ public:
             count_above += bucket_count[i];
             costs[i - 1] += count_above * bound_above.surfaceArea();
         }
-
         // Find bucket to split at that minimizes SAH metric
         int min_bucket_index = -1;
         float min_cost = std::numeric_limits<float>::max();
@@ -337,6 +353,7 @@ public:
             mortons[i].prim = primitives[i];
         });
         std::cout << "stage 1" << std::endl;
+        std::cout << "morton code size = " << mortons.size() << std::endl;
         radixSort(mortons, 30, 6, [](auto it) { return it->morton_code; });
         std::vector<BVHTreelet> treelets;
         for (int start = 0, end = 1; end <= (int)mortons.size(); ++end) {
@@ -354,22 +371,22 @@ public:
         std::atomic<int> first_prim_offset(0);
         std::cout << "build treelet, size=" << treelets.size() << std::endl;
         //        #pragma omp parallel
-        //        for(int i = 0; i < (int)treelets.size(); ++i) {
-        //            BVHTreelet &treelet = treelets[i];
-        //            int nodes_created = 0;
-        //            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
-        //            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
-        //                                               treelet.primitive_size, nodes_created, first_prim_offset);
-        //            atomic_nodes += nodes_created;
-        //        }
-        parallel::parallelFor(0, treelets.size(), [&](int i) {
+        for (int i = 0; i < (int)treelets.size(); ++i) {
             BVHTreelet &treelet = treelets[i];
             int nodes_created = 0;
             // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
             treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
                                                treelet.primitive_size, nodes_created, first_prim_offset);
             atomic_nodes += nodes_created;
-        });
+        }
+        //        parallel::parallelFor(0, treelets.size(), [&](int i) {
+        //            BVHTreelet &treelet = treelets[i];
+        //            int nodes_created = 0;
+        //            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
+        //            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
+        //                                               treelet.primitive_size, nodes_created, first_prim_offset);
+        //            atomic_nodes += nodes_created;
+        //        });
         total_nodes = atomic_nodes;
         std::cout << "stage 2" << std::endl;
         return buildUpperOnSAH(treelets, 0, treelets.size());
@@ -468,7 +485,9 @@ public:
         if (!node)
             return;
         deleteNode(node->left);
+        delete node->left;
         deleteNode(node->right);
+        delete node->right;
     }
     void clear() { deleteNode(root); }
     ~BVHTree() { deleteNode(root); }

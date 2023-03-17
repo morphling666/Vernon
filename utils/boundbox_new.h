@@ -147,6 +147,8 @@ public:
     }
     virtual T surfaceArea() {
         T area = 1;
+        if (!is_init)
+            return 0;
         if constexpr (DIM == 2) {
             for (int i = 0; i < DIM; ++i)
                 area *= length(i);
@@ -157,8 +159,9 @@ public:
     }
     Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
         Eigen::Vector<T, DIM> offset = point - minVertex;
+        T epsilon = 1e-8;
         for (int i = 0; i < DIM; ++i)
-            offset(i) /= maxVertex(i) - minVertex(i);
+            offset(i) /= (maxVertex(i) - minVertex(i) + epsilon);
         return offset;
     }
     Eigen::Vector<T, DIM> &getCenter() { return centroid; }

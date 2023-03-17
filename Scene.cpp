@@ -239,7 +239,7 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     cout << "allocate obj id=" << index << endl;
     packToGroup(tmp);
     bvhRebuild();
-    BoundBox3f &aabb_orig = bvh.getRootBoundBox();
+    BoundBox3f aabb_orig = bvh.getRootBoundBox();
     for (auto &camera : cameras)
         camera.second->scaleViewRegion(aabb_orig.minVertex, aabb_orig.maxVertex);
     // prt
@@ -266,8 +266,8 @@ void Scene::packSelectedToGroup() {
             obj_ids.insert(obj_id);
         }
         group_to_object.erase(group_id);
-        group_to_coord[group_id].reset();
-        group_to_coord.erase(group_id);
+        //        group_to_coord[group_id].reset();
+        //        group_to_coord.erase(group_id);
         current_group_ids.erase(group_id);
     }
     int group_id = packToGroup(obj_ids);
@@ -312,17 +312,17 @@ int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     }
     origin /= obj_ids.size();
     group_to_object[group_id] = obj_ids;
-    group_to_coord[group_id] = make_unique<CoordinateComponentor>();
-    group_to_coord[group_id]->updateOrigin(origin);
-    group_to_coord[group_id]->addToScene(this);
+    //    group_to_coord[group_id] = make_unique<CoordinateComponentor>();
+    //    group_to_coord[group_id]->updateOrigin(origin);
+    //    group_to_coord[group_id]->addToScene(this);
     return group_id;
 }
 
 void Scene::unpackGroup(int group_id) {
     unordered_set<int> obj_ids = group_to_object[group_id];
     group_to_object.erase(group_id);
-    group_to_coord[group_id].reset();
-    group_to_coord.erase(group_id);
+    //    group_to_coord[group_id].reset();
+    //    group_to_coord.erase(group_id);
     current_group_ids.erase(group_id);
     for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
         int obj_id = *it;
@@ -335,8 +335,8 @@ void Scene::unpackGroup(int group_id) {
 void Scene::deleteGroup(int group_id) {
     unordered_set<int> obj_ids = group_to_object[group_id];
     group_to_object.erase(group_id);
-    group_to_coord[group_id].reset();
-    group_to_coord.erase(group_id);
+    //    group_to_coord[group_id].reset();
+    //    group_to_coord.erase(group_id);
     current_group_ids.erase(group_id);
     for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
         int obj_id = *it;
@@ -540,18 +540,16 @@ void Scene::recordCursorPos(const QPointF &cur_pos) {
     sc_pos.y() = -(cur_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
     sc_pos.z() = 1.0f;
     sc_pos.w() = 1.0f;
-    if (current_window && display_coord) {
-        VernonVector4 world_pos = (active_camera->projection * active_camera->view).inverse() * sc_pos;
-        Vector3f position(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
-        Vector3f dir = (position - active_camera->position).normalized();
-        Ray3f ray(active_camera->position, dir);
-        if (selected_groups.size() > 1) {
-            tmp_coord_component->highlightHitComponent(ray);
-        } else if (selected_groups.size() == 1) {
-            int group_id = *selected_groups.begin();
-            group_to_coord[group_id]->highlightHitComponent(ray);
-        }
-    }
+    //    if (current_window && display_coord) {
+    //        VernonVector4 world_pos = (active_camera->projection * active_camera->view).inverse() * sc_pos;
+    //        Vector3f position(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() /
+    //        world_pos.w()); Vector3f dir = (position - active_camera->position).normalized(); Ray3f
+    //        ray(active_camera->position, dir); if (selected_groups.size() > 1) {
+    //            tmp_coord_component->highlightHitComponent(ray);
+    //        } else if (selected_groups.size() == 1) {
+    //            int group_id = *selected_groups.begin();
+    //        }
+    //    }
 }
 
 void Scene::strokeTerminate() {
@@ -561,12 +559,12 @@ void Scene::strokeTerminate() {
 
 void Scene::releaseCursor() {
     strokeTerminate();
-    if (selected_groups.size() > 1 && tmp_coord_component) {
-        tmp_coord_component->resetStatus();
-    } else if (selected_groups.size() == 1) {
-        int group_id = *selected_groups.begin();
-        group_to_coord[group_id]->resetStatus();
-    }
+    //    if (selected_groups.size() > 1 && tmp_coord_component) {
+    //        tmp_coord_component->resetStatus();
+    //    } else if (selected_groups.size() == 1) {
+    //        int group_id = *selected_groups.begin();
+    //        // group_to_coord[group_id]->resetStatus();
+    //    }
 }
 
 void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
@@ -588,34 +586,34 @@ void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
         p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
         // update objects
         Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-        if (selected_groups.size() > 1 && tmp_coord_component) {
-            transform = tmp_coord_component->updatePosition(c_pos - p_pos);
-        } else if (selected_groups.size() == 1) {
-            int group_id = *selected_groups.begin();
-            // cout<<"group id="<<group_id<<endl;
-            transform = group_to_coord[group_id]->updatePosition(c_pos - p_pos);
-        }
-        for (auto &group_id : selected_groups) {
-            for (auto &obj_id : group_to_object[group_id]) {
-                // cout<<"obj id="<<obj_id<<endl;
-                objects[obj_id]->objectTransform(transform);
-            }
-        }
-        bvhRebuild();
+        //        if (selected_groups.size() > 1 && tmp_coord_component) {
+        //            transform = tmp_coord_component->updatePosition(c_pos - p_pos);
+        //        } else if (selected_groups.size() == 1) {
+        //            int group_id = *selected_groups.begin();
+        //            // cout<<"group id="<<group_id<<endl;
+        //            // transform = group_to_coord[group_id]->updatePosition(c_pos - p_pos);
+        //        }
+        //        for (auto &group_id : selected_groups) {
+        //            for (auto &obj_id : group_to_object[group_id]) {
+        //                // cout<<"obj id="<<obj_id<<endl;
+        //                objects[obj_id]->objectTransform(transform);
+        //            }
+        //        }
+        //        bvhRebuild();
     }
 }
 
 void Scene::switchCoordinateComponent(CoordinateMode mode) {
     cout << "switch, group size=" << selected_groups.size() << endl;
-    if (selected_groups.size() > 1 && tmp_coord_component) {
-        cout << "in switch" << endl;
-        tmp_coord_component->switchComponentMode(mode);
-        display_coord = true;
-    } else if (selected_groups.size() == 1) {
-        int group_id = *selected_groups.begin();
-        group_to_coord[group_id]->switchComponentMode(mode);
-        display_coord = true;
-    }
+    //    if (selected_groups.size() > 1 && tmp_coord_component) {
+    //        cout << "in switch" << endl;
+    //        tmp_coord_component->switchComponentMode(mode);
+    //        display_coord = true;
+    //    } else if (selected_groups.size() == 1) {
+    //        int group_id = *selected_groups.begin();
+    //        // group_to_coord[group_id]->switchComponentMode(mode);
+    //        display_coord = true;
+    //    }
 }
 
 void Scene::updateWheelMove(QPointF &delta) {
@@ -634,7 +632,7 @@ void Scene::updateWheelMove(QPointF &delta) {
 
 void Scene::cameraMove(Direction dir) {
     float scale_factor = 0.1;
-    BoundBox3f &box = bvh.getRootBoundBox();
+    BoundBox3f box = bvh.getRootBoundBox();
     float avg_len = (box.length(0) + box.length(1) + box.length(2)) / 3.0;
     float move_rate = std::max(1.0f, scale_factor * avg_len);
     Vector3f move_vec(0.0, 0.0, 0.0);
@@ -744,14 +742,6 @@ void Scene::renderGameView() {
 
     if (active_stroke) {
         active_stroke->strokeDisplay();
-    }
-    if (display_coord) {
-        if (selected_groups.size() > 1 && tmp_coord_component) {
-            tmp_coord_component->render();
-        } else if (selected_groups.size() == 1) {
-            int group_id = *selected_groups.begin();
-            group_to_coord[group_id]->render();
-        }
     }
     if (terrain)
         terrain->render();

@@ -156,7 +156,7 @@ void Rotator::renderFace() {
     coord_shader.shaderRelease();
 }
 
-CoordinateComponentor::CoordinateComponentor()
+CoordinateComponentor::CoordinateComponentor(Scene *sc)
     : cube_center(0.1, 0.1, 0.1), cube_x(0.4, 0.05, 0.05), cube_y(0.05, 0.4, 0.05), cube_z(0.05, 0.05, 0.4),
       scale_x(0.1, 0.1, 0.1), scale_y(0.1, 0.1, 0.1), scale_z(0.1, 0.1, 0.1),
       translate_mat(Eigen::Matrix4f::Identity()), scale_mat(Eigen::Matrix4f::Identity()),
@@ -193,6 +193,8 @@ CoordinateComponentor::CoordinateComponentor()
     scale_x.objectTranslate(Eigen::Vector3f(0.3, 0.0, 0.0));
     scale_y.objectTranslate(Eigen::Vector3f(0.0, 0.3, 0.0));
     scale_z.objectTranslate(Eigen::Vector3f(0.0, 0.0, 0.3));
+
+    addToScene(sc);
 }
 
 void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
@@ -693,10 +695,15 @@ void CoordinateComponentor::render() {
             move_y.renderSilhouette();
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
             move_z.renderSilhouette();
+        std::cout << "1" << std::endl;
         cube_center.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
+        std::cout << "2" << std::endl;
         move_x.renderFace();
+        std::cout << "3" << std::endl;
         move_y.renderFace();
+        std::cout << "4" << std::endl;
         move_z.renderFace();
+        std::cout << "5" << std::endl;
         break;
     case SCALE_MODE:
         if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)

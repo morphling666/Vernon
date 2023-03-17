@@ -32,7 +32,7 @@ enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPO
 
 class CoordinateComponentor {
 public:
-    CoordinateComponentor();
+    CoordinateComponentor(Scene *sc = nullptr);
     CoordinateComponentor(const Eigen::Vector3f &axis_x_, const Eigen::Vector3f &axis_y_,
                           const Eigen::Vector3f &axis_z_);
     void updateOrigin(const Eigen::Vector3f &o);

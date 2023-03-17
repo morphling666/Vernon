@@ -85,7 +85,49 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
 
 void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
-    bvh.rayIntersect(ray, mesh_inter);
+    // bvh.rayIntersect(ray, mesh_inter);
+    mesh_inter.t = numeric_limits<float>::max();
+    int size = faces_index.size();
+    for (int i = 0; i < size; ++i) {
+        int face_vertex_size = faces_index[i].size();
+        for (int j = 1; j < face_vertex_size - 1; ++j) {
+            Vector3f v0 = vertex_position[faces_index[i][0]];
+            Vector3f v1 = vertex_position[faces_index[i][j]];
+            Vector3f v2 = vertex_position[faces_index[i][j + 1]];
+            Vector3f e1 = v1 - v0;
+            Vector3f e2 = v2 - v0;
+            Vector3f P = ray.direction.cross(e2);
+            Vector3f T;
+            float det = P.dot(e1);
+            if (det > 0)
+                T = ray.position - v0;
+            else {
+                T = v0 - ray.position;
+                det = -det;
+            }
+            if (det < 1e-10) {
+                continue;
+            }
+            float u = T.dot(P);
+            // cout<<"u = "<<u<<endl;
+            if (u < 0.0 || u > det)
+                continue;
+            Vector3f Q = T.cross(e1);
+            float v = ray.direction.dot(Q);
+            // cout<<"v = "<<u<<endl;
+            if (v < 0.0 || u + v > det)
+                continue;
+            float t = e2.dot(Q);
+            t /= det;
+
+            if (t < mesh_inter.t && t > 0.01) {
+                mesh_inter.is_hit = true;
+                mesh_inter.t = t;
+                mesh_inter.face_id = i;
+                break;
+            }
+        }
+    }
     if (intersection.type == OBJECT_INTERSECTION) {
         static_cast<ObjectIntersection &>(intersection).t = mesh_inter.t;
         static_cast<ObjectIntersection &>(intersection).is_hit = mesh_inter.is_hit;
@@ -145,96 +187,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
         intersection.t = mesh_inter.t;
         intersection.is_hit = mesh_inter.is_hit;
     }
-    //    intersect.t = numeric_limits<float>::max();
-    //    int size = faces_index.size();
-    //    for (int i = 0; i < size; ++i) {
-    //        int face_vertex_size = faces_index[i].size();
-    //        for (int j = 1; j < face_vertex_size - 1; ++j) {
-    //            Vector3f v0 = true_vertex_position[faces_index[i][0]];
-    //            Vector3f v1 = true_vertex_position[faces_index[i][j]];
-    //            Vector3f v2 = true_vertex_position[faces_index[i][j + 1]];
-    //            Vector3f e1 = v1 - v0;
-    //            Vector3f e2 = v2 - v0;
-    //            Vector3f P = ray.direction.cross(e2);
-    //            Vector3f T;
-    //            float det = P.dot(e1);
-    //            if (det > 0)
-    //                T = ray.position - v0;
-    //            else {
-    //                T = v0 - ray.position;
-    //                det = -det;
-    //            }
-    //            if (det < 1e-10) {
-    //                continue;
-    //            }
-    //            float u = T.dot(P);
-    //            // cout<<"u = "<<u<<endl;
-    //            if (u < 0.0 || u > det)
-    //                continue;
-    //            Vector3f Q = T.cross(e1);
-    //            float v = ray.direction.dot(Q);
-    //            // cout<<"v = "<<u<<endl;
-    //            if (v < 0.0 || u + v > det)
-    //                continue;
-    //            float t = e2.dot(Q);
-    //            t /= det;
-
-    //            if (t < intersect.t && t > 0.01) {
-    //                intersect.is_hit = true;
-    //                intersect.t = t;
-    //                break;
-    //            }
-    //        }
-    //    }
 }
-
-// MeshIntersection PolygonMesh::rayIntersectWithMesh(Ray3f &ray) {
-//    MeshIntersection intersect;
-//    intersect.t = numeric_limits<float>::max();
-//    int size = faces_index.size();
-//    for (int i = 0; i < size; ++i) {
-//        int face_vertex_size = faces_index[i].size();
-//        for (int j = 1; j < face_vertex_size - 1; ++j) {
-//            Vector3f v0 = true_vertex_position[faces_index[i][0]];
-//            Vector3f v1 = true_vertex_position[faces_index[i][j]];
-//            Vector3f v2 = true_vertex_position[faces_index[i][j + 1]];
-//            Vector3f e1 = v1 - v0;
-//            Vector3f e2 = v2 - v0;
-//            Vector3f P = ray.direction.cross(e2);
-//            Vector3f T;
-//            float det = P.dot(e1);
-//            if (det > 0)
-//                T = ray.position - v0;
-//            else {
-//                T = v0 - ray.position;
-//                det = -det;
-//            }
-//            if (det < 1e-10) {
-//                continue;
-//            }
-//            float u = T.dot(P);
-//            // cout<<"u = "<<u<<endl;
-//            if (u < 0.0 || u > det)
-//                continue;
-//            Vector3f Q = T.cross(e1);
-//            float v = ray.direction.dot(Q);
-//            // cout<<"v = "<<u<<endl;
-//            if (v < 0.0 || u + v > det)
-//                continue;
-//            float t = e2.dot(Q);
-//            t /= det;
-
-//            if (t < intersect.t && t > 0.01) {
-//                intersect.is_hit = true;
-//                intersect.t = t;
-//                intersect.face_index = i;
-//                intersect.hit_pos = ray.position + t * ray.direction;
-//                break;
-//            }
-//        }
-//    }
-//    return intersect;
-//}
 
 void PolygonMesh::initShader() {
     string vert = vernon_base_dir + "shaders/default_vertex.vert";
@@ -243,12 +196,7 @@ void PolygonMesh::initShader() {
     vert = vernon_base_dir + "shaders/default_edge.vert";
     frag = vernon_base_dir + "shaders/default_edge.frag";
     edgeShader.shaderInit(vert, frag);
-    //    vert = vernon_base_dir + "shaders/default.vert";
-    //    frag = vernon_base_dir + "shaders/default.frag";
-    //    faceShader.shaderInit(vert, frag);
-    vert = vernon_base_dir + "shaders/coordinate.vert";
-    frag = vernon_base_dir + "shaders/coordinate.frag";
-    coordShader.shaderInit(vert, frag);
+
     vert = vernon_base_dir + "shaders/ssr.vert";
     frag = vernon_base_dir + "shaders/ssr.frag";
     GlobalIllumionShader.shaderInit(vert, frag);
@@ -349,128 +297,123 @@ void PolygonMesh::renderFace() {
         uv_mapping->renderEdge();
         return;
     }*/
-    //    Camera *camera = viewers->getCamera();
-    //    for (auto &l : viewers->getLight()) {
-    //        std::unique_ptr<Light> &light = l.second;
-    //        if (!globalIllumination) {
-    //            for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-    //                Shader &shader = mg->second.material->shader;
-    //                shader.shaderBind();
-    //                shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
-    //                int shadowMap = shader.allocateSamplerID();
-    //                shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
+    Camera *camera = viewers->getCamera();
+    for (auto &l : viewers->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        if (!globalIllumination) {
+            for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+                Shader &shader = mg->second.material->shader;
+                shader.shaderBind();
+                shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+                int shadowMap = shader.allocateSamplerID();
+                shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
 
-    //                Texture tex;
-    //                tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+                Texture tex;
+                tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
-    //                glm::mat4x4 projection = viewers->getProjection();
-    //                glm::mat4x4 view = viewers->getView();
-    //                shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    //                shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    //                shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+                shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+                shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+                shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-    //                shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
-    //                shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
-    //                if (light->type == DIRECTIONAL_LIGHT) {
-    //                    DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-    //                    shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
-    //                    shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
-    //                } else if (light->type == POINT_LIGHT) {
-    //                    PointLight *pl = dynamic_cast<PointLight *>(light.get());
-    //                    shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
-    //                    shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
-    //                    shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
-    //                    shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
-    //                } else if (light->type == SPOT_LIGHT) {
-    //                    SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
-    //                    shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
-    //                    shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
-    //                    shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
-    //                    shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
-    //                    shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
-    //                    shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
-    //                    shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
-    //                    shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
-    //                }
-    //                shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
-    //                prepareForRender();
-    //                shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
-    //                mg->second.material->loadUniformData();
+                shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+                shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+                if (light->type == DIRECTIONAL_LIGHT) {
+                    DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                    shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+                } else if (light->type == POINT_LIGHT) {
+                    PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                    shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                    shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
+                    shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
+                    shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
+                } else if (light->type == SPOT_LIGHT) {
+                    SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                    shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                    shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                    shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
+                    shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
+                    shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
+                    shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
+                    shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
+                }
+                shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+                prepareForRender();
+                shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
+                mg->second.material->loadUniformData();
 
-    //                GLuint EBO;
-    //                glGenBuffers(1, &EBO);
-    //                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    //                glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-    //                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-    //                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+                GLuint EBO;
+                glGenBuffers(1, &EBO);
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
 
-    //                glDeleteBuffers(1, &EBO);
-    //                glDeleteVertexArrays(1, &VAO);
-    //                glDeleteBuffers(1, &VBO);
+                glDeleteBuffers(1, &EBO);
+                glDeleteVertexArrays(1, &VAO);
+                glDeleteBuffers(1, &VBO);
 
-    //                shader.shaderRelease();
-    //            }
-    //        } else {
-    //            GlobalIllumionShader.shaderBind();
-    //            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "lightMVP");
+                shader.shaderRelease();
+            }
+        } else {
+            GlobalIllumionShader.shaderBind();
+            GlobalIllumionShader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
 
-    //            glm::mat4x4 projection = viewers->getProjection();
+            GlobalIllumionShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            GlobalIllumionShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+            GlobalIllumionShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-    //            glm::mat4x4 view = viewers->getView();
-    //            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    //            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    //            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+            GlobalIllumionShader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
+            GlobalIllumionShader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                GlobalIllumionShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "uLightDir");
+                GlobalIllumionShader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                GlobalIllumionShader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+            }
+            GlobalIllumionShader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
 
-    //            GlobalIllumionShader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
-    //            GlobalIllumionShader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
-    //            if (light->type == DIRECTIONAL_LIGHT) {
-    //                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-    //                GlobalIllumionShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "uLightDir");
-    //                GlobalIllumionShader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
-    //            } else if (light->type == POINT_LIGHT) {
-    //                PointLight *pl = dynamic_cast<PointLight *>(light.get());
-    //                GlobalIllumionShader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
-    //            }
-    //            GlobalIllumionShader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+            int diffuseMap = GlobalIllumionShader.allocateSamplerID();
+            GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
+            Texture tex;
+            tex.bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
 
-    //            int diffuseMap = GlobalIllumionShader.allocateSamplerID();
-    //            GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
-    //            Texture tex;
-    //            tex.bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
+            int depthMap = GlobalIllumionShader.allocateSamplerID();
+            GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
+            tex.bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
 
-    //            int depthMap = GlobalIllumionShader.allocateSamplerID();
-    //            GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
-    //            tex.bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
+            int normalMap = GlobalIllumionShader.allocateSamplerID();
+            GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
+            tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
 
-    //            int normalMap = GlobalIllumionShader.allocateSamplerID();
-    //            GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
-    //            tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
+            int shadowMap = GlobalIllumionShader.allocateSamplerID();
+            GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
+            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
 
-    //            int shadowMap = GlobalIllumionShader.allocateSamplerID();
-    //            GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
-    //            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
+            int posMap = GlobalIllumionShader.allocateSamplerID();
+            GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
+            tex.bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
 
-    //            int posMap = GlobalIllumionShader.allocateSamplerID();
-    //            GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
-    //            tex.bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
+            prepareForRender();
 
-    //            prepareForRender();
+            for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+                GLuint EBO;
+                glGenBuffers(1, &EBO);
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+                glDeleteBuffers(1, &EBO);
+            }
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
 
-    //            for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
-    //                GLuint EBO;
-    //                glGenBuffers(1, &EBO);
-    //                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    //                glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-    //                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-    //                glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-    //                glDeleteBuffers(1, &EBO);
-    //            }
-    //            glDeleteVertexArrays(1, &VAO);
-    //            glDeleteBuffers(1, &VBO);
-
-    //            GlobalIllumionShader.shaderRelease();
-    //        }
-    //    }
+            GlobalIllumionShader.shaderRelease();
+        }
+    }
 }
 
 void PolygonMesh::prepareForRender() {
@@ -902,7 +845,6 @@ unique_ptr<vector<int>> PolygonMesh::getAdjacentVertexOfEdge(int u, int v) {
 //}
 
 void PolygonMesh::buildHierachyBoundBox() {
-    true_vertex_position.resize(max_vert_idx, Vector3f::Zero());
     float min_x = numeric_limits<float>::max();
     float min_y = numeric_limits<float>::max();
     float min_z = numeric_limits<float>::max();
@@ -912,7 +854,7 @@ void PolygonMesh::buildHierachyBoundBox() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector4f tmp_vertex(it->second->position(0), it->second->position(1), it->second->position(2), 1.0);
         tmp_vertex = transform.getModelMatrix() * tmp_vertex;
-        true_vertex_position[it->first] = Vector3f(tmp_vertex.x(), tmp_vertex.y(), tmp_vertex.z());
+        vertex_position[it->first] = Vector3f(tmp_vertex.x(), tmp_vertex.y(), tmp_vertex.z());
         min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
         min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
         min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
@@ -922,34 +864,40 @@ void PolygonMesh::buildHierachyBoundBox() {
         max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
     }
     aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
+    auto begin = std::chrono::steady_clock::now();
+    auto begin_ms = chrono::duration_cast<chrono::milliseconds>(begin.time_since_epoch());
+    //    min_x = numeric_limits<float>::max();
+    //    min_y = numeric_limits<float>::max();
+    //    min_z = numeric_limits<float>::max();
+    //    max_x = -min_x;
+    //    max_y = -min_y;
+    //    max_z = -min_z;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        int face_id = it->first;
+        min_x = numeric_limits<float>::max();
+        min_y = numeric_limits<float>::max();
+        min_z = numeric_limits<float>::max();
+        max_x = -min_x;
+        max_y = -min_y;
+        max_z = -min_z;
+        for (auto &v_id : faces_index[face_id]) {
+            min_x = vertex_position[v_id].x() < min_x ? vertex_position[v_id].x() : min_x;
+            min_y = vertex_position[v_id].y() < min_y ? vertex_position[v_id].y() : min_y;
+            min_z = vertex_position[v_id].z() < min_z ? vertex_position[v_id].z() : min_z;
 
-    //    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-    //        std::shared_ptr<MeshGroup> sub_mesh = make_shared<MeshGroup>(this);
-    //        sub_mesh->face_index.insert(it->first);
-    //        min_x = numeric_limits<float>::max();
-    //        min_y = numeric_limits<float>::max();
-    //        min_z = numeric_limits<float>::max();
-    //        max_x = -min_x;
-    //        max_y = -min_y;
-    //        max_z = -min_z;
-    //        for(size_t i = 0; i < faces_index[it->first].size(); ++i) {
-    //            Vector3f tmp_vertex = true_vertex_position[faces_index[it->first][i]];
-    //            sub_mesh->vertex_index.insert(faces_index[it->first][i]);
-    //            min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
-    //            min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
-    //            min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
+            max_x = vertex_position[v_id].x() > max_x ? vertex_position[v_id].x() : max_x;
+            max_y = vertex_position[v_id].y() > max_y ? vertex_position[v_id].y() : max_y;
+            max_z = vertex_position[v_id].z() > max_z ? vertex_position[v_id].z() : max_z;
+        }
+        it->second->aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
+    }
+    std::cout << "face size=" << face_map.size() << std::endl;
+    bvh.buildBVHTree(
+        face_map.begin(), face_map.end(), [](auto it) { return it->second; }, face_map.size(), BVHTree::HLBVH);
 
-    //            max_x = tmp_vertex.x() > max_x ? tmp_vertex.x() : max_x;
-    //            max_y = tmp_vertex.y() > max_y ? tmp_vertex.y() : max_y;
-    //            max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
-    //        }
-    //        sub_mesh->box.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
-    //        hierarchy_mesh.emplace_back(sub_mesh);
-    //    }
-
-    //    cout<<"start build bvh"<<endl;
-    //    bvh.buildBVHTree(hierarchy_mesh);
-    // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
+    auto end = std::chrono::steady_clock::now();
+    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
+    printf("bvh build cost=%lf\n", end_ms.count() - begin_ms.count());
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {

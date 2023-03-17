@@ -3,7 +3,9 @@
 
 namespace Vernon {
 
-Transform::Transform(Transform *p) : parent(p) {
+Transform::Transform(Transform *p)
+    : m_translation(VernonMatrix4::Identity()), m_rotation(VernonMatrix4::Identity()),
+      m_scale(VernonMatrix4::Identity()), parent(p) {
     position.setZero();
     local_position.setZero();
     axis_z = VernonVector3(0.0, 0.0, 1.0);
@@ -97,10 +99,6 @@ void Transform::setParent(Transform *p) {
 
         //        std::cout << "===================="<<std::endl;
     }
-}
-
-VernonMatrix4 Transform::getViewMatrix() {
-    return TransformUtils::lookAt(local_position, local_position + local_axis_z, local_up);
 }
 
 VernonVector3 Transform::mapFromGlobalToLocalPoint(const VernonVector3 &pos) {

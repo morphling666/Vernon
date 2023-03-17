@@ -9,8 +9,7 @@ struct VertexTest : public Primitive {
         aabb.buildBox(min_v, max_v);
         centroid = pos;
     }
-    Intersection rayIntersect(const Ray3f &ray) override {
-        Intersection inter;
+    void rayIntersection(const Ray3f &ray, Intersection &inter) override {
         VernonVector3 restrict_dir = position - ray.position;
         float one_minus_costheta = 1.0 - restrict_dir.normalized().dot(ray.direction);
         //std::cout<<"costheta pos="<<one_minus_costheta<<std::endl;
@@ -19,7 +18,6 @@ struct VertexTest : public Primitive {
             inter.t = restrict_dir.norm();
             //std::cout<<"hit pos="<<ray.position + inter.t * ray.direction <<std::endl;
         }
-        return inter;
     }
     VernonVector3 position;
 };
@@ -44,7 +42,8 @@ int main() {
     BVHTree bvh(primitives.begin(), primitives.end(), BVHTree::HLBVH);
     //BVHTree bvh(primitives.begin(), primitives.end());
     std::cout << "build bvh end" <<std::endl;
-    Intersection intersect = bvh.rayIntersect(Ray3f(Vernon::VernonVector3(0, 0, 0), VernonVector3(1, 1, 1)));
+    Intersection intersect;
+    bvh.rayIntersect(Ray3f(Vernon::VernonVector3(0, 0, 0), VernonVector3(1, 1, 1)), intersect);
     std::cerr << "inter=" << intersect.is_hit<<",t="<<intersect.t<<std::endl;
     int size = primitives.size();
     for (int i = 0; i < size; ++i)

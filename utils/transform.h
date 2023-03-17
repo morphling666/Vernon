@@ -19,14 +19,12 @@ public:
     VernonMatrix4 &getTranslation() { return m_translation; }
     VernonMatrix4 &getRotation() { return m_rotation; }
     VernonMatrix4 &getScale() { return m_scale; }
-    VernonMatrix4 &getProjection() { return m_projection; }
 
     float &scaleX() { return m_scale(0, 0); }
     float &scaleY() { return m_scale(1, 1); }
     float &scaleZ() { return m_scale(2, 2); }
 
     VernonMatrix4 getModelMatrix() { return m_translation * m_rotation * m_scale; }
-    VernonMatrix4 getViewMatrix();
     void translate(const Eigen::Vector3f &offset);
     void rotate(float angle, const Eigen::Vector3f &axis);
     void scale(const Eigen::Vector3f &scale_factor);
@@ -45,8 +43,6 @@ public:
     VernonMatrix4 m_translation;
     VernonMatrix4 m_rotation;
     VernonMatrix4 m_scale;
-
-    VernonMatrix4 m_projection;
 
     VernonVector3 scale_factor;
     VernonVector3 local_scale_factor;
