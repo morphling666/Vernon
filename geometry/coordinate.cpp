@@ -695,15 +695,10 @@ void CoordinateComponentor::render() {
             move_y.renderSilhouette();
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
             move_z.renderSilhouette();
-        std::cout << "1" << std::endl;
         cube_center.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
-        std::cout << "2" << std::endl;
         move_x.renderFace();
-        std::cout << "3" << std::endl;
         move_y.renderFace();
-        std::cout << "4" << std::endl;
         move_z.renderFace();
-        std::cout << "5" << std::endl;
         break;
     case SCALE_MODE:
         if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)

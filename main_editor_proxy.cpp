@@ -6,7 +6,6 @@ namespace Vernon {
 MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_state(ObjectEditMode) {
     scene.reset(new Scene(width(), height()));
     scene->setCurrentWindow(w);
-    coordinator = std::make_unique<CoordinateComponentor>(scene.get());
     transition<const VernonVector2 &>(ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                       ObjectEditMode,
                                       [this](const VernonVector2 &screen_pos) -> bool {
@@ -719,7 +718,7 @@ void MainEditorProxy::initScene() {
     //                                                               Eigen::Vector3f(0.0f, 0.0f, -1.0f));
     // camera.position = Eigen::Vector3f(0.0f, 80, 300);
     // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-
+    coordinator = std::make_unique<CoordinateComponentor>(scene.get());
     VernonTimer::sceneStartup();
 }
 
@@ -735,9 +734,7 @@ void MainEditorProxy::render() {
     bool transform_mode = cur_state == ObjectTransformMode || cur_state == VertexTransformMode ||
                           cur_state == EdgeTransformMode || cur_state == FaceTransformMode;
     if (coordinator && transform_mode) {
-        std::cout << "coord render" << std::endl;
         coordinator->render();
-        std::cout << "coord render end" << std::endl;
     }
     auto end = std::chrono::steady_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());

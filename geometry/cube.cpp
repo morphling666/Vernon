@@ -34,23 +34,18 @@ void Cube::changeToCoordinatesShader() {
 
 void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     coord_shader.shaderBind();
-    std::cout << "before get camera" << std::endl;
     Camera *camera = viewers->getCamera();
     Eigen::Vector3f color = rgb;
-    std::cout << "after get camera" << std::endl;
     coord_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     coord_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
     coord_shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
-    std::cout << "before prepare render" << std::endl;
     prepareForRender();
-    std::cout << "after prepare render" << std::endl;
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        std::cout << "triangle buffer=" << triangle_index_buffer[mg->first].size() << std::endl;
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
                      triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
         glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
