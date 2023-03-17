@@ -1,3 +1,4 @@
+[![CI](https://github.com/morphling666/Vernon/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/morphling666/Vernon/actions/workflows/main.yml)
 Vernon
 ===
 Powerful Graphics Engine
@@ -33,4 +34,3 @@ cmake build binary path
 $ build/Vernon
 ```
 
-[![CI](https://github.com/morphling666/Vernon/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/morphling666/Vernon/actions/workflows/main.yml)
