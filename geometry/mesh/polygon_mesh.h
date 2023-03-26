@@ -54,7 +54,7 @@ struct MeshFaceIntersection : public ObjectIntersection {
 struct MeshEdgeIntersection : public ObjectIntersection {
     MeshEdgeIntersection() : ObjectIntersection() { type = MESHEDGE_INTERSECTION; }
     MeshEdgeIntersection(bool hit_, float step) : ObjectIntersection(hit_, step) { type = MESHEDGE_INTERSECTION; }
-    std::pair<int, int> edge_id;
+    uint64_t edge_id;
 };
 
 struct MeshVertexIntersection : public ObjectIntersection {
@@ -152,10 +152,10 @@ public:
     void renderGeodesic() override;
     void renderSilhouette() override;
     // transform model
-    void objectTranslate(const Eigen::Vector3f &offset) override;
-    void objectScale(const Eigen::Vector3f &sc) override;
-    void objectRotate(float angle, const Eigen::Vector3f &axis) override;
-    void objectTransform(const Eigen::Matrix4f &trans) override;
+    void primitiveTranslate(const Eigen::Vector3f &offset) override;
+    void primitiveScale(const Eigen::Vector3f &sc) override;
+    void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
+    void primitiveTransform(const Eigen::Matrix4f &trans) override;
 
     void enableGlobalIllumination() { globalIllumination = true; }
     void disableGlobalIllumination() { globalIllumination = false; }
@@ -226,6 +226,7 @@ public:
     void meshUpdate() {
         centroid.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+            it->second->updatePosition();
             centroid += it->second->position;
         }
         centroid /= vertex_map.size();
@@ -300,6 +301,7 @@ protected:
     std::unordered_map<int, HalfEdgeVertex *> vertex_map;
     std::map<std::pair<int, int>, HalfEdgeEdge *> edge_map;
     std::unordered_map<int, HalfEdgeFace *> face_map;
+    std::unordered_map<uint64_t, MeshEdge *> unique_edge_map;
     // mesh may have several boundries
     std::vector<Boundry> boundries;
     // silhouette edges index

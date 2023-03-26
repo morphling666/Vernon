@@ -41,19 +41,6 @@ float BRDF::computeDiffuse(Vector3f &normal, Ray3f &ray) {
 
 void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
 
-Eigen::Vector3f Scene::projectionSpaceToWorldSpace(const Eigen::Vector3f &proj_vec) {
-    VernonVector4 sc_pos(proj_vec.x(), proj_vec.y(), proj_vec.z(), 1.0);
-    // glm::vec4 sc_pos(proj_vec.x(), proj_vec.y(), proj_vec.z(), 1.0);
-    VernonVector4 world_pos = (active_camera->projection * active_camera->view).inverse() * sc_pos;
-    return Eigen::Vector3f(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
-}
-
-Eigen::Vector3f Scene::worldSpaceToProjectionSpace(const Eigen::Vector3f &world_vec) {
-    VernonVector4 world_pos(world_vec.x(), world_vec.y(), world_vec.z(), 1.0);
-    VernonVector4 sc_pos = active_camera->projection * active_camera->view * world_pos;
-    return Eigen::Vector3f(sc_pos.x() / sc_pos.w(), sc_pos.y() / sc_pos.w(), sc_pos.z() / sc_pos.w());
-}
-
 void Scene::hitObject(QPointF &pos, bool keep) {
     VernonVector4 sc_pos;
     sc_pos.x() = (pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
@@ -198,7 +185,7 @@ void Scene::bvhRebuild() {
     //        return (*it).get();
     //    });
     bvh.buildBVHTree(
-        objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size());
+        objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size(), BVHTree::HLBVH);
 }
 
 void Scene::objectUpdate() {
@@ -233,6 +220,7 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     object_to_index[obj] = index;
     current_object_ids.insert(index);
     obj->addToScene(this);
+    obj->transform.setParent(&transform);
     // per object per group in initial state
     unordered_set<int> tmp;
     tmp.insert(index);

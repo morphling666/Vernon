@@ -34,23 +34,15 @@ enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 class Scene {
 public:
-    Scene() {
-        current_window = nullptr;
+    Scene(QOpenGLWidget *window = nullptr) {
+        current_window = window;
         renderMode = ENABLE_FACE;
         enableGlobalIllumination = false;
-        active_camera = NULL;
-    }
-    Scene(int scr_width, int scr_height) {
-        current_window = nullptr;
-        renderMode = ENABLE_FACE;
-        enableGlobalIllumination = false;
-        screenWidth = scr_width;
-        screenHeight = scr_height;
-        active_camera = NULL;
+        active_camera = nullptr;
     }
     void setName(std::string name) { scene_name = name; }
-    int width() { return current_window->width(); }
-    int height() { return current_window->height(); }
+    inline int width() { return current_window->width(); }
+    inline int height() { return current_window->height(); }
     QOpenGLWidget *getWindow() { return current_window; }
     // save scene
     void serialize(BinarySerializer &s);
@@ -135,38 +127,14 @@ public:
     void initScene();
     void initEditView();
 
-    Eigen::Vector3f projectionSpaceToWorldSpace(const Eigen::Vector3f &proj_vec);
-    Eigen::Vector3f worldSpaceToProjectionSpace(const Eigen::Vector3f &world_vec);
-    //    glm::mat4 &getProjection() { return active_camera->projection; }
-    //    glm::mat4 &getModel() { return active_camera->model; }
-    //    glm::mat4 &getView() { return active_camera->view; }
-    glm::mat4 &getProjection() {
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) {
-                projection[i][j] = active_camera->projection(j, i);
-            }
-        }
-        return projection;
+    inline Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &proj_vec) {
+        return active_camera->NDCSpaceToWorldSpace(proj_vec);
     }
-    glm::mat4 &getModel() {
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) {
-                model[i][j] = active_camera->model(j, i);
-            }
-        }
-        return model;
-    }
-    glm::mat4 &getView() {
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) {
-                view[i][j] = active_camera->view(j, i);
-            }
-        }
-        return view;
+    inline Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_vec) {
+        return active_camera->worldSpaceToNDCSpace(world_vec);
     }
     std::unordered_map<int, std::unique_ptr<Light>> &getLight() { return lights; }
-    int getScreenWidth() { return screenWidth; }
-    int getScreenHeigth() { return screenHeight; }
+
     Camera *getCamera() { return active_camera; }
     Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
     std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
@@ -246,9 +214,9 @@ private:
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
     // std::vector<Light> lights;
     // std::vector<std::unique_ptr<Light>> lights;
-    glm::mat4 projection;
-    glm::mat4 model;
-    glm::mat4 view;
+    //    glm::mat4 projection;
+    //    glm::mat4 model;
+    //    glm::mat4 view;
 
     int screenWidth;
     int screenHeight;

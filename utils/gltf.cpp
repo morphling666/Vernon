@@ -1274,7 +1274,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
             }
             obj->meshFinalized();
             // obj->setTransform(transform);
-            obj->objectTransform(transform);
+            obj->primitiveTransform(transform);
             sc->AddObject(obj);
         }
     } else {

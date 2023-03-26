@@ -1,90 +1,134 @@
 #include "transform.h"
 #include "utils.h"
 
+#include <stack>
+
 namespace Vernon {
 
 Transform::Transform(Transform *p)
     : m_translation(VernonMatrix4::Identity()), m_rotation(VernonMatrix4::Identity()),
-      m_scale(VernonMatrix4::Identity()), parent(p) {
-    position.setZero();
-    local_position.setZero();
-    axis_z = VernonVector3(0.0, 0.0, 1.0);
-    local_axis_z = axis_z;
-    up = VernonVector3(0.0, 1.0, 0.0);
-    local_up = up;
-    root = this;
+      m_scale(VernonMatrix4::Identity()), prev_translation(VernonMatrix4::Identity()),
+      prev_rotation(VernonMatrix4::Identity()), prev_scale(VernonMatrix4::Identity()), parent(p), fixed(false) {
+    origin.setZero();
+    local_origin.setZero();
     hierarchy_level = 0;
-    axis_y = VernonVector3(0.0, 1.0, 0.0);
     axis_x = VernonVector3(1.0, 0.0, 0.0);
-    local_axis_y = axis_y;
+    axis_y = VernonVector3(0.0, 1.0, 0.0);
+    axis_z = VernonVector3(0.0, 0.0, 1.0);
     local_axis_x = axis_x;
-    if (p) {
-        root = p->root;
-        hierarchy_level = p->hierarchy_level + 1;
-        local_position = p->mapFromGlobalToLocalPoint(position);
-        local_axis_x = p->mapFromGlobalToLocalDirection(axis_x);
-        local_axis_y = p->mapFromGlobalToLocalDirection(axis_y);
-        local_axis_z = p->mapFromGlobalToLocalDirection(axis_z);
-        local_up = p->mapFromGlobalToLocalDirection(up);
-    }
-}
-
-Transform::Transform(const VernonVector3 &pos, const VernonVector3 &forward_dir, const VernonVector3 &up_dir,
-                     Transform *p)
-    : position(pos), local_position(pos), axis_z(forward_dir.normalized()), local_axis_z(axis_z),
-      up(up_dir.normalized()), local_up(up), parent(p), root(this), hierarchy_level(0) {
-
-    axis_y = (up - up.dot(axis_z) * axis_z).normalized();
-    axis_x = axis_y.cross(axis_z);
     local_axis_y = axis_y;
-    local_axis_x = axis_x;
-    if (p) {
-        root = p->root;
-        hierarchy_level = p->hierarchy_level + 1;
-        local_position = p->mapFromGlobalToLocalPoint(position);
-        local_axis_x = p->mapFromGlobalToLocalDirection(axis_x);
-        local_axis_y = p->mapFromGlobalToLocalDirection(axis_y);
-        local_axis_z = p->mapFromGlobalToLocalDirection(axis_z);
-        local_up = p->mapFromGlobalToLocalDirection(up);
-    }
-}
-
-void Transform::initTransform(const VernonVector3 &pos, const VernonVector3 &forward_dir, const VernonVector3 &up_dir,
-                              Transform *p) {
-    position = pos;
-    local_position = pos;
-    axis_z = forward_dir.normalized();
     local_axis_z = axis_z;
-    up = up_dir.normalized();
-    local_up = up;
-    parent = p;
-    root = this;
-    hierarchy_level = 0;
-    axis_y = (up - up.dot(axis_z) * axis_z).normalized();
-    axis_x = axis_y.cross(axis_z);
-    local_axis_y = axis_y;
-    local_axis_x = axis_x;
     if (p) {
-        root = p->root;
         hierarchy_level = p->hierarchy_level + 1;
-        local_position = p->mapFromGlobalToLocalPoint(position);
-        local_axis_x = p->mapFromGlobalToLocalDirection(axis_x);
-        local_axis_y = p->mapFromGlobalToLocalDirection(axis_y);
-        local_axis_z = p->mapFromGlobalToLocalDirection(axis_z);
-        local_up = p->mapFromGlobalToLocalDirection(up);
+        local_origin = p->mapFromWorldToLocalPoint(origin);
+        local_axis_x = p->mapFromWorldToLocalDirection(axis_x);
+        local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
+        local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
+    }
+}
+
+Transform::Transform(const VernonVector3 &pos, Transform *p)
+    : m_translation(VernonMatrix4::Identity()), m_rotation(VernonMatrix4::Identity()),
+      m_scale(VernonMatrix4::Identity()), prev_translation(VernonMatrix4::Identity()),
+      prev_rotation(VernonMatrix4::Identity()), prev_scale(VernonMatrix4::Identity()), origin(pos), local_origin(pos),
+      parent(p), hierarchy_level(0), fixed(false) {
+
+    axis_x = VernonVector3(1.0, 0.0, 0.0);
+    axis_y = VernonVector3(0.0, 1.0, 0.0);
+    axis_z = VernonVector3(0.0, 0.0, 1.0);
+    local_axis_x = axis_x;
+    local_axis_y = axis_y;
+    local_axis_z = axis_z;
+    if (p) {
+        hierarchy_level = p->hierarchy_level + 1;
+        local_origin = p->mapFromWorldToLocalPoint(origin);
+        local_axis_x = p->mapFromWorldToLocalDirection(axis_x);
+        local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
+        local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
+    }
+}
+
+Transform::Transform(const VernonVector3 &pos, const VernonVector3 &x, const VernonVector3 &y, const VernonVector3 &z,
+                     Transform *p)
+    : m_translation(VernonMatrix4::Identity()), m_rotation(VernonMatrix4::Identity()),
+      m_scale(VernonMatrix4::Identity()), prev_translation(VernonMatrix4::Identity()),
+      prev_rotation(VernonMatrix4::Identity()), prev_scale(VernonMatrix4::Identity()), origin(pos), local_origin(pos),
+      axis_x(x.normalized()), axis_y(y.normalized()), axis_z(z.normalized()), parent(p), hierarchy_level(0),
+      fixed(false) {
+
+    local_axis_x = axis_x;
+    local_axis_y = axis_y;
+    local_axis_z = axis_z;
+    if (p) {
+        hierarchy_level = p->hierarchy_level + 1;
+        local_origin = p->mapFromWorldToLocalPoint(origin);
+        local_axis_x = p->mapFromWorldToLocalDirection(axis_x);
+        local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
+        local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
+    }
+}
+
+Transform::Transform(const Transform &trans) {
+    origin = trans.origin;
+    local_origin = trans.local_origin;
+    parent = trans.parent;
+    children = trans.children;
+    hierarchy_level = trans.hierarchy_level;
+    axis_x = trans.axis_x;
+    axis_y = trans.axis_y;
+    axis_z = trans.axis_z;
+    local_axis_x = trans.local_axis_x;
+    local_axis_y = trans.local_axis_y;
+    local_axis_z = trans.local_axis_z;
+    fixed = trans.fixed;
+}
+
+Transform &Transform::operator=(const Transform &trans) {
+    origin = trans.origin;
+    local_origin = trans.local_origin;
+    parent = trans.parent;
+    children = trans.children;
+    hierarchy_level = trans.hierarchy_level;
+    axis_x = trans.axis_x;
+    axis_y = trans.axis_y;
+    axis_z = trans.axis_z;
+    local_axis_x = trans.local_axis_x;
+    local_axis_y = trans.local_axis_y;
+    local_axis_z = trans.local_axis_z;
+    fixed = trans.fixed;
+    return *this;
+}
+
+void Transform::initTransform(const VernonVector3 &pos, const VernonVector3 &x, const VernonVector3 &y,
+                              const VernonVector3 &z, Transform *p) {
+    origin = pos;
+    local_origin = pos;
+    parent = p;
+    hierarchy_level = 0;
+    axis_x = x.normalized();
+    axis_y = y.normalized();
+    axis_z = z.normalized();
+    local_axis_x = axis_x;
+    local_axis_y = axis_y;
+    local_axis_z = axis_z;
+    if (p) {
+        hierarchy_level = p->hierarchy_level + 1;
+        local_origin = p->mapFromWorldToLocalPoint(origin);
+        local_axis_x = p->mapFromWorldToLocalDirection(axis_x);
+        local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
+        local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
     }
 }
 
 void Transform::setParent(Transform *p) {
     if (p) {
         parent = p;
-        root = p->root;
         hierarchy_level = p->hierarchy_level + 1;
-        local_position = p->mapFromGlobalToLocalPoint(position);
-        local_axis_x = p->mapFromGlobalToLocalDirection(axis_x);
-        local_axis_y = p->mapFromGlobalToLocalDirection(axis_y);
-        local_axis_z = p->mapFromGlobalToLocalDirection(axis_z);
-        local_up = p->mapFromGlobalToLocalDirection(up);
+        local_origin = p->mapFromWorldToLocalPoint(origin);
+        local_axis_x = p->mapFromWorldToLocalDirection(axis_x);
+        local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
+        local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
+        p->children.push_back(this);
         //        std::cout << "local_pos="<<local_position<<std::endl;
         //        std::cout << "local_x="<<local_axis_x<<std::endl;
         //        std::cout << "local_y="<<local_axis_y<<std::endl;
@@ -101,232 +145,226 @@ void Transform::setParent(Transform *p) {
     }
 }
 
-VernonVector3 Transform::mapFromGlobalToLocalPoint(const VernonVector3 &pos) {
+void Transform::setOrigin(const VernonVector3 &pos) {
+    origin = pos;
+    local_origin = mapFromWorldToLocalPoint(origin);
+}
+
+void Transform::useWorldProxy() {
+    proxy.reset(new Transform(origin, VernonVector3(1.0, 0.0, 0.0), VernonVector3(0.0, 1.0, 0.0),
+                              VernonVector3(0.0, 0.0, 1.0)));
+    proxy->setTransformable(false);
+    proxy->appendChild(this);
+}
+
+void Transform::useParentProxy() {
+    proxy.reset(new Transform(origin, parent->axis_x, parent->axis_y, parent->axis_z));
+    proxy->setTransformable(false);
+    proxy->appendChild(this);
+}
+
+void Transform::updateCoordinate() {
+    origin = mapFromLocalToWorldPoint(local_origin);
+    axis_x = mapFromLocalToWorldDirection(local_axis_x);
+    axis_y = mapFromLocalToWorldDirection(local_axis_y);
+    axis_z = mapFromLocalToWorldDirection(local_axis_z);
+    for (auto &child : children) {
+        child->updateCoordinate();
+    }
+}
+// world_pos:(5,4) level1:(1,1) (1,-1), o:(1,2) level2:(1,2) (2,-1), o:(3,2)
+// 9/sqrt(2)-1, 1/sqrt(2)-2
+VernonVector3 Transform::mapFromWorldToLocalPoint(const VernonVector3 &world_pos) {
     // move back to origin
-    VernonMatrix4 local_translation(VernonMatrix4::Identity());
-    for (int i = 0; i < 3; ++i) {
-        local_translation(i, 3) = -position(i);
-    }
-    // rotate to identity
-    VernonMatrix4 local_rotation(VernonMatrix4::Identity());
-    Eigen::Vector3f direction = axis_z;
-    Eigen::Vector3f v = (up - up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
-    local_rotation(0, 0) = -u.x();
-    local_rotation(0, 1) = -u.y();
-    local_rotation(0, 2) = -u.z();
-
-    local_rotation(1, 0) = v.x();
-    local_rotation(1, 1) = v.y();
-    local_rotation(1, 2) = v.z();
-
-    local_rotation(2, 0) = -direction.x();
-    local_rotation(2, 1) = -direction.y();
-    local_rotation(2, 2) = -direction.z();
-
-    return (local_rotation * local_translation * VernonVector4(pos.x(), pos.y(), pos.z(), 1.0)).head<3>();
+    if (!parent)
+        return world_pos;
+    VernonVector3 local_pos;
+    local_pos.x() = parent->axis_x.dot(world_pos);
+    local_pos.y() = parent->axis_y.dot(world_pos);
+    local_pos.z() = parent->axis_z.dot(world_pos);
+    return local_pos - parent->origin;
 }
 
-VernonVector3 Transform::mapFromLocalToGlobalPoint(const VernonVector3 &pos) {
-    VernonMatrix3 global_translation(VernonMatrix3::Identity());
-    for (int i = 0; i < 3; ++i) {
-        global_translation(i, 3) = position(i);
-    }
-    // rotate to identity
-    VernonMatrix3 global_rotation(VernonMatrix3::Identity());
-    Eigen::Vector3f direction = axis_z;
-    Eigen::Vector3f v = (up - up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
-
-    global_rotation(0, 0) = -u.x();
-    global_rotation(0, 1) = v.x();
-    global_rotation(0, 2) = -direction.x();
-
-    global_rotation(1, 0) = -u.y();
-    global_rotation(1, 1) = v.y();
-    global_rotation(1, 2) = -direction.y();
-
-    global_rotation(2, 0) = -u.z();
-    global_rotation(2, 1) = v.z();
-    global_rotation(2, 2) = -direction.z();
-
-    return global_translation * global_rotation * pos;
+VernonVector3 Transform::mapFromLocalToWorldPoint(const VernonVector3 &local_pos) {
+    if (!parent)
+        return local_pos;
+    VernonVector3 world_pos = parent->origin;
+    world_pos += local_pos.x() * parent->axis_x;
+    world_pos += local_pos.y() * parent->axis_y;
+    world_pos += local_pos.z() * parent->axis_z;
+    return world_pos;
 }
 
-VernonVector3 Transform::mapFromParentToLocalPoint(const VernonVector3 &pos) {
+VernonVector3 Transform::mapFromParentToLocalPoint(const VernonVector3 &parent_pos) {
     // move back to origin
-    VernonMatrix3 child_translation(VernonMatrix3::Identity());
-    for (int i = 0; i < 3; ++i) {
-        child_translation(i, 3) = -local_position(i);
-    }
-    // rotate to identity
-    VernonMatrix3 child_rotation(VernonMatrix3::Identity());
-    Eigen::Vector3f direction = local_axis_z;
-    Eigen::Vector3f v = (local_up - local_up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
-    child_rotation(0, 0) = -u.x();
-    child_rotation(0, 1) = -u.y();
-    child_rotation(0, 2) = -u.z();
-
-    child_rotation(1, 0) = v.x();
-    child_rotation(1, 1) = v.y();
-    child_rotation(1, 2) = v.z();
-
-    child_rotation(2, 0) = -direction.x();
-    child_rotation(2, 1) = -direction.y();
-    child_rotation(2, 2) = -direction.z();
-
-    return child_rotation * child_translation * pos;
+    if (!parent)
+        return parent_pos;
+    VernonVector3 world_pos = parent->mapFromLocalToWorldPoint(parent_pos);
+    return mapFromWorldToLocalPoint(world_pos);
 }
 
-VernonVector3 Transform::mapFromLocalToParentPoint(const VernonVector3 &pos) {
-    VernonMatrix3 parent_translation(VernonMatrix3::Identity());
-    for (int i = 0; i < 3; ++i) {
-        parent_translation(i, 3) = local_position(i);
-    }
-    // rotate to identity
-    VernonMatrix3 parent_rotation(VernonMatrix3::Identity());
-    Eigen::Vector3f direction = local_axis_z;
-    Eigen::Vector3f v = (local_up - local_up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
-
-    parent_rotation(0, 0) = -u.x();
-    parent_rotation(0, 1) = v.x();
-    parent_rotation(0, 2) = -direction.x();
-
-    parent_rotation(1, 0) = -u.y();
-    parent_rotation(1, 1) = v.y();
-    parent_rotation(1, 2) = -direction.y();
-
-    parent_rotation(2, 0) = -u.z();
-    parent_rotation(2, 1) = v.z();
-    parent_rotation(2, 2) = -direction.z();
-
-    return parent_translation * parent_rotation * pos;
+VernonVector3 Transform::mapFromLocalToParentPoint(const VernonVector3 &local_pos) {
+    if (!parent)
+        return local_pos;
+    VernonVector3 world_pos = mapFromLocalToWorldPoint(local_pos);
+    return parent->mapFromWorldToLocalPoint(world_pos);
 }
 
-VernonVector3 Transform::mapFromGlobalToLocalDirection(const VernonVector3 &dir) {
+VernonVector3 Transform::mapFromWorldToLocalDirection(const VernonVector3 &world_dir) {
     // rotate to identity
-    VernonMatrix3 local_rotation(VernonMatrix3::Identity());
-
-    VernonVector3 direction = axis_z;
-    VernonVector3 v = (up - up.dot(direction) * direction).normalized();
-    VernonVector3 u = v.cross(direction);
-    local_rotation(0, 0) = -u.x();
-    local_rotation(0, 1) = -u.y();
-    local_rotation(0, 2) = -u.z();
-
-    local_rotation(1, 0) = v.x();
-    local_rotation(1, 1) = v.y();
-    local_rotation(1, 2) = v.z();
-
-    local_rotation(2, 0) = -direction.x();
-    local_rotation(2, 1) = -direction.y();
-    local_rotation(2, 2) = -direction.z();
-
-    return local_rotation * dir;
+    if (!parent)
+        return world_dir;
+    VernonVector3 local_dir;
+    local_dir.x() = parent->axis_x.dot(world_dir);
+    local_dir.y() = parent->axis_y.dot(world_dir);
+    local_dir.z() = parent->axis_z.dot(world_dir);
+    return local_dir;
 }
 
-VernonVector3 Transform::mapFromLocalToGlobalDirection(const VernonVector3 &dir) {
+VernonVector3 Transform::mapFromLocalToWorldDirection(const VernonVector3 &local_dir) {
     // rotate to identity
-    VernonMatrix3 global_rotation(VernonMatrix3::Identity());
-    Eigen::Vector3f direction = axis_z;
-    Eigen::Vector3f v = (up - up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
-
-    global_rotation(0, 0) = -u.x();
-    global_rotation(0, 1) = v.x();
-    global_rotation(0, 2) = -direction.x();
-
-    global_rotation(1, 0) = -u.y();
-    global_rotation(1, 1) = v.y();
-    global_rotation(1, 2) = -direction.y();
-
-    global_rotation(2, 0) = -u.z();
-    global_rotation(2, 1) = v.z();
-    global_rotation(2, 2) = -direction.z();
-
-    return global_rotation * dir;
+    if (!parent)
+        return local_dir;
+    VernonVector3 world_dir(0.0, 0.0, 0.0);
+    world_dir += local_dir.x() * parent->axis_x;
+    world_dir += local_dir.y() * parent->axis_y;
+    world_dir += local_dir.z() * parent->axis_z;
+    return world_dir;
 }
 
-VernonVector3 Transform::mapFromParentToLocalDirection(const VernonVector3 &dir) {
+VernonVector3 Transform::mapFromParentToLocalDirection(const VernonVector3 &parent_dir) {
     // rotate to identity
-    VernonMatrix3 child_rotation(VernonMatrix3::Identity());
-    Eigen::Vector3f direction = local_axis_z;
-    Eigen::Vector3f v = (local_up - local_up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
-    child_rotation(0, 0) = -u.x();
-    child_rotation(0, 1) = -u.y();
-    child_rotation(0, 2) = -u.z();
-
-    child_rotation(1, 0) = v.x();
-    child_rotation(1, 1) = v.y();
-    child_rotation(1, 2) = v.z();
-
-    child_rotation(2, 0) = -direction.x();
-    child_rotation(2, 1) = -direction.y();
-    child_rotation(2, 2) = -direction.z();
-
-    return child_rotation * dir;
+    if (!parent)
+        return parent_dir;
+    VernonVector3 world_dir = parent->mapFromLocalToWorldDirection(parent_dir);
+    return mapFromWorldToLocalDirection(world_dir);
 }
 
-VernonVector3 Transform::mapFromLocalToParentDirection(const VernonVector3 &dir) {
+VernonVector3 Transform::mapFromLocalToParentDirection(const VernonVector3 &local_dir) {
     // rotate to identity
-    VernonMatrix3 parent_rotation(VernonMatrix3::Identity());
-    Eigen::Vector3f direction = local_axis_z;
-    Eigen::Vector3f v = (local_up - local_up.dot(direction) * direction).normalized();
-    Eigen::Vector3f u = v.cross(direction);
+    if (!parent)
+        return local_dir;
+    VernonVector3 world_dir = mapFromLocalToWorldDirection(local_dir);
+    return parent->mapFromWorldToLocalDirection(world_dir);
+}
 
-    parent_rotation(0, 0) = -u.x();
-    parent_rotation(0, 1) = v.x();
-    parent_rotation(0, 2) = -direction.x();
-
-    parent_rotation(1, 0) = -u.y();
-    parent_rotation(1, 1) = v.y();
-    parent_rotation(1, 2) = -direction.y();
-
-    parent_rotation(2, 0) = -u.z();
-    parent_rotation(2, 1) = v.z();
-    parent_rotation(2, 2) = -direction.z();
-
-    return parent_rotation * dir;
+VernonVector3 Transform::applyTransform(const VernonVector3 &world_pos) {
+    VernonVector3 tmp = world_pos - origin;
+    VernonVector4 tmp_4(tmp.x(), tmp.y(), tmp.z(), 1.0);
+    VernonMatrix4 prev_translation_inv = prev_translation;
+    VernonMatrix4 prev_scale_inv = prev_scale;
+    prev_translation_inv(0, 3) = -prev_translation_inv(0, 3);
+    prev_translation_inv(1, 3) = -prev_translation_inv(1, 3);
+    prev_translation_inv(2, 3) = -prev_translation_inv(2, 3);
+    prev_scale_inv(0, 0) = 1.0 / prev_scale_inv(0, 0);
+    prev_scale_inv(1, 1) = 1.0 / prev_scale_inv(1, 1);
+    prev_scale_inv(2, 2) = 1.0 / prev_scale_inv(2, 2);
+    tmp_4 = prev_scale_inv * prev_rotation.transpose() * prev_translation_inv * tmp_4;
+    tmp_4 = m_translation * m_rotation * m_scale * tmp_4;
+    tmp = tmp_4.head<3>() + origin;
+    return tmp;
 }
 
 void Transform::translate(const Eigen::Vector3f &offset) {
-    for (int i = 0; i < 3; ++i) {
-        m_translation(i, 3) += offset(i);
+    if (proxy) {
+        proxy->translate(offset);
+    } else {
+        prev_translation = m_translation;
+        for (int i = 0; i < 3; ++i) {
+            m_translation(i, 3) += offset(i);
+        }
+        origin += offset;
+        local_origin = mapFromWorldToLocalPoint(origin);
+        for (auto &child : children) {
+            child->updateCoordinate();
+        }
     }
 }
 
 void Transform::rotate(float angle, const Eigen::Vector3f &axis) {
-    //    Eigen::Matrix3f N;
-    //    Eigen::Vector3f axis_norm = axis.normalized();;
+    if (proxy) {
+        proxy->rotate(angle, axis);
+    } else {
+        VernonMatrix4 rot = TransformUtils::rotate(VernonMatrix4::Identity(), angle, axis);
+        prev_rotation = m_rotation;
+        m_rotation = rot * m_rotation;
 
-    //    N << 0, -axis_norm(2), axis_norm(1),
-    //        axis_norm(2), 0, -axis_norm(0),
-    //        -axis_norm(1), axis_norm(0), 0;
-    //    Eigen::Matrix3f I = Eigen::Matrix3f::Identity();
-    //    Eigen::Matrix3f R = std::cos(angle) * I + (1 - std::cos(angle)) * axis_norm * axis_norm.transpose() +
-    //    std::sin(angle) * N; m_rotation << R(0, 0), R(0, 1), R(0, 2), 0,
-    //                R(1, 0), R(1, 1), R(1, 2), 0,
-    //                R(2, 0), R(2, 1), R(2, 2), 0,
-    //                0, 0, 0, 1;
-    //    local_up = rotateWithAxis(local_up, axis, std::sin(angle), std::cos(angle));
-    //    local_axis_x = rotateWithAxis(local_axis_x, axis, std::sin(angle), std::cos(angle));
-    //    local_axis_y = rotateWithAxis(local_axis_y, axis, std::sin(angle), std::cos(angle));
-    //    local_axis_z = rotateWithAxis(local_axis_z, axis, std::sin(angle), std::cos(angle));
-    up = mapFromLocalToGlobalDirection(local_up);
-    axis_x = mapFromLocalToGlobalDirection(local_axis_x);
-    axis_y = mapFromLocalToGlobalDirection(local_axis_y);
-    axis_z = mapFromLocalToGlobalDirection(local_axis_z);
+        axis_x = rotateWithAxis(axis_x, axis, std::sin(angle), std::cos(angle));
+        axis_y = rotateWithAxis(axis_y, axis, std::sin(angle), std::cos(angle));
+        axis_z = rotateWithAxis(axis_z, axis, std::sin(angle), std::cos(angle));
+
+        local_axis_x = mapFromWorldToLocalDirection(axis_x);
+        local_axis_y = mapFromWorldToLocalDirection(axis_y);
+        local_axis_z = mapFromWorldToLocalDirection(axis_z);
+    }
 }
 
-void Transform::rotate(const Eigen::Matrix4f &rotat) { m_rotation *= rotat; }
+void Transform::rotate(const Eigen::Matrix4f &rotat) {
+    VernonVector4 orig_x = m_rotation.transpose() * VernonVector4(axis_x.x(), axis_x.y(), axis_x.z(), 1.0);
+    VernonVector4 orig_y = m_rotation.transpose() * VernonVector4(axis_y.x(), axis_y.y(), axis_y.z(), 1.0);
+    VernonVector4 orig_z = m_rotation.transpose() * VernonVector4(axis_z.x(), axis_z.y(), axis_z.z(), 1.0);
+
+    prev_rotation = m_rotation;
+    m_rotation = rotat * m_rotation;
+
+    axis_x = (m_rotation * orig_x).head<3>();
+    axis_y = (m_rotation * orig_y).head<3>();
+    axis_z = (m_rotation * orig_z).head<3>();
+
+    local_axis_x = mapFromWorldToLocalDirection(axis_x);
+    local_axis_y = mapFromWorldToLocalDirection(axis_y);
+    local_axis_z = mapFromWorldToLocalDirection(axis_z);
+}
 
 void Transform::scale(const Eigen::Vector3f &scale_factor) {
+    prev_scale = m_scale;
     for (int i = 0; i < 3; ++i) {
         m_scale(i, i) *= scale_factor(i);
     }
+}
+
+void Transform::translateOnPosition(const Eigen::Vector3f &offset, Eigen::Vector3f &pos) {
+    prev_translation = m_translation;
+    for (int i = 0; i < 3; ++i) {
+        m_translation(i, 3) += offset(i);
+    }
+    origin += offset;
+    local_origin = mapFromWorldToLocalPoint(origin);
+    pos += offset;
+}
+
+void Transform::rotateOnPosition(float angle, const Eigen::Vector3f &axis, Eigen::Vector3f &pos) {
+    VernonMatrix4 rot = TransformUtils::rotate(VernonMatrix4::Identity(), angle, axis);
+
+    Eigen::Vector3f relative_pos = pos - origin;
+    Eigen::Vector4f relative_pos_4 = rot * Eigen::Vector4f(relative_pos.x(), relative_pos.y(), relative_pos.z(), 1.0);
+    pos += relative_pos_4.head<3>();
+}
+
+void Transform::scaleOnPosition(const Eigen::Vector3f &scale_factor, Eigen::Vector3f &pos) {
+    Eigen::Matrix3f rot;
+    rot.col(0) = axis_x;
+    rot.col(1) = axis_y;
+    rot.col(2) = axis_z;
+    Eigen::Vector3f relative_pos = pos - origin;
+    relative_pos = rot.transpose() * relative_pos;
+    relative_pos.x() *= scale_factor.x();
+    relative_pos.y() *= scale_factor.y();
+    relative_pos.z() *= scale_factor.z();
+    pos += relative_pos;
+}
+
+void Transform::rotateOnPosition(const Eigen::Matrix4f &rotat, Eigen::Vector3f &pos) {
+
+    Eigen::Vector3f relative_pos = pos - origin;
+    Eigen::Vector4f relative_pos_4 = rotat * Eigen::Vector4f(relative_pos.x(), relative_pos.y(), relative_pos.z(), 1.0);
+    pos += relative_pos_4.head<3>();
+}
+
+void Transform::transformOnPosition(const Eigen::Matrix4f &trans, Eigen::Vector3f &pos) {
+    Eigen::Vector3f relative_pos = pos - origin;
+    Eigen::Vector4f relative_pos_4 = trans * Eigen::Vector4f(relative_pos.x(), relative_pos.y(), relative_pos.z(), 1.0);
+    pos += relative_pos_4.head<3>();
 }
 
 namespace TransformUtils {

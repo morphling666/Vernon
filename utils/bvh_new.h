@@ -371,22 +371,22 @@ public:
         std::atomic<int> first_prim_offset(0);
         std::cout << "build treelet, size=" << treelets.size() << std::endl;
         //        #pragma omp parallel
-        for (int i = 0; i < (int)treelets.size(); ++i) {
-            BVHTreelet &treelet = treelets[i];
-            int nodes_created = 0;
-            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
-            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
-                                               treelet.primitive_size, nodes_created, first_prim_offset);
-            atomic_nodes += nodes_created;
-        }
-        //        parallel::parallelFor(0, treelets.size(), [&](int i) {
+        //        for (int i = 0; i < (int)treelets.size(); ++i) {
         //            BVHTreelet &treelet = treelets[i];
         //            int nodes_created = 0;
         //            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
         //            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
         //                                               treelet.primitive_size, nodes_created, first_prim_offset);
         //            atomic_nodes += nodes_created;
-        //        });
+        //        }
+        parallel::parallelFor(0, treelets.size(), [&](int i) {
+            BVHTreelet &treelet = treelets[i];
+            int nodes_created = 0;
+            // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
+            treelet.nodes = emitHLBVHTreeNodes(29 - 12, &mortons[treelet.start_index], ordered_prim,
+                                               treelet.primitive_size, nodes_created, first_prim_offset);
+            atomic_nodes += nodes_created;
+        });
         total_nodes = atomic_nodes;
         std::cout << "stage 2" << std::endl;
         return buildUpperOnSAH(treelets, 0, treelets.size());

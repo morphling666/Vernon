@@ -15,13 +15,18 @@ struct Primitive {
     }
     // virtual void render() {}
     virtual ~Primitive() {}
-    void setParent(Primitive *parent_) {
+    virtual void setParent(Primitive *parent_) {
         parent = parent_;
         if (parent)
             transform.setParent(&parent->transform);
     }
-    Eigen::Vector3f &getCentriod() { return centroid; }
-    BoundBox3f &getBoundBox() { return aabb; }
+    inline void setName(const std::string &name_) { name = name_; }
+    inline Eigen::Vector3f &getCentriod() { return centroid; }
+    inline BoundBox3f &getBoundBox() { return aabb; }
+    virtual void primitiveTranslate(const Eigen::Vector3f &offset);
+    virtual void primitiveScale(const Eigen::Vector3f &sc);
+    virtual void primitiveRotate(float angle, const Eigen::Vector3f &axis);
+    virtual void primitiveTransform(const Eigen::Matrix4f &trans);
 
     BoundBox3f aabb;
     VernonVector3 centroid;
@@ -33,32 +38,23 @@ protected:
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
 };
 
-// struct MeshVertex : public Primitive {
-//    MeshVertex(int id, const VernonVector3 &pos, const VernonVector3 &n) : vertex_id(id), position(pos), normal(n) {}
-//    void assignUV(int port_id, const VernonVectorX &uv) {
-//        if (uv.size() <= port_id) {
-//            uvs.resize(port_id + 1);
-//        }
-//        uvs[port_id] = uv;
-//    }
-//    template <typename... Args> void emplaceBackUV(Args &&...uv) { uvs.emplace_back(uv...); }
-//    int vertex_id;
-//    VernonVector3 position;
-//    VernonVector3 normal;
-//    std::vector<VernonVectorX> uvs;
-//};
+class PrimitiveGroup : public Primitive {
+public:
+    PrimitiveGroup(Primitive *parent_ = nullptr) : Primitive(parent_) {}
+    inline std::shared_ptr<Primitive> &getPrimitive(const std::string &name_) { return primitives[name_]; }
+    inline void packPrimitive(std::shared_ptr<Primitive> &p) {
+        setParent(p->parent);
+        primitives[p->name] = p;
+        p->setParent(this);
+    }
+    inline void unpackPrimitive(const std::string &name_) {
+        primitives[name_]->setParent(parent);
+        primitives.erase(name_);
+    }
 
-// struct MeshEdge : public Primitive {
-//    int edge_id;
-//    std::pair<int, int> endpoints;
-//};
-
-// struct MeshFace : public Primitive {
-//    MeshFace(int id, const std::vector<int> &vertex_idx) : face_id(id), vertex_indice(vertex_idx) {}
-//    int face_id;
-//    VernonVector3 normal;
-//    std::vector<int> vertex_indice;
-//};
+protected:
+    std::unordered_map<std::string, std::shared_ptr<Primitive>> primitives;
+};
 
 } // namespace Vernon
 

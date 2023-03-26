@@ -64,14 +64,13 @@ void Coordinator::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
 
 void Coordinator::renderFace() {
     coord_shader.shaderBind();
-    //    glm::mat4x4 projection = viewers->getProjection();
-    //    glm::mat4x4 model(1.0);
-    //    glm::mat4x4 view = viewers->getView();
-    Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
     Camera *camera = viewers->getCamera();
+
+    Eigen::Matrix4f projection = camera->projection;
     coord_shader.SetUniformLocation(projection.data(), MATRIX4x4, 1, "projection");
     coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     coord_shader.SetUniformLocation(camera->getView().data(), MATRIX4x4, 1, "view");
+    coord_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
     coord_shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     prepareForRender();
@@ -130,12 +129,9 @@ void Rotator::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
 
 void Rotator::renderFace() {
     coord_shader.shaderBind();
-    //    glm::mat4x4 projection = viewers->getProjection();
-    //    glm::mat4x4 model(1.0);
-    //    glm::mat4x4 view = viewers->getView();
-    Eigen::Matrix4f projection = Eigen::Matrix4f::Identity();
+
     Camera *camera = viewers->getCamera();
-    coord_shader.SetUniformLocation(projection.data(), MATRIX4x4, 1, "projection");
+    coord_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     coord_shader.SetUniformLocation(camera->getView().data(), MATRIX4x4, 1, "view");
 
@@ -168,13 +164,13 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
     coord_y = Vector3f(0.0, 1.0, 0.0);
     coord_z = Vector3f(0.0, 0.0, 1.0);
 
-    move_x.objectRotate(-PI / 2.0, Eigen::Vector3f(0.0, 0.0, 1.0));
+    move_x.primitiveRotate(-PI / 2.0, Eigen::Vector3f(0.0, 0.0, 1.0));
     move_y.setColor(Eigen::Vector3f(0.0, 1.0, 0.0));
-    move_z.objectRotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
+    move_z.primitiveRotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
     move_z.setColor(Eigen::Vector3f(0.0, 0.0, 1.0));
-    rotate_x.objectRotate(-PI / 2.0, Eigen::Vector3f(0.0, 1.0, 0.0));
+    rotate_x.primitiveRotate(-PI / 2.0, Eigen::Vector3f(0.0, 1.0, 0.0));
     rotate_y.setColor(Eigen::Vector3f(0.0, 1.0, 0.0));
-    rotate_y.objectRotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
+    rotate_y.primitiveRotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
     rotate_z.setColor(Eigen::Vector3f(0.0, 0.0, 1.0));
 
     cube_x.changeToCoordinatesShader();
@@ -186,13 +182,13 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
     scale_y.changeToCoordinatesShader();
     scale_z.changeToCoordinatesShader();
 
-    cube_x.objectTranslate(Eigen::Vector3f(0.3, 0.0, 0.0));
-    cube_y.objectTranslate(Eigen::Vector3f(0.0, 0.3, 0.0));
-    cube_z.objectTranslate(Eigen::Vector3f(0.0, 0.0, 0.3));
+    cube_x.primitiveTranslate(Eigen::Vector3f(0.3, 0.0, 0.0));
+    cube_y.primitiveTranslate(Eigen::Vector3f(0.0, 0.3, 0.0));
+    cube_z.primitiveTranslate(Eigen::Vector3f(0.0, 0.0, 0.3));
 
-    scale_x.objectTranslate(Eigen::Vector3f(0.3, 0.0, 0.0));
-    scale_y.objectTranslate(Eigen::Vector3f(0.0, 0.3, 0.0));
-    scale_z.objectTranslate(Eigen::Vector3f(0.0, 0.0, 0.3));
+    scale_x.primitiveTranslate(Eigen::Vector3f(0.3, 0.0, 0.0));
+    scale_y.primitiveTranslate(Eigen::Vector3f(0.0, 0.3, 0.0));
+    scale_z.primitiveTranslate(Eigen::Vector3f(0.0, 0.0, 0.3));
 
     addToScene(sc);
 }
@@ -209,21 +205,21 @@ void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
 
     Eigen::Matrix4f coord_trans = transform_mat * prev_mat.inverse();
     // scale coordinate accoording ti boundbox size
-    cube_center.objectTransform(coord_trans);
-    move_x.objectTransform(coord_trans);
-    move_y.objectTransform(coord_trans);
-    move_z.objectTransform(coord_trans);
+    cube_center.primitiveTransform(coord_trans);
+    move_x.primitiveTransform(coord_trans);
+    move_y.primitiveTransform(coord_trans);
+    move_z.primitiveTransform(coord_trans);
 
-    cube_x.objectTransform(coord_trans);
-    cube_y.objectTransform(coord_trans);
-    cube_z.objectTransform(coord_trans);
-    scale_x.objectTransform(coord_trans);
-    scale_y.objectTransform(coord_trans);
-    scale_z.objectTransform(coord_trans);
+    cube_x.primitiveTransform(coord_trans);
+    cube_y.primitiveTransform(coord_trans);
+    cube_z.primitiveTransform(coord_trans);
+    scale_x.primitiveTransform(coord_trans);
+    scale_y.primitiveTransform(coord_trans);
+    scale_z.primitiveTransform(coord_trans);
 
-    rotate_x.objectTransform(coord_trans);
-    rotate_y.objectTransform(coord_trans);
-    rotate_z.objectTransform(coord_trans);
+    rotate_x.primitiveTransform(coord_trans);
+    rotate_y.primitiveTransform(coord_trans);
+    rotate_z.primitiveTransform(coord_trans);
 }
 
 Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset) {
@@ -233,8 +229,8 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
 
     switch (active_component) {
     case COMPONENT_X: {
-        Eigen::Vector3f origin_proj = scene->worldSpaceToProjectionSpace(origin);
-        Eigen::Vector3f coordx_proj = scene->worldSpaceToProjectionSpace(origin + coord_x);
+        Eigen::Vector3f origin_proj = scene->worldSpaceToNDCSpace(origin);
+        Eigen::Vector3f coordx_proj = scene->worldSpaceToNDCSpace(origin + coord_x);
         Eigen::Vector3f tmp = coordx_proj - origin_proj;
         tmp.z() = 0.0;
         // proj_space_vec.dot(tmp.normalized()) equals length(move_len) of screen vector projection(sv) to
@@ -245,8 +241,8 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
         break;
     }
     case COMPONENT_Y: {
-        Eigen::Vector3f origin_proj = scene->worldSpaceToProjectionSpace(origin);
-        Eigen::Vector3f coordy_proj = scene->worldSpaceToProjectionSpace(origin + coord_y);
+        Eigen::Vector3f origin_proj = scene->worldSpaceToNDCSpace(origin);
+        Eigen::Vector3f coordy_proj = scene->worldSpaceToNDCSpace(origin + coord_y);
         Eigen::Vector3f tmp = coordy_proj - origin_proj;
         tmp.z() = 0.0;
         float len = tmp.norm();
@@ -255,8 +251,8 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
         break;
     }
     case COMPONENT_Z: {
-        Eigen::Vector3f origin_proj = scene->worldSpaceToProjectionSpace(origin);
-        Eigen::Vector3f coordz_proj = scene->worldSpaceToProjectionSpace(origin + coord_z);
+        Eigen::Vector3f origin_proj = scene->worldSpaceToNDCSpace(origin);
+        Eigen::Vector3f coordz_proj = scene->worldSpaceToNDCSpace(origin + coord_z);
         Eigen::Vector3f tmp = coordz_proj - origin_proj;
         tmp.z() = 0.0;
         float len = tmp.norm();
@@ -273,21 +269,21 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
         break;
     }
     // update coordinates render object
-    cube_center.objectTranslate(move_vector);
-    move_x.objectTranslate(move_vector);
-    move_y.objectTranslate(move_vector);
-    move_z.objectTranslate(move_vector);
+    cube_center.primitiveTranslate(move_vector);
+    move_x.primitiveTranslate(move_vector);
+    move_y.primitiveTranslate(move_vector);
+    move_z.primitiveTranslate(move_vector);
 
-    cube_x.objectTranslate(move_vector);
-    cube_y.objectTranslate(move_vector);
-    cube_z.objectTranslate(move_vector);
-    scale_x.objectTranslate(move_vector);
-    scale_y.objectTranslate(move_vector);
-    scale_z.objectTranslate(move_vector);
+    cube_x.primitiveTranslate(move_vector);
+    cube_y.primitiveTranslate(move_vector);
+    cube_z.primitiveTranslate(move_vector);
+    scale_x.primitiveTranslate(move_vector);
+    scale_y.primitiveTranslate(move_vector);
+    scale_z.primitiveTranslate(move_vector);
 
-    rotate_x.objectTranslate(move_vector);
-    rotate_y.objectTranslate(move_vector);
-    rotate_z.objectTranslate(move_vector);
+    rotate_x.primitiveTranslate(move_vector);
+    rotate_y.primitiveTranslate(move_vector);
+    rotate_z.primitiveTranslate(move_vector);
 
     Eigen::Matrix4f prev_mat = transform_mat;
     origin += move_vector;
@@ -303,8 +299,8 @@ Eigen::Matrix4f CoordinateComponentor::updateScale(const Eigen::Vector2f &screen
     Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
     switch (active_component) {
     case COMPONENT_X: {
-        Eigen::Vector3f origin_proj = scene->worldSpaceToProjectionSpace(origin);
-        Eigen::Vector3f coordx_proj = scene->worldSpaceToProjectionSpace(origin + coord_x);
+        Eigen::Vector3f origin_proj = scene->worldSpaceToNDCSpace(origin);
+        Eigen::Vector3f coordx_proj = scene->worldSpaceToNDCSpace(origin + coord_x);
         Eigen::Vector3f tmp = coordx_proj - origin_proj;
         tmp.z() = 0.0;
         float proj_len = proj_space_vec.dot(tmp.normalized());
@@ -316,8 +312,8 @@ Eigen::Matrix4f CoordinateComponentor::updateScale(const Eigen::Vector2f &screen
         break;
     }
     case COMPONENT_Y: {
-        Eigen::Vector3f origin_proj = scene->worldSpaceToProjectionSpace(origin);
-        Eigen::Vector3f coordy_proj = scene->worldSpaceToProjectionSpace(origin + coord_y);
+        Eigen::Vector3f origin_proj = scene->worldSpaceToNDCSpace(origin);
+        Eigen::Vector3f coordy_proj = scene->worldSpaceToNDCSpace(origin + coord_y);
         Eigen::Vector3f tmp = coordy_proj - origin_proj;
         tmp.z() = 0.0;
         float proj_len = proj_space_vec.dot(tmp.normalized());
@@ -329,8 +325,8 @@ Eigen::Matrix4f CoordinateComponentor::updateScale(const Eigen::Vector2f &screen
         break;
     }
     case COMPONENT_Z: {
-        Eigen::Vector3f origin_proj = scene->worldSpaceToProjectionSpace(origin);
-        Eigen::Vector3f coordz_proj = scene->worldSpaceToProjectionSpace(origin + coord_z);
+        Eigen::Vector3f origin_proj = scene->worldSpaceToNDCSpace(origin);
+        Eigen::Vector3f coordz_proj = scene->worldSpaceToNDCSpace(origin + coord_z);
         Eigen::Vector3f tmp = coordz_proj - origin_proj;
         tmp.z() = 0.0;
         float proj_len = proj_space_vec.dot(tmp.normalized());
@@ -363,8 +359,8 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
     Eigen::Vector3f axis;
     switch (active_component) {
     case COMPONENT_X: {
-        Eigen::Vector3f coordy_proj = scene->worldSpaceToProjectionSpace(coord_y);
-        Eigen::Vector3f coordz_proj = scene->worldSpaceToProjectionSpace(coord_z);
+        Eigen::Vector3f coordy_proj = scene->worldSpaceToNDCSpace(coord_y);
+        Eigen::Vector3f coordz_proj = scene->worldSpaceToNDCSpace(coord_z);
         Eigen::Vector3f tmp = coordy_proj - coordz_proj;
         tmp.z() = 0.0;
         if (proj_space_vec.dot(tmp) > 0)
@@ -373,8 +369,8 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         break;
     }
     case COMPONENT_Y: {
-        Eigen::Vector3f coordz_proj = scene->worldSpaceToProjectionSpace(coord_z);
-        Eigen::Vector3f coordx_proj = scene->worldSpaceToProjectionSpace(coord_x);
+        Eigen::Vector3f coordz_proj = scene->worldSpaceToNDCSpace(coord_z);
+        Eigen::Vector3f coordx_proj = scene->worldSpaceToNDCSpace(coord_x);
         Eigen::Vector3f tmp = coordz_proj - coordx_proj;
         tmp.z() = 0.0;
         if (proj_space_vec.dot(tmp) > 0)
@@ -383,8 +379,8 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         break;
     }
     case COMPONENT_Z: {
-        Eigen::Vector3f coordx_proj = scene->worldSpaceToProjectionSpace(coord_x);
-        Eigen::Vector3f coordy_proj = scene->worldSpaceToProjectionSpace(coord_y);
+        Eigen::Vector3f coordx_proj = scene->worldSpaceToNDCSpace(coord_x);
+        Eigen::Vector3f coordy_proj = scene->worldSpaceToNDCSpace(coord_y);
         Eigen::Vector3f tmp = coordx_proj - coordy_proj;
         tmp.z() = 0.0;
         if (proj_space_vec.dot(tmp) > 0)
@@ -417,20 +413,20 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
     tmp_coord = rot * tmp_coord;
     coord_z = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
 
-    cube_center.objectTransform(trans);
-    move_x.objectTransform(trans);
-    move_y.objectTransform(trans);
-    move_z.objectTransform(trans);
-    cube_x.objectTransform(trans);
-    cube_y.objectTransform(trans);
-    cube_z.objectTransform(trans);
-    scale_x.objectTransform(trans);
-    scale_y.objectTransform(trans);
-    scale_z.objectTransform(trans);
+    cube_center.primitiveTransform(trans);
+    move_x.primitiveTransform(trans);
+    move_y.primitiveTransform(trans);
+    move_z.primitiveTransform(trans);
+    cube_x.primitiveTransform(trans);
+    cube_y.primitiveTransform(trans);
+    cube_z.primitiveTransform(trans);
+    scale_x.primitiveTransform(trans);
+    scale_y.primitiveTransform(trans);
+    scale_z.primitiveTransform(trans);
 
-    rotate_x.objectTransform(trans);
-    rotate_y.objectTransform(trans);
-    rotate_z.objectTransform(trans);
+    rotate_x.primitiveTransform(trans);
+    rotate_y.primitiveTransform(trans);
+    rotate_z.primitiveTransform(trans);
 
     return trans;
 }
@@ -685,6 +681,27 @@ void CoordinateComponentor::addToScene(Scene *sc) {
 
 void CoordinateComponentor::render() {
     glClear(GL_DEPTH_BUFFER_BIT);
+    Eigen::Matrix4f prev_mat = transform_mat;
+    Camera *camera = scene->getCamera();
+    float epsilon = 1e-8;
+    // make coordinate displayed size always fixed
+    Eigen::Vector3f origin_proj = camera->worldSpaceToNDCSpace(origin);
+    Eigen::Vector3f up_proj = camera->worldSpaceToNDCSpace(origin + camera->v);
+    Eigen::Vector3f dir = up_proj - origin_proj;
+    float factor = 1.0 / (dir.y() + epsilon);
+    std::cout << "factor=" << factor << std::endl;
+    coord_scale_vec.x() = factor;
+    coord_scale_vec.y() = factor;
+    coord_scale_vec.z() = factor;
+
+    scale_mat = TransformUtils::scale(Eigen::Matrix4f::Identity(), coord_scale_vec);
+    transform_mat = translate_mat * rotate_mat * scale_mat;
+    Eigen::Matrix4f trans = transform_mat * prev_mat.inverse();
+
+    cube_center.primitiveTransform(trans);
+    move_x.primitiveTransform(trans);
+    move_y.primitiveTransform(trans);
+    move_z.primitiveTransform(trans);
     switch (mode) {
     case MOVE_MODE:
         if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
