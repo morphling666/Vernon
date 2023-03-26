@@ -105,6 +105,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/skin.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/polygon_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/HalfEdge.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/gbuffer.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.cpp

@@ -4,8 +4,7 @@
 namespace Vernon {
 
 MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_state(ObjectEditMode) {
-    scene.reset(new Scene(width(), height()));
-    scene->setCurrentWindow(w);
+    scene.reset(new Scene(w));
     transition<const VernonVector2 &>(ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                       ObjectEditMode,
                                       [this](const VernonVector2 &screen_pos) -> bool {
@@ -61,10 +60,8 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                 }
                             }
                             centroid /= size;
-                            std::cout << "center=" << centroid << std::endl;
-                            // coordinator->updateOrigin(centroid);
+                            coordinator->updateOrigin(centroid);
                             coordinator->switchComponentMode(MOVE_MODE);
-                            std::cout << "end" << std::endl;
                             return true;
                         }
                         return false;
@@ -170,6 +167,7 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                            VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
                                                // check whether hit coordinator
+                                               cur_cursor_pos = screen_pos;
                                                checkCoordinatorHit(screen_pos);
                                                if (coordinator->active_component == COMPONENT_NONE)
                                                    return true;
@@ -179,7 +177,12 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             ObjectTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove), ObjectTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // transform obj
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
                 updateObject(trans);
                 return true;
             })
@@ -187,7 +190,12 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             ObjectTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), ObjectTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // inactive coordinator
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
                 updateObject(trans);
                 return true;
             })
@@ -490,8 +498,7 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
 
 void MainEditorProxy::setProxy(QOpenGLWidget *w) {
     window = w;
-    scene.reset(new Scene(width(), height()));
-    scene->setCurrentWindow(w);
+    scene.reset(new Scene(w));
 }
 
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
@@ -501,9 +508,10 @@ void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
     for (auto &g_id : selected_obj_group) {
         std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
         for (auto &o_id : obj_id) {
-            scene->getObjects()[o_id]->objectTransform(trans);
+            scene->getObjects()[o_id]->primitiveTransform(trans);
         }
     }
+    scene->bvhRebuild();
 }
 
 int MainEditorProxy::checkObjectHit(const VernonVector2 &screen_pos) {
@@ -728,7 +736,14 @@ void MainEditorProxy::render() {
     glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     scene->render();
-
+    if (selected_obj_group.size()) {
+        for (auto &g_id : selected_obj_group) {
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            for (auto &o_id : obj_id) {
+                scene->getObjects()[o_id]->renderSilhouette();
+            }
+        }
+    }
     if (active_stroke)
         active_stroke->strokeDisplay();
     bool transform_mode = cur_state == ObjectTransformMode || cur_state == VertexTransformMode ||
@@ -736,6 +751,7 @@ void MainEditorProxy::render() {
     if (coordinator && transform_mode) {
         coordinator->render();
     }
+
     auto end = std::chrono::steady_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
     // printf("fps=%f\n", 1000.0 / (end_ms.count() - begin_ms.count()));

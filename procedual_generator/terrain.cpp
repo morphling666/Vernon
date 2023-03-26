@@ -70,9 +70,10 @@ bool Terrain::isInRange(Eigen::Vector3f &pos) {
 }
 
 void Terrain::render() {
-    glm::mat4x4 projection = scene->getProjection();
-    glm::mat4x4 model(1.0);
-    glm::mat4x4 view = scene->getView();
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f &projection = camera->projection;
+    Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
+    Eigen::Matrix4f &view = camera->view;
     GLuint VAO, VBO, EBO;
     //    // render river
     //    river_shader.shaderBind();

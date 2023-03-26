@@ -36,7 +36,8 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     coord_shader.shaderBind();
     Camera *camera = viewers->getCamera();
     Eigen::Vector3f color = rgb;
-    coord_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    Eigen::Matrix4f projection = camera->projection;
+    coord_shader.SetUniformLocation(projection.data(), MATRIX4x4, 1, "projection");
     coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     coord_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 

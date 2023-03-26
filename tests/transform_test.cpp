@@ -30,5 +30,37 @@ int main() {
     //glm::vec4 glm_res(2.0, 4.5, 11.5, 1.0);
     //Vernon::printVector(glm_tans * glm_res);
     Vernon::printMatrix(glm_tans);
+    VernonMatrix4 test_trans = TransformUtils::translate(VernonMatrix4::Identity(), Vector3f(1.0, 2.0, 1.5));
+    VernonMatrix4 test_rot = TransformUtils::rotate(VernonMatrix4::Identity(), TransformUtils::radians(45), Vector3f(1.0, 1.0, 1.0));
+    VernonMatrix4 test_sc = TransformUtils::scale(VernonMatrix4::Identity(), Vector3f(1.0, 2.0, 1.5));
+    VernonMatrix4 test_transform = test_trans * test_rot * test_sc;
+    std::cout<<"test rotation="<<test_rot<<std::endl;
+    std::cout<<"after transform="<<test_trans * test_rot<<std::endl;
+    std::cout<<"after scale="<<test_transform<<std::endl;
+    Eigen::Vector3f translate_vec(test_transform(0, 3), test_transform(1, 3), test_transform(2, 3));
+
+    Eigen::Vector3f scale_vec;
+    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = test_transform(i, j);
+        }
+    }
+    std::cout<<"inter rotation="<<rotation<<std::endl;
+    for (int i = 0; i < 3; ++i) {
+        scale_vec(i) = std::sqrt(rotation(0, i) * rotation(0, i) + rotation(1, i) * rotation(1, i) + rotation(2, i) * rotation(2, i));
+    }
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = rotation(i, j) / scale_vec(j);
+        }
+    }
+    std::cout<<"translate="<<translate_vec<<std::endl;
+    std::cout<<"rotation="<<rotation<<std::endl;
+    std::cout<<"scale="<<scale_vec<<std::endl;
 	return 0;
 }
+
+//[a11 a12 a13]   [s1 0 0]   [a11 * s1 a12 * s2 a13 * s3]
+//[a21 a22 a23] x [0 s2 0] = [a21 * s1 a22 * s2 a23 * s3]
+//[a31 a32 a33]   [0 0 s3]   [a31 * s1 a32 * s2 a33 * s3]

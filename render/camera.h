@@ -1,12 +1,8 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
+#include "geometry/primitive.h"
 #include "utils/marching_cubes.h"
-#include "utils/transform.h"
-//#include <eigen3/Eigen/Eigen>
-//#include <glm/glm.hpp>
-//#include <glm/gtc/matrix_transform.hpp>
-//#include <glm/gtc/type_ptr.hpp>
 
 namespace Vernon {
 
@@ -38,7 +34,8 @@ struct ViewField {
 
 enum CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
 
-struct Camera {
+struct Camera : public Primitive {
+    Camera(Primitive *parent_ = nullptr) : Primitive(parent_) {}
     void updateRotateMatrix();
     void updateTranslationMatrix();
     void rotateView(const Eigen::Vector2f &screen_offset);
@@ -72,13 +69,11 @@ struct Camera {
 
     VernonMatrix4 translation;
     VernonMatrix4 rotation;
-
-    Transform transform;
 };
 
 struct OrthographicCamera : public Camera {
     OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                       const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0));
+                       const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0), Primitive *parent_ = nullptr);
     void setOrth(float left, float right, float bottom, float top, float near, float far);
     void setScaleFactor(float scale) override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
@@ -94,7 +89,7 @@ private:
 struct PerspectiveCamera : public Camera {
 public:
     PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                      const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0));
+                      const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0), Primitive *parent_ = nullptr);
     void setPerspective(float angle, float width, float height, float near, float far);
     void setScaleFactor(float scale) override;
     ~PerspectiveCamera() {}

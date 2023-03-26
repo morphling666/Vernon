@@ -158,7 +158,7 @@ private:
 
     std::unordered_set<int> selected_obj_group;
     std::unordered_map<int, std::unordered_set<int>> selected_face_group;
-    std::unordered_map<int, std::unordered_set<int>> selected_edge_group;
+    std::unordered_map<int, std::unordered_set<uint64_t>> selected_edge_group;
     std::unordered_map<int, std::unordered_set<int>> selected_vertex_group;
 };
 

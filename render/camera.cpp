@@ -82,6 +82,7 @@ void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
     float len = sign * radius * screen_offset.norm();
     VernonVector3 offset = direction * len;
     position += offset;
+    focus += offset;
     updateTranslationMatrix();
     view = rotation * translation;
 }
@@ -97,7 +98,8 @@ VernonVector3 Camera::worldSpaceToNDCSpace(const VernonVector3 &world_pos) {
 }
 
 OrthographicCamera::OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                                       const Eigen::Vector3f &up_vec) {
+                                       const Eigen::Vector3f &up_vec, Primitive *parent_)
+    : Camera(parent_) {
     position = pos;
     focus = focus_point;
     direction = (focus - position).normalized();
@@ -149,7 +151,8 @@ void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, con
 }
 
 PerspectiveCamera::PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                                     const Eigen::Vector3f &up_vec) {
+                                     const Eigen::Vector3f &up_vec, Primitive *parent_)
+    : Camera(parent_) {
     position = pos;
     focus = focus_point;
     direction = (focus - position).normalized();

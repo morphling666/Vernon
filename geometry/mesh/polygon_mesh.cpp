@@ -138,7 +138,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
         static_cast<MeshEdgeIntersection &>(intersection).is_hit = false;
         static_cast<MeshEdgeIntersection &>(intersection).t = 0;
         static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
-        static_cast<MeshEdgeIntersection &>(intersection).edge_id = std::pair<int, int>(-1, -1);
+        static_cast<MeshEdgeIntersection &>(intersection).edge_id = 0;
         if (mesh_inter.is_hit) {
             Eigen::Vector3f hit_pos = ray.position + mesh_inter.t * ray.direction;
             float min_dist = std::numeric_limits<float>::max();
@@ -157,7 +157,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                 static_cast<MeshEdgeIntersection &>(intersection).is_hit = true;
                 static_cast<MeshEdgeIntersection &>(intersection).t = mesh_inter.t;
                 static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
-                static_cast<MeshEdgeIntersection &>(intersection).edge_id = id;
+                static_cast<MeshEdgeIntersection &>(intersection).edge_id = MeshEdge::getEdgeId(id.first, id.second);
             }
         }
     } else if (intersection.type == MESHVERTEX_INTERSECTION) {
@@ -461,38 +461,42 @@ void PolygonMesh::prepareForRender() {
     glEnableVertexAttribArray(5);
 }
 
-void PolygonMesh::objectTranslate(const Eigen::Vector3f &offset) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position += offset;
-    }
+void PolygonMesh::primitiveTranslate(const Eigen::Vector3f &offset) {
+    Primitive::primitiveTranslate(offset);
+    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    //        it->second->position += offset;
+    //    }
     meshUpdate();
 }
 
-void PolygonMesh::objectScale(const Eigen::Vector3f &sc) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position.x() *= sc.x();
-        it->second->position.y() *= sc.y();
-        it->second->position.z() *= sc.z();
-    }
+void PolygonMesh::primitiveScale(const Eigen::Vector3f &sc) {
+    Primitive::primitiveScale(sc);
+    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    //        it->second->position.x() *= sc.x();
+    //        it->second->position.y() *= sc.y();
+    //        it->second->position.z() *= sc.z();
+    //    }
     meshUpdate();
 }
 
-void PolygonMesh::objectRotate(float angle, const Eigen::Vector3f &axis) {
-    glm::mat4 rot = glm::rotate(glm::mat4(1.0), angle, glm::vec3(axis.x(), axis.y(), axis.z()));
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-        tmp_v = rot * tmp_v;
-        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
-    }
+void PolygonMesh::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
+    Primitive::primitiveRotate(angle, axis);
+    //    glm::mat4 rot = glm::rotate(glm::mat4(1.0), angle, glm::vec3(axis.x(), axis.y(), axis.z()));
+    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    //        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+    //        tmp_v = rot * tmp_v;
+    //        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
+    //    }
     meshUpdate();
 }
 
-void PolygonMesh::objectTransform(const Eigen::Matrix4f &trans) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector4f tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-        tmp_v = trans * tmp_v;
-        it->second->position = Eigen::Vector3f(tmp_v.x(), tmp_v.y(), tmp_v.z());
-    }
+void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
+    Primitive::primitiveTransform(trans);
+    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+    //        Eigen::Vector4f tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+    //        tmp_v = trans * tmp_v;
+    //        it->second->position = Eigen::Vector3f(tmp_v.x(), tmp_v.y(), tmp_v.z());
+    //    }
     meshUpdate();
 }
 
@@ -2139,7 +2143,7 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         } else {
             HalfEdgeEdge *pos_edge = new HalfEdgeEdge(vertex_map[v]);
             HalfEdgeEdge *neg_edge = new HalfEdgeEdge(vertex_map[u]);
-
+            unique_edge_map[MeshEdge::getEdgeId(u, v)] = new MeshEdge(pos_edge, neg_edge);
             pos_edge->pair = neg_edge;
             neg_edge->pair = pos_edge;
             edge_map[pair<int, int>(u, v)] = pos_edge;
