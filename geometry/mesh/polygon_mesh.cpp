@@ -463,40 +463,50 @@ void PolygonMesh::prepareForRender() {
 
 void PolygonMesh::primitiveTranslate(const Eigen::Vector3f &offset) {
     Primitive::primitiveTranslate(offset);
-    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-    //        it->second->position += offset;
-    //    }
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        it->second->updatePosition(Eigen::Vector3f::Ones());
+    }
     meshUpdate();
 }
 
 void PolygonMesh::primitiveScale(const Eigen::Vector3f &sc) {
     Primitive::primitiveScale(sc);
-    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-    //        it->second->position.x() *= sc.x();
-    //        it->second->position.y() *= sc.y();
-    //        it->second->position.z() *= sc.z();
-    //    }
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        it->second->updatePosition(sc);
+    }
     meshUpdate();
 }
 
 void PolygonMesh::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
     Primitive::primitiveRotate(angle, axis);
-    //    glm::mat4 rot = glm::rotate(glm::mat4(1.0), angle, glm::vec3(axis.x(), axis.y(), axis.z()));
-    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-    //        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-    //        tmp_v = rot * tmp_v;
-    //        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
-    //    }
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        it->second->updatePosition(Eigen::Vector3f::Ones());
+    }
     meshUpdate();
 }
 
 void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
     Primitive::primitiveTransform(trans);
-    //    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-    //        Eigen::Vector4f tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-    //        tmp_v = trans * tmp_v;
-    //        it->second->position = Eigen::Vector3f(tmp_v.x(), tmp_v.y(), tmp_v.z());
-    //    }
+    Eigen::Vector3f translate_vec(trans(0, 3), trans(1, 3), trans(2, 3));
+    Eigen::Vector3f scale_vec;
+    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = trans(i, j);
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        scale_vec(i) = std::sqrt(rotation(0, i) * rotation(0, i) + rotation(1, i) * rotation(1, i) +
+                                 rotation(2, i) * rotation(2, i));
+    }
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = rotation(i, j) / scale_vec(j);
+        }
+    }
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        it->second->updatePosition(scale_vec);
+    }
     meshUpdate();
 }
 
@@ -1458,6 +1468,8 @@ void PolygonMesh::reset() {
         delete it->second;
     for (auto it = face_map.begin(); it != face_map.end(); ++it)
         delete it->second;
+    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it)
+        delete it->second;
     vertex_map.clear();
     edge_map.clear();
     face_map.clear();
@@ -1954,8 +1966,11 @@ void PolygonMesh::ComputeVertexNormal() {
 void PolygonMesh::meshFinalized() {
     // use for PolygonMesh simplify (qudric error algorithm)
     ComputeVertexNormal();
+    centroid.setZero();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
+        it->second->setParent(this);
+        centroid += it->second->position;
         unique_ptr<vector<HalfEdgeEdge *>> adj_edges = getAdjacentEdge(i);
         // cout<<"adj edge="<<adj_edges->size()<<endl;
         unique_ptr<vector<HalfEdgeFace *>> adj_faces = getAdjacentFace(i);
@@ -1966,6 +1981,8 @@ void PolygonMesh::meshFinalized() {
             it->second->isBoundary = false;
         updateErrorMap(i, std::move(adj_edges));
     }
+    centroid /= vertex_map.size();
+    transform.setOrigin(centroid);
     edge_pair.clear();
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
         int u = it->first.first;
@@ -1978,13 +1995,11 @@ void PolygonMesh::meshFinalized() {
             quadric_error.insert({edgePair, adjacent_vert});
         }
     }
-    // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 16, 0.0f);
 
-    centroid.setZero();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        centroid += it->second->position;
+        it->second->local_position = it->second->position - centroid;
         render_buffer[i * 16] = vertex_map[i]->position.x();
         render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
         render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
@@ -2002,7 +2017,6 @@ void PolygonMesh::meshFinalized() {
         // joint size
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
-    centroid /= vertex_map.size();
     Texture tex;
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
         triangle_index_buffer[group->first].clear();
@@ -2016,7 +2030,7 @@ void PolygonMesh::meshFinalized() {
                 triangle_index_buffer[group->first].emplace_back(faces_index[j][i + 1]);
             }
         }
-        group->second.parent = this;
+        group->second.setParent(this);
     }
     buildHierachyBoundBox();
     cout << "edge map size=" << edge_map.size() << endl;
@@ -2143,7 +2157,10 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         } else {
             HalfEdgeEdge *pos_edge = new HalfEdgeEdge(vertex_map[v]);
             HalfEdgeEdge *neg_edge = new HalfEdgeEdge(vertex_map[u]);
-            unique_edge_map[MeshEdge::getEdgeId(u, v)] = new MeshEdge(pos_edge, neg_edge);
+            if (unique_edge_map.find(MeshEdge::getEdgeId(u, v)) == unique_edge_map.end()) {
+                unique_edge_map[MeshEdge::getEdgeId(u, v)] = new MeshEdge(pos_edge, neg_edge);
+                unique_edge_map[MeshEdge::getEdgeId(u, v)]->setParent(this);
+            }
             pos_edge->pair = neg_edge;
             neg_edge->pair = pos_edge;
             edge_map[pair<int, int>(u, v)] = pos_edge;
@@ -2152,6 +2169,7 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         }
         if (i == 0) {
             face = new HalfEdgeFace(idx, edge_map[pair<int, int>(u, v)]);
+            face->setParent(this);
             face_map[idx] = face;
         }
         edge_map[pair<int, int>(u, v)]->face = face;
@@ -2229,6 +2247,7 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
     }
     if (idx >= static_cast<int>(faces_index.size()))
         faces_index.resize(idx + 1);
+    face_map[idx]->updateTransform();
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
     material_group[mesh_group_name].face_index.insert(idx);

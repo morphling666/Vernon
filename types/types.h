@@ -64,6 +64,8 @@ using VernonVector2 = Eigen::Vector2d;
 using VernonVector3 = Eigen::Vector3d;
 using VernonVector4 = Eigen::Vector4d;
 using VernonVectorX = Eigen::VectorXd;
+
+using VernonQuaternion = Eigen::Quaterniond;
 #else
 
 using VernonMatrix2 = Eigen::Matrix2f;
@@ -75,6 +77,8 @@ using VernonVector2 = Eigen::Vector2f;
 using VernonVector3 = Eigen::Vector3f;
 using VernonVector4 = Eigen::Vector4f;
 using VernonVectorX = Eigen::VectorXf;
+
+using VernonQuaternion = Eigen::Quaternionf;
 
 #endif
 

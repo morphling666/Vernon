@@ -7,8 +7,8 @@ namespace Vernon {
 
 class Cube : public PolygonMesh {
 public:
-    Cube();
-    Cube(float w, float h, float d);
+    Cube(Primitive *parent_ = nullptr);
+    Cube(float w, float h, float d, Primitive *parent_ = nullptr);
     void changeToCoordinatesShader();
     void renderAsCoordinates(const Eigen::Vector3f &rgb);
     void quadMesh();

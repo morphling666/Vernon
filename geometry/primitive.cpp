@@ -10,7 +10,6 @@ void Primitive::primitiveRotate(float angle, const Eigen::Vector3f &axis) { tran
 
 void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) {
     Eigen::Vector3f translate_vec(trans(0, 3), trans(1, 3), trans(2, 3));
-    transform.translate(translate_vec);
     Eigen::Vector3f scale_vec;
     Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
     for (int i = 0; i < 3; ++i) {
@@ -27,8 +26,9 @@ void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) {
             rotation(i, j) = rotation(i, j) / scale_vec(j);
         }
     }
-    transform.rotate(rotation);
     transform.scale(scale_vec);
+    transform.rotate(rotation);
+    transform.translate(translate_vec);
 }
 
 } // namespace Vernon

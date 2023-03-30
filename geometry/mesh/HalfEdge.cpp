@@ -31,7 +31,8 @@ void HalfEdgeVertex::primitiveTransform(const Eigen::Matrix4f &trans) {
     local_position = transform.mapFromWorldToLocalPoint(position);
 }
 
-void HalfEdgeVertex::updatePosition() {
+void HalfEdgeVertex::updatePosition(const Eigen::Vector3f &scale_factor) {
+    local_position = local_position.cwiseProduct(scale_factor);
     position = transform.mapFromLocalToWorldPoint(local_position);
     // local_position = transform.mapFromWorldToLocalPoint(position);
 }
@@ -52,7 +53,7 @@ std::vector<HalfEdgeVertex *> HalfEdgeEdge::getVertices() {
     return vertices;
 }
 
-MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) {
+MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive(nullptr) {
     positive_edge = e1;
     negtive_edge = e2;
     int u = e1->vertex->vertex_id;
@@ -66,6 +67,7 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) {
     centroid += e2->vertex->position;
     centroid /= 2.0;
     transform.setOrigin(centroid);
+    name = "edge_" + std::to_string(u) + "_" + std::to_string(v);
 }
 
 void MeshEdge::primitiveTranslate(const Eigen::Vector3f &offset) {
@@ -82,7 +84,7 @@ void MeshEdge::primitiveScale(const Eigen::Vector3f &sc) {
     Primitive::primitiveScale(sc);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        v->position = transform.applyTransform(v->position);
+        transform.scaleOnPosition(sc, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
@@ -92,7 +94,7 @@ void MeshEdge::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
     Primitive::primitiveRotate(angle, axis);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        v->position = transform.applyTransform(v->position);
+        transform.rotateOnPosition(angle, axis, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
@@ -102,7 +104,7 @@ void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
     Primitive::primitiveTransform(trans);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        v->position = transform.applyTransform(v->position);
+        transform.transformOnPosition(trans, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
@@ -110,9 +112,13 @@ void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
 
-HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) {
+HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(nullptr) {
     face_id = index;
     edge = e;
+    name = "face_" + std::to_string(index);
+}
+
+void HalfEdgeFace::updateTransform() {
     if (face_id != -1) {
         centroid.setZero();
         std::vector<HalfEdgeVertex *> vertices = getVertices();
@@ -158,7 +164,7 @@ void HalfEdgeFace::primitiveScale(const Eigen::Vector3f &sc) {
     Primitive::primitiveScale(sc);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        v->position = transform.applyTransform(v->position);
+        transform.scaleOnPosition(sc, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
@@ -168,7 +174,7 @@ void HalfEdgeFace::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
     Primitive::primitiveRotate(angle, axis);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        v->position = transform.applyTransform(v->position);
+        transform.rotateOnPosition(angle, axis, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
@@ -178,7 +184,7 @@ void HalfEdgeFace::primitiveTransform(const Eigen::Matrix4f &trans) {
     Primitive::primitiveTransform(trans);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        v->position = transform.applyTransform(v->position);
+        transform.transformOnPosition(trans, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }

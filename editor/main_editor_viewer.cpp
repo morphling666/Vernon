@@ -98,8 +98,7 @@ void MainEditorViewer::loadObject(string &filename) {
 }
 
 void MainEditorViewer::setRenderMode(int mode) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(setRenderMode)]), mode);
-    // scene->setRenderMode(mode);
+    proxy.setRenderMode(mode);
     update();
 }
 

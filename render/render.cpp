@@ -507,7 +507,6 @@ ForwardRenderPass::ForwardRenderPass(GBuffer &buffer, Scene *scene_) : RenderPas
 
 void ForwardRenderPass::render(int primitive_type) {
     bool enableGlobalIllumination = false;
-    int renderMode = ENABLE_FACE;
     resolution_width = 2 * scene->width();
     resolution_height = 2 * scene->height();
     glViewport(0, 0, resolution_width, resolution_height);
@@ -522,11 +521,11 @@ void ForwardRenderPass::render(int primitive_type) {
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->enableGlobalIllumination();
             } else
                 dynamic_pointer_cast<PolygonMesh>(obj.second)->disableGlobalIllumination();
-            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(renderMode);
-            //            int obj_idx = object_to_index[obj.second];
-            //            int group_id = object_to_group[obj_idx];
-            //            if (selected_groups.find(group_id) != selected_groups.end())
-            //                dynamic_pointer_cast<PolygonMesh>(obj.second)->renderSilhouette();
+            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(scene->getRenderMode());
+            // int obj_idx = object_to_index[obj.second];
+            // int group_id = object_to_group[obj_idx];
+            // if (selected_groups.find(group_id) != selected_groups.end())
+            //     dynamic_pointer_cast<PolygonMesh>(obj.second)->renderSilhouette();
         }
     }
 }
@@ -553,7 +552,6 @@ void RenderGraph::render() {
     //        render_passes[*it]->render(0);
     //    }
     for (auto it = render_passes.begin(); it != render_passes.end(); ++it) {
-        // printf("render pass\n");
         (*it)->render(0);
     }
 }

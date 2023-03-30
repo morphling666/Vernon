@@ -44,6 +44,7 @@ struct MeshEdge : public Primitive {
 
 struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e);
+    void updateTransform();
     void primitiveTranslate(const Eigen::Vector3f &offset) override;
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
@@ -59,7 +60,7 @@ protected:
 };
 
 struct HalfEdgeVertex : public Primitive {
-    HalfEdgeVertex(int index, const Eigen::Vector3f &pos) {
+    HalfEdgeVertex(int index, const Eigen::Vector3f &pos) : Primitive(nullptr) {
         position = pos;
         local_position = pos;
         vertex_id = index;
@@ -70,13 +71,14 @@ struct HalfEdgeVertex : public Primitive {
         color.setZero();
         centroid = position;
         transform.setOrigin(pos);
+        name = "vertex_" + std::to_string(index);
     }
     void setParent(Primitive *parent_) override;
     void primitiveTranslate(const Eigen::Vector3f &offset) override;
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void updatePosition();
+    void updatePosition(const Eigen::Vector3f &scale_factor);
     Eigen::Vector3f local_position;
     Eigen::Vector3f position;
     Eigen::Vector3f normal;

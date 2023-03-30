@@ -119,6 +119,7 @@ public:
     void setCurrentWindow(QOpenGLWidget *widget);
     void render();
     void setRenderMode(int mode);
+    inline int getRenderMode() { return renderMode; }
     void setRenderOption(bool enable_GI) { enableGlobalIllumination = enable_GI; }
     void renderEditView();
     void renderGameView();
