@@ -5,7 +5,6 @@
 
 namespace Vernon {
 // nodes transform influence world_pos and local_pos and local_axis and children's world_pos
-enum TransformCoordinate { WorldCoordinate, ParentCoordinate, LocalCoordinate };
 
 class Transform {
 public:
@@ -19,20 +18,38 @@ public:
                        Transform *p = nullptr);
     void setParent(Transform *p);
     void appendChild(Transform *child) { children.push_back(child); }
+    void removeChild(Transform *child) {
+        for (auto it = children.begin(); it != children.end(); ++it) {
+            if (*it == child) {
+                children.erase(it);
+                break;
+            }
+        }
+    }
     void setOrigin(const VernonVector3 &pos);
     inline void setTransformable(bool enable) { fixed = !enable; }
-    void useWorldProxy();
-    void useParentProxy();
+    void enableWorldProxy(Transform *proxy_);
+    void enableParentProxy(Transform *proxy_);
+    void disableProxy();
     void updateCoordinate();
-    VernonMatrix4 &getTranslation() { return m_translation; }
-    VernonMatrix4 &getRotation() { return m_rotation; }
-    VernonMatrix4 &getScale() { return m_scale; }
+    VernonMatrix4 toRotationMatrix() {
+        VernonMatrix4 rot(VernonMatrix4::Identity());
+        for (int i = 0; i < 3; ++i) {
+            rot(i, 0) = axis_x(i);
+            rot(i, 1) = axis_y(i);
+            rot(i, 2) = axis_z(i);
+        }
+        return rot;
+    }
+    VernonMatrix4 getTranslation();
+    VernonMatrix4 getRotation();
+    VernonMatrix4 getScale();
 
-    float &scaleX() { return m_scale(0, 0); }
-    float &scaleY() { return m_scale(1, 1); }
-    float &scaleZ() { return m_scale(2, 2); }
+    float &scaleX() { return scale_vector(0); }
+    float &scaleY() { return scale_vector(1); }
+    float &scaleZ() { return scale_vector(2); }
 
-    VernonMatrix4 getModelMatrix() { return m_translation * m_rotation * m_scale; }
+    VernonMatrix4 getModelMatrix() { return VernonMatrix4::Identity(); }
     void translate(const Eigen::Vector3f &offset);
     void rotate(float angle, const Eigen::Vector3f &axis);
     void scale(const Eigen::Vector3f &scale_factor);
@@ -44,6 +61,8 @@ public:
     void rotateOnPosition(const Eigen::Matrix4f &rotat, Eigen::Vector3f &pos);
     void transformOnPosition(const Eigen::Matrix4f &trans, Eigen::Vector3f &pos);
 
+    void updateTransform();
+
     VernonVector3 mapFromWorldToLocalPoint(const VernonVector3 &world_pos);
     VernonVector3 mapFromLocalToWorldPoint(const VernonVector3 &local_pos);
     VernonVector3 mapFromParentToLocalPoint(const VernonVector3 &parent_pos);
@@ -53,16 +72,9 @@ public:
     VernonVector3 mapFromLocalToWorldDirection(const VernonVector3 &local_dir);
     VernonVector3 mapFromParentToLocalDirection(const VernonVector3 &parent_dir);
     VernonVector3 mapFromLocalToParentDirection(const VernonVector3 &local_dir);
-
-    VernonVector3 applyTransform(const VernonVector3 &world_pos);
     // private:
-    VernonMatrix4 m_translation;
-    VernonMatrix4 m_rotation;
-    VernonMatrix4 m_scale;
-
-    VernonMatrix4 prev_translation;
-    VernonMatrix4 prev_rotation;
-    VernonMatrix4 prev_scale;
+    VernonQuaternion local_rotation;
+    VernonVector3 scale_vector;
 
     // world position of coordinator origin
     VernonVector3 origin;
@@ -83,12 +95,11 @@ public:
     // hierarchy transform nodes tree
     // parent transform node
     Transform *parent;
-    std::unique_ptr<Transform> proxy;
+    Transform *proxy;
     // children transform node
     std::list<Transform *> children;
     int hierarchy_level;
     bool fixed;
-    TransformCoordinate coord_mode;
 };
 
 namespace TransformUtils {

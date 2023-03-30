@@ -31,7 +31,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-file(GLOB BASE_SOURCES Scene.cpp editor/*.cpp editor/material_editor/*cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
+file(GLOB BASE_SOURCES Scene.cpp main_editor_proxy.cpp editor/*.cpp editor/material_editor/*cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
 
 file(GLOB QRC_SOURCES theme/dark/*.qrc)
 

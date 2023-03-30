@@ -33,14 +33,24 @@ enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPO
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
-    CoordinateComponentor(const Eigen::Vector3f &axis_x_, const Eigen::Vector3f &axis_y_,
-                          const Eigen::Vector3f &axis_z_);
+    void setTransform(Transform *transform);
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
     void highlightHitComponent(Ray3f &ray);
     void resetStatus();
+    // reset to origin = (0,0,0), coord_x=(1,0,0), coord_y=(0,1,0), coord_z=(0,0,1)
+    void resetCoordinate();
     void switchComponentMode(CoordinateMode mod) { mode = mod; }
+    Eigen::Matrix4f toRotationMatrix() {
+        Eigen::Matrix4f rot(Eigen::Matrix4f::Identity());
+        for (int i = 0; i < 3; ++i) {
+            rot(i, 0) = coord_x(i);
+            rot(i, 1) = coord_y(i);
+            rot(i, 2) = coord_z(i);
+        }
+        return rot;
+    }
     Eigen::Matrix4f updateMove(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updateScale(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updateRotate(const Eigen::Vector2f &screen_offset);
@@ -68,14 +78,12 @@ public:
     Eigen::Vector3f coord_x;
     Eigen::Vector3f coord_y;
     Eigen::Vector3f coord_z;
+    bool is_fixed;
+
     Scene *scene = NULL;
     CoordinateActiveComponent active_component = COMPONENT_NONE;
     CoordinateActiveComponent hit_component = COMPONENT_NONE;
 
-    //    glm::mat4 translate_mat;
-    //    glm::mat4 scale_mat;
-    //    glm::mat4 rotate_mat;
-    //    glm::mat4 transform_mat;
     Eigen::Matrix4f translate_mat;
     Eigen::Matrix4f scale_mat;
     Eigen::Matrix4f rotate_mat;

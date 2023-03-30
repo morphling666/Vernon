@@ -49,62 +49,17 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // translate object and display coordinator
-                        if (selected_obj_group.size()) {
-                            int size = 0;
-                            VernonVector3 centroid(VernonVector3::Zero());
-                            for (auto &g_id : selected_obj_group) {
-                                std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-                                size += obj_id.size();
-                                for (auto &o_id : obj_id) {
-                                    centroid += scene->getObjects()[o_id]->centroid;
-                                }
-                            }
-                            centroid /= size;
-                            coordinator->updateOrigin(centroid);
-                            coordinator->switchComponentMode(MOVE_MODE);
-                            return true;
-                        }
-                        return false;
+                        return setupCoordinate(MOVE_MODE);
                     })
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // rotate object and display coordinator
-                        if (selected_obj_group.size()) {
-                            int size = 0;
-                            VernonVector3 centroid(VernonVector3::Zero());
-                            for (auto &g_id : selected_obj_group) {
-                                std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-                                size += obj_id.size();
-                                for (auto &o_id : obj_id) {
-                                    centroid += scene->getObjects()[o_id]->centroid;
-                                }
-                            }
-                            centroid /= size;
-                            coordinator->updateOrigin(centroid);
-                            coordinator->switchComponentMode(ROTATE_MODE);
-                            return true;
-                        }
-                        return false;
+                        return setupCoordinate(ROTATE_MODE);
                     })
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        if (selected_obj_group.size()) {
-                            int size = 0;
-                            VernonVector3 centroid(VernonVector3::Zero());
-                            for (auto &g_id : selected_obj_group) {
-                                std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-                                size += obj_id.size();
-                                for (auto &o_id : obj_id) {
-                                    centroid += scene->getObjects()[o_id]->centroid;
-                                }
-                            }
-                            centroid /= size;
-                            coordinator->updateOrigin(centroid);
-                            coordinator->switchComponentMode(SCALE_MODE);
-                            return true;
-                        }
-                        return false;
+                        return setupCoordinate(SCALE_MODE);
                     })
         .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                            VertexEditMode,
@@ -148,20 +103,17 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
         .transition(ObjectTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        coordinator->switchComponentMode(MOVE_MODE);
-                        return true;
+                        return setupCoordinate(MOVE_MODE);
                     })
         .transition(ObjectTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        coordinator->switchComponentMode(ROTATE_MODE);
-                        return false;
+                        return setupCoordinate(ROTATE_MODE);
                     })
         .transition(ObjectTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        coordinator->switchComponentMode(SCALE_MODE);
-                        return false;
+                        return setupCoordinate(SCALE_MODE);
                     })
         .transition<const VernonVector2 &>(ObjectTransformMode,
                                            VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
@@ -496,11 +448,6 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             });
 }
 
-void MainEditorProxy::setProxy(QOpenGLWidget *w) {
-    window = w;
-    scene.reset(new Scene(w));
-}
-
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
 
 void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
@@ -622,6 +569,7 @@ void MainEditorProxy::createBasicObject(BasicObjectType type) {
 }
 
 void MainEditorProxy::setRenderMode(int mode) { scene->setRenderMode(mode); }
+
 void MainEditorProxy::reconstructObject(const std::string &filename) { scene->loadObject(filename, POINTS_CLOUD); }
 
 void MainEditorProxy::loadGLTF(const std::string &filename) {
@@ -673,7 +621,6 @@ void MainEditorProxy::initScene() {
     //    Eigen::Vector3f lightDir(0, -1, -1);
     //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     scene->AddLight(std::move(default_light));
-
     float near = 0.1;
     float far = 1000.0f;
     // default camera
@@ -822,6 +769,29 @@ void MainEditorProxy::activeStroke(StrokeType type) {
         VERNON_LOG(WARNING) << "unknown stroke type" << endl;
         break;
     }
+}
+
+bool MainEditorProxy::setupCoordinate(CoordinateMode mode) {
+    if (selected_obj_group.size()) {
+        int size = 0;
+        VernonVector3 centroid(VernonVector3::Zero());
+        Transform *transform = nullptr;
+        for (auto &g_id : selected_obj_group) {
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            size += obj_id.size();
+            for (auto &o_id : obj_id) {
+                centroid += scene->getObjects()[o_id]->centroid;
+                scene->getObjects()[o_id]->setCoordMode(WorldCoordinate);
+                transform = scene->getObjects()[o_id]->getCurrenTransform();
+            }
+        }
+        centroid /= size;
+        std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
+        coordinator->setTransform(transform);
+        coordinator->switchComponentMode(mode);
+        return true;
+    }
+    return false;
 }
 
 void MainEditorProxy::rollBack() {

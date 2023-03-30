@@ -4,15 +4,16 @@ using namespace std;
 
 namespace Vernon {
 
-Cube::Cube() : width(1.0), height(1.0), depth(1.0) {
+Cube::Cube(Primitive *parent_) : PolygonMesh(parent_), width(1.0), height(1.0), depth(1.0) {
     trait = POLYGON_MESH;
+    printf("1\n");
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
     quadMesh();
     // triangleMesh();
 }
 
-Cube::Cube(float w, float h, float d) : width(w), height(h), depth(d) {
+Cube::Cube(float w, float h, float d, Primitive *parent_) : PolygonMesh(parent_), width(w), height(h), depth(d) {
     trait = POLYGON_MESH;
     cube_vertex[0] = Eigen::Vector3f(-width / 2.0, -height / 2.0, -depth / 2.0);
     cube_vertex[1] = Eigen::Vector3f(-width / 2.0, -height / 2.0, depth / 2.0);
@@ -58,6 +59,7 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
 }
 
 void Cube::quadMesh() {
+    printf("2\n");
     int face_idx = 0;
     vector<int> vert_idx(4, 0);
     // bottom
@@ -96,7 +98,7 @@ void Cube::quadMesh() {
     vert_idx[2] = 7;
     vert_idx[3] = 3;
     addFace(face_idx++, vert_idx);
-
+    printf("3\n");
     meshFinalized();
 }
 

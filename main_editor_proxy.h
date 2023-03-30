@@ -107,7 +107,6 @@ private:
 class MainEditorProxy {
 public:
     MainEditorProxy(QOpenGLWidget *w = nullptr);
-    void setProxy(QOpenGLWidget *w);
     void initScene();
     void render();
     void switchEditMode(MainEditorState mode);
@@ -141,7 +140,7 @@ private:
     bool rayIntersection(const Ray3f &ray);
     VernonVector3 screenSpaceToGlobal(const VernonVector3 &screen_pos);
     VernonVector2 globalSpaceToScreen(const VernonVector3 &position);
-    void displayCoordinate();
+    bool setupCoordinate(CoordinateMode mode);
     void updateSceneHierarchy();
     inline int width() { return window->width(); }
     inline int height() { return window->height(); }

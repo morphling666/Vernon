@@ -6,8 +6,9 @@
 
 namespace Vernon {
 
+enum TransformCoordinate { WorldCoordinate, ParentCoordinate, LocalCoordinate };
 struct Primitive {
-    Primitive(Primitive *parent_ = nullptr) : parent(parent_) {}
+    Primitive(Primitive *parent_ = nullptr) : coord_mode(LocalCoordinate), parent(parent_) {}
     template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<Intersection, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
@@ -17,10 +18,28 @@ struct Primitive {
     virtual ~Primitive() {}
     virtual void setParent(Primitive *parent_) {
         parent = parent_;
-        if (parent)
+        if (parent_) {
             transform.setParent(&parent->transform);
+        }
     }
     inline void setName(const std::string &name_) { name = name_; }
+    inline void setCoordMode(TransformCoordinate mode) {
+        coord_mode = mode;
+        if (coord_mode == WorldCoordinate)
+            transform.enableWorldProxy(&world_transform);
+        else if (coord_mode == ParentCoordinate)
+            transform.enableParentProxy(&parent_transform);
+        else
+            transform.disableProxy();
+    }
+    Transform *getCurrenTransform() {
+        if (coord_mode == LocalCoordinate)
+            return &transform;
+        else if (coord_mode == WorldCoordinate)
+            return &world_transform;
+        else
+            return &parent_transform;
+    }
     inline Eigen::Vector3f &getCentriod() { return centroid; }
     inline BoundBox3f &getBoundBox() { return aabb; }
     virtual void primitiveTranslate(const Eigen::Vector3f &offset);
@@ -31,6 +50,9 @@ struct Primitive {
     BoundBox3f aabb;
     VernonVector3 centroid;
     Transform transform;
+    Transform world_transform;
+    Transform parent_transform;
+    TransformCoordinate coord_mode;
     std::string name;
     Primitive *parent;
 

@@ -137,6 +137,12 @@ public:
         material_group[mesh_group_name].smooth_level = level;
     }
     void setMaterialGroup(const std::string &name, MaterialGroup &group) { material_group[name] = group; }
+    void setTransformOrigin(const Eigen::Vector3f &origin) {
+        transform.setOrigin(origin);
+        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+            it->second->local_position = it->second->transform.mapFromWorldToLocalPoint(it->second->position);
+        }
+    }
     // return the clockwise boundry of mesh
     std::unique_ptr<std::vector<HalfEdgeVertex *>> getMeshBoundry(int index);
     // calculate intersection between mesh and ray
@@ -226,7 +232,6 @@ public:
     void meshUpdate() {
         centroid.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-            it->second->updatePosition();
             centroid += it->second->position;
         }
         centroid /= vertex_map.size();
