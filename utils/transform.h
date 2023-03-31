@@ -54,6 +54,7 @@ public:
     void rotate(float angle, const Eigen::Vector3f &axis);
     void scale(const Eigen::Vector3f &scale_factor);
     void rotate(const Eigen::Matrix4f &rotat);
+    void transform(const VernonMatrix4 &trans);
 
     void translateOnPosition(const Eigen::Vector3f &offset, Eigen::Vector3f &pos);
     void rotateOnPosition(float angle, const Eigen::Vector3f &axis, Eigen::Vector3f &pos);
@@ -109,6 +110,8 @@ float radians(float angle);
 VernonMatrix4 translate(const VernonMatrix4 &prev_trans, const VernonVector3 &offset);
 VernonMatrix4 rotate(const VernonMatrix4 &prev_rot, float angle, const VernonVector3 &axis);
 VernonMatrix4 scale(const VernonMatrix4 &prev_scale, const VernonVector3 &scale_factor);
+void detachTransform(const VernonMatrix4 &transform, VernonVector3 &translate, VernonMatrix4 &rotation,
+                     VernonVector3 &scale);
 
 VernonMatrix4 perspective(float eye_fov, float aspect, float z_near, float z_far);
 VernonMatrix4 frustum(float left, float right, float bottom, float top, float z_near, float z_far);

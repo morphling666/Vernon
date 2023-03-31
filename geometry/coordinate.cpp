@@ -200,39 +200,23 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
 }
 
 void CoordinateComponentor::resetCoordinate() {
+    Eigen::Matrix4f translate = TransformUtils::translate(Eigen::Matrix4f::Identity(), -origin);
     Eigen::Matrix4f coord_rot = toRotationMatrix();
-
-    cube_center.primitiveTranslate(-origin);
-    cube_x.primitiveTranslate(-origin);
-    cube_y.primitiveTranslate(-origin);
-    cube_z.primitiveTranslate(-origin);
-    scale_x.primitiveTranslate(-origin);
-    scale_y.primitiveTranslate(-origin);
-    scale_z.primitiveTranslate(-origin);
-    move_x.primitiveTranslate(-origin);
-    move_y.primitiveTranslate(-origin);
-    move_z.primitiveTranslate(-origin);
-    rotate_x.primitiveTranslate(-origin);
-    rotate_y.primitiveTranslate(-origin);
-    rotate_z.primitiveTranslate(-origin);
+    Eigen::Matrix4f trans = coord_rot.transpose() * translate;
     origin.setZero();
-    cube_center.primitiveTransform(coord_rot.transpose());
-    cube_x.primitiveTransform(coord_rot.transpose());
-    cube_y.primitiveTransform(coord_rot.transpose());
-    cube_z.primitiveTransform(coord_rot.transpose());
-    scale_x.primitiveTransform(coord_rot.transpose());
-    scale_y.primitiveTransform(coord_rot.transpose());
-    scale_z.primitiveTransform(coord_rot.transpose());
-    move_x.primitiveTransform(coord_rot.transpose());
-    move_y.primitiveTransform(coord_rot.transpose());
-    move_z.primitiveTransform(coord_rot.transpose());
-    rotate_x.primitiveTransform(coord_rot.transpose());
-    rotate_y.primitiveTransform(coord_rot.transpose());
-    rotate_z.primitiveTransform(coord_rot.transpose());
-    // translate_mat = Eigen::Matrix4f::Identity();
-    // scale_mat = Eigen::Matrix4f::Identity();
-    // rotate_mat = Eigen::Matrix4f::Identity();
-    // transform_mat = Eigen::Matrix4f::Identity();
+    cube_center.primitiveTransform(trans);
+    cube_x.primitiveTransform(trans);
+    cube_y.primitiveTransform(trans);
+    cube_z.primitiveTransform(trans);
+    scale_x.primitiveTransform(trans);
+    scale_y.primitiveTransform(trans);
+    scale_z.primitiveTransform(trans);
+    move_x.primitiveTransform(trans);
+    move_y.primitiveTransform(trans);
+    move_z.primitiveTransform(trans);
+    rotate_x.primitiveTransform(trans);
+    rotate_y.primitiveTransform(trans);
+    rotate_z.primitiveTransform(trans);
 }
 
 void CoordinateComponentor::setTransform(Transform *transform) {

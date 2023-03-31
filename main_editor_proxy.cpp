@@ -794,6 +794,26 @@ bool MainEditorProxy::setupCoordinate(CoordinateMode mode) {
     return false;
 }
 
+void MainEditorProxy::setEditMode(MainEditorState state) {
+    cur_state = state;
+    switch (state) {
+    case ObjectEditMode:
+        scene->setRenderMode(scene->getRenderMode() | ENABLE_FACE);
+        break;
+    case VertexEditMode:
+        scene->setRenderMode(scene->getRenderMode() | ENABLE_VERTEX);
+        break;
+    case EdgeEditMode:
+        scene->setRenderMode(scene->getRenderMode() | ENABLE_EDGE);
+        break;
+    case FaceEditMode:
+        scene->setRenderMode(scene->getRenderMode() | ENABLE_FACE);
+        break;
+    default:
+        break;
+    }
+}
+
 void MainEditorProxy::rollBack() {
     //    BinaryDeserializer deserializer(memo.pop());
     //    deserializer >> cur_state;
