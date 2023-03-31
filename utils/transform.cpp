@@ -149,16 +149,14 @@ void Transform::setOrigin(const VernonVector3 &pos) {
 }
 
 void Transform::enableWorldProxy(Transform *proxy_) {
-    proxy = proxy_;
-    proxy->initTransform(origin, VernonVector3(1.0, 0.0, 0.0), VernonVector3(0.0, 1.0, 0.0),
-                         VernonVector3(0.0, 0.0, 1.0), parent);
-    proxy->setTransformable(false);
+    proxy_->initTransform(origin, VernonVector3(1.0, 0.0, 0.0), VernonVector3(0.0, 1.0, 0.0),
+                          VernonVector3(0.0, 0.0, 1.0));
+    proxy_->setTransformable(false);
 }
 
 void Transform::enableParentProxy(Transform *proxy_) {
-    proxy = proxy_;
-    proxy->initTransform(origin, parent->axis_x, parent->axis_y, parent->axis_z, parent);
-    proxy->setTransformable(false);
+    proxy_->initTransform(origin, parent->axis_x, parent->axis_y, parent->axis_z);
+    proxy_->setTransformable(false);
 }
 
 void Transform::disableProxy() { proxy = nullptr; }
@@ -265,67 +263,77 @@ VernonMatrix4 Transform::getScale() {
 }
 
 void Transform::translate(const Eigen::Vector3f &offset) {
-    if (proxy) {
-        proxy->translate(offset);
-    } else {
-        origin += offset;
-        local_origin = mapFromWorldToLocalPoint(origin);
-        for (auto &child : children) {
-            child->updateCoordinate();
-        }
+    origin += offset;
+    local_origin = mapFromWorldToLocalPoint(origin);
+    for (auto &child : children) {
+        child->updateCoordinate();
     }
 }
 //(2,1) t=(2,2),s(3,3) (3,4) local_pos=(1,3),t=(1,1)，trs*trs*local_pos=(8,14)
 void Transform::rotate(float angle, const Eigen::Vector3f &axis) {
-    if (proxy) {
-        proxy->rotate(angle, axis);
-    } else {
-        VernonVector3 tmp_x = axis_x;
-        VernonVector3 tmp_y = axis_y;
-        VernonVector3 tmp_z = axis_z;
-        axis_x = rotateWithAxis(axis_x, axis, std::sin(angle), std::cos(angle));
-        axis_y = rotateWithAxis(axis_y, axis, std::sin(angle), std::cos(angle));
-        axis_z = rotateWithAxis(axis_z, axis, std::sin(angle), std::cos(angle));
+    VernonVector3 tmp_x = axis_x;
+    VernonVector3 tmp_y = axis_y;
+    VernonVector3 tmp_z = axis_z;
+    axis_x = rotateWithAxis(axis_x, axis, std::sin(angle), std::cos(angle));
+    axis_y = rotateWithAxis(axis_y, axis, std::sin(angle), std::cos(angle));
+    axis_z = rotateWithAxis(axis_z, axis, std::sin(angle), std::cos(angle));
 
-        local_axis_x = mapFromWorldToLocalDirection(axis_x);
-        local_axis_y = mapFromWorldToLocalDirection(axis_y);
-        local_axis_z = mapFromWorldToLocalDirection(axis_z);
-        for (auto &child : children) {
-            child->updateCoordinate();
-        }
+    local_axis_x = mapFromWorldToLocalDirection(axis_x);
+    local_axis_y = mapFromWorldToLocalDirection(axis_y);
+    local_axis_z = mapFromWorldToLocalDirection(axis_z);
+    for (auto &child : children) {
+        child->updateCoordinate();
     }
 }
 
 void Transform::rotate(const Eigen::Matrix4f &rotat) {
-    if (proxy) {
-        proxy->rotate(rotat);
-    } else {
-        VernonVector4 orig_x = VernonVector4(axis_x.x(), axis_x.y(), axis_x.z(), 1.0);
-        VernonVector4 orig_y = VernonVector4(axis_y.x(), axis_y.y(), axis_y.z(), 1.0);
-        VernonVector4 orig_z = VernonVector4(axis_z.x(), axis_z.y(), axis_z.z(), 1.0);
+    VernonVector4 orig_x = VernonVector4(axis_x.x(), axis_x.y(), axis_x.z(), 1.0);
+    VernonVector4 orig_y = VernonVector4(axis_y.x(), axis_y.y(), axis_y.z(), 1.0);
+    VernonVector4 orig_z = VernonVector4(axis_z.x(), axis_z.y(), axis_z.z(), 1.0);
 
-        axis_x = (rotat * orig_x).head<3>();
-        axis_y = (rotat * orig_y).head<3>();
-        axis_z = (rotat * orig_z).head<3>();
+    axis_x = (rotat * orig_x).head<3>();
+    axis_y = (rotat * orig_y).head<3>();
+    axis_z = (rotat * orig_z).head<3>();
 
-        local_axis_x = mapFromWorldToLocalDirection(axis_x);
-        local_axis_y = mapFromWorldToLocalDirection(axis_y);
-        local_axis_z = mapFromWorldToLocalDirection(axis_z);
-        for (auto &child : children) {
-            child->updateCoordinate();
-        }
+    local_axis_x = mapFromWorldToLocalDirection(axis_x);
+    local_axis_y = mapFromWorldToLocalDirection(axis_y);
+    local_axis_z = mapFromWorldToLocalDirection(axis_z);
+    for (auto &child : children) {
+        child->updateCoordinate();
     }
 }
 
 void Transform::scale(const Eigen::Vector3f &scale_factor) {
-    if (proxy) {
-        proxy->scale(scale_factor);
-    } else {
-        scale_vector.cwiseProduct(scale_factor);
-        for (auto &child : children) {
-            child->local_origin = child->local_origin.cwiseProduct(scale_factor);
-            child->updateCoordinate();
-        }
+    scale_vector.cwiseProduct(scale_factor);
+    for (auto &child : children) {
+        child->local_origin = child->local_origin.cwiseProduct(scale_factor);
+        child->updateCoordinate();
+    }
+}
+
+void Transform::transform(const VernonMatrix4 &trans) {
+    VernonVector4 orig_x = VernonVector4(axis_x.x(), axis_x.y(), axis_x.z(), 0.0);
+    VernonVector4 orig_y = VernonVector4(axis_y.x(), axis_y.y(), axis_y.z(), 0.0);
+    VernonVector4 orig_z = VernonVector4(axis_z.x(), axis_z.y(), axis_z.z(), 0.0);
+    VernonVector4 orig_origin = VernonVector4(0.0, 0.0, 0.0, 1.0);
+
+    axis_x = (trans * orig_x).head<3>().normalized();
+    axis_y = (trans * orig_y).head<3>().normalized();
+    axis_z = (trans * orig_z).head<3>().normalized();
+    origin += (trans * orig_origin).head<3>();
+    // std::cout<<"transform="<<trans<<std::endl;
+    // std::cout<<"axis_x="<<axis_x<<std::endl;
+    // std::cout<<"axis_y="<<axis_y<<std::endl;
+    // std::cout<<"axis_z="<<axis_z<<std::endl;
+    // std::cout<<"origin="<<origin<<std::endl;
+    local_origin = mapFromWorldToLocalPoint(origin);
+    local_axis_x = mapFromWorldToLocalDirection(axis_x);
+    local_axis_y = mapFromWorldToLocalDirection(axis_y);
+    local_axis_z = mapFromWorldToLocalDirection(axis_z);
+    for (auto &child : children) {
+        VernonVector4 tmp(child->local_origin.x(), child->local_origin.y(), child->local_origin.z(), 1.0);
+        child->local_origin = (trans * tmp).head<3>();
+        child->updateCoordinate();
     }
 }
 
@@ -403,6 +411,26 @@ VernonMatrix4 scale(const VernonMatrix4 &prev_scale, const VernonVector3 &scale_
         sc(i, i) = scale_factor(i);
     }
     return prev_scale * sc;
+}
+
+void detachTransform(const VernonMatrix4 &transform, VernonVector3 &translate, VernonMatrix4 &rotation,
+                     VernonVector3 &scale) {
+    translate = VernonVector3(transform(0, 3), transform(1, 3), transform(2, 3));
+    rotation = Eigen::Matrix4f::Identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = transform(i, j);
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        scale(i) = std::sqrt(rotation(0, i) * rotation(0, i) + rotation(1, i) * rotation(1, i) +
+                             rotation(2, i) * rotation(2, i));
+    }
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = rotation(i, j) / scale(j);
+        }
+    }
 }
 
 VernonMatrix4 perspective(float eye_fov, float aspect, float z_near, float z_far) {

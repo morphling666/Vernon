@@ -120,6 +120,7 @@ public:
     void loadObject(const std::string &filename);
     void createBasicObject(BasicObjectType type);
     void setRenderMode(int mode);
+    void setEditMode(MainEditorState state);
     void reconstructObject(const std::string &filename);
     void loadGLTF(const std::string &filename);
 
