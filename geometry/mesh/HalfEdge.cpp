@@ -14,20 +14,21 @@ void HalfEdgeVertex::primitiveTranslate(const Eigen::Vector3f &offset) {
 }
 
 void HalfEdgeVertex::primitiveScale(const Eigen::Vector3f &sc) {
-    Primitive::primitiveScale(sc);
     transform.scaleOnPosition(sc, position);
+    Primitive::primitiveScale(sc);
     local_position = transform.mapFromWorldToLocalPoint(position);
 }
 
 void HalfEdgeVertex::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
-    Primitive::primitiveRotate(angle, axis);
     transform.rotateOnPosition(angle, axis, position);
+    Primitive::primitiveRotate(angle, axis);
     local_position = transform.mapFromWorldToLocalPoint(position);
 }
 
 void HalfEdgeVertex::primitiveTransform(const Eigen::Matrix4f &trans) {
-    Primitive::primitiveTransform(trans);
     transform.transformOnPosition(trans, position);
+    Primitive::primitiveTransform(trans);
+    // transform.transformOnPosition(trans, position);
     local_position = transform.mapFromWorldToLocalPoint(position);
 }
 
@@ -101,13 +102,13 @@ void MeshEdge::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
 }
 
 void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
-    Primitive::primitiveTransform(trans);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
         transform.transformOnPosition(trans, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
+    Primitive::primitiveTransform(trans);
 }
 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
@@ -181,13 +182,13 @@ void HalfEdgeFace::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
 }
 
 void HalfEdgeFace::primitiveTransform(const Eigen::Matrix4f &trans) {
-    Primitive::primitiveTransform(trans);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
         transform.transformOnPosition(trans, v->position);
         v->centroid = v->position;
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
+    Primitive::primitiveTransform(trans);
 }
 
 void HalfEdgeFace::rayIntersection(const Ray3f &ray, Intersection &intersection) {

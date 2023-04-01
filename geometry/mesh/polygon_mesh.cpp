@@ -52,6 +52,8 @@ unordered_map<int, HalfEdgeVertex *> &PolygonMesh::getVertices() { return vertex
 
 std::map<std::pair<int, int>, HalfEdgeEdge *> &PolygonMesh::getEdges() { return edge_map; }
 
+std::unordered_map<uint64_t, MeshEdge *> &PolygonMesh::getUniqueEdges() { return unique_edge_map; }
+
 std::unordered_map<int, HalfEdgeFace *> &PolygonMesh::getFaces() { return face_map; }
 
 void PolygonMesh::getVertices(unordered_map<int, Vector3f> &vertices) {
@@ -153,7 +155,8 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                     id = std::pair<int, int>(v1, v2);
                 }
             }
-            if (min_dist < 0.01f) {
+            // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
+            if (min_dist < 0.1f) {
                 static_cast<MeshEdgeIntersection &>(intersection).is_hit = true;
                 static_cast<MeshEdgeIntersection &>(intersection).t = mesh_inter.t;
                 static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
@@ -176,7 +179,8 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                     id = v_id;
                 }
             }
-            if (min_dist < 0.01f) {
+            // std::cout<<"neareast vertex="<<id<<std::endl;
+            if (min_dist < 0.1f) {
                 static_cast<MeshVertexIntersection &>(intersection).is_hit = true;
                 static_cast<MeshVertexIntersection &>(intersection).t = mesh_inter.t;
                 static_cast<MeshVertexIntersection &>(intersection).obj_name = mesh_inter.obj_name;

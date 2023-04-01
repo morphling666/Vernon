@@ -221,6 +221,9 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     current_object_ids.insert(index);
     obj->addToScene(this);
     obj->transform.setParent(&transform);
+    std::string obj_name = "Object_" + std::to_string(index);
+    obj_name_to_index[obj_name] = index;
+    obj->setName(obj_name);
     // per object per group in initial state
     unordered_set<int> tmp;
     tmp.insert(index);
@@ -342,18 +345,6 @@ void Scene::deleteSelectedGroup() {
     selected_groups.clear();
 }
 
-mat4 setTransform(float t_x, float t_y, float t_z, float s_x, float s_y, float s_z, float r_x, float r_y, float r_z) {
-    mat4 trans(1.0);
-    mat4 sc(1.0);
-    mat4 rot(1.0);
-    trans = glm::translate(trans, vec3(t_x, t_y, t_z));
-    sc = glm::scale(sc, vec3(s_x, s_y, s_z));
-    rot = glm::rotate(rot, r_x, vec3(1.0, 0.0, 0.0));
-    rot = glm::rotate(rot, r_y, vec3(0.0, 1.0, 0.0));
-    rot = glm::rotate(rot, r_z, vec3(1.0, 0.0, 1.0));
-    return trans * rot * sc;
-}
-
 VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
     ifstream file(objPath);
     if (!file.is_open()) {
@@ -450,211 +441,9 @@ void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name)
 
 void Scene::initEditView() {}
 
-void Scene::activeStroke(StrokeType type) {
-    switch (type) {
-    case VIEW_STROKE:
-        active_stroke.reset();
-        break;
-    case ENGRAVE_STROKE:
-        active_stroke.reset(new EngraveStroke(this));
-        break;
-    case SHADING_STROKE:
-        active_stroke.reset(new ShadingStroke(this, vernon_base_dir + "texture/black_red_checker.jpg"));
-        break;
-    case CREASE_STROKE:
-        active_stroke.reset(new CreaseStroke(this));
-        break;
-    case RELIEF_STROKE:
-        active_stroke.reset(new ReliefStroke(this));
-        break;
-    case EXTRUSION_STROKE:
-        active_stroke.reset(new ExtrusionStroke(this));
-        break;
-    case MOVE_STROKE:
-        active_stroke.reset(new MoveStroke(this));
-        break;
-    default:
-        VERNON_LOG(WARNING) << "unknown stroke type" << endl;
-        break;
-    }
-}
-
 void Scene::setRenderMode(int mode) {
     renderMode = mode;
     // cout<<renderMode<<endl;
-}
-
-void Scene::updateCursorMove(QPointF &cur_pos, QPointF &prev_pos) {
-    QPointF offset = cur_pos - prev_pos;
-    // store rotate angle on y axis and x axis
-    Vector2f move(offset.x() / current_window->width(), -offset.y() / current_window->height());
-    if (move.norm() < 1e-6)
-        return;
-    // rotate camera focus and also up vector to cross PI / 2 boundry
-    Vector3f prev_dir = active_camera->direction;
-    float radius = (active_camera->focus - active_camera->position).norm();
-    Vector3f focus_offset = radius * (-move.x() * active_camera->u + move.y() * active_camera->v);
-    // Vector3f axis = prev_dir.cross(focus_offset);
-    // active_camera->rotate(move.norm(), axis);
-    // active_camera->updateViewMatrix();
-    Vector3f axis = active_camera->u;
-    active_camera->up = rotateWithAxis(active_camera->up, axis, std::sin(move.y()), std::cos(move.y()));
-    active_camera->direction = (active_camera->focus + focus_offset - active_camera->position).normalized();
-    active_camera->focus = active_camera->position + active_camera->direction * radius;
-    active_camera->rotation.setIdentity();
-    active_camera->v =
-        (active_camera->up - active_camera->up.dot(active_camera->direction) * active_camera->direction).normalized();
-    active_camera->u = active_camera->v.cross(active_camera->direction);
-    active_camera->updateViewMatrix();
-
-    //    QPointF offset = cur_pos - prev_pos;
-    //    // store rotate angle on y axis and x axis
-    //    vec2 move(offset.x() / current_window->width() * M_PI / 2.0, -offset.y() / current_window->height() * M_PI
-    //    / 2.0);
-    //    // rotate camera focus and also up vector to cross PI / 2 boundry
-    //    float radius = (active_camera->focus - active_camera->position).norm();
-    //    Vector3f focus_offset = radius * (-move.x * active_camera->u + move.y * active_camera->v);
-    //    active_camera->focus += focus_offset;
-    //    Vector3f newDir = active_camera->focus - active_camera->position;
-    //    Vector3f axis = newDir.cross(focus_offset);
-    //    float angle = std::acos(newDir.normalized().dot(active_camera->direction));
-    //    active_camera->transform.rotate(angle, axis);
-    //    active_camera->direction = newDir.normalized();
-}
-
-void Scene::recordCursorPos(const QPointF &cur_pos) {
-    VernonVector4 sc_pos;
-    sc_pos.x() = (cur_pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
-    sc_pos.y() = -(cur_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
-    sc_pos.z() = 1.0f;
-    sc_pos.w() = 1.0f;
-    //    if (current_window && display_coord) {
-    //        VernonVector4 world_pos = (active_camera->projection * active_camera->view).inverse() * sc_pos;
-    //        Vector3f position(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() /
-    //        world_pos.w()); Vector3f dir = (position - active_camera->position).normalized(); Ray3f
-    //        ray(active_camera->position, dir); if (selected_groups.size() > 1) {
-    //            tmp_coord_component->highlightHitComponent(ray);
-    //        } else if (selected_groups.size() == 1) {
-    //            int group_id = *selected_groups.begin();
-    //        }
-    //    }
-}
-
-void Scene::strokeTerminate() {
-    if (active_stroke)
-        active_stroke->strokeTerminate();
-}
-
-void Scene::releaseCursor() {
-    strokeTerminate();
-    //    if (selected_groups.size() > 1 && tmp_coord_component) {
-    //        tmp_coord_component->resetStatus();
-    //    } else if (selected_groups.size() == 1) {
-    //        int group_id = *selected_groups.begin();
-    //        // group_to_coord[group_id]->resetStatus();
-    //    }
-}
-
-void Scene::strokeSampling(QPointF &cur_pos, QPointF &prev_pos) {
-    Vector2f pos;
-    pos.x() = (cur_pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
-    pos.y() = -(cur_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
-    active_stroke->strokeSampling(pos);
-}
-
-void Scene::cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos) {
-    if (active_stroke)
-        strokeSampling(cur_pos, prev_pos);
-    if (display_coord) {
-        Vector2f c_pos;
-        Vector2f p_pos;
-        c_pos.x() = (cur_pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
-        c_pos.y() = -(cur_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
-        p_pos.x() = (prev_pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
-        p_pos.y() = -(prev_pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
-        // update objects
-        Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-        //        if (selected_groups.size() > 1 && tmp_coord_component) {
-        //            transform = tmp_coord_component->updatePosition(c_pos - p_pos);
-        //        } else if (selected_groups.size() == 1) {
-        //            int group_id = *selected_groups.begin();
-        //            // cout<<"group id="<<group_id<<endl;
-        //            // transform = group_to_coord[group_id]->updatePosition(c_pos - p_pos);
-        //        }
-        //        for (auto &group_id : selected_groups) {
-        //            for (auto &obj_id : group_to_object[group_id]) {
-        //                // cout<<"obj id="<<obj_id<<endl;
-        //                objects[obj_id]->objectTransform(transform);
-        //            }
-        //        }
-        //        bvhRebuild();
-    }
-}
-
-void Scene::switchCoordinateComponent(CoordinateMode mode) {
-    cout << "switch, group size=" << selected_groups.size() << endl;
-    //    if (selected_groups.size() > 1 && tmp_coord_component) {
-    //        cout << "in switch" << endl;
-    //        tmp_coord_component->switchComponentMode(mode);
-    //        display_coord = true;
-    //    } else if (selected_groups.size() == 1) {
-    //        int group_id = *selected_groups.begin();
-    //        // group_to_coord[group_id]->switchComponentMode(mode);
-    //        display_coord = true;
-    //    }
-}
-
-void Scene::updateWheelMove(QPointF &delta) {
-    // scale viewport with ortho camera
-    if (active_camera->type == ORTHOGRAPHIC_TYPE) {
-        float scale_factor = 1.0;
-        scale_factor = 1.0 + delta.y() / 1000.0;
-        if (scale_factor <= 0.1)
-            scale_factor = 0.1;
-        active_camera->setScaleFactor(scale_factor);
-    } else if (active_camera->type == PERSPECTIVE_TYPE) { // move on xOy plane of camera
-        active_camera->moveOnPlane(
-            Eigen::Vector2f(delta.x() / current_window->width(), -delta.y() / current_window->height()));
-    }
-}
-
-void Scene::cameraMove(Direction dir) {
-    float scale_factor = 0.1;
-    BoundBox3f box = bvh.getRootBoundBox();
-    float avg_len = (box.length(0) + box.length(1) + box.length(2)) / 3.0;
-    float move_rate = std::max(1.0f, scale_factor * avg_len);
-    Vector3f move_vec(0.0, 0.0, 0.0);
-    switch (dir) {
-    case FORWARD:
-        move_vec = move_rate * active_camera->direction;
-        break;
-    case BACKWARD:
-        move_vec = -move_rate * active_camera->direction;
-        break;
-    case LEFT:
-        move_vec = move_rate * active_camera->u;
-        break;
-    case RIGHT:
-        move_vec = -move_rate * active_camera->u;
-        break;
-    case UP:
-        move_vec = move_rate * active_camera->v;
-        break;
-    case DOWN:
-        move_vec = -move_rate * active_camera->v;
-        break;
-    }
-    active_camera->translate(move_vec);
-    active_camera->updateViewMatrix();
-    //    light_transport_coeff.clear();
-    //    for (auto &obj : objects) {
-    //        vector<Vector3f> normals;
-    //        vector<Vector3f> vertex;
-    //        obj->get_mesh()->getNormal(normals);
-    //        obj->get_mesh()->getVertex(vertex);
-    //        light_transport_coeff[obj->get_mesh()] =
-    //        prt.evalLightTransport(normals, vertex, camera.position);
-    //    }
 }
 
 void Scene::get_uv() {
@@ -716,7 +505,6 @@ void Scene::renderEditView() {
             dynamic_pointer_cast<PolygonMesh>(obj.second)->render(renderMode);
         }
     }
-    active_stroke->strokeDisplay();
 }
 
 int render_num = 0;
@@ -727,10 +515,6 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
 
 void Scene::renderGameView() {
     render_graph.render();
-
-    if (active_stroke) {
-        active_stroke->strokeDisplay();
-    }
     if (terrain)
         terrain->render();
 

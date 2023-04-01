@@ -112,10 +112,13 @@ public:
     void switchEditMode(MainEditorState mode);
     int checkObjectHit(const VernonVector2 &screen_pos);
     std::pair<int, int> checkVertexHit(const VernonVector2 &screen_pos);
-    std::pair<int, int> checkEdgeHit(const VernonVector2 &screen_pos);
+    std::pair<int, uint64_t> checkEdgeHit(const VernonVector2 &screen_pos);
     std::pair<int, int> checkFaceHit(const VernonVector2 &screen_pos);
     void checkCoordinatorHit(const VernonVector2 &screen_pos);
     void updateObject(const VernonMatrix4 &trans);
+    void updateVertex(const VernonMatrix4 &trans);
+    void updateEdge(const VernonMatrix4 &trans);
+    void updateFace(const VernonMatrix4 &trans);
 
     void loadObject(const std::string &filename);
     void createBasicObject(BasicObjectType type);
@@ -141,7 +144,13 @@ private:
     bool rayIntersection(const Ray3f &ray);
     VernonVector3 screenSpaceToGlobal(const VernonVector3 &screen_pos);
     VernonVector2 globalSpaceToScreen(const VernonVector3 &position);
-    bool setupCoordinate(CoordinateMode mode);
+    bool setupObjectCoordinate(CoordinateMode mode);
+    bool setupVertexCoordinate(CoordinateMode mode);
+    bool setupEdgeCoordinate(CoordinateMode mode);
+    bool setupFaceCoordinate(CoordinateMode mode);
+    bool coordinateHighlight(const VernonVector2 &screen_pos);
+    bool cameraPositionMove(Direction dir);
+    bool cameraFocusMove(const VernonVector2 &screen_pos);
     void updateSceneHierarchy();
     inline int width() { return window->width(); }
     inline int height() { return window->height(); }
