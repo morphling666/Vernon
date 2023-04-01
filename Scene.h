@@ -105,17 +105,6 @@ public:
             throw std::string("Camera name is not found");
         }
     }
-    void updateCursorMove(QPointF &cur_pos, QPointF &prev_pos);
-    void recordCursorPos(const QPointF &cur_pos);
-    void releaseCursor();
-    void switchCoordinateComponent(CoordinateMode mode);
-    void strokeTerminate();
-    void strokeSampling(QPointF &cur_pos, QPointF &prev_pos);
-    // catch cursor position
-    void cursorMoveCatch(QPointF &cur_pos, QPointF &prev_pos);
-    void cameraMove(Direction dir);
-    void updateWheelMove(QPointF &delta);
-    // void setCurrentWindow(MyOpenGLWidget *widget);
     void setCurrentWindow(QOpenGLWidget *widget);
     void render();
     void setRenderMode(int mode);
@@ -161,7 +150,6 @@ public:
     int getGroupID(const std::string &obj_name) { return object_to_group[obj_name_to_index[obj_name]]; }
     void bvhRebuild();
     void RayTracing() {}
-    void activeStroke(StrokeType type);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
@@ -186,8 +174,6 @@ private:
 
     // std::unique_ptr<CoordinateComponentor> tmp_coord_component;
     bool display_coord = false;
-    // stroke
-    std::unique_ptr<Stroke> active_stroke;
     // terrain
     std::unique_ptr<Terrain> terrain;
     std::string scene_name;

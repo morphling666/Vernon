@@ -46,38 +46,70 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                 cur_cursor_pos = screen_pos;
                 return true;
             })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_W, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return cameraPositionMove(FORWARD);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_S, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return cameraPositionMove(BACKWARD);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_A, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return cameraPositionMove(LEFT);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_D, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return cameraPositionMove(RIGHT);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Q, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return cameraPositionMove(UP);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_E, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return cameraPositionMove(DOWN);
+                    })
+
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // translate object and display coordinator
-                        return setupCoordinate(MOVE_MODE);
+                        return setupObjectCoordinate(MOVE_MODE);
                     })
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // rotate object and display coordinator
-                        return setupCoordinate(ROTATE_MODE);
+                        return setupObjectCoordinate(ROTATE_MODE);
                     })
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        return setupCoordinate(SCALE_MODE);
+                        return setupObjectCoordinate(SCALE_MODE);
                     })
-        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           VertexEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               std::cout << "sel mouse move=" << screen_pos << std::endl;
-                                               selected_vertex_group.clear();
-                                               std::pair<int, int> v_id = checkVertexHit(screen_pos);
-                                               if (v_id.first == -1)
-                                                   return false;
-                                               selected_vertex_group[v_id.first].insert(v_id.second);
-                                               return true;
-                                           })
+        .transition<const VernonVector2 &>(
+            VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), VertexEditMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                std::cout << "sel mouse move=" << screen_pos << std::endl;
+                selected_vertex_group.clear();
+                std::pair<int, int> v_id = checkVertexHit(screen_pos);
+                std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
+                if (v_id.first == -1)
+                    return false;
+                selected_vertex_group[v_id.first].insert(v_id.second);
+                return true;
+            })
         .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                            EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
                                                std::cout << "sel mouse move=" << screen_pos << std::endl;
                                                selected_edge_group.clear();
-                                               std::pair<int, int> e_id = checkEdgeHit(screen_pos);
+                                               std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
                                                if (e_id.first == -1)
                                                    return false;
                                                selected_edge_group[e_id.first].insert(e_id.second);
@@ -94,26 +126,47 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                                selected_face_group[f_id.first].insert(f_id.second);
                                                return true;
                                            })
-        .transition<const VernonVector2 &>(StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+        .transition<const VernonVector2 &>(StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MousePress),
+                                           StrokeEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               std::cout << "stroke mouse press=" << screen_pos << std::endl;
+                                               VernonVector2 pos;
+                                               pos.x() = (screen_pos.x() - (width() >> 1)) / (width() >> 1);
+                                               pos.y() = -(screen_pos.y() - (height() >> 1)) / (height() >> 1);
+                                               active_stroke->strokeSampling(pos);
+                                               return true;
+                                           })
+        .transition<const VernonVector2 &>(StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove),
                                            StrokeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
                                                std::cout << "stroke mouse move=" << screen_pos << std::endl;
+                                               VernonVector2 pos;
+                                               pos.x() = (screen_pos.x() - (width() >> 1)) / (width() >> 1);
+                                               pos.y() = -(screen_pos.y() - (height() >> 1)) / (height() >> 1);
+                                               active_stroke->strokeSampling(pos);
                                                return true;
                                            })
+        .transition<const VernonVector2 &>(
+            StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), StrokeEditMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                std::cout << "stroke mouse release=" << screen_pos << std::endl;
+                active_stroke->strokeTerminate();
+                return true;
+            })
         .transition(ObjectTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        return setupCoordinate(MOVE_MODE);
+                        return setupObjectCoordinate(MOVE_MODE);
                     })
         .transition(ObjectTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        return setupCoordinate(ROTATE_MODE);
+                        return setupObjectCoordinate(ROTATE_MODE);
                     })
         .transition(ObjectTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
-                        return setupCoordinate(SCALE_MODE);
+                        return setupObjectCoordinate(SCALE_MODE);
                     })
         .transition<const VernonVector2 &>(ObjectTransformMode,
                                            VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
@@ -155,20 +208,23 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             ObjectTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove), ObjectTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // inactive coordinator
-                if (coordinator) {
-                    Camera *camera = scene->getCamera();
-                    VernonVector3 ndc_pos;
-                    ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
-                    ndc_pos.y() = -(screen_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
-                    ndc_pos.z() = 1.0f;
-                    VernonVector3 position = camera->NDCSpaceToWorldSpace(ndc_pos);
-                    Vector3f dir = (position - camera->position).normalized();
-
-                    Ray3f ray(camera->position, dir);
-                    coordinator->highlightHitComponent(ray);
-                }
-                return true;
+                return coordinateHighlight(screen_pos);
             })
+        .transition(VertexEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), VertexTransformMode,
+                    [this]() -> bool {
+                        // translate object and display coordinator
+                        return setupVertexCoordinate(MOVE_MODE);
+                    })
+        .transition(VertexEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), VertexTransformMode,
+                    [this]() -> bool {
+                        // rotate object and display coordinator
+                        return setupVertexCoordinate(ROTATE_MODE);
+                    })
+        .transition(VertexEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), VertexTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupVertexCoordinate(SCALE_MODE);
+                    })
         .transition(VertexTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), VertexTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -191,6 +247,7 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                            VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), VertexEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
                                                // check whether hit coordinator
+                                               cur_cursor_pos = screen_pos;
                                                checkCoordinatorHit(screen_pos);
                                                if (coordinator->active_component == COMPONENT_NONE)
                                                    return true;
@@ -200,36 +257,49 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             VertexTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove), VertexTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // transform obj
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
-                updateObject(trans);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
+                updateVertex(trans);
                 return true;
             })
         .transition<const VernonVector2 &>(
             VertexTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), VertexTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // inactive coordinator
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
-                updateObject(trans);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
+                updateVertex(trans);
                 return true;
             })
         .transition<const VernonVector2 &>(
             VertexTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove), VertexTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
-                // inactive coordinator
-                if (coordinator) {
-                    Camera *camera = scene->getCamera();
-                    VernonVector3 ndc_pos;
-                    ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
-                    ndc_pos.y() = -(screen_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
-                    ndc_pos.z() = 1.0f;
-                    VernonVector3 position = camera->NDCSpaceToWorldSpace(ndc_pos);
-                    Vector3f dir = (position - camera->position).normalized();
-
-                    Ray3f ray(camera->position, dir);
-                    coordinator->highlightHitComponent(ray);
-                }
-                return true;
+                // highlight hit component of coordinator
+                return coordinateHighlight(screen_pos);
             })
+        .transition(EdgeEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), EdgeTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupEdgeCoordinate(MOVE_MODE);
+                    })
+        .transition(EdgeEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), EdgeTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupEdgeCoordinate(ROTATE_MODE);
+                    })
+        .transition(EdgeEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), EdgeTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupEdgeCoordinate(SCALE_MODE);
+                    })
         .transition(EdgeTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), EdgeTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -252,6 +322,7 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                            VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
                                                // check whether hit coordinator
+                                               cur_cursor_pos = screen_pos;
                                                checkCoordinatorHit(screen_pos);
                                                if (coordinator->active_component == COMPONENT_NONE)
                                                    return true;
@@ -261,36 +332,49 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             EdgeTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove), EdgeTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // transform obj
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
-                updateObject(trans);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
+                updateEdge(trans);
                 return true;
             })
         .transition<const VernonVector2 &>(
             EdgeTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), EdgeTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // inactive coordinator
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
-                updateObject(trans);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
+                updateEdge(trans);
                 return true;
             })
-        .transition<const VernonVector2 &>(
-            EdgeTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove), EdgeTransformMode,
-            [this](const VernonVector2 &screen_pos) -> bool {
-                // inactive coordinator
-                if (coordinator) {
-                    Camera *camera = scene->getCamera();
-                    VernonVector3 ndc_pos;
-                    ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
-                    ndc_pos.y() = -(screen_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
-                    ndc_pos.z() = 1.0f;
-                    VernonVector3 position = camera->NDCSpaceToWorldSpace(ndc_pos);
-                    Vector3f dir = (position - camera->position).normalized();
-
-                    Ray3f ray(camera->position, dir);
-                    coordinator->highlightHitComponent(ray);
-                }
-                return true;
-            })
+        .transition<const VernonVector2 &>(EdgeTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           EdgeTransformMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // inactive coordinator
+                                               return coordinateHighlight(screen_pos);
+                                           })
+        .transition(FaceEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), FaceTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupFaceCoordinate(MOVE_MODE);
+                    })
+        .transition(FaceEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_R, KeyPress), FaceTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupFaceCoordinate(ROTATE_MODE);
+                    })
+        .transition(FaceEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_F, KeyPress), FaceTransformMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return setupFaceCoordinate(SCALE_MODE);
+                    })
         .transition(FaceTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), FaceTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -313,6 +397,7 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                            VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), FaceEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
                                                // check whether hit coordinator
+                                               cur_cursor_pos = screen_pos;
                                                checkCoordinatorHit(screen_pos);
                                                if (coordinator->active_component == COMPONENT_NONE)
                                                    return true;
@@ -322,36 +407,34 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
             FaceTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove), FaceTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // transform obj
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
-                updateObject(trans);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
+                updateFace(trans);
                 return true;
             })
         .transition<const VernonVector2 &>(
             FaceTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), FaceTransformMode,
             [this](const VernonVector2 &screen_pos) -> bool {
                 // inactive coordinator
-                Eigen::Matrix4f trans = coordinator->updatePosition(screen_pos);
-                updateObject(trans);
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
+                screen_offset.x() = screen_offset.x() / (window->width() >> 1);
+                screen_offset.y() = -screen_offset.y() / (window->height() >> 1);
+                Eigen::Matrix4f trans = coordinator->updatePosition(screen_offset);
+                updateFace(trans);
                 return true;
             })
-        .transition<const VernonVector2 &>(
-            FaceTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove), FaceTransformMode,
-            [this](const VernonVector2 &screen_pos) -> bool {
-                // inactive coordinator
-                if (coordinator) {
-                    Camera *camera = scene->getCamera();
-                    VernonVector3 ndc_pos;
-                    ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
-                    ndc_pos.y() = -(screen_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
-                    ndc_pos.z() = 1.0f;
-                    VernonVector3 position = camera->NDCSpaceToWorldSpace(ndc_pos);
-                    Vector3f dir = (position - camera->position).normalized();
-
-                    Ray3f ray(camera->position, dir);
-                    coordinator->highlightHitComponent(ray);
-                }
-                return true;
-            })
+        .transition<const VernonVector2 &>(FaceTransformMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           FaceTransformMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // inactive coordinator
+                                               return coordinateHighlight(screen_pos);
+                                           })
         .transition<const VernonVector2 &>(
             ObjectEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MousePress), ObjectEditMode,
             [this](const VernonVector2 &screen_pos) -> bool {
@@ -363,31 +446,8 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
         .transition<const VernonVector2 &>(
             ObjectEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseMove), ObjectEditMode,
             [this](const VernonVector2 &screen_pos) -> bool {
-                // inactive coordinator
-                Camera *camera = scene->getCamera();
-                prev_cursor_pos = cur_cursor_pos;
-                cur_cursor_pos = screen_pos;
-                VernonVector2 offset = cur_cursor_pos - prev_cursor_pos;
-                Vector2f move(offset.x() / window->width(), -offset.y() / window->height());
-                if (move.norm() < 1e-6)
-                    return true;
-                // rotate camera focus and also up vector to cross PI / 2 boundry
-                Vector3f prev_dir = camera->direction;
-                float radius = (camera->focus - camera->position).norm();
-                Vector3f focus_offset = radius * (-move.x() * camera->u + move.y() * camera->v);
-                // Vector3f axis = prev_dir.cross(focus_offset);
-                // active_camera->rotate(move.norm(), axis);
-                // active_camera->updateViewMatrix();
-                Vector3f axis = camera->u;
-                camera->up = rotateWithAxis(camera->up, axis, std::sin(move.y()), std::cos(move.y()));
-                camera->direction = (camera->focus + focus_offset - camera->position).normalized();
-                camera->focus = camera->position + camera->direction * radius;
-                camera->rotation.setIdentity();
-                camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
-                camera->u = camera->v.cross(camera->direction);
-                camera->updateViewMatrix();
-                std::cout << "camera left move" << std::endl;
-                return true;
+                // move camera focus as game players view
+                return cameraFocusMove(screen_pos);
             })
         .transition<const VernonVector2 &>(
             ObjectEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseRelease), ObjectEditMode,
@@ -461,6 +521,57 @@ void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
     scene->bvhRebuild();
 }
 
+void MainEditorProxy::updateVertex(const VernonMatrix4 &trans) {
+    VernonVector3 centroid(VernonVector3::Zero());
+    for (auto &vertex_group : selected_vertex_group) {
+        int g_id = vertex_group.first;
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            for (auto &v_id : vertex_group.second) {
+                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                    ->getVertices()[v_id]
+                    ->primitiveTransform(trans);
+            }
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->meshUpdate();
+        }
+    }
+    scene->bvhRebuild();
+}
+
+void MainEditorProxy::updateEdge(const VernonMatrix4 &trans) {
+    VernonVector3 centroid(VernonVector3::Zero());
+    for (auto &edge_group : selected_edge_group) {
+        int g_id = edge_group.first;
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            for (auto &e_id : edge_group.second) {
+                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                    ->getUniqueEdges()[e_id]
+                    ->primitiveTransform(trans);
+            }
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->meshUpdate();
+        }
+    }
+    scene->bvhRebuild();
+}
+
+void MainEditorProxy::updateFace(const VernonMatrix4 &trans) {
+    VernonVector3 centroid(VernonVector3::Zero());
+    for (auto &face_group : selected_face_group) {
+        int g_id = face_group.first;
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            for (auto &f_id : face_group.second) {
+                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                    ->getFaces()[f_id]
+                    ->primitiveTransform(trans);
+            }
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->meshUpdate();
+        }
+    }
+    scene->bvhRebuild();
+}
+
 int MainEditorProxy::checkObjectHit(const VernonVector2 &screen_pos) {
     Camera *camera = scene->getCamera();
     VernonVector3 ndc_pos;
@@ -496,7 +607,7 @@ std::pair<int, int> MainEditorProxy::checkVertexHit(const VernonVector2 &screen_
     return std::pair<int, int>(scene->getGroupID(inter.obj_name), inter.vertex_id);
 }
 
-std::pair<int, int> MainEditorProxy::checkEdgeHit(const VernonVector2 &screen_pos) {
+std::pair<int, uint64_t> MainEditorProxy::checkEdgeHit(const VernonVector2 &screen_pos) {
     Camera *camera = scene->getCamera();
     VernonVector3 ndc_pos;
     ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
@@ -510,7 +621,7 @@ std::pair<int, int> MainEditorProxy::checkEdgeHit(const VernonVector2 &screen_po
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
         return {-1, -1};
-    return std::pair<int, int>(scene->getGroupID(inter.obj_name), 0);
+    return std::pair<int, uint64_t>(scene->getGroupID(inter.obj_name), inter.edge_id);
 }
 
 std::pair<int, int> MainEditorProxy::checkFaceHit(const VernonVector2 &screen_pos) {
@@ -566,6 +677,7 @@ void MainEditorProxy::createBasicObject(BasicObjectType type) {
     default:
         break;
     }
+    updateSceneHierarchy();
 }
 
 void MainEditorProxy::setRenderMode(int mode) { scene->setRenderMode(mode); }
@@ -578,7 +690,25 @@ void MainEditorProxy::loadGLTF(const std::string &filename) {
     gltf.addToScene(scene.get());
 }
 
-void MainEditorProxy::updateSceneHierarchy() {}
+void MainEditorProxy::updateSceneHierarchy() {
+    for (auto &obj : scene->getObjects()) {
+        std::cout << "obj name=" << obj.second->name << std::endl;
+        std::unordered_map<int, HalfEdgeVertex *> &vertices =
+            std::dynamic_pointer_cast<PolygonMesh>(obj.second)->getVertices();
+        for (auto &vertex : vertices) {
+            std::cout << "vertex name=" << vertex.second->name << std::endl;
+        }
+        std::unordered_map<uint64_t, MeshEdge *> &edges =
+            std::dynamic_pointer_cast<PolygonMesh>(obj.second)->getUniqueEdges();
+        for (auto &edge : edges) {
+            std::cout << "edge name=" << edge.second->name << std::endl;
+        }
+        std::unordered_map<int, HalfEdgeFace *> &faces = std::dynamic_pointer_cast<PolygonMesh>(obj.second)->getFaces();
+        for (auto &face : faces) {
+            std::cout << "face name=" << face.second->name << std::endl;
+        }
+    }
+}
 
 void MainEditorProxy::initScene() {
     scene->initScene();
@@ -771,7 +901,7 @@ void MainEditorProxy::activeStroke(StrokeType type) {
     }
 }
 
-bool MainEditorProxy::setupCoordinate(CoordinateMode mode) {
+bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
     if (selected_obj_group.size()) {
         int size = 0;
         VernonVector3 centroid(VernonVector3::Zero());
@@ -792,6 +922,172 @@ bool MainEditorProxy::setupCoordinate(CoordinateMode mode) {
         return true;
     }
     return false;
+}
+
+bool MainEditorProxy::setupVertexCoordinate(CoordinateMode mode) {
+    if (selected_vertex_group.size()) {
+        int size = 0;
+        VernonVector3 centroid(VernonVector3::Zero());
+        Transform *transform = nullptr;
+        for (auto &vertex_group : selected_vertex_group) {
+            int g_id = vertex_group.first;
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            size += obj_id.size();
+            for (auto &o_id : obj_id) {
+                for (auto &v_id : vertex_group.second) {
+                    centroid += std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                                    ->getVertices()[v_id]
+                                    ->centroid;
+                    transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                                    ->getVertices()[v_id]
+                                    ->getCurrenTransform();
+                }
+            }
+        }
+        centroid /= size;
+        std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
+        coordinator->setTransform(transform);
+        coordinator->switchComponentMode(mode);
+        return true;
+    }
+    return false;
+}
+
+bool MainEditorProxy::setupEdgeCoordinate(CoordinateMode mode) {
+    if (selected_edge_group.size()) {
+        int size = 0;
+        VernonVector3 centroid(VernonVector3::Zero());
+        Transform *transform = nullptr;
+        for (auto &edge_group : selected_edge_group) {
+            int g_id = edge_group.first;
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            size += obj_id.size();
+            for (auto &o_id : obj_id) {
+                for (auto &e_id : edge_group.second) {
+                    centroid += std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                                    ->getUniqueEdges()[e_id]
+                                    ->centroid;
+                    transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                                    ->getUniqueEdges()[e_id]
+                                    ->getCurrenTransform();
+                }
+            }
+        }
+        centroid /= size;
+        std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
+        coordinator->setTransform(transform);
+        coordinator->switchComponentMode(mode);
+        return true;
+    }
+    return false;
+}
+
+bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
+    if (selected_face_group.size()) {
+        int size = 0;
+        VernonVector3 centroid(VernonVector3::Zero());
+        Transform *transform = nullptr;
+        for (auto &face_group : selected_face_group) {
+            int g_id = face_group.first;
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            size += obj_id.size();
+            for (auto &o_id : obj_id) {
+                for (auto &f_id : face_group.second) {
+                    centroid +=
+                        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->getFaces()[f_id]->centroid;
+                    transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                                    ->getFaces()[f_id]
+                                    ->getCurrenTransform();
+                }
+            }
+        }
+        centroid /= size;
+        std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
+        coordinator->setTransform(transform);
+        coordinator->switchComponentMode(mode);
+        return true;
+    }
+    return false;
+}
+
+bool MainEditorProxy::cameraPositionMove(Direction dir) {
+    Camera *active_camera = scene->getCamera();
+    float move_rate = 0.1;
+    Vector3f move_vec(0.0, 0.0, 0.0);
+    switch (dir) {
+    case FORWARD:
+        move_vec = move_rate * active_camera->direction;
+        break;
+    case BACKWARD:
+        move_vec = -move_rate * active_camera->direction;
+        break;
+    case LEFT:
+        move_vec = move_rate * active_camera->u;
+        break;
+    case RIGHT:
+        move_vec = -move_rate * active_camera->u;
+        break;
+    case UP:
+        move_vec = move_rate * active_camera->v;
+        break;
+    case DOWN:
+        move_vec = -move_rate * active_camera->v;
+        break;
+    }
+    active_camera->translate(move_vec);
+    active_camera->updateViewMatrix();
+    //    light_transport_coeff.clear();
+    //    for (auto &obj : objects) {
+    //        vector<Vector3f> normals;
+    //        vector<Vector3f> vertex;
+    //        obj->get_mesh()->getNormal(normals);
+    //        obj->get_mesh()->getVertex(vertex);
+    //        light_transport_coeff[obj->get_mesh()] =
+    //        prt.evalLightTransport(normals, vertex, camera.position);
+    //    }
+
+    return true;
+}
+
+bool MainEditorProxy::cameraFocusMove(const VernonVector2 &screen_pos) {
+    Camera *camera = scene->getCamera();
+    prev_cursor_pos = cur_cursor_pos;
+    cur_cursor_pos = screen_pos;
+    VernonVector2 offset = cur_cursor_pos - prev_cursor_pos;
+    Vector2f move(offset.x() / window->width(), -offset.y() / window->height());
+    if (move.norm() < 1e-6)
+        return true;
+    // rotate camera focus and also up vector to cross PI / 2 boundry
+    Vector3f prev_dir = camera->direction;
+    float radius = (camera->focus - camera->position).norm();
+    Vector3f focus_offset = radius * (-move.x() * camera->u + move.y() * camera->v);
+    // Vector3f axis = prev_dir.cross(focus_offset);
+    // active_camera->rotate(move.norm(), axis);
+    // active_camera->updateViewMatrix();
+    Vector3f axis = camera->u;
+    camera->up = rotateWithAxis(camera->up, axis, std::sin(move.y()), std::cos(move.y()));
+    camera->direction = (camera->focus + focus_offset - camera->position).normalized();
+    camera->focus = camera->position + camera->direction * radius;
+    camera->rotation.setIdentity();
+    camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
+    camera->u = camera->v.cross(camera->direction);
+    camera->updateViewMatrix();
+    std::cout << "camera left move" << std::endl;
+    return true;
+}
+
+bool MainEditorProxy::coordinateHighlight(const VernonVector2 &screen_pos) {
+    Camera *camera = scene->getCamera();
+    VernonVector3 ndc_pos;
+    ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    ndc_pos.y() = -(screen_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    ndc_pos.z() = 1.0f;
+    VernonVector3 position = camera->NDCSpaceToWorldSpace(ndc_pos);
+    Vector3f dir = (position - camera->position).normalized();
+
+    Ray3f ray(camera->position, dir);
+    coordinator->highlightHitComponent(ray);
+    return true;
 }
 
 void MainEditorProxy::setEditMode(MainEditorState state) {

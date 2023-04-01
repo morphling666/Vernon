@@ -12,14 +12,15 @@
 
 #include <QFileDialog>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 #include <QThread>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
+//#include <glm/glm.hpp>
+//#include <glm/gtc/matrix_transform.hpp>
+//#include <glm/gtc/type_ptr.hpp>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -58,6 +59,7 @@ public:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
     void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
     Ui::MainEditor *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
@@ -79,6 +81,7 @@ public:
     bool left_right_drag = false;
     QTimer *timer;
     RenderThread *render_thread;
+    QMenu menu;
     std::unordered_map<std::string, uint32_t> cmd_map;
     bool is_run = false;
     // public slots:

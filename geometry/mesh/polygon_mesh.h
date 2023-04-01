@@ -243,6 +243,7 @@ public:
     // fetch mesh primitives
     std::unordered_map<int, HalfEdgeVertex *> &getVertices();
     std::map<std::pair<int, int>, HalfEdgeEdge *> &getEdges();
+    std::unordered_map<uint64_t, MeshEdge *> &getUniqueEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
     void getVertices(std::unordered_map<int, Eigen::Vector3f> &vertices);
     std::vector<std::vector<int>> &getFaceIndex() { return faces_index; }

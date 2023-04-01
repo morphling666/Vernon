@@ -17,11 +17,16 @@ struct Primitive {
     // virtual void render() {}
     virtual ~Primitive() {}
     virtual void setParent(Primitive *parent_) {
-        parent = parent_;
         if (parent_) {
             transform.setParent(&parent->transform);
+            parent_->addChild(this);
+        } else if (parent) {
+            parent->removeChild(this);
         }
+        parent = parent_;
     }
+    inline void addChild(Primitive *p) { children[p->name] = p; }
+    inline void removeChild(Primitive *p) { children.erase(p->name); }
     inline void setName(const std::string &name_) { name = name_; }
     inline void setCoordMode(TransformCoordinate mode) {
         coord_mode = mode;
@@ -55,6 +60,7 @@ struct Primitive {
     TransformCoordinate coord_mode;
     std::string name;
     Primitive *parent;
+    std::unordered_map<std::string, Primitive *> children;
 
 protected:
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}

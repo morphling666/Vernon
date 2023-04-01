@@ -3,6 +3,7 @@
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
 #include "ui_main_editor.h"
+#include <QContextMenuEvent>
 #include <QThread>
 #include <QTimer>
 #include <chrono>
@@ -38,7 +39,7 @@ void RenderThread::continueExecute() {
 
 RenderThread::~RenderThread() { quit(); }
 
-MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent), proxy(this) {
+MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent), proxy(this), menu(this) {
     // scene = make_unique<Vernon::Scene>(width(), height());
     // scene->setCurrentWindow(this);
     setFocusPolicy(Qt::StrongFocus);
@@ -72,6 +73,9 @@ MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent), pro
     cmd_map[SLOT(property_reset)] = id++;
     cmd_map[SLOT(set_render_option)] = id++;
     cmd_map[SLOT(active_stroke)] = id++;
+    menu.addAction(QString("VertexMode"));
+    menu.addAction(QString("EdgeMode"));
+    menu.addAction(QString("FaceMode"));
 }
 
 void MainEditorViewer::initializeGL() {
@@ -159,6 +163,21 @@ void MainEditorViewer::status_update() {
     proxy.step(VernonCommandEvent(cmd_map[SLOT(objectUpdate)]));
     // scene->objectUpdate();
     update();
+}
+
+void MainEditorViewer::contextMenuEvent(QContextMenuEvent *event) {
+    QAction *selectedItem = menu.exec(event->globalPos());
+    if (selectedItem) {
+        // something was chosen, do stuff
+        QString act = selectedItem->text();
+        if (act == "VertexMode") {
+            proxy.setEditMode(VertexEditMode);
+        } else if (act == "EdgeMode") {
+            proxy.setEditMode(EdgeEditMode);
+        } else if (act == "FaceMode") {
+            proxy.setEditMode(FaceEditMode);
+        }
+    }
 }
 
 void MainEditorViewer::mousePressEvent(QMouseEvent *event) {

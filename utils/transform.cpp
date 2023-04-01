@@ -369,13 +369,13 @@ void Transform::rotateOnPosition(const Eigen::Matrix4f &rotat, Eigen::Vector3f &
 
     Eigen::Vector3f relative_pos = pos - origin;
     Eigen::Vector4f relative_pos_4 = rotat * Eigen::Vector4f(relative_pos.x(), relative_pos.y(), relative_pos.z(), 1.0);
-    pos += relative_pos_4.head<3>();
+    pos = origin + relative_pos_4.head<3>();
 }
 
 void Transform::transformOnPosition(const Eigen::Matrix4f &trans, Eigen::Vector3f &pos) {
     Eigen::Vector3f relative_pos = pos - origin;
     Eigen::Vector4f relative_pos_4 = trans * Eigen::Vector4f(relative_pos.x(), relative_pos.y(), relative_pos.z(), 1.0);
-    pos += relative_pos_4.head<3>();
+    pos = origin + relative_pos_4.head<3>();
 }
 
 namespace TransformUtils {
