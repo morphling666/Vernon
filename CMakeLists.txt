@@ -14,10 +14,10 @@ add_compile_options(-O2)
 
 include_directories(.)
 include_directories(/usr/local/include)
-include_directories(/usr/local/Cellar/opencv/4.5.5_3/include/opencv4)
+include_directories(/usr/local/Cellar/opencv/4.7.0_2/include/opencv4)
 include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
 link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
-link_directories(/usr/local/Cellar/opencv/4.5.5_3/lib)
+link_directories(/usr/local/Cellar/opencv/4.7.0_2/lib)
 
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS OpenGLWidgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS OpenGLWidgets)

@@ -26,18 +26,6 @@
 #define UniformWeight 2
 #define CotangentWeight 3
 
-// operation type
-#define DeleteVertex 0
-#define AddVertex 1
-#define DeleteEdge 2
-#define AddEdge 3
-#define DeleteFace 4
-#define AddFace 5
-#define EdgeContraction 6
-#define LevelSmooth 7
-#define GlobalSmooth 8
-#define Tessellation 9
-
 #define VERTEX_UPDATE 1
 #define NORMAL_UPDATE 2
 #define TEX_COORD_UPDATE 4
@@ -159,6 +147,9 @@ public:
     void renderGeodesic() override;
     void renderSilhouette() override;
     void renderFlattenFace();
+    void hightlightVertices(std::unordered_set<int> &v_id);
+    void hightlightEdges(std::unordered_set<uint64_t> &e_id);
+    void hightlightFaces(std::unordered_set<int> &f_id);
     // transform model
     void primitiveTranslate(const Eigen::Vector3f &offset) override;
     void primitiveScale(const Eigen::Vector3f &sc) override;
@@ -347,12 +338,13 @@ protected:
 
     Shader vertexShader;
     Shader edgeShader;
-    // Shader faceShader;
     Shader GlobalIllumionShader; // ssr
-    bool isActive = false;
-    bool isSelectMode = false;
+
+    Shader vertex_hightlight_shader;
+    Shader edge_hightlight_shader;
+    Shader face_hightlight_shader;
+
     GLuint VAO, VBO;
-    GLuint uniformBlock;
 
     int max_vert_idx = 0;
     int max_face_idx = 0;

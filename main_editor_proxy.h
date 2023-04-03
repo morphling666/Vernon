@@ -151,6 +151,9 @@ private:
     bool coordinateHighlight(const VernonVector2 &screen_pos);
     bool cameraPositionMove(Direction dir);
     bool cameraFocusMove(const VernonVector2 &screen_pos);
+    bool highlightHitVertex(const VernonVector2 &screen_pos);
+    bool highlightHitEdge(const VernonVector2 &screen_pos);
+    bool highlightHitFace(const VernonVector2 &screen_pos);
     void updateSceneHierarchy();
     inline int width() { return window->width(); }
     inline int height() { return window->height(); }
@@ -169,6 +172,11 @@ private:
     std::unordered_map<int, std::unordered_set<int>> selected_face_group;
     std::unordered_map<int, std::unordered_set<uint64_t>> selected_edge_group;
     std::unordered_map<int, std::unordered_set<int>> selected_vertex_group;
+
+    std::unordered_set<int> highlight_obj_group;
+    std::unordered_map<int, std::unordered_set<int>> highlight_face_group;
+    std::unordered_map<int, std::unordered_set<uint64_t>> highlight_edge_group;
+    std::unordered_map<int, std::unordered_set<int>> highlight_vertex_group;
 };
 
 } // namespace Vernon
