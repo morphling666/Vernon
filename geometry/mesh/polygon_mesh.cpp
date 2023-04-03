@@ -204,6 +204,18 @@ void PolygonMesh::initShader() {
     vert = vernon_base_dir + "shaders/ssr.vert";
     frag = vernon_base_dir + "shaders/ssr.frag";
     GlobalIllumionShader.shaderInit(vert, frag);
+
+    vert = vernon_base_dir + "shaders/highlight/vertex_highlight.vert";
+    frag = vernon_base_dir + "shaders/highlight/vertex_highlight.frag";
+    vertex_hightlight_shader.shaderInit(vert, frag);
+
+    vert = vernon_base_dir + "shaders/highlight/edge_highlight.vert";
+    frag = vernon_base_dir + "shaders/highlight/edge_highlight.frag";
+    edge_hightlight_shader.shaderInit(vert, frag);
+
+    vert = vernon_base_dir + "shaders/highlight/face_highlight.vert";
+    frag = vernon_base_dir + "shaders/highlight/face_highlight.frag";
+    face_hightlight_shader.shaderInit(vert, frag);
 }
 
 void PolygonMesh::renderVertex() {
@@ -481,6 +493,81 @@ void PolygonMesh::renderFlattenFace() {
             shader.shaderRelease();
         }
     }
+}
+
+void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id) {
+    vertex_hightlight_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
+    std::vector<int> vertex_id(v_id.size());
+    int i = 0;
+    for (auto &v : v_id) {
+        vertex_id[i] = v;
+        ++i;
+    }
+    vertex_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    vertex_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    vertex_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    prepareForRender();
+
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_id.size() * sizeof(int), vertex_id.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_POINTS, vertex_id.size(), GL_UNSIGNED_INT, 0);
+
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+
+    vertex_hightlight_shader.shaderRelease();
+}
+
+void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id) {
+    edge_hightlight_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
+    std::vector<int> edge_id;
+    for (auto &e : e_id) {
+        std::pair<int, int> id = MeshEdge::getEdgeEndPoint(e);
+        edge_id.emplace_back(id.first);
+        edge_id.emplace_back(id.second);
+    }
+    edge_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edge_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    edge_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    prepareForRender();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_id.size() * sizeof(int), edge_id.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, edge_id.size(), GL_UNSIGNED_INT, 0);
+
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    edge_hightlight_shader.shaderRelease();
+}
+
+void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id) {
+    face_hightlight_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
+    std::vector<int> face_id;
+    for (auto &f : f_id) {
+        face_id.insert(face_id.end(), faces_index[f].begin(), faces_index[f].end());
+    }
+    face_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    face_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    face_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    prepareForRender();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, face_id.size() * sizeof(int), face_id.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_TRIANGLES, face_id.size(), GL_UNSIGNED_INT, 0);
+
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    face_hightlight_shader.shaderRelease();
 }
 
 void PolygonMesh::prepareForRender() {

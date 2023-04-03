@@ -5,7 +5,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 CONFIG += c++17
 # CONFIG += debug_and_release
 
-QMAKE_MACOSX_DEPLOYMENT_TARGET = 12.0
+QMAKE_MACOSX_DEPLOYMENT_TARGET = 13.0
 # You can make your code fail to compile if it uses deprecated APIs.
 # In order to do so, uncomment the following line.
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
@@ -62,12 +62,25 @@ RESOURCES += theme/dark/darkstyle.qrc \
 
 DESTDIR += ./bin
 OBJECTS_DIR += ./qmake_build
-#QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
+# QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
+macx {
+# macx compile param
 INCLUDEPATH += /usr/local/include
-INCLUDEPATH += /usr/local/Cellar/opencv/4.5.5_3/include/opencv4/
+INCLUDEPATH += /usr/local/Cellar/opencv/4.7.0_2/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
 LIBS+= -L/usr/local/Cellar/jsoncpp/1.9.5/lib -ljsoncpp
-LIBS+=-L/usr/local/Cellar/opencv/4.5.5_3/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
+LIBS+=-L/usr/local/Cellar/opencv/4.7.0_2/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
+    -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
+    -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
+}
+
+unix:!macx {
+# linux compile param
+}
+
+win32 {
+# windows compile param
+}
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin
@@ -77,6 +90,8 @@ DISTFILES += \
     tests/*.cpp \
     shaders/*.vert \
     shaders/*.frag \
+    shaders/highlight/*.vert \
+    shaders/highlight/*.frag \
     shaders/edit_mode/*.vert \
     shaders/edit_mode/*.frag \
     shaders/terrain/*.vert \

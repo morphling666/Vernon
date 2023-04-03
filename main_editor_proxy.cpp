@@ -92,6 +92,12 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupObjectCoordinate(SCALE_MODE);
                     })
+        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           VertexEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // highlight hit vertex
+                                               return highlightHitVertex(screen_pos);
+                                           })
         .transition<const VernonVector2 &>(
             VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), VertexEditMode,
             [this](const VernonVector2 &screen_pos) -> bool {
@@ -104,6 +110,12 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                 selected_vertex_group[v_id.first].insert(v_id.second);
                 return true;
             })
+        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           EdgeEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // highlight hit vertex
+                                               return highlightHitEdge(screen_pos);
+                                           })
         .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                            EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
@@ -114,6 +126,12 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                                                    return false;
                                                selected_edge_group[e_id.first].insert(e_id.second);
                                                return true;
+                                           })
+        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
+                                           FaceEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // highlight hit vertex
+                                               return highlightHitFace(screen_pos);
                                            })
         .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                            FaceEditMode,
@@ -821,6 +839,35 @@ void MainEditorProxy::render() {
             }
         }
     }
+    if (highlight_vertex_group.size()) {
+        for (auto &v_group : highlight_vertex_group) {
+            int g_id = v_group.first;
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            for (auto &o_id : obj_id) {
+                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightVertices(v_group.second);
+            }
+        }
+    }
+    if (highlight_edge_group.size()) {
+        for (auto &e_group : highlight_edge_group) {
+            int g_id = e_group.first;
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            for (auto &o_id : obj_id) {
+                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightEdges(e_group.second);
+            }
+        }
+    }
+    if (highlight_face_group.size()) {
+        for (auto &f_group : highlight_face_group) {
+            int g_id = f_group.first;
+            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+            for (auto &o_id : obj_id) {
+                std::cout << "render f_id" << std::endl;
+                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightFaces(f_group.second);
+            }
+        }
+    }
+
     if (active_stroke)
         active_stroke->strokeDisplay();
     bool transform_mode = cur_state == ObjectTransformMode || cur_state == VertexTransformMode ||
@@ -1108,6 +1155,33 @@ void MainEditorProxy::setEditMode(MainEditorState state) {
     default:
         break;
     }
+}
+
+bool MainEditorProxy::highlightHitVertex(const VernonVector2 &screen_pos) {
+    highlight_vertex_group.clear();
+    std::pair<int, int> v_id = checkVertexHit(screen_pos);
+    if (v_id.first == -1)
+        return false;
+    highlight_vertex_group[v_id.first].insert(v_id.second);
+    return true;
+}
+
+bool MainEditorProxy::highlightHitEdge(const VernonVector2 &screen_pos) {
+    highlight_edge_group.clear();
+    std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
+    if (e_id.first == -1)
+        return false;
+    highlight_edge_group[e_id.first].insert(e_id.second);
+    return true;
+}
+
+bool MainEditorProxy::highlightHitFace(const VernonVector2 &screen_pos) {
+    highlight_face_group.clear();
+    std::pair<int, int> f_id = checkFaceHit(screen_pos);
+    if (f_id.first == -1)
+        return false;
+    highlight_face_group[f_id.first].insert(f_id.second);
+    return true;
 }
 
 void MainEditorProxy::rollBack() {
