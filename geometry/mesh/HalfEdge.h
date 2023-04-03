@@ -44,7 +44,7 @@ struct MeshEdge : public Primitive {
 
 struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e);
-    void updateTransform();
+    void setParent(Primitive *parent_) override;
     void primitiveTranslate(const Eigen::Vector3f &offset) override;
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;

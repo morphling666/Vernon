@@ -150,6 +150,7 @@ public:
     //    MeshIntersection rayIntersectWithMesh(Ray &ray);
     // rendering primitives prepare
     void prepareForRender();
+    void prepareForFlattenRender();
     // render objects
     void renderVertex() override;
     void renderEdge() override;
@@ -157,6 +158,7 @@ public:
     void renderNormal() override;
     void renderGeodesic() override;
     void renderSilhouette() override;
+    void renderFlattenFace();
     // transform model
     void primitiveTranslate(const Eigen::Vector3f &offset) override;
     void primitiveScale(const Eigen::Vector3f &sc) override;
@@ -322,9 +324,10 @@ protected:
     // accelarate render, so we prepare vertex information and face index when
     // mesh finalize
     std::vector<float> render_buffer;
-    std::vector<float> uniform_buffer;
+    std::vector<float> flatten_render_buffer;
 
     std::unordered_map<std::string, std::vector<int>> triangle_index_buffer;
+    std::unordered_map<std::string, std::vector<int>> triangle_index_flatten_buffer;
     // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
     // store vertex position after transforming

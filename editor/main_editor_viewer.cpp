@@ -73,6 +73,7 @@ MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent), pro
     cmd_map[SLOT(property_reset)] = id++;
     cmd_map[SLOT(set_render_option)] = id++;
     cmd_map[SLOT(active_stroke)] = id++;
+    menu.addAction(QString("ObjectMode"));
     menu.addAction(QString("VertexMode"));
     menu.addAction(QString("EdgeMode"));
     menu.addAction(QString("FaceMode"));
@@ -176,6 +177,8 @@ void MainEditorViewer::contextMenuEvent(QContextMenuEvent *event) {
             proxy.setEditMode(EdgeEditMode);
         } else if (act == "FaceMode") {
             proxy.setEditMode(FaceEditMode);
+        } else if (act == "ObjectMode") {
+            proxy.setEditMode(ObjectEditMode);
         }
     }
 }

@@ -119,16 +119,9 @@ HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(nullptr) {
     name = "face_" + std::to_string(index);
 }
 
-void HalfEdgeFace::updateTransform() {
-    if (face_id != -1) {
-        centroid.setZero();
-        std::vector<HalfEdgeVertex *> vertices = getVertices();
-        for (auto &v : vertices) {
-            centroid += v->position;
-        }
-        centroid /= vertices.size();
-        transform.setOrigin(centroid);
-    }
+void HalfEdgeFace::setParent(Primitive *parent_) {
+    Primitive::setParent(parent_);
+    transform.setOrigin(centroid);
 }
 
 std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() {
