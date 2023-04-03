@@ -17,8 +17,10 @@ struct Primitive {
     // virtual void render() {}
     virtual ~Primitive() {}
     virtual void setParent(Primitive *parent_) {
+        if (parent == parent_)
+            return;
         if (parent_) {
-            transform.setParent(&parent->transform);
+            transform.setParent(&parent_->transform);
             parent_->addChild(this);
         } else if (parent) {
             parent->removeChild(this);
@@ -69,19 +71,16 @@ protected:
 class PrimitiveGroup : public Primitive {
 public:
     PrimitiveGroup(Primitive *parent_ = nullptr) : Primitive(parent_) {}
-    inline std::shared_ptr<Primitive> &getPrimitive(const std::string &name_) { return primitives[name_]; }
-    inline void packPrimitive(std::shared_ptr<Primitive> &p) {
+    inline Primitive *getPrimitive(const std::string &name_) { return children[name_]; }
+    inline void packPrimitive(Primitive *p) {
         setParent(p->parent);
-        primitives[p->name] = p;
         p->setParent(this);
     }
-    inline void unpackPrimitive(const std::string &name_) {
-        primitives[name_]->setParent(parent);
-        primitives.erase(name_);
+    inline void unpackPrimitive(const std::string &name_) { children[name_]->setParent(parent); }
+    inline void unpackGroup() {
+        for (auto &child : children)
+            unpackPrimitive(child.first);
     }
-
-protected:
-    std::unordered_map<std::string, std::shared_ptr<Primitive>> primitives;
 };
 
 } // namespace Vernon

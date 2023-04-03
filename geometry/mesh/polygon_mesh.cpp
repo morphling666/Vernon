@@ -301,6 +301,7 @@ void PolygonMesh::renderFace() {
         uv_mapping->renderEdge();
         return;
     }*/
+    return renderFlattenFace();
     Camera *camera = viewers->getCamera();
     for (auto &l : viewers->getLight()) {
         std::unique_ptr<Light> &light = l.second;
@@ -420,6 +421,68 @@ void PolygonMesh::renderFace() {
     }
 }
 
+void PolygonMesh::renderFlattenFace() {
+    Camera *camera = viewers->getCamera();
+    for (auto &l : viewers->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+            Shader &shader = mg->second.material->shader;
+            shader.shaderBind();
+            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+            int shadowMap = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
+
+            Texture tex;
+            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+
+            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
+            } else if (light->type == SPOT_LIGHT) {
+                SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
+            }
+            shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+            prepareForFlattenRender();
+            shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
+            mg->second.material->loadUniformData();
+
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_flatten_buffer[mg->first].size() * sizeof(int),
+                         triangle_index_flatten_buffer[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, triangle_index_flatten_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+
+            glDeleteBuffers(1, &EBO);
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
+
+            shader.shaderRelease();
+        }
+    }
+}
+
 void PolygonMesh::prepareForRender() {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
@@ -449,6 +512,29 @@ void PolygonMesh::prepareForRender() {
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat), render_buffer.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    // weight
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    // joint size
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+}
+
+void PolygonMesh::prepareForFlattenRender() {
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, flatten_render_buffer.size() * sizeof(GLfloat), flatten_render_buffer.data(),
+                 GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
@@ -871,7 +957,7 @@ void PolygonMesh::buildHierachyBoundBox() {
     float max_z = -min_z;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector4f tmp_vertex(it->second->position(0), it->second->position(1), it->second->position(2), 1.0);
-        tmp_vertex = transform.getModelMatrix() * tmp_vertex;
+        // tmp_vertex = transform.getModelMatrix() * tmp_vertex;
         vertex_position[it->first] = Vector3f(tmp_vertex.x(), tmp_vertex.y(), tmp_vertex.z());
         min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
         min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
@@ -2022,16 +2108,84 @@ void PolygonMesh::meshFinalized() {
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
     Texture tex;
+    flatten_render_buffer.clear();
+    int unique_vertex_idx = 0;
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
         triangle_index_buffer[group->first].clear();
+        triangle_index_flatten_buffer[group->first].clear();
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
              ++face_iter) {
             int j = *face_iter;
             int face_vertex_size = faces_index[j].size();
             for (int i = 1; i < face_vertex_size - 1; ++i) {
-                triangle_index_buffer[group->first].emplace_back(faces_index[j][0]);
-                triangle_index_buffer[group->first].emplace_back(faces_index[j][i]);
-                triangle_index_buffer[group->first].emplace_back(faces_index[j][i + 1]);
+                int index_0 = faces_index[j][0];
+                int index_1 = faces_index[j][i];
+                int index_2 = faces_index[j][i + 1];
+                triangle_index_buffer[group->first].emplace_back(index_0);
+                triangle_index_buffer[group->first].emplace_back(index_1);
+                triangle_index_buffer[group->first].emplace_back(index_2);
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx);
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx + 1);
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx + 2);
+
+                unique_vertex_idx += 3;
             }
         }
         group->second.setParent(this);
@@ -2070,6 +2224,43 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
             render_buffer[16 * i + 8] = La.x();
             render_buffer[16 * i + 9] = La.y();
             render_buffer[16 * i + 10] = La.z();
+        }
+    }
+    int unique_vertex_idx = 0;
+    for (auto group = material_group.begin(); group != material_group.end(); ++group) {
+        for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
+             ++face_iter) {
+            int j = *face_iter;
+            int face_vertex_size = faces_index[j].size();
+            for (int i = 1; i < face_vertex_size - 1; ++i) {
+                int index_0 = faces_index[j][0];
+                int index_1 = faces_index[j][i];
+                int index_2 = faces_index[j][i + 1];
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_0]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_0]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_0]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_1]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_1]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_1]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_2]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_2]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_2]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+            }
         }
     }
 }
@@ -2150,10 +2341,12 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
             }
         }
     }
+    Eigen::Vector3f face_center(0.0, 0.0, 0.0);
     for (int i = 0; i < size; ++i) {
         int j = (i + 1) % size;
         int u = vert_idx[i];
         int v = vert_idx[j];
+        face_center += vertex_map[u]->position;
         auto edge_it = edge_map.find(pair<int, int>(u, v));
         if (edge_it != edge_map.end()) {
             edge_it->second->isBoundary = false;
@@ -2173,7 +2366,6 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         }
         if (i == 0) {
             face = new HalfEdgeFace(idx, edge_map[pair<int, int>(u, v)]);
-            face->setParent(this);
             face_map[idx] = face;
         }
         edge_map[pair<int, int>(u, v)]->face = face;
@@ -2251,7 +2443,8 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
     }
     if (idx >= static_cast<int>(faces_index.size()))
         faces_index.resize(idx + 1);
-    face_map[idx]->updateTransform();
+    face->centroid = face_center / size;
+    face->setParent(this);
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
     material_group[mesh_group_name].face_index.insert(idx);
