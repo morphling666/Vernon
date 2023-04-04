@@ -103,6 +103,41 @@ EnvironmentPass::EnvironmentPass(Scene *scene_) : RenderPass(scene_) {
     string vert = vernon_base_dir + "shaders/scene.vert";
     string frag = vernon_base_dir + "shaders/scene.frag";
     shader.shaderInit(vert, frag);
+    int unique_id = 0;
+    float half_grid_size = 10.0f;
+    float stride = 0.5;
+    for (float z = -half_grid_size; z < half_grid_size + stride; z += stride) {
+        // horizental line
+        lines_buffer.emplace_back(-half_grid_size);
+        lines_buffer.emplace_back(0.0);
+        lines_buffer.emplace_back(z);
+
+        lines_buffer.emplace_back(half_grid_size);
+        lines_buffer.emplace_back(0.0);
+        lines_buffer.emplace_back(z);
+        // vertical line
+        lines_buffer.emplace_back(z);
+        lines_buffer.emplace_back(0.0);
+        lines_buffer.emplace_back(-half_grid_size);
+
+        lines_buffer.emplace_back(z);
+        lines_buffer.emplace_back(0.0);
+        lines_buffer.emplace_back(half_grid_size);
+
+        if (std::abs(z) < 1e-4) {
+            std::cout << "center line " << std::endl;
+            center_lines_element_id.emplace_back(unique_id);
+            center_lines_element_id.emplace_back(unique_id + 1);
+            center_lines_element_id.emplace_back(unique_id + 2);
+            center_lines_element_id.emplace_back(unique_id + 3);
+        } else {
+            lines_element_id.emplace_back(unique_id);
+            lines_element_id.emplace_back(unique_id + 1);
+            lines_element_id.emplace_back(unique_id + 2);
+            lines_element_id.emplace_back(unique_id + 3);
+        }
+        unique_id += 4;
+    }
 }
 
 void EnvironmentPass::render(int primitive_type) {
@@ -111,26 +146,35 @@ void EnvironmentPass::render(int primitive_type) {
     shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     shader.SetUniformLocation(camera->model.data(), MATRIX4x4, 1, "model");
     shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
-    unsigned int VBO, VAO;
+    Eigen::Vector3f color(0.2, 0.2, 0.2);
+    shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+
+    GLuint VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    GLfloat lines[12] = {0.0f};
-    for (float z = -100.0f; z < 101.0f; z += 1.0f) {
-        lines[0] = -100.0f;
-        lines[2] = z;
-        lines[3] = 100.0f;
-        lines[5] = z;
-        lines[6] = z;
-        lines[8] = -100.0f;
-        lines[9] = z;
-        lines[11] = 100.0f;
-        glBufferData(GL_ARRAY_BUFFER, sizeof(lines), lines, GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-        glEnableVertexAttribArray(0);
-        glDrawArrays(GL_LINES, 0, 4);
-    }
+    glBufferData(GL_ARRAY_BUFFER, lines_buffer.size() * sizeof(float), lines_buffer.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, lines_element_id.size() * sizeof(int), lines_element_id.data(),
+                 GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, lines_element_id.size(), GL_UNSIGNED_INT, 0);
+    glDeleteBuffers(1, &EBO);
+
+    color = Eigen::Vector3f(0.0, 0.0, 0.0);
+    shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, center_lines_element_id.size() * sizeof(int), center_lines_element_id.data(),
+                 GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, center_lines_element_id.size(), GL_UNSIGNED_INT, 0);
+    glDeleteBuffers(1, &EBO);
+
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     shader.shaderRelease();
@@ -538,6 +582,7 @@ void registerRenderPasses() {
     RenderPassCreator<CascadedShadowMapPass, int, int, Scene *, int> shadowmap_creator;
     RenderPassCreator<GBufferPass, int, int, Scene *> gbuffer_creator;
     RenderPassCreator<ForwardRenderPass, Scene *> forwardrender_creator;
+    RenderPassCreator<EnvironmentPass, Scene *> default_env_creator;
     RenderPassCreator<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *> cubemap_creator;
 }
 

@@ -225,8 +225,8 @@ void PolygonMesh::renderVertex() {
     vertexShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     vertexShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     vertexShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
-    glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
+    Eigen::Vector3f color(0.8f, 0.3f, 0.8f);
+    vertexShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
 
     prepareForRender();
     GLuint EBO;
@@ -455,7 +455,8 @@ void PolygonMesh::renderFlattenFace() {
             shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-                shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
                 shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
             } else if (light->type == POINT_LIGHT) {
                 PointLight *pl = dynamic_cast<PointLight *>(light.get());

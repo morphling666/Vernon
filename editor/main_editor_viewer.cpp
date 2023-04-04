@@ -81,7 +81,7 @@ MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent), pro
 
 void MainEditorViewer::initializeGL() {
     initializeOpenGLFunctions();
-    glPointSize(5.0);
+    // glPointSize(5.0);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_LINE_SMOOTH);
     // glEnable(GL_CULL_FACE);
