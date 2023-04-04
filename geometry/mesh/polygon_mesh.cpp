@@ -87,8 +87,8 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
 
 void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
-    // bvh.rayIntersect(ray, mesh_inter);
-    mesh_inter.t = numeric_limits<float>::max();
+    bvh.rayIntersect(ray, mesh_inter);
+    /*mesh_inter.t = numeric_limits<float>::max();
     int size = faces_index.size();
     for (int i = 0; i < size; ++i) {
         int face_vertex_size = faces_index[i].size();
@@ -129,7 +129,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                 break;
             }
         }
-    }
+    }*/
     if (intersection.type == OBJECT_INTERSECTION) {
         static_cast<ObjectIntersection &>(intersection).t = mesh_inter.t;
         static_cast<ObjectIntersection &>(intersection).is_hit = mesh_inter.is_hit;
@@ -1088,13 +1088,13 @@ void PolygonMesh::buildHierachyBoundBox() {
         }
         it->second->aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
     }
-    std::cout << "face size=" << face_map.size() << std::endl;
     bvh.buildBVHTree(
         face_map.begin(), face_map.end(), [](auto it) { return it->second; }, face_map.size(), BVHTree::HLBVH);
 
     auto end = std::chrono::steady_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
     printf("bvh build cost=%lf\n", end_ms.count() - begin_ms.count());
+    // bvh.printTree();
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {

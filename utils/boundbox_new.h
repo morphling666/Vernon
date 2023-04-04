@@ -13,6 +13,7 @@ template <typename T, int DIM = 2> struct Ray {
     Ray() : position(Eigen::Vector<T, DIM>::Zero()), direction(Eigen::Vector<T, DIM>::Ones().normalized()) {}
     Ray(const Eigen::Vector<T, DIM> &pos, const Eigen::Vector<T, DIM> &dir)
         : position(pos), direction(dir.normalized()) {}
+    inline Eigen::Vector<T, DIM> getHitPos(T t) const { return position + t * direction; }
     Eigen::Vector<T, DIM> position;
     Eigen::Vector<T, DIM> direction;
 };
@@ -166,8 +167,9 @@ public:
     }
     Eigen::Vector<T, DIM> &getCenter() { return centroid; }
     virtual bool isInBox(const Eigen::Vector<T, DIM> &point) {
+        T epsilon = 1e-4;
         for (int i = 0; i < DIM; ++i) {
-            if (point(i) - minVertex(i) > length(i))
+            if (point(i) - minVertex(i) > (length(i) + epsilon))
                 return false;
         }
         return true;

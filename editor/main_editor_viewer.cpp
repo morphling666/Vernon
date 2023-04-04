@@ -149,8 +149,7 @@ void MainEditorViewer::set_smooth_level(int level, bool is_global) {
 }
 
 void MainEditorViewer::set_subdivision_level(int level) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(set_subdivision_level)]), level);
-    // scene->subdivision(level);
+    proxy.subdivision(level);
     update();
 }
 

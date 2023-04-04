@@ -913,6 +913,16 @@ void MainEditorProxy::render() {
  *
  */
 
+void MainEditorProxy::subdivision(int level) {
+    for (auto &g_id : selected_obj_group) {
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
+                ->subdivision(CATNULLCLARK_SUBDIVISION, level);
+        }
+    }
+}
+
 void MainEditorProxy::activeStroke(StrokeType type) {
     switch (type) {
     case VIEW_STROKE:

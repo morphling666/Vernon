@@ -90,7 +90,6 @@ public:
     MainEditorState step(MainEditorState fsm_state, const InputEvent &event, Args... args) {
         if (transition_table[fsm_state].transition_action.find(event.encoding) ==
             transition_table[fsm_state].transition_action.end()) {
-            printf("find no event\n");
             return fsm_state;
         }
         if (transition_table[fsm_state].transition_action[event.encoding](args...))
@@ -126,7 +125,7 @@ public:
     void setEditMode(MainEditorState state);
     void reconstructObject(const std::string &filename);
     void loadGLTF(const std::string &filename);
-
+    void subdivision(int level);
     void activeStroke(StrokeType type);
     void rollBack();
     template <typename... Args> void step(const InputEvent &event, Args... args) {
