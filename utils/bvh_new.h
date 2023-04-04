@@ -352,7 +352,6 @@ public:
             mortons[i].EncodeMorton3(offset * morton_scale);
             mortons[i].prim = primitives[i];
         });
-        std::cout << "stage 1" << std::endl;
         std::cout << "morton code size = " << mortons.size() << std::endl;
         radixSort(mortons, 30, 6, [](auto it) { return it->morton_code; });
         std::vector<BVHTreelet> treelets;
@@ -369,7 +368,6 @@ public:
         }
         std::atomic<int> atomic_nodes(0);
         std::atomic<int> first_prim_offset(0);
-        std::cout << "build treelet, size=" << treelets.size() << std::endl;
         //        #pragma omp parallel
         //        for (int i = 0; i < (int)treelets.size(); ++i) {
         //            BVHTreelet &treelet = treelets[i];
@@ -388,7 +386,7 @@ public:
             atomic_nodes += nodes_created;
         });
         total_nodes = atomic_nodes;
-        std::cout << "stage 2" << std::endl;
+        std::cout << "build treelet, size=" << treelets.size() << std::endl;
         return buildUpperOnSAH(treelets, 0, treelets.size());
     }
     BVHNode *emitHLBVHTreeNodes(int node_idx, MortonCode *mortons, std::vector<Primitive *> &ordered_prims,
@@ -458,8 +456,19 @@ public:
             intersection.is_hit = false;
             return;
         }
-        if (node->primitive_size == 1) {
-            primitives[node->first_primitive_offset]->rayIntersect(ray, intersection);
+        if (node->node_type == LEAF_NODE) {
+            // printf("primitive size=%d\n", node->primitive_size);
+            for (size_t i = 0; i < node->primitive_size; ++i) {
+                IntersectionType tmp_inter;
+                primitives[node->first_primitive_offset + i]->rayIntersect(ray, tmp_inter);
+                if (tmp_inter.is_hit) {
+                    if (!intersection.is_hit) {
+                        intersection = tmp_inter;
+                    } else if (tmp_inter.t < intersection.t) {
+                        intersection = tmp_inter;
+                    }
+                }
+            }
             return;
         }
         IntersectionType left_intersection;
@@ -489,6 +498,15 @@ public:
         deleteNode(node->right);
         delete node->right;
     }
+    void traverse(BVHNode *node) {
+        if (!node)
+            return;
+        traverse(node->left);
+        std::cout << "node type=" << node->node_type << "node aabb=" << node->box.minVertex << ", "
+                  << node->box.maxVertex << std::endl;
+        traverse(node->right);
+    }
+    void printTree() { traverse(root); }
     void clear() { deleteNode(root); }
     ~BVHTree() { deleteNode(root); }
     BVHSplitMethod split_method;

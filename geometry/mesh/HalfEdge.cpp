@@ -186,6 +186,7 @@ void HalfEdgeFace::primitiveTransform(const Eigen::Matrix4f &trans) {
 
 void HalfEdgeFace::rayIntersection(const Ray3f &ray, Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
+    mesh_inter.t = std::numeric_limits<float>::max();
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     int face_vertex_size = vertices.size();
     for (int i = 1; i < face_vertex_size - 1; ++i) {
@@ -221,7 +222,7 @@ void HalfEdgeFace::rayIntersection(const Ray3f &ray, Intersection &intersection)
         if (t < mesh_inter.t && t > 0.01) {
             mesh_inter.is_hit = true;
             mesh_inter.t = t;
-            mesh_inter.face_id = i;
+            mesh_inter.face_id = face_id;
             break;
         }
     }
