@@ -746,16 +746,16 @@ void MainEditorProxy::initScene() {
     //            new DirectionalLight(radiance, lightDir, pos));
 
     // pbr light
-    //    Eigen::Vector3f pos(30, 30, 30);
-    //    Eigen::Vector3f radiance(100, 100, 100);
-    //    Eigen::Vector3f lightDir(-1, -1, -1);
-    //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    Eigen::Vector3f pos(30, 30, 30);
+    Eigen::Vector3f radiance(4, 4, 4);
+    Eigen::Vector3f lightDir(-1, -1, -1);
+    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
-    Eigen::Vector3f pos(0, 300, 300);
-    Eigen::Vector3f intensity(10000, 10000, 10000);
-    Eigen::Vector3f radiance(2, 2, 2);
-    Eigen::Vector3f lightDir(0, -1, -1);
-    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    //    Eigen::Vector3f pos(0, 300, 300);
+    //    Eigen::Vector3f intensity(10000, 10000, 10000);
+    //    Eigen::Vector3f radiance(2, 2, 2);
+    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     // spolt light
     //    unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
@@ -828,8 +828,9 @@ void MainEditorProxy::initScene() {
 void MainEditorProxy::render() {
     auto begin = std::chrono::steady_clock::now();
     auto begin_ms = chrono::duration_cast<chrono::milliseconds>(begin.time_since_epoch());
-    glClearColor(0.8f, 0.8f, 0.8f, 1.0f);
+    glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_PROGRAM_POINT_SIZE);
     scene->render();
     if (selected_obj_group.size()) {
         for (auto &g_id : selected_obj_group) {
@@ -1141,16 +1142,16 @@ void MainEditorProxy::setEditMode(MainEditorState state) {
     cur_state = state;
     switch (state) {
     case ObjectEditMode:
-        scene->setRenderMode(scene->getRenderMode() | ENABLE_FACE);
+        scene->setRenderMode(ENABLE_FACE);
         break;
     case VertexEditMode:
-        scene->setRenderMode(scene->getRenderMode() | ENABLE_VERTEX);
+        scene->setRenderMode(ENABLE_VERTEX | ENABLE_EDGE | ENABLE_FACE);
         break;
     case EdgeEditMode:
-        scene->setRenderMode(scene->getRenderMode() | ENABLE_EDGE);
+        scene->setRenderMode(ENABLE_EDGE | ENABLE_FACE);
         break;
     case FaceEditMode:
-        scene->setRenderMode(scene->getRenderMode() | ENABLE_FACE);
+        scene->setRenderMode(ENABLE_EDGE | ENABLE_FACE);
         break;
     default:
         break;

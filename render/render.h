@@ -97,6 +97,11 @@ class EnvironmentPass : public RenderPass {
 public:
     EnvironmentPass(Scene *scene_ = nullptr);
     void render(int primitive_type) override;
+
+private:
+    std::vector<int> center_lines_element_id;
+    std::vector<float> lines_buffer;
+    std::vector<int> lines_element_id;
 };
 
 class CubeMapEnvironmentPass : public RenderPass {
