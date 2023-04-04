@@ -552,7 +552,12 @@ void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id) {
     Camera *camera = viewers->getCamera();
     std::vector<int> face_id;
     for (auto &f : f_id) {
-        face_id.insert(face_id.end(), faces_index[f].begin(), faces_index[f].end());
+        int vertex_size = faces_index[f].size();
+        for (int i = 1; i < vertex_size - 1; ++i) {
+            face_id.emplace_back(faces_index[f][0]);
+            face_id.emplace_back(faces_index[f][i]);
+            face_id.emplace_back(faces_index[f][i + 1]);
+        }
     }
     face_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     face_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
