@@ -839,6 +839,7 @@ void MainEditorProxy::render() {
             }
         }
     }
+    glClear(GL_DEPTH_BUFFER_BIT);
     if (highlight_vertex_group.size()) {
         for (auto &v_group : highlight_vertex_group) {
             int g_id = v_group.first;
@@ -862,7 +863,6 @@ void MainEditorProxy::render() {
             int g_id = f_group.first;
             std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
             for (auto &o_id : obj_id) {
-                std::cout << "render f_id" << std::endl;
                 std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightFaces(f_group.second);
             }
         }
