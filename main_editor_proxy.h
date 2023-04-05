@@ -148,6 +148,8 @@ private:
     bool setupEdgeCoordinate(CoordinateMode mode);
     bool setupFaceCoordinate(CoordinateMode mode);
     bool coordinateHighlight(const VernonVector2 &screen_pos);
+    bool switchToOrthoCamera(Direction dir);
+    bool switchToPerspCamera();
     bool cameraPositionMove(Direction dir);
     bool cameraFocusMove(const VernonVector2 &screen_pos);
     bool highlightHitVertex(const VernonVector2 &screen_pos);

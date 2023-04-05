@@ -105,7 +105,7 @@ EnvironmentPass::EnvironmentPass(Scene *scene_) : RenderPass(scene_) {
     shader.shaderInit(vert, frag);
     int unique_id = 0;
     float half_grid_size = 10.0f;
-    float stride = 0.5;
+    float stride = 0.2;
     for (float z = -half_grid_size; z < half_grid_size + stride; z += stride) {
         // horizental line
         lines_buffer.emplace_back(-half_grid_size);
@@ -125,7 +125,6 @@ EnvironmentPass::EnvironmentPass(Scene *scene_) : RenderPass(scene_) {
         lines_buffer.emplace_back(half_grid_size);
 
         if (std::abs(z) < 1e-4) {
-            std::cout << "center line " << std::endl;
             center_lines_element_id.emplace_back(unique_id);
             center_lines_element_id.emplace_back(unique_id + 1);
             center_lines_element_id.emplace_back(unique_id + 2);
@@ -146,7 +145,7 @@ void EnvironmentPass::render(int primitive_type) {
     shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     shader.SetUniformLocation(camera->model.data(), MATRIX4x4, 1, "model");
     shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
-    Eigen::Vector3f color(0.2, 0.2, 0.2);
+    Eigen::Vector3f color(0.3, 0.3, 0.3);
     shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
 
     GLuint VBO, VAO;
