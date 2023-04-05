@@ -104,6 +104,9 @@ OrthographicCamera::OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::
     focus = focus_point;
     direction = (focus - position).normalized();
     up = up_vec.normalized();
+    rotation.setIdentity();
+    v = (up - up.dot(direction) * direction).normalized();
+    u = v.cross(direction);
     updateViewMatrix();
 
     model.setIdentity();

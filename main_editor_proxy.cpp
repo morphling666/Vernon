@@ -76,7 +76,6 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return cameraPositionMove(DOWN);
                     })
-
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), ObjectTransformMode,
                     [this]() -> bool {
                         // translate object and display coordinator
@@ -91,6 +90,41 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                     [this]() -> bool {
                         // scale object and display coordinator
                         return setupObjectCoordinate(SCALE_MODE);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_1, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToOrthoCamera(FORWARD);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_2, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToOrthoCamera(RIGHT);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_3, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToOrthoCamera(UP);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_4, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToOrthoCamera(BACKWARD);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_5, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToOrthoCamera(LEFT);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_6, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToOrthoCamera(DOWN);
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_0, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return switchToPerspCamera();
                     })
         .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
                                            VertexEditMode,
@@ -747,7 +781,7 @@ void MainEditorProxy::initScene() {
 
     // pbr light
     Eigen::Vector3f pos(30, 30, 30);
-    Eigen::Vector3f radiance(4, 4, 4);
+    Eigen::Vector3f radiance(0.8, 0.8, 0.8);
     Eigen::Vector3f lightDir(-1, -1, -1);
     unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
@@ -1068,6 +1102,37 @@ bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
     return false;
 }
 
+bool MainEditorProxy::switchToOrthoCamera(Direction dir) {
+    std::string camera_name;
+    switch (dir) {
+    case FORWARD:
+        camera_name = "Front Viewer";
+        break;
+    case BACKWARD:
+        camera_name = "Back Viewer";
+        break;
+    case LEFT:
+        camera_name = "Left Viewer";
+        break;
+    case RIGHT:
+        camera_name = "Right Viewer";
+        break;
+    case UP:
+        camera_name = "Top Viewer";
+        break;
+    case DOWN:
+        camera_name = "Bottom Viewer";
+        break;
+    }
+    scene->setActiveCamera(camera_name);
+    return true;
+}
+
+bool MainEditorProxy::switchToPerspCamera() {
+    scene->setActiveCamera("Default Viewer");
+    return true;
+}
+
 bool MainEditorProxy::cameraPositionMove(Direction dir) {
     Camera *active_camera = scene->getCamera();
     float move_rate = 0.1;
@@ -1111,26 +1176,27 @@ bool MainEditorProxy::cameraFocusMove(const VernonVector2 &screen_pos) {
     Camera *camera = scene->getCamera();
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
-    VernonVector2 offset = cur_cursor_pos - prev_cursor_pos;
-    Vector2f move(offset.x() / window->width(), -offset.y() / window->height());
-    if (move.norm() < 1e-6)
-        return true;
-    // rotate camera focus and also up vector to cross PI / 2 boundry
-    Vector3f prev_dir = camera->direction;
-    float radius = (camera->focus - camera->position).norm();
-    Vector3f focus_offset = radius * (-move.x() * camera->u + move.y() * camera->v);
-    // Vector3f axis = prev_dir.cross(focus_offset);
-    // active_camera->rotate(move.norm(), axis);
-    // active_camera->updateViewMatrix();
-    Vector3f axis = camera->u;
-    camera->up = rotateWithAxis(camera->up, axis, std::sin(move.y()), std::cos(move.y()));
-    camera->direction = (camera->focus + focus_offset - camera->position).normalized();
-    camera->focus = camera->position + camera->direction * radius;
-    camera->rotation.setIdentity();
-    camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
-    camera->u = camera->v.cross(camera->direction);
-    camera->updateViewMatrix();
-    std::cout << "camera left move" << std::endl;
+    if (camera->type == PERSPECTIVE_TYPE) {
+        VernonVector2 offset = cur_cursor_pos - prev_cursor_pos;
+        Vector2f move(offset.x() / window->width(), -offset.y() / window->height());
+        if (move.norm() < 1e-6)
+            return true;
+        // rotate camera focus and also up vector to cross PI / 2 boundry
+        Vector3f prev_dir = camera->direction;
+        float radius = (camera->focus - camera->position).norm();
+        Vector3f focus_offset = radius * (-move.x() * camera->u + move.y() * camera->v);
+        // Vector3f axis = prev_dir.cross(focus_offset);
+        // active_camera->rotate(move.norm(), axis);
+        // active_camera->updateViewMatrix();
+        Vector3f axis = camera->u;
+        camera->up = rotateWithAxis(camera->up, axis, std::sin(move.y()), std::cos(move.y()));
+        camera->direction = (camera->focus + focus_offset - camera->position).normalized();
+        camera->focus = camera->position + camera->direction * radius;
+        camera->rotation.setIdentity();
+        camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
+        camera->u = camera->v.cross(camera->direction);
+        camera->updateViewMatrix();
+    }
     return true;
 }
 

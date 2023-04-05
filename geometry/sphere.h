@@ -22,7 +22,7 @@ private:
     float radius;
 };
 
-class Sphere : public TriangleMesh {
+class Sphere : public PolygonMesh {
 public:
     Sphere();
     Sphere(const Eigen::Vector3f &origin, float r);
@@ -30,6 +30,8 @@ public:
     ~Sphere() {}
 
 private:
+    int latitude_level;
+    int longitude_level;
     float radius;
 };
 
