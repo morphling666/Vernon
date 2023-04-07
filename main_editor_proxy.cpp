@@ -277,6 +277,24 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupVertexCoordinate(SCALE_MODE);
                     })
+        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                           VertexEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "vertex press" << std::endl;
+                                               cur_cursor_pos = screen_pos;
+                                               selected_vertex_group.clear();
+                                               return true;
+                                           })
+        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
+                                           VertexEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "vertex release" << std::endl;
+                                               prev_cursor_pos = cur_cursor_pos;
+                                               cur_cursor_pos = screen_pos;
+                                               return checkSelectedVertexRegion(prev_cursor_pos, cur_cursor_pos);
+                                           })
         .transition(VertexTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), VertexTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -352,6 +370,24 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupEdgeCoordinate(SCALE_MODE);
                     })
+        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                           EdgeEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "edge press" << std::endl;
+                                               cur_cursor_pos = screen_pos;
+                                               selected_edge_group.clear();
+                                               return true;
+                                           })
+        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
+                                           EdgeEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "edge release" << std::endl;
+                                               prev_cursor_pos = cur_cursor_pos;
+                                               cur_cursor_pos = screen_pos;
+                                               return checkSelectedEdgeRegion(prev_cursor_pos, cur_cursor_pos);
+                                           })
         .transition(EdgeTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), EdgeTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -427,6 +463,24 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupFaceCoordinate(SCALE_MODE);
                     })
+        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                           FaceEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "face press" << std::endl;
+                                               cur_cursor_pos = screen_pos;
+                                               selected_face_group.clear();
+                                               return true;
+                                           })
+        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
+                                           FaceEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "face release" << std::endl;
+                                               prev_cursor_pos = cur_cursor_pos;
+                                               cur_cursor_pos = screen_pos;
+                                               return checkSelectedFaceRegion(prev_cursor_pos, cur_cursor_pos);
+                                           })
         .transition(FaceTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), FaceTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -634,6 +688,10 @@ int MainEditorProxy::checkObjectHit(const VernonVector2 &screen_pos) {
     Vector3f dir = (position - camera->position).normalized();
 
     Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
     ObjectIntersection inter;
     scene->rayIntersect(ray, inter);
     printf("hit object : %d, %f\n", inter.is_hit, inter.t);
@@ -652,6 +710,10 @@ std::pair<int, int> MainEditorProxy::checkVertexHit(const VernonVector2 &screen_
     Vector3f dir = (position - camera->position).normalized();
 
     Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
     MeshVertexIntersection inter;
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
@@ -669,6 +731,10 @@ std::pair<int, uint64_t> MainEditorProxy::checkEdgeHit(const VernonVector2 &scre
     Vector3f dir = (position - camera->position).normalized();
 
     Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
     MeshEdgeIntersection inter;
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
@@ -686,6 +752,10 @@ std::pair<int, int> MainEditorProxy::checkFaceHit(const VernonVector2 &screen_po
     Vector3f dir = (position - camera->position).normalized();
 
     Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
     MeshFaceIntersection inter;
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
@@ -703,6 +773,10 @@ void MainEditorProxy::checkCoordinatorHit(const VernonVector2 &screen_pos) {
     Vector3f dir = (position - camera->position).normalized();
 
     Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
     coordinator->updateActiveComponent(ray);
 }
 
@@ -811,27 +885,27 @@ void MainEditorProxy::initScene() {
     default_camera->setPerspective(45.0f, width(), height(), near, far);
 
     std::unique_ptr<OrthographicCamera> front_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 1000.0f), Eigen::Vector3f::Zero());
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 500.0f), Eigen::Vector3f::Zero());
     front_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> back_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -1000.0f), Eigen::Vector3f::Zero());
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -500.0f), Eigen::Vector3f::Zero());
     back_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> left_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(-1000.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(-500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
     left_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> right_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(1000.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
     right_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> top_viewer = std::make_unique<OrthographicCamera>(
-        Eigen::Vector3f(0.0f, 1000.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
+        Eigen::Vector3f(0.0f, 500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
     top_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> bottom_viewer = std::make_unique<OrthographicCamera>(
-        Eigen::Vector3f(0.0f, -1000.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
+        Eigen::Vector3f(0.0f, -500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
     bottom_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
 
     scene->addCamera(std::move(default_camera), "Default Viewer");
@@ -875,6 +949,27 @@ void MainEditorProxy::render() {
         }
     }
     glClear(GL_DEPTH_BUFFER_BIT);
+    for (auto &f_group : selected_face_group) {
+        int g_id = f_group.first;
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightFaces(f_group.second);
+        }
+    }
+    for (auto &e_group : selected_edge_group) {
+        int g_id = e_group.first;
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightEdges(e_group.second);
+        }
+    }
+    for (auto &v_group : selected_vertex_group) {
+        int g_id = v_group.first;
+        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
+        for (auto &o_id : obj_id) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightVertices(v_group.second);
+        }
+    }
     if (highlight_vertex_group.size()) {
         for (auto &v_group : highlight_vertex_group) {
             int g_id = v_group.first;
@@ -1210,6 +1305,10 @@ bool MainEditorProxy::coordinateHighlight(const VernonVector2 &screen_pos) {
     Vector3f dir = (position - camera->position).normalized();
 
     Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
     coordinator->highlightHitComponent(ray);
     return true;
 }
@@ -1258,6 +1357,105 @@ bool MainEditorProxy::highlightHitFace(const VernonVector2 &screen_pos) {
     if (f_id.first == -1)
         return false;
     highlight_face_group[f_id.first].insert(f_id.second);
+    return true;
+}
+
+bool MainEditorProxy::checkSelectedFaceRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos) {
+    VernonVector3 start_ndc_pos;
+    start_ndc_pos.x() = (start_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    start_ndc_pos.y() = -(start_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    start_ndc_pos.z() = 1.0f;
+    VernonVector3 end_ndc_pos;
+    end_ndc_pos.x() = (end_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    end_ndc_pos.y() = -(end_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    end_ndc_pos.z() = 1.0f;
+    float min_x = start_ndc_pos.x() < end_ndc_pos.x() ? start_ndc_pos.x() : end_ndc_pos.x();
+    float max_x = start_ndc_pos.x() > end_ndc_pos.x() ? start_ndc_pos.x() : end_ndc_pos.x();
+    float min_y = start_ndc_pos.y() < end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
+    float max_y = start_ndc_pos.y() > end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
+
+    ViewField region =
+        scene->getCamera()->getSelectedRegion(VernonVector3(min_x, min_y, 1.0), VernonVector3(max_x, max_y, 1.0));
+    SurfaceFaceRelation relations;
+    std::function<bool(SurfaceRelationType)> filter = [](SurfaceRelationType rel) {
+        if (rel == BELOW)
+            return true;
+        return false;
+    };
+    scene->regionSelect(region, relations, filter);
+    int face_size = relations.face_id.size();
+    std::cout << "select face size=" << face_size << std::endl;
+    for (int i = 0; i < face_size; ++i) {
+        int g_id = 0; // scene->getGroupID(relations.obj_name[i]);
+        selected_face_group[g_id].insert(relations.face_id[i]);
+        std::cout << "face id=" << relations.face_id[i] << std::endl;
+    }
+    return true;
+}
+
+bool MainEditorProxy::checkSelectedEdgeRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos) {
+    VernonVector3 start_ndc_pos;
+    start_ndc_pos.x() = (start_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    start_ndc_pos.y() = -(start_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    start_ndc_pos.z() = 1.0f;
+    VernonVector3 end_ndc_pos;
+    end_ndc_pos.x() = (end_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    end_ndc_pos.y() = -(end_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    end_ndc_pos.z() = 1.0f;
+    float min_x = start_ndc_pos.x() < end_ndc_pos.x() ? start_ndc_pos.x() : end_ndc_pos.x();
+    float max_x = start_ndc_pos.x() > end_ndc_pos.x() ? start_ndc_pos.x() : end_ndc_pos.x();
+    float min_y = start_ndc_pos.y() < end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
+    float max_y = start_ndc_pos.y() > end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
+
+    ViewField region =
+        scene->getCamera()->getSelectedRegion(VernonVector3(min_x, min_y, 1.0), VernonVector3(max_x, max_y, 1.0));
+    SurfaceEdgeRelation relations;
+    std::function<bool(SurfaceRelationType)> filter = [](SurfaceRelationType rel) {
+        if (rel == BELOW)
+            return true;
+        return false;
+    };
+    scene->regionSelect(region, relations, filter);
+    int edge_size = relations.edge_id.size();
+    std::cout << "select edge size=" << edge_size << std::endl;
+    for (int i = 0; i < edge_size; ++i) {
+        int g_id = 0; // scene->getGroupID(relations.obj_name[i]);
+        selected_edge_group[g_id].insert(relations.edge_id[i]);
+        std::cout << "edge id=" << relations.edge_id[i] << std::endl;
+    }
+    return true;
+}
+
+bool MainEditorProxy::checkSelectedVertexRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos) {
+    VernonVector3 start_ndc_pos;
+    start_ndc_pos.x() = (start_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    start_ndc_pos.y() = -(start_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    start_ndc_pos.z() = 1.0f;
+    VernonVector3 end_ndc_pos;
+    end_ndc_pos.x() = (end_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    end_ndc_pos.y() = -(end_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    end_ndc_pos.z() = 1.0f;
+    float min_x = start_ndc_pos.x() < end_ndc_pos.x() ? start_ndc_pos.x() : end_ndc_pos.x();
+    float max_x = start_ndc_pos.x() > end_ndc_pos.x() ? start_ndc_pos.x() : end_ndc_pos.x();
+    float min_y = start_ndc_pos.y() < end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
+    float max_y = start_ndc_pos.y() > end_ndc_pos.y() ? start_ndc_pos.y() : end_ndc_pos.y();
+
+    ViewField region =
+        scene->getCamera()->getSelectedRegion(VernonVector3(min_x, min_y, 1.0), VernonVector3(max_x, max_y, 1.0));
+    SurfaceVertexRelation relations;
+    std::function<bool(SurfaceRelationType)> filter = [](SurfaceRelationType rel) {
+        if (rel == BELOW)
+            return true;
+        return false;
+    };
+    scene->regionSelect(region, relations, filter);
+    int vertex_size = relations.vertex_id.size();
+    std::cout << "select vertex size=" << vertex_size << std::endl;
+    for (int i = 0; i < vertex_size; ++i) {
+        int g_id = 0; // scene->getGroupID(relations.obj_name[i]);
+        selected_vertex_group[g_id].insert(relations.vertex_id[i]);
+        std::cout << "vertex id=" << relations.vertex_id[i] << std::endl;
+    }
     return true;
 }
 

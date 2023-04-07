@@ -1,8 +1,9 @@
 #ifndef PRIMITIVE_H
 #define PRIMITIVE_H
 
-#include "utils/boundbox_new.h"
+// #include "utils/boundbox_new.h"
 #include "utils/transform.h"
+#include "utils/view_field.h"
 
 namespace Vernon {
 
@@ -14,7 +15,12 @@ struct Primitive {
                       "IntersectionType should be derived from Intersection");
         rayIntersection(ray, intersection);
     }
-    // virtual void render() {}
+    template <typename RelationType>
+    void regionSelect(ViewField &region, RelationType &relation, std::function<bool(SurfaceRelationType)> filter) {
+        static_assert(std::is_base_of_v<SurfaceRelation, RelationType>,
+                      "IntersectionType should be derived from SurfaceRelation");
+        regionSelection(region, relation, filter);
+    }
     virtual ~Primitive() {}
     virtual void setParent(Primitive *parent_) {
         if (parent == parent_)
@@ -66,6 +72,8 @@ struct Primitive {
 
 protected:
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
+    virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
+                                 std::function<bool(SurfaceRelationType)> filter) {}
 };
 
 class PrimitiveGroup : public Primitive {

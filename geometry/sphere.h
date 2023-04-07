@@ -12,7 +12,7 @@ class SphereSurface : public ImplicitSurface {
 public:
     SphereSurface() { radius = 0.5f; }
     SphereSurface(float r) { radius = r; }
-    float compute(Eigen::Vector3f &v) {
+    float compute(const Eigen::Vector3f &v) {
         float value = pow(v.x(), 2) + pow(v.y(), 2) + pow(v.z(), 2) - radius * radius;
         return value;
     }

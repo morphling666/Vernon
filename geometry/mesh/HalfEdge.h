@@ -57,6 +57,8 @@ struct HalfEdgeFace : public Primitive {
 
 protected:
     void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
+    void regionSelection(ViewField &region, SurfaceRelation &relation,
+                         std::function<bool(SurfaceRelationType)> filter) override;
 };
 
 struct HalfEdgeVertex : public Primitive {

@@ -3,6 +3,7 @@
 
 #include "boundbox_new.h"
 #include "geometry/primitive.h"
+#include "view_field.h"
 //#include "memory_arena.h"
 #include "parallel.h"
 #include "utils.h"
@@ -489,6 +490,28 @@ public:
         static_assert(std::is_base_of_v<Intersection, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         rayIntersection(root, ray, intersection);
+    }
+    template <typename RelationType>
+    void regionSelection(BVHNode *node, ViewField &region, RelationType &relations,
+                         std::function<bool(SurfaceRelationType)> filter) {
+        if (!node)
+            return;
+        SurfaceRelationType rel = region.checkCollision(node->box);
+        if (rel == ABOVE)
+            return;
+        if (node->node_type == LEAF_NODE) {
+            // printf("primitive size=%d\n", node->primitive_size);
+            for (size_t i = 0; i < node->primitive_size; ++i) {
+                primitives[node->first_primitive_offset + i]->regionSelect(region, relations, filter);
+            }
+            return;
+        }
+        regionSelection(node->left, region, relations, filter);
+        regionSelection(node->right, region, relations, filter);
+    }
+    template <typename RelationType>
+    void regionSelect(ViewField &region, RelationType &relations, std::function<bool(SurfaceRelationType)> filter) {
+        regionSelection(root, region, relations, filter);
     }
     void deleteNode(BVHNode *node) {
         if (!node)

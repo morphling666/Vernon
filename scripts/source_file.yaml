@@ -47,6 +47,8 @@
 - /Users/yuanxinyu/Vernon/scripts/../utils/marching_cubes.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/BVH.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/sphere_boundbox.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/implicit_surface.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/view_field.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/transform.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/quad_tree.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/boundbox.h

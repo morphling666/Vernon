@@ -304,6 +304,8 @@ private:
     T radius_;
 };
 
+template <typename T> using BoundBox3 = BoundBox<T, 3>;
+
 using BoundBox2i = BoundBox<int, 2>;
 using BoundBox2f = BoundBox<float, 2>;
 using BoundBox2d = BoundBox<double, 2>;

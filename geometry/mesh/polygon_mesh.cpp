@@ -135,6 +135,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
         static_cast<ObjectIntersection &>(intersection).is_hit = mesh_inter.is_hit;
         static_cast<ObjectIntersection &>(intersection).obj_name = mesh_inter.obj_name;
     } else if (intersection.type == MESHFACE_INTERSECTION) {
+        std::cout << "mesh inter name=" << mesh_inter.obj_name << std::endl;
         static_cast<MeshFaceIntersection &>(intersection) = mesh_inter;
     } else if (intersection.type == MESHEDGE_INTERSECTION) {
         static_cast<MeshEdgeIntersection &>(intersection).is_hit = false;
@@ -191,6 +192,11 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
         intersection.t = mesh_inter.t;
         intersection.is_hit = mesh_inter.is_hit;
     }
+}
+
+void PolygonMesh::regionSelection(ViewField &region, SurfaceRelation &relation,
+                                  std::function<bool(SurfaceRelationType)> filter) {
+    bvh.regionSelect(region, relation, filter);
 }
 
 void PolygonMesh::initShader() {
