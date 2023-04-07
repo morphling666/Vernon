@@ -1,15 +1,10 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
-//#include "mesh/gbuffer.h"
-//#include "physical_engine/physical_element.h"
-//#include "render/material/material.h"
-// #include "utils/boundbox.h"
 #include "primitive.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-//#include "coordinate.h"
 
 #define ENABLE_COORD 0x00000001
 #define ENABLE_FACE 0x00000002
@@ -36,6 +31,11 @@ struct ObjectIntersection : public Intersection {
     ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
     ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
     std::string obj_name;
+};
+
+struct SurfaceObjectRelation : public SurfaceRelation {
+    SurfaceObjectRelation() : SurfaceRelation() { type = OBJECT_RELATION; }
+    std::vector<std::string> obj_name;
 };
 
 class Object : public Primitive {

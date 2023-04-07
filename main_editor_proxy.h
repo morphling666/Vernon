@@ -155,6 +155,9 @@ private:
     bool highlightHitVertex(const VernonVector2 &screen_pos);
     bool highlightHitEdge(const VernonVector2 &screen_pos);
     bool highlightHitFace(const VernonVector2 &screen_pos);
+    bool checkSelectedFaceRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
+    bool checkSelectedEdgeRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
+    bool checkSelectedVertexRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
     void updateSceneHierarchy();
     inline int width() { return window->width(); }
     inline int height() { return window->height(); }

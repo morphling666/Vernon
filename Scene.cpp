@@ -515,6 +515,7 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
 }
 
 void Scene::renderGameView() {
+    faceCulling(active_camera->getViewField());
     render_graph.render();
     if (terrain)
         terrain->render();
@@ -628,6 +629,8 @@ void Scene::resetMaterial() {
         }
     }
 }
+
+void Scene::faceCulling(const ViewField &region) {}
 
 Scene::~Scene() {}
 

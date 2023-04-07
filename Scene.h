@@ -147,9 +147,16 @@ public:
                       "IntersectionType should be derived from Intersection");
         bvh.rayIntersect(ray, intersection);
     }
+    template <typename RelationType>
+    void regionSelect(ViewField &region, RelationType &relations, std::function<bool(SurfaceRelationType)> filter) {
+        static_assert(std::is_base_of_v<SurfaceRelation, RelationType>,
+                      "RelationType should be derived from SurfaceRelation");
+        bvh.regionSelect(region, relations, filter);
+    }
+    void faceCulling(const ViewField &region);
     int getGroupID(const std::string &obj_name) { return object_to_group[obj_name_to_index[obj_name]]; }
     void bvhRebuild();
-    void RayTracing() {}
+    void getRegionSelectFaces(const ViewField &region, std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;

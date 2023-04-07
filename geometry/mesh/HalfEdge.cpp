@@ -229,4 +229,53 @@ void HalfEdgeFace::rayIntersection(const Ray3f &ray, Intersection &intersection)
     static_cast<MeshFaceIntersection &>(intersection) = mesh_inter;
 }
 
+void HalfEdgeFace::regionSelection(ViewField &region, SurfaceRelation &relation,
+                                   std::function<bool(SurfaceRelationType)> filter) {
+    std::vector<HalfEdgeVertex *> vertices = getVertices();
+    std::vector<HalfEdgeEdge *> edges = getEdges();
+    int face_vertex_size = vertices.size();
+    int edge_size = edges.size();
+    // std::vector<SurfaceRelationType> vertex_rel(face_vertex_size, BELOW);
+    std::unordered_map<int, SurfaceRelationType> vertex_rel;
+    SurfaceRelationType face_rel = BELOW;
+    for (int i = 0; i < face_vertex_size; ++i) {
+        SurfaceRelationType tmp = region.checkCollision(vertices[i]->position);
+        vertex_rel[vertices[i]->vertex_id] = tmp;
+        if (tmp != BELOW) {
+            face_rel = INTERSECT;
+        }
+    }
+    if (relation.type == OBJECT_RELATION) {
+        if (filter(face_rel)) {
+            static_cast<SurfaceObjectRelation &>(relation).relation.emplace_back(face_rel);
+        }
+    } else if (relation.type == MESHFACE_RELATION) {
+        std::cout << "face_id=" << face_id << "relation=" << face_rel << std::endl;
+        if (filter(face_rel)) {
+            static_cast<SurfaceFaceRelation &>(relation).relation.emplace_back(face_rel);
+            static_cast<SurfaceFaceRelation &>(relation).face_id.emplace_back(face_id);
+        }
+    } else if (relation.type == MESHEDGE_RELATION) {
+        for (int i = 0; i < edge_size; ++i) {
+            int u = edges[i]->vertex->vertex_id;
+            int v = edges[i]->pair->vertex->vertex_id;
+            SurfaceRelationType edge_rel = BELOW;
+            if (vertex_rel[u] == BELOW && vertex_rel[v] == BELOW) {
+                edge_rel = BELOW;
+            } else
+                edge_rel = INTERSECT;
+            if (filter(edge_rel)) {
+                uint64_t edge_id = MeshEdge::getEdgeId(u, v);
+                static_cast<SurfaceEdgeRelation &>(relation).edge_id.emplace_back(edge_id);
+            }
+        }
+    } else if (relation.type == MESHVERTEX_RELATION) {
+        for (auto &v_rel : vertex_rel) {
+            if (filter(v_rel.second)) {
+                static_cast<SurfaceVertexRelation &>(relation).vertex_id.emplace_back(v_rel.first);
+            }
+        }
+    }
+}
+
 } // namespace Vernon

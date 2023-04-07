@@ -153,6 +153,41 @@ void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, con
     projection = TransformUtils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
+ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
+    ViewField region;
+    Eigen::Vector3f left = NDCSpaceToWorldSpace(left_bottom);
+    Eigen::Vector3f right = NDCSpaceToWorldSpace(right_top);
+
+    Eigen::Vector3f far_dist = z_far * direction;
+    Eigen::Vector3f far_view_center = position + far_dist;
+
+    Eigen::Vector3f left_extend = left - far_view_center;
+    float left_x = left_extend.dot(u);
+    float left_y = left_extend.dot(v);
+    // left_x * u + left_y * v;
+    Eigen::Vector3f right_extend = right - far_view_center;
+    float right_x = right_extend.dot(u);
+    float right_y = right_extend.dot(v);
+    // right_x * u + right_y * v;
+
+    region.near_plane = {position + z_near * direction, -direction};
+    region.far_plane = {position + z_far * direction, direction};
+    region.right_plane = {position + right_x * u, -u};
+    region.left_plane = {position + left_x * u, u};
+    region.top_plane = {position + right_y * v, v};
+    region.bottom_plane = {position + left_y * v, -v};
+    return region;
+}
+
+void OrthographicCamera::updateViewField() {
+    view_field.near_plane = {position + z_near * direction, -direction};
+    view_field.far_plane = {position + z_far * direction, direction};
+    view_field.right_plane = {position - right_ * u, -u};
+    view_field.left_plane = {position - left_ * u, u};
+    view_field.top_plane = {position + top_ * v, v};
+    view_field.bottom_plane = {position + bottom_ * v, -v};
+}
+
 PerspectiveCamera::PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
                                      const Eigen::Vector3f &up_vec, Primitive *parent_)
     : Camera(parent_) {
@@ -189,6 +224,45 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     view_field.top_plane = PlaneSurface();
     view_field.near_plane = PlaneSurface();
     view_field.far_plane = PlaneSurface();
+}
+
+void PerspectiveCamera::updateViewField() {
+    float half_h = z_far * std::tan(fov * 0.5);
+    float aspect = width_ / height_;
+    float half_w = half_h * aspect;
+    Eigen::Vector3f far_dist = z_far * direction;
+    view_field.near_plane = {position + z_near * direction, -direction};
+    view_field.far_plane = {position + z_far * direction, direction};
+    view_field.right_plane = {position, -v.cross(far_dist - half_w * u)};
+    view_field.left_plane = {position, v.cross(far_dist + half_w * u)};
+    view_field.top_plane = {position, -u.cross(far_dist + half_h * v)};
+    view_field.bottom_plane = {position, u.cross(far_dist - half_h * v)};
+}
+
+ViewField PerspectiveCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
+    ViewField region;
+    Eigen::Vector3f left = NDCSpaceToWorldSpace(left_bottom);
+    Eigen::Vector3f right = NDCSpaceToWorldSpace(right_top);
+
+    Eigen::Vector3f far_dist = z_far * direction;
+    Eigen::Vector3f far_view_center = position + far_dist;
+
+    Eigen::Vector3f left_extend = left - far_view_center;
+    float left_x = left_extend.dot(u);
+    float left_y = left_extend.dot(v);
+    // left_x * u + left_y * v;
+    Eigen::Vector3f right_extend = right - far_view_center;
+    float right_x = right_extend.dot(u);
+    float right_y = right_extend.dot(v);
+    // right_x * u + right_y * v;
+
+    region.near_plane = {position + z_near * direction, -direction};
+    region.far_plane = {position + z_far * direction, direction};
+    region.right_plane = {position, -v.cross(far_dist + right_x * u)};
+    region.left_plane = {position, v.cross(far_dist + left_x * u)};
+    region.top_plane = {position, -u.cross(far_dist + right_y * v)};
+    region.bottom_plane = {position, u.cross(far_dist + left_y * v)};
+    return region;
 }
 
 void PerspectiveCamera::setScaleFactor(float scale) {

@@ -51,6 +51,21 @@ struct MeshVertexIntersection : public ObjectIntersection {
     int vertex_id;
 };
 
+struct SurfaceFaceRelation : public SurfaceObjectRelation {
+    SurfaceFaceRelation() : SurfaceObjectRelation() { type = MESHFACE_RELATION; }
+    std::vector<int> face_id;
+};
+
+struct SurfaceEdgeRelation : public SurfaceObjectRelation {
+    SurfaceEdgeRelation() : SurfaceObjectRelation() { type = MESHEDGE_RELATION; }
+    std::vector<uint64_t> edge_id;
+};
+
+struct SurfaceVertexRelation : public SurfaceObjectRelation {
+    SurfaceVertexRelation() : SurfaceObjectRelation() { type = MESHVERTEX_RELATION; }
+    std::vector<int> vertex_id;
+};
+
 class PolygonMesh : public Object {
 public:
     PolygonMesh(Primitive *parent_ = nullptr);
@@ -133,9 +148,6 @@ public:
     }
     // return the clockwise boundry of mesh
     std::unique_ptr<std::vector<HalfEdgeVertex *>> getMeshBoundry(int index);
-    // calculate intersection between mesh and ray
-    //    Intersection rayIntersect(Ray &ray) override;
-    //    MeshIntersection rayIntersectWithMesh(Ray &ray);
     // rendering primitives prepare
     void prepareForRender();
     void prepareForFlattenRender();
@@ -278,7 +290,10 @@ protected:
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
 
+    // calculate intersection between mesh and ray
     void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
+    void regionSelection(ViewField &region, SurfaceRelation &relation,
+                         std::function<bool(SurfaceRelationType)> filter) override;
     /// \brief update Hessian and gradient
     void updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy, int size,
                                   bool Hessain_mask = false);
