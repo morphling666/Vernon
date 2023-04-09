@@ -32,8 +32,8 @@ MainEditor::MainEditor(QWidget *parent) : QMainWindow(parent), material_editor(N
     connect(ui->material_apply, SIGNAL(clicked()), this, SLOT(material_apply()));
     connect(ui->material_reset, SIGNAL(clicked()), this, SLOT(material_reset()));
 
-    connect(ui->property_apply, SIGNAL(clicked()), this, SLOT(property_apply()));
-    connect(ui->property_reset, SIGNAL(clicked()), this, SLOT(property_reset()));
+    //    connect(ui->property_apply, SIGNAL(clicked()), this, SLOT(property_apply()));
+    //    connect(ui->property_reset, SIGNAL(clicked()), this, SLOT(property_reset()));
 
     connect(ui->actionGlobal_Illumination, SIGNAL(triggered()), this, SLOT(set_render_option()));
 
@@ -51,6 +51,36 @@ MainEditor::MainEditor(QWidget *parent) : QMainWindow(parent), material_editor(N
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
     ui->mainEditorViewer->setUI(ui);
+    hierarchy = nullptr;
+}
+
+void addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim) {
+    if (!prim->children.size())
+        return;
+    for (auto &child : prim->children) {
+        QTreeWidgetItem *node_item = new QTreeWidgetItem();
+        // node_item->setText(colume, QString(child.second->name.data()));
+        node_item->setText(0, QString(child.second->name.data()));
+        parent->addChild(node_item);
+        addChildNode(node_item, child.second);
+    }
+}
+
+void MainEditor::updateHierarchy() {
+    if (hierarchy)
+        delete hierarchy;
+    hierarchy = new PrimitiveHierarchy(ui->treeView, this);
+    std::unordered_map<int, std::shared_ptr<Vernon::Object>> &objs = ui->mainEditorViewer->getObjects();
+    hierarchy->setColumnCount(1);
+    hierarchy->setHeaderLabel("Scene");
+    for (auto &obj : objs) {
+        QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);
+        // tree_item->setText(colume, QString(obj.second->name.data()));
+        tree_item->setText(0, QString(obj.second->name.data()));
+        addChildNode(tree_item, obj.second.get());
+    }
+    hierarchy->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    hierarchy->show();
 }
 
 void MainEditor::set_mesh() {
@@ -118,9 +148,15 @@ void MainEditor::set_level_of_detail() {
     ui->mainEditorViewer->set_level_of_detail(level);
 }
 
-void MainEditor::generate_sphere() { ui->mainEditorViewer->generate_sphere(); }
+void MainEditor::generate_sphere() {
+    ui->mainEditorViewer->generate_sphere();
+    updateHierarchy();
+}
 
-void MainEditor::generate_cube() { ui->mainEditorViewer->generate_cube(); }
+void MainEditor::generate_cube() {
+    ui->mainEditorViewer->generate_cube();
+    updateHierarchy();
+}
 
 void MainEditor::generate_curve() {}
 

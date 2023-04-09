@@ -61,8 +61,6 @@ public:
     void deleteSelectedGroup();
     void deleteGroup(int group_id);
     void deleteGroupObject(int obj_id);
-    // interacte with ibject
-    void hitObject(QPointF &pos, bool keep = false);
 
     void objectUpdate();
     VernonResult loadObject(const std::string &objPath, objectType type = POLY_MESH);
@@ -166,7 +164,7 @@ private:
     int renderMode;
     RenderView render_view = GAME_VIEW;
     bool enableGlobalIllumination;
-    // MyOpenGLWidget *current_window;
+
     QOpenGLWidget *current_window;
     std::unordered_map<std::string, int> obj_name_to_index;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
@@ -174,13 +172,9 @@ private:
     std::unordered_set<int> current_object_ids;
     std::unordered_map<int, int> object_to_group;
     std::unordered_map<int, std::unordered_set<int>> group_to_object;
-    // std::unordered_map<int, std::unique_ptr<CoordinateComponentor>> group_to_coord;
     // selected objects set
     std::unordered_set<int> selected_groups;
     std::unordered_set<int> current_group_ids;
-
-    // std::unique_ptr<CoordinateComponentor> tmp_coord_component;
-    bool display_coord = false;
     // terrain
     std::unique_ptr<Terrain> terrain;
     std::string scene_name;
@@ -206,11 +200,6 @@ private:
 
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
-    // std::vector<Light> lights;
-    // std::vector<std::unique_ptr<Light>> lights;
-    //    glm::mat4 projection;
-    //    glm::mat4 model;
-    //    glm::mat4 view;
 
     int screenWidth;
     int screenHeight;

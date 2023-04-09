@@ -6,7 +6,6 @@ namespace Vernon {
 
 Cube::Cube(Primitive *parent_) : PolygonMesh(parent_), width(1.0), height(1.0), depth(1.0) {
     trait = POLYGON_MESH;
-    printf("1\n");
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
     quadMesh();

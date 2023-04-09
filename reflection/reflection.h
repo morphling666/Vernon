@@ -14,6 +14,14 @@ struct Range {
     float left, right;
 };
 
+// template<typename...Args>
+// struct OptionList {
+//    constexpr OptionList(Args... args) : left(a), right(b) {}
+//    std::tuple<Es...> elem;
+//    static constexpr size_t size = sizeof...(Es);
+//    constexpr ElemList(Es... e) : elem{e...} {}
+//};
+
 enum ItemProperty { SERIALIZABLE };
 
 namespace reflection {
@@ -123,6 +131,17 @@ template <typename T, typename U, typename F> constexpr void forEachNonVirtualVa
     });
 }
 
+template <typename T, typename U, typename F> constexpr void forEachNonVirtualMember(T, U &&u, F &&f) {
+    T::fields.forEach([&](auto &&k) {
+        using K = std::decay_t<decltype(k)>;
+        std::forward<F>(f)(k);
+    });
+    T::bases.forEach([&](auto b) {
+        if constexpr (!b.is_virtual_inheritance)
+            forEachNonVirtualMember(b.info, b.info.Forward(std::forward<U>(u)), std::forward<F>(f));
+    });
+}
+
 template <typename T> struct KeyValue {
     constexpr KeyValue(std::string_view &&key, T v) : name(key), value(v) {}
     std::string_view name = "";
@@ -204,6 +223,15 @@ template <typename T, typename... Bases> struct TypeInfoBase {
             });
         });
         forEachNonVirtualVar(TypeInfo<T>{}, std::forward<U>(obj), std::forward<Func>(func));
+    }
+    template <typename U, typename Func> static constexpr void forEachMember(U &&obj, Func &&func) {
+        getVirtualBases().forEach([&](auto vb) {
+            vb.fields.forEach([&](const auto &fld) {
+                using Fld = std::decay_t<decltype(fld)>;
+                std::forward<Func>(func)(fld);
+            });
+        });
+        forEachNonVirtualMember(TypeInfo<T>{}, std::forward<U>(obj), std::forward<Func>(func));
     }
 };
 

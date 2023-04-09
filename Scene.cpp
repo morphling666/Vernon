@@ -41,113 +41,6 @@ float BRDF::computeDiffuse(Vector3f &normal, Ray3f &ray) {
 
 void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
 
-void Scene::hitObject(QPointF &pos, bool keep) {
-    VernonVector4 sc_pos;
-    sc_pos.x() = (pos.x() - (current_window->width() >> 1)) / (current_window->width() >> 1);
-    sc_pos.y() = -(pos.y() - (current_window->height() >> 1)) / (current_window->height() >> 1);
-    sc_pos.z() = 1.0f;
-    sc_pos.w() = 1.0f;
-    VernonVector4 world_pos = (active_camera->projection * active_camera->view).inverse() * sc_pos;
-
-    Vector3f position(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
-
-    if (!objects.size()) {
-        return;
-    }
-    Vector3f dir = (position - active_camera->position).normalized();
-    auto now = chrono::system_clock::now();
-    auto ms = chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
-
-    Ray ray(active_camera->position, dir);
-    //    BVHNode<Object> *selected = NULL;
-    //    if (selected_groups.size() > 1 && tmp_coord_component) {
-    //        Vector3f origin(0.0, 0.0, 0.0);
-    //        BoundBox box;
-    //        for (auto &group_id : selected_groups) {
-    //            Vector3f group_origin(0.0, 0.0, 0.0);
-    //            BoundBox group_box;
-    //            for (auto &obj_id : group_to_object[group_id]) {
-    //                group_origin += objects[obj_id]->getCentriod();
-    //                group_box.Union(objects[obj_id]->getBoundBox());
-    //            }
-    //            group_origin /= group_to_object[group_id].size();
-    //            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
-    //            origin += group_to_coord[group_id]->origin;
-    //            box.Union(group_box);
-    //        }
-    //        origin /= selected_groups.size();
-    //        tmp_coord_component->updateOrigin(origin, box);
-    //        tmp_coord_component->updateActiveComponent(ray);
-    //        if (tmp_coord_component->active_component != COMPONENT_NONE)
-    //            return;
-    //    } else if (selected_groups.size() == 1) {
-    //        int group_id = *selected_groups.begin();
-    //        Vector3f origin(0.0, 0.0, 0.0);
-    //        BoundBox box;
-    //        for (auto &obj_id : group_to_object[group_id]) {
-    //            origin += objects[obj_id]->getCentriod();
-    //            box.Union(objects[obj_id]->getBoundBox());
-    //        }
-    //        origin /= group_to_object[group_id].size();
-    //        group_to_coord[group_id]->updateOrigin(origin, box);
-    //        group_to_coord[group_id]->updateActiveComponent(ray);
-    //        if (group_to_coord[group_id]->active_component != COMPONENT_NONE)
-    //            return;
-    //    }
-
-    //    if ((selected = bvh.rayIntersectionWithNode(ray)) == NULL) {
-    //        display_coord = false;
-    //        return;
-    //    }
-
-    //    auto end = chrono::system_clock::now();
-    //    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
-
-    //    VERNON_LOG(INFO) << "bvh ray intersection cost =" << end_ms.count() - ms.count() << endl;
-    //    if (!keep) {
-    //        selected_groups.clear();
-    //    }
-    //    int index = object_to_index[selected->obj];
-    //    selected_groups.insert(object_to_group[index]);
-    //    if (selected_groups.size() > 1) {
-    //        tmp_coord_component.reset(new CoordinateComponentor());
-    //        Vector3f origin(0.0, 0.0, 0.0);
-    //        BoundBox box;
-    //        for (auto &group_id : selected_groups) {
-    //            Vector3f group_origin(0.0, 0.0, 0.0);
-    //            BoundBox group_box;
-    //            for (auto &obj_id : group_to_object[group_id]) {
-    //                group_origin += objects[obj_id]->getCentriod();
-    //                group_box.Union(objects[obj_id]->getBoundBox());
-    //            }
-    //            group_origin /= group_to_object[group_id].size();
-    //            group_to_coord[group_id]->updateOrigin(group_origin, group_box);
-    //            origin += group_to_coord[group_id]->origin;
-    //            box.Union(group_box);
-    //        }
-    //        origin /= selected_groups.size();
-    //        tmp_coord_component->addToScene(this);
-    //        tmp_coord_component->updateOrigin(origin, box);
-    //        tmp_coord_component->updateActiveComponent(ray);
-    //    } else {
-    //        int group_id = *selected_groups.begin();
-    //        Vector3f origin(0.0, 0.0, 0.0);
-    //        BoundBox box;
-    //        for (auto &obj_id : group_to_object[group_id]) {
-    //            origin += objects[obj_id]->getCentriod();
-    //            box.Union(objects[obj_id]->getBoundBox());
-    //        }
-    //        origin /= group_to_object[group_id].size();
-    //        group_to_coord[group_id]->updateOrigin(origin, box);
-    //        group_to_coord[group_id]->updateActiveComponent(ray);
-    //    }
-    //    // if enable stroke, set stroke target object
-    //    if (active_stroke && objects[index]->trait != VOXEL_MESH) {
-    //        active_stroke->setTargetObject(dynamic_pointer_cast<PolygonMesh>(objects[index]));
-    //    }
-    //    Vector3f centroid = selected->obj->getCentriod();
-}
-
 void Scene::serialize(BinarySerializer &s) {
     s << scene_name << renderMode;
     // s << render_view << enableGlobalIllumination;
@@ -175,15 +68,6 @@ void Scene::deserialize(BinaryDeserializer &s) {
 
 void Scene::bvhRebuild() {
     bvh.clear();
-    //    std::vector<shared_ptr<Object>> bvh_nodes(objects.size());
-    //    int i = 0;
-    //    for (auto it = objects.begin(); it != objects.end(); ++it) {
-    //        bvh_nodes[i] = it->second;
-    //        ++i;
-    //    }
-    //    bvh.buildBVHTree(bvh_nodes.begin(), bvh_nodes.end(), [](auto it) {
-    //        return (*it).get();
-    //    });
     bvh.buildBVHTree(
         objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size(), BVHTree::HLBVH);
 }

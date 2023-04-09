@@ -1,9 +1,11 @@
 #include "main_editor_proxy.h"
+#include "editor/widget_creator.h"
+#include "ui_main_editor.h"
 #include "utils/gltf.h"
 
 namespace Vernon {
 
-MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_state(ObjectEditMode) {
+MainEditorProxy::MainEditorProxy(MainEditorViewer *w) : window(w), memo(10), cur_state(ObjectEditMode) {
     scene.reset(new Scene(w));
     transition<const VernonVector2 &>(ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                       ObjectEditMode,
@@ -135,15 +137,38 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
         .transition<const VernonVector2 &>(
             VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), VertexEditMode,
             [this](const VernonVector2 &screen_pos) -> bool {
-                std::cout << "sel mouse move=" << screen_pos << std::endl;
+                std::cout << "vertex press" << std::endl;
+                cur_cursor_pos = screen_pos;
                 selected_vertex_group.clear();
                 std::pair<int, int> v_id = checkVertexHit(screen_pos);
                 std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
                 if (v_id.first == -1)
                     return false;
+                HalfEdgeVertex *v =
+                    std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getVertices()[v_id.second];
+                std::vector<QWidget *> boxes;
+                QGridLayout *layout = new QGridLayout;
+                createWidget(window->getUI()->tabWidget->widget(0), *v, boxes);
+                int i = 0;
+                for (auto &box : boxes) {
+                    layout->addWidget(box, i, 0, 1, 1);
+                    ++i;
+                }
+                std::cout << "box number=" << i << std::endl;
+                window->getUI()->tabWidget->widget(0)->setLayout(layout);
+                window->getUI()->tabWidget->widget(0)->repaint();
                 selected_vertex_group[v_id.first].insert(v_id.second);
                 return true;
             })
+        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
+                                           VertexEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "vertex release" << std::endl;
+                                               prev_cursor_pos = cur_cursor_pos;
+                                               cur_cursor_pos = screen_pos;
+                                               return checkSelectedVertexRegion(prev_cursor_pos, cur_cursor_pos);
+                                           })
         .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
                                            EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
@@ -153,13 +178,23 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
         .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                            EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
-                                               std::cout << "sel mouse move=" << screen_pos << std::endl;
+                                               std::cout << "edge press" << std::endl;
+                                               cur_cursor_pos = screen_pos;
                                                selected_edge_group.clear();
                                                std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
                                                if (e_id.first == -1)
                                                    return false;
                                                selected_edge_group[e_id.first].insert(e_id.second);
                                                return true;
+                                           })
+        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
+                                           EdgeEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "edge release" << std::endl;
+                                               prev_cursor_pos = cur_cursor_pos;
+                                               cur_cursor_pos = screen_pos;
+                                               return checkSelectedEdgeRegion(prev_cursor_pos, cur_cursor_pos);
                                            })
         .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
                                            FaceEditMode,
@@ -170,13 +205,23 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
         .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                            FaceEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
-                                               std::cout << "sel mouse move=" << screen_pos << std::endl;
+                                               std::cout << "face press" << std::endl;
+                                               cur_cursor_pos = screen_pos;
                                                selected_face_group.clear();
                                                std::pair<int, int> f_id = checkFaceHit(screen_pos);
                                                if (f_id.first == -1)
                                                    return false;
                                                selected_face_group[f_id.first].insert(f_id.second);
                                                return true;
+                                           })
+        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
+                                           FaceEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // scale object and display coordinator
+                                               std::cout << "face release" << std::endl;
+                                               prev_cursor_pos = cur_cursor_pos;
+                                               cur_cursor_pos = screen_pos;
+                                               return checkSelectedFaceRegion(prev_cursor_pos, cur_cursor_pos);
                                            })
         .transition<const VernonVector2 &>(StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MousePress),
                                            StrokeEditMode,
@@ -277,24 +322,6 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupVertexCoordinate(SCALE_MODE);
                     })
-        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           VertexEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // scale object and display coordinator
-                                               std::cout << "vertex press" << std::endl;
-                                               cur_cursor_pos = screen_pos;
-                                               selected_vertex_group.clear();
-                                               return true;
-                                           })
-        .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
-                                           VertexEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // scale object and display coordinator
-                                               std::cout << "vertex release" << std::endl;
-                                               prev_cursor_pos = cur_cursor_pos;
-                                               cur_cursor_pos = screen_pos;
-                                               return checkSelectedVertexRegion(prev_cursor_pos, cur_cursor_pos);
-                                           })
         .transition(VertexTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), VertexTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -370,24 +397,6 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupEdgeCoordinate(SCALE_MODE);
                     })
-        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           EdgeEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // scale object and display coordinator
-                                               std::cout << "edge press" << std::endl;
-                                               cur_cursor_pos = screen_pos;
-                                               selected_edge_group.clear();
-                                               return true;
-                                           })
-        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
-                                           EdgeEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // scale object and display coordinator
-                                               std::cout << "edge release" << std::endl;
-                                               prev_cursor_pos = cur_cursor_pos;
-                                               cur_cursor_pos = screen_pos;
-                                               return checkSelectedEdgeRegion(prev_cursor_pos, cur_cursor_pos);
-                                           })
         .transition(EdgeTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), EdgeTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -463,24 +472,6 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
                         // scale object and display coordinator
                         return setupFaceCoordinate(SCALE_MODE);
                     })
-        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           FaceEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // scale object and display coordinator
-                                               std::cout << "face press" << std::endl;
-                                               cur_cursor_pos = screen_pos;
-                                               selected_face_group.clear();
-                                               return true;
-                                           })
-        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
-                                           FaceEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // scale object and display coordinator
-                                               std::cout << "face release" << std::endl;
-                                               prev_cursor_pos = cur_cursor_pos;
-                                               cur_cursor_pos = screen_pos;
-                                               return checkSelectedFaceRegion(prev_cursor_pos, cur_cursor_pos);
-                                           })
         .transition(FaceTransformMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), FaceTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -615,6 +606,9 @@ MainEditorProxy::MainEditorProxy(QOpenGLWidget *w) : window(w), memo(10), cur_st
 }
 
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
+
+int MainEditorProxy::width() { return window->width(); }
+int MainEditorProxy::height() { return window->height(); }
 
 void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());

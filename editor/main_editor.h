@@ -2,6 +2,7 @@
 #define MAIN_EDITOR_H
 
 #include "material_editor/material_editor.h"
+#include "object_hierarchy.h"
 #include <QMainWindow>
 
 QT_BEGIN_NAMESPACE
@@ -18,6 +19,8 @@ public:
     MaterialEditor *material_editor;
 
 private:
+    void updateHierarchy();
+    PrimitiveHierarchy *hierarchy;
     Ui::MainEditor *ui;
 public slots:
     void set_mesh();
