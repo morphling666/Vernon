@@ -12,6 +12,8 @@ namespace Vernon {
 
 enum VernonResult { VERNON_SUCCESS, VERNON_ERROR };
 
+#define TO_STRING(name) #name
+
 template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
     static constexpr std::string_view name = "Eigen::Vector2";
     static constexpr reflection::PropertyList attr{};
@@ -51,6 +53,14 @@ struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eig
         reflection::Field{"y", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::y), attr},
         reflection::Field{"z", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::z), attr},
         reflection::Field{"w", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::w), attr},
+    };
+};
+
+template <> struct reflection::TypeInfo<std::string> : reflection::TypeInfoBase<std::string> {
+    static constexpr std::string_view name = "std::string";
+    static constexpr reflection::PropertyList attr{};
+    static constexpr reflection::FieldList fields = {
+        reflection::Field{"data", static_cast<char *(std::string::*)()>(&std::string::data), attr},
     };
 };
 

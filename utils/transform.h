@@ -103,6 +103,15 @@ public:
     bool fixed;
 };
 
+CLASS_REFLECTION(Transform)
+FIELD_BEGIN(Transform, "Transform")
+FIELD(origin, Transform, PROPERTY("Hint", "coordinator origin"))
+FIELD(axis_x, Transform, PROPERTY("Hint", "coordinator axis-x"))
+FIELD(axis_y, Transform, PROPERTY("Hint", "coordinator axis-y"))
+FIELD(axis_z, Transform, PROPERTY("Hint", "coordinator axis-z"))
+FIELD_END
+CLASS_REFLECTION_END
+
 namespace TransformUtils {
 
 float radians(float angle);

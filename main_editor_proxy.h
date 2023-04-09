@@ -7,6 +7,8 @@
 #include <thread>
 #include <unordered_map>
 
+class MainEditorViewer;
+
 namespace Vernon {
 
 enum MainEditorState : int {
@@ -105,10 +107,11 @@ private:
 
 class MainEditorProxy {
 public:
-    MainEditorProxy(QOpenGLWidget *w = nullptr);
+    MainEditorProxy(MainEditorViewer *w = nullptr);
     void initScene();
     void render();
     void switchEditMode(MainEditorState mode);
+    inline std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return scene->getObjects(); }
     int checkObjectHit(const VernonVector2 &screen_pos);
     std::pair<int, int> checkVertexHit(const VernonVector2 &screen_pos);
     std::pair<int, uint64_t> checkEdgeHit(const VernonVector2 &screen_pos);
@@ -159,9 +162,9 @@ private:
     bool checkSelectedEdgeRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
     bool checkSelectedVertexRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
     void updateSceneHierarchy();
-    inline int width() { return window->width(); }
-    inline int height() { return window->height(); }
-    QOpenGLWidget *window;
+    int width();
+    int height();
+    MainEditorViewer *window;
     VernonVector2 prev_cursor_pos;
     VernonVector2 cur_cursor_pos;
 

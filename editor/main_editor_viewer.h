@@ -18,9 +18,6 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 #include <QThread>
-//#include <glm/glm.hpp>
-//#include <glm/gtc/matrix_transform.hpp>
-//#include <glm/gtc/type_ptr.hpp>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -61,6 +58,7 @@ public:
     void paintEvent(QPaintEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
     void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
+    inline std::unordered_map<int, std::shared_ptr<Vernon::Object>> &getObjects() { return proxy.getObjects(); }
     Ui::MainEditor *getUI() { return ui; }
     void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
     virtual ~MainEditorViewer();

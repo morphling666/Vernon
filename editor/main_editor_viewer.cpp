@@ -185,67 +185,22 @@ void MainEditorViewer::contextMenuEvent(QContextMenuEvent *event) {
 void MainEditorViewer::mousePressEvent(QMouseEvent *event) {
     const VernonVector2 pos(event->position().x(), event->position().y());
     proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MousePress), pos);
-    /*press_pos = event->position();
-    move_pos = press_pos;
-    if (event->button() == Qt::LeftButton) {
-        if (event->modifiers() == Qt::ShiftModifier) {
-            scene->hitObject(press_pos, true);
-        } else if (event->modifiers() == Qt::NoModifier) {
-            scene->hitObject(press_pos);
-            left_drag = true;
-        }
-    } else if (event->button() == Qt::RightButton) {
-        if (event->modifiers() == Qt::NoModifier) {
-            right_drag = true;
-        }
-    }*/
+    update();
+    // repaint();
 }
 
 void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
     const VernonVector2 pos(event->position().x(), event->position().y());
     proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseRelease), pos);
-    //    release_pos = event->position();
-    //    if (scene->getCamera()->type == ORTHOGRAPHIC_TYPE) {
-    //        // Rect rect = release_pos - press_pos;
-    //        // scene->getCamera()->selectRegion(rect);
-    //    }
-    //    // scene->strokeTerminate();
-    //    scene->releaseCursor();
-    //    left_drag = false;
-    //    right_drag = false;
-    //    left_right_drag = false;
     update();
+    // repaint();
 }
 
 void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
     const VernonVector2 pos(event->position().x(), event->position().y());
     proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseMove), pos);
-    //    QPointF cur_pos = event->position();
-    //    QPointF prev_pos = move_pos;
-    //    QPointF screen_offset = cur_pos - prev_pos;
-    //    if (event->buttons() == Qt::LeftButton) {
-    //        if (event->modifiers() == Qt::ControlModifier) {
-    //            scene->updateCursorMove(cur_pos, prev_pos);
-    //            // cout<<"move"<<endl;
-    //        } else if (event->modifiers() == Qt::NoModifier) {
-    //            scene->cursorMoveCatch(cur_pos, prev_pos);
-    //            if (scene->getCamera()->type == PERSPECTIVE_TYPE) {
-    //                scene->getCamera()->moveOnDirection(
-    //                    Eigen::Vector2f(screen_offset.x() / width(), -screen_offset.y() / height()));
-    //            }
-    //        }
-    //    } else if (event->buttons() == Qt::RightButton) {
-    //        if (scene->getCamera()->type == PERSPECTIVE_TYPE) {
-    //            scene->getCamera()->rotateView(Eigen::Vector2f(screen_offset.x() / width(), -screen_offset.y() /
-    //            height()));
-    //        } else if (scene->getCamera()->type == ORTHOGRAPHIC_TYPE) {
-    //            scene->getCamera()->moveOnPlane(
-    //                Eigen::Vector2f(screen_offset.x() / width(), -screen_offset.y() / height()));
-    //        }
-    //    }
-    //    move_pos = cur_pos;
-    //    scene->recordCursorPos(event->position());
     update();
+    // repaint();
 }
 
 void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
@@ -374,7 +329,7 @@ void MainEditorViewer::keyPressEvent(QKeyEvent *event) {
     //    default:
     //        Vernon::VERNON_LOG(Vernon::INFO) << "unknown key = 0x" << hex << key << endl;
     //    }
-    update();
+    repaint();
 }
 
 void animitionPlay(MainEditorViewer *window) {
@@ -449,35 +404,34 @@ void MainEditorViewer::set_render_option(bool enable_GI) {
 
 void MainEditorViewer::keyReleaseEvent(QKeyEvent *event) {
     proxy.step(VernonKeyboardEvent(event->modifiers(), event->key(), KeyRelease));
-    update();
+    repaint();
 }
 
 void MainEditorViewer::wheelEvent(QWheelEvent *event) {
     const VernonVector2 delta(event->angleDelta().x(), event->angleDelta().y());
     proxy.step<const VernonVector2 &>(VernonWheelEvent(), delta);
-
-    update();
+    repaint();
 }
 
 void MainEditorViewer::generate_sphere() {
     proxy.createBasicObject(Vernon::MeshSphere);
-    update();
+    repaint();
 }
 
 void MainEditorViewer::generate_cube() {
     proxy.createBasicObject(Vernon::MeshCube);
-    update();
+    repaint();
 }
 
 void MainEditorViewer::generate_plane() {
     proxy.createBasicObject(Vernon::MeshPlane);
-    update();
+    repaint();
 }
 
 void MainEditorViewer::active_stroke(Vernon::StrokeType type) {
     proxy.step(VernonCommandEvent(cmd_map[SLOT(active_stroke)]), type);
     // scene->activeStroke(type);
-    update();
+    repaint();
 }
 
 MainEditorViewer::~MainEditorViewer() {

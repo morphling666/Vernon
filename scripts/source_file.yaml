@@ -16,6 +16,8 @@
 - /Users/yuanxinyu/Vernon/scripts/../editor/main_editor.h
 - /Users/yuanxinyu/Vernon/scripts/../editor/main_editor_widget.h
 - /Users/yuanxinyu/Vernon/scripts/../editor/main_editor_viewer.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/widget_creator.h
+- /Users/yuanxinyu/Vernon/scripts/../editor/object_hierarchy.h
 - /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_node.h
 - /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/editor_widget.h
 - /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/nodes_panel.h
@@ -24,6 +26,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../editor/main_editor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../editor/main_editor_widget.cpp
 - /Users/yuanxinyu/Vernon/scripts/../editor/main_editor_viewer.cpp
+- /Users/yuanxinyu/Vernon/scripts/../editor/object_hierarchy.cpp
 - /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/editor_widget.cpp
 - /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/nodes_panel.cpp
 - /Users/yuanxinyu/Vernon/scripts/../editor/material_editor/material_widget.cpp

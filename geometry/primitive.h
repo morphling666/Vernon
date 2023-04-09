@@ -76,6 +76,17 @@ protected:
                                  std::function<bool(SurfaceRelationType)> filter) {}
 };
 
+CLASS_REFLECTION(Primitive)
+FIELD_BEGIN(Primitive, "Primitive")
+FIELD(name, Primitive, PROPERTY("Hint", "primitive name"))
+FIELD(transform, Primitive, PROPERTY("Hint", "coordinator transform"))
+FIELD(coord_mode, Primitive,
+      PROPERTY("Selection Option", reflection::ElemList(TO_STRING(WorldCoordinate), TO_STRING(ParentCoordinate),
+                                                        TO_STRING(LocalCoordinate))),
+      PROPERTY("Hint", "coordinator mode"))
+FIELD_END
+CLASS_REFLECTION_END
+
 class PrimitiveGroup : public Primitive {
 public:
     PrimitiveGroup(Primitive *parent_ = nullptr) : Primitive(parent_) {}
