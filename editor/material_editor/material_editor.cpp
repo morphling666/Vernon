@@ -1,5 +1,6 @@
 //#include "material_editor.h"
-#include "editor/main_editor.h"
+//#include "editor/main_editor.h"
+#include "editor/main_editor_window.h"
 #include "ui_material_editor.h"
 #include <QGridLayout>
 #include <QLineEdit>
@@ -189,7 +190,7 @@ void MaterialEditor::propertyPanelDisplay(MaterialNodeWidget *wn_widget) {
 }
 
 MaterialEditor::~MaterialEditor() {
-    MainEditor *main_editor = dynamic_cast<MainEditor *>(parent());
+    MainEditorWindow *main_editor = dynamic_cast<MainEditorWindow *>(parent());
     main_editor->material_editor = NULL;
     delete tree_widget;
     delete ui;

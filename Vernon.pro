@@ -54,7 +54,7 @@ HEADERS += \
 
 FORMS += \
     editor/main_editor.ui \
-    editor/main_editor_widget.ui \
+    editor/main_editor_window.ui \
     editor/material_editor/material_editor.ui
 
 RESOURCES += theme/dark/darkstyle.qrc \

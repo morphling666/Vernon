@@ -67,6 +67,7 @@ void addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim) {
 }
 
 void MainEditor::updateHierarchy() {
+    //ui->toolWidget->setWindowFlags(ui->toolWidget->windowFlags() & ~Qt::WindowTitleHint);
     if (hierarchy)
         delete hierarchy;
     hierarchy = new PrimitiveHierarchy(ui->treeView, this);

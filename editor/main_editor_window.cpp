@@ -1,0 +1,297 @@
+#include "main_editor_window.h"
+#include "ui_main_editor_window.h"
+#include <QComboBox>
+#include <QGridLayout>
+#include <QResizeEvent>
+#include <QStringList>
+#include <QTreeWidgetItem>
+#include <iostream>
+
+MainEditorWindow::MainEditorWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainEditorWindow) {
+    ui->setupUi(this);
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+
+    ui->hierarchy_widget->setMinimumWidth(widthMM() / 6);
+    ui->assets_widget->setMinimumHeight(heightMM() / 5);
+    ui->property_widget->setMinimumWidth(widthMM() / 6);
+
+    setupToolBars();
+    setupCentralWidget();
+    setupHierarchyWidget();
+    setupSignalSlot();
+}
+
+void MainEditorWindow::setupToolBars() {
+    addToolBarBreak();
+    mode_box = new QComboBox;
+    QStringList modes;
+    modes << "modeling"
+          << "animation"
+          << "gaming";
+    mode_box->addItems(modes);
+    open_tool = new QToolButton;
+    open_tool->setText("Open");
+    save_tool = new QToolButton;
+    save_tool->setText("Save");
+    ui->setting_bar->addWidget(mode_box);
+    ui->setting_bar->addWidget(open_tool);
+    ui->setting_bar->addWidget(save_tool);
+    // mode bar
+    mode_bar = new QToolBar;
+    addToolBar(mode_bar);
+
+    cube_tool = new QToolButton;
+    cube_tool->setText("Cube");
+    sphere_tool = new QToolButton;
+    sphere_tool->setText("Sphere");
+    plane_tool = new QToolButton;
+    plane_tool->setText("Plane");
+    curve_tool = new QToolButton;
+    curve_tool->setText("Curve");
+    mode_bar->addWidget(cube_tool);
+    mode_bar->addWidget(sphere_tool);
+    mode_bar->addWidget(plane_tool);
+    mode_bar->addWidget(curve_tool);
+    // addToolBarBreak();
+}
+
+void MainEditorWindow::setupCentralWidget() {
+    // display window
+    perspective_widget = new MainEditorWidget(proxy, this);
+    // strokes for editor
+    select_tool = new QToolButton(ui->centralwidget);
+    select_tool->setText("Select");
+    engrave_tool = new QToolButton(ui->centralwidget);
+    engrave_tool->setText("Engrave");
+    relief_tool = new QToolButton(ui->centralwidget);
+    relief_tool->setText("Relief");
+    creave_tool = new QToolButton(ui->centralwidget);
+    creave_tool->setText("Creave");
+    shading_tool = new QToolButton(ui->centralwidget);
+    shading_tool->setText("Shading");
+    extrusion_tool = new QToolButton(ui->centralwidget);
+    extrusion_tool->setText("Extrusion");
+    move_tool = new QToolButton(ui->centralwidget);
+    move_tool->setText("Move");
+    QGridLayout *grid_layout = new QGridLayout;
+    int minimal_width = 50;
+    int minimal_height = 30;
+    int minimal_tool_width = 2;
+    int minimal_tool_height = 2;
+    grid_layout->addWidget(perspective_widget, 0, 0, minimal_height, minimal_width);
+    grid_layout->addWidget(select_tool, minimal_tool_height, minimal_width, minimal_tool_height, minimal_tool_width);
+    grid_layout->addWidget(engrave_tool, 2 * minimal_tool_height, minimal_width, minimal_tool_height,
+                           minimal_tool_width);
+    grid_layout->addWidget(relief_tool, 3 * minimal_tool_height, minimal_width, minimal_tool_height,
+                           minimal_tool_width);
+    grid_layout->addWidget(creave_tool, 4 * minimal_tool_height, minimal_width, minimal_tool_height,
+                           minimal_tool_width);
+    grid_layout->addWidget(shading_tool, 5 * minimal_tool_height, minimal_width, minimal_tool_height,
+                           minimal_tool_width);
+    grid_layout->addWidget(extrusion_tool, 6 * minimal_tool_height, minimal_width, minimal_tool_height,
+                           minimal_tool_width);
+    grid_layout->addWidget(move_tool, 7 * minimal_tool_height, minimal_width, minimal_tool_height, minimal_tool_width);
+    ui->centralwidget->setLayout(grid_layout);
+    // bind perspective window to proxy
+    // TODO: bind all windows and make scene could display in all window
+    proxy.bindWindw("default_window", perspective_widget->display_window);
+}
+
+void MainEditorWindow::setupHierarchyWidget() {
+    hierarchy = new PrimitiveHierarchy(ui->hierarchy_contents, this);
+    hierarchy->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    hierarchy->setColumnCount(1);
+    hierarchy->setHeaderLabel("Scene");
+}
+
+void MainEditorWindow::setupAssetsWidget() {}
+
+void MainEditorWindow::setupPropertyWidget() {}
+
+void MainEditorWindow::setupSignalSlot() {
+    connect(ui->actionLoad_Object, SIGNAL(triggered()), this, SLOT(loadObject()));
+    connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this, SLOT(loadObject()));
+    connect(ui->actionLoad_GLTF, SIGNAL(triggered()), this, SLOT(loadGLTF()));
+
+    connect(open_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
+    connect(save_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
+
+    connect(cube_tool, SIGNAL(clicked()), this, SLOT(createCube()));
+    connect(sphere_tool, SIGNAL(clicked()), this, SLOT(createSphere()));
+    connect(plane_tool, SIGNAL(clicked()), this, SLOT(createPlane()));
+    connect(curve_tool, SIGNAL(clicked()), this, SLOT(createCurve()));
+}
+
+void MainEditorWindow::resizeEvent(QResizeEvent *event) {
+    QMainWindow::resizeEvent(event);
+    QSize size = event->size();
+    ui->hierarchy_widget->setMinimumWidth(size.width() / 6);
+    ui->assets_widget->setMinimumHeight(size.height() / 5);
+    ui->property_widget->setMinimumWidth(size.width() / 6);
+    update();
+}
+
+void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim) {
+    if (!prim->children.size())
+        return;
+    for (auto &child : prim->children) {
+        QTreeWidgetItem *node_item = new QTreeWidgetItem();
+        // node_item->setText(colume, QString(child.second->name.data()));
+        node_item->setText(0, QString(child.second->name.data()));
+        parent->addChild(node_item);
+        addChildNode(node_item, child.second);
+    }
+}
+
+void MainEditorWindow::updateHierarchy() {
+    std::unordered_map<int, std::shared_ptr<Vernon::Object>> &objs = proxy.getObjects();
+    for (auto &obj : objs) {
+        QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);
+        // tree_item->setText(colume, QString(obj.second->name.data()));
+        tree_item->setText(0, QString(obj.second->name.data()));
+        addChildNode(tree_item, obj.second.get());
+    }
+    hierarchy->update();
+}
+
+void MainEditorWindow::loadObject() {
+    QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Object File", ".", "*.obj");
+    string filename = objFilename.toStdString();
+    proxy.loadObject(filename);
+}
+
+void MainEditorWindow::set_display_mode() {
+    bool points_mode = false; // ui->actionPoints_Mode->isChecked();
+    bool edges_mode = false;  // ui->actionEdges_Mode->isChecked();
+    bool faces_mode = true;   // ui->actionFaces_Mode->isChecked();
+    int render_mode = 0;
+    if (points_mode)
+        render_mode |= ENABLE_VERTEX;
+    if (edges_mode)
+        render_mode |= ENABLE_EDGE;
+    if (faces_mode)
+        render_mode |= ENABLE_FACE;
+    proxy.setRenderMode(render_mode);
+}
+
+void MainEditorWindow::reconstruct_mesh() {
+    QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Points Cloud File", ".", "*.obj");
+    string filename = objFilename.toStdString();
+    proxy.reconstructObject(filename);
+}
+
+void MainEditorWindow::loadGLTF() {
+    QString objFilename = QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
+    string filename = objFilename.toStdString();
+    proxy.loadGLTF(filename);
+}
+
+void MainEditorWindow::set_delaunay() {
+    // bool is_checked = ui->Delaunay->isChecked();
+    // ui->mainEditorViewer->set_delaunay(is_checked);
+}
+
+void MainEditorWindow::set_voronoi() {
+    // bool is_checked = ui->Voronoi->isChecked();
+    // ui->mainEditorViewer->set_voronoi(is_checked);
+}
+
+void MainEditorWindow::set_points_count() {
+    // int count = ui->pointsCount->value();
+    // ui->mainEditorViewer->set_points_count(count);
+}
+
+void MainEditorWindow::set_smooth_level() {
+    //    int level = ui->smoothLevel->value();
+    //    bool is_global = ui->globalSmooth->isChecked();
+    //    ui->mainEditorViewer->set_smooth_level(level, is_global);
+}
+
+void MainEditorWindow::set_subdivision_level() {
+    //    int level = ui->Subdivsion->value();
+    //    ui->mainEditorViewer->set_subdivision_level(level);
+}
+
+void MainEditorWindow::get_uvmap() {
+    // ui->mainEditorViewer->get_uvmap();
+}
+
+void MainEditorWindow::set_level_of_detail() {
+    //    int level = ui->LOD->value();
+    //    ui->mainEditorViewer->set_level_of_detail(level);
+}
+
+void MainEditorWindow::createSphere() {
+    proxy.createBasicObject(Vernon::MeshSphere);
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
+}
+
+void MainEditorWindow::createCube() {
+    proxy.createBasicObject(Vernon::MeshCube);
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
+}
+
+void MainEditorWindow::createCurve() {}
+
+void MainEditorWindow::createPlane() {
+    proxy.createBasicObject(Vernon::MeshPlane);
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
+}
+
+void MainEditorWindow::status_update() {
+    // ui->mainEditorViewer->status_update();
+}
+
+void MainEditorWindow::simulation_start() {
+    // ui->mainEditorViewer->simulation_start();
+}
+
+void MainEditorWindow::simulation_reset() {
+    // ui->mainEditorViewer->simulation_reset();
+}
+
+void MainEditorWindow::material_apply() {
+    // ui->mainEditorViewer->material_apply();
+}
+
+void MainEditorWindow::material_reset() {
+    // ui->mainEditorViewer->material_reset();
+}
+
+void MainEditorWindow::property_apply() {
+    // ui->mainEditorViewer->property_apply();
+}
+
+void MainEditorWindow::property_reset() { // ui->mainEditorViewer->property_reset();
+}
+
+void MainEditorWindow::set_render_option() {
+    // bool enable_global_illumination = ui->actionGlobal_Illumination->isChecked();
+    // ui->mainEditorViewer->set_render_option(enable_global_illumination);
+}
+
+void MainEditorWindow::create_material() {
+    if (!material_editor)
+        material_editor = new MaterialEditor(this);
+    material_editor->showMaximized();
+}
+
+void MainEditorWindow::active_view_stroke() { proxy.activeStroke(Vernon::VIEW_STROKE); }
+
+void MainEditorWindow::active_engrave_stroke() { proxy.activeStroke(Vernon::ENGRAVE_STROKE); }
+
+void MainEditorWindow::active_relief_stroke() { proxy.activeStroke(Vernon::RELIEF_STROKE); }
+
+void MainEditorWindow::active_creave_stroke() { proxy.activeStroke(Vernon::CREASE_STROKE); }
+
+void MainEditorWindow::active_shading_stroke() { proxy.activeStroke(Vernon::SHADING_STROKE); }
+
+void MainEditorWindow::active_extrusion_stroke() { proxy.activeStroke(Vernon::EXTRUSION_STROKE); }
+
+void MainEditorWindow::active_move_stroke() { proxy.activeStroke(Vernon::MOVE_STROKE); }
+
+MainEditorWindow::~MainEditorWindow() { delete ui; }

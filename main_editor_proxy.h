@@ -107,9 +107,11 @@ private:
 
 class MainEditorProxy {
 public:
-    MainEditorProxy(MainEditorViewer *w = nullptr);
+    MainEditorProxy();
     void initScene();
+    void bindWindw(const std::string &name, MainEditorViewer *window_);
     void render();
+    void resize(int w, int h);
     void switchEditMode(MainEditorState mode);
     inline std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return scene->getObjects(); }
     int checkObjectHit(const VernonVector2 &screen_pos);
@@ -164,7 +166,11 @@ private:
     void updateSceneHierarchy();
     int width();
     int height();
+
     MainEditorViewer *window;
+    std::unordered_map<std::string, MainEditorViewer *> bind_windows;
+    bool is_inited;
+
     VernonVector2 prev_cursor_pos;
     VernonVector2 cur_cursor_pos;
 
