@@ -19,11 +19,11 @@
 #include <QOpenGLWidget>
 #include <QThread>
 
-QT_BEGIN_NAMESPACE
-namespace Ui {
-class MainEditor;
-}
-QT_END_NAMESPACE
+// QT_BEGIN_NAMESPACE
+// namespace Ui {
+// class MainEditor;
+//}
+// QT_END_NAMESPACE
 
 class RenderThread : public QThread {
     Q_OBJECT
@@ -46,9 +46,10 @@ public slots:
 class MainEditorViewer : public QOpenGLWidget, protected QOpenGLFunctions {
     // Q_OBJECT
 public:
-    explicit MainEditorViewer(QWidget *parent = nullptr);
+    explicit MainEditorViewer(Vernon::MainEditorProxy &proxy_, QWidget *parent = nullptr);
     void initializeGL() override;
     void paintGL() override;
+    void resizeGL(int w, int h) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -57,14 +58,13 @@ public:
     void keyReleaseEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
-    void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
+    // void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
     inline std::unordered_map<int, std::shared_ptr<Vernon::Object>> &getObjects() { return proxy.getObjects(); }
-    Ui::MainEditor *getUI() { return ui; }
-    void resizeGL(int w, int h) override { glViewport(0, 0, w, h); }
+    // Ui::MainEditor *getUI() { return ui; }
     virtual ~MainEditorViewer();
 
-    Ui::MainEditor *ui;
-    Vernon::MainEditorProxy proxy;
+    // Ui::MainEditor *ui;
+    Vernon::MainEditorProxy &proxy;
     bool active = false;
     unsigned long long timestamp = 0;
     float time_stamp = 0.0f;

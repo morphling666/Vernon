@@ -1,21 +1,22 @@
 #include "main_editor_widget.h"
 
-MainEditorWidget::MainEditorWidget(QWidget *parent) : QWidget(parent) {
-    display_window = new MainEditorViewer(this);
+MainEditorWidget::MainEditorWidget(Vernon::MainEditorProxy &proxy_, QWidget *parent) : QWidget(parent) {
+    display_window = new MainEditorViewer(proxy_, this);
+    quick_tools = new QToolButton(this);
+    smooth_tools = new QToolButton(this);
+    quick_tools->setText("line");
+    smooth_tools->setText("smooth");
     QGridLayout *grid_layout = new QGridLayout;
-    for (int i = 0; i < 5; ++i) {
-        std::string title("button" + std::to_string(i));
-        QPushButton *button = new QPushButton(QString(title.data()), this);
-        quick_tools.emplace_back(button);
-        grid_layout->addWidget(button, 0, i);
-    }
-    grid_layout->addWidget(display_window, 1, 0, 5, 5);
+    int minimal_width = 50;
+    int minimal_height = 30;
+    int minimal_tool_width = 2;
+    int minimal_tool_height = 1;
+    grid_layout->addWidget(quick_tools, 0, 0, minimal_tool_height, minimal_tool_width);
+    grid_layout->addWidget(smooth_tools, 0, minimal_tool_width, minimal_tool_height, minimal_tool_width);
+    grid_layout->addWidget(display_window, minimal_tool_height, 0, minimal_height - minimal_tool_height, minimal_width);
     setLayout(grid_layout);
 }
 
 MainEditorWidget::~MainEditorWidget() {
     // delete display_window;
-    for (int i = 0; i < (int)quick_tools.size(); ++i) {
-        delete quick_tools[i];
-    }
 }

@@ -4,16 +4,16 @@
 #include "main_editor_viewer.h"
 #include <QGridLayout>
 #include <QMainWindow>
-#include <QPushButton>
+#include <QToolButton>
 
 class MainEditorWidget : public QWidget {
 public:
-    explicit MainEditorWidget(QWidget *parent = nullptr);
+    explicit MainEditorWidget(Vernon::MainEditorProxy &proxy_, QWidget *parent = nullptr);
     ~MainEditorWidget();
 
-protected:
     MainEditorViewer *display_window;
-    std::vector<QPushButton *> quick_tools;
+    QToolButton *quick_tools;
+    QToolButton *smooth_tools;
 };
 
 #endif

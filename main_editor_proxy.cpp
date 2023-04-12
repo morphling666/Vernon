@@ -1,12 +1,13 @@
 #include "main_editor_proxy.h"
 #include "editor/widget_creator.h"
-#include "ui_main_editor.h"
+//#include "ui_main_editor.h"
+#include "editor/main_editor_viewer.h"
 #include "utils/gltf.h"
 
 namespace Vernon {
 
-MainEditorProxy::MainEditorProxy(MainEditorViewer *w) : window(w), memo(10), cur_state(ObjectEditMode) {
-    scene.reset(new Scene(w));
+MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(ObjectEditMode) {
+    scene.reset(new Scene());
     transition<const VernonVector2 &>(ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
                                       ObjectEditMode,
                                       [this](const VernonVector2 &screen_pos) -> bool {
@@ -144,19 +145,18 @@ MainEditorProxy::MainEditorProxy(MainEditorViewer *w) : window(w), memo(10), cur
                 std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
                 if (v_id.first == -1)
                     return false;
-                HalfEdgeVertex *v =
+                /*HalfEdgeVertex *v =
                     std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getVertices()[v_id.second];
                 std::vector<QWidget *> boxes;
                 QGridLayout *layout = new QGridLayout;
-                createWidget(window->getUI()->tabWidget->widget(0), *v, boxes);
+                createWidget(window->getUI()->scrollAreaWidgetContents_2, *v, boxes);
                 int i = 0;
                 for (auto &box : boxes) {
                     layout->addWidget(box, i, 0, 1, 1);
                     ++i;
                 }
                 std::cout << "box number=" << i << std::endl;
-                window->getUI()->tabWidget->widget(0)->setLayout(layout);
-                window->getUI()->tabWidget->widget(0)->repaint();
+                window->getUI()->scrollAreaWidgetContents_2->setLayout(layout);*/
                 selected_vertex_group[v_id.first].insert(v_id.second);
                 return true;
             })
@@ -605,6 +605,8 @@ MainEditorProxy::MainEditorProxy(MainEditorViewer *w) : window(w), memo(10), cur
             });
 }
 
+void MainEditorProxy::resize(int w, int h) { std::cout << "resize w=" << w << ",h=" << h << std::endl; }
+
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
 
 int MainEditorProxy::width() { return window->width(); }
@@ -830,7 +832,19 @@ void MainEditorProxy::updateSceneHierarchy() {
     }
 }
 
+void MainEditorProxy::bindWindw(const std::string &name, MainEditorViewer *window_) {
+    if (bind_windows.find(name) == bind_windows.end()) {
+        bind_windows[name] = window_;
+        window = window_;
+        scene->setCurrentWindow(window);
+    } else {
+        std::cout << "window already exist" << std::endl;
+    }
+}
+
 void MainEditorProxy::initScene() {
+    if (is_inited)
+        return;
     scene->initScene();
     // initilized default materials
     MaterialFactory::initMaterialFactory();
@@ -925,6 +939,7 @@ void MainEditorProxy::initScene() {
     // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
     coordinator = std::make_unique<CoordinateComponentor>(scene.get());
     VernonTimer::sceneStartup();
+    is_inited = true;
 }
 
 void MainEditorProxy::render() {

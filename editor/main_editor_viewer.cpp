@@ -2,7 +2,7 @@
 #include "geometry/cube.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
-#include "ui_main_editor.h"
+// #include "ui_main_editor.h"
 #include <QContextMenuEvent>
 #include <QThread>
 #include <QTimer>
@@ -39,7 +39,8 @@ void RenderThread::continueExecute() {
 
 RenderThread::~RenderThread() { quit(); }
 
-MainEditorViewer::MainEditorViewer(QWidget *parent) : QOpenGLWidget(parent), proxy(this), menu(this) {
+MainEditorViewer::MainEditorViewer(MainEditorProxy &proxy_, QWidget *parent)
+    : QOpenGLWidget(parent), proxy(proxy_), menu(this) {
     // scene = make_unique<Vernon::Scene>(width(), height());
     // scene->setCurrentWindow(this);
     setFocusPolicy(Qt::StrongFocus);
@@ -87,13 +88,17 @@ void MainEditorViewer::initializeGL() {
     // glEnable(GL_CULL_FACE);
     // glCullFace(GL_BACK);
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
-    QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
-    QSurfaceFormat::setDefaultFormat(sf);
-
+    //    QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+    //    QSurfaceFormat::setDefaultFormat(sf);
     proxy.initScene();
 }
 
 void MainEditorViewer::paintGL() { proxy.render(); }
+
+void MainEditorViewer::resizeGL(int w, int h) {
+    proxy.resize(w, h);
+    repaint();
+}
 
 void MainEditorViewer::paintEvent(QPaintEvent *event) { QOpenGLWidget::paintEvent(event); }
 
@@ -429,8 +434,7 @@ void MainEditorViewer::generate_plane() {
 }
 
 void MainEditorViewer::active_stroke(Vernon::StrokeType type) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(active_stroke)]), type);
-    // scene->activeStroke(type);
+    proxy.activeStroke(type);
     repaint();
 }
 
