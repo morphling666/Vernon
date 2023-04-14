@@ -110,6 +110,7 @@ public:
     MainEditorProxy();
     void initScene();
     void bindWindw(const std::string &name, MainEditorViewer *window_);
+    void setPropertyWidget(QWidget *widget);
     void render();
     void resize(int w, int h);
     void switchEditMode(MainEditorState mode);
@@ -168,6 +169,9 @@ private:
     int height();
 
     MainEditorViewer *window;
+    std::vector<QWidget *> property_boxes;
+    QWidget *property_widget;
+
     std::unordered_map<std::string, MainEditorViewer *> bind_windows;
     bool is_inited;
 

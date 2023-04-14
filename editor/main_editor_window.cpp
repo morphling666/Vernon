@@ -9,31 +9,42 @@
 
 MainEditorWindow::MainEditorWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainEditorWindow) {
     ui->setupUi(this);
+    setWindowIcon(QIcon("./icons/vernon_ico.png"));
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
 
     ui->hierarchy_widget->setMinimumWidth(widthMM() / 6);
-    ui->assets_widget->setMinimumHeight(heightMM() / 5);
+    ui->assets_widget->setMinimumHeight(heightMM() / 8);
     ui->property_widget->setMinimumWidth(widthMM() / 6);
 
     setupToolBars();
     setupCentralWidget();
     setupHierarchyWidget();
+    setupAssetsWidget();
+    setupPropertyWidget();
     setupSignalSlot();
 }
 
 void MainEditorWindow::setupToolBars() {
     addToolBarBreak();
     mode_box = new QComboBox;
+    // mode_box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     QStringList modes;
     modes << "modeling"
           << "animation"
           << "gaming";
     mode_box->addItems(modes);
+
     open_tool = new QToolButton;
     open_tool->setText("Open");
+    open_tool->setIcon(QIcon("./icons/folder.png"));
+    open_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     save_tool = new QToolButton;
     save_tool->setText("Save");
+    save_tool->setIcon(QIcon("./icons/floppy-disk.png"));
+    save_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     ui->setting_bar->addWidget(mode_box);
     ui->setting_bar->addWidget(open_tool);
     ui->setting_bar->addWidget(save_tool);
@@ -43,42 +54,80 @@ void MainEditorWindow::setupToolBars() {
 
     cube_tool = new QToolButton;
     cube_tool->setText("Cube");
+    cube_tool->setIcon(QIcon("./icons/cube.png"));
+    cube_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     sphere_tool = new QToolButton;
     sphere_tool->setText("Sphere");
+    sphere_tool->setIcon(QIcon("./icons/sphere.png"));
+    sphere_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     plane_tool = new QToolButton;
     plane_tool->setText("Plane");
+    plane_tool->setIcon(QIcon("./icons/grid.png"));
+    plane_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     curve_tool = new QToolButton;
     curve_tool->setText("Curve");
+    curve_tool->setIcon(QIcon("./icons/curve.png"));
+    curve_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     mode_bar->addWidget(cube_tool);
     mode_bar->addWidget(sphere_tool);
     mode_bar->addWidget(plane_tool);
     mode_bar->addWidget(curve_tool);
-    // addToolBarBreak();
 }
 
 void MainEditorWindow::setupCentralWidget() {
     // display window
     perspective_widget = new MainEditorWidget(proxy, this);
+    perspective_widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     // strokes for editor
     select_tool = new QToolButton(ui->centralwidget);
+    select_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     select_tool->setText("Select");
+    select_tool->setIcon(QIcon("./icons/cursor.png"));
+    select_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     engrave_tool = new QToolButton(ui->centralwidget);
+    engrave_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     engrave_tool->setText("Engrave");
+    engrave_tool->setIcon(QIcon("./icons/artist.png"));
+    engrave_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     relief_tool = new QToolButton(ui->centralwidget);
+    relief_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     relief_tool->setText("Relief");
+    relief_tool->setIcon(QIcon("./icons/artist.png"));
+    relief_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     creave_tool = new QToolButton(ui->centralwidget);
+    creave_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     creave_tool->setText("Creave");
+    creave_tool->setIcon(QIcon("./icons/artist.png"));
+    creave_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     shading_tool = new QToolButton(ui->centralwidget);
+    shading_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     shading_tool->setText("Shading");
+    shading_tool->setIcon(QIcon("./icons/artist.png"));
+    shading_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     extrusion_tool = new QToolButton(ui->centralwidget);
+    extrusion_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     extrusion_tool->setText("Extrusion");
+    extrusion_tool->setIcon(QIcon("./icons/artist.png"));
+    extrusion_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     move_tool = new QToolButton(ui->centralwidget);
+    move_tool->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     move_tool->setText("Move");
+    move_tool->setIcon(QIcon("./icons/artist.png"));
+    move_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
     QGridLayout *grid_layout = new QGridLayout;
-    int minimal_width = 50;
-    int minimal_height = 30;
-    int minimal_tool_width = 2;
-    int minimal_tool_height = 2;
+    grid_layout->setSpacing(2);
+    grid_layout->setContentsMargins(2, 2, 2, 2);
+    int minimal_width = 60;
+    int minimal_height = 60;
+    int minimal_tool_width = 3;
+    int minimal_tool_height = 5;
     grid_layout->addWidget(perspective_widget, 0, 0, minimal_height, minimal_width);
     grid_layout->addWidget(select_tool, minimal_tool_height, minimal_width, minimal_tool_height, minimal_tool_width);
     grid_layout->addWidget(engrave_tool, 2 * minimal_tool_height, minimal_width, minimal_tool_height,
@@ -99,15 +148,29 @@ void MainEditorWindow::setupCentralWidget() {
 }
 
 void MainEditorWindow::setupHierarchyWidget() {
+    QGridLayout *grid_layout = new QGridLayout;
+    grid_layout->setSpacing(0);
+    grid_layout->setContentsMargins(0, 0, 0, 0);
+
     hierarchy = new PrimitiveHierarchy(ui->hierarchy_contents, this);
     hierarchy->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     hierarchy->setColumnCount(1);
     hierarchy->setHeaderLabel("Scene");
+
+    grid_layout->addWidget(hierarchy);
+    ui->hierarchy_contents->setLayout(grid_layout);
 }
 
-void MainEditorWindow::setupAssetsWidget() {}
+void MainEditorWindow::setupAssetsWidget() {
+    ui->assets_contents->layout()->setSpacing(0);
+    ui->assets_contents->layout()->setContentsMargins(0, 0, 0, 0);
+    dir_model = new QFileSystemModel(ui->assets_contents);
+    dir_model->setRootPath("/Users/yuanxinyu/Vernon/");
+    ui->fileView->setModel(dir_model);
+    ui->fileView->setRootIndex(dir_model->index("/Users/yuanxinyu/Vernon/models"));
+}
 
-void MainEditorWindow::setupPropertyWidget() {}
+void MainEditorWindow::setupPropertyWidget() { proxy.setPropertyWidget(ui->property_contents); }
 
 void MainEditorWindow::setupSignalSlot() {
     connect(ui->actionLoad_Object, SIGNAL(triggered()), this, SLOT(loadObject()));
@@ -127,7 +190,7 @@ void MainEditorWindow::resizeEvent(QResizeEvent *event) {
     QMainWindow::resizeEvent(event);
     QSize size = event->size();
     ui->hierarchy_widget->setMinimumWidth(size.width() / 6);
-    ui->assets_widget->setMinimumHeight(size.height() / 5);
+    ui->assets_widget->setMinimumHeight(size.height() / 8);
     ui->property_widget->setMinimumWidth(size.width() / 6);
     update();
 }

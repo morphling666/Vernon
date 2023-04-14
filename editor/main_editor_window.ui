@@ -32,7 +32,37 @@
     <addaction name="actionLoad_GLTF"/>
     <addaction name="actionSave_Object"/>
    </widget>
+   <widget class="QMenu" name="menuEdit">
+    <property name="title">
+     <string>Edit</string>
+    </property>
+    <addaction name="actionAdd_Edge"/>
+    <addaction name="actionMerge_Vertex"/>
+    <addaction name="actionExtrude_Face"/>
+   </widget>
+   <widget class="QMenu" name="menuMesh">
+    <property name="title">
+     <string>Mesh</string>
+    </property>
+    <addaction name="actionexpand_UV"/>
+   </widget>
+   <widget class="QMenu" name="menuMaterial">
+    <property name="title">
+     <string>Material</string>
+    </property>
+    <addaction name="actionCreate_Material"/>
+   </widget>
+   <widget class="QMenu" name="menuTerrian">
+    <property name="title">
+     <string>Terrian</string>
+    </property>
+    <addaction name="actionCreate_Terrian"/>
+   </widget>
    <addaction name="menuFile"/>
+   <addaction name="menuEdit"/>
+   <addaction name="menuMesh"/>
+   <addaction name="menuMaterial"/>
+   <addaction name="menuTerrian"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <widget class="QDockWidget" name="hierarchy_widget">
@@ -86,13 +116,18 @@
    <attribute name="dockWidgetArea">
     <number>8</number>
    </attribute>
-   <widget class="QWidget" name="assets_contens">
+   <widget class="QWidget" name="assets_contents">
     <property name="sizePolicy">
      <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
       <horstretch>0</horstretch>
       <verstretch>0</verstretch>
      </sizepolicy>
     </property>
+    <layout class="QGridLayout" name="gridLayout">
+     <item row="0" column="0">
+      <widget class="QTreeView" name="fileView"/>
+     </item>
+    </layout>
    </widget>
   </widget>
   <widget class="QToolBar" name="setting_bar">
@@ -124,6 +159,36 @@
   <action name="actionSave_Object">
    <property name="text">
     <string>Save Object</string>
+   </property>
+  </action>
+  <action name="actionexpand_UV">
+   <property name="text">
+    <string>expand UV</string>
+   </property>
+  </action>
+  <action name="actionCreate_Material">
+   <property name="text">
+    <string>Create Material</string>
+   </property>
+  </action>
+  <action name="actionAdd_Edge">
+   <property name="text">
+    <string>Add Edge</string>
+   </property>
+  </action>
+  <action name="actionMerge_Vertex">
+   <property name="text">
+    <string>Merge Vertex</string>
+   </property>
+  </action>
+  <action name="actionExtrude_Face">
+   <property name="text">
+    <string>Extrude Face</string>
+   </property>
+  </action>
+  <action name="actionCreate_Terrian">
+   <property name="text">
+    <string>Create Terrian</string>
    </property>
   </action>
  </widget>

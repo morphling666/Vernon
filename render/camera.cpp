@@ -212,11 +212,6 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     height_ = height;
     z_near = near;
     z_far = far;
-    //    top_ = near * std::tan(glm::radians(angle));
-    //    bottom_ = -top_;
-    //    right_ = top_ * aspect;
-    //    left_ = -right_;
-    //    projection = glm::frustum(left_, right_, bottom_, top_, near, far);
     projection = TransformUtils::perspective(TransformUtils::radians(angle), aspect, near, far);
     view_field.left_plane = PlaneSurface();
     view_field.right_plane = PlaneSurface();

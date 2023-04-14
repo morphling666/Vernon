@@ -756,8 +756,10 @@ https://doc.qt.io/qt-5/stylesheet-examples.html#customizing-qtoolbar
 
 --------------------------------------------------------------------------- */
 QToolBar {
-  background-color: #455364;
-  border-bottom: 1px solid #19232D;
+  /*background-color: #455364;*/
+  /*border-bottom: 1px solid #19232D;*/
+  background-color: #19232D;
+  border-bottom: 1px solid #455364;
   padding: 1px;
   font-weight: bold;
   spacing: 2px;
@@ -1072,6 +1074,7 @@ https://doc.qt.io/qt-5/stylesheet-examples.html#customizing-qtoolbutton
 --------------------------------------------------------------------------- */
 QToolButton {
   /*background-color: #455364;*/
+  /*background-color: #888888;*/
   color: #E0E1E3;
   border-radius: 4px;
   padding: 2px;
