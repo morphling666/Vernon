@@ -4,6 +4,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++17
 # CONFIG += debug_and_release
+ICON = vernon.icns
 
 QMAKE_MACOSX_DEPLOYMENT_TARGET = 13.0
 # You can make your code fail to compile if it uses deprecated APIs.

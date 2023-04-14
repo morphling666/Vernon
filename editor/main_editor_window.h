@@ -2,6 +2,7 @@
 #define MAIN_EDITOR_WINDOW_H
 
 #include <QComboBox>
+#include <QFileSystemModel>
 #include <QMainWindow>
 #include <QToolBar>
 #include <QToolButton>
@@ -25,6 +26,7 @@ public:
     ~MainEditorWindow();
     Vernon::MainEditorProxy proxy;
     MaterialEditor *material_editor;
+    QFileSystemModel *dir_model;
 
 private:
     void setupToolBars();

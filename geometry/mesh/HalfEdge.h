@@ -98,7 +98,7 @@ struct HalfEdgeVertex : public Primitive {
 CLASS_REFLECTION(HalfEdgeVertex)
 INHERIT(BASE_CLASS(Primitive))
 FIELD_BEGIN(HalfEdgeVertex, "HalfEdgeVertex")
-    FIELD(position, HalfEdgeVertex, PROPERTY("Hint", "Vertex Position")) FIELD_END CLASS_REFLECTION_END
+FIELD(position, HalfEdgeVertex, PROPERTY("Hint", "Vertex Position")) FIELD_END CLASS_REFLECTION_END
 
 } // namespace Vernon
 

@@ -124,6 +124,7 @@ public:
     std::unordered_map<int, std::unique_ptr<Light>> &getLight() { return lights; }
 
     Camera *getCamera() { return active_camera; }
+    Camera *getCamera(const std::string &name) { return cameras[camera_name_to_id[name]].get(); }
     Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
     std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
         return light_transport_coeff[obj];

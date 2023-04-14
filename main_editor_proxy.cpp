@@ -1,10 +1,66 @@
-#include "main_editor_proxy.h"
-#include "editor/widget_creator.h"
-//#include "ui_main_editor.h"
+#include <QGridLayout>
+
 #include "editor/main_editor_viewer.h"
+#include "editor/widget_creator.h"
+#include "main_editor_proxy.h"
 #include "utils/gltf.h"
 
 namespace Vernon {
+
+void createWidget(QWidget *widget, QGridLayout *layout, HalfEdgeVertex &v) {
+    QLabel *id_label = new QLabel(widget);
+    id_label->setText("Identifier");
+    id_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    id_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(id_label, 0, 0, 1, 1);
+
+    QLineEdit *text = new QLineEdit(widget);
+    text->setText(QString(v.name.data()));
+    text->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(text, 0, 1, 1, 3);
+
+    QLabel *pos_label = new QLabel(widget);
+    pos_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    pos_label->setText("Position");
+    pos_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(pos_label, 1, 0, 1, 1);
+
+    QDoubleSpinBox *box_x = new QDoubleSpinBox(widget);
+    box_x->setValue(v.position.x());
+    box_x->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(box_x, 1, 1, 1, 1);
+
+    QDoubleSpinBox *box_y = new QDoubleSpinBox(widget);
+    box_y->setValue(v.position.y());
+    box_y->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(box_y, 1, 2, 1, 1);
+
+    QDoubleSpinBox *box_z = new QDoubleSpinBox(widget);
+    box_z->setValue(v.position.z());
+    box_z->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(box_z, 1, 3, 1, 1);
+
+    QLabel *trans_mode = new QLabel(widget);
+    trans_mode->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    trans_mode->setText("Coordinator");
+    trans_mode->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(trans_mode, 2, 0, 1, 1);
+
+    QComboBox *box = new QComboBox(widget);
+    QStringList mode;
+    mode << "World Coord"
+         << "Parent Coord"
+         << "Local Coord";
+    box->addItems(mode);
+    box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(box, 2, 1, 1, 3);
+
+    // layout->setColumnStretch(5, 1);
+    layout->setRowStretch(0, 1);
+    layout->setRowStretch(1, 1);
+    layout->setRowStretch(2, 1);
+    layout->setRowStretch(3, 17);
+}
 
 MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(ObjectEditMode) {
     scene.reset(new Scene());
@@ -145,18 +201,42 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
                 if (v_id.first == -1)
                     return false;
-                /*HalfEdgeVertex *v =
+                HalfEdgeVertex *v =
                     std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getVertices()[v_id.second];
-                std::vector<QWidget *> boxes;
-                QGridLayout *layout = new QGridLayout;
-                createWidget(window->getUI()->scrollAreaWidgetContents_2, *v, boxes);
-                int i = 0;
-                for (auto &box : boxes) {
-                    layout->addWidget(box, i, 0, 1, 1);
-                    ++i;
+                property_boxes.clear();
+                QLayout *tmp_layout = property_widget->layout();
+                if (tmp_layout) {
+                    std::cout << "delete layout" << std::endl;
+                    QLayoutItem *child;
+                    while ((child = tmp_layout->takeAt(0))) {
+                        if (child->widget()) {
+                            child->widget()->setParent(nullptr);
+                        }
+                        tmp_layout->removeItem(child);
+                        delete child;
+                    }
+                    tmp_layout->update();
+                    delete tmp_layout;
                 }
-                std::cout << "box number=" << i << std::endl;
-                window->getUI()->scrollAreaWidgetContents_2->setLayout(layout);*/
+
+                QGridLayout *layout = new QGridLayout;
+                layout->setSpacing(10);
+                layout->setContentsMargins(10, 10, 10, 10);
+                int row = 0;
+                int col = 0;
+                // createWidget(property_widget, layout, row, col, *v);
+                createWidget(property_widget, layout, *v);
+                property_widget->setLayout(layout);
+                if (reflection::TypeInfo<HalfEdgeVertex>::isMember("name")) {
+                    std::string name;
+                    reflection::TypeInfo<HalfEdgeVertex>::getValue("name", *v, name);
+                    std::cout << "has member=" << name << std::endl;
+                    if (reflection::TypeInfo<HalfEdgeVertex>::hasProperty("name", "Hint")) {
+                        const char *str = "";
+                        reflection::TypeInfo<HalfEdgeVertex>::getProperty("name", "Hint", str);
+                        std::cout << "has hint=" << str << std::endl;
+                    }
+                }
                 selected_vertex_group[v_id.first].insert(v_id.second);
                 return true;
             })
@@ -605,7 +685,25 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
             });
 }
 
-void MainEditorProxy::resize(int w, int h) { std::cout << "resize w=" << w << ",h=" << h << std::endl; }
+void MainEditorProxy::resize(int w, int h) {
+    std::cout << "resize w=" << w << ",h=" << h << std::endl;
+    float near = 0.1;
+    float far = 1000.0f;
+    Camera *default_camera = scene->getCamera("Default Viewer");
+    dynamic_cast<PerspectiveCamera *>(default_camera)->setPerspective(45.0f, w, h, near, far);
+    Camera *front_camera = scene->getCamera("Front Viewer");
+    dynamic_cast<OrthographicCamera *>(front_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    Camera *back_camera = scene->getCamera("Back Viewer");
+    dynamic_cast<OrthographicCamera *>(back_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    Camera *left_camera = scene->getCamera("Left Viewer");
+    dynamic_cast<OrthographicCamera *>(left_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    Camera *right_camera = scene->getCamera("Right Viewer");
+    dynamic_cast<OrthographicCamera *>(right_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    Camera *top_camera = scene->getCamera("Top Viewer");
+    dynamic_cast<OrthographicCamera *>(top_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    Camera *bottom_camera = scene->getCamera("Bottom Viewer");
+    dynamic_cast<OrthographicCamera *>(bottom_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+}
 
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
 
@@ -841,6 +939,8 @@ void MainEditorProxy::bindWindw(const std::string &name, MainEditorViewer *windo
         std::cout << "window already exist" << std::endl;
     }
 }
+
+void MainEditorProxy::setPropertyWidget(QWidget *widget) { property_widget = widget; }
 
 void MainEditorProxy::initScene() {
     if (is_inited)
