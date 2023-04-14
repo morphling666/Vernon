@@ -2,7 +2,7 @@
 Vernon
 ===
 Powerful Graphics Engine
-
+![image](./backup/modeling.png)
 ### Install the tools
 first make sure you have install qt
 ```
