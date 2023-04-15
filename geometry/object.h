@@ -57,7 +57,7 @@ public:
     virtual void subdivision(SubdivisionType type, int level);
     virtual void generateLOD(int level);
     void addToScene(Scene *scene);
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
     bool is_colidable() { return colidable; }
     bool is_freezed() { return freeze; }
     void change_status(bool colide, bool frez) {

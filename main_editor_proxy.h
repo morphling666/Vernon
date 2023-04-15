@@ -132,6 +132,12 @@ public:
         layout->setContentsMargins(10, 10, 10, 10);
         int row = 0;
         std::forward<ReflType>(obj).createWidget(property_widget, layout, row);
+        //        for (int i = 0; i < row; ++i) {
+        //            layout->setRowStretch(i, 1);
+        //        }
+        for (int i = 0; i < 4; ++i) {
+            layout->setColumnStretch(i, 1);
+        }
         layout->setRowStretch(row, 20 - row);
         property_widget->setLayout(layout);
     }

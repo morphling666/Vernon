@@ -38,11 +38,11 @@ void HalfEdgeVertex::updatePosition(const Eigen::Vector3f &scale_factor) {
     // local_position = transform.mapFromWorldToLocalPoint(position);
 }
 
-void HalfEdgeVertex::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
-    Primitive::createWidget(widget, layout, row);
+void HalfEdgeVertex::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+    Primitive::createWidget(widget, layout, row, locker);
     if (reflection::TypeInfo<HalfEdgeVertex>::isMember("position")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        QLabel *label = createLabel(widget, "position");
+        QLabel *label = createLabel(widget, "Position");
         layout->addWidget(label, row, 0, 1, 1);
         createWidgets(widget, "position", *this, widgets);
         int i = 1;
@@ -130,8 +130,8 @@ void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
     Primitive::primitiveTransform(trans);
 }
 
-void MeshEdge::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
-    Primitive::createWidget(widget, layout, row);
+void MeshEdge::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+    Primitive::createWidget(widget, layout, row, locker);
 }
 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
@@ -207,11 +207,11 @@ void HalfEdgeFace::primitiveTransform(const Eigen::Matrix4f &trans) {
     Primitive::primitiveTransform(trans);
 }
 
-void HalfEdgeFace::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
-    Primitive::createWidget(widget, layout, row);
+void HalfEdgeFace::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+    Primitive::createWidget(widget, layout, row, locker);
     if (reflection::TypeInfo<HalfEdgeFace>::isMember("normal")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        QLabel *label = createLabel(widget, "normal");
+        QLabel *label = createLabel(widget, "Normal");
         layout->addWidget(label, row, 0, 1, 1);
         createWidgets(widget, "normal", *this, widgets);
         int i = 1;

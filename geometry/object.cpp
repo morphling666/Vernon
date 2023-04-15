@@ -64,18 +64,18 @@ void Object::subdivision(SubdivisionType type, int level) {}
 
 void Object::generateLOD(int level) {}
 
-void Object::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
-    Primitive::createWidget(widget, layout, row);
+void Object::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+    Primitive::createWidget(widget, layout, row, locker);
     if (reflection::TypeInfo<Object>::isMember("colidable")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "colidable", *this, widgets);
-        QLabel *label = createLabel(widget, "colidable");
+        QLabel *label = createLabel(widget, "Colidable");
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
             if (w.first == Vernon_CheckBox) {
                 static_cast<VernonCheckBox *>(w.second)->setChecked(colidable);
-                layout->addWidget(w.second, row, i, 1, 2);
+                layout->addWidget(w.second, row, i, 1, 3);
             }
             ++i;
         }
@@ -84,13 +84,13 @@ void Object::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
     if (reflection::TypeInfo<Object>::isMember("freeze")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "freeze", *this, widgets);
-        QLabel *label = createLabel(widget, "freeze");
+        QLabel *label = createLabel(widget, "Freeze");
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
             if (w.first == Vernon_CheckBox) {
                 static_cast<VernonCheckBox *>(w.second)->setChecked(freeze);
-                layout->addWidget(w.second, row, i, 1, 2);
+                layout->addWidget(w.second, row, i, 1, 3);
             }
             ++i;
         }

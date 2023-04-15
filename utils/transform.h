@@ -16,7 +16,7 @@ public:
     Transform &operator=(const Transform &trans);
     void initTransform(const VernonVector3 &pos, const VernonVector3 &x, const VernonVector3 &y, const VernonVector3 &z,
                        Transform *p = nullptr);
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row);
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
     void setParent(Transform *p);
     void appendChild(Transform *child) { children.push_back(child); }
     void removeChild(Transform *child) {

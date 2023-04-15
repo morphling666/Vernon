@@ -170,7 +170,14 @@ void MainEditorWindow::setupAssetsWidget() {
     ui->fileView->setRootIndex(dir_model->index("/Users/yuanxinyu/Vernon/models"));
 }
 
-void MainEditorWindow::setupPropertyWidget() { proxy.setPropertyWidget(ui->property_contents); }
+void MainEditorWindow::setupPropertyWidget() {
+    ui->property_tab->setTabText(0, "Primitive");
+    ui->property_tab->setTabText(1, "Material");
+    ui->property_tab->setTabText(2, "Physical");
+    ui->property_tab->setTabPosition(QTabWidget::East);
+    // ui->property_tab->setTabShape(QTabWidget::Triangular);
+    proxy.setPropertyWidget(ui->primitiveScrollAreaWidget);
+}
 
 void MainEditorWindow::setupSignalSlot() {
     connect(ui->actionLoad_Object, SIGNAL(triggered()), this, SLOT(loadObject()));

@@ -1,4 +1,5 @@
 #include "basic_component.h"
+#include <QPainter>
 
 namespace Vernon {
 
@@ -270,6 +271,58 @@ void VernonCheckBox::keyReleaseEvent(QKeyEvent *event) {
 void VernonCheckBox::paintEvent(QPaintEvent *event) {
     QCheckBox::paintEvent(event);
     paint_handler(this, event);
+}
+
+VernonLocker::VernonLocker(QWidget *parent) : QLabel(parent), expand(true) {}
+
+VernonLocker::VernonLocker(const std::string &label, QWidget *parent) : QLabel(parent), expand(true) {
+    setText(QString(label.c_str()));
+}
+
+void VernonLocker::addItem(QWidget *widget) { items.emplace_back(widget); }
+
+void VernonLocker::mousePressEvent(QMouseEvent *event) {
+    if (expand) {
+        for (auto &item : items) {
+            item->setVisible(false);
+        }
+    } else {
+        for (auto &item : items) {
+            item->setVisible(true);
+        }
+    }
+    expand = !expand;
+    repaint();
+}
+
+void VernonLocker::paintEvent(QPaintEvent *event) {
+    QLabel::paintEvent(event);
+    int w = width();
+    int h = height();
+    std::cout << "locker paint h=" << h << ",w=" << w << std::endl;
+    QPainter painter(this);
+    int w_margin = std::max(1, static_cast<int>(w * 0.02));
+    int h_margin = std::max(1, static_cast<int>(h * 0.1));
+    QBrush brush(QColor(255, 217, 187));
+    painter.setBrush(brush);
+    QRect display_rec(0, 0, w, h);
+    painter.drawRect(display_rec);
+    QBrush triangle_brush(QColor(0, 0, 0));
+    painter.setBrush(triangle_brush);
+    QPoint vertex[3];
+    if (!expand) {
+        vertex[0] = QPoint(w - w_margin, h - 3 * h_margin);
+        vertex[1] = QPoint(w - 2 * w_margin, 3 * h_margin);
+        vertex[2] = QPoint(w - 3 * w_margin, h - 3 * h_margin);
+    } else {
+        vertex[0] = QPoint(w - w_margin, 3 * h_margin);
+        vertex[1] = QPoint(w - 2 * w_margin, h - 3 * h_margin);
+        vertex[2] = QPoint(w - 3 * w_margin, 3 * h_margin);
+    }
+    painter.drawPolygon(vertex, 3);
+    painter.setPen(QColor(0, 0, 0));
+    QRect text_rec(w_margin, h_margin, w - 2 * w_margin, h - 2 * h_margin);
+    painter.drawText(text_rec, text());
 }
 
 } // namespace Vernon

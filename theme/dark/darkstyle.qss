@@ -1464,6 +1464,10 @@ QTabWidget QWidget {
   border-radius: 4px;
 }
 
+QTabWidget::tab-bar {
+    alignment: left;
+}
+
 QTabWidget::pane {
   border: 1px solid #455364;
   border-radius: 4px;
