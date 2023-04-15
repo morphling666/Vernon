@@ -33,7 +33,7 @@ struct Primitive {
         }
         parent = parent_;
     }
-    virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row);
+    virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
     inline void addChild(Primitive *p) { children[p->name] = p; }
     inline void removeChild(Primitive *p) { children.erase(p->name); }
     inline void setName(const std::string &name_) { name = name_; }

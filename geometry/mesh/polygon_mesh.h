@@ -167,7 +167,7 @@ public:
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
 
     void enableGlobalIllumination() { globalIllumination = true; }
     void disableGlobalIllumination() { globalIllumination = false; }

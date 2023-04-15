@@ -114,11 +114,13 @@ void Transform::initTransform(const VernonVector3 &pos, const VernonVector3 &x, 
     }
 }
 
-void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
     if (reflection::TypeInfo<Transform>::isMember("origin")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        QLabel *label = createLabel(widget, "origin");
+        QLabel *label = createLabel(widget, "Origin");
         layout->addWidget(label, row, 0, 1, 1);
+        if (locker)
+            locker->addItem(label);
         createWidgets(widget, "origin", *this, widgets);
         int i = 1;
         for (auto &w : widgets) {
@@ -126,6 +128,8 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
                 static_cast<VernonDoubleSpinBox *>(w.second)->setValue(origin(i - 1));
                 layout->addWidget(w.second, row, i, 1, 1);
             }
+            if (locker)
+                locker->addItem(w.second);
             ++i;
         }
     }
@@ -133,7 +137,9 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
     if (reflection::TypeInfo<Transform>::isMember("axis_x")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "axis_x", *this, widgets);
-        QLabel *label = createLabel(widget, "axis x");
+        QLabel *label = createLabel(widget, "Axis X");
+        if (locker)
+            locker->addItem(label);
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
@@ -141,6 +147,8 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
                 static_cast<VernonDoubleSpinBox *>(w.second)->setValue(axis_x(i - 1));
                 layout->addWidget(w.second, row, i, 1, 1);
             }
+            if (locker)
+                locker->addItem(w.second);
             ++i;
         }
     }
@@ -148,7 +156,9 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
     if (reflection::TypeInfo<Transform>::isMember("axis_y")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "axis_y", *this, widgets);
-        QLabel *label = createLabel(widget, "axis y");
+        QLabel *label = createLabel(widget, "Axis Y");
+        if (locker)
+            locker->addItem(label);
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
@@ -156,6 +166,8 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
                 static_cast<VernonDoubleSpinBox *>(w.second)->setValue(axis_y(i - 1));
                 layout->addWidget(w.second, row, i, 1, 1);
             }
+            if (locker)
+                locker->addItem(w.second);
             ++i;
         }
     }
@@ -163,7 +175,9 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
     if (reflection::TypeInfo<Transform>::isMember("axis_z")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "axis_z", *this, widgets);
-        QLabel *label = createLabel(widget, "axis z");
+        QLabel *label = createLabel(widget, "Axis Z");
+        if (locker)
+            locker->addItem(label);
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
@@ -171,6 +185,8 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
                 static_cast<VernonDoubleSpinBox *>(w.second)->setValue(axis_z(i - 1));
                 layout->addWidget(w.second, row, i, 1, 1);
             }
+            if (locker)
+                locker->addItem(w.second);
             ++i;
         }
     }

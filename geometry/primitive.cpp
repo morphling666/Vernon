@@ -32,26 +32,37 @@ void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) {
     transform.transform(trans);
 }
 
-void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+    VernonLocker *identifier = new VernonLocker("Identifier", widget);
+    identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(identifier, row, 0, 1, 4);
+    ++row;
     if (reflection::TypeInfo<Primitive>::isMember("name")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "name", *this, widgets);
-        QLabel *label = createLabel(widget, "name");
+        QLabel *label = createLabel(widget, "Name");
+        identifier->addItem(label);
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
             if (w.first == Vernon_LineEdit) {
                 static_cast<VernonLineEdit *>(w.second)->setText(QString(name.data()));
-                layout->addWidget(w.second, row, i, 1, 2);
+                layout->addWidget(w.second, row, i, 1, 3);
             }
+            identifier->addItem(w.second);
             ++i;
         }
     }
     ++row;
+    VernonLocker *trans = new VernonLocker("Transform", widget);
+    identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    layout->addWidget(trans, row, 0, 1, 4);
+    ++row;
     if (reflection::TypeInfo<Primitive>::isMember("coord_mode")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "coord_mode", *this, widgets);
-        QLabel *label = createLabel(widget, "coordinator");
+        QLabel *label = createLabel(widget, "Coordinate");
+        trans->addItem(label);
         layout->addWidget(label, row, 0, 1, 1);
         int i = 1;
         for (auto &w : widgets) {
@@ -61,14 +72,15 @@ void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
                      << "Parent Coord"
                      << "Local Coord";
                 static_cast<VernonComboBox *>(w.second)->addItems(mode);
-                layout->addWidget(w.second, row, i, 1, 2);
+                layout->addWidget(w.second, row, i, 1, 3);
             }
+            trans->addItem(w.second);
             ++i;
         }
     }
     ++row;
     if (reflection::TypeInfo<Primitive>::isMember("transform")) {
-        transform.createWidget(widget, layout, row);
+        transform.createWidget(widget, layout, row, trans);
     }
 }
 

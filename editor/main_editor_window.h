@@ -4,6 +4,7 @@
 #include <QComboBox>
 #include <QFileSystemModel>
 #include <QMainWindow>
+#include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
 

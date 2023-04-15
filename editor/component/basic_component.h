@@ -6,6 +6,7 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -153,6 +154,19 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+};
+
+class VernonLocker : public QLabel {
+public:
+    VernonLocker(QWidget *parent = nullptr);
+    VernonLocker(const std::string &label, QWidget *parent = nullptr);
+    void addItem(QWidget *widget);
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+    std::vector<QWidget *> items;
+    bool expand;
 };
 
 inline QLabel *createLabel(QWidget *parent, std::string_view &&name) {

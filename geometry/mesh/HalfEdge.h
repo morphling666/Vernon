@@ -27,7 +27,7 @@ struct MeshEdge : public Primitive {
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
     std::vector<HalfEdgeVertex *> getVertices();
     static inline uint64_t getEdgeId(int u, int v) {
         if (u < v)
@@ -50,7 +50,7 @@ struct HalfEdgeFace : public Primitive {
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
     std::vector<HalfEdgeVertex *> getVertices();
     std::vector<HalfEdgeEdge *> getEdges();
     HalfEdgeEdge *edge;
@@ -89,7 +89,7 @@ struct HalfEdgeVertex : public Primitive {
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
     void updatePosition(const Eigen::Vector3f &scale_factor);
     Eigen::Vector3f local_position;
     Eigen::Vector3f position;
