@@ -699,6 +699,10 @@ void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
     meshUpdate();
 }
 
+void PolygonMesh::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    Object::createWidget(widget, layout, row);
+}
+
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
         it->second.material = material;

@@ -16,6 +16,7 @@ public:
     Transform &operator=(const Transform &trans);
     void initTransform(const VernonVector3 &pos, const VernonVector3 &x, const VernonVector3 &y, const VernonVector3 &z,
                        Transform *p = nullptr);
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row);
     void setParent(Transform *p);
     void appendChild(Transform *child) { children.push_back(child); }
     void removeChild(Transform *child) {
@@ -105,10 +106,10 @@ public:
 
 CLASS_REFLECTION(Transform)
 FIELD_BEGIN(Transform, "Transform")
-FIELD(origin, Transform, PROPERTY("Hint", "coordinator origin"))
-FIELD(axis_x, Transform, PROPERTY("Hint", "coordinator axis-x"))
-FIELD(axis_y, Transform, PROPERTY("Hint", "coordinator axis-y"))
-FIELD(axis_z, Transform, PROPERTY("Hint", "coordinator axis-z"))
+FIELD(origin, Transform, PROPERTY("Hint", "coordinator origin"), PROPERTY("Vectorf", 3))
+FIELD(axis_x, Transform, PROPERTY("Hint", "coordinator axis-x"), PROPERTY("Vectorf", 3))
+FIELD(axis_y, Transform, PROPERTY("Hint", "coordinator axis-y"), PROPERTY("Vectorf", 3))
+FIELD(axis_z, Transform, PROPERTY("Hint", "coordinator axis-z"), PROPERTY("Vectorf", 3))
 FIELD_END
 CLASS_REFLECTION_END
 

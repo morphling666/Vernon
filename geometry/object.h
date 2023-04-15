@@ -40,6 +40,7 @@ struct SurfaceObjectRelation : public SurfaceRelation {
 
 class Object : public Primitive {
 public:
+    ENABLE_ALL_REFLECTION(Object)
     Object(Primitive *parent_ = nullptr);
     Object(const Object &obj);
     Object &operator=(const Object &obj);
@@ -56,6 +57,7 @@ public:
     virtual void subdivision(SubdivisionType type, int level);
     virtual void generateLOD(int level);
     void addToScene(Scene *scene);
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
     bool is_colidable() { return colidable; }
     bool is_freezed() { return freeze; }
     void change_status(bool colide, bool frez) {
@@ -66,11 +68,18 @@ public:
     ObjectTrait trait;
 
 protected:
-    // bool hasSelected = false;
     Scene *viewers;
-    bool colidable = false;
-    bool freeze = true;
+    bool colidable;
+    bool freeze;
 };
+
+CLASS_REFLECTION(Object)
+INHERIT(BASE_CLASS(Primitive))
+FIELD_BEGIN(Object, "Object")
+FIELD(colidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
+FIELD(freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+FIELD_END
+CLASS_REFLECTION_END
 
 } // namespace Vernon
 #endif

@@ -27,6 +27,7 @@ struct MeshEdge : public Primitive {
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
     std::vector<HalfEdgeVertex *> getVertices();
     static inline uint64_t getEdgeId(int u, int v) {
         if (u < v)
@@ -49,6 +50,7 @@ struct HalfEdgeFace : public Primitive {
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
     std::vector<HalfEdgeVertex *> getVertices();
     std::vector<HalfEdgeEdge *> getEdges();
     HalfEdgeEdge *edge;
@@ -60,6 +62,13 @@ protected:
     void regionSelection(ViewField &region, SurfaceRelation &relation,
                          std::function<bool(SurfaceRelationType)> filter) override;
 };
+
+CLASS_REFLECTION(HalfEdgeFace)
+INHERIT(BASE_CLASS(Primitive))
+FIELD_BEGIN(HalfEdgeFace, "HalfEdgeFace")
+FIELD(normal, HalfEdgeFace, PROPERTY("Hint", "Face normal"), PROPERTY("Vectorf", 3))
+FIELD_END
+CLASS_REFLECTION_END
 
 struct HalfEdgeVertex : public Primitive {
     HalfEdgeVertex(int index, const Eigen::Vector3f &pos) : Primitive(nullptr) {
@@ -80,6 +89,7 @@ struct HalfEdgeVertex : public Primitive {
     void primitiveScale(const Eigen::Vector3f &sc) override;
     void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
     void primitiveTransform(const Eigen::Matrix4f &trans) override;
+    void createWidget(QWidget *widget, QGridLayout *layout, int &row) override;
     void updatePosition(const Eigen::Vector3f &scale_factor);
     Eigen::Vector3f local_position;
     Eigen::Vector3f position;
@@ -98,7 +108,9 @@ struct HalfEdgeVertex : public Primitive {
 CLASS_REFLECTION(HalfEdgeVertex)
 INHERIT(BASE_CLASS(Primitive))
 FIELD_BEGIN(HalfEdgeVertex, "HalfEdgeVertex")
-FIELD(position, HalfEdgeVertex, PROPERTY("Hint", "Vertex Position")) FIELD_END CLASS_REFLECTION_END
+FIELD(position, HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"), PROPERTY("Vectorf", 3))
+FIELD_END
+CLASS_REFLECTION_END
 
 } // namespace Vernon
 

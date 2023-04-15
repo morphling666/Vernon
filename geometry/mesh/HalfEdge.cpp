@@ -38,6 +38,25 @@ void HalfEdgeVertex::updatePosition(const Eigen::Vector3f &scale_factor) {
     // local_position = transform.mapFromWorldToLocalPoint(position);
 }
 
+void HalfEdgeVertex::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    Primitive::createWidget(widget, layout, row);
+    if (reflection::TypeInfo<HalfEdgeVertex>::isMember("position")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        QLabel *label = createLabel(widget, "position");
+        layout->addWidget(label, row, 0, 1, 1);
+        createWidgets(widget, "position", *this, widgets);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_DoubleSpinBox) {
+                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(position(i - 1));
+                layout->addWidget(w.second, row, i, 1, 1);
+            }
+            ++i;
+        }
+    }
+    ++row;
+}
+
 HalfEdgeEdge::HalfEdgeEdge(HalfEdgeVertex *vert) {
     vertex = vert;
     pair = NULL;
@@ -111,6 +130,10 @@ void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
     Primitive::primitiveTransform(trans);
 }
 
+void MeshEdge::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    Primitive::createWidget(widget, layout, row);
+}
+
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
 
 HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(nullptr) {
@@ -182,6 +205,25 @@ void HalfEdgeFace::primitiveTransform(const Eigen::Matrix4f &trans) {
         v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
     Primitive::primitiveTransform(trans);
+}
+
+void HalfEdgeFace::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    Primitive::createWidget(widget, layout, row);
+    if (reflection::TypeInfo<HalfEdgeFace>::isMember("normal")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        QLabel *label = createLabel(widget, "normal");
+        layout->addWidget(label, row, 0, 1, 1);
+        createWidgets(widget, "normal", *this, widgets);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_DoubleSpinBox) {
+                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(normal(i - 1));
+                layout->addWidget(w.second, row, i, 1, 1);
+            }
+            ++i;
+        }
+    }
+    ++row;
 }
 
 void HalfEdgeFace::rayIntersection(const Ray3f &ray, Intersection &intersection) {

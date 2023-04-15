@@ -111,6 +111,30 @@ public:
     void initScene();
     void bindWindw(const std::string &name, MainEditorViewer *window_);
     void setPropertyWidget(QWidget *widget);
+    template <typename ReflType> void updatePropertyWidget(ReflType &&obj) {
+        QLayout *tmp_layout = property_widget->layout();
+        if (tmp_layout) {
+            std::cout << "delete layout" << std::endl;
+            QLayoutItem *child;
+            while ((child = tmp_layout->takeAt(0))) {
+                if (child->widget()) {
+                    child->widget()->setParent(nullptr);
+                }
+                tmp_layout->removeItem(child);
+                delete child;
+            }
+            tmp_layout->update();
+            delete tmp_layout;
+        }
+
+        QGridLayout *layout = new QGridLayout;
+        layout->setSpacing(10);
+        layout->setContentsMargins(10, 10, 10, 10);
+        int row = 0;
+        std::forward<ReflType>(obj).createWidget(property_widget, layout, row);
+        layout->setRowStretch(row, 20 - row);
+        property_widget->setLayout(layout);
+    }
     void render();
     void resize(int w, int h);
     void switchEditMode(MainEditorState mode);
@@ -169,7 +193,6 @@ private:
     int height();
 
     MainEditorViewer *window;
-    std::vector<QWidget *> property_boxes;
     QWidget *property_widget;
 
     std::unordered_map<std::string, MainEditorViewer *> bind_windows;
