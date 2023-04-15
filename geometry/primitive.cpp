@@ -32,4 +32,44 @@ void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) {
     transform.transform(trans);
 }
 
+void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    if (reflection::TypeInfo<Primitive>::isMember("name")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "name", *this, widgets);
+        QLabel *label = createLabel(widget, "name");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_LineEdit) {
+                static_cast<VernonLineEdit *>(w.second)->setText(QString(name.data()));
+                layout->addWidget(w.second, row, i, 1, 2);
+            }
+            ++i;
+        }
+    }
+    ++row;
+    if (reflection::TypeInfo<Primitive>::isMember("coord_mode")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "coord_mode", *this, widgets);
+        QLabel *label = createLabel(widget, "coordinator");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_ComboBox) {
+                QStringList mode;
+                mode << "World Coord"
+                     << "Parent Coord"
+                     << "Local Coord";
+                static_cast<VernonComboBox *>(w.second)->addItems(mode);
+                layout->addWidget(w.second, row, i, 1, 2);
+            }
+            ++i;
+        }
+    }
+    ++row;
+    if (reflection::TypeInfo<Primitive>::isMember("transform")) {
+        transform.createWidget(widget, layout, row);
+    }
+}
+
 } // namespace Vernon

@@ -55,7 +55,11 @@ void createWidget(QWidget *widget, QGridLayout *layout, HalfEdgeVertex &v) {
     box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     layout->addWidget(box, 2, 1, 1, 3);
 
-    // layout->setColumnStretch(5, 1);
+    layout->setColumnStretch(0, 1);
+    layout->setColumnStretch(1, 1);
+    layout->setColumnStretch(2, 1);
+    layout->setColumnStretch(3, 1);
+
     layout->setRowStretch(0, 1);
     layout->setRowStretch(1, 1);
     layout->setRowStretch(2, 1);
@@ -64,18 +68,20 @@ void createWidget(QWidget *widget, QGridLayout *layout, HalfEdgeVertex &v) {
 
 MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(ObjectEditMode) {
     scene.reset(new Scene());
-    transition<const VernonVector2 &>(ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                      ObjectEditMode,
-                                      [this](const VernonVector2 &screen_pos) -> bool {
-                                          std::cout << "mouse left press=" << screen_pos << std::endl;
-                                          cur_cursor_pos = screen_pos;
-                                          selected_obj_group.clear();
-                                          int group_id = checkObjectHit(screen_pos);
-                                          if (group_id == -1)
-                                              return false;
-                                          selected_obj_group.insert(group_id);
-                                          return true;
-                                      })
+    transition<const VernonVector2 &>(
+        ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
+        [this](const VernonVector2 &screen_pos) -> bool {
+            std::cout << "mouse left press=" << screen_pos << std::endl;
+            cur_cursor_pos = screen_pos;
+            selected_obj_group.clear();
+            int group_id = checkObjectHit(screen_pos);
+            if (group_id == -1)
+                return false;
+            PolygonMesh *obj = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0]).get();
+            updatePropertyWidget(*obj);
+            selected_obj_group.insert(group_id);
+            return true;
+        })
         .transition<const VernonVector2 &>(
             ObjectEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), ObjectEditMode,
             [this](const VernonVector2 &screen_pos) -> bool {
@@ -201,42 +207,9 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
                 if (v_id.first == -1)
                     return false;
-                HalfEdgeVertex *v =
+                HalfEdgeVertex *vertex =
                     std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getVertices()[v_id.second];
-                property_boxes.clear();
-                QLayout *tmp_layout = property_widget->layout();
-                if (tmp_layout) {
-                    std::cout << "delete layout" << std::endl;
-                    QLayoutItem *child;
-                    while ((child = tmp_layout->takeAt(0))) {
-                        if (child->widget()) {
-                            child->widget()->setParent(nullptr);
-                        }
-                        tmp_layout->removeItem(child);
-                        delete child;
-                    }
-                    tmp_layout->update();
-                    delete tmp_layout;
-                }
-
-                QGridLayout *layout = new QGridLayout;
-                layout->setSpacing(10);
-                layout->setContentsMargins(10, 10, 10, 10);
-                int row = 0;
-                int col = 0;
-                // createWidget(property_widget, layout, row, col, *v);
-                createWidget(property_widget, layout, *v);
-                property_widget->setLayout(layout);
-                if (reflection::TypeInfo<HalfEdgeVertex>::isMember("name")) {
-                    std::string name;
-                    reflection::TypeInfo<HalfEdgeVertex>::getValue("name", *v, name);
-                    std::cout << "has member=" << name << std::endl;
-                    if (reflection::TypeInfo<HalfEdgeVertex>::hasProperty("name", "Hint")) {
-                        const char *str = "";
-                        reflection::TypeInfo<HalfEdgeVertex>::getProperty("name", "Hint", str);
-                        std::cout << "has hint=" << str << std::endl;
-                    }
-                }
+                updatePropertyWidget(*vertex);
                 selected_vertex_group[v_id.first].insert(v_id.second);
                 return true;
             })
@@ -255,18 +228,21 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                                // highlight hit vertex
                                                return highlightHitEdge(screen_pos);
                                            })
-        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           EdgeEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               std::cout << "edge press" << std::endl;
-                                               cur_cursor_pos = screen_pos;
-                                               selected_edge_group.clear();
-                                               std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
-                                               if (e_id.first == -1)
-                                                   return false;
-                                               selected_edge_group[e_id.first].insert(e_id.second);
-                                               return true;
-                                           })
+        .transition<const VernonVector2 &>(
+            EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), EdgeEditMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                std::cout << "edge press" << std::endl;
+                cur_cursor_pos = screen_pos;
+                selected_edge_group.clear();
+                std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
+                if (e_id.first == -1)
+                    return false;
+                MeshEdge *edge =
+                    std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getUniqueEdges()[e_id.second];
+                updatePropertyWidget(*edge);
+                selected_edge_group[e_id.first].insert(e_id.second);
+                return true;
+            })
         .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
                                            EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
@@ -282,18 +258,21 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                                // highlight hit vertex
                                                return highlightHitFace(screen_pos);
                                            })
-        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           FaceEditMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               std::cout << "face press" << std::endl;
-                                               cur_cursor_pos = screen_pos;
-                                               selected_face_group.clear();
-                                               std::pair<int, int> f_id = checkFaceHit(screen_pos);
-                                               if (f_id.first == -1)
-                                                   return false;
-                                               selected_face_group[f_id.first].insert(f_id.second);
-                                               return true;
-                                           })
+        .transition<const VernonVector2 &>(
+            FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), FaceEditMode,
+            [this](const VernonVector2 &screen_pos) -> bool {
+                std::cout << "face press" << std::endl;
+                cur_cursor_pos = screen_pos;
+                selected_face_group.clear();
+                std::pair<int, int> f_id = checkFaceHit(screen_pos);
+                if (f_id.first == -1)
+                    return false;
+                HalfEdgeFace *face =
+                    std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getFaces()[f_id.second];
+                updatePropertyWidget(*face);
+                selected_face_group[f_id.first].insert(f_id.second);
+                return true;
+            })
         .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
                                            FaceEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {

@@ -33,6 +33,7 @@ struct Primitive {
         }
         parent = parent_;
     }
+    virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row);
     inline void addChild(Primitive *p) { children[p->name] = p; }
     inline void removeChild(Primitive *p) { children.erase(p->name); }
     inline void setName(const std::string &name_) { name = name_; }
@@ -78,7 +79,7 @@ protected:
 
 CLASS_REFLECTION(Primitive)
 FIELD_BEGIN(Primitive, "Primitive")
-FIELD(name, Primitive, PROPERTY("Hint", "primitive name"))
+FIELD(name, Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
 FIELD(transform, Primitive, PROPERTY("Hint", "coordinator transform"))
 FIELD(coord_mode, Primitive,
       PROPERTY("Selection Option", reflection::ElemList(TO_STRING(WorldCoordinate), TO_STRING(ParentCoordinate),

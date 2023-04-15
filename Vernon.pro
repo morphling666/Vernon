@@ -14,6 +14,7 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 13.0
 SOURCES += \
     main.cpp \
     editor/*.cpp \
+    editor/component/*.cpp \
     editor/material_editor/*.cpp \
     Scene.cpp \
     main_editor_proxy.cpp \
@@ -34,6 +35,7 @@ SOURCES += \
 
 HEADERS += \
     editor/*.h \
+    editor/component/*.h \
     editor/material_editor/*.h \
     Scene.h \
     main_editor_proxy.h \

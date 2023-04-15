@@ -2,38 +2,9 @@
 
 namespace Vernon {
 
-// Coordinate::Coordinate() {
-//    mode = MOVE_MODE;
-//    origin.setZero();
-//}
-
-// Coordinate::Coordinate(const Coordinate &cd) {
-//    mode = cd.mode;
-//    origin = cd.origin;
-//}
-
-// Coordinate &Coordinate::operator=(const Coordinate &cd) {
-//    mode = cd.mode;
-//    origin = cd.origin;
-//    return *this;
-//}
-
-Object::Object(Primitive *parent_) : Primitive(parent_) {}
+Object::Object(Primitive *parent_) : Primitive(parent_), colidable(false), freeze(false) {}
 
 Object::Object(const Object &obj) {
-    //    hasSelected = obj.hasSelected;
-    //    viewers = obj.viewers;
-    //    coord = obj.coord;
-    //    topBoundBox = obj.topBoundBox;
-    //    lightMVP = obj.lightMVP;
-    //    shadowMapTexture = obj.shadowMapTexture;
-    //    gBuffer = obj.gBuffer;
-    //    model = obj.model;
-    //    translation = obj.translation;
-    //    scale = obj.scale;
-    //    rotation = obj.rotation;
-    //    colidable = obj.colidable;
-    //    freeze = obj.freeze;
     name = obj.name;
     trait = obj.trait;
     viewers = obj.viewers;
@@ -46,19 +17,6 @@ Object::Object(const Object &obj) {
 }
 
 Object &Object::operator=(const Object &obj) {
-    //    hasSelected = obj.hasSelected;
-    //    viewers = obj.viewers;
-    //    coord = obj.coord;
-    //    topBoundBox = obj.topBoundBox;
-    //    lightMVP = obj.lightMVP;
-    //    shadowMapTexture = obj.shadowMapTexture;
-    //    gBuffer = obj.gBuffer;
-    //    model = obj.model;
-    //    translation = obj.translation;
-    //    scale = obj.scale;
-    //    rotation = obj.rotation;
-    //    colidable = obj.colidable;
-    //    freeze = obj.freeze;
     name = obj.name;
     trait = obj.trait;
     viewers = obj.viewers;
@@ -98,14 +56,6 @@ void Object::render(int renderMode) {
         renderGeodesic();
 }
 
-// void Object::applyMaterial(const std::shared_ptr<Material> &material) {}
-
-// void Object::resetMaterial() {}
-
-// void Object::applyPhysicalTrait(const std::shared_ptr<PhysicalElement> &pe) {}
-
-// void Object::resetPhysicalTrait() {}
-
 void Object::generateUV() {}
 
 void Object::smooth(int level, bool is_global) {}
@@ -113,6 +63,40 @@ void Object::smooth(int level, bool is_global) {}
 void Object::subdivision(SubdivisionType type, int level) {}
 
 void Object::generateLOD(int level) {}
+
+void Object::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    Primitive::createWidget(widget, layout, row);
+    if (reflection::TypeInfo<Object>::isMember("colidable")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "colidable", *this, widgets);
+        QLabel *label = createLabel(widget, "colidable");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_CheckBox) {
+                static_cast<VernonCheckBox *>(w.second)->setChecked(colidable);
+                layout->addWidget(w.second, row, i, 1, 2);
+            }
+            ++i;
+        }
+    }
+    ++row;
+    if (reflection::TypeInfo<Object>::isMember("freeze")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "freeze", *this, widgets);
+        QLabel *label = createLabel(widget, "freeze");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_CheckBox) {
+                static_cast<VernonCheckBox *>(w.second)->setChecked(freeze);
+                layout->addWidget(w.second, row, i, 1, 2);
+            }
+            ++i;
+        }
+    }
+    ++row;
+}
 
 void Object::addToScene(Scene *scene) { viewers = scene; }
 

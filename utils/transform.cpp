@@ -114,6 +114,69 @@ void Transform::initTransform(const VernonVector3 &pos, const VernonVector3 &x, 
     }
 }
 
+void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row) {
+    if (reflection::TypeInfo<Transform>::isMember("origin")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        QLabel *label = createLabel(widget, "origin");
+        layout->addWidget(label, row, 0, 1, 1);
+        createWidgets(widget, "origin", *this, widgets);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_DoubleSpinBox) {
+                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(origin(i - 1));
+                layout->addWidget(w.second, row, i, 1, 1);
+            }
+            ++i;
+        }
+    }
+    ++row;
+    if (reflection::TypeInfo<Transform>::isMember("axis_x")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "axis_x", *this, widgets);
+        QLabel *label = createLabel(widget, "axis x");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_DoubleSpinBox) {
+                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(axis_x(i - 1));
+                layout->addWidget(w.second, row, i, 1, 1);
+            }
+            ++i;
+        }
+    }
+    ++row;
+    if (reflection::TypeInfo<Transform>::isMember("axis_y")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "axis_y", *this, widgets);
+        QLabel *label = createLabel(widget, "axis y");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_DoubleSpinBox) {
+                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(axis_y(i - 1));
+                layout->addWidget(w.second, row, i, 1, 1);
+            }
+            ++i;
+        }
+    }
+    ++row;
+    if (reflection::TypeInfo<Transform>::isMember("axis_z")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "axis_z", *this, widgets);
+        QLabel *label = createLabel(widget, "axis z");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_DoubleSpinBox) {
+                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(axis_z(i - 1));
+                layout->addWidget(w.second, row, i, 1, 1);
+            }
+            ++i;
+        }
+    }
+    ++row;
+}
+
 void Transform::setParent(Transform *p) {
     if (p) {
         parent = p;

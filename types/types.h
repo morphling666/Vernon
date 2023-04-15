@@ -1,6 +1,7 @@
 #ifndef TYPES_H
 #define TYPES_H
 
+#include "editor/component/basic_component.h"
 #include "reflection/reflection.h"
 #include <eigen3/Eigen/Eigen>
 #include <glm/glm.hpp>
