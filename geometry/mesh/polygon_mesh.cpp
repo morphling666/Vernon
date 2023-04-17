@@ -199,19 +199,23 @@ void PolygonMesh::regionSelection(ViewField &region, SurfaceRelation &relation,
                                   std::function<bool(SurfaceRelationType)> filter) {
     bvh.regionSelect(region, relation, filter);
     if (relation.type == OBJECT_RELATION) {
-        int size = static_cast<SurfaceObjectRelation &>(relation).relation.size();
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceObjectRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
             static_cast<SurfaceObjectRelation &>(relation).obj_name.emplace_back(name);
     } else if (relation.type == MESHFACE_RELATION) {
-        int size = static_cast<SurfaceFaceRelation &>(relation).relation.size();
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceFaceRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
             static_cast<SurfaceFaceRelation &>(relation).obj_name.emplace_back(name);
     } else if (relation.type == MESHEDGE_RELATION) {
-        int size = static_cast<SurfaceEdgeRelation &>(relation).relation.size();
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceEdgeRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
             static_cast<SurfaceEdgeRelation &>(relation).obj_name.emplace_back(name);
     } else if (relation.type == MESHVERTEX_RELATION) {
-        int size = static_cast<SurfaceVertexRelation &>(relation).relation.size();
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceVertexRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
             static_cast<SurfaceVertexRelation &>(relation).obj_name.emplace_back(name);
     }

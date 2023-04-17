@@ -308,12 +308,14 @@ void HalfEdgeFace::regionSelection(ViewField &region, SurfaceRelation &relation,
                 edge_rel = INTERSECT;
             if (filter(edge_rel)) {
                 uint64_t edge_id = MeshEdge::getEdgeId(u, v);
+                static_cast<SurfaceEdgeRelation &>(relation).relation.emplace_back(edge_rel);
                 static_cast<SurfaceEdgeRelation &>(relation).edge_id.emplace_back(edge_id);
             }
         }
     } else if (relation.type == MESHVERTEX_RELATION) {
         for (auto &v_rel : vertex_rel) {
             if (filter(v_rel.second)) {
+                static_cast<SurfaceVertexRelation &>(relation).relation.emplace_back(v_rel.second);
                 static_cast<SurfaceVertexRelation &>(relation).vertex_id.emplace_back(v_rel.first);
             }
         }
