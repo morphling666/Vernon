@@ -11,31 +11,14 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
     scene.reset(new Scene());
     transition<const VernonVector2 &>(
         ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
-        [this](const VernonVector2 &screen_pos) -> bool {
-            std::cout << "mouse left press=" << screen_pos << std::endl;
-            cur_cursor_pos = screen_pos;
-            selected_obj_group.clear();
-            int group_id = checkObjectHit(screen_pos);
-            if (group_id == -1)
-                return false;
-            PolygonMesh *obj = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0]).get();
-            updatePropertyWidget(*obj);
-            selected_obj_group.insert(group_id);
-            return true;
-        })
+        [this](const VernonVector2 &screen_pos) -> bool { return tryToSelectObject(screen_pos); })
         .transition<const VernonVector2 &>(
             ObjectEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), ObjectEditMode,
-            [this](const VernonVector2 &screen_pos) -> bool {
-                int group_id = checkObjectHit(screen_pos);
-                if (group_id == -1)
-                    return false;
-                selected_obj_group.insert(group_id);
-                return true;
-            })
+            [this](const VernonVector2 &screen_pos) -> bool { return tryToSelectObject(screen_pos, true); })
         .transition<const VernonVector2 &>(ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove),
                                            ObjectEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
-                                               std::cout << "sel mouse left release=" << screen_pos << std::endl;
+                                               // std::cout << "sel mouse left release=" << screen_pos << std::endl;
                                                prev_cursor_pos = cur_cursor_pos;
                                                cur_cursor_pos = screen_pos;
                                                VernonVector2 screen_offset = cur_cursor_pos - prev_cursor_pos;
@@ -48,7 +31,7 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
         .transition<const VernonVector2 &>(
             ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), ObjectEditMode,
             [this](const VernonVector2 &screen_pos) -> bool {
-                std::cout << "sel mouse left release=" << screen_pos << std::endl;
+                // std::cout << "sel mouse left release=" << screen_pos << std::endl;
                 cur_cursor_pos = screen_pos;
                 return true;
             })
@@ -140,20 +123,7 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                            })
         .transition<const VernonVector2 &>(
             VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), VertexEditMode,
-            [this](const VernonVector2 &screen_pos) -> bool {
-                std::cout << "vertex press" << std::endl;
-                cur_cursor_pos = screen_pos;
-                selected_vertex_group.clear();
-                std::pair<int, int> v_id = checkVertexHit(screen_pos);
-                std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
-                if (v_id.first == -1)
-                    return false;
-                HalfEdgeVertex *vertex =
-                    std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getVertices()[v_id.second];
-                updatePropertyWidget(*vertex);
-                selected_vertex_group[v_id.first].insert(v_id.second);
-                return true;
-            })
+            [this](const VernonVector2 &screen_pos) -> bool { return tryToSelectVertex(screen_pos); })
         .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
                                            VertexEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
@@ -169,21 +139,12 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                                // highlight hit vertex
                                                return highlightHitEdge(screen_pos);
                                            })
-        .transition<const VernonVector2 &>(
-            EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), EdgeEditMode,
-            [this](const VernonVector2 &screen_pos) -> bool {
-                std::cout << "edge press" << std::endl;
-                cur_cursor_pos = screen_pos;
-                selected_edge_group.clear();
-                std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
-                if (e_id.first == -1)
-                    return false;
-                MeshEdge *edge =
-                    std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getUniqueEdges()[e_id.second];
-                updatePropertyWidget(*edge);
-                selected_edge_group[e_id.first].insert(e_id.second);
-                return true;
-            })
+        .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                           EdgeEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               std::cout << "edge press" << std::endl;
+                                               return tryToSelectEdge(screen_pos);
+                                           })
         .transition<const VernonVector2 &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
                                            EdgeEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
@@ -199,21 +160,12 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                                // highlight hit vertex
                                                return highlightHitFace(screen_pos);
                                            })
-        .transition<const VernonVector2 &>(
-            FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), FaceEditMode,
-            [this](const VernonVector2 &screen_pos) -> bool {
-                std::cout << "face press" << std::endl;
-                cur_cursor_pos = screen_pos;
-                selected_face_group.clear();
-                std::pair<int, int> f_id = checkFaceHit(screen_pos);
-                if (f_id.first == -1)
-                    return false;
-                HalfEdgeFace *face =
-                    std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[0])->getFaces()[f_id.second];
-                updatePropertyWidget(*face);
-                selected_face_group[f_id.first].insert(f_id.second);
-                return true;
-            })
+        .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                           FaceEditMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               std::cout << "face press" << std::endl;
+                                               return tryToSelectFace(screen_pos);
+                                           })
         .transition<const VernonVector2 &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
                                            FaceEditMode,
                                            [this](const VernonVector2 &screen_pos) -> bool {
@@ -630,12 +582,71 @@ void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
 int MainEditorProxy::width() { return window->width(); }
 int MainEditorProxy::height() { return window->height(); }
 
+bool MainEditorProxy::tryToSelectObject(const VernonVector2 &screen_pos, bool increment) {
+    std::cout << "mouse left press=" << screen_pos << std::endl;
+    cur_cursor_pos = screen_pos;
+    if (!increment)
+        selected_obj_group.clear();
+    int obj_id = checkObjectHit(screen_pos);
+    if (obj_id == -1)
+        return false;
+    PolygonMesh *obj = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id]).get();
+    updatePropertyWidget(*obj);
+    selected_obj_group.insert(obj_id);
+    return true;
+}
+
+bool MainEditorProxy::tryToSelectVertex(const VernonVector2 &screen_pos, bool increment) {
+    cur_cursor_pos = screen_pos;
+    if (!increment)
+        selected_vertex_group.clear();
+    std::pair<int, int> v_id = checkVertexHit(screen_pos);
+    std::cout << "o_id=" << v_id.first << ",v_id=" << v_id.second << std::endl;
+    if (v_id.first == -1)
+        return false;
+    HalfEdgeVertex *vertex =
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[v_id.first])->getVertices()[v_id.second];
+    updatePropertyWidget(*vertex);
+    selected_vertex_group[v_id.first].insert(v_id.second);
+    return true;
+}
+
+bool MainEditorProxy::tryToSelectEdge(const VernonVector2 &screen_pos, bool increment) {
+    cur_cursor_pos = screen_pos;
+    if (!increment)
+        selected_edge_group.clear();
+    std::pair<int, uint64_t> e_id = checkEdgeHit(screen_pos);
+    if (e_id.first == -1)
+        return false;
+    MeshEdge *edge =
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[e_id.first])->getUniqueEdges()[e_id.second];
+    updatePropertyWidget(*edge);
+    selected_edge_group[e_id.first].insert(e_id.second);
+    return true;
+}
+
+bool MainEditorProxy::tryToSelectFace(const VernonVector2 &screen_pos, bool increment) {
+    cur_cursor_pos = screen_pos;
+    if (!increment)
+        selected_face_group.clear();
+    std::pair<int, int> f_id = checkFaceHit(screen_pos);
+    if (f_id.first == -1)
+        return false;
+    HalfEdgeFace *face =
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[f_id.first])->getFaces()[f_id.second];
+    updatePropertyWidget(*face);
+    selected_face_group[f_id.first].insert(f_id.second);
+    return true;
+}
+
 void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());
-    for (auto &g_id : selected_obj_group) {
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            scene->getObjects()[o_id]->primitiveTransform(trans);
+    for (auto &obj_id : selected_obj_group) {
+        int group_id = scene->getGroupID(obj_id);
+        if (group_id == -1) {
+            scene->getObjects()[obj_id]->primitiveTransform(trans);
+        } else {
+            scene->getObjectGroup()[group_id]->primitiveTransform(trans);
         }
     }
     scene->bvhRebuild();
@@ -644,16 +655,13 @@ void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
 void MainEditorProxy::updateVertex(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());
     for (auto &vertex_group : selected_vertex_group) {
-        int g_id = vertex_group.first;
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            for (auto &v_id : vertex_group.second) {
-                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                    ->getVertices()[v_id]
-                    ->primitiveTransform(trans);
-            }
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->meshUpdate();
+        int obj_id = vertex_group.first;
+        for (auto &v_id : vertex_group.second) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->getVertices()[v_id]
+                ->primitiveTransform(trans);
         }
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->meshUpdate();
     }
     scene->bvhRebuild();
 }
@@ -661,16 +669,13 @@ void MainEditorProxy::updateVertex(const VernonMatrix4 &trans) {
 void MainEditorProxy::updateEdge(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());
     for (auto &edge_group : selected_edge_group) {
-        int g_id = edge_group.first;
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            for (auto &e_id : edge_group.second) {
-                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                    ->getUniqueEdges()[e_id]
-                    ->primitiveTransform(trans);
-            }
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->meshUpdate();
+        int obj_id = edge_group.first;
+        for (auto &e_id : edge_group.second) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->getUniqueEdges()[e_id]
+                ->primitiveTransform(trans);
         }
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->meshUpdate();
     }
     scene->bvhRebuild();
 }
@@ -678,16 +683,13 @@ void MainEditorProxy::updateEdge(const VernonMatrix4 &trans) {
 void MainEditorProxy::updateFace(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());
     for (auto &face_group : selected_face_group) {
-        int g_id = face_group.first;
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            for (auto &f_id : face_group.second) {
-                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                    ->getFaces()[f_id]
-                    ->primitiveTransform(trans);
-            }
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->meshUpdate();
+        int obj_id = face_group.first;
+        for (auto &f_id : face_group.second) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->getFaces()[f_id]
+                ->primitiveTransform(trans);
         }
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->meshUpdate();
     }
     scene->bvhRebuild();
 }
@@ -711,7 +713,7 @@ int MainEditorProxy::checkObjectHit(const VernonVector2 &screen_pos) {
     printf("hit object : %d, %f\n", inter.is_hit, inter.t);
     if (!inter.is_hit)
         return -1;
-    return scene->getGroupID(inter.obj_name);
+    return scene->getObjectID(inter.obj_name);
 }
 
 std::pair<int, int> MainEditorProxy::checkVertexHit(const VernonVector2 &screen_pos) {
@@ -732,7 +734,7 @@ std::pair<int, int> MainEditorProxy::checkVertexHit(const VernonVector2 &screen_
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
         return {-1, -1};
-    return std::pair<int, int>(scene->getGroupID(inter.obj_name), inter.vertex_id);
+    return std::pair<int, int>(scene->getObjectID(inter.obj_name), inter.vertex_id);
 }
 
 std::pair<int, uint64_t> MainEditorProxy::checkEdgeHit(const VernonVector2 &screen_pos) {
@@ -753,7 +755,7 @@ std::pair<int, uint64_t> MainEditorProxy::checkEdgeHit(const VernonVector2 &scre
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
         return {-1, -1};
-    return std::pair<int, uint64_t>(scene->getGroupID(inter.obj_name), inter.edge_id);
+    return std::pair<int, uint64_t>(scene->getObjectID(inter.obj_name), inter.edge_id);
 }
 
 std::pair<int, int> MainEditorProxy::checkFaceHit(const VernonVector2 &screen_pos) {
@@ -774,7 +776,7 @@ std::pair<int, int> MainEditorProxy::checkFaceHit(const VernonVector2 &screen_po
     scene->rayIntersect(ray, inter);
     if (!inter.is_hit)
         return std::pair<int, int>(-1, -1);
-    return std::pair<int, int>(scene->getGroupID(inter.obj_name), inter.face_id);
+    return std::pair<int, int>(scene->getObjectID(inter.obj_name), inter.face_id);
 }
 
 void MainEditorProxy::checkCoordinatorHit(const VernonVector2 &screen_pos) {
@@ -829,6 +831,20 @@ void MainEditorProxy::loadGLTF(const std::string &filename) {
     // gltf.loadGLTF(filename);
     gltf.addToScene(scene.get());
 }
+
+void MainEditorProxy::smooth(int level, bool is_global_smooth) {
+    for (auto &obj_id : selected_obj_group) {
+        scene->getObjects()[obj_id]->smooth(level, is_global_smooth);
+    }
+}
+
+void MainEditorProxy::applyMaterial() {}
+
+void MainEditorProxy::resetMaterial() {}
+
+void MainEditorProxy::applyPhysicalTrait() {}
+
+void MainEditorProxy::resetPhysicalTrait() {}
 
 void MainEditorProxy::updateSceneHierarchy() {
     for (auto &obj : scene->getObjects()) {
@@ -969,62 +985,33 @@ void MainEditorProxy::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_PROGRAM_POINT_SIZE);
     scene->render();
-    if (selected_obj_group.size()) {
-        for (auto &g_id : selected_obj_group) {
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            for (auto &o_id : obj_id) {
-                scene->getObjects()[o_id]->renderSilhouette();
-            }
-        }
+    for (auto &obj_id : selected_obj_group) {
+        scene->getObjects()[obj_id]->renderSilhouette();
     }
     glClear(GL_DEPTH_BUFFER_BIT);
-    for (auto &f_group : selected_face_group) {
-        int g_id = f_group.first;
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightFaces(f_group.second);
-        }
+    for (auto &v_group : selected_vertex_group) {
+        int obj_id = v_group.first;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightVertices(v_group.second);
     }
     for (auto &e_group : selected_edge_group) {
-        int g_id = e_group.first;
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightEdges(e_group.second);
-        }
+        int obj_id = e_group.first;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightEdges(e_group.second);
     }
-    for (auto &v_group : selected_vertex_group) {
-        int g_id = v_group.first;
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightVertices(v_group.second);
-        }
+    for (auto &f_group : selected_face_group) {
+        int obj_id = f_group.first;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightFaces(f_group.second);
     }
-    if (highlight_vertex_group.size()) {
-        for (auto &v_group : highlight_vertex_group) {
-            int g_id = v_group.first;
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            for (auto &o_id : obj_id) {
-                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightVertices(v_group.second);
-            }
-        }
+    for (auto &v_group : highlight_vertex_group) {
+        int obj_id = v_group.first;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightVertices(v_group.second);
     }
-    if (highlight_edge_group.size()) {
-        for (auto &e_group : highlight_edge_group) {
-            int g_id = e_group.first;
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            for (auto &o_id : obj_id) {
-                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightEdges(e_group.second);
-            }
-        }
+    for (auto &e_group : highlight_edge_group) {
+        int obj_id = e_group.first;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightEdges(e_group.second);
     }
-    if (highlight_face_group.size()) {
-        for (auto &f_group : highlight_face_group) {
-            int g_id = f_group.first;
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            for (auto &o_id : obj_id) {
-                std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->hightlightFaces(f_group.second);
-            }
-        }
+    for (auto &f_group : highlight_face_group) {
+        int obj_id = f_group.first;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightFaces(f_group.second);
     }
 
     if (active_stroke)
@@ -1072,12 +1059,9 @@ void MainEditorProxy::render() {
  */
 
 void MainEditorProxy::subdivision(int level) {
-    for (auto &g_id : selected_obj_group) {
-        std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-        for (auto &o_id : obj_id) {
-            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                ->subdivision(CATNULLCLARK_SUBDIVISION, level);
-        }
+    for (auto &obj_id : selected_obj_group) {
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+            ->subdivision(CATNULLCLARK_SUBDIVISION, level);
     }
 }
 
@@ -1120,18 +1104,22 @@ void MainEditorProxy::activeStroke(StrokeType type) {
 bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
     if (selected_obj_group.size()) {
         int size = 0;
-        VernonVector3 centroid(VernonVector3::Zero());
-        Transform *transform = nullptr;
-        for (auto &g_id : selected_obj_group) {
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            size += obj_id.size();
-            for (auto &o_id : obj_id) {
-                centroid += scene->getObjects()[o_id]->centroid;
-                scene->getObjects()[o_id]->setCoordMode(WorldCoordinate);
-                transform = scene->getObjects()[o_id]->getCurrenTransform();
-            }
+        unordered_set<int> group_ids;
+        for (auto &obj_id : selected_obj_group) {
+            group_ids.insert(scene->getGroupID(obj_id));
         }
-        centroid /= size;
+        Transform *transform = nullptr;
+        // select a group
+        if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
+            int group_id = *(group_ids.begin());
+            transform = scene->getObjectGroup()[group_id]->getCurrenTransform();
+        } else { // select mixed items, maybe objects or groups or both
+            tmp_primitive_group.reset(new PrimitiveGroup<Primitive>());
+            for (auto &obj_id : selected_obj_group) {
+                tmp_primitive_group->packIntoGroup(scene->getObjects()[obj_id].get());
+            }
+            transform = tmp_primitive_group->getCurrenTransform();
+        }
         std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
@@ -1145,22 +1133,25 @@ bool MainEditorProxy::setupVertexCoordinate(CoordinateMode mode) {
         int size = 0;
         VernonVector3 centroid(VernonVector3::Zero());
         Transform *transform = nullptr;
-        for (auto &vertex_group : selected_vertex_group) {
-            int g_id = vertex_group.first;
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            size += obj_id.size();
-            for (auto &o_id : obj_id) {
+        if (selected_vertex_group.size() == 1 && selected_vertex_group.begin()->second.size() == 1) {
+            // select one vertex on one object
+            int obj_id = selected_vertex_group.begin()->first;
+            int v_id = *(selected_vertex_group.begin()->second.begin());
+            transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                            ->getVertices()[v_id]
+                            ->getCurrenTransform();
+        } else {
+            // select multiple object or multiple vertices
+            tmp_primitive_group.reset(new PrimitiveGroup<Primitive>());
+            for (auto &vertex_group : selected_vertex_group) {
+                int obj_id = vertex_group.first;
                 for (auto &v_id : vertex_group.second) {
-                    centroid += std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                                    ->getVertices()[v_id]
-                                    ->centroid;
-                    transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                                    ->getVertices()[v_id]
-                                    ->getCurrenTransform();
+                    tmp_primitive_group->packIntoGroup(
+                        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->getVertices()[v_id]);
                 }
             }
+            transform = tmp_primitive_group->getCurrenTransform();
         }
-        centroid /= size;
         std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
@@ -1174,22 +1165,25 @@ bool MainEditorProxy::setupEdgeCoordinate(CoordinateMode mode) {
         int size = 0;
         VernonVector3 centroid(VernonVector3::Zero());
         Transform *transform = nullptr;
-        for (auto &edge_group : selected_edge_group) {
-            int g_id = edge_group.first;
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            size += obj_id.size();
-            for (auto &o_id : obj_id) {
+        if (selected_edge_group.size() == 1 && selected_edge_group.begin()->second.size() == 1) {
+            // select one edge on one object
+            int obj_id = selected_edge_group.begin()->first;
+            uint64_t e_id = *(selected_edge_group.begin()->second.begin());
+            transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                            ->getUniqueEdges()[e_id]
+                            ->getCurrenTransform();
+        } else {
+            // select multiple object or multiple edges
+            tmp_primitive_group.reset(new PrimitiveGroup<Primitive>());
+            for (auto &edge_group : selected_edge_group) {
+                int obj_id = edge_group.first;
                 for (auto &e_id : edge_group.second) {
-                    centroid += std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                                    ->getUniqueEdges()[e_id]
-                                    ->centroid;
-                    transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                                    ->getUniqueEdges()[e_id]
-                                    ->getCurrenTransform();
+                    tmp_primitive_group->packIntoGroup(
+                        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->getUniqueEdges()[e_id]);
                 }
             }
+            transform = tmp_primitive_group->getCurrenTransform();
         }
-        centroid /= size;
         std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
@@ -1203,21 +1197,25 @@ bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
         int size = 0;
         VernonVector3 centroid(VernonVector3::Zero());
         Transform *transform = nullptr;
-        for (auto &face_group : selected_face_group) {
-            int g_id = face_group.first;
-            std::unordered_set<int> &obj_id = scene->getObjectInGroup(g_id);
-            size += obj_id.size();
-            for (auto &o_id : obj_id) {
+        if (selected_face_group.size() == 1 && selected_face_group.begin()->second.size() == 1) {
+            // select one face on one object
+            int obj_id = selected_face_group.begin()->first;
+            int f_id = *(selected_face_group.begin()->second.begin());
+            transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                            ->getFaces()[f_id]
+                            ->getCurrenTransform();
+        } else {
+            // select multiple object or multiple faces
+            tmp_primitive_group.reset(new PrimitiveGroup<Primitive>());
+            for (auto &face_group : selected_face_group) {
+                int obj_id = face_group.first;
                 for (auto &f_id : face_group.second) {
-                    centroid +=
-                        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])->getFaces()[f_id]->centroid;
-                    transform = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[o_id])
-                                    ->getFaces()[f_id]
-                                    ->getCurrenTransform();
+                    tmp_primitive_group->packIntoGroup(
+                        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->getFaces()[f_id]);
                 }
             }
+            transform = tmp_primitive_group->getCurrenTransform();
         }
-        centroid /= size;
         std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
@@ -1415,8 +1413,8 @@ bool MainEditorProxy::checkSelectedFaceRegion(const VernonVector2 &start_pos, co
     int face_size = relations.face_id.size();
     std::cout << "select face size=" << face_size << std::endl;
     for (int i = 0; i < face_size; ++i) {
-        int g_id = 0; // scene->getGroupID(relations.obj_name[i]);
-        selected_face_group[g_id].insert(relations.face_id[i]);
+        int obj_id = scene->getObjectID(relations.obj_name[i]);
+        selected_face_group[obj_id].insert(relations.face_id[i]);
         std::cout << "face id=" << relations.face_id[i] << std::endl;
     }
     return true;
@@ -1448,8 +1446,8 @@ bool MainEditorProxy::checkSelectedEdgeRegion(const VernonVector2 &start_pos, co
     int edge_size = relations.edge_id.size();
     std::cout << "select edge size=" << edge_size << std::endl;
     for (int i = 0; i < edge_size; ++i) {
-        int g_id = 0; // scene->getGroupID(relations.obj_name[i]);
-        selected_edge_group[g_id].insert(relations.edge_id[i]);
+        int obj_id = scene->getObjectID(relations.obj_name[i]);
+        selected_edge_group[obj_id].insert(relations.edge_id[i]);
         std::cout << "edge id=" << relations.edge_id[i] << std::endl;
     }
     return true;
@@ -1481,8 +1479,8 @@ bool MainEditorProxy::checkSelectedVertexRegion(const VernonVector2 &start_pos, 
     int vertex_size = relations.vertex_id.size();
     std::cout << "select vertex size=" << vertex_size << std::endl;
     for (int i = 0; i < vertex_size; ++i) {
-        int g_id = 0; // scene->getGroupID(relations.obj_name[i]);
-        selected_vertex_group[g_id].insert(relations.vertex_id[i]);
+        int obj_id = scene->getObjectID(relations.obj_name[i]);
+        selected_vertex_group[obj_id].insert(relations.vertex_id[i]);
         std::cout << "vertex id=" << relations.vertex_id[i] << std::endl;
     }
     return true;

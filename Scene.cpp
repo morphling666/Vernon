@@ -45,7 +45,6 @@ void Scene::serialize(BinarySerializer &s) {
     s << scene_name << renderMode;
     // s << render_view << enableGlobalIllumination;
     // s << objects << object_to_index << current_object_ids;
-    s << object_to_group << selected_groups << current_group_ids;
     // s << cameras << camera_name_to_id << lights << light_name_to_id;
 }
 
@@ -58,7 +57,6 @@ void Scene::deserialize(BinaryDeserializer &s) {
     // s >> object_to_index;
     s >> current_object_ids;
     s >> object_to_group;
-    s >> selected_groups;
     s >> current_group_ids;
     // s >> cameras;
     s >> camera_name_to_id;
@@ -72,11 +70,7 @@ void Scene::bvhRebuild() {
         objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size(), BVHTree::HLBVH);
 }
 
-void Scene::objectUpdate() {
-    if (!selected_groups.size())
-        return;
-    bvhRebuild();
-}
+void Scene::objectUpdate() { bvhRebuild(); }
 
 void Scene::deleteObject(std::shared_ptr<Object> &obj) {
     if (object_to_index.find(obj) != object_to_index.end()) {
@@ -108,11 +102,7 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     std::string obj_name = "Object_" + std::to_string(index);
     obj_name_to_index[obj_name] = index;
     obj->setName(obj_name);
-    // per object per group in initial state
-    unordered_set<int> tmp;
-    tmp.insert(index);
     cout << "allocate obj id=" << index << endl;
-    packToGroup(tmp);
     bvhRebuild();
     BoundBox3f aabb_orig = bvh.getRootBoundBox();
     for (auto &camera : cameras)
@@ -130,39 +120,6 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     // vertex, camera.position);
 }
 
-void Scene::packSelectedToGroup() {
-    // nothing selected or only one group been selected, need not to pack
-    if (selected_groups.size() < 2)
-        return;
-
-    std::unordered_set<int> obj_ids;
-    for (auto &group_id : selected_groups) {
-        for (auto &obj_id : group_to_object[group_id]) {
-            obj_ids.insert(obj_id);
-        }
-        group_to_object.erase(group_id);
-        //        group_to_coord[group_id].reset();
-        //        group_to_coord.erase(group_id);
-        current_group_ids.erase(group_id);
-    }
-    int group_id = packToGroup(obj_ids);
-    if (group_id == -1) {
-        cout << "error, empty group" << endl;
-        return;
-    }
-    selected_groups.clear();
-    selected_groups.insert(group_id);
-}
-
-void Scene::unpackSelectedGroup() {
-    if (!selected_groups.size())
-        return;
-    for (auto &group_id : selected_groups) {
-        unpackGroup(group_id);
-    }
-    selected_groups.clear();
-}
-
 int Scene::allocateGroupID() {
     //    vector<int> nums;
     //    for (auto &group_id: current_group_ids)
@@ -174,59 +131,46 @@ int Scene::allocateGroupID() {
 int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     if (!obj_ids.size())
         return -1;
-    Vector3f origin(0.0, 0.0, 0.0);
     int group_id = allocateGroupID();
     cout << "allocate group=" << group_id << endl;
     current_group_ids.insert(group_id);
-    BoundBox3f box;
-    for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
-        int obj_id = *it;
-        object_to_group[obj_id] = group_id;
-        origin += objects[obj_id]->getCentriod();
-        box.Union(objects[obj_id]->getBoundBox());
+    std::string group_name = "ObjectGroup_" + std::to_string(group_id);
+    PrimitiveGroup<Object> *obj_group = new PrimitiveGroup<Object>(nullptr);
+    obj_group->setName(group_name);
+    group_name_to_index[group_name] = group_id;
+    for (auto &id : obj_ids) {
+        // if object already in another group, unpack from that group, then pack into current group
+        if (object_to_group.find(id) != object_to_group.end() && object_to_group[id] != group_id) {
+            object_group[object_to_group[id]]->unpackFromGroup(objects[id]->name);
+        }
+        obj_group->packIntoGroup(objects[id].get());
+        object_to_group[id] = group_id;
     }
-    origin /= obj_ids.size();
-    group_to_object[group_id] = obj_ids;
-    //    group_to_coord[group_id] = make_unique<CoordinateComponentor>();
-    //    group_to_coord[group_id]->updateOrigin(origin);
-    //    group_to_coord[group_id]->addToScene(this);
+    object_group[group_id] = obj_group;
     return group_id;
 }
 
 void Scene::unpackGroup(int group_id) {
-    unordered_set<int> obj_ids = group_to_object[group_id];
-    group_to_object.erase(group_id);
-    //    group_to_coord[group_id].reset();
-    //    group_to_coord.erase(group_id);
-    current_group_ids.erase(group_id);
-    for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
-        int obj_id = *it;
-        unordered_set<int> tmp;
-        tmp.insert(obj_id);
-        packToGroup(tmp);
+    for (auto &child : object_group[group_id]->children) {
+        int obj_id = obj_name_to_index[child.first];
+        object_to_group.erase(obj_id);
     }
+    current_group_ids.erase(group_id);
+    group_name_to_index.erase(object_group[group_id]->name);
+    object_group[group_id]->unpackGroup();
 }
 
 void Scene::deleteGroup(int group_id) {
-    unordered_set<int> obj_ids = group_to_object[group_id];
-    group_to_object.erase(group_id);
-    //    group_to_coord[group_id].reset();
-    //    group_to_coord.erase(group_id);
-    current_group_ids.erase(group_id);
-    for (auto it = obj_ids.begin(); it != obj_ids.end(); ++it) {
-        int obj_id = *it;
+    for (auto &child : object_group[group_id]->children) {
+        int obj_id = obj_name_to_index[child.first];
+        object_to_group.erase(obj_id);
         deleteObject(objects[obj_id]);
     }
+    current_group_ids.erase(group_id);
+    group_name_to_index.erase(object_group[group_id]->name);
+    delete object_group[group_id];
+    object_group.erase(group_id);
     cout << "delete group id=" << group_id << endl;
-}
-
-void Scene::deleteSelectedGroup() {
-    if (!selected_groups.size())
-        return;
-    for (auto &group_id : selected_groups) {
-        deleteGroup(group_id);
-    }
-    selected_groups.clear();
 }
 
 VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
@@ -340,34 +284,6 @@ void Scene::get_uv() {
     }
 }
 
-void Scene::smooth(int level, bool is_global) {
-    if (!current_window)
-        return;
-    for (auto &group_id : selected_groups) {
-        for (auto &index : group_to_object[group_id]) {
-            objects[index]->smooth(level, is_global);
-        }
-    }
-}
-
-void Scene::subdivision(int level) {
-    for (auto &group_id : selected_groups) {
-        for (auto &index : group_to_object[group_id]) {
-            objects[index]->subdivision(CATNULLCLARK_SUBDIVISION, level);
-            // dynamic_pointer_cast<PolygonMesh>(objects[index])->deleteFace(level - 1);
-            // dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
-            // for(int i=0;i<5000;++i) {
-            // dynamic_pointer_cast<PolygonMesh>(objects[index])->deleteFace(i);
-            // dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
-            //}
-            // dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
-            // dynamic_pointer_cast<PolygonMesh>(objects[index])->meshFinalized();
-            // shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
-            // poly->geodesicDistanceWithHeatFlow(0);
-        }
-    }
-}
-
 void Scene::genLOD(int level) {
     if (!current_window)
         return;
@@ -433,86 +349,6 @@ void Scene::initMotion(float fps) {
 void Scene::resetMotion() { motion.reset(); }
 
 void Scene::updateMotion() { motion.update(); }
-
-void Scene::applyMaterial() {
-    if (!selected_groups.size())
-        return;
-    Vector3f ambient(0.005, 0.005, 0.005);
-    Vector3f diffuse(0.5, 0.5, 0.5);
-    Vector3f specular(0.7937, 0.7937, 0.7937);
-    //    ambient.x() = current_window->getUI()->ambient_x->value();
-    //    ambient.y() = current_window->getUI()->ambient_y->value();
-    //    ambient.z() = current_window->getUI()->ambient_z->value();
-
-    //    diffuse.x() = current_window->getUI()->diffuse_x->value();
-    //    diffuse.y() = current_window->getUI()->diffuse_y->value();
-    //    diffuse.z() = current_window->getUI()->diffuse_z->value();
-
-    //    specular.x() = current_window->getUI()->specular_x->value();
-    //    specular.y() = current_window->getUI()->specular_y->value();
-    //    specular.z() = current_window->getUI()->specular_z->value();
-
-    for (auto &group_id : selected_groups) {
-        for (auto &index : group_to_object[group_id]) {
-            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
-            poly_obj->applyMaterial(make_shared<BlinnPhongMaterial>(ambient, diffuse, specular));
-        }
-    }
-}
-
-void Scene::applyPhysicalTrait() {
-    if (!selected_groups.size())
-        return;
-    PhysicalTraits trait = NONE_TRAIT;
-    BoundBoxType box_type = AXIS_ALIGNED_BOX;
-    //    if (current_window->getUI()->sphere_box->isChecked())
-    //        box_type = SPHERE_BOX;
-
-    //    for (auto &group_id: selected_groups) {
-    //        for (auto &index : group_to_object[group_id]) {
-    //            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
-    //            if (current_window->getUI()->cloth->isChecked()) {
-    //                trait = CLOTH;
-    //                poly_obj->applyPhysicalTrait(make_shared<Cloth>(box_type));
-    //            }
-    //            else if (current_window->getUI()->rigid_body->isChecked()) {
-    //                trait = RIGID_BODY;
-    //                poly_obj->applyPhysicalTrait(make_shared<RigidBody>(box_type));
-    //            }
-    //            else if (current_window->getUI()->elastic_body->isChecked()) {
-    //                trait = ELASTIC_BODY;
-    //                poly_obj->applyPhysicalTrait(make_shared<ElasticBody>(box_type));
-    //            }
-    //            else if (current_window->getUI()->fluid->isChecked()) {
-    //                trait = FLUID;
-    //                //poly_obj->applyPhysicalTrait(make_shared<Fluid>(box_type));
-    //                poly_obj->applyPhysicalTrait(make_shared<Liquid>(box_type));
-    //            }
-    //        }
-    //    }
-}
-
-void Scene::resetPhysicalTrait() {
-    if (!selected_groups.size())
-        return;
-
-    for (auto &group_id : selected_groups) {
-        for (auto &index : group_to_object[group_id]) {
-            shared_ptr<PolygonMesh> poly_obj = dynamic_pointer_cast<PolygonMesh>(objects[index]);
-            poly_obj->resetPhysicalTrait();
-        }
-    }
-}
-
-void Scene::resetMaterial() {
-    if (!selected_groups.size())
-        return;
-    for (auto &group_id : selected_groups) {
-        for (auto &index : group_to_object[group_id]) {
-            dynamic_pointer_cast<PolygonMesh>(objects[index])->resetMaterial();
-        }
-    }
-}
 
 void Scene::faceCulling(const ViewField &region) {}
 

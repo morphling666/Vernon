@@ -54,23 +54,26 @@ public:
     void deleteObject(std::shared_ptr<Object> &obj);
     // group related functions
     int allocateGroupID();
-    void packSelectedToGroup();
-    void unpackSelectedGroup();
     int packToGroup(std::unordered_set<int> &obj_ids);
     void unpackGroup(int group_id);
-    void deleteSelectedGroup();
     void deleteGroup(int group_id);
-    void deleteGroupObject(int obj_id);
 
     void objectUpdate();
     VernonResult loadObject(const std::string &objPath, objectType type = POLY_MESH);
     void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     void animationStart() { animation_init = true; }
     void animationPlay(float ts);
-    std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
-    std::unordered_set<int> &getObjectInGroup(int group_id) { return group_to_object[group_id]; }
+    // std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
+    std::unordered_set<int> getObjectInGroup(int group_id) {
+        std::unordered_set<int> obj_ids;
+        for (auto &child : object_group[group_id]->children) {
+            obj_ids.insert(obj_name_to_index[child.first]);
+        }
+        return obj_ids;
+    }
     std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
     std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return objects; }
+    std::unordered_map<int, PrimitiveGroup<Object> *> &getObjectGroup() { return object_group; }
     BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
     // light related functions
     void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
@@ -131,16 +134,10 @@ public:
     }
     std::vector<float> &getLightCoeff() { return light_coeff; }
     void get_uv();
-    void smooth(int level, bool is_global);
-    void subdivision(int level);
     void genLOD(int level);
     void initMotion(float fps);
     void resetMotion();
     void updateMotion();
-    void applyMaterial();
-    void resetMaterial();
-    void applyPhysicalTrait();
-    void resetPhysicalTrait();
     template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<Intersection, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
@@ -153,7 +150,24 @@ public:
         bvh.regionSelect(region, relations, filter);
     }
     void faceCulling(const ViewField &region);
-    int getGroupID(const std::string &obj_name) { return object_to_group[obj_name_to_index[obj_name]]; }
+    inline int getGroupID(int obj_id) {
+        if (object_to_group.find(obj_id) != object_to_group.end())
+            return object_to_group[obj_id];
+        return -1;
+    }
+    inline int getGroupID(const std::string &obj_name) {
+        if (obj_name_to_index.find(obj_name) != obj_name_to_index.end()) {
+            int obj_id = obj_name_to_index[obj_name];
+            return getGroupID(obj_id);
+        }
+        return -1;
+    }
+    inline int getObjectID(const std::string &obj_name) {
+        if (obj_name_to_index.find(obj_name) != obj_name_to_index.end()) {
+            return obj_name_to_index[obj_name];
+        }
+        return -1;
+    }
     void bvhRebuild();
     void getRegionSelectFaces(const ViewField &region, std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
@@ -167,14 +181,16 @@ private:
     bool enableGlobalIllumination;
 
     QOpenGLWidget *current_window;
+    // objects
     std::unordered_map<std::string, int> obj_name_to_index;
     std::unordered_map<int, std::shared_ptr<Object>> objects;
     std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
     std::unordered_set<int> current_object_ids;
+    // objects group
+    std::unordered_map<std::string, int> group_name_to_index;
+    std::unordered_map<int, PrimitiveGroup<Object> *> object_group;
     std::unordered_map<int, int> object_to_group;
-    std::unordered_map<int, std::unordered_set<int>> group_to_object;
     // selected objects set
-    std::unordered_set<int> selected_groups;
     std::unordered_set<int> current_group_ids;
     // terrain
     std::unique_ptr<Terrain> terrain;
@@ -201,9 +217,6 @@ private:
 
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
-
-    int screenWidth;
-    int screenHeight;
 };
 
 struct BRDF {
