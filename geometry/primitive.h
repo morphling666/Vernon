@@ -78,18 +78,15 @@ FIELD(coord_mode, Primitive,
 FIELD_END
 CLASS_REFLECTION_END
 
-class PrimitiveGroup : public Primitive {
+template <typename T> class PrimitiveGroup : public Primitive {
 public:
     PrimitiveGroup(Primitive *parent_ = nullptr) : Primitive(parent_) {}
-    inline Primitive *getPrimitive(const std::string &name_) { return children[name_]; }
-    inline void packPrimitive(Primitive *p) {
-        setParent(p->parent);
-        p->setParent(this);
-    }
-    inline void unpackPrimitive(const std::string &name_) { children[name_]->setParent(parent); }
+    inline T *getPrimitive(const std::string &name_) { return dynamic_cast<T *>(children[name_]); }
+    inline void packIntoGroup(T *p) { p->setParent(this); }
+    inline void unpackFromGroup(const std::string &name_) { children[name_]->setParent(parent); }
     inline void unpackGroup() {
         for (auto &child : children)
-            unpackPrimitive(child.first);
+            unpackFromGroup(child.first);
     }
 };
 

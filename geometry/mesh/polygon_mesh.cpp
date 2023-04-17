@@ -88,6 +88,7 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
 void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
     bvh.rayIntersect(ray, mesh_inter);
+    mesh_inter.obj_name = name;
     /*mesh_inter.t = numeric_limits<float>::max();
     int size = faces_index.size();
     for (int i = 0; i < size; ++i) {
@@ -197,6 +198,23 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
 void PolygonMesh::regionSelection(ViewField &region, SurfaceRelation &relation,
                                   std::function<bool(SurfaceRelationType)> filter) {
     bvh.regionSelect(region, relation, filter);
+    if (relation.type == OBJECT_RELATION) {
+        int size = static_cast<SurfaceObjectRelation &>(relation).relation.size();
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceObjectRelation &>(relation).obj_name.emplace_back(name);
+    } else if (relation.type == MESHFACE_RELATION) {
+        int size = static_cast<SurfaceFaceRelation &>(relation).relation.size();
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceFaceRelation &>(relation).obj_name.emplace_back(name);
+    } else if (relation.type == MESHEDGE_RELATION) {
+        int size = static_cast<SurfaceEdgeRelation &>(relation).relation.size();
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceEdgeRelation &>(relation).obj_name.emplace_back(name);
+    } else if (relation.type == MESHVERTEX_RELATION) {
+        int size = static_cast<SurfaceVertexRelation &>(relation).relation.size();
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceVertexRelation &>(relation).obj_name.emplace_back(name);
+    }
 }
 
 void PolygonMesh::initShader() {

@@ -232,6 +232,7 @@ void MainEditorWindow::loadObject() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Object File", ".", "*.obj");
     string filename = objFilename.toStdString();
     proxy.loadObject(filename);
+    updateHierarchy();
 }
 
 void MainEditorWindow::set_display_mode() {
@@ -252,12 +253,14 @@ void MainEditorWindow::reconstruct_mesh() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Points Cloud File", ".", "*.obj");
     string filename = objFilename.toStdString();
     proxy.reconstructObject(filename);
+    updateHierarchy();
 }
 
 void MainEditorWindow::loadGLTF() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
     string filename = objFilename.toStdString();
     proxy.loadGLTF(filename);
+    updateHierarchy();
 }
 
 void MainEditorWindow::set_delaunay() {
@@ -279,11 +282,13 @@ void MainEditorWindow::set_smooth_level() {
     //    int level = ui->smoothLevel->value();
     //    bool is_global = ui->globalSmooth->isChecked();
     //    ui->mainEditorViewer->set_smooth_level(level, is_global);
+    proxy.smooth(1);
 }
 
 void MainEditorWindow::set_subdivision_level() {
     //    int level = ui->Subdivsion->value();
     //    ui->mainEditorViewer->set_subdivision_level(level);
+    proxy.subdivision(1);
 }
 
 void MainEditorWindow::get_uvmap() {
@@ -327,13 +332,9 @@ void MainEditorWindow::simulation_reset() {
     // ui->mainEditorViewer->simulation_reset();
 }
 
-void MainEditorWindow::material_apply() {
-    // ui->mainEditorViewer->material_apply();
-}
+void MainEditorWindow::material_apply() { proxy.applyMaterial(); }
 
-void MainEditorWindow::material_reset() {
-    // ui->mainEditorViewer->material_reset();
-}
+void MainEditorWindow::material_reset() { proxy.resetMaterial(); }
 
 void MainEditorWindow::property_apply() {
     // ui->mainEditorViewer->property_apply();

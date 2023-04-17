@@ -156,6 +156,11 @@ public:
     void setEditMode(MainEditorState state);
     void reconstructObject(const std::string &filename);
     void loadGLTF(const std::string &filename);
+    void smooth(int level, bool is_global_smooth = false);
+    void applyMaterial();
+    void resetMaterial();
+    void applyPhysicalTrait();
+    void resetPhysicalTrait();
     void subdivision(int level);
     void activeStroke(StrokeType type);
     void rollBack();
@@ -174,6 +179,11 @@ private:
     bool rayIntersection(const Ray3f &ray);
     VernonVector3 screenSpaceToGlobal(const VernonVector3 &screen_pos);
     VernonVector2 globalSpaceToScreen(const VernonVector3 &position);
+    bool tryToSelectObject(const VernonVector2 &screen_pos, bool increment = false);
+    bool tryToSelectVertex(const VernonVector2 &screen_pos, bool increment = false);
+    bool tryToSelectEdge(const VernonVector2 &screen_pos, bool increment = false);
+    bool tryToSelectFace(const VernonVector2 &screen_pos, bool increment = false);
+
     bool setupObjectCoordinate(CoordinateMode mode);
     bool setupVertexCoordinate(CoordinateMode mode);
     bool setupEdgeCoordinate(CoordinateMode mode);
@@ -207,6 +217,8 @@ private:
     MainEditorState cur_state;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<CoordinateComponentor> coordinator;
+    std::unique_ptr<PrimitiveGroup<Primitive>> tmp_primitive_group;
+
     std::unique_ptr<Stroke> active_stroke;
 
     std::unordered_set<int> selected_obj_group;
