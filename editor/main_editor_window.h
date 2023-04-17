@@ -23,6 +23,7 @@ public:
     explicit MainEditorWindow(QWidget *parent = nullptr);
     void resizeEvent(QResizeEvent *event) override;
     void addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim);
+    void clearHierarchy();
     void updateHierarchy();
     ~MainEditorWindow();
     Vernon::MainEditorProxy proxy;
