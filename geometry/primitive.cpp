@@ -32,6 +32,18 @@ void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) {
     transform.transform(trans);
 }
 
+void Primitive::setParent(Primitive *parent_) {
+    if (parent == parent_)
+        return;
+    if (parent_) {
+        transform.setParent(&parent_->transform);
+        parent_->addChild(this);
+    } else if (parent) {
+        parent->removeChild(this);
+    }
+    parent = parent_;
+}
+
 void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
     VernonLocker *identifier = new VernonLocker("Identifier", widget);
     identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);

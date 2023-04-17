@@ -7,65 +7,6 @@
 
 namespace Vernon {
 
-void createWidget(QWidget *widget, QGridLayout *layout, HalfEdgeVertex &v) {
-    QLabel *id_label = new QLabel(widget);
-    id_label->setText("Identifier");
-    id_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    id_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(id_label, 0, 0, 1, 1);
-
-    QLineEdit *text = new QLineEdit(widget);
-    text->setText(QString(v.name.data()));
-    text->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(text, 0, 1, 1, 3);
-
-    QLabel *pos_label = new QLabel(widget);
-    pos_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    pos_label->setText("Position");
-    pos_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(pos_label, 1, 0, 1, 1);
-
-    QDoubleSpinBox *box_x = new QDoubleSpinBox(widget);
-    box_x->setValue(v.position.x());
-    box_x->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(box_x, 1, 1, 1, 1);
-
-    QDoubleSpinBox *box_y = new QDoubleSpinBox(widget);
-    box_y->setValue(v.position.y());
-    box_y->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(box_y, 1, 2, 1, 1);
-
-    QDoubleSpinBox *box_z = new QDoubleSpinBox(widget);
-    box_z->setValue(v.position.z());
-    box_z->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(box_z, 1, 3, 1, 1);
-
-    QLabel *trans_mode = new QLabel(widget);
-    trans_mode->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    trans_mode->setText("Coordinator");
-    trans_mode->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(trans_mode, 2, 0, 1, 1);
-
-    QComboBox *box = new QComboBox(widget);
-    QStringList mode;
-    mode << "World Coord"
-         << "Parent Coord"
-         << "Local Coord";
-    box->addItems(mode);
-    box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(box, 2, 1, 1, 3);
-
-    layout->setColumnStretch(0, 1);
-    layout->setColumnStretch(1, 1);
-    layout->setColumnStretch(2, 1);
-    layout->setColumnStretch(3, 1);
-
-    layout->setRowStretch(0, 1);
-    layout->setRowStretch(1, 1);
-    layout->setRowStretch(2, 1);
-    layout->setRowStretch(3, 17);
-}
-
 MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(ObjectEditMode) {
     scene.reset(new Scene());
     transition<const VernonVector2 &>(

@@ -95,7 +95,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
     std::vector<VernonVector2> textures;
     std::string cur_mesh_group_name = "VernonDefaultMeshGroup";
 
-    MaterialGroup current_mesh_group(&obj);
+    MaterialGroup current_mesh_group;
     int vertex_id = 0;
     int face_id = 0;
     std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> materials;

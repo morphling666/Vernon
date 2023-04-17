@@ -22,17 +22,7 @@ struct Primitive {
         regionSelection(region, relation, filter);
     }
     virtual ~Primitive() {}
-    virtual void setParent(Primitive *parent_) {
-        if (parent == parent_)
-            return;
-        if (parent_) {
-            transform.setParent(&parent_->transform);
-            parent_->addChild(this);
-        } else if (parent) {
-            parent->removeChild(this);
-        }
-        parent = parent_;
-    }
+    virtual void setParent(Primitive *parent_);
     virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
     inline void addChild(Primitive *p) { children[p->name] = p; }
     inline void removeChild(Primitive *p) { children.erase(p->name); }

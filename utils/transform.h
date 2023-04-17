@@ -63,8 +63,6 @@ public:
     void rotateOnPosition(const Eigen::Matrix4f &rotat, Eigen::Vector3f &pos);
     void transformOnPosition(const Eigen::Matrix4f &trans, Eigen::Vector3f &pos);
 
-    void updateTransform();
-
     VernonVector3 mapFromWorldToLocalPoint(const VernonVector3 &world_pos);
     VernonVector3 mapFromLocalToWorldPoint(const VernonVector3 &local_pos);
     VernonVector3 mapFromParentToLocalPoint(const VernonVector3 &parent_pos);

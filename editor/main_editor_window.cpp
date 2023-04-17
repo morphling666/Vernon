@@ -214,7 +214,10 @@ void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *
     }
 }
 
+void MainEditorWindow::clearHierarchy() { hierarchy->clear(); }
+
 void MainEditorWindow::updateHierarchy() {
+    clearHierarchy();
     std::unordered_map<int, std::shared_ptr<Vernon::Object>> &objs = proxy.getObjects();
     for (auto &obj : objs) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);

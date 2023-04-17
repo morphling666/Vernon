@@ -701,6 +701,15 @@ void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
 
 void PolygonMesh::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
     Object::createWidget(widget, layout, row, locker);
+    QLabel *vertex_label = createLabel(widget, "Vertex Number: " + std::to_string(vertex_map.size()));
+    layout->addWidget(vertex_label, row, 0, 1, 2);
+    ++row;
+    QLabel *edge_label = createLabel(widget, "Edge Number: " + std::to_string(unique_edge_map.size()));
+    layout->addWidget(edge_label, row, 0, 1, 2);
+    ++row;
+    QLabel *face_label = createLabel(widget, "Face Number: " + std::to_string(face_map.size()));
+    layout->addWidget(face_label, row, 0, 1, 2);
+    ++row;
 }
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
@@ -2157,9 +2166,9 @@ void PolygonMesh::ComputeVertexNormal() {
 }
 
 void PolygonMesh::meshFinalized() {
-    // use for PolygonMesh simplify (qudric error algorithm)
     ComputeVertexNormal();
     centroid.setZero();
+    // use for PolygonMesh simplify (qudric error algorithm)
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         it->second->setParent(this);
@@ -2177,16 +2186,16 @@ void PolygonMesh::meshFinalized() {
     centroid /= vertex_map.size();
     transform.setOrigin(centroid);
     edge_pair.clear();
-    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
-        int u = it->first.first;
-        int v = it->first.second;
+    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
+        std::pair<int, int> uv = MeshEdge::getEdgeEndPoint(it->first);
+        it->second->setParent(this);
+        int u = uv.first;
+        int v = uv.second;
         EdgePair edgePair(u, v);
-        if (edge_pair.find(edgePair) == edge_pair.end()) {
-            updateEdgePair(edgePair);
-            edge_pair.insert(edgePair);
-            vector<int> adjacent_vert = *getAdjacentVertexOfEdge(u, v);
-            quadric_error.insert({edgePair, adjacent_vert});
-        }
+        updateEdgePair(edgePair);
+        edge_pair.insert(edgePair);
+        vector<int> adjacent_vert = *getAdjacentVertexOfEdge(u, v);
+        quadric_error.insert({edgePair, adjacent_vert});
     }
     render_buffer.resize(max_vert_idx * 16, 0.0f);
 
@@ -2219,6 +2228,7 @@ void PolygonMesh::meshFinalized() {
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
              ++face_iter) {
             int j = *face_iter;
+            face_map[j]->setParent(this);
             int face_vertex_size = faces_index[j].size();
             for (int i = 1; i < face_vertex_size - 1; ++i) {
                 int index_0 = faces_index[j][0];
@@ -2291,12 +2301,10 @@ void PolygonMesh::meshFinalized() {
                 unique_vertex_idx += 3;
             }
         }
-        group->second.setParent(this);
     }
     buildHierachyBoundBox();
     cout << "edge map size=" << edge_map.size() << endl;
     findBoundries();
-    // cout<<"final"<<endl;
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
@@ -2457,10 +2465,7 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         } else {
             HalfEdgeEdge *pos_edge = new HalfEdgeEdge(vertex_map[v]);
             HalfEdgeEdge *neg_edge = new HalfEdgeEdge(vertex_map[u]);
-            if (unique_edge_map.find(MeshEdge::getEdgeId(u, v)) == unique_edge_map.end()) {
-                unique_edge_map[MeshEdge::getEdgeId(u, v)] = new MeshEdge(pos_edge, neg_edge);
-                unique_edge_map[MeshEdge::getEdgeId(u, v)]->setParent(this);
-            }
+            unique_edge_map[MeshEdge::getEdgeId(u, v)] = new MeshEdge(pos_edge, neg_edge);
             pos_edge->pair = neg_edge;
             neg_edge->pair = pos_edge;
             edge_map[pair<int, int>(u, v)] = pos_edge;
@@ -2547,7 +2552,6 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
     if (idx >= static_cast<int>(faces_index.size()))
         faces_index.resize(idx + 1);
     face->centroid = face_center / size;
-    face->setParent(this);
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
     material_group[mesh_group_name].face_index.insert(idx);

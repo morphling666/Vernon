@@ -201,19 +201,11 @@ struct ExponentialMap {
 
 class PolygonMesh;
 
-// struct MeshIntersection : public Intersection {
-//    int face_index;
-//    Eigen::Vector3f hit_pos;
-//};
-
-struct MeshGroup : public Primitive {
-    MeshGroup(Primitive *parent_ = nullptr);
+struct MeshGroup {
+    MeshGroup();
     MeshGroup(const MeshGroup &mg);
     MeshGroup &operator=(const MeshGroup &mg);
 
-    // MeshIntersection rayIntersectWithMesh(Ray &ray);
-    // Intersection rayIntersect(Ray &ray);
-    void rayIntersection(const Ray3f &ray, Intersection &inter) override;
     std::unordered_set<int> face_index;
     std::unordered_set<int> vertex_index;
 
@@ -223,7 +215,7 @@ struct MeshGroup : public Primitive {
 };
 
 struct MaterialGroup : public MeshGroup {
-    MaterialGroup(Primitive *parent_ = nullptr);
+    MaterialGroup();
     MaterialGroup(const MaterialGroup &mg);
     MaterialGroup &operator=(const MaterialGroup &mg);
 
@@ -231,7 +223,7 @@ struct MaterialGroup : public MeshGroup {
 };
 
 struct PhysicalGroup : public MeshGroup {
-    PhysicalGroup(Primitive *parent_ = nullptr);
+    PhysicalGroup();
     PhysicalGroup(const PhysicalGroup &mg);
     PhysicalGroup &operator=(const PhysicalGroup &mg);
 

@@ -19,7 +19,7 @@ Sphere::Sphere(const Eigen::Vector3f &origin, float r) {
 }
 
 void Sphere::generateShpere() {
-    /*unique_ptr<ImplicitSurface> sphere_surface = make_unique<SphereSurface>(radius);
+    /* unique_ptr<ImplicitSurface> sphere_surface = make_unique<SphereSurface>(radius);
     float epislon = 0.1;
     float min_x = centroid.x() - radius - epislon;
     float min_y = centroid.y() - radius - epislon;

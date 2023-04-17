@@ -90,6 +90,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 DISTFILES += \
+    editor/test_editor.qml \
     tests/*.cpp \
     shaders/*.vert \
     shaders/*.frag \
