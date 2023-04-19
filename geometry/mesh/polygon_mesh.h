@@ -116,6 +116,8 @@ public:
     int addFace(const std::vector<int> &vert_idx, const std::string &mesh_group_name = "MeshGroup0");
     // delete vertex in mesh
     void deleteVertex(int idx);
+    // delete edge in mesh
+    void deleteEdge(uint64 idx);
     // delete face in mesh
     void deleteFace(int idx);
     // edge contraction in mesh

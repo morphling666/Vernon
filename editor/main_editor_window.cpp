@@ -159,6 +159,7 @@ void MainEditorWindow::setupHierarchyWidget() {
 
     grid_layout->addWidget(hierarchy);
     ui->hierarchy_contents->setLayout(grid_layout);
+    proxy.setHierarchyWidget(hierarchy);
 }
 
 void MainEditorWindow::setupAssetsWidget() {
@@ -218,6 +219,7 @@ void MainEditorWindow::clearHierarchy() { hierarchy->clear(); }
 
 void MainEditorWindow::updateHierarchy() {
     clearHierarchy();
+
     std::unordered_map<int, std::shared_ptr<Vernon::Object>> &objs = proxy.getObjects();
     for (auto &obj : objs) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);

@@ -35,11 +35,14 @@ void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) {
 void Primitive::setParent(Primitive *parent_) {
     if (parent == parent_)
         return;
+    if (parent) {
+        parent->removeChild(this);
+    }
     if (parent_) {
         transform.setParent(&parent_->transform);
         parent_->addChild(this);
-    } else if (parent) {
-        parent->removeChild(this);
+    } else {
+        transform.setParent(nullptr);
     }
     parent = parent_;
 }
