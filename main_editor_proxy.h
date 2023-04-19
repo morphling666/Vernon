@@ -23,6 +23,7 @@ enum MainEditorState : int {
     VertexTransformMode,
     EdgeTransformMode,
     FaceTransformMode,
+    MultiCutMode,
 };
 
 enum MainEditorAction { SelectVertex, SelectEdge, SelectFace, SelectStroke };
@@ -159,6 +160,8 @@ public:
     void reconstructObject(const std::string &filename);
     void loadGLTF(const std::string &filename);
     void smooth(int level, bool is_global_smooth = false);
+    void startMultiCut();
+    void startMeshCut();
     void applyMaterial();
     void resetMaterial();
     void applyPhysicalTrait();

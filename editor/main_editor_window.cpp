@@ -68,10 +68,21 @@ void MainEditorWindow::setupToolBars() {
     curve_tool->setText("Curve");
     curve_tool->setIcon(QIcon("./icons/curve.png"));
     curve_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    multicut_tool = new QToolButton;
+    multicut_tool->setText("MultiCut");
+    multicut_tool->setIcon(QIcon("./icons/knife.png"));
+    multicut_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    meshcut_tool = new QToolButton;
+    meshcut_tool->setText("MeshCut");
+    meshcut_tool->setIcon(QIcon("./icons/cut.png"));
+    meshcut_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     mode_bar->addWidget(cube_tool);
     mode_bar->addWidget(sphere_tool);
     mode_bar->addWidget(plane_tool);
     mode_bar->addWidget(curve_tool);
+    mode_bar->addSeparator();
+    mode_bar->addWidget(multicut_tool);
+    mode_bar->addWidget(meshcut_tool);
 }
 
 void MainEditorWindow::setupCentralWidget() {
@@ -192,6 +203,9 @@ void MainEditorWindow::setupSignalSlot() {
     connect(sphere_tool, SIGNAL(clicked()), this, SLOT(createSphere()));
     connect(plane_tool, SIGNAL(clicked()), this, SLOT(createPlane()));
     connect(curve_tool, SIGNAL(clicked()), this, SLOT(createCurve()));
+
+    connect(multicut_tool, SIGNAL(clicked()), this, SLOT(startMultiCut()));
+    connect(meshcut_tool, SIGNAL(clicked()), this, SLOT(startMeshCut()));
 }
 
 void MainEditorWindow::resizeEvent(QResizeEvent *event) {
@@ -318,6 +332,18 @@ void MainEditorWindow::createCurve() {}
 
 void MainEditorWindow::createPlane() {
     proxy.createBasicObject(Vernon::MeshPlane);
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
+}
+
+void MainEditorWindow::startMultiCut() {
+    proxy.startMultiCut();
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
+}
+
+void MainEditorWindow::startMeshCut() {
+    proxy.startMeshCut();
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }

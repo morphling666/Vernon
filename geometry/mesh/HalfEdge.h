@@ -38,6 +38,7 @@ struct MeshEdge : public Primitive {
     static inline std::pair<int, int> getEdgeEndPoint(uint64_t edge_id) {
         return std::pair<int, int>(edge_id >> 32, edge_id & 0x00000000ffffffffULL);
     }
+    inline bool isBoundary() { return positive_edge->isBoundary || negtive_edge->isBoundary; }
     HalfEdgeEdge *positive_edge;
     HalfEdgeEdge *negtive_edge;
     uint64_t edge_id;

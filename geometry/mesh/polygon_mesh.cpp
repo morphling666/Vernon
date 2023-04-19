@@ -2896,7 +2896,60 @@ void PolygonMesh::deleteFace(int idx) {
     cout << "delete end, max face_idx=" << max_face_idx << ",delete idx=" << idx << endl;
 }
 
-void PolygonMesh::deleteEdge(uint64 idx) { std::pair<int, int> end_points = MeshEdge::getEdgeEndPoint(idx); }
+void PolygonMesh::deleteEdge(uint64 idx) {
+    std::pair<int, int> end_points = MeshEdge::getEdgeEndPoint(idx);
+    int u = end_points.first;
+    int v = end_points.second;
+    unique_ptr<vector<HalfEdgeEdge *>> edge_set_u = getAdjacentEdge(u);
+    unique_ptr<vector<HalfEdgeEdge *>> edge_set_v = getAdjacentEdge(v);
+    if (edge_set_u->size() == 2 || edge_set_v->size() == 2) {
+        std::cout << "edge endpoint has only 2 edjacent vertex" << std::endl;
+        return;
+    }
+    if (!unique_edge_map[idx]->isBoundary()) {
+        HalfEdgeFace *pos_face = edge_map[std::pair<int, int>(u, v)]->face;
+        vertex_map[u]->edge = edge_map[std::pair<int, int>(u, v)]->prev->pair;
+        vertex_map[v]->edge = edge_map[std::pair<int, int>(v, u)]->prev->pair;
+        pos_face->edge = edge_map[std::pair<int, int>(u, v)]->next;
+        edge_map[std::pair<int, int>(u, v)]->prev->next = edge_map[std::pair<int, int>(v, u)]->next;
+        edge_map[std::pair<int, int>(v, u)]->next->prev = edge_map[std::pair<int, int>(u, v)]->prev;
+        edge_map[std::pair<int, int>(u, v)]->next->prev = edge_map[std::pair<int, int>(v, u)]->prev;
+        edge_map[std::pair<int, int>(v, u)]->prev->next = edge_map[std::pair<int, int>(u, v)]->next;
+
+        HalfEdgeFace *neg_face = edge_map[std::pair<int, int>(v, u)]->face;
+        int pos_face_id = pos_face->face_id;
+        int neg_face_id = neg_face->face_id;
+        if (pos_face_id != neg_face_id) {
+            int face_id = neg_face_id;
+            delete face_map[face_id];
+            face_map.erase(face_id);
+            faces_index[face_id].clear();
+            for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+                if (it->second.face_index.find(face_id) != it->second.face_index.end())
+                    it->second.face_index.erase(face_id);
+            }
+            face_index_usage.erase(face_id);
+        }
+        delete edge_map[std::pair<int, int>(u, v)];
+        delete edge_map[std::pair<int, int>(v, u)];
+        edge_map.erase(std::pair<int, int>(u, v));
+        edge_map.erase(std::pair<int, int>(v, u));
+        delete unique_edge_map[idx];
+        unique_edge_map.erase(idx);
+        HalfEdgeEdge *edge = pos_face->edge;
+        std::vector<int> new_vid;
+        do {
+            edge = edge->next;
+            edge->face = pos_face;
+            new_vid.emplace_back(edge->vertex->vertex_id);
+        } while (edge != pos_face->edge);
+        // faces_index
+        faces_index[pos_face_id].clear();
+        faces_index[pos_face_id] = new_vid;
+    } else {
+        std::cout << "not allow to delete boundary edge" << std::endl;
+    }
+}
 
 void PolygonMesh::deleteVertex(int idx) {
     HalfEdgeVertex *vert = vertex_map[idx];
@@ -3009,7 +3062,7 @@ void PolygonMesh::deleteVertex(int idx) {
             delete vertex_map[idx];
             vertex_map.erase(idx);
         } else {
-            std::cout << "do not delete boundary vertex" << std::endl;
+            std::cout << "not allow to delete boundary vertex" << std::endl;
         }
     }
     std::cout << "delete vertex end " << idx << std::endl;

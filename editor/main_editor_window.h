@@ -59,6 +59,9 @@ private:
     QToolButton *plane_tool;
     QToolButton *cone_tool;
     QToolButton *curve_tool;
+    // edite tool
+    QToolButton *multicut_tool;
+    QToolButton *meshcut_tool;
     // stroke for modeling
     QToolButton *select_tool;
     QToolButton *engrave_tool;
@@ -82,6 +85,8 @@ public slots:
     void createCube();
     void createCurve();
     void createPlane();
+    void startMultiCut();
+    void startMeshCut();
     void set_display_mode();
     void status_update();
     void simulation_start();
