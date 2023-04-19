@@ -1,8 +1,6 @@
 #include <QGridLayout>
 
-#include "editor/main_editor_viewer.h"
-#include "editor/widget_creator.h"
-#include "main_editor_proxy.h"
+#include "editor/main_editor_window.h"
 #include "utils/gltf.h"
 
 namespace Vernon {
@@ -114,6 +112,16 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                     [this]() -> bool {
                         // scale object and display coordinator
                         return switchToPerspCamera();
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::ControlModifier, Qt::Key_G, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // pack object
+                        return packSelectedObject();
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::ControlModifier, Qt::Key_U, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // unpack object
+                        return unpackSelectedObject();
                     })
         .transition<const VernonVector2 &>(VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
                                            VertexEditMode,
@@ -259,6 +267,11 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 // inactive coordinator
                 return coordinateHighlight(screen_pos);
             })
+        .transition(VertexEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Backspace, KeyPress), VertexEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return deleteSelectedVertex();
+                    })
         .transition(VertexEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), VertexTransformMode,
                     [this]() -> bool {
                         // translate object and display coordinator
@@ -334,6 +347,11 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 // highlight hit component of coordinator
                 return coordinateHighlight(screen_pos);
             })
+        .transition(EdgeEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Backspace, KeyPress), EdgeEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        return deleteSelectedEdge();
+                    })
         .transition(EdgeEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), EdgeTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -409,6 +427,12 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                                // inactive coordinator
                                                return coordinateHighlight(screen_pos);
                                            })
+        .transition(FaceEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Backspace, KeyPress), FaceEditMode,
+                    [this]() -> bool {
+                        // scale object and display coordinator
+                        std::cout << "delete face" << std::endl;
+                        return deleteSelectedFace();
+                    })
         .transition(FaceEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_T, KeyPress), FaceTransformMode,
                     [this]() -> bool {
                         // scale object and display coordinator
@@ -592,7 +616,13 @@ bool MainEditorProxy::tryToSelectObject(const VernonVector2 &screen_pos, bool in
         return false;
     PolygonMesh *obj = std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id]).get();
     updatePropertyWidget(*obj);
-    selected_obj_group.insert(obj_id);
+    int group_id = scene->getGroupID(obj_id);
+    if (group_id == -1)
+        selected_obj_group.insert(obj_id);
+    else {
+        std::unordered_set<int> obj_ids = scene->getObjectInGroup(group_id);
+        selected_obj_group.insert(obj_ids.begin(), obj_ids.end());
+    }
     return true;
 }
 
@@ -636,6 +666,65 @@ bool MainEditorProxy::tryToSelectFace(const VernonVector2 &screen_pos, bool incr
         std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[f_id.first])->getFaces()[f_id.second];
     updatePropertyWidget(*face);
     selected_face_group[f_id.first].insert(f_id.second);
+    return true;
+}
+
+bool MainEditorProxy::packSelectedObject() {
+    scene->packToGroup(selected_obj_group);
+    return true;
+}
+
+bool MainEditorProxy::deleteSelectedObject() {
+    for (auto &obj_id : selected_obj_group) {
+        scene->deleteObject(scene->getObject(obj_id));
+    }
+    selected_obj_group.clear();
+    return true;
+}
+
+bool MainEditorProxy::deleteSelectedVertex() {
+    for (auto &vertex_group : selected_vertex_group) {
+        int obj_id = vertex_group.first;
+        for (auto &v_id : vertex_group.second) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->deleteVertex(v_id);
+        }
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
+    }
+    selected_vertex_group.clear();
+    return true;
+}
+
+bool MainEditorProxy::deleteSelectedEdge() {
+    for (auto &edge_group : selected_edge_group) {
+        int obj_id = edge_group.first;
+        for (auto &e_id : edge_group.second) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->deleteEdge(e_id);
+        }
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
+    }
+    selected_edge_group.clear();
+    return true;
+}
+
+bool MainEditorProxy::unpackSelectedObject() {
+    for (auto &obj_id : selected_obj_group) {
+        int group_id = scene->getGroupID(obj_id);
+        std::cout << "group id=" << group_id << std::endl;
+        if (group_id != -1)
+            scene->unpackGroup(group_id);
+    }
+    return true;
+}
+
+bool MainEditorProxy::deleteSelectedFace() {
+    for (auto &face_group : selected_face_group) {
+        int obj_id = face_group.first;
+        for (auto &f_id : face_group.second) {
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->deleteFace(f_id);
+        }
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->meshFinalized();
+    }
+    selected_face_group.clear();
     return true;
 }
 
@@ -878,6 +967,8 @@ void MainEditorProxy::bindWindw(const std::string &name, MainEditorViewer *windo
 
 void MainEditorProxy::setPropertyWidget(QWidget *widget) { property_widget = widget; }
 
+void MainEditorProxy::setHierarchyWidget(PrimitiveHierarchy *widget) { hierarchy_widget = widget; }
+
 void MainEditorProxy::initScene() {
     if (is_inited)
         return;
@@ -1110,6 +1201,7 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
         }
         Transform *transform = nullptr;
         // select a group
+        std::cout << "group id size=" << group_ids.size() << std::endl;
         if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
             int group_id = *(group_ids.begin());
             transform = scene->getObjectGroup()[group_id]->getCurrenTransform();

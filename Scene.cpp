@@ -158,6 +158,8 @@ void Scene::unpackGroup(int group_id) {
     current_group_ids.erase(group_id);
     group_name_to_index.erase(object_group[group_id]->name);
     object_group[group_id]->unpackGroup();
+    delete object_group[group_id];
+    object_group.erase(group_id);
 }
 
 void Scene::deleteGroup(int group_id) {

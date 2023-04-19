@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 class MainEditorViewer;
+class PrimitiveHierarchy;
 
 namespace Vernon {
 
@@ -111,6 +112,7 @@ public:
     void initScene();
     void bindWindw(const std::string &name, MainEditorViewer *window_);
     void setPropertyWidget(QWidget *widget);
+    void setHierarchyWidget(PrimitiveHierarchy *widget);
     template <typename ReflType> void updatePropertyWidget(ReflType &&obj) {
         QLayout *tmp_layout = property_widget->layout();
         if (tmp_layout) {
@@ -184,6 +186,13 @@ private:
     bool tryToSelectEdge(const VernonVector2 &screen_pos, bool increment = false);
     bool tryToSelectFace(const VernonVector2 &screen_pos, bool increment = false);
 
+    bool packSelectedObject();
+    bool unpackSelectedObject();
+    bool deleteSelectedObject();
+    bool deleteSelectedVertex();
+    bool deleteSelectedEdge();
+    bool deleteSelectedFace();
+
     bool setupObjectCoordinate(CoordinateMode mode);
     bool setupVertexCoordinate(CoordinateMode mode);
     bool setupEdgeCoordinate(CoordinateMode mode);
@@ -205,6 +214,7 @@ private:
 
     MainEditorViewer *window;
     QWidget *property_widget;
+    PrimitiveHierarchy *hierarchy_widget;
 
     std::unordered_map<std::string, MainEditorViewer *> bind_windows;
     bool is_inited;

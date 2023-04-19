@@ -21,7 +21,6 @@ struct Primitive {
                       "IntersectionType should be derived from SurfaceRelation");
         regionSelection(region, relation, filter);
     }
-    virtual ~Primitive() {}
     virtual void setParent(Primitive *parent_);
     virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
     inline void addChild(Primitive *p) { children[p->name] = p; }
@@ -50,7 +49,7 @@ struct Primitive {
     virtual void primitiveScale(const Eigen::Vector3f &sc);
     virtual void primitiveRotate(float angle, const Eigen::Vector3f &axis);
     virtual void primitiveTransform(const Eigen::Matrix4f &trans);
-
+    virtual ~Primitive() { setParent(nullptr); }
     BoundBox3f aabb;
     VernonVector3 centroid;
     Transform transform;
@@ -82,8 +81,30 @@ template <typename T> class PrimitiveGroup : public Primitive {
 public:
     PrimitiveGroup(Primitive *parent_ = nullptr) : Primitive(parent_) {}
     inline T *getPrimitive(const std::string &name_) { return dynamic_cast<T *>(children[name_]); }
-    inline void packIntoGroup(T *p) { p->setParent(this); }
-    inline void unpackFromGroup(const std::string &name_) { children[name_]->setParent(parent); }
+    inline void packIntoGroup(T *p) {
+        p->setParent(this);
+        centroid.setZero();
+        aabb.minVertex.setZero();
+        aabb.maxVertex.setZero();
+        for (auto &child : children) {
+            centroid += child.second->centroid;
+            aabb.Union(child.second->aabb);
+        }
+        centroid /= children.size();
+        transform.setOrigin(centroid);
+    }
+    inline void unpackFromGroup(const std::string &name_) {
+        children[name_]->setParent(parent);
+        centroid.setZero();
+        aabb.minVertex.setZero();
+        aabb.maxVertex.setZero();
+        for (auto &child : children) {
+            centroid += child.second->centroid;
+            aabb.Union(child.second->aabb);
+        }
+        centroid /= children.size();
+        transform.setOrigin(centroid);
+    }
     inline void unpackGroup() {
         for (auto &child : children)
             unpackFromGroup(child.first);

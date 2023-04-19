@@ -194,6 +194,11 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row, Ver
 }
 
 void Transform::setParent(Transform *p) {
+    if (parent == p)
+        return;
+    if (parent) {
+        parent->removeChild(this);
+    }
     if (p) {
         parent = p;
         hierarchy_level = p->hierarchy_level + 1;
@@ -202,19 +207,6 @@ void Transform::setParent(Transform *p) {
         local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
         local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
         p->children.push_back(this);
-        //        std::cout << "local_pos="<<local_position<<std::endl;
-        //        std::cout << "local_x="<<local_axis_x<<std::endl;
-        //        std::cout << "local_y="<<local_axis_y<<std::endl;
-        //        std::cout << "local_z="<<local_axis_z<<std::endl;
-        //        std::cout << "local_up="<<local_up<<std::endl;
-
-        //        std::cout << "pos="<<position<<std::endl;
-        //        std::cout << "x="<<axis_x<<std::endl;
-        //        std::cout << "y="<<axis_y<<std::endl;
-        //        std::cout << "z="<<axis_z<<std::endl;
-        //        std::cout << "up="<<up<<std::endl;
-
-        //        std::cout << "===================="<<std::endl;
     }
 }
 
