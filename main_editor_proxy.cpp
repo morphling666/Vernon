@@ -564,7 +564,8 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 return true;
             })
         .transition<const VernonVector2 &>(
-            ObjectEditMode, VernonWheelEvent(), ObjectEditMode, [this](const VernonVector2 &delta) -> bool {
+            ObjectEditMode, VernonWheelEvent(), ObjectEditMode,
+            [this](const VernonVector2 &delta) -> bool {
                 // inactive coordinator
                 Camera *camera = scene->getCamera();
                 if (camera->type == ORTHOGRAPHIC_TYPE) {
@@ -578,7 +579,20 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 }
                 std::cout << "wheel move" << std::endl;
                 return true;
-            });
+            })
+        .transition<const VernonVector2 &>(MultiCutMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
+                                           MultiCutMode,
+                                           [this](const VernonVector2 &screen_pos) -> bool {
+                                               // inactive coordinator
+                                               Camera *camera = scene->getCamera();
+                                               return true;
+                                           })
+        .transition(MultiCutMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Enter, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // inactive coordinator
+                        setEditMode(ObjectEditMode);
+                        return true;
+                    });
 }
 
 void MainEditorProxy::resize(int w, int h) {
@@ -727,6 +741,13 @@ bool MainEditorProxy::deleteSelectedFace() {
     selected_face_group.clear();
     return true;
 }
+
+void MainEditorProxy::startMultiCut() {
+    scene->setRenderMode(ENABLE_VERTEX | ENABLE_EDGE | ENABLE_FACE);
+    cur_state = MultiCutMode;
+}
+
+void MainEditorProxy::startMeshCut() {}
 
 void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());
