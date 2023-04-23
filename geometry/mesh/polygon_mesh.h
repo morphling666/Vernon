@@ -107,6 +107,9 @@ public:
     /// \param mesh_group_name: define mesh group name
     /// \return automatically generated vertex index
     int addVertex(const Eigen::Vector3f &vert, const std::string &mesh_group_name = "MeshGroup0");
+    void addEdge(int u, int v, int face_id = -1);
+    int addVertexOnFace(int face_id, const Eigen::Vector3f &ref_pos);
+    int addVertexOnEdge(uint64_t e_id, const Eigen::Vector3f &ref_pos);
     // add faces in mesh
     VernonResult addFace(int idx, const std::vector<int> &vert_idx, const std::string &mesh_group_name = "MeshGroup0");
     /// \brief add face into current mesh
@@ -122,8 +125,11 @@ public:
     void deleteFace(int idx);
     // edge contraction in mesh
     void edgeContraction(int u, int v, Eigen::Vector3f &newPos, std::vector<int> &adjacent_vert);
+    void mirrorOnPlane(const PlaneSurface &plane);
+    void mirrorOnPoint(const Eigen::Vector3f &point);
     // postprocess for mesh
     void meshFinalized();
+    void faceTriangulation(int idx);
 
     void applyMaterial(const std::shared_ptr<Material> &material);
     void applyMaterial(const std::shared_ptr<Material> &material, const std::string &mesh_group_name);

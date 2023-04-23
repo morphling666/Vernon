@@ -76,6 +76,10 @@ void MainEditorWindow::setupToolBars() {
     meshcut_tool->setText("MeshCut");
     meshcut_tool->setIcon(QIcon("./icons/cut.png"));
     meshcut_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    mirror_tool = new QToolButton;
+    mirror_tool->setText("Mirror");
+    mirror_tool->setIcon(QIcon("./icons/mirror.png"));
+    mirror_tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
     mode_bar->addWidget(cube_tool);
     mode_bar->addWidget(sphere_tool);
     mode_bar->addWidget(plane_tool);
@@ -83,6 +87,7 @@ void MainEditorWindow::setupToolBars() {
     mode_bar->addSeparator();
     mode_bar->addWidget(multicut_tool);
     mode_bar->addWidget(meshcut_tool);
+    mode_bar->addWidget(mirror_tool);
 }
 
 void MainEditorWindow::setupCentralWidget() {
@@ -206,6 +211,7 @@ void MainEditorWindow::setupSignalSlot() {
 
     connect(multicut_tool, SIGNAL(clicked()), this, SLOT(startMultiCut()));
     connect(meshcut_tool, SIGNAL(clicked()), this, SLOT(startMeshCut()));
+    connect(mirror_tool, SIGNAL(clicked()), this, SLOT(mirror()));
 }
 
 void MainEditorWindow::resizeEvent(QResizeEvent *event) {
@@ -337,6 +343,7 @@ void MainEditorWindow::createPlane() {
 }
 
 void MainEditorWindow::startMultiCut() {
+    // multicut_tool->setEnabled(false);
     proxy.startMultiCut();
     updateHierarchy();
     perspective_widget->display_window->repaint();
@@ -344,6 +351,12 @@ void MainEditorWindow::startMultiCut() {
 
 void MainEditorWindow::startMeshCut() {
     proxy.startMeshCut();
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
+}
+
+void MainEditorWindow::mirror() {
+    proxy.mirror();
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }

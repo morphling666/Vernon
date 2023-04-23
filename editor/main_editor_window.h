@@ -62,6 +62,7 @@ private:
     // edite tool
     QToolButton *multicut_tool;
     QToolButton *meshcut_tool;
+    QToolButton *mirror_tool;
     // stroke for modeling
     QToolButton *select_tool;
     QToolButton *engrave_tool;
@@ -87,6 +88,7 @@ public slots:
     void createPlane();
     void startMultiCut();
     void startMeshCut();
+    void mirror();
     void set_display_mode();
     void status_update();
     void simulation_start();

@@ -162,6 +162,7 @@ public:
     void smooth(int level, bool is_global_smooth = false);
     void startMultiCut();
     void startMeshCut();
+    void mirror();
     void applyMaterial();
     void resetMaterial();
     void applyPhysicalTrait();
@@ -195,6 +196,8 @@ private:
     bool deleteSelectedVertex();
     bool deleteSelectedEdge();
     bool deleteSelectedFace();
+
+    bool processMultiCut(const VernonVector2 &screen_pos);
 
     bool setupObjectCoordinate(CoordinateMode mode);
     bool setupVertexCoordinate(CoordinateMode mode);
@@ -243,6 +246,8 @@ private:
     std::unordered_map<int, std::unordered_set<int>> highlight_face_group;
     std::unordered_map<int, std::unordered_set<uint64_t>> highlight_edge_group;
     std::unordered_map<int, std::unordered_set<int>> highlight_vertex_group;
+
+    std::vector<std::pair<int, int>> multcut_path_vertex_info;
 };
 
 } // namespace Vernon
