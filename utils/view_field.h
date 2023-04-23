@@ -56,8 +56,6 @@ public:
         std::cout << "dist=" << distance << std::endl;
     }
     ~PlaneSurface() {}
-
-private:
     // distance to origin
     Eigen::Vector3f normal;
     float distance;

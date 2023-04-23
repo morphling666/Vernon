@@ -580,16 +580,13 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 std::cout << "wheel move" << std::endl;
                 return true;
             })
-        .transition<const VernonVector2 &>(MultiCutMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                           MultiCutMode,
-                                           [this](const VernonVector2 &screen_pos) -> bool {
-                                               // inactive coordinator
-                                               Camera *camera = scene->getCamera();
-                                               return true;
-                                           })
-        .transition(MultiCutMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Enter, KeyPress), ObjectEditMode,
+        .transition<const VernonVector2 &>(
+            MultiCutMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), MultiCutMode,
+            [this](const VernonVector2 &screen_pos) -> bool { return processMultiCut(screen_pos); })
+        .transition(MultiCutMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Return, KeyPress), ObjectEditMode,
                     [this]() -> bool {
-                        // inactive coordinator
+                        // end multicut
+                        multcut_path_vertex_info.clear();
                         setEditMode(ObjectEditMode);
                         return true;
                     });
@@ -742,12 +739,85 @@ bool MainEditorProxy::deleteSelectedFace() {
     return true;
 }
 
+bool MainEditorProxy::processMultiCut(const VernonVector2 &screen_pos) {
+    Camera *camera = scene->getCamera();
+    VernonVector3 ndc_pos;
+    ndc_pos.x() = (screen_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+    ndc_pos.y() = -(screen_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+    ndc_pos.z() = 1.0f;
+    VernonVector3 position = camera->NDCSpaceToWorldSpace(ndc_pos);
+    Vector3f dir = (position - camera->position).normalized();
+
+    Ray3f ray(camera->position, dir);
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        ray.position = position - camera->z_far * camera->direction;
+        ray.direction = camera->direction;
+    }
+    bool clear_info = false;
+    MeshVertexIntersection vertex_inter;
+    scene->rayIntersect(ray, vertex_inter);
+    if (vertex_inter.is_hit) {
+        std::cout << "hit vertex" << std::endl;
+        if (multcut_path_vertex_info.size())
+            clear_info = true;
+        multcut_path_vertex_info.emplace_back(std::pair<int, int>(0, vertex_inter.vertex_id));
+        if (clear_info) {
+            int u = multcut_path_vertex_info[multcut_path_vertex_info.size() - 2].second;
+            int obj_id = scene->getObjectID(vertex_inter.obj_name);
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->addEdge(u, vertex_inter.vertex_id);
+            multcut_path_vertex_info.clear();
+            multcut_path_vertex_info.emplace_back(std::pair<int, int>(0, vertex_inter.vertex_id));
+        }
+        return true;
+    }
+    MeshEdgeIntersection edge_inter;
+    scene->rayIntersect(ray, edge_inter);
+    if (edge_inter.is_hit) {
+        std::cout << "hit edge" << std::endl;
+        if (multcut_path_vertex_info.size())
+            clear_info = true;
+        VernonVector3 hit_pos = ray.getHitPos(edge_inter.t);
+        int obj_id = scene->getObjectID(edge_inter.obj_name);
+        int v_id = std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))
+                       ->addVertexOnEdge(edge_inter.edge_id, hit_pos);
+        multcut_path_vertex_info.emplace_back(std::pair<int, int>(1, v_id));
+        if (clear_info) {
+            int u = multcut_path_vertex_info[multcut_path_vertex_info.size() - 2].second;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->addEdge(u, v_id);
+            multcut_path_vertex_info.clear();
+            multcut_path_vertex_info.emplace_back(std::pair<int, int>(1, v_id));
+        }
+        return true;
+    }
+    MeshFaceIntersection face_inter;
+    scene->rayIntersect(ray, face_inter);
+    if (face_inter.is_hit && multcut_path_vertex_info.size()) {
+        std::cout << "hit face" << std::endl;
+        VernonVector3 hit_pos = ray.getHitPos(face_inter.t);
+        int obj_id = scene->getObjectID(face_inter.obj_name);
+        int v_id = std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))
+                       ->addVertexOnFace(face_inter.face_id, hit_pos);
+        multcut_path_vertex_info.emplace_back(std::pair<int, int>(2, v_id));
+        int u = multcut_path_vertex_info[multcut_path_vertex_info.size() - 2].second;
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObject(obj_id))->addEdge(u, v_id, face_inter.face_id);
+    }
+    return true;
+}
+
 void MainEditorProxy::startMultiCut() {
     scene->setRenderMode(ENABLE_VERTEX | ENABLE_EDGE | ENABLE_FACE);
     cur_state = MultiCutMode;
 }
 
 void MainEditorProxy::startMeshCut() {}
+
+void MainEditorProxy::mirror() {
+    for (auto &obj_id : selected_obj_group) {
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+            ->mirrorOnPlane(PlaneSurface(VernonVector3::Zero(), VernonVector3(1.0, 0.0, 0.0)));
+    }
+    scene->bvhRebuild();
+}
 
 void MainEditorProxy::updateObject(const VernonMatrix4 &trans) {
     VernonVector3 centroid(VernonVector3::Zero());

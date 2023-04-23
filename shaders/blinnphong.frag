@@ -283,5 +283,5 @@ void main()
     //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
     //SSAO + Reflective + Emissive
     //color = occlusion_color * (color + emissive_color);
-    FragColor = vec4(visibility * color, 1.0);
+    FragColor = vec4(visibility * color, 0.8);
 }

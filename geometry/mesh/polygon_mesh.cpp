@@ -158,7 +158,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                 }
             }
             // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
-            if (min_dist < 0.1f) {
+            if (min_dist < 0.01f) {
                 static_cast<MeshEdgeIntersection &>(intersection).is_hit = true;
                 static_cast<MeshEdgeIntersection &>(intersection).t = mesh_inter.t;
                 static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
@@ -182,7 +182,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                 }
             }
             // std::cout<<"neareast vertex="<<id<<std::endl;
-            if (min_dist < 0.1f) {
+            if (min_dist < 0.01f) {
                 static_cast<MeshVertexIntersection &>(intersection).is_hit = true;
                 static_cast<MeshVertexIntersection &>(intersection).t = mesh_inter.t;
                 static_cast<MeshVertexIntersection &>(intersection).obj_name = mesh_inter.obj_name;
@@ -341,7 +341,7 @@ void PolygonMesh::renderFace() {
         uv_mapping->renderEdge();
         return;
     }*/
-    // return renderFlattenFace();
+    return renderFlattenFace();
     Camera *camera = viewers->getCamera();
     for (auto &l : viewers->getLight()) {
         std::unique_ptr<Light> &light = l.second;
@@ -2335,6 +2335,13 @@ void PolygonMesh::meshFinalized() {
     findBoundries();
 }
 
+void PolygonMesh::faceTriangulation(int idx) {
+    std::vector<HalfEdgeVertex *> vertice = face_map[idx]->getVertices();
+    int n = vertice.size();
+    if (n == 3) {
+    }
+}
+
 void PolygonMesh::updateRenderBuffer(int update_mode) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
@@ -2429,6 +2436,187 @@ int PolygonMesh::addVertex(const Eigen::Vector3f &vert, const std::string &mesh_
     int vert_idx = allocateVertexID();
     addVertex(vert_idx, vert, mesh_group_name);
     return vert_idx;
+}
+
+void PolygonMesh::addEdge(int u, int v, int face_id) {
+    // already exist, then discard
+    if (edge_map.find(std::pair<int, int>(u, v)) != edge_map.end() || u == v)
+        return;
+    unique_ptr<vector<HalfEdgeEdge *>> u_adj_edges = getAdjacentEdge(u);
+    std::cout << "addEdge " << face_id << std::endl;
+    if (vertex_map[v]->edge == nullptr) {
+        // v is on face, u is on face or edge
+        edge_map[std::pair<int, int>(u, v)] = new HalfEdgeEdge(vertex_map[v]);
+        edge_map[std::pair<int, int>(v, u)] = new HalfEdgeEdge(vertex_map[u]);
+        edge_map[std::pair<int, int>(u, v)]->pair = edge_map[std::pair<int, int>(v, u)];
+        edge_map[std::pair<int, int>(v, u)]->pair = edge_map[std::pair<int, int>(u, v)];
+        uint64_t e_id = MeshEdge::getEdgeId(u, v);
+        unique_edge_map[e_id] = new MeshEdge(edge_map[std::pair<int, int>(u, v)], edge_map[std::pair<int, int>(v, u)]);
+        std::cout << "v is face" << std::endl;
+        for (size_t i = 0; i < u_adj_edges->size(); ++i) {
+            HalfEdgeEdge *tmp_edge = u_adj_edges->at(i);
+            if (tmp_edge->face->face_id == face_id) {
+                tmp_edge->prev->next = edge_map[std::pair<int, int>(u, v)];
+                edge_map[std::pair<int, int>(u, v)]->prev = tmp_edge->prev;
+                tmp_edge->prev = edge_map[std::pair<int, int>(v, u)];
+                edge_map[std::pair<int, int>(v, u)]->next = tmp_edge;
+                edge_map[std::pair<int, int>(u, v)]->next = edge_map[std::pair<int, int>(v, u)];
+                edge_map[std::pair<int, int>(v, u)]->prev = edge_map[std::pair<int, int>(u, v)];
+                edge_map[std::pair<int, int>(v, u)]->face = face_map[face_id];
+                edge_map[std::pair<int, int>(u, v)]->face = face_map[face_id];
+                vertex_map[v]->edge = edge_map[std::pair<int, int>(v, u)];
+
+                break;
+            }
+        }
+    } else {
+        std::cout << "u=" << u << ",v=" << v << std::endl;
+        unique_ptr<vector<HalfEdgeEdge *>> v_adj_edges = getAdjacentEdge(v);
+        std::cout << "end adj" << std::endl;
+        for (size_t i = 0; i < u_adj_edges->size(); ++i) {
+            HalfEdgeEdge *u_tmp_edge = u_adj_edges->at(i);
+            int f_id = u_tmp_edge->face->face_id;
+            for (size_t j = 0; j < v_adj_edges->size(); ++j) {
+                HalfEdgeEdge *tmp_edge = v_adj_edges->at(j);
+                if (tmp_edge->face->face_id == f_id) {
+                    face_id = f_id;
+                    break;
+                }
+            }
+            if (face_id != -1)
+                break;
+        }
+        std::cout << "v is not on face " << face_id << std::endl;
+        std::vector<HalfEdgeVertex *> verts = face_map[face_id]->getVertices();
+        int vert_num = verts.size();
+        std::vector<std::vector<int>> new_verts(2);
+        int start_idx = -1;
+        int end_idx = -1;
+        for (int i = 0; i < vert_num; ++i) {
+            std::cout << "vid=" << verts[i]->vertex_id << " ";
+            if (verts[i]->vertex_id == u) {
+                start_idx = i;
+            } else if (verts[i]->vertex_id == v)
+                end_idx = i;
+        }
+        std::cout << std::endl;
+        int j = 0;
+        for (int i = 0; i < vert_num; ++i) {
+            int index = (start_idx + i) % vert_num;
+            new_verts[j].emplace_back(verts[index]->vertex_id);
+            if (index == end_idx) {
+                ++j;
+                new_verts[j].emplace_back(verts[index]->vertex_id);
+            }
+        }
+        new_verts[j].emplace_back(u);
+        for (int i = 0; i < 2; ++i) {
+            std::cout << "new vert " << i << ": ";
+            for (int j = 0; j < new_verts[i].size(); ++j) {
+                std::cout << new_verts[i][j] << " ";
+            }
+            std::cout << std::endl;
+        }
+        deleteFace(face_id);
+        std::cout << "add face0" << std::endl;
+        addFace(face_id, new_verts[0]);
+        std::cout << "add face1" << std::endl;
+        addFace(max_face_idx, new_verts[1]);
+        std::cout << "end add face" << std::endl;
+    }
+    meshFinalized();
+    std::cout << "end add edge" << std::endl;
+}
+
+int PolygonMesh::addVertexOnFace(int face_id, const Eigen::Vector3f &ref_pos) {
+    Eigen::Vector3f pos = face_map[face_id]->edge->vertex->position;
+    float dist = std::abs((pos - ref_pos).dot(face_map[face_id]->normal.normalized()));
+    Eigen::Vector3f new_vertex_pos = ref_pos - dist * face_map[face_id]->normal.normalized();
+    int vert_id = addVertex(new_vertex_pos);
+    meshFinalized();
+    return vert_id;
+}
+
+int PolygonMesh::addVertexOnEdge(uint64_t e_id, const Eigen::Vector3f &ref_pos) {
+    std::pair<int, int> endpoints = MeshEdge::getEdgeEndPoint(e_id);
+    int u = endpoints.first;
+    int v = endpoints.second;
+    Eigen::Vector3f uv_vec = vertex_map[v]->position - vertex_map[u]->position;
+    Eigen::Vector3f ur_vec = ref_pos - vertex_map[u]->position;
+    float proj_len = ur_vec.dot(uv_vec.normalized());
+    Eigen::Vector3f new_vertex_pos = vertex_map[u]->position + proj_len * uv_vec.normalized();
+    int vert_id = addVertex(new_vertex_pos);
+    edge_map[std::pair<int, int>(u, vert_id)] = new HalfEdgeEdge(vertex_map[vert_id]);
+    edge_map[std::pair<int, int>(vert_id, u)] = new HalfEdgeEdge(vertex_map[u]);
+    vertex_map[vert_id]->edge = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(u, vert_id)]->pair = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(vert_id, u)]->pair = edge_map[std::pair<int, int>(u, vert_id)];
+    uint64_t u_vert_id = MeshEdge::getEdgeId(u, vert_id);
+    unique_edge_map[u_vert_id] =
+        new MeshEdge(edge_map[std::pair<int, int>(u, vert_id)], edge_map[std::pair<int, int>(vert_id, u)]);
+    vertex_map[u]->edge = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(u, v)]->prev->next = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(u, vert_id)]->prev = edge_map[std::pair<int, int>(u, v)]->prev;
+    edge_map[std::pair<int, int>(v, u)]->next->prev = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(vert_id, u)]->next = edge_map[std::pair<int, int>(v, u)]->next;
+    edge_map[std::pair<int, int>(u, vert_id)]->face = edge_map[std::pair<int, int>(u, v)]->face;
+    edge_map[std::pair<int, int>(vert_id, u)]->face = edge_map[std::pair<int, int>(v, u)]->face;
+
+    edge_map[std::pair<int, int>(v, vert_id)] = new HalfEdgeEdge(vertex_map[vert_id]);
+    edge_map[std::pair<int, int>(vert_id, v)] = new HalfEdgeEdge(vertex_map[v]);
+    edge_map[std::pair<int, int>(v, vert_id)]->pair = edge_map[std::pair<int, int>(vert_id, v)];
+    edge_map[std::pair<int, int>(vert_id, v)]->pair = edge_map[std::pair<int, int>(v, vert_id)];
+    uint64_t v_vert_id = MeshEdge::getEdgeId(v, vert_id);
+    unique_edge_map[v_vert_id] =
+        new MeshEdge(edge_map[std::pair<int, int>(v, vert_id)], edge_map[std::pair<int, int>(vert_id, v)]);
+    vertex_map[v]->edge = edge_map[std::pair<int, int>(v, vert_id)];
+    edge_map[std::pair<int, int>(u, v)]->next->prev = edge_map[std::pair<int, int>(vert_id, v)];
+    edge_map[std::pair<int, int>(vert_id, v)]->next = edge_map[std::pair<int, int>(u, v)]->next;
+    edge_map[std::pair<int, int>(v, u)]->prev->next = edge_map[std::pair<int, int>(v, vert_id)];
+    edge_map[std::pair<int, int>(v, vert_id)]->prev = edge_map[std::pair<int, int>(v, u)]->prev;
+
+    edge_map[std::pair<int, int>(u, vert_id)]->next = edge_map[std::pair<int, int>(vert_id, v)];
+    edge_map[std::pair<int, int>(vert_id, v)]->prev = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(v, vert_id)]->next = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(vert_id, u)]->prev = edge_map[std::pair<int, int>(v, vert_id)];
+    edge_map[std::pair<int, int>(v, vert_id)]->face = edge_map[std::pair<int, int>(v, u)]->face;
+    edge_map[std::pair<int, int>(vert_id, v)]->face = edge_map[std::pair<int, int>(u, v)]->face;
+
+    edge_map[std::pair<int, int>(u, v)]->face->edge = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(v, u)]->face->edge = edge_map[std::pair<int, int>(v, vert_id)];
+    int pos_face_id = edge_map[std::pair<int, int>(u, v)]->face->face_id;
+    int neg_face_id = edge_map[std::pair<int, int>(v, u)]->face->face_id;
+
+    HalfEdgeFace *face = edge_map[std::pair<int, int>(u, v)]->face;
+    HalfEdgeEdge *edge = face->edge;
+    std::vector<int> new_vid;
+    do {
+        edge = edge->next;
+        new_vid.emplace_back(edge->vertex->vertex_id);
+    } while (edge != face->edge);
+    // faces_index
+    faces_index[face->face_id].clear();
+    faces_index[face->face_id] = new_vid;
+    if (pos_face_id != neg_face_id) {
+        face = edge_map[std::pair<int, int>(v, u)]->face;
+        edge = face->edge;
+        new_vid.clear();
+        do {
+            edge = edge->next;
+            new_vid.emplace_back(edge->vertex->vertex_id);
+        } while (edge != face->edge);
+        // faces_index
+        faces_index[face->face_id].clear();
+        faces_index[face->face_id] = new_vid;
+    }
+    delete edge_map[std::pair<int, int>(u, v)];
+    delete edge_map[std::pair<int, int>(v, u)];
+    edge_map.erase(std::pair<int, int>(u, v));
+    edge_map.erase(std::pair<int, int>(v, u));
+    delete unique_edge_map[e_id];
+    unique_edge_map.erase(e_id);
+    meshFinalized();
+    return vert_id;
 }
 
 HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
@@ -3067,6 +3255,38 @@ void PolygonMesh::deleteVertex(int idx) {
     }
     std::cout << "delete vertex end " << idx << std::endl;
 }
+
+void PolygonMesh::mirrorOnPlane(const PlaneSurface &plane) {
+    std::unordered_map<int, int> mirror_idx;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        Eigen::Vector3f plane_pos = plane.normal * plane.distance;
+        Eigen::Vector3f dir = it->second->position - plane_pos;
+        float dist = plane.normal.dot(dir);
+        Eigen::Vector3f opposite_pos = it->second->position - 2 * dist * plane.normal;
+        int vert_id = addVertex(opposite_pos);
+        mirror_idx[it->first] = vert_id;
+    }
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        std::vector<int> f_idx;
+        std::cout << "face=" << it->first << ",size=" << faces_index[it->first].size() << std::endl;
+        for (auto idx = faces_index[it->first].rbegin(); idx != faces_index[it->first].rend(); ++idx) {
+            if (mirror_idx.find(*idx) == mirror_idx.end()) {
+                std::cout << "not find vertex=" << *idx << std::endl;
+                continue;
+            }
+            f_idx.emplace_back(mirror_idx[*idx]);
+        }
+        for (auto &f : f_idx) {
+            std::cout << "fidx=" << f << std::endl;
+        }
+        addFace(max_face_idx++, f_idx);
+    }
+    std::cout << "before finalize" << std::endl;
+    meshFinalized();
+    std::cout << "end finalize" << std::endl;
+}
+
+void PolygonMesh::mirrorOnPoint(const Eigen::Vector3f &point) {}
 
 void PolygonMesh::generateLOD(int level) {
     int n = vertex_map.size();

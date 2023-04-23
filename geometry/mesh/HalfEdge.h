@@ -57,6 +57,7 @@ struct HalfEdgeFace : public Primitive {
     HalfEdgeEdge *edge;
     Eigen::Vector3f normal;
     int face_id;
+    std::vector<std::vector<int>> triangle_index;
 
 protected:
     void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
