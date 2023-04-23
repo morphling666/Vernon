@@ -99,4 +99,12 @@ void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row, Ver
     }
 }
 
+Primitive::~Primitive() {
+    for (auto &child : children) {
+        std::cout << "child name=" << child.first << std::endl;
+        child.second->parent = nullptr;
+    }
+    setParent(nullptr);
+}
+
 } // namespace Vernon

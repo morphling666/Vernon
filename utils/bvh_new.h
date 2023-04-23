@@ -40,19 +40,23 @@ struct BVHNode {
         : first_primitive_offset(offset), primitive_size(n), node_type(type), left(nullptr), right(nullptr), box(b) {}
     BVHNode(const BVHNode &bvh_node) {
         box = bvh_node.box;
+        split_axis = bvh_node.split_axis;
         primitive_size = bvh_node.primitive_size;
         left = bvh_node.left;
         right = bvh_node.right;
         first_primitive_offset = bvh_node.first_primitive_offset;
         node_type = bvh_node.node_type;
+        std::cout << "bvhnode copy" << std::endl;
     }
     BVHNode &operator=(const BVHNode &bvh_node) {
         box = bvh_node.box;
+        split_axis = bvh_node.split_axis;
         primitive_size = bvh_node.primitive_size;
         left = bvh_node.left;
         right = bvh_node.right;
         first_primitive_offset = bvh_node.first_primitive_offset;
         node_type = bvh_node.node_type;
+        std::cout << "bvhnode assign" << std::endl;
         return *this;
     }
     void initLeaf(int offset, size_t prims, const BoundBox3f &b) {
@@ -277,9 +281,9 @@ public:
             mid = start + 1;
         else if (end - mid < 1)
             mid = end - 1;
-        BVHNode *child[2] = {buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end)};
+        // BVHNode *child[2] = {buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end)};
         // std::cout<<"child0="<<child[0]<<",child1="<<child[1]<<std::endl;
-        node->initInterior(axis, child[0], child[1]);
+        node->initInterior(axis, buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end));
         return node;
     }
     int partitionTreeletWithSAH(std::vector<BVHTreelet> &treelets, int start, int end, BoundBox3f &centroid_bound,
@@ -420,11 +424,16 @@ public:
         }
         int split_offset = right_idx;
         BVHNode *node = new BVHNode();
-        BVHNode *child[2] = {
+        //        BVHNode *child[2] = {
+        //            emitHLBVHTreeNodes(node_idx - 1, mortons, ordered_prims, split_offset, total_nodes,
+        //            ordered_prim_offset), emitHLBVHTreeNodes(node_idx - 1, &mortons[split_offset], ordered_prims,
+        //            primitive_size - split_offset,
+        //                               total_nodes, ordered_prim_offset)};
+        node->initInterior(
+            node_idx % 3,
             emitHLBVHTreeNodes(node_idx - 1, mortons, ordered_prims, split_offset, total_nodes, ordered_prim_offset),
             emitHLBVHTreeNodes(node_idx - 1, &mortons[split_offset], ordered_prims, primitive_size - split_offset,
-                               total_nodes, ordered_prim_offset)};
-        node->initInterior(node_idx % 3, child[0], child[1]);
+                               total_nodes, ordered_prim_offset));
         return node;
     }
     int flattenBVHTree(BVHNode *node, int &offset) {
@@ -517,9 +526,10 @@ public:
         if (!node)
             return;
         deleteNode(node->left);
-        delete node->left;
+        // delete node->left;
         deleteNode(node->right);
-        delete node->right;
+        // delete node->right;
+        delete node;
     }
     void traverse(BVHNode *node) {
         if (!node)

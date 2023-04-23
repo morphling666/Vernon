@@ -49,7 +49,7 @@ struct Primitive {
     virtual void primitiveScale(const Eigen::Vector3f &sc);
     virtual void primitiveRotate(float angle, const Eigen::Vector3f &axis);
     virtual void primitiveTransform(const Eigen::Matrix4f &trans);
-    virtual ~Primitive() { setParent(nullptr); }
+    virtual ~Primitive();
     BoundBox3f aabb;
     VernonVector3 centroid;
     Transform transform;

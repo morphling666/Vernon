@@ -71,6 +71,7 @@ protected:
     Scene *viewers;
     bool colidable;
     bool freeze;
+    float transparency;
 };
 
 CLASS_REFLECTION(Object)
