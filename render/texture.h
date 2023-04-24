@@ -219,6 +219,7 @@ public:
         data_format = format;
         data_type = type;
         create_texture(size, img.data);
+        valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(uint8_t *data, size_t data_bytes, GLenum format, GLenum type) {
@@ -231,6 +232,7 @@ public:
         data_format = format;
         data_type = type;
         create_texture(size, img.data);
+        valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const std::string &texture_path, GLenum format, GLenum type,
@@ -284,7 +286,7 @@ public:
                            std::vector<Eigen::Vector3f> &pixels);
 
 private:
-    std::function<void(GLsizei[6][2], void *[6])> create_texture;
+    std::function<void(const std::vector<std::string> &)> create_texture;
     GLenum data_format[6];
     GLenum data_type[6];
 };
