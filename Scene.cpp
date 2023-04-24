@@ -98,7 +98,6 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     object_to_index[obj] = index;
     current_object_ids.insert(index);
     obj->addToScene(this);
-    // obj->transform.setParent(&transform);
     std::string obj_name = "Object_" + std::to_string(index);
     obj_name_to_index[obj_name] = index;
     obj->setName(obj_name);
@@ -263,8 +262,6 @@ void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name)
             active_camera = camera.get();
         camera_name_to_id[camera_name] = camera_id;
         cameras[camera_id] = std::forward<std::unique_ptr<Camera>>(camera);
-        // std::cout<<"camera trans="<<camera->transform<<std::endl;
-        // cameras[camera_id]->transform.setParent(&transform);
     } else {
         throw std::string("Camera name is duplicated");
     }

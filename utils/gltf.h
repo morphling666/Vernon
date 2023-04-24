@@ -227,7 +227,7 @@ public:
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);
-    Texture texture;
+    Texture2D texture;
     GLTFHeader header;
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;

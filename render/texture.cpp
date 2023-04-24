@@ -127,7 +127,7 @@ TextureEntry::~TextureEntry() {
     releaseTexture();
 }
 
-Texture::Texture() {}
+/*Texture::Texture() {}
 
 GLuint Texture::loadTexture(uint8_t *image_data, size_t bytes_size, ImageType type) {
     vector<uint8_t> data(image_data, image_data + bytes_size);
@@ -290,6 +290,109 @@ pair<int, int> Texture::getCubeMapWH(const vector<string> &cube_map) {
     wh.first = img.cols;
     wh.second = img.rows;
     return wh;
+}*/
+
+void VirtualTexture::increaseTextureRef(GLuint texture_id) {
+    if (texture_page_table.find(texture_id) == texture_page_table.end())
+        texture_page_table[texture_id] = 0;
+    ++texture_page_table[texture_id];
+}
+
+void VirtualTexture::decreaseTextureRef(GLuint texture_id) {
+    if (texture_page_table.find(texture_id) != texture_page_table.end()) {
+        --texture_page_table[texture_id];
+        if (texture_page_table[texture_id] == 0) {
+            deallocateTexture(texture_id);
+            texture_page_table.erase(texture_id);
+        }
+    }
+}
+
+VirtualTexture::~VirtualTexture() { deallocateAllTexture(); }
+
+void VirtualTexture::deallocateAllTexture() {
+    for (auto it = texture_page_table.begin(); it != texture_page_table.end(); ++it) {
+        std::cout << "texture ref = " << it->second << ", delete texture" << std::endl;
+        deallocateTexture(it->first);
+    }
+}
+
+void VirtualTexture::deallocateTexture(GLuint texture_id) {
+    GLuint tex_id = texture_id;
+    glDeleteTextures(1, &tex_id);
+}
+
+TextureCubeMap::TextureCubeMap() {
+    valid = false;
+    param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
+                  {GL_TEXTURE_WRAP_T, GL_REPEAT},
+                  {GL_TEXTURE_WRAP_R, GL_REPEAT},
+                  {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
+                  {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
+    texture_target = GL_TEXTURE_CUBE_MAP;
+    create_texture = [this](GLsizei size[6][2], void *texture_data[6]) {
+        glGenTextures(1, &texture_id);
+        glBindTexture(texture_target, texture_id);
+
+        for (auto &param : param_list) {
+            glTexParameteri(texture_target, param.parameter_name, param.parameter);
+        }
+        for (int i = 0; i < 6; i++) {
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, data_format[i], size[i][0], size[i][1], 0,
+                         data_format[i], data_type[i], texture_data[i]);
+            glGenerateMipmap(texture_target);
+        }
+        // restore texture status
+        glBindTexture(texture_target, 0);
+    };
+}
+
+void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
+    if (cube_map.size() != 6) {
+        std::cout << "cube map must have 6 texture" << std::endl;
+        return;
+    }
+    GLsizei size[6][2];
+    void *texture_data[6];
+    for (size_t i = 0; i < cube_map.size(); i++) {
+        Mat img = imread(cube_map[i], IMREAD_COLOR);
+        cvtColor(img, img, COLOR_BGR2RGB);
+        GLsizei width = img.cols;
+        GLsizei height = img.rows;
+        size[i][0] = width;
+        size[i][1] = height;
+        data_format[i] = GL_RGB;
+        data_type[i] = GL_UNSIGNED_BYTE;
+        texture_data[i] = img.data;
+    }
+    create_texture(size, texture_data);
+    VirtualTexture::instance().increaseTextureRef(texture_id);
+}
+
+void TextureCubeMap::loadCubeMapPixels(const std::vector<std::string> &cube_map, std::pair<int, int> &wh,
+                                       std::vector<Eigen::Vector3f> &pixels) {
+    for (size_t i = 0; i < cube_map.size(); i++) {
+        Mat img = imread(cube_map[i], IMREAD_COLOR);
+        cvtColor(img, img, COLOR_BGR2RGB);
+        GLsizei width = img.cols;
+        GLsizei height = img.rows;
+        wh.first = width;
+        wh.second = height;
+        if (i == 0) {
+            pixels.resize(cube_map.size() * width * height);
+        }
+        for (int j = 0; j < height; ++j) {
+            for (int k = 0; k < width; ++k) {
+                Vector3f rgb(static_cast<float>(img.at<Vec3b>(j, k)[0]) / 255.0f,
+                             static_cast<float>(img.at<Vec3b>(j, k)[1]) / 255.0f,
+                             static_cast<float>(img.at<Vec3b>(j, k)[2]) / 255.0f);
+                int index = i * height * width + j * width + k;
+                // pixels.emplace_back(rgb);
+                pixels[index] = rgb;
+            }
+        }
+    }
+    // cout<<pixels.size()<<endl;
 }
 
 } // namespace Vernon
