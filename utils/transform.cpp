@@ -200,14 +200,20 @@ void Transform::setParent(Transform *p) {
         parent->removeChild(this);
     }
     if (p) {
-        parent = p;
         hierarchy_level = p->hierarchy_level + 1;
         local_origin = p->mapFromWorldToLocalPoint(origin);
         local_axis_x = p->mapFromWorldToLocalDirection(axis_x);
         local_axis_y = p->mapFromWorldToLocalDirection(axis_y);
         local_axis_z = p->mapFromWorldToLocalDirection(axis_z);
         p->children.push_back(this);
+    } else {
+        hierarchy_level = 0;
+        local_origin = origin;
+        local_axis_x = axis_x;
+        local_axis_y = axis_y;
+        local_axis_z = axis_z;
     }
+    parent = p;
 }
 
 void Transform::setOrigin(const VernonVector3 &pos) {
