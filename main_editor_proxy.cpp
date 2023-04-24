@@ -1170,7 +1170,7 @@ void MainEditorProxy::render() {
     for (auto &obj_id : selected_obj_group) {
         scene->getObjects()[obj_id]->renderSilhouette();
     }
-    // glClear(GL_DEPTH_BUFFER_BIT);
+    glClear(GL_DEPTH_BUFFER_BIT);
     for (auto &v_group : selected_vertex_group) {
         int obj_id = v_group.first;
         std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightVertices(v_group.second);
@@ -1295,15 +1295,12 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
         std::cout << "group id size=" << group_ids.size() << std::endl;
         if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
             int group_id = *(group_ids.begin());
-            std::cout << "group id=" << group_id << std::endl;
             transform = scene->getObjectGroup()[group_id]->getCurrenTransform();
         } else { // select mixed items, maybe objects or groups or both
             tmp_primitive_group.reset(new PrimitiveGroup<Primitive>());
             for (auto &obj_id : selected_obj_group) {
-                std::cout << "obj id=" << obj_id << std::endl;
                 tmp_primitive_group->packIntoGroup(scene->getObjects()[obj_id].get());
             }
-            std::cout << "get transform" << std::endl;
             transform = tmp_primitive_group->getCurrenTransform();
         }
         std::cout << "mode=" << mode << ", origin=" << transform->origin << std::endl;
