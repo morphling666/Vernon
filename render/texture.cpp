@@ -324,13 +324,13 @@ void VirtualTexture::deallocateTexture(GLuint texture_id) {
 
 TextureCubeMap::TextureCubeMap() {
     valid = false;
-    param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
-                  {GL_TEXTURE_WRAP_T, GL_REPEAT},
-                  {GL_TEXTURE_WRAP_R, GL_REPEAT},
-                  {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
-                  {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
+    param_list = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
+                  {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
+                  {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
+                  {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
+                  {GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE}};
     texture_target = GL_TEXTURE_CUBE_MAP;
-    create_texture = [this](GLsizei size[6][2], void *texture_data[6]) {
+    create_texture = [this](const std::vector<std::string> &cube_map) {
         glGenTextures(1, &texture_id);
         glBindTexture(texture_target, texture_id);
 
@@ -338,12 +338,16 @@ TextureCubeMap::TextureCubeMap() {
             glTexParameteri(texture_target, param.parameter_name, param.parameter);
         }
         for (int i = 0; i < 6; i++) {
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, data_format[i], size[i][0], size[i][1], 0,
-                         data_format[i], data_type[i], texture_data[i]);
+            Mat img = imread(cube_map[i], IMREAD_COLOR);
+            cvtColor(img, img, COLOR_BGR2RGB);
+            GLsizei width = img.cols;
+            GLsizei height = img.rows;
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                         img.data);
             glGenerateMipmap(texture_target);
         }
         // restore texture status
-        glBindTexture(texture_target, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
     };
 }
 
@@ -352,20 +356,9 @@ void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
         std::cout << "cube map must have 6 texture" << std::endl;
         return;
     }
-    GLsizei size[6][2];
-    void *texture_data[6];
-    for (size_t i = 0; i < cube_map.size(); i++) {
-        Mat img = imread(cube_map[i], IMREAD_COLOR);
-        cvtColor(img, img, COLOR_BGR2RGB);
-        GLsizei width = img.cols;
-        GLsizei height = img.rows;
-        size[i][0] = width;
-        size[i][1] = height;
-        data_format[i] = GL_RGB;
-        data_type[i] = GL_UNSIGNED_BYTE;
-        texture_data[i] = img.data;
-    }
-    create_texture(size, texture_data);
+    create_texture(cube_map);
+    valid = true;
+    std::cout << "cube map id=" << texture_id << std::endl;
     VirtualTexture::instance().increaseTextureRef(texture_id);
 }
 
