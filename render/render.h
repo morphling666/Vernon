@@ -14,25 +14,22 @@
 namespace Vernon {
 
 struct Sampler2D {
-    Sampler2D() {
-        sampler = -1;
-        tex_id = -1;
-    }
+    Sampler2D() { sampler = -1; }
     Sampler2D(const std::string &path);
     Sampler2D(const Sampler2D &s) {
         tex_name = s.tex_name;
         sampler = s.sampler;
-        tex_id = s.tex_id;
+        texture = s.texture;
     }
     Sampler2D &operator=(const Sampler2D &s) {
         sampler = s.sampler;
         tex_name = s.tex_name;
-        tex_id = s.tex_id;
+        texture = s.texture;
         return *this;
     }
     void generateSamplerID(Shader &shader) { sampler = shader.allocateSamplerID(); }
     int sampler;
-    int tex_id;
+    Texture2D texture;
     std::string tex_name;
 };
 
@@ -111,9 +108,9 @@ public:
     void render(int primitive_type) override;
 
 protected:
+    TextureCubeMap texture;
     PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
-    GLuint envTextureId;
     std::pair<int, int> env_wh;
     std::vector<Eigen::Vector3f> env_pixels;
     GLfloat skyboxVertices[108] = {// posx

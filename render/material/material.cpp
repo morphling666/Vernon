@@ -139,8 +139,7 @@ void Material::loadUniformData() {
             attr.ptr = &sampler_id;
             // std::cout << "sampler id = " << sampler_id << std::endl;
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
-            Texture tex;
-            tex.bindTexture(GL_TEXTURE0 + sampler_id, GL_TEXTURE_2D, sampler.tex_id);
+            sampler.texture.bindTexture(GL_TEXTURE0 + sampler_id);
         } else {
             if (attr.type == SCALE_INT) {
                 int val = std::any_cast<int>(attr.value);

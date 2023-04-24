@@ -353,8 +353,7 @@ void PolygonMesh::renderFace() {
                 int shadowMap = shader.allocateSamplerID();
                 shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
 
-                Texture tex;
-                tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+                Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
                 shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
                 shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
@@ -423,24 +422,23 @@ void PolygonMesh::renderFace() {
 
             int diffuseMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
-            Texture tex;
-            tex.bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
 
             int depthMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
-            tex.bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
 
             int normalMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
-            tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
 
             int shadowMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
-            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
 
             int posMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
-            tex.bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
 
             prepareForRender();
 
@@ -472,8 +470,7 @@ void PolygonMesh::renderFlattenFace() {
             int shadowMap = shader.allocateSamplerID();
             shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
 
-            Texture tex;
-            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+            Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
             shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
             shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
@@ -801,8 +798,7 @@ void PolygonMesh::renderShadowMap() {
 }
 
 void PolygonMesh::renderGBuffers() {
-    Texture tex;
-    tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
+    Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
     prepareForRender();
 
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
@@ -2245,7 +2241,7 @@ void PolygonMesh::meshFinalized() {
         // joint size
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
-    Texture tex;
+    // Texture tex;
     // std::cout<<"6"<<std::endl;
     flatten_render_buffer.clear();
     int unique_vertex_idx = 0;

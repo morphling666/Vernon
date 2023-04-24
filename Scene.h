@@ -173,7 +173,6 @@ public:
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
-    Transform transform;
 
 private:
     int renderMode;

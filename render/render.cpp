@@ -9,9 +9,7 @@ CLASS_REGISTER(Sampler2D)
 Sampler2D::Sampler2D(const std::string &path) {
     tex_name = path;
     sampler = -1;
-    Texture tex;
-    tex_id = tex.loadTexture(path);
-    std::cout << "tex id = " << tex_id << std::endl;
+    texture.createTexture(path, GL_RGB, GL_UNSIGNED_BYTE);
 }
 
 UniformAttribute::UniformAttribute() {}
@@ -184,21 +182,15 @@ CubeMapEnvironmentPass::CubeMapEnvironmentPass(const std::vector<std::string> &p
     std::string vert = vernon_base_dir + "shaders/cube_map.vert";
     std::string frag = vernon_base_dir + "shaders/cube_map.frag";
     shader.shaderInit(vert, frag);
-    Texture texture;
-    envTextureId = texture.loadCubeMapTexture(paths);
-    std::cout << "env id=" << envTextureId << std::endl;
-    texture.loadCubeMapPixels(paths, env_pixels);
-    env_wh = texture.getCubeMapWH(paths);
+    texture.createTexture(paths);
+    texture.loadCubeMapPixels(paths, env_wh, env_pixels);
     prt.init(env_wh.first, env_wh.second);
     light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
 }
 
 void CubeMapEnvironmentPass::setCubeMap(const std::vector<std::string> &paths) {
-    Texture texture;
-    envTextureId = texture.loadCubeMapTexture(paths);
-    std::cout << "env id=" << envTextureId << std::endl;
-    texture.loadCubeMapPixels(paths, env_pixels);
-    env_wh = texture.getCubeMapWH(paths);
+    texture.createTexture(paths);
+    texture.loadCubeMapPixels(paths, env_wh, env_pixels);
     prt.init(env_wh.first, env_wh.second);
     light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
 }
@@ -230,8 +222,8 @@ void CubeMapEnvironmentPass::render(int primitive_type) {
     // skybox cube
     glBindVertexArray(skyboxVAO);
 
-    Texture texture;
-    texture.bindTexture(GL_TEXTURE0, GL_TEXTURE_CUBE_MAP, envTextureId);
+    texture.bindTexture(GL_TEXTURE0);
+
     glDrawArrays(GL_TRIANGLES, 0, 36);
     glDepthFunc(GL_LESS);
     // glDepthMask(GL_TRUE);
@@ -507,24 +499,23 @@ void ScreenSpaceReflectionPass::render(int primitive_type) {
 
         int diffuseMap = shader.allocateSamplerID();
         shader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
-        Texture tex;
-        tex.bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gbuffer.diffuseTextureID);
+        Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gbuffer.diffuseTextureID);
 
         int depthMap = shader.allocateSamplerID();
         shader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
-        tex.bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gbuffer.depthTextureID);
+        Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gbuffer.depthTextureID);
 
         int normalMap = shader.allocateSamplerID();
         shader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
-        tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gbuffer.normalTextureID);
+        Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gbuffer.normalTextureID);
 
         int shadowMap = shader.allocateSamplerID();
         shader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
-        tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gbuffer.shadowTextureID);
+        Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gbuffer.shadowTextureID);
 
         int posMap = shader.allocateSamplerID();
         shader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
-        tex.bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
+        Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
 
         prepareRenderBuffer();
 
