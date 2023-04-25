@@ -1008,7 +1008,8 @@ void MainEditorProxy::reconstructObject(const std::string &filename) { scene->lo
 
 void MainEditorProxy::loadGLTF(const std::string &filename) {
     GLTF gltf;
-    // gltf.loadGLTF(filename);
+    std::string name = filename;
+    gltf.loadGLTF(name);
     gltf.addToScene(scene.get());
 }
 

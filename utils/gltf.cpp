@@ -1141,7 +1141,6 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
             transform(i, j) = node.transform(i, j);
         }
     }
-    // cout<<"trans="<<node.transform<<endl;
     // parent_trans * transform
     transform = parent_trans * transform * translation * rotation * scale;
     if (!node_size) {
@@ -1276,9 +1275,12 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
                     obj->applyMaterial(pbr_material, mesh_group_name);
                 }
             }
+            for (auto it = obj->getVertices().begin(); it != obj->getVertices().end(); ++it) {
+                Eigen::Vector4f tmp(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+                tmp = transform * tmp;
+                it->second->position = tmp.head<3>();
+            }
             obj->meshFinalized();
-            // obj->setTransform(transform);
-            obj->primitiveTransform(transform);
             sc->AddObject(obj);
         }
     } else {
