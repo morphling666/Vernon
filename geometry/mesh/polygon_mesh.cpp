@@ -714,8 +714,15 @@ void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
     }
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         it->second->updatePosition(scale_vec);
+        // it->second->updatePosition(Eigen::Vector3f::Ones());
     }
     meshUpdate();
+    /*for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        Eigen::Vector4f tmp(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+        tmp = trans * tmp;
+        it->second->position = tmp.head<3>();
+    }
+    meshUpdate();*/
 }
 
 void PolygonMesh::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
@@ -728,6 +735,10 @@ void PolygonMesh::createWidget(QWidget *widget, QGridLayout *layout, int &row, V
     ++row;
     QLabel *face_label = createLabel(widget, "Face Number: " + std::to_string(face_map.size()));
     layout->addWidget(face_label, row, 0, 1, 2);
+    ++row;
+    int genus = 1 - (vertex_map.size() + face_map.size() - unique_edge_map.size()) / 2;
+    QLabel *genus_label = createLabel(widget, "Genus Number: " + std::to_string(genus));
+    layout->addWidget(genus_label, row, 0, 1, 2);
     ++row;
 }
 
@@ -2207,6 +2218,7 @@ void PolygonMesh::meshFinalized() {
     // std::cout<<"3"<<std::endl;
     centroid /= vertex_map.size();
     transform.setOrigin(centroid);
+    // transform.setOrigin(Eigen::Vector3f::Zero());
     edge_pair.clear();
     // std::cout<<"4"<<std::endl;
     for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {

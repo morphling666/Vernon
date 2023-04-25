@@ -170,7 +170,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
             } else if (value == "usemtl") {
                 ss >> value;
                 if (materials.find(value) != materials.end()) {
-                    std::cout << "mtl name=" << value << std::endl;
+                    // std::cout << "mtl name=" << value << std::endl;
                     obj.applyMaterial(materials[value], cur_mesh_group_name);
                 }
             } else if (value == "s") {
