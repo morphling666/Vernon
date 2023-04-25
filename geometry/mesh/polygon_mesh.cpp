@@ -743,7 +743,8 @@ void PolygonMesh::applyMaterial(const shared_ptr<Material> &material, const stri
 
 void PolygonMesh::resetMaterial() {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
+        // it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
+        it->second.material = MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
     }
 }
 

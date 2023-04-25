@@ -312,7 +312,7 @@ VirtualTexture::~VirtualTexture() { deallocateAllTexture(); }
 
 void VirtualTexture::deallocateAllTexture() {
     for (auto it = texture_page_table.begin(); it != texture_page_table.end(); ++it) {
-        std::cout << "texture ref = " << it->second << ", delete texture" << std::endl;
+        std::cout << "texture ref = " << it->second << ", delete texture " << it->first << std::endl;
         deallocateTexture(it->first);
     }
 }
@@ -356,6 +356,7 @@ void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
         std::cout << "cube map must have 6 texture" << std::endl;
         return;
     }
+    releaseTexture();
     create_texture(cube_map);
     valid = true;
     std::cout << "cube map id=" << texture_id << std::endl;

@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <string>
+#include <unordered_map>
 
 namespace Vernon {
 
@@ -12,8 +13,8 @@ class BlinnPhongMaterial;
 class MtlLoader {
 public:
     MtlLoader(const std::string &dir, const std::string &name);
-    void operator>>(BlinnPhongMaterial &mtl);
-    void operator<<(BlinnPhongMaterial &mtl);
+    void operator>>(std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> &mtl);
+    void operator<<(std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> &mtl);
 
 private:
     std::string mtl_dir;

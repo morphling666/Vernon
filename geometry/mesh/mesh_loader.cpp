@@ -4,7 +4,8 @@
 namespace Vernon {
 
 MtlLoader::MtlLoader(const std::string &dir, const std::string &name) : mtl_dir(dir), mtl_filename(name) {}
-void MtlLoader::operator>>(BlinnPhongMaterial &mtl) {
+
+void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> &mtl) {
     std::string mtlFilePath = mtl_dir + mtl_filename;
     std::fstream mtl_stream(mtlFilePath);
     if (!mtl_stream.is_open()) {
@@ -19,15 +20,17 @@ void MtlLoader::operator>>(BlinnPhongMaterial &mtl) {
         if (ss >> value) {
             if (value == "newmtl") {
                 ss >> value;
-                mtl.material_name = value;
+                mtl[value] = std::make_shared<BlinnPhongMaterial>();
+                mtl[value]->material_name = value;
+                name = value;
             }
             if (value == "Ns") {
                 ss >> value;
-                mtl.setShininess(stof(value));
+                mtl[name]->setShininess(stof(value));
             }
             if (value == "Ni") {
                 ss >> value;
-                mtl.setNi(stof(value));
+                mtl[name]->setNi(stof(value));
             }
             if (value == "Ka") {
                 int i = 0;
@@ -35,7 +38,7 @@ void MtlLoader::operator>>(BlinnPhongMaterial &mtl) {
                 while (ss >> value) {
                     ka(i++) = stof(value);
                 }
-                mtl.setAmbientColor(ka);
+                mtl[name]->setAmbientColor(ka);
             }
             if (value == "Kd") {
                 int i = 0;
@@ -43,7 +46,7 @@ void MtlLoader::operator>>(BlinnPhongMaterial &mtl) {
                 while (ss >> value) {
                     kd(i++) = stof(value);
                 }
-                mtl.setDiffuseColor(kd);
+                mtl[name]->setDiffuseColor(kd);
             }
             if (value == "Ks") {
                 int i = 0;
@@ -51,7 +54,7 @@ void MtlLoader::operator>>(BlinnPhongMaterial &mtl) {
                 while (ss >> value) {
                     ks(i++) = stof(value);
                 }
-                mtl.setSpecularColor(ks);
+                mtl[name]->setSpecularColor(ks);
             }
             if (value == "Ke") {
                 int i = 0;
@@ -59,27 +62,27 @@ void MtlLoader::operator>>(BlinnPhongMaterial &mtl) {
                 while (ss >> value) {
                     ke(i++) = stof(value);
                 }
-                mtl.setEmissiveColor(ke);
+                mtl[name]->setEmissiveColor(ke);
             }
             if (value == "d") {
                 ss >> value;
-                mtl.setTransparency(stof(value));
+                mtl[name]->setTransparency(stof(value));
             }
             if (value == "illum") {
                 ss >> value;
-                mtl.setIllumModel(stoi(value));
+                mtl[name]->setIllumModel(stoi(value));
             }
             if (value == "map_Kd") {
                 ss >> value;
                 std::string diffuse_texture = mtl_dir + value;
-                mtl.setDiffuseMap(diffuse_texture);
+                mtl[name]->setDiffuseMap(diffuse_texture);
             }
         }
     }
     mtl_stream.close();
 }
 
-void MtlLoader::operator<<(BlinnPhongMaterial &mtl) {}
+void MtlLoader::operator<<(std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> &mtl) {}
 
 ObjLoader::ObjLoader(const std::string &filename_) : filename(filename_) {}
 
@@ -167,6 +170,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
             } else if (value == "usemtl") {
                 ss >> value;
                 if (materials.find(value) != materials.end()) {
+                    std::cout << "mtl name=" << value << std::endl;
                     obj.applyMaterial(materials[value], cur_mesh_group_name);
                 }
             } else if (value == "s") {
@@ -182,10 +186,8 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
                 if (pos != std::string::npos) {
                     mtl_dir += filename.substr(0, pos + 1);
                 }
-                std::shared_ptr<BlinnPhongMaterial> mtl = std::make_shared<BlinnPhongMaterial>();
                 MtlLoader mtl_loader(mtl_dir, value);
-                mtl_loader >> *mtl;
-                materials[mtl->material_name] = mtl;
+                mtl_loader >> materials;
             } else if (value == "o") {
                 ss >> value;
                 cur_mesh_group_name = value;

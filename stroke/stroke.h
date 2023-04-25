@@ -148,7 +148,8 @@ protected:
     void drawTexture();
     void updateParameterization(std::unordered_map<int, bool> &boundry_vertex);
     bool uvValid(Eigen::Vector2f &uv);
-    TextureEntry texture;
+    // TextureEntry texture;
+    Texture2D texture;
     std::vector<int> stroke_face_index;
     std::unordered_map<int, ExponentialMap> stroke_local_coord;
     // [min_u, max_u]

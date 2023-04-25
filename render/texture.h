@@ -187,6 +187,7 @@ public:
         }
     }
     Texture(const Texture &texture) {
+        releaseTexture();
         valid = texture.valid;
         texture_id = texture.texture_id;
         texture_target = texture.texture_target;
@@ -194,8 +195,11 @@ public:
         param_list = texture.param_list;
         data_format = texture.data_format;
         data_type = texture.data_type;
+        if (valid)
+            VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     Texture &operator=(const Texture &texture) {
+        releaseTexture();
         valid = texture.valid;
         texture_id = texture.texture_id;
         texture_target = texture.texture_target;
@@ -203,7 +207,22 @@ public:
         param_list = texture.param_list;
         data_format = texture.data_format;
         data_type = texture.data_type;
+        if (valid)
+            VirtualTexture::instance().increaseTextureRef(texture_id);
         return *this;
+    }
+    void createTexture(const Eigen::Vector3f &color) {
+        uint8_t single_color[4] = {static_cast<uint8_t>(color.x() * 255), static_cast<uint8_t>(color.y() * 255),
+                                   static_cast<uint8_t>(color.z() * 255), 255};
+
+        cv::Mat img = cv::Mat(1, 1, CV_8U, single_color);
+        GLsizei size[DIM] = {1, 1};
+        data_format = GL_RGB;
+        data_type = GL_UNSIGNED_BYTE;
+        releaseTexture();
+        create_texture(size, img.data);
+        valid = true;
+        VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const std::string &texture_path, GLenum format, GLenum type) {
         cv::Mat img = imread(texture_path, cv::IMREAD_COLOR);
@@ -218,6 +237,7 @@ public:
         }
         data_format = format;
         data_type = type;
+        releaseTexture();
         create_texture(size, img.data);
         valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
@@ -231,6 +251,7 @@ public:
         GLsizei size[DIM] = {width, height};
         data_format = format;
         data_type = type;
+        releaseTexture();
         create_texture(size, img.data);
         valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
@@ -247,6 +268,7 @@ public:
     }
     void bindTexture(GLenum sampler_targe) {
         if (valid) {
+            // printf("bind texture id %d\n", texture_id);
             glActiveTexture(sampler_targe);
             glBindTexture(texture_target, texture_id);
         }
@@ -258,9 +280,14 @@ public:
     void releaseTexture() {
         if (valid) {
             VirtualTexture::instance().decreaseTextureRef(texture_id);
+            valid = false;
         }
     }
-    virtual ~Texture() { releaseTexture(); }
+    virtual ~Texture() {
+        if (valid)
+            printf("dereference texture id %d\n", texture_id);
+        releaseTexture();
+    }
 
 protected:
     bool valid;
@@ -281,6 +308,31 @@ using Texture3D = Texture<3>;
 class TextureCubeMap : public Texture2D {
 public:
     TextureCubeMap();
+    TextureCubeMap(const TextureCubeMap &texture) {
+        releaseTexture();
+        valid = texture.valid;
+        texture_id = texture.texture_id;
+        texture_target = texture.texture_target;
+        create_texture = texture.create_texture;
+        param_list = texture.param_list;
+        std::memmove(data_format, texture.data_format, sizeof(data_format));
+        std::memmove(data_type, texture.data_type, sizeof(data_type));
+        if (valid)
+            VirtualTexture::instance().increaseTextureRef(texture_id);
+    }
+    TextureCubeMap &operator=(const TextureCubeMap &texture) {
+        releaseTexture();
+        valid = texture.valid;
+        texture_id = texture.texture_id;
+        texture_target = texture.texture_target;
+        create_texture = texture.create_texture;
+        param_list = texture.param_list;
+        std::memmove(data_format, texture.data_format, sizeof(data_format));
+        std::memmove(data_type, texture.data_type, sizeof(data_type));
+        if (valid)
+            VirtualTexture::instance().increaseTextureRef(texture_id);
+        return *this;
+    }
     void createTexture(const std::vector<std::string> &cube_map);
     void loadCubeMapPixels(const std::vector<std::string> &cube_map, std::pair<int, int> &wh,
                            std::vector<Eigen::Vector3f> &pixels);
