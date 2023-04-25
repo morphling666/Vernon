@@ -1065,7 +1065,8 @@ void MainEditorProxy::initScene() {
         return;
     scene->initScene();
     // initilized default materials
-    MaterialFactory::initMaterialFactory();
+    // MaterialFactory::initMaterialFactory();
+    MaterialLibrary::instance().initMaterialLibrary();
     // default light
     //    Eigen::Vector3f pos(0, 80, 80);
     //    Eigen::Vector3f intensity(5000, 5000, 5000);

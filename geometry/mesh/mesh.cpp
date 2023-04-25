@@ -53,7 +53,10 @@ MeshGroup &MeshGroup::operator=(const MeshGroup &mg) {
     return *this;
 }
 
-MaterialGroup::MaterialGroup() { material = MaterialFactory::material_library["VernonDefaultMaterial"]; }
+MaterialGroup::MaterialGroup() {
+    // material = MaterialFactory::material_library["VernonDefaultMaterial"];
+    material = MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
+}
 
 MaterialGroup::MaterialGroup(const MaterialGroup &mg) {
     face_index = mg.face_index;
