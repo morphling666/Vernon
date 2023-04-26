@@ -349,6 +349,7 @@ void PolygonMesh::renderFace() {
             for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
                 Shader &shader = mg->second.material->shader;
                 shader.shaderBind();
+                shader.SetUniformLocation(&transparency, SCALE_FLOAT, 1, "transparency");
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
                 int shadowMap = shader.allocateSamplerID();
                 shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
@@ -466,6 +467,7 @@ void PolygonMesh::renderFlattenFace() {
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             Shader &shader = mg->second.material->shader;
             shader.shaderBind();
+            shader.SetUniformLocation(&transparency, SCALE_FLOAT, 1, "transparency");
             shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
             int shadowMap = shader.allocateSamplerID();
             shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");

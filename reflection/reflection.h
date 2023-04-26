@@ -10,6 +10,7 @@
 namespace Vernon {
 
 struct Range {
+    constexpr Range() : left(0.0), right(0.0) {}
     constexpr Range(float a, float b) : left(a), right(b) {}
     float left, right;
 };

@@ -237,8 +237,8 @@ void Scene::initScene() {
     render_graph.buildPass<CascadedShadowMapPass, int, int, Scene *, int>(2048, 2048, this, 1);
     // render_graph.buildPass<GBufferPass, Scene *>(this);
     render_graph.buildPass<ForwardRenderPass, Scene *>(this);
-    render_graph.buildPass<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *>(faces, this);
-    // render_graph.buildPass<EnvironmentPass, Scene *>(this);
+    // render_graph.buildPass<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *>(faces, this);
+    render_graph.buildPass<EnvironmentPass, Scene *>(this);
     // terrain generating
     //    terrain = make_unique<Terrain>(300, 300, 20);
     //    terrain->generate();

@@ -104,7 +104,7 @@ EnvironmentPass::EnvironmentPass(Scene *scene_) : RenderPass(scene_) {
     int unique_id = 0;
     float half_grid_size = 10.0f;
     float stride = 0.2;
-    for (float z = -half_grid_size; z < half_grid_size + stride; z += stride) {
+    for (float z = -half_grid_size; z < half_grid_size + stride / 2.0; z += stride) {
         // horizental line
         lines_buffer.emplace_back(-half_grid_size);
         lines_buffer.emplace_back(0.0);
@@ -121,6 +121,7 @@ EnvironmentPass::EnvironmentPass(Scene *scene_) : RenderPass(scene_) {
         lines_buffer.emplace_back(z);
         lines_buffer.emplace_back(0.0);
         lines_buffer.emplace_back(half_grid_size);
+        std::cout << "z=" << z << std::endl;
 
         if (std::abs(z) < 1e-4) {
             center_lines_element_id.emplace_back(unique_id);
@@ -547,21 +548,38 @@ void ForwardRenderPass::render(int primitive_type) {
     glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
+    Camera *camera = scene->getCamera();
+    std::map<float, std::shared_ptr<Object>> sorted_objects;
     for (auto &obj : scene->getObjects()) {
-        if (obj.second->trait != VOXEL_MESH) {
-            if (enableGlobalIllumination) {
-                dynamic_pointer_cast<PolygonMesh>(obj.second)->setGBuffer(gbuffer);
-                dynamic_pointer_cast<PolygonMesh>(obj.second)->enableGlobalIllumination();
-            } else
-                dynamic_pointer_cast<PolygonMesh>(obj.second)->disableGlobalIllumination();
-            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(scene->getRenderMode());
-            // int obj_idx = object_to_index[obj.second];
-            // int group_id = object_to_group[obj_idx];
-            // if (selected_groups.find(group_id) != selected_groups.end())
-            //     dynamic_pointer_cast<PolygonMesh>(obj.second)->renderSilhouette();
+        if (obj.second->isTransparent()) {
+            // make depthest transparetn object sort in the front
+            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(obj.second->centroid);
+            sorted_objects.insert({1.0 - ndc_pos.z(), obj.second});
+        } else {
+            // make opaque object sort in the front, index promise to less than -1
+            sorted_objects.insert({-(obj.first + 2), obj.second});
         }
     }
+    for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
+        if (it->second->trait != VOXEL_MESH) {
+            if (enableGlobalIllumination) {
+                dynamic_pointer_cast<PolygonMesh>(it->second)->setGBuffer(gbuffer);
+                dynamic_pointer_cast<PolygonMesh>(it->second)->enableGlobalIllumination();
+            } else
+                dynamic_pointer_cast<PolygonMesh>(it->second)->disableGlobalIllumination();
+            dynamic_pointer_cast<PolygonMesh>(it->second)->render(scene->getRenderMode());
+        }
+    }
+    //    for (auto &obj : scene->getObjects()) {
+    //        if (obj.second->trait != VOXEL_MESH) {
+    //            if (enableGlobalIllumination) {
+    //                dynamic_pointer_cast<PolygonMesh>(obj.second)->setGBuffer(gbuffer);
+    //                dynamic_pointer_cast<PolygonMesh>(obj.second)->enableGlobalIllumination();
+    //            } else
+    //                dynamic_pointer_cast<PolygonMesh>(obj.second)->disableGlobalIllumination();
+    //            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(scene->getRenderMode());
+    //        }
+    //    }
 }
 
 DeferredRenderPass::DeferredRenderPass() {}

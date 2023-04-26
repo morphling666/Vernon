@@ -459,6 +459,10 @@ void MaterialLibrary::initMaterialLibrary() {
     material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
 }
 
+MaterialLibrary::~MaterialLibrary() { std::cout << "material deconstruct" << std::endl; }
+
+void MaterialLibrary::clearMaterialLibrary() { material_library.clear(); }
+
 MaterialLibrary::MaterialLibrary() { std::cout << "material construct" << std::endl; }
 
 } // namespace Vernon

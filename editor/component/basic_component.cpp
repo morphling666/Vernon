@@ -273,6 +273,55 @@ void VernonCheckBox::paintEvent(QPaintEvent *event) {
     paint_handler(this, event);
 }
 
+VernonSlider::VernonSlider(QWidget *parent) : QSlider(parent) {
+    mouse_press_handler = [&](VernonSlider *widget, QMouseEvent *event) {};
+    mouse_release_handler = [&](VernonSlider *widget, QMouseEvent *event) {};
+    mouse_move_handler = [&](VernonSlider *widget, QMouseEvent *event) {};
+    key_press_handler = [&](VernonSlider *widget, QKeyEvent *event) {};
+    key_release_handler = [&](VernonSlider *widget, QKeyEvent *event) {};
+    wheel_handler = [&](VernonSlider *widget, QWheelEvent *event) {};
+    paint_handler = [&](VernonSlider *widget, QPaintEvent *event) {};
+    value_changed_handler = [&](int val) {};
+    connect(this, &VernonSlider::valueChanged, this, &VernonSlider::valueChangedHandler);
+}
+
+void VernonSlider::valueChangedHandler() { value_changed_handler(value()); }
+
+void VernonSlider::mousePressEvent(QMouseEvent *event) {
+    QSlider::mousePressEvent(event);
+    mouse_press_handler(this, event);
+}
+
+void VernonSlider::mouseReleaseEvent(QMouseEvent *event) {
+    QSlider::mouseReleaseEvent(event);
+    mouse_release_handler(this, event);
+}
+
+void VernonSlider::mouseMoveEvent(QMouseEvent *event) {
+    QSlider::mouseMoveEvent(event);
+    mouse_move_handler(this, event);
+}
+
+void VernonSlider::wheelEvent(QWheelEvent *event) {
+    QSlider::wheelEvent(event);
+    wheel_handler(this, event);
+}
+
+void VernonSlider::keyPressEvent(QKeyEvent *event) {
+    QSlider::keyPressEvent(event);
+    key_press_handler(this, event);
+}
+
+void VernonSlider::keyReleaseEvent(QKeyEvent *event) {
+    QSlider::keyReleaseEvent(event);
+    key_release_handler(this, event);
+}
+
+void VernonSlider::paintEvent(QPaintEvent *event) {
+    QSlider::paintEvent(event);
+    paint_handler(this, event);
+}
+
 VernonLocker::VernonLocker(QWidget *parent) : QLabel(parent), expand(true) {}
 
 VernonLocker::VernonLocker(const std::string &label, QWidget *parent) : QLabel(parent), expand(true) {

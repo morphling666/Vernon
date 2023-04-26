@@ -115,11 +115,11 @@ public:
     }
     void increaseTextureRef(GLuint texture_id);
     void decreaseTextureRef(GLuint texture_id);
+    void deallocateAllTexture();
     ~VirtualTexture();
 
 private:
     void deallocateTexture(GLuint texture_id);
-    void deallocateAllTexture();
     std::unordered_map<GLuint, int> texture_page_table;
 };
 
