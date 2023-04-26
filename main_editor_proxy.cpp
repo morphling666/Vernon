@@ -596,20 +596,21 @@ void MainEditorProxy::resize(int w, int h) {
     std::cout << "resize w=" << w << ",h=" << h << std::endl;
     float near = 0.1;
     float far = 1000.0f;
+    float aspect = static_cast<float>(w) / h;
     Camera *default_camera = scene->getCamera("Default Viewer");
     dynamic_cast<PerspectiveCamera *>(default_camera)->setPerspective(45.0f, w, h, near, far);
     Camera *front_camera = scene->getCamera("Front Viewer");
-    dynamic_cast<OrthographicCamera *>(front_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    dynamic_cast<OrthographicCamera *>(front_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
     Camera *back_camera = scene->getCamera("Back Viewer");
-    dynamic_cast<OrthographicCamera *>(back_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    dynamic_cast<OrthographicCamera *>(back_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
     Camera *left_camera = scene->getCamera("Left Viewer");
-    dynamic_cast<OrthographicCamera *>(left_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    dynamic_cast<OrthographicCamera *>(left_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
     Camera *right_camera = scene->getCamera("Right Viewer");
-    dynamic_cast<OrthographicCamera *>(right_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    dynamic_cast<OrthographicCamera *>(right_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
     Camera *top_camera = scene->getCamera("Top Viewer");
-    dynamic_cast<OrthographicCamera *>(top_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    dynamic_cast<OrthographicCamera *>(top_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
     Camera *bottom_camera = scene->getCamera("Bottom Viewer");
-    dynamic_cast<OrthographicCamera *>(bottom_camera)->setOrth(-w / 2.0, w / 2.0, -h / 2.0, h / 2.0, near, far);
+    dynamic_cast<OrthographicCamera *>(bottom_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 }
 
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
@@ -1021,7 +1022,6 @@ void MainEditorProxy::importImagePlane(const std::string &filename) {
         Eigen::Vector3f target_normal = -camera->direction;
         float cos_theta = target_normal.dot(Eigen::Vector3f(0.0, 1.0, 0.0));
         Eigen::Vector3f axis = Eigen::Vector3f(0.0, 1.0, 0.0).cross(target_normal);
-        img_plane->setCoordMode(WorldCoordinate);
         if (camera->name == "Front Viewer") {
             // std::cout<<"front viewer" << std::endl;
             img_plane->primitiveRotate(std::acos(cos_theta), axis);
@@ -1142,6 +1142,7 @@ void MainEditorProxy::initScene() {
     scene->AddLight(std::move(default_light));
     float near = 0.1;
     float far = 1000.0f;
+    float aspect = static_cast<float>(width()) / height();
     // default camera
     std::unique_ptr<PerspectiveCamera> default_camera =
         std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
@@ -1149,27 +1150,27 @@ void MainEditorProxy::initScene() {
 
     std::unique_ptr<OrthographicCamera> front_viewer =
         std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 500.0f), Eigen::Vector3f::Zero());
-    front_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+    front_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> back_viewer =
         std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -500.0f), Eigen::Vector3f::Zero());
-    back_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+    back_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> left_viewer =
         std::make_unique<OrthographicCamera>(Eigen::Vector3f(-500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
-    left_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+    left_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> right_viewer =
         std::make_unique<OrthographicCamera>(Eigen::Vector3f(500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
-    right_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+    right_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> top_viewer = std::make_unique<OrthographicCamera>(
         Eigen::Vector3f(0.0f, 500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
-    top_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+    top_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 
     std::unique_ptr<OrthographicCamera> bottom_viewer = std::make_unique<OrthographicCamera>(
         Eigen::Vector3f(0.0f, -500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
-    bottom_viewer->setOrth(-width() / 2.0, width() / 2.0, -height() / 2.0, height() / 2.0, near, far);
+    bottom_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, near, far);
 
     scene->addCamera(std::move(default_camera), "Default Viewer");
     scene->addCamera(std::move(front_viewer), "Front Viewer");

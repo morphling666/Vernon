@@ -143,10 +143,9 @@ void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, con
     float length_x = right_top.x() - left_bottom.x();
     float length_y = right_top.y() - left_bottom.y();
     float length_z = right_top.z() - left_bottom.z();
-    float max_length = length_x > length_y ? length_x : length_y;
-    max_length = max_length > length_z ? max_length : length_z;
-    right_ = max_length / 2.0 + (std::abs(right_top.x()) > std::abs(left_bottom.x()) ? std::abs(right_top.x())
-                                                                                     : std::abs(left_bottom.x()));
+    float min_length = length_x < length_y ? length_x : length_y;
+    min_length = min_length < length_z ? min_length : length_z;
+    right_ = min_length / 2.0;
     left_ = -right_;
     top_ = right_ / ratio;
     bottom_ = -top_;
