@@ -261,6 +261,7 @@ void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name)
         if (active_camera == NULL)
             active_camera = camera.get();
         camera_name_to_id[camera_name] = camera_id;
+        std::forward<std::unique_ptr<Camera>>(camera)->name = camera_name;
         cameras[camera_id] = std::forward<std::unique_ptr<Camera>>(camera);
     } else {
         throw std::string("Camera name is duplicated");

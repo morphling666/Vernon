@@ -75,6 +75,7 @@ public slots:
     void loadObject();
     void reconstruct_mesh();
     void loadGLTF();
+    void importImagePlane();
     void get_uvmap();
     void set_delaunay();
     void set_voronoi();
@@ -97,7 +98,7 @@ public slots:
     void material_reset();
     void property_apply();
     void property_reset();
-    void set_render_option();
+    void setRenderOption();
     void create_material();
     void active_view_stroke();
     void active_engrave_stroke();

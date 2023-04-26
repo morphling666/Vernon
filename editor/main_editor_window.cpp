@@ -200,6 +200,8 @@ void MainEditorWindow::setupSignalSlot() {
     connect(ui->actionLoad_Object, SIGNAL(triggered()), this, SLOT(loadObject()));
     connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this, SLOT(loadObject()));
     connect(ui->actionLoad_GLTF, SIGNAL(triggered()), this, SLOT(loadGLTF()));
+    connect(ui->actionImport_Image, SIGNAL(triggered()), this, SLOT(importImagePlane()));
+    connect(ui->actionGlobal_Illumin, SIGNAL(triggered()), this, SLOT(setRenderOption()));
 
     connect(open_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
     connect(save_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
@@ -282,6 +284,14 @@ void MainEditorWindow::loadGLTF() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
     string filename = objFilename.toStdString();
     proxy.loadGLTF(filename);
+    updateHierarchy();
+}
+
+void MainEditorWindow::importImagePlane() {
+    QString img_path = QFileDialog::getOpenFileName(NULL, "Open Image File", ".", "Image(*.jpg *.jpeg *.png)");
+    if (!img_path.size())
+        return;
+    proxy.importImagePlane(img_path.toStdString());
     updateHierarchy();
 }
 
@@ -384,9 +394,10 @@ void MainEditorWindow::property_apply() {
 void MainEditorWindow::property_reset() { // ui->mainEditorViewer->property_reset();
 }
 
-void MainEditorWindow::set_render_option() {
-    // bool enable_global_illumination = ui->actionGlobal_Illumination->isChecked();
-    // ui->mainEditorViewer->set_render_option(enable_global_illumination);
+void MainEditorWindow::setRenderOption() {
+    bool enable_global_illumination = ui->actionGlobal_Illumin->isChecked();
+    proxy.setRenderOption(enable_global_illumination);
+    perspective_widget->display_window->repaint();
 }
 
 void MainEditorWindow::create_material() {

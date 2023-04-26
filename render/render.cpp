@@ -121,7 +121,6 @@ EnvironmentPass::EnvironmentPass(Scene *scene_) : RenderPass(scene_) {
         lines_buffer.emplace_back(z);
         lines_buffer.emplace_back(0.0);
         lines_buffer.emplace_back(half_grid_size);
-        std::cout << "z=" << z << std::endl;
 
         if (std::abs(z) < 1e-4) {
             center_lines_element_id.emplace_back(unique_id);
