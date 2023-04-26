@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSlider>
 #include <QSpinBox>
 #include <QStringList>
 #include <QToolButton>
@@ -27,7 +28,9 @@ enum VernonWidgetType {
     Vernon_DoubleSpinBox,
     Vernon_LineEdit,
     Vernon_ComboBox,
-    Vernon_CheckBox
+    Vernon_CheckBox,
+    Vernon_HorizontalSlider,
+    Vernon_VerticalSlider
 };
 
 class VernonWidget : public QWidget {
@@ -156,6 +159,30 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 };
 
+class VernonSlider : public QSlider {
+public:
+    VernonSlider(QWidget *parent = nullptr);
+    std::function<void(VernonSlider *, QMouseEvent *)> mouse_press_handler;
+    std::function<void(VernonSlider *, QMouseEvent *)> mouse_release_handler;
+    std::function<void(VernonSlider *, QMouseEvent *)> mouse_move_handler;
+    std::function<void(VernonSlider *, QKeyEvent *)> key_press_handler;
+    std::function<void(VernonSlider *, QKeyEvent *)> key_release_handler;
+    std::function<void(VernonSlider *, QWheelEvent *)> wheel_handler;
+    std::function<void(VernonSlider *, QPaintEvent *)> paint_handler;
+    std::function<void(int)> value_changed_handler;
+public slots:
+    void valueChangedHandler();
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+};
+
 class VernonLocker : public QLabel {
 public:
     VernonLocker(QWidget *parent = nullptr);
@@ -204,6 +231,16 @@ void createWidgets(QWidget *parent, std::string_view &&vname, ObjType &&obj,
         box->setChecked(status);
         box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         widgets.emplace_back(std::pair<VernonWidgetType, QWidget *>{Vernon_CheckBox, box});
+    }
+    if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Horizontal Slider")) {
+        Range value_range;
+        reflection::TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Horizontal Slider", value_range);
+        std::cout << "slider=" << value_range.left << ", " << value_range.right << std::endl;
+        VernonSlider *box = new VernonSlider(parent);
+        box->setOrientation(Qt::Horizontal);
+        box->setRange(value_range.left, value_range.right);
+        box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        widgets.emplace_back(std::pair<VernonWidgetType, QWidget *>{Vernon_HorizontalSlider, box});
     }
     if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Vectorf")) {
         int len = 0;

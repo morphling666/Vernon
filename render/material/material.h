@@ -210,6 +210,8 @@ public:
     void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
     void printMaterials();
     std::shared_ptr<Material> getMaterial(const std::string &name);
+    void clearMaterialLibrary();
+    ~MaterialLibrary();
 
 private:
     MaterialLibrary();

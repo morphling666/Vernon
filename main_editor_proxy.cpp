@@ -1680,6 +1680,9 @@ void MainEditorProxy::rollBack() {
     //    deserializer >> selected_vertex_group;
 }
 
-MainEditorProxy::~MainEditorProxy() {}
+MainEditorProxy::~MainEditorProxy() {
+    MaterialLibrary::instance().clearMaterialLibrary();
+    VirtualTexture::instance().deallocateAllTexture();
+}
 
 } // namespace Vernon

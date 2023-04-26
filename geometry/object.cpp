@@ -2,7 +2,7 @@
 
 namespace Vernon {
 
-Object::Object(Primitive *parent_) : Primitive(parent_), colidable(false), freeze(false) {}
+Object::Object(Primitive *parent_) : Primitive(parent_), colidable(false), freeze(false), transparency(0.0) {}
 
 Object::Object(const Object &obj) {
     name = obj.name;
@@ -13,6 +13,7 @@ Object::Object(const Object &obj) {
     transform = obj.transform;
     colidable = obj.colidable;
     freeze = obj.freeze;
+    transparency = obj.transparency;
     parent = obj.parent;
 }
 
@@ -26,6 +27,7 @@ Object &Object::operator=(const Object &obj) {
     colidable = obj.colidable;
     freeze = obj.freeze;
     parent = obj.parent;
+    transparency = obj.transparency;
     return *this;
 }
 
@@ -79,8 +81,8 @@ void Object::createWidget(QWidget *widget, QGridLayout *layout, int &row, Vernon
             }
             ++i;
         }
+        ++row;
     }
-    ++row;
     if (reflection::TypeInfo<Object>::isMember("freeze")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "freeze", *this, widgets);
@@ -94,8 +96,26 @@ void Object::createWidget(QWidget *widget, QGridLayout *layout, int &row, Vernon
             }
             ++i;
         }
+        ++row;
     }
-    ++row;
+    if (reflection::TypeInfo<Object>::isMember("transparency")) {
+        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
+        createWidgets(widget, "transparency", *this, widgets);
+        QLabel *label = createLabel(widget, "Transparency");
+        layout->addWidget(label, row, 0, 1, 1);
+        int i = 1;
+        for (auto &w : widgets) {
+            if (w.first == Vernon_HorizontalSlider) {
+                static_cast<VernonSlider *>(w.second)->value_changed_handler = [&](int val) {
+                    transparency = static_cast<float>(val) / 255.0f;
+                };
+                static_cast<VernonSlider *>(w.second)->setValue(transparency * 255);
+                layout->addWidget(w.second, row, i, 1, 2);
+            }
+            ++i;
+        }
+        ++row;
+    }
 }
 
 void Object::addToScene(Scene *scene) { viewers = scene; }

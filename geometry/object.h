@@ -60,6 +60,7 @@ public:
     void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
     bool is_colidable() { return colidable; }
     bool is_freezed() { return freeze; }
+    bool isTransparent() { return transparency > 1e-6; }
     void change_status(bool colide, bool frez) {
         colidable = colide;
         freeze = frez;
@@ -79,6 +80,7 @@ INHERIT(BASE_CLASS(Primitive))
 FIELD_BEGIN(Object, "Object")
 FIELD(colidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
 FIELD(freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+FIELD(transparency, Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
 FIELD_END
 CLASS_REFLECTION_END
 

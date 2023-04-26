@@ -308,7 +308,7 @@ void VirtualTexture::decreaseTextureRef(GLuint texture_id) {
     }
 }
 
-VirtualTexture::~VirtualTexture() { deallocateAllTexture(); }
+VirtualTexture::~VirtualTexture() { std::cout << "virtual texture deconstruct" << std::endl; }
 
 void VirtualTexture::deallocateAllTexture() {
     for (auto it = texture_page_table.begin(); it != texture_page_table.end(); ++it) {
