@@ -104,6 +104,8 @@ void Scene::AddObject(const std::shared_ptr<Object> &obj) {
     cout << "allocate obj id=" << index << endl;
     bvhRebuild();
     BoundBox3f aabb_orig = bvh.getRootBoundBox();
+    BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
+    aabb_orig.Union(default_box);
     for (auto &camera : cameras)
         camera.second->scaleViewRegion(aabb_orig.minVertex, aabb_orig.maxVertex);
     // prt
