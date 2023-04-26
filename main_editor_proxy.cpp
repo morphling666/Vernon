@@ -1013,6 +1013,41 @@ void MainEditorProxy::loadGLTF(const std::string &filename) {
     gltf.addToScene(scene.get());
 }
 
+void MainEditorProxy::importImagePlane(const std::string &filename) {
+    Camera *camera = scene->getCamera();
+    if (camera->type == ORTHOGRAPHIC_TYPE) {
+        std::shared_ptr<Plane> img_plane = std::make_shared<Plane>(filename);
+        Eigen::Vector3f place_pos = 200 * camera->direction;
+        Eigen::Vector3f target_normal = -camera->direction;
+        float cos_theta = target_normal.dot(Eigen::Vector3f(0.0, 1.0, 0.0));
+        Eigen::Vector3f axis = Eigen::Vector3f(0.0, 1.0, 0.0).cross(target_normal);
+        img_plane->setCoordMode(WorldCoordinate);
+        if (camera->name == "Front Viewer") {
+            // std::cout<<"front viewer" << std::endl;
+            img_plane->primitiveRotate(std::acos(cos_theta), axis);
+        } else if (camera->name == "Right Viewer") {
+            // std::cout<<"right viewer" << std::endl;
+            img_plane->primitiveRotate(PI / 2.0, Eigen::Vector3f(0.0, 1.0, 0.0));
+            img_plane->primitiveRotate(std::acos(cos_theta), axis);
+        } else if (camera->name == "Back Viewer") {
+            // std::cout<<"back viewer" << std::endl;
+            img_plane->primitiveRotate(PI, Eigen::Vector3f(0.0, 1.0, 0.0));
+            img_plane->primitiveRotate(std::acos(cos_theta), axis);
+        } else if (camera->name == "Left Viewer") {
+            // std::cout<<"left viewer" << std::endl;
+            img_plane->primitiveRotate(-PI / 2.0, Eigen::Vector3f(0.0, 1.0, 0.0));
+            img_plane->primitiveRotate(std::acos(cos_theta), axis);
+        } else if (camera->name == "Bottom Viewer") {
+            // std::cout<<"bottom viewer" << std::endl;
+            img_plane->primitiveRotate(PI, Eigen::Vector3f(1.0, 0.0, 0.0));
+        }
+        img_plane->primitiveTranslate(place_pos);
+        scene->AddObject(img_plane);
+    }
+}
+
+void MainEditorProxy::setRenderOption(bool enable_GI) { scene->setRenderOption(enable_GI); }
+
 void MainEditorProxy::smooth(int level, bool is_global_smooth) {
     for (auto &obj_id : selected_obj_group) {
         scene->getObjects()[obj_id]->smooth(level, is_global_smooth);
@@ -1680,9 +1715,6 @@ void MainEditorProxy::rollBack() {
     //    deserializer >> selected_vertex_group;
 }
 
-MainEditorProxy::~MainEditorProxy() {
-    MaterialLibrary::instance().clearMaterialLibrary();
-    VirtualTexture::instance().deallocateAllTexture();
-}
+MainEditorProxy::~MainEditorProxy() { MaterialLibrary::instance().clearMaterialLibrary(); }
 
 } // namespace Vernon

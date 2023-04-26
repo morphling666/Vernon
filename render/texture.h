@@ -289,7 +289,7 @@ public:
         releaseTexture();
     }
 
-protected:
+    // protected:
     bool valid;
     GLuint texture_id;
     GLenum texture_target;

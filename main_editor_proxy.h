@@ -159,6 +159,8 @@ public:
     void setEditMode(MainEditorState state);
     void reconstructObject(const std::string &filename);
     void loadGLTF(const std::string &filename);
+    void importImagePlane(const std::string &filename);
+    void setRenderOption(bool enable_GI);
     void smooth(int level, bool is_global_smooth = false);
     void startMultiCut();
     void startMeshCut();
