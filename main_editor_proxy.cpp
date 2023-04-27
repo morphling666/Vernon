@@ -1101,8 +1101,93 @@ void MainEditorProxy::initScene() {
         return;
     scene->initScene();
     // initilized default materials
-    // MaterialFactory::initMaterialFactory();
     MaterialLibrary::instance().initMaterialLibrary();
+    // config render Pass
+    std::vector<std::string> faces{
+        vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
+    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/Skybox/posx.jpg",
+    //        "models/cubemap/Skybox/negx.jpg",
+    //        "models/cubemap/Skybox/posy.jpg",
+    //        "models/cubemap/Skybox/negy.jpg",
+    //        "models/cubemap/Skybox/posz.jpg",
+    //        "models/cubemap/Skybox/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/Indoor/posx.jpg",
+    //        "models/cubemap/Indoor/negx.jpg",
+    //        "models/cubemap/Indoor/posy.jpg",
+    //        "models/cubemap/Indoor/negy.jpg",
+    //        "models/cubemap/Indoor/posz.jpg",
+    //        "models/cubemap/Indoor/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/GraceCathedral/posx.jpg",
+    //        "models/cubemap/GraceCathedral/negx.jpg",
+    //        "models/cubemap/GraceCathedral/posy.jpg",
+    //        "models/cubemap/GraceCathedral/negy.jpg",
+    //        "models/cubemap/GraceCathedral/posz.jpg",
+    //        "models/cubemap/GraceCathedral/negz.jpg",
+    //    };
+    //    vector<std::string> faces{
+    //        "models/cubemap/CornellBox/posx.jpg",
+    //        "models/cubemap/CornellBox/negx.jpg",
+    //        "models/cubemap/CornellBox/posy.jpg",
+    //        "models/cubemap/CornellBox/negy.jpg",
+    //        "models/cubemap/CornellBox/posz.jpg",
+    //        "models/cubemap/CornellBox/negz.jpg",
+    //    };
+
+    CascadedShadowMapPass *shadow_pass =
+        scene->render_graph.buildPass<CascadedShadowMapPass, int, int, Scene *, int>(2048, 2048, scene.get(), 1);
+    // GBufferPass *gbuffer_pass = scene->render_graph.buildPass<GBufferPass, GLuint, Scene
+    // *>(shadow_pass->getShadowTexture(0), scene.get());
+    scene->render_graph.buildPass<EnvironmentPass, Scene *>(scene.get());
+    CustomedRenderPass *customed_pass = scene->render_graph.buildPass<CustomedRenderPass, Scene *>(scene.get());
+    customed_pass->render_func = [this]() {
+        for (auto &obj_id : selected_obj_group) {
+            scene->getObjects()[obj_id]->renderSilhouette();
+        }
+        for (auto &v_group : selected_vertex_group) {
+            int obj_id = v_group.first;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f));
+        }
+        for (auto &e_group : selected_edge_group) {
+            int obj_id = e_group.first;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f));
+        }
+        for (auto &f_group : selected_face_group) {
+            int obj_id = f_group.first;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f));
+        }
+        for (auto &v_group : highlight_vertex_group) {
+            int obj_id = v_group.first;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0, 0.0, 0.0));
+        }
+        for (auto &e_group : highlight_edge_group) {
+            int obj_id = e_group.first;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0));
+        }
+        for (auto &f_group : highlight_face_group) {
+            int obj_id = f_group.first;
+            std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0));
+        }
+    };
+    // scene->render_graph.buildPass<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *>(faces,
+    // scene.get());
+    scene->render_graph.buildPass<ForwardRenderPass, Scene *>(scene.get());
     // default light
     //    Eigen::Vector3f pos(0, 80, 80);
     //    Eigen::Vector3f intensity(5000, 5000, 5000);
@@ -1205,34 +1290,6 @@ void MainEditorProxy::render() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_PROGRAM_POINT_SIZE);
     scene->render();
-    for (auto &obj_id : selected_obj_group) {
-        scene->getObjects()[obj_id]->renderSilhouette();
-    }
-    glClear(GL_DEPTH_BUFFER_BIT);
-    for (auto &v_group : selected_vertex_group) {
-        int obj_id = v_group.first;
-        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightVertices(v_group.second);
-    }
-    for (auto &e_group : selected_edge_group) {
-        int obj_id = e_group.first;
-        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightEdges(e_group.second);
-    }
-    for (auto &f_group : selected_face_group) {
-        int obj_id = f_group.first;
-        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightFaces(f_group.second);
-    }
-    for (auto &v_group : highlight_vertex_group) {
-        int obj_id = v_group.first;
-        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightVertices(v_group.second);
-    }
-    for (auto &e_group : highlight_edge_group) {
-        int obj_id = e_group.first;
-        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightEdges(e_group.second);
-    }
-    for (auto &f_group : highlight_face_group) {
-        int obj_id = f_group.first;
-        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->hightlightFaces(f_group.second);
-    }
 
     if (active_stroke)
         active_stroke->strokeDisplay();

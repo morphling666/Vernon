@@ -1,5 +1,6 @@
 #version 330 core
 out vec4 FragColor;
+uniform vec3 color;
 
 void main()
 {
@@ -8,7 +9,7 @@ void main()
     int stride = 16;
     int radius = 4;
     if (x % stride < radius && y % stride < radius)
-        FragColor = vec4(1.0f, 0.56f, 0.0f, 1.0f);
+        FragColor = vec4(color, 1.0f);
     else {
         discard;
     }

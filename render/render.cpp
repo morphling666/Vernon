@@ -291,10 +291,15 @@ void CascadedShadowMapPass::render(int primitive_type) {
         }
     }
     shader.shaderRelease();
+    // restore framebuffer
+    glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
+    glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-GBufferPass::GBufferPass(int width, int height, Scene *scene_)
-    : RenderPass(scene_), resolution_width(width), resolution_height(height) {
+GBufferPass::GBufferPass(GLuint shadow_tex, Scene *scene_) : RenderPass(scene_), shadow_texture(shadow_tex) {
+    resolution_width = 2 * scene->width();
+    resolution_height = 2 * scene->height();
     std::string vert = vernon_base_dir + "shaders/gbuffer.vert";
     std::string frag = vernon_base_dir + "shaders/gbuffer.frag";
     shader.shaderInit(vert, frag);
@@ -302,10 +307,28 @@ GBufferPass::GBufferPass(int width, int height, Scene *scene_)
 
     if (status != GBufferSuccess) {
         std::cout << "prepare Gbuffer failed!" << std::endl;
-        //        glDeleteTextures(1, &shadowTexture);
-        //        glDeleteRenderbuffers(1, &rboDepth);
-        //        glDeleteBuffers(1, attachments);
-        //        glDeleteFramebuffers(1, &shadowMapFrameBuffer);
+        // glDeleteTextures(1, &shadow_texture);
+        // glDeleteRenderbuffers(1, &rboDepth);
+        // glDeleteBuffers(1, attachments);
+        // glDeleteFramebuffers(1, &shadowMapFrameBuffer);
+        gbuffer.release();
+        return;
+    }
+}
+
+GBufferPass::GBufferPass(int width, int height, GLuint shadow_tex, Scene *scene_)
+    : RenderPass(scene_), resolution_width(width), resolution_height(height), shadow_texture(shadow_tex) {
+    std::string vert = vernon_base_dir + "shaders/gbuffer.vert";
+    std::string frag = vernon_base_dir + "shaders/gbuffer.frag";
+    shader.shaderInit(vert, frag);
+    GBufferStatus status = gbuffer.prepareGBufferTexture(gbuffer_framebuffer, resolution_width, resolution_height);
+
+    if (status != GBufferSuccess) {
+        std::cout << "prepare Gbuffer failed!" << std::endl;
+        // glDeleteTextures(1, &shadow_texture);
+        // glDeleteRenderbuffers(1, &rboDepth);
+        // glDeleteBuffers(1, attachments);
+        // glDeleteFramebuffers(1, &shadowMapFrameBuffer);
         gbuffer.release();
         return;
     }
@@ -314,7 +337,7 @@ GBufferPass::GBufferPass(int width, int height, Scene *scene_)
 void GBufferPass::render(int primitive_type) {
     shader.shaderBind();
 
-    glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
+    glViewport(0, 0, resolution_width, resolution_height);
     glBindFramebuffer(GL_FRAMEBUFFER, gbuffer_framebuffer);
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -351,6 +374,10 @@ void GBufferPass::render(int primitive_type) {
         }
     }
     shader.shaderRelease();
+    // restore framebuffer
+    glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
+    glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 void MeshRenderPass::prepareRenderBuffer() {
@@ -541,12 +568,6 @@ ForwardRenderPass::ForwardRenderPass(GBuffer &buffer, Scene *scene_) : RenderPas
 
 void ForwardRenderPass::render(int primitive_type) {
     bool enableGlobalIllumination = false;
-    resolution_width = 2 * scene->width();
-    resolution_height = 2 * scene->height();
-    glViewport(0, 0, resolution_width, resolution_height);
-    glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
-
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     Camera *camera = scene->getCamera();
     std::map<float, std::shared_ptr<Object>> sorted_objects;
     for (auto &obj : scene->getObjects()) {
@@ -569,17 +590,9 @@ void ForwardRenderPass::render(int primitive_type) {
             dynamic_pointer_cast<PolygonMesh>(it->second)->render(scene->getRenderMode());
         }
     }
-    //    for (auto &obj : scene->getObjects()) {
-    //        if (obj.second->trait != VOXEL_MESH) {
-    //            if (enableGlobalIllumination) {
-    //                dynamic_pointer_cast<PolygonMesh>(obj.second)->setGBuffer(gbuffer);
-    //                dynamic_pointer_cast<PolygonMesh>(obj.second)->enableGlobalIllumination();
-    //            } else
-    //                dynamic_pointer_cast<PolygonMesh>(obj.second)->disableGlobalIllumination();
-    //            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(scene->getRenderMode());
-    //        }
-    //    }
 }
+
+void CustomedRenderPass::render(int primitive_type) { render_func(); }
 
 DeferredRenderPass::DeferredRenderPass() {}
 
@@ -587,10 +600,12 @@ void DeferredRenderPass::render(int primitive_type) {}
 
 void registerRenderPasses() {
     RenderPassCreator<CascadedShadowMapPass, int, int, Scene *, int> shadowmap_creator;
-    RenderPassCreator<GBufferPass, int, int, Scene *> gbuffer_creator;
+    RenderPassCreator<GBufferPass, int, int, GLuint, Scene *> gbuffer_creator0;
+    RenderPassCreator<GBufferPass, GLuint, Scene *> gbuffer_creator1;
     RenderPassCreator<ForwardRenderPass, Scene *> forwardrender_creator;
     RenderPassCreator<EnvironmentPass, Scene *> default_env_creator;
     RenderPassCreator<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *> cubemap_creator;
+    RenderPassCreator<CustomedRenderPass, Scene *> customed_creator;
 }
 
 RenderGraph::RenderGraph() {}
@@ -598,6 +613,13 @@ RenderGraph::RenderGraph() {}
 void RenderGraph::setFixedThreadNumber(int thread_num) {}
 
 void RenderGraph::finalize() { sequence = render_graph.topologicalSort(); }
+
+void RenderGraph::clear() {
+    for (auto it = render_passes.begin(); it != render_passes.end(); ++it) {
+        delete (*it);
+    }
+    render_passes.clear();
+}
 
 void RenderGraph::render() {
     //    for (auto it = sequence.begin(); it != sequence.end(); ++it) {

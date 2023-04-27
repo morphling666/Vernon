@@ -173,6 +173,7 @@ public:
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
+    RenderGraph render_graph;
 
 private:
     int renderMode;
@@ -211,8 +212,6 @@ private:
     // BVHTree<Object> bvh;
     BVHTree bvh;
     // SpatialHashing3D obj_hash;
-
-    RenderGraph render_graph;
 
     std::vector<float> light_coeff;
     std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
