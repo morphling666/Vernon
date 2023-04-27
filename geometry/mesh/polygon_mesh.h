@@ -167,9 +167,9 @@ public:
     void renderGeodesic() override;
     void renderSilhouette() override;
     void renderFlattenFace();
-    void hightlightVertices(std::unordered_set<int> &v_id);
-    void hightlightEdges(std::unordered_set<uint64_t> &e_id);
-    void hightlightFaces(std::unordered_set<int> &f_id);
+    void hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color);
+    void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color);
+    void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color);
     // transform model
     void primitiveTranslate(const Eigen::Vector3f &offset) override;
     void primitiveScale(const Eigen::Vector3f &sc) override;

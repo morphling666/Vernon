@@ -137,6 +137,7 @@ class CascadedShadowMapPass : public RenderPass {
 public:
     CascadedShadowMapPass(int width, int height, Scene *scene_ = nullptr, int slice = 1);
     void render(int primitive_type) override;
+    GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
 
 protected:
     int resolution_width;
@@ -146,10 +147,12 @@ protected:
     std::vector<GLuint> shadow_texture;
 };
 
-class GBufferPass : RenderPass {
+class GBufferPass : public RenderPass {
 public:
-    GBufferPass(int width, int height, Scene *scene_ = nullptr);
+    GBufferPass(GLuint shadow_tex, Scene *scene_ = nullptr);
+    GBufferPass(int width, int height, GLuint shadow_tex, Scene *scene_ = nullptr);
     void render(int primitive_type) override;
+    GBuffer &getGbuffer() { return gbuffer; }
 
 protected:
     int resolution_width;
@@ -157,6 +160,19 @@ protected:
     GLuint shadow_texture;
     GLuint gbuffer_framebuffer;
     GBuffer gbuffer;
+};
+
+class CustomedRenderPass : public RenderPass {
+public:
+    CustomedRenderPass(Scene *scene_ = nullptr) : RenderPass(scene_) {}
+    void render(int primitive_type) override;
+    std::function<void()> render_func;
+
+protected:
+    GLuint VAO;
+    GLuint VBO;
+    GLuint VEO;
+    std::vector<float> render_buffer;
 };
 
 template <typename... Args> class RenderPassFactory {
@@ -211,15 +227,16 @@ class RenderGraph {
 public:
     RenderGraph();
     void setFixedThreadNumber(int thread_num);
-    template <typename T, typename... Args> void buildPass(Args &&...args) {
-        RenderPass *pass = (RenderPass *)RenderPassFactory<Args...>::instance().getObject(typeid(T).name(),
-                                                                                          std::forward<Args>(args)...);
+    template <typename T, typename... Args> T *buildPass(Args &&...args) {
+        T *pass = (T *)RenderPassFactory<Args...>::instance().getObject(typeid(T).name(), std::forward<Args>(args)...);
         if (pass == nullptr) {
             printf("not find render pass\n");
-            return;
+            return nullptr;
         }
         render_passes.emplace_back(pass);
+        return pass;
     }
+    void clear();
     void finalize();
     void render();
     ~RenderGraph();

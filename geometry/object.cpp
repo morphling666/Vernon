@@ -44,16 +44,14 @@ void Object::renderGeodesic() {}
 void Object::renderSilhouette() {}
 
 void Object::render(int renderMode) {
-    if (renderMode & ENABLE_FACE)
-        renderFace();
-    if (renderMode & ENABLE_EDGE) {
-        renderEdge();
-        // renderNormal();
-    }
-    if (renderMode & ENABLE_NORMAL)
-        renderNormal();
     if (renderMode & ENABLE_VERTEX)
         renderVertex();
+    if (renderMode & ENABLE_EDGE)
+        renderEdge();
+    if (renderMode & ENABLE_FACE)
+        renderFace();
+    if (renderMode & ENABLE_NORMAL)
+        renderNormal();
     if (renderMode & ENABLE_GEODESIC)
         renderGeodesic();
 }

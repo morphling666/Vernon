@@ -523,7 +523,7 @@ void PolygonMesh::renderFlattenFace() {
     }
 }
 
-void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id) {
+void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color) {
     vertex_hightlight_shader.shaderBind();
     Camera *camera = viewers->getCamera();
     std::vector<int> vertex_id(v_id.size());
@@ -532,9 +532,11 @@ void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id) {
         vertex_id[i] = v;
         ++i;
     }
+    Eigen::Vector3f rgb = color;
     vertex_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     vertex_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     vertex_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    vertex_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
     prepareForRender();
 
     GLuint EBO;
@@ -550,7 +552,7 @@ void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id) {
     vertex_hightlight_shader.shaderRelease();
 }
 
-void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id) {
+void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color) {
     edge_hightlight_shader.shaderBind();
     Camera *camera = viewers->getCamera();
     std::vector<int> edge_id;
@@ -559,9 +561,11 @@ void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id) {
         edge_id.emplace_back(id.first);
         edge_id.emplace_back(id.second);
     }
+    Eigen::Vector3f rgb = color;
     edge_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     edge_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     edge_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    edge_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
@@ -575,7 +579,7 @@ void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id) {
     edge_hightlight_shader.shaderRelease();
 }
 
-void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id) {
+void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color) {
     face_hightlight_shader.shaderBind();
     Camera *camera = viewers->getCamera();
     std::vector<int> face_id;
@@ -587,9 +591,11 @@ void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id) {
             face_id.emplace_back(faces_index[f][i + 1]);
         }
     }
+    Eigen::Vector3f rgb = color;
     face_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
     face_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
     face_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    face_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);

@@ -23,8 +23,8 @@ struct Primitive {
     }
     virtual void setParent(Primitive *parent_);
     virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
-    inline void addChild(Primitive *p) { children[p->name] = p; }
-    inline void removeChild(Primitive *p) { children.erase(p->name); }
+    void addChild(Primitive *p);
+    void removeChild(Primitive *p);
     inline void setName(const std::string &name_) { name = name_; }
     inline void setCoordMode(TransformCoordinate mode) {
         coord_mode = mode;
