@@ -246,6 +246,11 @@ void PolygonMesh::initShader() {
     face_hightlight_shader.shaderInit(vert, frag);
 }
 
+void PolygonMesh::saveToFile(const std::string &filename) {
+    ObjLoader loader(filename);
+    loader << *this;
+}
+
 void PolygonMesh::renderVertex() {
     vertexShader.shaderBind();
     Camera *camera = viewers->getCamera();
@@ -1714,6 +1719,7 @@ void PolygonMesh::reset() {
     vertex_map.clear();
     edge_map.clear();
     face_map.clear();
+    unique_edge_map.clear();
 }
 
 PolygonMesh::~PolygonMesh() {
@@ -1736,19 +1742,7 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
         } while (tmp != edge);
         addFace(it->first, face_index);
     }
-
-    material_group = mesh.material_group;
-    error_map = mesh.error_map;
-    edge_pair = mesh.edge_pair;
-    quadric_error = mesh.quadric_error;
-
-    render_buffer = mesh.render_buffer;
-    triangle_index_buffer = mesh.triangle_index_buffer;
-    faces_index = mesh.faces_index;
-    aabb = mesh.aabb;
-    transform = mesh.transform;
-    uv_map = mesh.uv_map;
-    boundries = mesh.boundries;
+    meshFinalized();
 }
 
 void PolygonMesh::CatmullClarkSubdivision() {

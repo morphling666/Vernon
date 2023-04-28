@@ -75,6 +75,7 @@ public:
     PolygonMesh &operator=(const PolygonMesh &pm);
 
     void deepCopyWithMesh(const PolygonMesh &mesh);
+    void saveToFile(const std::string &filename);
     void reconstructMesh(const std::string &pointsCloudFilePath);
     // subdivision
     void CatmullClarkSubdivision();

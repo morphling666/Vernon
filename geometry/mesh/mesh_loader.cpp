@@ -202,6 +202,32 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
     obj.meshFinalized();
 }
 
-void ObjLoader::operator<<(PolygonMesh &obj) {}
+void ObjLoader::operator<<(PolygonMesh &obj) {
+    std::ofstream obj_file(filename);
+    if (!obj_file.is_open()) {
+        std::cout << "save file failed" << std::endl;
+        return;
+    }
+    int serial_id = 1;
+    std::unordered_map<int, int> vid_to_serial;
+    for (auto it = obj.getVertices().begin(); it != obj.getVertices().end(); ++it) {
+        std::string vertex_info = "v";
+        vertex_info += " " + std::to_string(it->second->position.x());
+        vertex_info += " " + std::to_string(it->second->position.y());
+        vertex_info += " " + std::to_string(it->second->position.z()) + "\n";
+        obj_file << vertex_info;
+        vid_to_serial[it->first] = serial_id++;
+    }
+    for (auto it = obj.getFaces().begin(); it != obj.getFaces().end(); ++it) {
+        std::vector<int> &v_ids = obj.getFaceVertices(it->first);
+        std::string face_info = "f";
+        for (auto &v : v_ids) {
+            face_info += " " + std::to_string(vid_to_serial[v]);
+        }
+        face_info += "\n";
+        obj_file << face_info;
+    }
+    obj_file.close();
+}
 
 } // namespace Vernon

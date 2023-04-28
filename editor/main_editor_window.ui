@@ -45,6 +45,7 @@
      <string>Mesh</string>
     </property>
     <addaction name="actionexpand_UV"/>
+    <addaction name="actionsubdivision"/>
    </widget>
    <widget class="QMenu" name="menuMaterial">
     <property name="title">
@@ -354,6 +355,11 @@
    </property>
    <property name="text">
     <string>Global Illumin</string>
+   </property>
+  </action>
+  <action name="actionsubdivision">
+   <property name="text">
+    <string>subdivision</string>
    </property>
   </action>
  </widget>
