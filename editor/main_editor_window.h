@@ -73,15 +73,16 @@ private:
     QToolButton *move_tool;
 public slots:
     void loadObject();
+    void saveObject();
     void reconstruct_mesh();
     void loadGLTF();
     void importImagePlane();
+    void meshSubdivision();
     void get_uvmap();
     void set_delaunay();
     void set_voronoi();
     void set_points_count();
     void set_smooth_level();
-    void set_subdivision_level();
     void set_level_of_detail();
     void createSphere();
     void createCube();

@@ -154,6 +154,7 @@ public:
     void updateFace(const VernonMatrix4 &trans);
 
     void loadObject(const std::string &filename);
+    void saveObject(const std::string &filename);
     void createBasicObject(BasicObjectType type);
     void setRenderMode(int mode);
     void setEditMode(MainEditorState state);

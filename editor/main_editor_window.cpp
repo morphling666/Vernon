@@ -202,9 +202,10 @@ void MainEditorWindow::setupSignalSlot() {
     connect(ui->actionLoad_GLTF, SIGNAL(triggered()), this, SLOT(loadGLTF()));
     connect(ui->actionImport_Image, SIGNAL(triggered()), this, SLOT(importImagePlane()));
     connect(ui->actionGlobal_Illumin, SIGNAL(triggered()), this, SLOT(setRenderOption()));
+    connect(ui->actionsubdivision, SIGNAL(triggered()), this, SLOT(meshSubdivision()));
 
     connect(open_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
-    connect(save_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
+    connect(save_tool, SIGNAL(clicked()), this, SLOT(saveObject()));
 
     connect(cube_tool, SIGNAL(clicked()), this, SLOT(createCube()));
     connect(sphere_tool, SIGNAL(clicked()), this, SLOT(createSphere()));
@@ -257,6 +258,12 @@ void MainEditorWindow::loadObject() {
     string filename = objFilename.toStdString();
     proxy.loadObject(filename);
     updateHierarchy();
+}
+
+void MainEditorWindow::saveObject() {
+    QString objFilename = QFileDialog::getSaveFileName();
+    string filename = objFilename.toStdString();
+    proxy.saveObject(filename);
 }
 
 void MainEditorWindow::set_display_mode() {
@@ -317,10 +324,10 @@ void MainEditorWindow::set_smooth_level() {
     proxy.smooth(1);
 }
 
-void MainEditorWindow::set_subdivision_level() {
-    //    int level = ui->Subdivsion->value();
-    //    ui->mainEditorViewer->set_subdivision_level(level);
+void MainEditorWindow::meshSubdivision() {
     proxy.subdivision(1);
+    updateHierarchy();
+    perspective_widget->display_window->repaint();
 }
 
 void MainEditorWindow::get_uvmap() {

@@ -979,6 +979,12 @@ void MainEditorProxy::checkCoordinatorHit(const VernonVector2 &screen_pos) {
 
 void MainEditorProxy::loadObject(const std::string &filename) { scene->loadObject(filename); }
 
+void MainEditorProxy::saveObject(const std::string &filename) {
+    for (auto &obj_id : selected_obj_group) {
+        std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])->saveToFile(filename);
+    }
+}
+
 void MainEditorProxy::createBasicObject(BasicObjectType type) {
     switch (type) {
     case MeshPlane: {
@@ -1172,7 +1178,7 @@ void MainEditorProxy::initScene() {
         for (auto &v_group : highlight_vertex_group) {
             int obj_id = v_group.first;
             std::dynamic_pointer_cast<PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0, 0.0, 0.0));
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f));
         }
         for (auto &e_group : highlight_edge_group) {
             int obj_id = e_group.first;
