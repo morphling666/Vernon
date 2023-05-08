@@ -135,4 +135,15 @@ bool lineSegmentIntersectWithTriangle2D(const Vector2f &x1, const Vector2f &x2, 
     return intersect1 || intersect2 || intersect3;
 }
 
+std::vector<int> canonPermutation(std::vector<int> v) {
+    int n = v.size();
+    std::vector<int> min_v = v;
+    for (int i = 0; i < n; ++i) {
+        std::rotate(v.begin(), v.begin() + 1, v.end());
+        if (v < min_v)
+            min_v = v;
+    }
+    return min_v;
+}
+
 } // namespace Vernon

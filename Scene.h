@@ -7,6 +7,7 @@
 #include "geometry/cube.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
+#include "geometry/voronoi/delaunay3D.h"
 #include "physical_engine/motion.h"
 #include "procedual_generator/terrain.h"
 #include "render/Shader.h"
@@ -194,6 +195,8 @@ private:
     std::unordered_set<int> current_group_ids;
     // terrain
     std::unique_ptr<Terrain> terrain;
+    // tetra
+    std::unique_ptr<Delaunay::Delaunay3D> tetra;
     std::string scene_name;
     // <id, camera>
     std::unordered_map<int, std::unique_ptr<Camera>> cameras;
