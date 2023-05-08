@@ -132,6 +132,9 @@ void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
 
 void MeshEdge::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
     Primitive::createWidget(widget, layout, row, locker);
+    QLabel *label = createLabel(widget, "Boundry: " + std::to_string(isBoundary()));
+    layout->addWidget(label, row, 0, 1, 1);
+    ++row;
 }
 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }

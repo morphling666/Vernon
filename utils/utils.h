@@ -142,6 +142,8 @@ template <typename T> void radixSort(std::vector<T> &numbers, uint32_t total_bit
     radixSort(numbers, total_bits, bits_per_pass, [](auto it) { return *it; });
 }
 
+std::vector<int> canonPermutation(std::vector<int> v);
+
 } // namespace Vernon
 
 #endif

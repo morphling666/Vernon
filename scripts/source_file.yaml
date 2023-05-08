@@ -98,6 +98,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/curve.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/object.cpp
@@ -118,6 +119,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.cpp
 - /Users/yuanxinyu/Vernon/scripts/../render/Shader.h
 - /Users/yuanxinyu/Vernon/scripts/../render/camera.h
 - /Users/yuanxinyu/Vernon/scripts/../render/prt.h

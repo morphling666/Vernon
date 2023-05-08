@@ -210,10 +210,13 @@ private:
     bool switchToOrthoCamera(Direction dir);
     bool switchToPerspCamera();
     bool cameraPositionMove(Direction dir);
+    bool cameraRotateOrMove(const VernonVector2 &screen_pos);
     bool cameraFocusMove(const VernonVector2 &screen_pos);
+    bool cameraViewScale(const VernonVector2 &delta);
     bool highlightHitVertex(const VernonVector2 &screen_pos);
     bool highlightHitEdge(const VernonVector2 &screen_pos);
     bool highlightHitFace(const VernonVector2 &screen_pos);
+    bool highlightHitPrimitive(const VernonVector2 &screen_pos);
     bool checkSelectedFaceRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
     bool checkSelectedEdgeRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
     bool checkSelectedVertexRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
