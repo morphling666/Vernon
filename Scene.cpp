@@ -196,18 +196,23 @@ VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
 
 void Scene::initScene() {
     registerRenderPasses();
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<> dist(1, 10);
-    const int point_size = 10;
-    std::vector<Eigen::Vector3f> points(point_size);
+    //    std::random_device rd;
+    //    std::mt19937 gen(rd());
+    //    std::uniform_real_distribution<> dist1(0, 2);
+    //    std::uniform_real_distribution<> dist2(-1, 1);
+    const int point_size = 10000;
+    std::vector<Eigen::Vector3f> points;
     for (int i = 0; i < point_size; i++) {
-        points[i].x() = dist(gen);
-        points[i].y() = dist(gen);
-        points[i].z() = dist(gen);
+        //        float x = dist2(gen);
+        //        float y = dist1(gen);
+        //        float z = dist2(gen);
+        float y = rand() % 256 / 128.0;
+        float x = 2 * (rand() % 256 / 256.0) - 1;
+        float z = 2 * (rand() % 256 / 256.0) - 1;
+        points.emplace_back(Eigen::Vector3f(x, y, z));
     }
-    // tetra = std::make_unique<Delaunay::Delaunay3D>(points.begin(), points.end());
-    // tetra->tetrahedralize();
+    tetra = std::make_unique<Delaunay::Delaunay3D>(points.begin(), points.end());
+    tetra->tetrahedralize();
     // terrain generating
     // terrain = make_unique<Terrain>(300, 300, 20);
     // terrain->generate();
@@ -289,7 +294,7 @@ void Scene::renderGameView() {
     if (terrain)
         terrain->render();
     if (tetra)
-        tetra->render();
+        tetra->render(active_camera);
     //    int width = 2 * current_window->width();
     //    int height = 2 * current_window->height();
     //    void *pixels = malloc(width * height * 4);

@@ -28,7 +28,7 @@ struct OrientFacet {
         tedtra = nullptr;
         pair = nullptr;
         unique_facet = nullptr;
-        normal = (w->pos - u->pos).cross(v->pos - u->pos).normalized();
+        normal = (v->pos - u->pos).cross(w->pos - u->pos).normalized();
         std::vector<int> canon_perm = canonPermutation(std::vector<int>{u->idx, v->idx, w->idx});
         for (auto val : canon_perm) {
             signature += std::to_string(val) + "_";
@@ -63,21 +63,12 @@ struct Facet {
 };
 
 struct Tetrahedral {
-    Tetrahedral(int idx, OrientFacet *f[4]) {
+    Tetrahedral(int idx, Vertex *v[4], OrientFacet *f[4]) {
         tetra_id = idx;
-        std::unordered_set<int> v_ids;
-        int index = 0;
         for (int i = 0; i < 4; ++i) {
             facet[i] = f[i];
-            if (v_ids.size() < 4) {
-                for (int j = 0; j < 3; ++j) {
-                    int v_id = facet[i]->vertex[j]->idx;
-                    if (v_ids.find(v_id) == v_ids.end()) {
-                        vertex[index++] = facet[i]->vertex[j];
-                        v_ids.insert(v_id);
-                    }
-                }
-            }
+            vertex[i] = v[i];
+            facet[i]->tedtra = this;
         }
     }
     int tetra_id;
