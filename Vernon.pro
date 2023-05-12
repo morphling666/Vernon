@@ -99,4 +99,6 @@ DISTFILES += \
     shaders/edit_mode/*.vert \
     shaders/edit_mode/*.frag \
     shaders/terrain/*.vert \
-    shaders/terrain/*.frag
+    shaders/terrain/*.frag \
+    shaders/polyhedron/*.vert \
+    shaders/polyhedron/*.frag
