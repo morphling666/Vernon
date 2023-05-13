@@ -4,8 +4,6 @@
 namespace Vernon {
 namespace Delaunay {
 
-void Delaunay3D::setConstrain() {}
-
 float Delaunay3D::inSphere(int t_id, const Eigen::Vector3f &u) {
     if (ghost_tetra.find(t_id) == ghost_tetra.end()) {
         // in 3d shpere
@@ -24,6 +22,19 @@ float Delaunay3D::inSphere(int t_id, const Eigen::Vector3f &u) {
         // std::cout << "ghost sphere dist=" << orient_facet[ghost_tetra[t_id].second]->distance(u) << std::endl;
         return orient_facet[ghost_tetra[t_id].second]->distance(u);
     }
+}
+
+bool Delaunay3D::inTetrahedron(int t_id, const Eigen::Vector3f &u) {
+    for (int i = 0; i < 4; ++i) {
+        std::array<Eigen::Vector3f, 4> sub_te{u, tetra[t_id]->facet[i]->vertex[0]->pos,
+                                              tetra[t_id]->facet[i]->vertex[1]->pos,
+                                              tetra[t_id]->facet[i]->vertex[2]->pos};
+        if (orientND(sub_te) < 0) {
+            // std::cout<<"here"<<std::endl;
+            return false;
+        }
+    }
+    return true;
 }
 
 void Delaunay3D::recursiveFind(std::unordered_set<int> &bad_tetra, int t_id, Eigen::Vector3f &u) {
@@ -62,10 +73,17 @@ void Delaunay3D::insertVertex(int v_id) {
         }
     }*/
     for (auto it = tetra.begin(); it != tetra.end(); ++it) {
-        if (inSphere(it->first, vertex_map[v_id]->pos) > 0) {
+        if (inTetrahedron(it->first, vertex_map[v_id]->pos)) {
             bad_tetra.insert(it->first);
+            recursiveFind(bad_tetra, it->first, vertex_map[v_id]->pos);
+            break;
         }
     }
+    //    for (auto it = tetra.begin(); it != tetra.end(); ++it) {
+    //        if (inSphere(it->first, vertex_map[v_id]->pos) > 0) {
+    //            bad_tetra.insert(it->first);
+    //        }
+    //    }
     std::unordered_map<std::string, std::pair<bool, int>> facet_id;
     std::unordered_map<std::string, std::array<int, 4>> facet_info;
     for (auto it = bad_tetra.begin(); it != bad_tetra.end(); ++it) {
@@ -113,7 +131,7 @@ void Delaunay3D::insertVertex(int v_id) {
             }
         }
     }
-    // updateBoundry();
+    updateBoundry();
 }
 
 void Delaunay3D::addGhostTetrahedron(int idx) {
@@ -127,7 +145,7 @@ void Delaunay3D::addGhostTetrahedron(int idx) {
         std::cout << "add ghost tetra, tid=" << t_id << std::endl;
         ghost_tetra[t_id] = {idx, it->first};
     }
-    // updateBoundry();
+    updateBoundry();
 }
 bool Delaunay3D::outsideTriangulation(int v_id) {
     bool outside = false;
@@ -201,16 +219,21 @@ void Delaunay3D::giantTetrahedronImpl() {
 }
 
 void Delaunay3D::ghostTetrahedronImpl() {
+    std::array<Eigen::Vector3f, 4> first_tetra{points[0], points[1], points[2], points[3]};
     addVertex(0, points[0]);
     addVertex(1, points[1]);
     addVertex(2, points[2]);
     addVertex(3, points[3]);
-    std::array<int, 4> vert{0, 1, 2, 3};
-    std::cout << "point size=" << points.size() << std::endl;
-
-    addTetrahedron(vert);
+    if (orientND(first_tetra) < 0) {
+        std::array<int, 4> vert{0, 1, 2, 3};
+        addTetrahedron(vert);
+    } else {
+        std::array<int, 4> vert{0, 3, 2, 1};
+        addTetrahedron(vert);
+    }
+    int size = points.size();
     updateBoundry();
-    for (int i = 4; i < points.size(); ++i) {
+    for (int i = 4; i < size; ++i) {
         addVertex(i, points[i]);
         if (!ghost_tetra.size() && outsideTriangulation(i)) {
             std::cout << "outside: " << i << std::endl;
@@ -237,16 +260,13 @@ void Delaunay3D::ghostTetrahedronImpl() {
         if (!exist)
             ++it;
     }
-    //    for (auto it = shell_tetra.begin(); it != shell_tetra.end(); ++it) {
-    //        deleteTetrahedron(*it);
-    //    }
 }
 
 void Delaunay3D::tetrahedralize() {
     if (points.size() < 4)
         return;
-    // giantTetrahedronImpl();
-    ghostTetrahedronImpl();
+    giantTetrahedronImpl();
+    // ghostTetrahedronImpl();
     int index = 0;
     for (auto it = tetra.begin(); it != tetra.end(); ++it) {
         Eigen::Vector3f centroid(0, 0, 0);
@@ -296,27 +316,31 @@ void Delaunay3D::tetrahedralize() {
     }
 }
 
-void Delaunay3D::insertVertex3D(const Eigen::Vector3f &u, const Eigen::Vector3f &v, const Eigen::Vector3f &w,
-                                const Eigen::Vector3f &x, const Eigen::Vector3f &y) {
-    considerTetrahedron(u, x, w, v);
-    considerTetrahedron(u, y, v, w);
-    considerTetrahedron(u, v, y, x);
-    considerTetrahedron(u, w, x, y);
-}
+void Delaunay3D::setConstrain(std::vector<std::vector<int>> &facet) { constrains.facet = facet; }
 
-void Delaunay3D::considerTetrahedron(const Eigen::Vector3f &u, const Eigen::Vector3f &v, const Eigen::Vector3f &w,
-                                     const Eigen::Vector3f &x) {
-    //    int t_id = adjacentVertex(f_id);
-    //    Eigen::Vector3f y;
-    //    if (t_id != -1) {
-    //        if (inHyperSphereND<float, 3>(std::array<Eigen::Vector3f, 4>{u, v, w, x}, y) > 0) {
-    //            deleteTetrahedron(v, w, x, y);
-    //            considerTetrahedron(u, v,w, y);
-    //            considerTetrahedron(u,w, x, y);
-    //            considerTetrahedron(u, x, v, y);
-    //        } else
-    //            addTetrahedron(u, v, w, x);
-    //    }
+void Delaunay3D::operator<<(PolygonMesh &mesh) {
+    std::unordered_map<int, HalfEdgeVertex *> &vertices = mesh.getVertices();
+    std::vector<std::vector<int>> &faces_index = mesh.getFaceIndex();
+    std::unordered_map<int, int> index_map;
+    int index = 0;
+    for (auto it = vertices.begin(); it != vertices.end(); ++it) {
+        points.emplace_back(it->second->position);
+        index_map[it->first] = index++;
+    }
+    for (auto &f_index : faces_index) {
+        std::vector<int> vids;
+        for (auto &vid : f_index) {
+            vids.emplace_back(index_map[vid]);
+        }
+        constrains.facet.emplace_back(vids);
+        std::string signature;
+        std::sort(vids.begin(), vids.end());
+        for (auto val : vids) {
+            signature += std::to_string(val) + "_";
+        }
+        constrain_sig.insert(signature);
+    }
+    tetrahedralize();
 }
 
 void Delaunay3D::render(Camera *camera) {

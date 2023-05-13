@@ -2,6 +2,7 @@
 #define DELAUNAY_3D_H
 
 #include "env.h"
+#include "geometry/mesh/polygon_mesh.h"
 #include "geometry/mesh/tetrahedral_mesh.h"
 
 namespace Vernon {
@@ -36,37 +37,23 @@ T inHyperSphereND(const std::array<Eigen::Vector<T, DIM>, DIM + 1> &vertex, cons
     return A.determinant();
 }
 
-struct PLC {
-    std::vector<std::pair<Eigen::Vector3f, Eigen::Vector3f>> edges;
-    std::vector<std::vector<Eigen::Vector3f>> holes;
+struct PLC3D {
+    std::vector<std::vector<int>> facet;
+    std::vector<std::vector<int>> holes;
 };
 
 class Delaunay3D {
 public:
+    Delaunay3D() {
+        std::string vert = vernon_base_dir + "shaders/polyhedron/default_edge.vert";
+        std::string frag = vernon_base_dir + "shaders/polyhedron/default_edge.frag";
+        edge_shader.shaderInit(vert, frag);
+        vert = vernon_base_dir + "shaders/polyhedron/default_face.vert";
+        frag = vernon_base_dir + "shaders/polyhedron/default_face.frag";
+        face_shader.shaderInit(vert, frag);
+    }
     template <typename Iterator, typename GetVal> Delaunay3D(Iterator begin, Iterator end, GetVal get_val) {
-        std::array<Eigen::Vector3f, 4> first_tetra;
-        int index = 0;
-        for (Iterator it = begin; it != end; ++it) {
-            // points.emplace_back(get_val(it));
-            if (index < 4)
-                first_tetra[index++] = get_val(it);
-            if (index > 4) {
-                points.emplace_back(get_val(it));
-            }
-            if (index == 4 && orientND(first_tetra) < 0) {
-                points.emplace_back(first_tetra[0]);
-                points.emplace_back(first_tetra[1]);
-                points.emplace_back(first_tetra[2]);
-                points.emplace_back(first_tetra[3]);
-                index = 5;
-            } else if (index == 4) {
-                points.emplace_back(first_tetra[0]);
-                points.emplace_back(first_tetra[3]);
-                points.emplace_back(first_tetra[2]);
-                points.emplace_back(first_tetra[1]);
-                index = 5;
-            }
-        }
+        setPoints(begin, end, get_val);
         std::string vert = vernon_base_dir + "shaders/polyhedron/default_edge.vert";
         std::string frag = vernon_base_dir + "shaders/polyhedron/default_edge.frag";
         edge_shader.shaderInit(vert, frag);
@@ -76,9 +63,14 @@ public:
     }
     template <typename Iterator>
     Delaunay3D(Iterator begin, Iterator end) : Delaunay3D(begin, end, [](auto it) { return *it; }) {}
-
-    void setConstrain();
+    template <typename Iterator, typename GetVal> void setPoints(Iterator begin, Iterator end, GetVal get_val) {
+        for (Iterator it = begin; it != end; ++it) {
+            points.emplace_back(get_val(it));
+        }
+    }
+    void setConstrain(std::vector<std::vector<int>> &facet);
     void tetrahedralize();
+    void operator<<(PolygonMesh &mesh);
     void render(Camera *camera);
     void refineTetrahedralize();
 
@@ -86,6 +78,7 @@ private:
     void giantTetrahedronImpl();
     void ghostTetrahedronImpl();
     float inSphere(int t_id, const Eigen::Vector3f &u);
+    bool inTetrahedron(int t_id, const Eigen::Vector3f &u);
     void addVertex(int idx, const Eigen::Vector3f &v);
     bool outsideTriangulation(int v_id);
     void recursiveFind(std::unordered_set<int> &bad_tetra, int t_id, Eigen::Vector3f &u);
@@ -94,10 +87,6 @@ private:
     void deleteTetrahedron(int idx);
     void insertVertex(int v_id);
     void updateBoundry();
-    void insertVertex3D(const Eigen::Vector3f &u, const Eigen::Vector3f &v, const Eigen::Vector3f &w,
-                        const Eigen::Vector3f &x, const Eigen::Vector3f &y);
-    void considerTetrahedron(const Eigen::Vector3f &u, const Eigen::Vector3f &v, const Eigen::Vector3f &w,
-                             const Eigen::Vector3f &x);
     int adjacentVertex(int facet_id);
     int adjacentFacet(int vertex_id);
     std::vector<Eigen::Vector3f> points;
@@ -108,7 +97,8 @@ private:
     // <t_id , <v_id, orient face signature>>
     std::unordered_map<int, std::pair<int, std::string>> ghost_tetra;
     std::unordered_map<std::string, OrientFacet *> boundry;
-    PLC constrains;
+    PLC3D constrains;
+    std::unordered_set<std::string> constrain_sig;
     std::shared_ptr<TetrahedralMesh> delaunay_mesh;
     std::shared_ptr<TetrahedralMesh> voronoi_mesh;
     std::unordered_set<int> vertex_idx;
