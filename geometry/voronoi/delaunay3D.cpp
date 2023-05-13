@@ -21,11 +21,7 @@ float Delaunay3D::inSphere(int t_id, const Eigen::Vector3f &u) {
             return -sphere_sign;
     } else {
         // in hyperplane or on facet circle
-        if (orient_facet.find(ghost_tetra[t_id].second) == orient_facet.end()) {
-            std::cout << "facet no longer exsit" << std::endl;
-        } else {
-            std::cout << "ghost sphere dist=" << orient_facet[ghost_tetra[t_id].second]->distance(u) << std::endl;
-        }
+        // std::cout << "ghost sphere dist=" << orient_facet[ghost_tetra[t_id].second]->distance(u) << std::endl;
         return orient_facet[ghost_tetra[t_id].second]->distance(u);
     }
 }
@@ -108,45 +104,32 @@ void Delaunay3D::insertVertex(int v_id) {
         // std::cout<<"add tetra, g_id="<<g_id<<std::endl;
         int t_id = addTetrahedron(facet_info[it->first]);
         if (it->second.first) {
-            std::cout << "ghost vertex id=" << it->second.second << std::endl;
-            ghost_tetra[t_id] = {it->second.second, it->first};
+            // std::cout << "ghost vertex id=" << it->second.second << std::endl;
+            for (int i = 0; i < 4; ++i) {
+                if (tetra[t_id]->vertex[i]->idx == it->second.second) {
+                    ghost_tetra[t_id] = {it->second.second, tetra[t_id]->facet[i]->signature};
+                    break;
+                }
+            }
         }
     }
-    updateBoundry();
+    // updateBoundry();
 }
 
 void Delaunay3D::addGhostTetrahedron(int idx) {
     for (auto it = boundry.begin(); it != boundry.end(); ++it) {
-        if (orientND<float, 3>(std::array<Eigen::Vector3f, 4>{vertex_map[idx]->pos, it->second->vertex[0]->pos,
-                                                              it->second->vertex[1]->pos, it->second->vertex[2]->pos}) >
-            0) {
-            std::array<int, 4> v_ids;
-            v_ids[0] = it->second->vertex[0]->idx;
-            v_ids[1] = it->second->vertex[1]->idx;
-            v_ids[2] = it->second->vertex[2]->idx;
-            v_ids[3] = idx;
-            std::cout << "add ghost tetra" << std::endl;
-            int t_id = addTetrahedron(v_ids);
-            ghost_tetra[t_id] = {idx, it->first};
-        } else {
-            std::array<int, 4> v_ids;
-            v_ids[0] = it->second->vertex[0]->idx;
-            v_ids[1] = it->second->vertex[1]->idx;
-            v_ids[2] = it->second->vertex[2]->idx;
-            v_ids[3] = idx;
-            std::cout << "add ghost tetra" << std::endl;
-            int t_id = addTetrahedron(v_ids);
-            ghost_tetra[t_id] = {idx, it->first};
-        }
+        std::array<int, 4> v_ids;
+        v_ids[0] = it->second->vertex[0]->idx;
+        v_ids[1] = it->second->vertex[1]->idx;
+        v_ids[2] = it->second->vertex[2]->idx;
+        v_ids[3] = idx;
+        int t_id = addTetrahedron(v_ids);
+        std::cout << "add ghost tetra, tid=" << t_id << std::endl;
+        ghost_tetra[t_id] = {idx, it->first};
     }
-    updateBoundry();
+    // updateBoundry();
 }
 bool Delaunay3D::outsideTriangulation(int v_id) {
-    //    for (auto it = ghost_tetra.begin(); it != ghost_tetra.end(); ++it) {
-    //        if (orient_facet[it->second.second]->distance(vertex_map[v_id]->pos) > 0){
-    //            return false;
-    //        }
-    //    }
     bool outside = false;
     for (auto it = boundry.begin(); it != boundry.end(); ++it) {
         if (orientND<float, 3>(std::array<Eigen::Vector3f, 4>{vertex_map[v_id]->pos, it->second->vertex[0]->pos,
@@ -227,10 +210,6 @@ void Delaunay3D::ghostTetrahedronImpl() {
 
     addTetrahedron(vert);
     updateBoundry();
-    for (int i = 0; i < 4; ++i) {
-        std::cout << "v id=" << tetra[0]->vertex[i]->idx << std::endl;
-        std::cout << "v pos=" << tetra[0]->vertex[i]->pos << std::endl;
-    }
     for (int i = 4; i < points.size(); ++i) {
         addVertex(i, points[i]);
         if (!ghost_tetra.size() && outsideTriangulation(i)) {
@@ -241,13 +220,33 @@ void Delaunay3D::ghostTetrahedronImpl() {
             insertVertex(i);
         }
     }
+    std::unordered_set<int> shell_tetra;
+    for (auto it = tetra.begin(); it != tetra.end();) {
+        bool exist = false;
+        for (int i = 0; i < 4; ++i) {
+            std::array<Eigen::Vector3f, 4> te{it->second->vertex[i]->pos, it->second->facet[i]->vertex[0]->pos,
+                                              it->second->facet[i]->vertex[1]->pos,
+                                              it->second->facet[i]->vertex[2]->pos};
+            if (orientND(te) < 0) {
+                // shell_tetra.insert(it->first);
+                exist = true;
+                deleteTetrahedron((it++)->first);
+                break;
+            }
+        }
+        if (!exist)
+            ++it;
+    }
+    //    for (auto it = shell_tetra.begin(); it != shell_tetra.end(); ++it) {
+    //        deleteTetrahedron(*it);
+    //    }
 }
 
 void Delaunay3D::tetrahedralize() {
     if (points.size() < 4)
         return;
-    giantTetrahedronImpl();
-    // ghostTetrahedronImpl();
+    // giantTetrahedronImpl();
+    ghostTetrahedronImpl();
     int index = 0;
     for (auto it = tetra.begin(); it != tetra.end(); ++it) {
         Eigen::Vector3f centroid(0, 0, 0);
@@ -399,11 +398,11 @@ int Delaunay3D::addTetrahedron(const std::array<int, 4> &vertex) {
         Vertex *v = vertex_map[vertex[faces_index[i][1]]];
         Vertex *w = vertex_map[vertex[faces_index[i][2]]];
         vertex_of_facet[i] = vertex_map[vertex[faces_index[i][3]]];
-        std::array<Eigen::Vector3f, 4> vv{vertex_map[vertex[faces_index[i][3]]]->pos, u->pos, v->pos, w->pos};
-        if (orientND<float, 3>(vv) < 0)
-            std::cout << "orient=" << orientND<float, 3>(vv) << std::endl;
+        // std::array<Eigen::Vector3f, 4> vv{vertex_map[vertex[faces_index[i][3]]]->pos, u->pos, v->pos, w->pos};
+        // if (orientND<float, 3>(vv) < 0)
+        //    std::cout << "orient=" << orientND<float, 3>(vv) << std::endl;
         OrientFacet *pos_facet = new OrientFacet(u, v, w);
-        std::cout << "pos face sig=" << pos_facet->signature << std::endl;
+        // std::cout << "pos face sig=" << pos_facet->signature << std::endl;
         if (orient_facet.find(pos_facet->signature) != orient_facet.end()) {
             if (orient_facet[pos_facet->signature]->tedtra) {
                 std::cout << "depulicate face, add failed" << std::endl;
@@ -417,9 +416,9 @@ int Delaunay3D::addTetrahedron(const std::array<int, 4> &vertex) {
             }
         }
         OrientFacet *neg_facet = new OrientFacet(w, v, u);
-        std::cout << "neg face sig=" << neg_facet->signature << std::endl;
+        // std::cout << "neg face sig=" << neg_facet->signature << std::endl;
         Facet *facet = new Facet(pos_facet, neg_facet);
-        std::cout << "face sig=" << facet->signature << std::endl;
+        // std::cout << "face sig=" << facet->signature << std::endl;
         unique_facet[facet->signature] = facet;
         orient_facet[pos_facet->signature] = pos_facet;
         orient_facet[neg_facet->signature] = neg_facet;
@@ -428,14 +427,13 @@ int Delaunay3D::addTetrahedron(const std::array<int, 4> &vertex) {
         facets[i] = pos_facet;
         // std::cout<<"facet="<<facets[i]<<std::endl;
     }
-    std::cout << "tetra id=" << idx << std::endl;
+    // std::cout << "tetra id=" << idx << std::endl;
     tetrahedral_idx.insert(idx);
     tetra[idx] = new Tetrahedral(idx, vertex_of_facet, facets);
     return idx;
 }
 
 void Delaunay3D::deleteTetrahedron(int idx) {
-    std::cout << "delete tetra" << std::endl;
     std::vector<Facet *> bond_facets;
     for (int i = 0; i < 4; ++i) {
         tetra[idx]->facet[i]->tedtra = nullptr;
@@ -457,7 +455,6 @@ void Delaunay3D::deleteTetrahedron(int idx) {
     }
     delete tetra[idx];
     tetra.erase(idx);
-    std::cout << "delete end" << std::endl;
 }
 
 void Delaunay3D::updateBoundry() {

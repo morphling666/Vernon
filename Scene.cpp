@@ -196,19 +196,19 @@ VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
 
 void Scene::initScene() {
     registerRenderPasses();
-    //    std::random_device rd;
-    //    std::mt19937 gen(rd());
-    //    std::uniform_real_distribution<> dist1(0, 2);
-    //    std::uniform_real_distribution<> dist2(-1, 1);
-    const int point_size = 10000;
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_real_distribution<> dist1(0, 2);
+    std::uniform_real_distribution<> dist2(-1, 1);
+    const int point_size = 1000;
     std::vector<Eigen::Vector3f> points;
     for (int i = 0; i < point_size; i++) {
-        //        float x = dist2(gen);
-        //        float y = dist1(gen);
-        //        float z = dist2(gen);
-        float y = rand() % 256 / 128.0;
-        float x = 2 * (rand() % 256 / 256.0) - 1;
-        float z = 2 * (rand() % 256 / 256.0) - 1;
+        float x = dist2(gen);
+        float y = dist1(gen);
+        float z = dist2(gen);
+        //        float y = rand() % 256 / 128.0;
+        //        float x = 2 * (rand() % 256 / 256.0) - 1;
+        //        float z = 2 * (rand() % 256 / 256.0) - 1;
         points.emplace_back(Eigen::Vector3f(x, y, z));
     }
     tetra = std::make_unique<Delaunay::Delaunay3D>(points.begin(), points.end());
