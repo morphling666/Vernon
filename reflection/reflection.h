@@ -10,9 +10,18 @@
 namespace Vernon {
 
 struct Range {
+    constexpr Range() : left(0.0), right(0.0) {}
     constexpr Range(float a, float b) : left(a), right(b) {}
     float left, right;
 };
+
+// template<typename...Args>
+// struct OptionList {
+//    constexpr OptionList(Args... args) : left(a), right(b) {}
+//    std::tuple<Es...> elem;
+//    static constexpr size_t size = sizeof...(Es);
+//    constexpr ElemList(Es... e) : elem{e...} {}
+//};
 
 enum ItemProperty { SERIALIZABLE };
 
@@ -123,6 +132,17 @@ template <typename T, typename U, typename F> constexpr void forEachNonVirtualVa
     });
 }
 
+template <typename T, typename F> constexpr void forEachNonVirtualMember(T, F &&f) {
+    T::fields.forEach([&](auto &&k) {
+        using K = std::decay_t<decltype(k)>;
+        std::forward<F>(f)(k);
+    });
+    T::bases.forEach([&](auto b) {
+        if constexpr (!b.is_virtual_inheritance)
+            forEachNonVirtualMember(b.info, std::forward<F>(f));
+    });
+}
+
 template <typename T> struct KeyValue {
     constexpr KeyValue(std::string_view &&key, T v) : name(key), value(v) {}
     std::string_view name = "";
@@ -204,6 +224,70 @@ template <typename T, typename... Bases> struct TypeInfoBase {
             });
         });
         forEachNonVirtualVar(TypeInfo<T>{}, std::forward<U>(obj), std::forward<Func>(func));
+    }
+    template <typename Func> static constexpr void forEachMember(Func &&func) {
+        getVirtualBases().forEach([&](auto vb) {
+            vb.fields.forEach([&](const auto &fld) {
+                using Fld = std::decay_t<decltype(fld)>;
+                std::forward<Func>(func)(fld);
+            });
+        });
+        forEachNonVirtualMember(TypeInfo<T>{}, std::forward<Func>(func));
+    }
+    static constexpr bool isMember(std::string_view &&name) {
+        bool exist = false;
+        forEachMember([&](auto field) {
+            if (field.name == name)
+                exist |= true;
+        });
+        return exist;
+    }
+    template <typename U, typename R> static constexpr void getValue(std::string_view &&name, U &&obj, R &val) {
+        forEachMember([&](auto field) {
+            using Fld = std::decay_t<decltype(field)>;
+            if constexpr (!Fld::is_static && !Fld::is_member_func) {
+                using RetType = std::decay_t<decltype(std::forward<U>(obj).*(field.value))>;
+                using RDecay = std::decay_t<R>;
+                if constexpr (std::is_same_v<RetType, RDecay>) {
+                    if (field.name == name) {
+                        val = std::forward<U>(obj).*(field.value);
+                    }
+                }
+            }
+        });
+    }
+    static constexpr bool hasProperty(std::string_view &&vname, std::string_view &&pname) {
+        bool v_exist = false;
+        bool p_exist = false;
+        forEachMember([&](auto field) {
+            if (field.name == vname) {
+                v_exist |= true;
+                field.property_list.forEach([&](auto property) {
+                    if (property.name == pname) {
+                        p_exist |= true;
+                    }
+                });
+            }
+        });
+        return v_exist & p_exist;
+    }
+    template <typename R>
+    static constexpr void getProperty(std::string_view &&vname, std::string_view &&pname, R &val) {
+        forEachMember([&](auto field) {
+            if (field.name == vname) {
+                field.property_list.forEach([&](auto property) {
+                    using RetType = std::decay_t<decltype(property.value)>;
+                    using RDecay = std::decay_t<R>;
+                    std::cout << "p type=" << typeid(RetType).name() << std::endl;
+                    std::cout << "r type=" << typeid(RDecay).name() << std::endl;
+                    if constexpr (std::is_same_v<RetType, RDecay>) {
+                        if (property.name == pname) {
+                            val = property.value;
+                        }
+                    }
+                });
+            }
+        });
     }
 };
 

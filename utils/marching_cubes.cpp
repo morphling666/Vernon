@@ -21,7 +21,7 @@ MarchingCubes::MarchingCubes() {
     octree = make_unique<Octree>(0);
 }
 
-MarchingCubes::MarchingCubes(const BoundBox &box, int level) {
+MarchingCubes::MarchingCubes(const BoundBox3f &box, int level) {
     edgeMap[1] = {0, 1};
     edgeMap[2] = {1, 2};
     edgeMap[3] = {2, 3};

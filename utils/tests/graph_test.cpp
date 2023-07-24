@@ -1,0 +1,26 @@
+#include "utils/graph.h"
+
+int main() {
+    Vernon::Utils::DirectedGraph<std::string, float> di_graph;
+    std::cout << "directed graph test start" << std::endl;
+    di_graph.addEdge("a", "b");
+    di_graph.addEdge("b", "c", 6.f);
+    di_graph.addEdge("c", "d", 1.f);
+    di_graph.addEdge("d", "b", 2.f);
+    di_graph.printGraph();
+    std::vector<Vernon::Utils::GraphNode<std::string> *> &succ_nodes = di_graph.succ("a");
+    for (auto &node : succ_nodes) {
+        std::cout << "succ of a : " << node->identifier << std::endl;
+    }
+    std::vector<Vernon::Utils::GraphNode<std::string> *> &pred_nodes = di_graph.pred("b");
+    for (auto &node : pred_nodes) {
+        std::cout << "succ of b : " << node->identifier << std::endl;
+    }
+    std::cout << "undirected graph test start" << std::endl;
+    Vernon::Utils::UndirectedGraph<std::string> und_graph;
+    und_graph.addEdge("a", "b");
+    und_graph.addEdge("b", "c");
+    und_graph.addEdge("c", "a");
+    und_graph.printGraph();
+    return 0;
+}

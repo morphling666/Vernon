@@ -1,0 +1,90 @@
+#ifndef CAMERA_H
+#define CAMERA_H
+
+#include "geometry/primitive.h"
+#include "utils/view_field.h"
+
+namespace Vernon {
+
+enum CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
+
+struct Camera : public Primitive {
+    Camera(Primitive *parent_ = nullptr) : Primitive(parent_) {}
+    void updateRotateMatrix();
+    void updateTranslationMatrix();
+    void rotateView(const Eigen::Vector2f &screen_offset);
+    void rotate(float angle, const Eigen::Vector3f &axis);
+    void translate(const Eigen::Vector3f &offset);
+    void moveOnPlane(const Eigen::Vector2f &screen_offset);
+    void moveOnDirection(const Eigen::Vector2f &screen_offset);
+    virtual void updateViewField() {}
+    VernonMatrix4 &getView() { return view; }
+    VernonVector3 NDCSpaceToWorldSpace(const VernonVector3 &ndc_pos);
+    VernonVector3 worldSpaceToNDCSpace(const VernonVector3 &world_pos);
+    void updateViewMatrix();
+    virtual void setScaleFactor(float scale);
+    virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top);
+    virtual ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {}
+    inline ViewField &getViewField() { return view_field; }
+    virtual ~Camera() {}
+    int type;
+    float z_near;
+    float z_far;
+
+    Eigen::Vector3f position;
+    Eigen::Vector3f focus;
+    Eigen::Vector3f direction;
+    Eigen::Vector3f up;
+    Eigen::Vector3f v;
+    Eigen::Vector3f u;
+
+    ViewField view_field;
+
+    VernonMatrix4 projection;
+    VernonMatrix4 model;
+    VernonMatrix4 view;
+
+    VernonMatrix4 translation;
+    VernonMatrix4 rotation;
+};
+
+struct OrthographicCamera : public Camera {
+    OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
+                       const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0), Primitive *parent_ = nullptr);
+    void setOrth(float left, float right, float bottom, float top, float near, float far);
+    void setScaleFactor(float scale) override;
+    void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
+    void updateViewField() override;
+    ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
+    ~OrthographicCamera() {}
+
+private:
+    float left_;
+    float right_;
+    float bottom_;
+    float top_;
+};
+
+struct PerspectiveCamera : public Camera {
+public:
+    PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
+                      const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0), Primitive *parent_ = nullptr);
+    void setPerspective(float angle, float width, float height, float near, float far);
+    void setScaleFactor(float scale) override;
+    void updateViewField() override;
+    ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
+    ~PerspectiveCamera() {}
+
+private:
+    float fov;
+    float width_;
+    float height_;
+    float left_;
+    float right_;
+    float bottom_;
+    float top_;
+};
+
+} // namespace Vernon
+
+#endif
