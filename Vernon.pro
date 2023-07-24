@@ -73,12 +73,12 @@ OBJECTS_DIR += ./qmake_build
 macx {
 # macx compile param
 INCLUDEPATH += /usr/local/include
-INCLUDEPATH += /usr/local/Cellar/opencv/4.7.0_3/include/opencv4/
+INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
 INCLUDEPATH += /usr/local/Cellar/tinyxml2/9.0.0/include
 LIBS+= -L/usr/local/Cellar/tinyxml2/9.0.0/lib -ltinyxml2
 LIBS+= -L/usr/local/Cellar/jsoncpp/1.9.5/lib -ljsoncpp
-LIBS+=-L/usr/local/Cellar/opencv/4.7.0_3/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
+LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
     -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
     -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 }
