@@ -9,9 +9,11 @@ uniform mat4 model;
 uniform mat4 view;
 
 uniform mat4 projection;
+uniform mat4 orth;
 
 void main()
 {
+    //gl_Position = orth * view * model * vec4(aPos.x, aPos.y, aPos.z, 1.0);
     gl_Position = projection * view * model * vec4(aPos.x, aPos.y, aPos.z, 1.0);
     outNormal = vec4(model * vec4(inNormal, 1.0)).xyz;
 }

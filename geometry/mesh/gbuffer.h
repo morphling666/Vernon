@@ -21,7 +21,7 @@ public:
     GBuffer &operator=(const GBuffer &buffer);
     GBufferStatus prepareGBufferTexture(GLuint &frameBufferID, int width, int height);
     void release();
-    Texture texture;
+    Texture2D texture;
     GLuint normalTextureID;
     GLuint diffuseTextureID;
     GLuint shadowTextureID;

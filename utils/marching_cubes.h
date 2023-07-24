@@ -1,23 +1,11 @@
 #ifndef MARCHING_CUBES_H
 #define MARCHING_CUBES_H
 
+#include "implicit_surface.h"
 #include "octree.h"
-#include <QOpenGLFunctions>
-#include <QOpenGLShader>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLWidget>
-#include <eigen3/Eigen/Eigen>
-#include <iostream>
 #include <unordered_map>
 
 namespace Vernon {
-
-class ImplicitSurface {
-public:
-    ImplicitSurface() {}
-    virtual float compute(Eigen::Vector3f &v) { return 0.0; }
-    virtual ~ImplicitSurface() {}
-};
 
 struct Vector3fCmp {
     bool operator()(const Eigen::Vector3f &v1, const Eigen::Vector3f &v2) const {
@@ -31,127 +19,10 @@ struct Vector3fCmp {
     }
 };
 
-#define ThinPlateSpline 0
-#define Multiquad 1
-#define Biharmonic 2
-#define Triharmonic 3
-
-inline float RBFfunction(int mode, float r) {
-    float res = 0.0f;
-    switch (mode) {
-    case ThinPlateSpline:
-        res = pow(r, 2) * log(r);
-        break;
-    case Multiquad:
-        res = sqrt(pow(r, 2) * pow(0.1, 2));
-        break;
-    case Biharmonic:
-        res = r;
-        break;
-    case Triharmonic:
-        res = pow(r, 3);
-        break;
-    default:
-        std::cout << "undefined rbf" << std::endl;
-        break;
-    }
-    return res;
-}
-
-#define PI 3.1415926
-
-class RBFSurface : public ImplicitSurface {
-public:
-    RBFSurface(int m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x, std::vector<Eigen::Vector3f> &n) {
-        mode = m;
-        lambda = l;
-        points = x;
-        normals = n;
-    }
-    float compute(Eigen::Vector3f &v) {
-        int idx = 0;
-        float minDist = (v - points[0]).lpNorm<1>();
-        for (size_t i = 1; i < normals.size(); ++i) {
-            float dist = (v - points[i]).lpNorm<1>();
-            if (dist < minDist) {
-                minDist = dist;
-                idx = i;
-            }
-        }
-        if (minDist > 0.2) {
-            return NAN;
-        }
-        size_t n = lambda.size();
-        float px = lambda[n - 4] + lambda[n - 3] * v(0) + lambda[n - 2] * v(1) + lambda[n - 1] * v(2);
-        float rbf_sum = 0;
-        for (size_t i = 0; i < points.size(); ++i) {
-            float r = (v - points[i]).lpNorm<1>();
-            rbf_sum += lambda[i] * RBFfunction(mode, r);
-        }
-        return rbf_sum + px;
-    }
-
-private:
-    float HausdorffDistance(Eigen::Vector3f &v) {
-        float minDist = (v - points[0]).lpNorm<1>();
-        for (size_t i = 1; i < normals.size(); ++i) {
-            float dist = abs((v - points[i]).lpNorm<1>());
-            minDist = (dist < minDist) ? dist : minDist;
-        }
-        return minDist;
-    }
-    Eigen::VectorXf lambda;
-    std::vector<Eigen::Vector3f> points;
-    std::vector<Eigen::Vector3f> normals;
-    int mode;
-};
-
-class SDFSurface : public ImplicitSurface {
-public:
-    SDFSurface(std::vector<Eigen::Vector3f> &c, std::vector<Eigen::Vector3f> &n) {
-        centers = c;
-        normals = n;
-    }
-    float compute(Eigen::Vector3f &v) {
-        size_t n = centers.size();
-        int idx = 0;
-        float minDist = (v - centers[0]).lpNorm<1>();
-        for (size_t i = 1; i < n; ++i) {
-            float dist = (v - centers[i]).lpNorm<1>();
-            if (dist < minDist) {
-                minDist = dist;
-                idx = i;
-            }
-        }
-        float distance = (v - centers[idx]).dot(normals[idx]);
-        //        Eigen::Vector3f z = v - distance * normals[idx];
-        //        if(HausdorffDistance(z) < 0.2){
-        //            return distance;
-        //        }else
-        //            return NAN;
-        if (minDist < 0.2) {
-            return distance;
-        } else
-            return NAN;
-    }
-
-private:
-    float HausdorffDistance(Eigen::Vector3f &v) {
-        float minDist = (v - centers[0]).lpNorm<1>();
-        for (size_t i = 1; i < centers.size(); ++i) {
-            float dist = abs((v - centers[i]).lpNorm<1>());
-            minDist = (dist < minDist) ? dist : minDist;
-        }
-        return minDist;
-    }
-    std::vector<Eigen::Vector3f> normals;
-    std::vector<Eigen::Vector3f> centers;
-};
-
 class MarchingCubes {
 public:
     MarchingCubes();
-    MarchingCubes(const BoundBox &box, int level);
+    MarchingCubes(const BoundBox3f &box, int level);
     MarchingCubes(int level);
     ~MarchingCubes() { octree.reset(); }
     std::unique_ptr<Octree> octree;

@@ -60,8 +60,8 @@ void RigidBody::initStatus() {
     //    addForce(extern_force, index);
     Eigen::Vector3f graviton(0.0f, -1.0f, 0.0f);
     addGraviton(9.8, graviton);
-    aabb.buildBox(particle);
-    sbb.buildBox(particle);
+    aabb.buildBox(particle.begin(), particle.end(), [](auto it) { return it->second; });
+    sbb.buildBox(particle.begin(), particle.end(), [](auto it) { return it->second; });
 }
 
 void RigidBody::basicInit() {
@@ -82,8 +82,8 @@ void RigidBody::basicInit() {
     //    addForce(extern_force, index);
     Eigen::Vector3f graviton(0.0f, -1.0f, 0.0f);
     addGraviton(9.8, graviton);
-    aabb.buildBox(particle);
-    sbb.buildBox(particle);
+    aabb.buildBox(particle.begin(), particle.end(), [](auto it) { return it->second; });
+    sbb.buildBox(particle.begin(), particle.end(), [](auto it) { return it->second; });
 }
 
 void RigidBody::setCentriod(Eigen::Vector3f &r) {

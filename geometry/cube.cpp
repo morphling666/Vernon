@@ -4,7 +4,7 @@ using namespace std;
 
 namespace Vernon {
 
-Cube::Cube() : width(1.0), height(1.0), depth(1.0) {
+Cube::Cube(Primitive *parent_) : PolygonMesh(parent_), width(1.0), height(1.0), depth(1.0) {
     trait = POLYGON_MESH;
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
@@ -12,7 +12,7 @@ Cube::Cube() : width(1.0), height(1.0), depth(1.0) {
     // triangleMesh();
 }
 
-Cube::Cube(float w, float h, float d) : width(w), height(h), depth(d) {
+Cube::Cube(float w, float h, float d, Primitive *parent_) : PolygonMesh(parent_), width(w), height(h), depth(d) {
     trait = POLYGON_MESH;
     cube_vertex[0] = Eigen::Vector3f(-width / 2.0, -height / 2.0, -depth / 2.0);
     cube_vertex[1] = Eigen::Vector3f(-width / 2.0, -height / 2.0, depth / 2.0);
@@ -29,24 +29,21 @@ Cube::Cube(float w, float h, float d) : width(w), height(h), depth(d) {
 }
 
 void Cube::changeToCoordinatesShader() {
-    faceShader.shaderDelete();
-    faceShader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
+    coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
 }
 
 void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
-    faceShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model(1.0);
-    glm::mat4x4 view = viewers->getView();
+    coord_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
     Eigen::Vector3f color = rgb;
-    faceShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    faceShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    faceShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    Eigen::Matrix4f projection = camera->projection;
+    coord_shader.SetUniformLocation(projection.data(), MATRIX4x4, 1, "projection");
+    coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    coord_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-    faceShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    coord_shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
     prepareForRender();
-
-    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         unsigned int EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
@@ -57,10 +54,11 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     }
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    faceShader.shaderRelease();
+    coord_shader.shaderRelease();
 }
 
 void Cube::quadMesh() {
+    printf("2\n");
     int face_idx = 0;
     vector<int> vert_idx(4, 0);
     // bottom
@@ -99,7 +97,7 @@ void Cube::quadMesh() {
     vert_idx[2] = 7;
     vert_idx[3] = 3;
     addFace(face_idx++, vert_idx);
-
+    printf("3\n");
     meshFinalized();
 }
 

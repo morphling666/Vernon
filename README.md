@@ -2,18 +2,19 @@
 Vernon
 ===
 Powerful Graphics Engine
-
+![image](./backup/modeling.png)
+## MACOS Build
 ### Install the tools
-first make sure you have install qt
+first make sure you have install qt6 opensource version.
 ```
-$ brew install eigen opencv
+$ brew install eigen opencv jsoncpp tinyxml2
 ```
 
 ### Download Qt Creator
 you can use qmake build system or cmake build system
 qmake:
 ```
-$ qmake Metaverse.pro
+$ qmake Vernon.pro
 $ make -j4
 ```
 cmake:
@@ -27,10 +28,10 @@ $ make -j4
 ### Generate binary and run
 qmake build binary path
 ```
-$ ./Metaverse.app/Contents/MacOS/Metaverse
+$ ./bin/Vernon.app/Contents/MacOS/Vernon
 ```
 cmake build binary path
 ```
-$ build/Vernon
+$ ./build/Vernon.app/Contents/MacOS/Vernon
 ```
 

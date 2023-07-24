@@ -1,8 +1,8 @@
 #ifndef MATERIAL_H
 #define MATERIAL_H
 
-#include "physical_engine/physical_element.h"
-#include "reflection/serialization.h"
+// #include "physical_engine/physical_element.h"
+#include "reflection/reflection.h"
 #include "render/render.h"
 #include "render/texture.h"
 #include "utils/sample_algorithm.h"
@@ -50,6 +50,7 @@ public:
     Material();
     Material(const Material &material);
     Material &operator=(const Material &material);
+    void setName(const std::string &name) { material_name = name; }
     void setShader(const std::string &mat_shader);
     void releaseShader() { shader.shaderDelete(); }
     virtual void loadUniformData();
@@ -59,10 +60,10 @@ public:
     Eigen::Vector3f emissive_factor;
     float strength = 1.0;
 
-    TextureEntry diffuseTexture;
-    TextureEntry normalTexture;
-    TextureEntry emissiveTexture;
-    TextureEntry occlusionTexture;
+    Texture2D diffuseTexture;
+    Texture2D normalTexture;
+    Texture2D emissiveTexture;
+    Texture2D occlusionTexture;
 
     MaterialType type;
 
@@ -70,21 +71,8 @@ public:
     std::string material_name;
     std::vector<UniformAttribute> uniform_attrs;
 
-    TextureEntry basicEmuTexture;
-    TextureEntry basicEavgTexture;
-};
-
-class MaterialSerializer : public Serializer {
-public:
-    MaterialSerializer(const std::string &name, SerializeFormat format_ = SerializeJson) : Serializer(name, format_) {}
-    void serialize(Material *mat) {}
-};
-
-class MaterialDeserializer : public Deserializer {
-public:
-    MaterialDeserializer(const std::string &name, SerializeFormat format_ = SerializeJson)
-        : Deserializer(name, format_) {}
-    Material *deserialize() { return new Material(); }
+    Texture2D basicEmuTexture;
+    Texture2D basicEavgTexture;
 };
 
 // see http://devernay.free.fr/cours/opengl/materials.html get information
@@ -106,11 +94,11 @@ public:
     void setIllumModel(int illumin) { illum = illumin; }
     void setDiffuseMap(const std::string &filename) {
         map_Kd = filename;
-        diffuseTexture.loadTexture(map_Kd);
+        diffuseTexture.createTexture(map_Kd, GL_RGB, GL_UNSIGNED_BYTE);
     }
     void setSpecularMap(const std::string &filename) {
         map_Ks = filename;
-        specularTexture.loadTexture(map_Ks);
+        specularTexture.createTexture(map_Ks, GL_RGB, GL_UNSIGNED_BYTE);
     }
     ~BlinnPhongMaterial() {}
     // color of the surface under diffuse lighting.
@@ -151,7 +139,7 @@ public:
                         // reflectivity of the material
     std::string map_Ks; // color texture file to be applied to the specular
                         // reflectivity of the material
-    TextureEntry specularTexture;
+    Texture2D specularTexture;
 };
 
 CLASS_REFLECTION(BlinnPhongMaterial)
@@ -178,8 +166,8 @@ public:
     PBRMaterial(const PBRMaterial &material);
     PBRMaterial &operator=(const PBRMaterial &material);
     void loadUniformData() override;
-    void setAlbedoMap(const std::string &filename) { diffuseTexture.loadTexture(filename); }
-    void setNormalMap(const std::string &filename) { normalTexture.loadTexture(filename); }
+    void setAlbedoMap(const std::string &filename) { diffuseTexture.createTexture(filename, GL_RGB, GL_UNSIGNED_BYTE); }
+    void setNormalMap(const std::string &filename) { normalTexture.createTexture(filename, GL_RGB, GL_UNSIGNED_BYTE); }
     float &getRoughness() { return roughness; }
     float &getMetallic() { return metallic; }
 
@@ -187,8 +175,8 @@ public:
     float roughness;
     float metallic;
 
-    TextureEntry EmuTexture;
-    TextureEntry EavgTexture;
+    Texture2D EmuTexture;
+    Texture2D EavgTexture;
 };
 
 CLASS_REFLECTION(PBRMaterial)
@@ -202,7 +190,7 @@ FIELD_END
 REGISTER_TO_F(ClassFactory)
 CLASS_REFLECTION_END
 
-class MaterialFactory {
+/*class MaterialFactory {
 public:
     static void initMaterialFactory();
     static void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
@@ -210,6 +198,24 @@ public:
     static Material *makeInstance(const std::string &name);
     static Material *makeInstance(Material *material);
     static std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
+};*/
+
+class MaterialLibrary {
+public:
+    static MaterialLibrary &instance() {
+        static MaterialLibrary ml;
+        return ml;
+    }
+    void initMaterialLibrary();
+    void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
+    void printMaterials();
+    std::shared_ptr<Material> getMaterial(const std::string &name);
+    void clearMaterialLibrary();
+    ~MaterialLibrary();
+
+private:
+    MaterialLibrary();
+    std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
 };
 
 } // namespace Vernon

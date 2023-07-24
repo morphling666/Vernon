@@ -1,7 +1,8 @@
 #ifndef PHYSICAL_ELEMENT_H
 #define PHYSICAL_ELEMENT_H
 
-#include "utils/sphere_boundbox.h"
+//#include "utils/sphere_boundbox.h"
+#include "utils/boundbox_new.h"
 #include <unordered_map>
 
 namespace Vernon {
@@ -23,7 +24,7 @@ public:
     Object *obj;
     PhysicalTraits trait;
     BoundBoxType box_type;
-    std::unique_ptr<BoundBox> bound_box;
+    std::unique_ptr<BoundBox3f> bound_box;
 };
 
 class PhysicalElementFactory {
