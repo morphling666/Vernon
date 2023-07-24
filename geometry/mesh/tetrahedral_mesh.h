@@ -11,11 +11,46 @@ struct Vertex {
     int idx;
 };
 
+struct OrientFacet;
 struct Facet;
+struct Segment;
+
+struct OrientEdge {
+    OrientEdge(Vertex *u, Vertex *v) {
+        vertex[0] = u;
+        vertex[1] = v;
+        signature += std::to_string(u->idx) + "_" + std::to_string(v->idx);
+        facet = nullptr;
+        unique_edge = nullptr;
+        pair = nullptr;
+    }
+    static std::string orientEdgeSignature(int u, int v) { return std::to_string(u) + "_" + std::to_string(v); }
+    Vertex *vertex[2];
+    std::string signature;
+    OrientEdge *pair;
+    OrientFacet *facet;
+    Segment *unique_edge;
+};
 
 struct Segment {
+    Segment(Vertex *u, Vertex *v) {
+        vertex[0] = u;
+        vertex[1] = v;
+        length = (vertex[0]->pos - vertex[1]->pos).norm();
+        if (u->idx < v->idx)
+            signature += std::to_string(u->idx) + "_" + std::to_string(v->idx);
+        else
+            signature += std::to_string(v->idx) + "_" + std::to_string(u->idx);
+    }
+    static std::string segmentSignature(int u, int v) {
+        if (u < v)
+            return std::to_string(u) + "_" + std::to_string(v);
+        else
+            return std::to_string(v) + "_" + std::to_string(u);
+    }
     Vertex *vertex[2];
-    std::vector<Facet *> facet;
+    float length;
+    std::string signature;
 };
 
 struct Tetrahedral;

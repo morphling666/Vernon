@@ -29,6 +29,8 @@ SOURCES += \
     render/material/*.cpp \
     render/light/*.cpp \
     physical_engine/*.cpp \
+    physical_engine/kinematic/*.cpp \
+    robotics/*.cpp \
     procedual_generator/*.cpp \
     reflection/*.cpp \
     utils/*.cpp
@@ -51,6 +53,8 @@ HEADERS += \
     render/material/*.h \
     render/light/*.h \
     physical_engine/*.h \
+    physical_engine/kinematic/*.h \
+    robotics/*.h \
     procedual_generator/*.h \
     reflection/*.h \
     utils/*.h
@@ -71,6 +75,8 @@ macx {
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.7.0_3/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
+INCLUDEPATH += /usr/local/Cellar/tinyxml2/9.0.0/include
+LIBS+= -L/usr/local/Cellar/tinyxml2/9.0.0/lib -ltinyxml2
 LIBS+= -L/usr/local/Cellar/jsoncpp/1.9.5/lib -ljsoncpp
 LIBS+=-L/usr/local/Cellar/opencv/4.7.0_3/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
     -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
@@ -91,7 +97,10 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 DISTFILES += \
     editor/test_editor.qml \
-    tests/*.cpp \
+    reflection/tests/*.cpp \
+    logger/tests/*.cpp \
+    utils/tests/*.cpp \
+    robotics/tests/*.cpp \
     shaders/*.vert \
     shaders/*.frag \
     shaders/highlight/*.vert \

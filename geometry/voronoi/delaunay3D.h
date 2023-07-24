@@ -42,6 +42,12 @@ struct PLC3D {
     std::vector<std::vector<int>> holes;
 };
 
+struct PiecewiseLinearComplex {
+    std::unordered_map<std::string, bool> facet_sig;
+    std::unordered_map<std::string, bool> segment_sig;
+    std::unordered_map<int, bool> vertices;
+};
+
 class Delaunay3D {
 public:
     Delaunay3D() {
@@ -77,6 +83,10 @@ public:
 private:
     void giantTetrahedronImpl();
     void ghostTetrahedronImpl();
+    void segmentRecovery();
+    void degeneracyRemove();
+    void facetRecovery();
+    void prepareRenderBuffer();
     float inSphere(int t_id, const Eigen::Vector3f &u);
     bool inTetrahedron(int t_id, const Eigen::Vector3f &u);
     void addVertex(int idx, const Eigen::Vector3f &v);
@@ -91,13 +101,19 @@ private:
     int adjacentFacet(int vertex_id);
     std::vector<Eigen::Vector3f> points;
     std::unordered_map<int, Vertex *> vertex_map;
+    std::unordered_map<std::string, Segment *> constrain_edge;
     std::unordered_map<std::string, OrientFacet *> orient_facet;
     std::unordered_map<std::string, Facet *> unique_facet;
     std::unordered_map<int, Tetrahedral *> tetra;
     // <t_id , <v_id, orient face signature>>
     std::unordered_map<int, std::pair<int, std::string>> ghost_tetra;
     std::unordered_map<std::string, OrientFacet *> boundry;
-    PLC3D constrains;
+    // PLC3D constrains;
+    PiecewiseLinearComplex constrains;
+    std::unordered_map<std::string, int> reference_point;
+    std::unordered_map<std::string, int> sgement_type;
+    std::unordered_map<int, bool> vertex_acute;
+    std::unordered_map<int, int> original_acute_vertex;
     std::unordered_set<std::string> constrain_sig;
     std::shared_ptr<TetrahedralMesh> delaunay_mesh;
     std::shared_ptr<TetrahedralMesh> voronoi_mesh;
