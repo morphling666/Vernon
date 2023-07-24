@@ -29,13 +29,20 @@ float sign(float x);
 
 /// \brief print helper function for gml::mat
 /// \param mat: glm matrix to be printed
-template <int row, int col> void printMatrix(glm::mat<row, col, float> &mat) {
+template <int row, int col> void printMatrix(const glm::mat<row, col, float> &mat) {
     for (int i = 0; i < row; ++i) {
         for (int j = 0; j < col; ++j) {
             printf("%f ", mat[i][j]);
         }
         printf("\n");
     }
+}
+
+template <int row> void printVector(const glm::vec<row, float> &vec) {
+    for (int i = 0; i < row; ++i) {
+        printf("%f ", vec[i]);
+    }
+    printf("\n");
 }
 
 /// \brief dowmsamoling helper function
@@ -65,7 +72,8 @@ template <typename T> T lerp(T a, T b, T t) { return a + t * (b - a); }
 /// \param sin_tehta: sin value of rotate theta
 /// \param cos_theta: cos value of rotate theta
 /// \return result vector after rotation
-Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, float sin_theta, float cos_theta);
+Eigen::Vector3f rotateWithAxis(const Eigen::Vector3f &vec, const Eigen::Vector3f &axis, float sin_theta,
+                               float cos_theta);
 
 /// \brief get the vector projection to the plane with normal
 /// \param normal: plane normal
@@ -90,11 +98,51 @@ int firstMissingPositive(std::vector<int> &nums);
 
 int firstMissingNonNegative(std::unordered_set<int> &nums);
 
+template <typename T>
+float pointDistanceToLineSegment(const Eigen::Vector3<T> &v, const Eigen::Vector3<T> &a, const Eigen::Vector3<T> &b) {
+    Eigen::Vector3<T> ab = b - a;
+    Eigen::Vector3<T> av = v - a;
+    T sin_theta = ab.normalized().cross(av.normalized()).norm();
+    return sin_theta * av.norm();
+}
+
 bool lineSegmentIntersect2D(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4,
                             double *x, double *y);
 
 bool lineSegmentIntersectWithTriangle2D(const Eigen::Vector2f &x1, const Eigen::Vector2f &x2, const Eigen::Vector2f &x3,
                                         const Eigen::Vector2f &p1, const Eigen::Vector2f &p2);
+
+template <typename T, typename GetValue>
+void radixSort(std::vector<T> &numbers, uint32_t total_bits, uint32_t bits_per_pass, GetValue func) {
+    uint32_t size = numbers.size();
+    std::vector<T> tmp_morton(size);
+    uint32_t total_pass = total_bits / bits_per_pass;
+    uint32_t bucket_size = 1 << bits_per_pass;
+    for (uint32_t pass = 0; pass < total_pass; ++pass) {
+        uint32_t shift = pass * bits_per_pass;
+        uint32_t mask = bucket_size - 1;
+        std::vector<T> &in_morton = (pass & 1) ? tmp_morton : numbers;
+        std::vector<T> &out_morton = (pass & 1) ? numbers : tmp_morton;
+        std::vector<std::vector<T>> bucket(bucket_size, std::vector<T>());
+        for (int i = 0; i < (int)size; ++i) {
+            bucket[(func(in_morton.begin() + i) >> shift) & mask].emplace_back(in_morton[i]);
+        }
+        int index = 0;
+        for (auto &b : bucket) {
+            for (auto &m : b) {
+                out_morton[index++] = m;
+            }
+        }
+    }
+    if (total_pass & 1)
+        std::swap(numbers, tmp_morton);
+}
+
+template <typename T> void radixSort(std::vector<T> &numbers, uint32_t total_bits, uint32_t bits_per_pass) {
+    radixSort(numbers, total_bits, bits_per_pass, [](auto it) { return *it; });
+}
+
+std::vector<int> canonPermutation(std::vector<int> v);
 
 } // namespace Vernon
 

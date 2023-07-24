@@ -41,8 +41,8 @@ struct RigidBody : public PhysicalElement {
     std::vector<Eigen::Vector3f> F;
     std::unordered_map<int, Eigen::Vector3f> particle;
     std::unordered_map<int, Eigen::Vector3f> init_particle;
-    BoundBox aabb;
-    SphereBoundBox sbb;
+    BoundBox3f aabb;
+    SphereBoundBox3f sbb;
 };
 
 } // namespace Vernon

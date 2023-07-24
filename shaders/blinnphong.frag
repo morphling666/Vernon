@@ -4,6 +4,7 @@ uniform vec3 ka;
 uniform vec3 kd;
 uniform vec3 ks;
 uniform float shininess;
+uniform float transparency;
 uniform vec3 cameraPos;
 
 uniform vec3 lightPos;
@@ -257,7 +258,7 @@ vec3 blinnPhong() {
     vec3 La = outLa;
     La = 0.1 * ka * color;
     vec3 Ls = ks * radiance * pow(max(dot(middle, pos_normal), 0), shininess);
-    vec3 res_color = Ld + Ls + La;
+    vec3 res_color = Ld + La;
     res_color = pow(res_color / (res_color + vec3(1.0)), vec3(1.0 / 2.2));
 
     return res_color;
@@ -276,12 +277,12 @@ void main()
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    visibility = PCSS(progCoord);
+    // visibility = PCSS(progCoord);
     vec3 color = blinnPhong();
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
     //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
     //SSAO + Reflective + Emissive
     //color = occlusion_color * (color + emissive_color);
-    FragColor = vec4(visibility * color, 1.0);
+    FragColor = vec4(visibility * color, 1.0 - transparency);
 }

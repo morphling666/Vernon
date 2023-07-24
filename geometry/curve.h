@@ -1,6 +1,8 @@
 #ifndef CURVE_H
 #define CURVE_H
 
+#include "object.h"
+
 #include <QOpenGLFunctions>
 #include <eigen3/Eigen/Eigen>
 #include <vector>
@@ -24,10 +26,11 @@
 
 namespace Vernon {
 
-class Curve {
+class Curve : public Object {
 public:
-    Curve(std::vector<Eigen::Vector2f> &points);
-    Curve(std::vector<Eigen::Vector3f> &points);
+    Curve(Primitive *parent_ = nullptr);
+    Curve(std::vector<Eigen::Vector2f> &points, Primitive *parent_ = nullptr);
+    Curve(std::vector<Eigen::Vector3f> &points, Primitive *parent_ = nullptr);
     void draw(int mode, int submode = 0, int method = 0);
     std::vector<Eigen::Vector3f> &cubicSpineFit();
     void renderCurve();

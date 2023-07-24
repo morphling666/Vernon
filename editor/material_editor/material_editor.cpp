@@ -1,5 +1,6 @@
 //#include "material_editor.h"
-#include "editor/main_editor.h"
+//#include "editor/main_editor.h"
+#include "editor/main_editor_window.h"
 #include "ui_material_editor.h"
 #include <QGridLayout>
 #include <QLineEdit>
@@ -50,7 +51,7 @@ void MaterialEditor::addChildNode(QTreeWidgetItem *parent, const QString &name) 
 void MaterialEditor::compileMaterial() {
     material_name = "customed_material";
     if (ui->edit_panel->compile(material_name))
-        ui->dispaly_panel->setMaterial(Vernon::MaterialFactory::material_library[material_name]);
+        ui->dispaly_panel->setMaterial(Vernon::MaterialLibrary::instance().getMaterial(material_name));
 }
 
 void MaterialEditor::moveNodeToEditPanel(const QString &name, const QPoint &pos) {
@@ -189,7 +190,7 @@ void MaterialEditor::propertyPanelDisplay(MaterialNodeWidget *wn_widget) {
 }
 
 MaterialEditor::~MaterialEditor() {
-    MainEditor *main_editor = dynamic_cast<MainEditor *>(parent());
+    MainEditorWindow *main_editor = dynamic_cast<MainEditorWindow *>(parent());
     main_editor->material_editor = NULL;
     delete tree_widget;
     delete ui;

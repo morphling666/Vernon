@@ -118,10 +118,10 @@ void Material::setShader(const std::string &mat_shader) {
                       vernon_base_dir + "shaders/customed_material.frag");
     string name = vernon_base_dir + "models/pbr/Eu.png";
     // string name = vernon_base_dir + "models/pbr/GGX_E_LUT.png";
-    basicEmuTexture.loadTexture(name);
+    basicEmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     name = vernon_base_dir + "models/pbr/Eavg.png";
     // name = vernon_base_dir + "models/pbr/GGX_Eavg_LUT.png";
-    basicEavgTexture.loadTexture(name);
+    basicEavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
 }
 
 void Material::loadUniformData() {
@@ -139,8 +139,7 @@ void Material::loadUniformData() {
             attr.ptr = &sampler_id;
             // std::cout << "sampler id = " << sampler_id << std::endl;
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
-            Texture tex;
-            tex.bindTexture(GL_TEXTURE0 + sampler_id, GL_TEXTURE_2D, sampler.tex_id);
+            sampler.texture.bindTexture(GL_TEXTURE0 + sampler_id);
         } else {
             if (attr.type == SCALE_INT) {
                 int val = std::any_cast<int>(attr.value);
@@ -213,8 +212,8 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
-    diffuseTexture.loadTexture(diffuse_color);
-    normalTexture.loadTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    diffuseTexture.createTexture(diffuse_color);
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
@@ -231,8 +230,8 @@ BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eig
     base_color_factor.setOnes();
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
-    diffuseTexture.loadTexture(diffuse_color);
-    normalTexture.loadTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    diffuseTexture.createTexture(diffuse_color);
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
 BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
@@ -254,8 +253,6 @@ BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
     occlusionTexture = material.occlusionTexture;
     specularTexture = material.specularTexture;
     std::cout << "blinnphong copy" << std::endl;
-    std::cout << "diffuse=" << diffuseTexture.texture_id << std::endl;
-    std::cout << "normal=" << normalTexture.texture_id << std::endl;
 }
 
 BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &material) {
@@ -277,8 +274,6 @@ BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &mate
     occlusionTexture = material.occlusionTexture;
     specularTexture = material.specularTexture;
     std::cout << "blinnphong assign" << std::endl;
-    std::cout << "diffuse=" << diffuseTexture.texture_id << std::endl;
-    std::cout << "normal=" << normalTexture.texture_id << std::endl;
     return *this;
 }
 
@@ -302,8 +297,8 @@ void BlinnPhongMaterial::loadUniformData() {
     shader.SetUniformLocation(&strength, SCALE_FLOAT, 1, "strength");
     shader.SetUniformLocation(emissive_factor.data(), VECTOR3, 1, "emissive_factor");
     shader.SetUniformLocation(base_color_factor.data(), VECTOR4, 1, "base_color_factor");
-    // std::cout << "diffuse id=" << diffuseTexture.texture_id << ",normal id=" << normalTexture.texture_id <<
-    // std::endl;
+    // std::cout << "render material=" << material_name << std::endl;
+    // std::cout << "diffuse id=" << diffuseTexture.texture_id << std::endl;
     diffuseTexture.bindTexture(GL_TEXTURE0 + diffuseMap);
     normalTexture.bindTexture(GL_TEXTURE0 + normalMap);
     emissiveTexture.bindTexture(GL_TEXTURE0 + emissiveMap);
@@ -317,12 +312,12 @@ PBRMaterial::PBRMaterial() {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     string name = vernon_base_dir + "models/pbr/Eu.png";
-    EmuTexture.loadTexture(name);
+    EmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     name = vernon_base_dir + "models/pbr/Eavg.png";
-    EavgTexture.loadTexture(name);
+    EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
-    diffuseTexture.loadTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
-    normalTexture.loadTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
 PBRMaterial::PBRMaterial(float rough_, float metallic_) {
@@ -333,10 +328,10 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     emissive_factor.setZero();
     string name = vernon_base_dir + "models/pbr/Eu.png";
     name = vernon_base_dir + "models/pbr/Eavg.png";
-    EavgTexture.loadTexture(name);
+    EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
-    diffuseTexture.loadTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
-    normalTexture.loadTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+    diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
 PBRMaterial::PBRMaterial(const PBRMaterial &material) {
@@ -399,7 +394,7 @@ void PBRMaterial::loadUniformData() {
     EavgTexture.bindTexture(GL_TEXTURE0 + EavgMap);
 }
 
-std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
+/* std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
 
 void MaterialFactory::initMaterialFactory() {
     material_library["VernonDefaultMaterial"] = make_shared<BlinnPhongMaterial>();
@@ -434,6 +429,41 @@ void MaterialFactory::printMaterials() {
     for (auto it = material_library.begin(); it != material_library.end(); ++it) {
         cout << "material name: " << it->first << ", material type: " << it->second->type << endl;
     }
+}*/
+
+void MaterialLibrary::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
+    material_library[name] = material;
 }
+
+void MaterialLibrary::printMaterials() {
+    for (auto it = material_library.begin(); it != material_library.end(); ++it) {
+        cout << "material name: " << it->first << ", material type: " << it->second->type << endl;
+    }
+}
+
+std::shared_ptr<Material> MaterialLibrary::getMaterial(const std::string &name) {
+    if (material_library.find(name) != material_library.end()) {
+        std::shared_ptr<Material> &material = material_library[name];
+        if (material->type == GENERIC_MATERIAL) {
+            return std::make_shared<Material>(*material);
+        } else if (material->type == BLINPHONG_MATERIAL) {
+            return std::make_shared<BlinnPhongMaterial>(*(std::dynamic_pointer_cast<BlinnPhongMaterial>(material)));
+        } else if (material->type == PBR_MATERIAL) {
+            return std::make_shared<PBRMaterial>(*(std::dynamic_pointer_cast<PBRMaterial>(material)));
+        }
+    }
+    return nullptr;
+}
+
+void MaterialLibrary::initMaterialLibrary() {
+    material_library["VernonDefaultMaterial"] = make_shared<BlinnPhongMaterial>();
+    material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
+}
+
+MaterialLibrary::~MaterialLibrary() { std::cout << "material deconstruct" << std::endl; }
+
+void MaterialLibrary::clearMaterialLibrary() { material_library.clear(); }
+
+MaterialLibrary::MaterialLibrary() { std::cout << "material construct" << std::endl; }
 
 } // namespace Vernon
