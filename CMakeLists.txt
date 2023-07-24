@@ -8,22 +8,26 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 #set(CMAKE_VERBOSE_MAKEFILEON ON)
 
-add_compile_options(-O2)
+add_compile_options(-O3)
 # add_compile_options(-std=gnu++1z)
 # add_compile_options(-arch x86_64)
 
 include_directories(.)
 include_directories(/usr/local/include)
-include_directories(/usr/local/Cellar/opencv/4.7.0_2/include/opencv4)
+include_directories(/usr/local/Cellar/opencv/4.8.0_1/include/opencv4)
 include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
+include_directories(/usr/local/Cellar/tinyxml2/9.0.0/include)
+
 link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
-link_directories(/usr/local/Cellar/opencv/4.7.0_2/lib)
+link_directories(/usr/local/Cellar/opencv/4.8.0_1/lib)
+link_directories(/usr/local/Cellar/tinyxml2/9.0.0/lib)
 
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS OpenGLWidgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS OpenGLWidgets)
 
 add_subdirectory(geometry)
 add_subdirectory(physical_engine)
+add_subdirectory(robotics)
 add_subdirectory(render)
 add_subdirectory(animation)
 
@@ -31,7 +35,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-file(GLOB BASE_SOURCES Scene.cpp main_editor_proxy.cpp editor/*.cpp editor/material_editor/*cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
+file(GLOB BASE_SOURCES Scene.cpp main_editor_proxy.cpp editor/*.cpp editor/material_editor/*cpp editor/component/*.cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
 
 file(GLOB QRC_SOURCES theme/dark/*.qrc)
 
@@ -63,8 +67,8 @@ endif()
 
 
 target_link_libraries(Vernon PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets
-                    render physical_engine geometry animation
-                    jsoncpp opencv_calib3d opencv_core opencv_features2d
+                    render physical_engine robotics geometry animation
+                    jsoncpp tinyxml2 opencv_calib3d opencv_core opencv_features2d
                     opencv_flann opencv_highgui opencv_img_hash opencv_imgcodecs
                     opencv_imgproc opencv_ml opencv_objdetect opencv_photo
                     opencv_stitching opencv_superres opencv_video opencv_videostab
