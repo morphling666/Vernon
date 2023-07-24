@@ -755,7 +755,8 @@ bool EditorWidget::compile(const std::string &mat_name) {
     frag_shader += "}\n";
     // std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
-    MaterialFactory::registerMaterial(mat_name, material);
+    // MaterialFactory::registerMaterial(mat_name, material);
+    MaterialLibrary::instance().registerMaterial(mat_name, material);
     return true;
 }
 

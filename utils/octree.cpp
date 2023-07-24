@@ -24,15 +24,15 @@ Octree::Octree(size_t dep) {
     generateTree();
 }
 
-Octree::Octree(const BoundBox &box, int dep) {
+Octree::Octree(const BoundBox3f &box, int dep) {
     root = new OctreeNode(box);
     depth = dep;
     generateTree();
 }
 
 // boundbox layout: think as Tensor HWC
-std::unique_ptr<std::vector<BoundBox>> getChildrenNode(OctreeNode *node) {
-    unique_ptr<vector<BoundBox>> boxes;
+std::unique_ptr<std::vector<BoundBox3f>> getChildrenNode(OctreeNode *node) {
+    unique_ptr<vector<BoundBox3f>> boxes;
     float mid_x = (node->box.minVertex.x() + node->box.maxVertex.x()) / 2.0;
     float mid_y = (node->box.minVertex.y() + node->box.maxVertex.y()) / 2.0;
     float mid_z = (node->box.minVertex.z() + node->box.maxVertex.z()) / 2.0;
@@ -41,35 +41,35 @@ std::unique_ptr<std::vector<BoundBox>> getChildrenNode(OctreeNode *node) {
     // 0
     minVertex = Vector3f(node->box.minVertex.x(), mid_y, mid_z);
     maxVertex = Vector3f(mid_x, node->box.maxVertex.y(), node->box.maxVertex.z());
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 1
     minVertex = Vector3f(node->box.minVertex.x(), mid_y, node->box.minVertex.z());
     maxVertex = Vector3f(mid_x, node->box.maxVertex.y(), mid_z);
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 2
     minVertex = Vector3f(mid_x, mid_y, mid_z);
     maxVertex = Vector3f(node->box.maxVertex.x(), node->box.maxVertex.y(), node->box.maxVertex.z());
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 3
     minVertex = Vector3f(mid_x, mid_y, node->box.minVertex.z());
     maxVertex = Vector3f(node->box.maxVertex.x(), node->box.maxVertex.y(), mid_z);
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 4
     minVertex = Vector3f(node->box.minVertex.x(), node->box.minVertex.y(), mid_z);
     maxVertex = Vector3f(mid_x, mid_y, node->box.maxVertex.z());
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 5
     minVertex = Vector3f(node->box.minVertex.x(), node->box.minVertex.y(), node->box.minVertex.z());
     maxVertex = Vector3f(mid_x, mid_y, mid_z);
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 6
     minVertex = Vector3f(mid_x, node->box.minVertex.y(), mid_z);
     maxVertex = Vector3f(node->box.maxVertex.x(), mid_y, node->box.maxVertex.z());
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     // 7
     minVertex = Vector3f(mid_x, node->box.minVertex.y(), node->box.minVertex.z());
     maxVertex = Vector3f(node->box.maxVertex.x(), mid_y, mid_z);
-    boxes->emplace_back(BoundBox(minVertex, maxVertex));
+    boxes->emplace_back(BoundBox3f(minVertex, maxVertex));
     return boxes;
 }
 
@@ -151,7 +151,7 @@ unique_ptr<vector<OctreeNode *>> Octree::getLeefNode() {
 
 void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
     root = new OctreeNode();
-    root->box.buildBox(points);
+    root->box.buildBox(points.begin(), points.end());
     queue<OctreeNode *> q;
     q.push(root);
     depth = max_level;
@@ -163,35 +163,35 @@ void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
             Vector3f centroid = node->box.centroid;
             for (int j = 0; j < 8; ++j) {
                 OctreeNode *newNode = new OctreeNode();
-                BoundBox box;
+                BoundBox3f box;
                 if (j == 0) {
-                    box = BoundBox(node->box.minVertex, centroid);
+                    box = BoundBox3f(node->box.minVertex, centroid);
                 } else if (j == 1) {
                     Vector3f minVertex(centroid.x(), node->box.minVertex.y(), node->box.minVertex.z());
                     Vector3f maxVertex(node->box.maxVertex.x(), centroid.y(), centroid.z());
-                    box = BoundBox(minVertex, maxVertex);
+                    box = BoundBox3f(minVertex, maxVertex);
                 } else if (j == 2) {
                     Vector3f minVertex(node->box.minVertex.x(), node->box.minVertex.y(), centroid.z());
                     Vector3f maxVertex(centroid.x(), centroid.y(), node->box.maxVertex.z());
-                    box = BoundBox(minVertex, maxVertex);
+                    box = BoundBox3f(minVertex, maxVertex);
                 } else if (j == 3) {
                     Vector3f minVertex(centroid.x(), node->box.minVertex.y(), centroid.z());
                     Vector3f maxVertex(node->box.maxVertex.x(), centroid.y(), node->box.maxVertex.z());
-                    box = BoundBox(minVertex, maxVertex);
+                    box = BoundBox3f(minVertex, maxVertex);
                 } else if (j == 4) {
                     Vector3f minVertex(node->box.minVertex.x(), centroid.y(), node->box.minVertex.z());
                     Vector3f maxVertex(centroid.x(), node->box.maxVertex.y(), centroid.z());
-                    box = BoundBox(minVertex, maxVertex);
+                    box = BoundBox3f(minVertex, maxVertex);
                 } else if (j == 5) {
                     Vector3f minVertex(centroid.x(), centroid.y(), node->box.minVertex.z());
                     Vector3f maxVertex(node->box.maxVertex.x(), node->box.maxVertex.y(), centroid.z());
-                    box = BoundBox(minVertex, maxVertex);
+                    box = BoundBox3f(minVertex, maxVertex);
                 } else if (j == 6) {
                     Vector3f minVertex(node->box.minVertex.x(), centroid.y(), centroid.z());
                     Vector3f maxVertex(centroid.x(), node->box.maxVertex.y(), node->box.maxVertex.z());
-                    box = BoundBox(minVertex, maxVertex);
+                    box = BoundBox3f(minVertex, maxVertex);
                 } else if (j == 7) {
-                    box = BoundBox(centroid, node->box.maxVertex);
+                    box = BoundBox3f(centroid, node->box.maxVertex);
                 }
                 bool is_empty_box = true;
                 vector<int> vert_idx;

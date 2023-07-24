@@ -6,31 +6,17 @@ using namespace Eigen;
 
 namespace Vernon {
 
-PolygonMesh::PolygonMesh() {
-    coord.origin.setZero();
-    translation = glm::mat4(1.0);
-    scale = glm::mat4(1.0);
-    rotation = glm::mat4(1.0);
-    model = glm::mat4(1.0);
-    initShader();
-}
+PolygonMesh::PolygonMesh(Primitive *parent_) : Object(parent_) { initShader(); }
 
-PolygonMesh::PolygonMesh(const std::string &objFilePath) {
-    coord.origin.setZero();
-    translation = glm::mat4(1.0);
-    scale = glm::mat4(1.0);
-    rotation = glm::mat4(1.0);
-    model = glm::mat4(1.0);
-    loadObjectFile(objFilePath);
+PolygonMesh::PolygonMesh(const std::string &objFilePath, Primitive *parent_) : Object(parent_) {
+    // loadObjectFile(objFilePath);
+    ObjLoader obj_loader(objFilePath);
+    obj_loader >> *this;
     initShader();
 }
 
 PolygonMesh::PolygonMesh(const PolygonMesh &pm) {
     deepCopyWithMesh(pm);
-    translation = glm::mat4(1.0);
-    scale = glm::mat4(1.0);
-    rotation = glm::mat4(1.0);
-    model = glm::mat4(1.0);
     viewers = pm.viewers;
     initShader();
     findBoundries();
@@ -38,10 +24,6 @@ PolygonMesh::PolygonMesh(const PolygonMesh &pm) {
 
 PolygonMesh &PolygonMesh::operator=(const PolygonMesh &pm) {
     deepCopyWithMesh(pm);
-    translation = glm::mat4(1.0);
-    scale = glm::mat4(1.0);
-    rotation = glm::mat4(1.0);
-    model = glm::mat4(1.0);
     viewers = pm.viewers;
     initShader();
     findBoundries();
@@ -69,6 +51,8 @@ Vector3f ComputeNormal(Vector3f &p, unique_ptr<vector<HalfEdgeEdge *>> edge_set)
 unordered_map<int, HalfEdgeVertex *> &PolygonMesh::getVertices() { return vertex_map; }
 
 std::map<std::pair<int, int>, HalfEdgeEdge *> &PolygonMesh::getEdges() { return edge_map; }
+
+std::unordered_map<uint64_t, MeshEdge *> &PolygonMesh::getUniqueEdges() { return unique_edge_map; }
 
 std::unordered_map<int, HalfEdgeFace *> &PolygonMesh::getFaces() { return face_map; }
 
@@ -101,99 +85,98 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
     return A_mixed;
 }
 
-Intersection PolygonMesh::rayIntersect(Ray &ray) {
-    // return bvh.rayIntersect(ray);
-    Intersection intersect;
-    intersect.t = numeric_limits<float>::max();
-    int size = faces_index.size();
-    for (int i = 0; i < size; ++i) {
-        int face_vertex_size = faces_index[i].size();
-        for (int j = 1; j < face_vertex_size - 1; ++j) {
-            Vector3f v0 = true_vertex_position[faces_index[i][0]];
-            Vector3f v1 = true_vertex_position[faces_index[i][j]];
-            Vector3f v2 = true_vertex_position[faces_index[i][j + 1]];
-            Vector3f e1 = v1 - v0;
-            Vector3f e2 = v2 - v0;
-            Vector3f P = ray.direction.cross(e2);
-            Vector3f T;
-            float det = P.dot(e1);
-            if (det > 0)
-                T = ray.position - v0;
-            else {
-                T = v0 - ray.position;
-                det = -det;
+void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) {
+    MeshFaceIntersection mesh_inter;
+    bvh.rayIntersect(ray, mesh_inter);
+    mesh_inter.obj_name = name;
+    if (intersection.type == OBJECT_INTERSECTION) {
+        static_cast<ObjectIntersection &>(intersection).t = mesh_inter.t;
+        static_cast<ObjectIntersection &>(intersection).is_hit = mesh_inter.is_hit;
+        static_cast<ObjectIntersection &>(intersection).obj_name = mesh_inter.obj_name;
+    } else if (intersection.type == MESHFACE_INTERSECTION) {
+        // std::cout << "mesh inter name=" << mesh_inter.obj_name << std::endl;
+        static_cast<MeshFaceIntersection &>(intersection) = mesh_inter;
+    } else if (intersection.type == MESHEDGE_INTERSECTION) {
+        static_cast<MeshEdgeIntersection &>(intersection).is_hit = false;
+        static_cast<MeshEdgeIntersection &>(intersection).t = 0;
+        static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
+        static_cast<MeshEdgeIntersection &>(intersection).edge_id = 0;
+        if (mesh_inter.is_hit) {
+            Eigen::Vector3f hit_pos = ray.position + mesh_inter.t * ray.direction;
+            float min_dist = std::numeric_limits<float>::max();
+            std::pair<int, int> id{-1, -1};
+            int vertex_size = faces_index[mesh_inter.face_id].size();
+            for (int i = 0; i < vertex_size; ++i) {
+                int v1 = faces_index[mesh_inter.face_id][i];
+                int v2 = faces_index[mesh_inter.face_id][(i + 1) % vertex_size];
+                float dist = pointDistanceToLineSegment(hit_pos, vertex_map[v1]->position, vertex_map[v2]->position);
+                if (dist < min_dist) {
+                    min_dist = dist;
+                    id = std::pair<int, int>(v1, v2);
+                }
             }
-            if (det < 1e-10) {
-                continue;
-            }
-            float u = T.dot(P);
-            // cout<<"u = "<<u<<endl;
-            if (u < 0.0 || u > det)
-                continue;
-            Vector3f Q = T.cross(e1);
-            float v = ray.direction.dot(Q);
-            // cout<<"v = "<<u<<endl;
-            if (v < 0.0 || u + v > det)
-                continue;
-            float t = e2.dot(Q);
-            t /= det;
-
-            if (t < intersect.t && t > 0.01) {
-                intersect.is_hit = true;
-                intersect.t = t;
-                break;
+            // std::cout<<"neareast edge u="<<id.first<<",v="<<id.second<<std::endl;
+            if (min_dist < 0.01f) {
+                static_cast<MeshEdgeIntersection &>(intersection).is_hit = true;
+                static_cast<MeshEdgeIntersection &>(intersection).t = mesh_inter.t;
+                static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
+                static_cast<MeshEdgeIntersection &>(intersection).edge_id = MeshEdge::getEdgeId(id.first, id.second);
             }
         }
+    } else if (intersection.type == MESHVERTEX_INTERSECTION) {
+        static_cast<MeshVertexIntersection &>(intersection).is_hit = false;
+        static_cast<MeshVertexIntersection &>(intersection).t = 0;
+        static_cast<MeshVertexIntersection &>(intersection).obj_name = mesh_inter.obj_name;
+        static_cast<MeshVertexIntersection &>(intersection).vertex_id = -1;
+        if (mesh_inter.is_hit) {
+            Eigen::Vector3f hit_pos = ray.position + mesh_inter.t * ray.direction;
+            float min_dist = std::numeric_limits<float>::max();
+            int id = -1;
+            for (auto &v_id : faces_index[mesh_inter.face_id]) {
+                float dist = (vertex_map[v_id]->position - hit_pos).norm();
+                if (dist < min_dist) {
+                    min_dist = dist;
+                    id = v_id;
+                }
+            }
+            // std::cout<<"neareast vertex="<<id<<std::endl;
+            if (min_dist < 0.01f) {
+                static_cast<MeshVertexIntersection &>(intersection).is_hit = true;
+                static_cast<MeshVertexIntersection &>(intersection).t = mesh_inter.t;
+                static_cast<MeshVertexIntersection &>(intersection).obj_name = mesh_inter.obj_name;
+                static_cast<MeshVertexIntersection &>(intersection).vertex_id = id;
+            }
+        }
+    } else {
+        intersection.t = mesh_inter.t;
+        intersection.is_hit = mesh_inter.is_hit;
     }
-    return intersect;
 }
 
-MeshIntersection PolygonMesh::rayIntersectWithMesh(Ray &ray) {
-    MeshIntersection intersect;
-    intersect.t = numeric_limits<float>::max();
-    int size = faces_index.size();
-    for (int i = 0; i < size; ++i) {
-        int face_vertex_size = faces_index[i].size();
-        for (int j = 1; j < face_vertex_size - 1; ++j) {
-            Vector3f v0 = true_vertex_position[faces_index[i][0]];
-            Vector3f v1 = true_vertex_position[faces_index[i][j]];
-            Vector3f v2 = true_vertex_position[faces_index[i][j + 1]];
-            Vector3f e1 = v1 - v0;
-            Vector3f e2 = v2 - v0;
-            Vector3f P = ray.direction.cross(e2);
-            Vector3f T;
-            float det = P.dot(e1);
-            if (det > 0)
-                T = ray.position - v0;
-            else {
-                T = v0 - ray.position;
-                det = -det;
-            }
-            if (det < 1e-10) {
-                continue;
-            }
-            float u = T.dot(P);
-            // cout<<"u = "<<u<<endl;
-            if (u < 0.0 || u > det)
-                continue;
-            Vector3f Q = T.cross(e1);
-            float v = ray.direction.dot(Q);
-            // cout<<"v = "<<u<<endl;
-            if (v < 0.0 || u + v > det)
-                continue;
-            float t = e2.dot(Q);
-            t /= det;
-
-            if (t < intersect.t && t > 0.01) {
-                intersect.is_hit = true;
-                intersect.t = t;
-                intersect.face_index = i;
-                intersect.hit_pos = ray.position + t * ray.direction;
-                break;
-            }
-        }
+void PolygonMesh::regionSelection(ViewField &region, SurfaceRelation &relation,
+                                  std::function<bool(SurfaceRelationType)> filter) {
+    bvh.regionSelect(region, relation, filter);
+    if (relation.type == OBJECT_RELATION) {
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceObjectRelation &>(relation).relation.size() - name_size;
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceObjectRelation &>(relation).obj_name.emplace_back(name);
+    } else if (relation.type == MESHFACE_RELATION) {
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceFaceRelation &>(relation).relation.size() - name_size;
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceFaceRelation &>(relation).obj_name.emplace_back(name);
+    } else if (relation.type == MESHEDGE_RELATION) {
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceEdgeRelation &>(relation).relation.size() - name_size;
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceEdgeRelation &>(relation).obj_name.emplace_back(name);
+    } else if (relation.type == MESHVERTEX_RELATION) {
+        int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
+        int size = static_cast<SurfaceVertexRelation &>(relation).relation.size() - name_size;
+        for (int i = 0; i < size; ++i)
+            static_cast<SurfaceVertexRelation &>(relation).obj_name.emplace_back(name);
     }
-    return intersect;
 }
 
 void PolygonMesh::initShader() {
@@ -203,27 +186,38 @@ void PolygonMesh::initShader() {
     vert = vernon_base_dir + "shaders/default_edge.vert";
     frag = vernon_base_dir + "shaders/default_edge.frag";
     edgeShader.shaderInit(vert, frag);
-    vert = vernon_base_dir + "shaders/default.vert";
-    frag = vernon_base_dir + "shaders/default.frag";
-    faceShader.shaderInit(vert, frag);
-    vert = vernon_base_dir + "shaders/coordinate.vert";
-    frag = vernon_base_dir + "shaders/coordinate.frag";
-    coordShader.shaderInit(vert, frag);
+
     vert = vernon_base_dir + "shaders/ssr.vert";
     frag = vernon_base_dir + "shaders/ssr.frag";
     GlobalIllumionShader.shaderInit(vert, frag);
+
+    vert = vernon_base_dir + "shaders/highlight/vertex_highlight.vert";
+    frag = vernon_base_dir + "shaders/highlight/vertex_highlight.frag";
+    vertex_hightlight_shader.shaderInit(vert, frag);
+
+    vert = vernon_base_dir + "shaders/highlight/edge_highlight.vert";
+    frag = vernon_base_dir + "shaders/highlight/edge_highlight.frag";
+    edge_hightlight_shader.shaderInit(vert, frag);
+
+    vert = vernon_base_dir + "shaders/highlight/face_highlight.vert";
+    frag = vernon_base_dir + "shaders/highlight/face_highlight.frag";
+    face_hightlight_shader.shaderInit(vert, frag);
+}
+
+void PolygonMesh::saveToFile(const std::string &filename) {
+    ObjLoader loader(filename);
+    loader << *this;
 }
 
 void PolygonMesh::renderVertex() {
     vertexShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model = translation * rotation * scale;
-    glm::mat4x4 view = viewers->getView();
-    vertexShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
-    glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
+    Camera *camera = viewers->getCamera();
+
+    vertexShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    vertexShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Vector3f color(0.8f, 0.3f, 0.8f);
+    vertexShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
 
     prepareForRender();
     GLuint EBO;
@@ -244,18 +238,17 @@ void PolygonMesh::renderVertex() {
 
 void PolygonMesh::renderEdge() {
     edgeShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model = translation * rotation * scale;
-    glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    Camera *camera = viewers->getCamera();
+
+    edgeShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     vector<int> triangle_index;
-    for (auto comp = mesh_group.begin(); comp != mesh_group.end(); ++comp) {
+    for (auto comp = material_group.begin(); comp != material_group.end(); ++comp) {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
             int j = *it;
             int poly_num = faces_index[j].size();
@@ -275,12 +268,11 @@ void PolygonMesh::renderEdge() {
 
 void PolygonMesh::renderNormal() {
     edgeShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model = translation * rotation * scale;
-    glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    Camera *camera = viewers->getCamera();
+
+    edgeShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
     unsigned int NVBO, NVAO;
     glGenVertexArrays(1, &NVAO);
@@ -312,30 +304,31 @@ void PolygonMesh::renderFace() {
         uv_mapping->renderEdge();
         return;
     }*/
-    Camera camera = viewers->getCamera();
-    for (auto &light : viewers->getLight()) {
+    return renderFlattenFace();
+    Camera *camera = viewers->getCamera();
+    for (auto &l : viewers->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
         if (!globalIllumination) {
-            for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+            for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
                 Shader &shader = mg->second.material->shader;
                 shader.shaderBind();
-                shader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "depthMVP");
+                shader.SetUniformLocation(&transparency, SCALE_FLOAT, 1, "transparency");
+                shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
                 int shadowMap = shader.allocateSamplerID();
                 shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
 
-                Texture tex;
-                tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+                Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
-                glm::mat4x4 projection = viewers->getProjection();
-                glm::mat4x4 view = viewers->getView();
-                shader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-                shader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-                shader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+                shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+                shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+                shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-                shader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "cameraPos");
+                shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
                 shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
                 if (light->type == DIRECTIONAL_LIGHT) {
                     DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-                    shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                    // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
                     shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
                 } else if (light->type == POINT_LIGHT) {
                     PointLight *pl = dynamic_cast<PointLight *>(light.get());
@@ -374,16 +367,13 @@ void PolygonMesh::renderFace() {
             }
         } else {
             GlobalIllumionShader.shaderBind();
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(lightMVP), MATRIX4x4, 1, "lightMVP");
+            GlobalIllumionShader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
 
-            glm::mat4x4 projection = viewers->getProjection();
+            GlobalIllumionShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            GlobalIllumionShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+            GlobalIllumionShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
-            glm::mat4x4 view = viewers->getView();
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-            GlobalIllumionShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
-
-            GlobalIllumionShader.SetUniformLocation(camera.position.data(), VECTOR3, 1, "uCameraPos");
+            GlobalIllumionShader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
             GlobalIllumionShader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
@@ -397,28 +387,27 @@ void PolygonMesh::renderFace() {
 
             int diffuseMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
-            Texture tex;
-            tex.bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
 
             int depthMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
-            tex.bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
 
             int normalMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
-            tex.bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
 
             int shadowMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
-            tex.bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
 
             int posMap = GlobalIllumionShader.allocateSamplerID();
             GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
-            tex.bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
+            Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
 
             prepareForRender();
 
-            for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+            for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
                 GLuint EBO;
                 glGenBuffers(1, &EBO);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
@@ -433,6 +422,155 @@ void PolygonMesh::renderFace() {
             GlobalIllumionShader.shaderRelease();
         }
     }
+}
+
+void PolygonMesh::renderFlattenFace() {
+    Camera *camera = viewers->getCamera();
+    for (auto &l : viewers->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+            Shader &shader = mg->second.material->shader;
+            shader.shaderBind();
+            shader.SetUniformLocation(&transparency, SCALE_FLOAT, 1, "transparency");
+            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+            int shadowMap = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
+
+            Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+
+            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
+            } else if (light->type == SPOT_LIGHT) {
+                SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
+            }
+            shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+            prepareForFlattenRender();
+            shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
+            mg->second.material->loadUniformData();
+
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_flatten_buffer[mg->first].size() * sizeof(int),
+                         triangle_index_flatten_buffer[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, triangle_index_flatten_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+
+            glDeleteBuffers(1, &EBO);
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
+
+            shader.shaderRelease();
+        }
+    }
+}
+
+void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color) {
+    vertex_hightlight_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
+    std::vector<int> vertex_id(v_id.size());
+    int i = 0;
+    for (auto &v : v_id) {
+        vertex_id[i] = v;
+        ++i;
+    }
+    Eigen::Vector3f rgb = color;
+    vertex_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    vertex_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    vertex_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    vertex_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
+    prepareForRender();
+
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_id.size() * sizeof(int), vertex_id.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_POINTS, vertex_id.size(), GL_UNSIGNED_INT, 0);
+
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+
+    vertex_hightlight_shader.shaderRelease();
+}
+
+void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color) {
+    edge_hightlight_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
+    std::vector<int> edge_id;
+    for (auto &e : e_id) {
+        std::pair<int, int> id = MeshEdge::getEdgeEndPoint(e);
+        edge_id.emplace_back(id.first);
+        edge_id.emplace_back(id.second);
+    }
+    Eigen::Vector3f rgb = color;
+    edge_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edge_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    edge_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    edge_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
+    prepareForRender();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_id.size() * sizeof(int), edge_id.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, edge_id.size(), GL_UNSIGNED_INT, 0);
+
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    edge_hightlight_shader.shaderRelease();
+}
+
+void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color) {
+    face_hightlight_shader.shaderBind();
+    Camera *camera = viewers->getCamera();
+    std::vector<int> face_id;
+    for (auto &f : f_id) {
+        int vertex_size = faces_index[f].size();
+        for (int i = 1; i < vertex_size - 1; ++i) {
+            face_id.emplace_back(faces_index[f][0]);
+            face_id.emplace_back(faces_index[f][i]);
+            face_id.emplace_back(faces_index[f][i + 1]);
+        }
+    }
+    Eigen::Vector3f rgb = color;
+    face_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    face_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    face_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    face_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
+    prepareForRender();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, face_id.size() * sizeof(int), face_id.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_TRIANGLES, face_id.size(), GL_UNSIGNED_INT, 0);
+
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    face_hightlight_shader.shaderRelease();
 }
 
 void PolygonMesh::prepareForRender() {
@@ -480,110 +618,126 @@ void PolygonMesh::prepareForRender() {
     glEnableVertexAttribArray(5);
 }
 
-void PolygonMesh::objectTranslate(const Eigen::Vector3f &offset) {
+void PolygonMesh::prepareForFlattenRender() {
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, flatten_render_buffer.size() * sizeof(GLfloat), flatten_render_buffer.data(),
+                 GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    // weight
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    // joint size
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+}
+
+void PolygonMesh::primitiveTranslate(const Eigen::Vector3f &offset) {
+    Primitive::primitiveTranslate(offset);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position += offset;
+        it->second->updatePosition(Eigen::Vector3f::Ones());
     }
     meshUpdate();
 }
 
-void PolygonMesh::objectScale(const Eigen::Vector3f &sc) {
+void PolygonMesh::primitiveScale(const Eigen::Vector3f &sc) {
+    Primitive::primitiveScale(sc);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position.x() *= sc.x();
-        it->second->position.y() *= sc.y();
-        it->second->position.z() *= sc.z();
+        it->second->updatePosition(sc);
     }
     meshUpdate();
 }
 
-void PolygonMesh::objectRotate(float angle, const Eigen::Vector3f &axis) {
-    glm::mat4 rot = glm::rotate(glm::mat4(1.0), angle, glm::vec3(axis.x(), axis.y(), axis.z()));
+void PolygonMesh::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
+    Primitive::primitiveRotate(angle, axis);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-        tmp_v = rot * tmp_v;
-        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
+        it->second->updatePosition(Eigen::Vector3f::Ones());
     }
     meshUpdate();
 }
 
-void PolygonMesh::objectTransform(const glm::mat4 &trans) {
+void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
+    Primitive::primitiveTransform(trans);
+    Eigen::Vector3f translate_vec(trans(0, 3), trans(1, 3), trans(2, 3));
+    Eigen::Vector3f scale_vec;
+    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = trans(i, j);
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        scale_vec(i) = std::sqrt(rotation(0, i) * rotation(0, i) + rotation(1, i) * rotation(1, i) +
+                                 rotation(2, i) * rotation(2, i));
+    }
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            rotation(i, j) = rotation(i, j) / scale_vec(j);
+        }
+    }
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        glm::vec4 tmp_v(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-        tmp_v = trans * tmp_v;
-        it->second->position = Eigen::Vector3f(tmp_v.x, tmp_v.y, tmp_v.z);
+        it->second->updatePosition(scale_vec);
+        // it->second->updatePosition(Eigen::Vector3f::Ones());
     }
     meshUpdate();
+    /*for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        Eigen::Vector4f tmp(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+        tmp = trans * tmp;
+        it->second->position = tmp.head<3>();
+    }
+    meshUpdate();*/
+}
+
+void PolygonMesh::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+    Object::createWidget(widget, layout, row, locker);
+    QLabel *vertex_label = createLabel(widget, "Vertex Number: " + std::to_string(vertex_map.size()));
+    layout->addWidget(vertex_label, row, 0, 1, 2);
+    ++row;
+    QLabel *edge_label = createLabel(widget, "Edge Number: " + std::to_string(unique_edge_map.size()));
+    layout->addWidget(edge_label, row, 0, 1, 2);
+    ++row;
+    QLabel *face_label = createLabel(widget, "Face Number: " + std::to_string(face_map.size()));
+    layout->addWidget(face_label, row, 0, 1, 2);
+    ++row;
+    int genus = 1 - (vertex_map.size() + face_map.size() - unique_edge_map.size()) / 2;
+    QLabel *genus_label = createLabel(widget, "Genus Number: " + std::to_string(genus));
+    layout->addWidget(genus_label, row, 0, 1, 2);
+    ++row;
 }
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
-    for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
+    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
         it->second.material = material;
     }
 }
 
 void PolygonMesh::applyMaterial(const shared_ptr<Material> &material, const string &mesh_group_name) {
-    mesh_group[mesh_group_name].material = material;
+    material_group[mesh_group_name].material = material;
 }
 
 void PolygonMesh::resetMaterial() {
-    for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
-        it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
+    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+        // it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
+        it->second.material = MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
     }
 }
 
 void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicalElement> &pe) {
-    physical_elem = pe;
-    physical_elem->bindObject(this);
+    //    physical_elem = pe;
+    //    physical_elem->bindObject(this);
 }
 
-void PolygonMesh::resetPhysicalTrait() { physical_elem.reset(); }
-
-void PolygonMesh::renderCoordinates() {
-    coordShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model = translation * rotation * scale;
-    glm::mat4x4 view = viewers->getView();
-    coordShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    coordShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    coordShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
-    unsigned int NVBO, NVAO;
-    glGenVertexArrays(1, &NVAO);
-    glGenBuffers(1, &NVBO);
-    glBindVertexArray(NVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, NVBO);
-    vector<GLfloat> vertex_data;
-    for (int i = 0; i < 3; ++i) {
-        Vector3f tmp_vertex = coord.origin;
-        Vector3f vert_normal(Vector3f::Zero());
-        if (i == 0)
-            tmp_vertex.x() += 0.1;
-        else if (i == 1)
-            tmp_vertex.y() += 0.1;
-        else
-            tmp_vertex.z() += 0.1;
-        vert_normal[i] = 1.0f;
-        vertex_data.emplace_back(coord.origin.x());
-        vertex_data.emplace_back(coord.origin.y());
-        vertex_data.emplace_back(coord.origin.z());
-        vertex_data.emplace_back(vert_normal.x());
-        vertex_data.emplace_back(vert_normal.y());
-        vertex_data.emplace_back(vert_normal.z());
-        vertex_data.emplace_back(tmp_vertex.x());
-        vertex_data.emplace_back(tmp_vertex.y());
-        vertex_data.emplace_back(tmp_vertex.z());
-        vertex_data.emplace_back(vert_normal.x());
-        vertex_data.emplace_back(vert_normal.y());
-        vertex_data.emplace_back(vert_normal.z());
-    }
-    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat), vertex_data.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glDrawArrays(GL_LINES, 0, vertex_data.size() / 6);
-    glDeleteVertexArrays(1, &NVAO);
-    glDeleteBuffers(1, &NVBO);
-    coordShader.shaderRelease();
+void PolygonMesh::resetPhysicalTrait() {
+    // physical_elem.reset();
 }
 
 void PolygonMesh::renderGeodesic() {}
@@ -591,12 +745,11 @@ void PolygonMesh::renderGeodesic() {}
 void PolygonMesh::renderSilhouette() {
     findSilhouette();
     edgeShader.shaderBind();
-    glm::mat4x4 projection = viewers->getProjection();
-    glm::mat4x4 model = translation * rotation * scale;
-    glm::mat4x4 view = viewers->getView();
-    edgeShader.SetUniformLocation(glm::value_ptr(projection), MATRIX4x4, 1, "projection");
-    edgeShader.SetUniformLocation(glm::value_ptr(model), MATRIX4x4, 1, "model");
-    edgeShader.SetUniformLocation(glm::value_ptr(view), MATRIX4x4, 1, "view");
+    Camera *camera = viewers->getCamera();
+
+    edgeShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
@@ -613,7 +766,7 @@ void PolygonMesh::renderSilhouette() {
 void PolygonMesh::renderShadowMap() {
     prepareForRender();
 
-    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         GLuint EBO;
         glGenBuffers(1, &EBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
@@ -629,11 +782,10 @@ void PolygonMesh::renderShadowMap() {
 }
 
 void PolygonMesh::renderGBuffers() {
-    Texture tex;
-    tex.bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
+    Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
     prepareForRender();
 
-    for (auto mg = mesh_group.begin(); mg != mesh_group.end(); ++mg) {
+    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
         mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
         GLuint EBO;
@@ -650,21 +802,21 @@ void PolygonMesh::renderGBuffers() {
 
 void PolygonMesh::findSilhouette() {
     silhouette.clear();
-    for (auto it = edge_pair.begin(); it != edge_pair.end(); ++it) {
-        std::pair<int, int> tmp_edge(it->u, it->v);
+    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
+        std::pair<int, int> tmp_edge = MeshEdge::getEdgeEndPoint(it->first);
         HalfEdgeEdge *edge = edge_map[tmp_edge];
         HalfEdgeFace *face1 = edge->face;
         HalfEdgeFace *face2 = edge->pair->face;
         float sillhouette_val = 1.0;
         if (face1) {
-            sillhouette_val *= face1->normal.dot(viewers->getCamera().direction);
+            sillhouette_val *= face1->normal.dot(viewers->getCamera()->direction);
         }
         if (face2) {
-            sillhouette_val *= face2->normal.dot(viewers->getCamera().direction);
+            sillhouette_val *= face2->normal.dot(viewers->getCamera()->direction);
         }
         if (sillhouette_val <= 0) {
-            silhouette.emplace_back(it->u);
-            silhouette.emplace_back(it->v);
+            silhouette.emplace_back(tmp_edge.first);
+            silhouette.emplace_back(tmp_edge.second);
         }
         //        if (edge->isBoundary || edge->pair->isBoundary) {
         //            silhouette.emplace_back(it->u);
@@ -699,245 +851,7 @@ unique_ptr<vector<int>> PolygonMesh::getAdjacentVertexOfEdge(int u, int v) {
     return adjacent_vert;
 }
 
-void PolygonMesh::materialParser(string &mtl_dir, string &mtl_filename) {
-    string mtlFilePath = mtl_dir + mtl_filename;
-    fstream mtl(mtlFilePath);
-    if (!mtl.is_open()) {
-        cerr << "mtl file " << mtlFilePath << " open fail" << endl;
-        return;
-    }
-    string line;
-    // shared_ptr<Material> current_mtl = make_shared<Material>();
-    string name;
-    while (getline(mtl, line)) {
-        string value;
-        stringstream ss(line);
-        if (ss >> value) {
-            if (value == "newmtl") {
-                ss >> value;
-                name = value;
-                cout << "mat name=" << name << endl;
-                MaterialFactory::registerMaterial(name, make_shared<BlinnPhongMaterial>());
-            }
-            if (value == "Ns") {
-                ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
-                    ->setShininess(stof(value));
-            }
-            if (value == "Ni") {
-                ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setNi(stof(value));
-            }
-            if (value == "Ka") {
-                int i = 0;
-                Vector3f ka;
-                while (ss >> value) {
-                    ka(i++) = stof(value);
-                }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setAmbientColor(ka);
-            }
-            if (value == "Kd") {
-                int i = 0;
-                Vector3f kd;
-                while (ss >> value) {
-                    kd(i++) = stof(value);
-                }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setDiffuseColor(kd);
-            }
-            if (value == "Ks") {
-                int i = 0;
-                Vector3f ks;
-                while (ss >> value) {
-                    ks(i++) = stof(value);
-                }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setSpecularColor(ks);
-            }
-            if (value == "Ke") {
-                int i = 0;
-                Vector3f ke;
-                while (ss >> value) {
-                    ke(i++) = stof(value);
-                }
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])->setEmissiveColor(ke);
-            }
-            if (value == "d") {
-                ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
-                    ->setTransparency(stof(value));
-            }
-            if (value == "illum") {
-                ss >> value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
-                    ->setIllumModel(stoi(value));
-            }
-            if (value == "map_Kd") {
-                ss >> value;
-                string diffuse_texture = mtl_dir + value;
-                dynamic_pointer_cast<BlinnPhongMaterial>(MaterialFactory::material_library[name])
-                    ->setDiffuseMap(diffuse_texture);
-            }
-        }
-    }
-    mtl.close();
-}
-
-VernonResult PolygonMesh::loadObjectFile(const std::string &objFilePath) {
-    ifstream file(objFilePath);
-    if (!file.is_open()) {
-        cerr << "object file " << objFilePath << " open failed" << endl;
-        return VERNON_ERROR;
-    }
-    int normal_idx = 0;
-    int texture_idx = 0;
-    string line;
-    vector<Vector3f> normals;
-    vector<Vector2f> textures;
-    string cur_mesh_group_name = "VernonDefaultMeshGroup";
-
-    MeshGroup current_mesh_group(this);
-    while (getline(file, line)) {
-        string value;
-        stringstream ss(line);
-        if (ss >> value) {
-            if (value == "v") {
-                Vector3f point;
-                int i = 0;
-                while (ss >> value) {
-                    point(i++) = stof(value);
-                }
-                HalfEdgeVertex *vert = new HalfEdgeVertex(max_vert_idx, point);
-                mesh_group[cur_mesh_group_name].vertex_index.insert(max_vert_idx);
-                vertex_map[max_vert_idx++] = vert;
-                uv_map.position.emplace_back(point);
-            } else if (value == "vn") {
-                Vector3f point;
-                int i = 0;
-                while (ss >> value) {
-                    point(i++) = stof(value);
-                }
-                normals.emplace_back(point);
-                normal_idx++;
-                // vertex_map[normal_idx++]->normal = point;
-            } else if (value == "vt") {
-                Vector3f point;
-                int i = 0;
-                while (ss >> value) {
-                    point(i++) = stof(value);
-                }
-                Vector2f tex(i);
-                for (int k = 0; k < i; ++k) {
-                    tex(k) = point(k);
-                }
-                textures.emplace_back(tex);
-                texture_idx++;
-                // vertex_map[texture_idx++]->tex = tex;
-                uv_map.texture.emplace_back(tex);
-            } else if (value == "f") {
-                vector<int> idx;
-                while (ss >> value) {
-                    string strs = value + "/";
-                    size_t pos = strs.find("/");
-                    vector<string> res;
-                    while (pos != string::npos) {
-                        string temp = strs.substr(0, pos);
-                        res.emplace_back(temp);
-                        // split str
-                        strs = strs.substr(pos + 1, strs.size());
-                        pos = strs.find("/");
-                    }
-                    string v_idx;
-                    string vt_idx;
-                    string vn_idx;
-                    if (res.size() == 1)
-                        v_idx = res[0];
-                    else if (res.size() == 2) {
-                        v_idx = res[0];
-                        vt_idx = res[1];
-                        vertex_map[stoi(v_idx) - 1]->tex = textures[stoi(vt_idx) - 1];
-                    } else if (res.size() == 3) {
-                        v_idx = res[0];
-                        vt_idx = res[1];
-                        vn_idx = res[2];
-                        vertex_map[stoi(v_idx) - 1]->tex = textures[stoi(vt_idx) - 1];
-                        vertex_map[stoi(v_idx) - 1]->normal = normals[stoi(vn_idx) - 1];
-                    }
-                    idx.emplace_back(stoi(v_idx) - 1);
-                }
-                addFace(max_face_idx++, idx, cur_mesh_group_name);
-            } else if (value == "#") {
-                continue;
-            } else if (value == "usemtl") {
-                ss >> value;
-                cout << "use mat name=" << value << endl;
-                if (MaterialFactory::material_library.find(value) != MaterialFactory::material_library.end()) {
-                    mesh_group[cur_mesh_group_name].material = MaterialFactory::material_library[value];
-                }
-                // cout<<"usemtl="<<current_material_name <<", "<<
-                // max_face_idx<<endl;
-            } else if (value == "s") {
-                ss >> value;
-                if (value != "off") {
-                    mesh_group[cur_mesh_group_name].smooth_level = stoi(value);
-                } else
-                    mesh_group[cur_mesh_group_name].smooth_level = 0;
-                // cout<<"smooth="<<current_smooth << ", " <<max_face_idx<<endl;
-            } else if (value == "mtllib") {
-                ss >> value;
-                string mtl_dir;
-                string::size_type pos = objFilePath.find_last_of('/');
-                if (pos != string::npos) {
-                    mtl_dir += objFilePath.substr(0, pos + 1);
-                }
-                materialParser(mtl_dir, value);
-            } else if (value == "o") {
-                ss >> value;
-                cur_mesh_group_name = value;
-                mesh_group[value] = current_mesh_group;
-            } else {
-                cerr << "keyword " << value << " do not support yet" << endl;
-                continue;
-            }
-        }
-    }
-    for (auto c = mesh_group.begin(); c != mesh_group.end(); ++c) {
-        cout << "mesh group: " << c->first << endl;
-        cout << "vertex number=" << c->second.vertex_index.size() << endl;
-        cout << "face number=" << c->second.face_index.size() << endl;
-        cout << endl;
-    }
-    file.close();
-    meshFinalized();
-    return VERNON_SUCCESS;
-}
-
-void PolygonMesh::buildHierachyMeshGroup(std::shared_ptr<MeshGroup> &parent_mesh, int level) {
-    if (level >= 3) {
-        hierarchy_mesh.emplace_back(parent_mesh);
-        return;
-    }
-    unique_ptr<vector<BoundBox>> boxes = parent_mesh->box.getOctNodes();
-    for (int i = 0; i < 8; ++i) {
-        std::shared_ptr<MeshGroup> group = make_shared<MeshGroup>(parent_mesh->parent);
-        for (auto it = parent_mesh->vertex_index.begin(); it != parent_mesh->vertex_index.end(); ++it) {
-            HalfEdgeVertex *v = vertex_map[*it];
-            if (boxes->at(i).isInBox(v->position)) {
-                group->vertex_index.insert(v->vertex_id);
-                unique_ptr<vector<HalfEdgeFace *>> face_set = getAdjacentFace(*it);
-                int sz = face_set->size();
-                for (int j = 0; j < sz; ++j) {
-                    group->face_index.insert(face_set->at(j)->face_id);
-                }
-            }
-        }
-        if (group->vertex_index.size()) {
-            group->box = boxes->at(i);
-            buildHierachyMeshGroup(group, level + 1);
-        }
-    }
-}
-
 void PolygonMesh::buildHierachyBoundBox() {
-    true_vertex_position.resize(max_vert_idx, Vector3f::Zero());
     float min_x = numeric_limits<float>::max();
     float min_y = numeric_limits<float>::max();
     float min_z = numeric_limits<float>::max();
@@ -945,46 +859,53 @@ void PolygonMesh::buildHierachyBoundBox() {
     float max_y = -min_y;
     float max_z = -min_z;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        glm::vec4 tmp_vertex(it->second->position(0), it->second->position(1), it->second->position(2), 1.0);
-        tmp_vertex = model * tmp_vertex;
-        true_vertex_position[it->first] = Vector3f(tmp_vertex.x, tmp_vertex.y, tmp_vertex.z);
-        min_x = tmp_vertex.x < min_x ? tmp_vertex.x : min_x;
-        min_y = tmp_vertex.y < min_y ? tmp_vertex.y : min_y;
-        min_z = tmp_vertex.z < min_z ? tmp_vertex.z : min_z;
+        Eigen::Vector4f tmp_vertex(it->second->position(0), it->second->position(1), it->second->position(2), 1.0);
+        // tmp_vertex = transform.getModelMatrix() * tmp_vertex;
+        vertex_position[it->first] = Vector3f(tmp_vertex.x(), tmp_vertex.y(), tmp_vertex.z());
+        min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
+        min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
+        min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
 
-        max_x = tmp_vertex.x > max_x ? tmp_vertex.x : max_x;
-        max_y = tmp_vertex.y > max_y ? tmp_vertex.y : max_y;
-        max_z = tmp_vertex.z > max_z ? tmp_vertex.z : max_z;
+        max_x = tmp_vertex.x() > max_x ? tmp_vertex.x() : max_x;
+        max_y = tmp_vertex.y() > max_y ? tmp_vertex.y() : max_y;
+        max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
     }
-    topBoundBox.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
+    aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
+    auto begin = std::chrono::steady_clock::now();
+    auto begin_ms = chrono::duration_cast<chrono::milliseconds>(begin.time_since_epoch());
+    //    min_x = numeric_limits<float>::max();
+    //    min_y = numeric_limits<float>::max();
+    //    min_z = numeric_limits<float>::max();
+    //    max_x = -min_x;
+    //    max_y = -min_y;
+    //    max_z = -min_z;
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        int face_id = it->first;
+        min_x = numeric_limits<float>::max();
+        min_y = numeric_limits<float>::max();
+        min_z = numeric_limits<float>::max();
+        max_x = -min_x;
+        max_y = -min_y;
+        max_z = -min_z;
+        for (auto &v_id : faces_index[face_id]) {
+            min_x = vertex_position[v_id].x() < min_x ? vertex_position[v_id].x() : min_x;
+            min_y = vertex_position[v_id].y() < min_y ? vertex_position[v_id].y() : min_y;
+            min_z = vertex_position[v_id].z() < min_z ? vertex_position[v_id].z() : min_z;
 
-    //    for(auto it = face_map.begin(); it != face_map.end(); ++it) {
-    //        std::shared_ptr<MeshGroup> sub_mesh = make_shared<MeshGroup>(this);
-    //        sub_mesh->face_index.insert(it->first);
-    //        min_x = numeric_limits<float>::max();
-    //        min_y = numeric_limits<float>::max();
-    //        min_z = numeric_limits<float>::max();
-    //        max_x = -min_x;
-    //        max_y = -min_y;
-    //        max_z = -min_z;
-    //        for(size_t i = 0; i < faces_index[it->first].size(); ++i) {
-    //            Vector3f tmp_vertex = true_vertex_position[faces_index[it->first][i]];
-    //            sub_mesh->vertex_index.insert(faces_index[it->first][i]);
-    //            min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
-    //            min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
-    //            min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
+            max_x = vertex_position[v_id].x() > max_x ? vertex_position[v_id].x() : max_x;
+            max_y = vertex_position[v_id].y() > max_y ? vertex_position[v_id].y() : max_y;
+            max_z = vertex_position[v_id].z() > max_z ? vertex_position[v_id].z() : max_z;
+        }
+        it->second->aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
+    }
+    bvh.clear();
+    bvh.buildBVHTree(
+        face_map.begin(), face_map.end(), [](auto it) { return it->second; }, face_map.size(), BVHTree::HLBVH);
 
-    //            max_x = tmp_vertex.x() > max_x ? tmp_vertex.x() : max_x;
-    //            max_y = tmp_vertex.y() > max_y ? tmp_vertex.y() : max_y;
-    //            max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
-    //        }
-    //        sub_mesh->box.buildBox(min_x, min_y, min_z, max_x, max_y, max_z);
-    //        hierarchy_mesh.emplace_back(sub_mesh);
-    //    }
-
-    //    cout<<"start build bvh"<<endl;
-    //    bvh.buildBVHTree(hierarchy_mesh);
-    // BoundBoxHierarchy.buildHierarchy(all_points, face_index);
+    auto end = std::chrono::steady_clock::now();
+    auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
+    printf("bvh build cost=%lf\n", end_ms.count() - begin_ms.count());
+    // bvh.printTree();
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
@@ -999,7 +920,7 @@ void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
     grids.v[7] = Vector3f(grids.v[4](0), grids.v[4](1), grids.v[4](2) + grid_len);
 }
 
-void generateGrids(BoundBox &bb, ImplicitSurface *surface, float grid_len, vector<Grid> &grids) {
+void generateGrids(BoundBox3f &bb, ImplicitSurface *surface, float grid_len, vector<Grid> &grids) {
     Vector3f min_vert = bb.minVertex;
     Vector3f max_vert = bb.maxVertex;
     float truncation = 0.16;
@@ -1115,7 +1036,7 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
     }
     file.close();
     KdTree kd_tree(points);
-    BoundBox bb(points);
+    BoundBox3f bb(points.begin(), points.end());
     Graph g;
     float eps = 0.05f;
     int Nbhd = 10;
@@ -1280,7 +1201,7 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
     //    }
 }
 
-void PolygonMesh::generateImplicitSurface(const BoundBox &region, int level, unique_ptr<ImplicitSurface> &surface) {
+void PolygonMesh::generateImplicitSurface(const BoundBox3f &region, int level, unique_ptr<ImplicitSurface> &surface) {
     unique_ptr<MarchingCubes> mc = make_unique<MarchingCubes>(region, level);
     unique_ptr<vector<OctreeNode *>> nodeList = mc->octree->getLeefNode();
     int vertex_idx = 0;
@@ -1541,9 +1462,12 @@ void PolygonMesh::reset() {
         delete it->second;
     for (auto it = face_map.begin(); it != face_map.end(); ++it)
         delete it->second;
+    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it)
+        delete it->second;
     vertex_map.clear();
     edge_map.clear();
     face_map.clear();
+    unique_edge_map.clear();
 }
 
 PolygonMesh::~PolygonMesh() {
@@ -1566,19 +1490,7 @@ void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
         } while (tmp != edge);
         addFace(it->first, face_index);
     }
-
-    mesh_group = mesh.mesh_group;
-    error_map = mesh.error_map;
-    edge_pair = mesh.edge_pair;
-    quadric_error = mesh.quadric_error;
-
-    render_buffer = mesh.render_buffer;
-    triangle_index_buffer = mesh.triangle_index_buffer;
-    faces_index = mesh.faces_index;
-    topBoundBox = mesh.topBoundBox;
-    coord = mesh.coord;
-    uv_map = mesh.uv_map;
-    boundries = mesh.boundries;
+    meshFinalized();
 }
 
 void PolygonMesh::CatmullClarkSubdivision() {
@@ -2035,10 +1947,14 @@ void PolygonMesh::ComputeVertexNormal() {
 }
 
 void PolygonMesh::meshFinalized() {
-    // use for PolygonMesh simplify (qudric error algorithm)
     ComputeVertexNormal();
+    centroid.setZero();
+    // use for PolygonMesh simplify (qudric error algorithm)
+    // std::cout<<"2"<<std::endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
+        it->second->setParent(this);
+        centroid += it->second->position;
         unique_ptr<vector<HalfEdgeEdge *>> adj_edges = getAdjacentEdge(i);
         // cout<<"adj edge="<<adj_edges->size()<<endl;
         unique_ptr<vector<HalfEdgeFace *>> adj_faces = getAdjacentFace(i);
@@ -2049,25 +1965,28 @@ void PolygonMesh::meshFinalized() {
             it->second->isBoundary = false;
         updateErrorMap(i, std::move(adj_edges));
     }
+    // std::cout<<"3"<<std::endl;
+    centroid /= vertex_map.size();
+    transform.setOrigin(centroid);
+    // transform.setOrigin(Eigen::Vector3f::Zero());
     edge_pair.clear();
-    for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
-        int u = it->first.first;
-        int v = it->first.second;
+    // std::cout<<"4"<<std::endl;
+    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
+        std::pair<int, int> uv = MeshEdge::getEdgeEndPoint(it->first);
+        it->second->setParent(this);
+        int u = uv.first;
+        int v = uv.second;
         EdgePair edgePair(u, v);
-        if (edge_pair.find(edgePair) == edge_pair.end()) {
-            updateEdgePair(edgePair);
-            edge_pair.insert(edgePair);
-            vector<int> adjacent_vert = *getAdjacentVertexOfEdge(u, v);
-            quadric_error.insert({edgePair, adjacent_vert});
-        }
+        updateEdgePair(edgePair);
+        edge_pair.insert(edgePair);
+        vector<int> adjacent_vert = *getAdjacentVertexOfEdge(u, v);
+        quadric_error.insert({edgePair, adjacent_vert});
     }
-    // model = translation * rotation * scale;
     render_buffer.resize(max_vert_idx * 16, 0.0f);
-
-    coord.origin.setZero();
+    // std::cout<<"5"<<std::endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        coord.origin += it->second->position;
+        it->second->local_position = it->second->position - centroid;
         render_buffer[i * 16] = vertex_map[i]->position.x();
         render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
         render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
@@ -2085,26 +2004,101 @@ void PolygonMesh::meshFinalized() {
         // joint size
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
-    coord.origin /= vertex_map.size();
-    Texture tex;
-    for (auto group = mesh_group.begin(); group != mesh_group.end(); ++group) {
+    // Texture tex;
+    // std::cout<<"6"<<std::endl;
+    flatten_render_buffer.clear();
+    int unique_vertex_idx = 0;
+    for (auto group = material_group.begin(); group != material_group.end(); ++group) {
         triangle_index_buffer[group->first].clear();
+        triangle_index_flatten_buffer[group->first].clear();
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
              ++face_iter) {
             int j = *face_iter;
+            face_map[j]->setParent(this);
             int face_vertex_size = faces_index[j].size();
             for (int i = 1; i < face_vertex_size - 1; ++i) {
-                triangle_index_buffer[group->first].emplace_back(faces_index[j][0]);
-                triangle_index_buffer[group->first].emplace_back(faces_index[j][i]);
-                triangle_index_buffer[group->first].emplace_back(faces_index[j][i + 1]);
+                int index_0 = faces_index[j][0];
+                int index_1 = faces_index[j][i];
+                int index_2 = faces_index[j][i + 1];
+                triangle_index_buffer[group->first].emplace_back(index_0);
+                triangle_index_buffer[group->first].emplace_back(index_1);
+                triangle_index_buffer[group->first].emplace_back(index_2);
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx);
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx + 1);
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx + 2);
+
+                unique_vertex_idx += 3;
             }
         }
-        group->second.parent = this;
     }
+    std::cout << "7" << std::endl;
     buildHierachyBoundBox();
     cout << "edge map size=" << edge_map.size() << endl;
     findBoundries();
-    // cout<<"final"<<endl;
+}
+
+void PolygonMesh::faceTriangulation(int idx) {
+    std::vector<HalfEdgeVertex *> vertice = face_map[idx]->getVertices();
+    int n = vertice.size();
+    if (n == 3) {
+    }
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
@@ -2137,6 +2131,43 @@ void PolygonMesh::updateRenderBuffer(int update_mode) {
             render_buffer[16 * i + 10] = La.z();
         }
     }
+    int unique_vertex_idx = 0;
+    for (auto group = material_group.begin(); group != material_group.end(); ++group) {
+        for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
+             ++face_iter) {
+            int j = *face_iter;
+            int face_vertex_size = faces_index[j].size();
+            for (int i = 1; i < face_vertex_size - 1; ++i) {
+                int index_0 = faces_index[j][0];
+                int index_1 = faces_index[j][i];
+                int index_2 = faces_index[j][i + 1];
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_0]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_0]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_0]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_1]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_1]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_1]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_2]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_2]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_2]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+            }
+        }
+    }
 }
 
 int PolygonMesh::allocateVertexID() {
@@ -2156,7 +2187,7 @@ void PolygonMesh::addVertex(int idx, const Eigen::Vector3f &vert, const string &
     vertex_map[idx] = vertex;
     if (idx > max_vert_idx - 1)
         max_vert_idx = idx + 1;
-    mesh_group[mesh_group_name].vertex_index.insert(idx);
+    material_group[mesh_group_name].vertex_index.insert(idx);
     vertex_index_usage.insert(idx);
 }
 
@@ -2164,6 +2195,196 @@ int PolygonMesh::addVertex(const Eigen::Vector3f &vert, const std::string &mesh_
     int vert_idx = allocateVertexID();
     addVertex(vert_idx, vert, mesh_group_name);
     return vert_idx;
+}
+
+void PolygonMesh::addEdge(int u, int v, int face_id) {
+    // already exist, then discard
+    if (edge_map.find(std::pair<int, int>(u, v)) != edge_map.end() || u == v)
+        return;
+    unique_ptr<vector<HalfEdgeEdge *>> u_adj_edges = getAdjacentEdge(u);
+    std::cout << "addEdge " << face_id << std::endl;
+    if (vertex_map[v]->edge == nullptr) {
+        // v is on face, u is on face or edge
+        edge_map[std::pair<int, int>(u, v)] = new HalfEdgeEdge(vertex_map[v]);
+        edge_map[std::pair<int, int>(v, u)] = new HalfEdgeEdge(vertex_map[u]);
+        edge_map[std::pair<int, int>(u, v)]->pair = edge_map[std::pair<int, int>(v, u)];
+        edge_map[std::pair<int, int>(v, u)]->pair = edge_map[std::pair<int, int>(u, v)];
+        uint64_t e_id = MeshEdge::getEdgeId(u, v);
+        unique_edge_map[e_id] = new MeshEdge(edge_map[std::pair<int, int>(u, v)], edge_map[std::pair<int, int>(v, u)]);
+        std::cout << "v is face" << std::endl;
+        for (size_t i = 0; i < u_adj_edges->size(); ++i) {
+            HalfEdgeEdge *tmp_edge = u_adj_edges->at(i);
+            if (tmp_edge->face && tmp_edge->face->face_id == face_id) {
+                tmp_edge->prev->next = edge_map[std::pair<int, int>(u, v)];
+                edge_map[std::pair<int, int>(u, v)]->prev = tmp_edge->prev;
+                tmp_edge->prev = edge_map[std::pair<int, int>(v, u)];
+                edge_map[std::pair<int, int>(v, u)]->next = tmp_edge;
+                edge_map[std::pair<int, int>(u, v)]->next = edge_map[std::pair<int, int>(v, u)];
+                edge_map[std::pair<int, int>(v, u)]->prev = edge_map[std::pair<int, int>(u, v)];
+                edge_map[std::pair<int, int>(v, u)]->face = face_map[face_id];
+                edge_map[std::pair<int, int>(u, v)]->face = face_map[face_id];
+                vertex_map[v]->edge = edge_map[std::pair<int, int>(v, u)];
+
+                break;
+            }
+        }
+    } else {
+        std::cout << "u=" << u << ",v=" << v << std::endl;
+        unique_ptr<vector<HalfEdgeEdge *>> v_adj_edges = getAdjacentEdge(v);
+        std::cout << "end adj" << std::endl;
+        for (size_t i = 0; i < u_adj_edges->size(); ++i) {
+            HalfEdgeEdge *u_tmp_edge = u_adj_edges->at(i);
+            if (!u_tmp_edge->face)
+                continue;
+            int f_id = u_tmp_edge->face->face_id;
+            for (size_t j = 0; j < v_adj_edges->size(); ++j) {
+                HalfEdgeEdge *tmp_edge = v_adj_edges->at(j);
+                if (tmp_edge->face && tmp_edge->face->face_id == f_id) {
+                    face_id = f_id;
+                    break;
+                }
+            }
+            if (face_id != -1)
+                break;
+        }
+        std::cout << "v is not on face " << face_id << std::endl;
+        if (face_id == -1)
+            return;
+        std::vector<HalfEdgeVertex *> verts = face_map[face_id]->getVertices();
+        int vert_num = verts.size();
+        std::vector<std::vector<int>> new_verts(2);
+        int start_idx = -1;
+        int end_idx = -1;
+        for (int i = 0; i < vert_num; ++i) {
+            std::cout << "vid=" << verts[i]->vertex_id << " ";
+            if (verts[i]->vertex_id == u) {
+                start_idx = i;
+            } else if (verts[i]->vertex_id == v)
+                end_idx = i;
+        }
+        std::cout << std::endl;
+        int j = 0;
+        for (int i = 0; i < vert_num; ++i) {
+            int index = (start_idx + i) % vert_num;
+            new_verts[j].emplace_back(verts[index]->vertex_id);
+            if (index == end_idx) {
+                ++j;
+                new_verts[j].emplace_back(verts[index]->vertex_id);
+            }
+        }
+        new_verts[j].emplace_back(u);
+        for (int i = 0; i < 2; ++i) {
+            std::cout << "new vert " << i << ": ";
+            for (int j = 0; j < new_verts[i].size(); ++j) {
+                std::cout << new_verts[i][j] << " ";
+            }
+            std::cout << std::endl;
+        }
+        deleteFace(face_id);
+        std::cout << "add face0" << std::endl;
+        addFace(face_id, new_verts[0]);
+        std::cout << "add face1" << std::endl;
+        addFace(max_face_idx, new_verts[1]);
+        std::cout << "end add face" << std::endl;
+    }
+    std::cout << "before finalize" << std::endl;
+    meshFinalized();
+    std::cout << "end add edge" << std::endl;
+}
+
+int PolygonMesh::addVertexOnFace(int face_id, const Eigen::Vector3f &ref_pos) {
+    Eigen::Vector3f pos = face_map[face_id]->edge->vertex->position;
+    float dist = std::abs((pos - ref_pos).dot(face_map[face_id]->normal.normalized()));
+    Eigen::Vector3f new_vertex_pos = ref_pos - dist * face_map[face_id]->normal.normalized();
+    // int vert_id = addVertex(new_vertex_pos);
+    int vert_id = addVertex(ref_pos);
+    std::cout << "on face ref pos=" << ref_pos << ",proj pos=" << new_vertex_pos << std::endl;
+    meshFinalized();
+    return vert_id;
+}
+
+int PolygonMesh::addVertexOnEdge(uint64_t e_id, const Eigen::Vector3f &ref_pos) {
+    std::pair<int, int> endpoints = MeshEdge::getEdgeEndPoint(e_id);
+    int u = endpoints.first;
+    int v = endpoints.second;
+    Eigen::Vector3f uv_vec = vertex_map[v]->position - vertex_map[u]->position;
+    Eigen::Vector3f ur_vec = ref_pos - vertex_map[u]->position;
+    float proj_len = ur_vec.dot(uv_vec.normalized());
+    Eigen::Vector3f new_vertex_pos = vertex_map[u]->position + proj_len * uv_vec.normalized();
+    std::cout << "on edge ref pos=" << ref_pos << ",proj pos=" << new_vertex_pos << std::endl;
+    int vert_id = addVertex(new_vertex_pos);
+    edge_map[std::pair<int, int>(u, vert_id)] = new HalfEdgeEdge(vertex_map[vert_id]);
+    edge_map[std::pair<int, int>(vert_id, u)] = new HalfEdgeEdge(vertex_map[u]);
+    vertex_map[vert_id]->edge = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(u, vert_id)]->pair = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(vert_id, u)]->pair = edge_map[std::pair<int, int>(u, vert_id)];
+    uint64_t u_vert_id = MeshEdge::getEdgeId(u, vert_id);
+    unique_edge_map[u_vert_id] =
+        new MeshEdge(edge_map[std::pair<int, int>(u, vert_id)], edge_map[std::pair<int, int>(vert_id, u)]);
+    vertex_map[u]->edge = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(u, v)]->prev->next = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(u, vert_id)]->prev = edge_map[std::pair<int, int>(u, v)]->prev;
+    edge_map[std::pair<int, int>(v, u)]->next->prev = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(vert_id, u)]->next = edge_map[std::pair<int, int>(v, u)]->next;
+    edge_map[std::pair<int, int>(u, vert_id)]->face = edge_map[std::pair<int, int>(u, v)]->face;
+    edge_map[std::pair<int, int>(vert_id, u)]->face = edge_map[std::pair<int, int>(v, u)]->face;
+
+    edge_map[std::pair<int, int>(v, vert_id)] = new HalfEdgeEdge(vertex_map[vert_id]);
+    edge_map[std::pair<int, int>(vert_id, v)] = new HalfEdgeEdge(vertex_map[v]);
+    edge_map[std::pair<int, int>(v, vert_id)]->pair = edge_map[std::pair<int, int>(vert_id, v)];
+    edge_map[std::pair<int, int>(vert_id, v)]->pair = edge_map[std::pair<int, int>(v, vert_id)];
+    uint64_t v_vert_id = MeshEdge::getEdgeId(v, vert_id);
+    unique_edge_map[v_vert_id] =
+        new MeshEdge(edge_map[std::pair<int, int>(v, vert_id)], edge_map[std::pair<int, int>(vert_id, v)]);
+    vertex_map[v]->edge = edge_map[std::pair<int, int>(v, vert_id)];
+    edge_map[std::pair<int, int>(u, v)]->next->prev = edge_map[std::pair<int, int>(vert_id, v)];
+    edge_map[std::pair<int, int>(vert_id, v)]->next = edge_map[std::pair<int, int>(u, v)]->next;
+    edge_map[std::pair<int, int>(v, u)]->prev->next = edge_map[std::pair<int, int>(v, vert_id)];
+    edge_map[std::pair<int, int>(v, vert_id)]->prev = edge_map[std::pair<int, int>(v, u)]->prev;
+
+    edge_map[std::pair<int, int>(u, vert_id)]->next = edge_map[std::pair<int, int>(vert_id, v)];
+    edge_map[std::pair<int, int>(vert_id, v)]->prev = edge_map[std::pair<int, int>(u, vert_id)];
+    edge_map[std::pair<int, int>(v, vert_id)]->next = edge_map[std::pair<int, int>(vert_id, u)];
+    edge_map[std::pair<int, int>(vert_id, u)]->prev = edge_map[std::pair<int, int>(v, vert_id)];
+    edge_map[std::pair<int, int>(v, vert_id)]->face = edge_map[std::pair<int, int>(v, u)]->face;
+    edge_map[std::pair<int, int>(vert_id, v)]->face = edge_map[std::pair<int, int>(u, v)]->face;
+    if (edge_map[std::pair<int, int>(u, v)]->face)
+        edge_map[std::pair<int, int>(u, v)]->face->edge = edge_map[std::pair<int, int>(u, vert_id)];
+    if (edge_map[std::pair<int, int>(v, u)]->face)
+        edge_map[std::pair<int, int>(v, u)]->face->edge = edge_map[std::pair<int, int>(v, vert_id)];
+
+    HalfEdgeFace *face = edge_map[std::pair<int, int>(u, v)]->face;
+    if (face) {
+        HalfEdgeEdge *edge = face->edge;
+        std::vector<int> new_vid;
+        do {
+            edge = edge->next;
+            new_vid.emplace_back(edge->vertex->vertex_id);
+        } while (edge != face->edge);
+        // faces_index
+        faces_index[face->face_id].clear();
+        faces_index[face->face_id] = new_vid;
+    }
+    if (edge_map[std::pair<int, int>(v, u)]->face != face && edge_map[std::pair<int, int>(v, u)]->face) {
+        face = edge_map[std::pair<int, int>(v, u)]->face;
+        HalfEdgeEdge *edge = face->edge;
+        std::vector<int> new_vid;
+        do {
+            edge = edge->next;
+            new_vid.emplace_back(edge->vertex->vertex_id);
+        } while (edge != face->edge);
+        // faces_index
+        faces_index[face->face_id].clear();
+        faces_index[face->face_id] = new_vid;
+    }
+    delete edge_map[std::pair<int, int>(u, v)];
+    delete edge_map[std::pair<int, int>(v, u)];
+    edge_map.erase(std::pair<int, int>(u, v));
+    edge_map.erase(std::pair<int, int>(v, u));
+    delete unique_edge_map[e_id];
+    unique_edge_map.erase(e_id);
+    meshFinalized();
+    return vert_id;
 }
 
 HalfEdgeEdge *getEndEdge(HalfEdgeEdge *edge) {
@@ -2215,10 +2436,12 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
             }
         }
     }
+    Eigen::Vector3f face_center(0.0, 0.0, 0.0);
     for (int i = 0; i < size; ++i) {
         int j = (i + 1) % size;
         int u = vert_idx[i];
         int v = vert_idx[j];
+        face_center += vertex_map[u]->position;
         auto edge_it = edge_map.find(pair<int, int>(u, v));
         if (edge_it != edge_map.end()) {
             edge_it->second->isBoundary = false;
@@ -2226,7 +2449,7 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         } else {
             HalfEdgeEdge *pos_edge = new HalfEdgeEdge(vertex_map[v]);
             HalfEdgeEdge *neg_edge = new HalfEdgeEdge(vertex_map[u]);
-
+            unique_edge_map[MeshEdge::getEdgeId(u, v)] = new MeshEdge(pos_edge, neg_edge);
             pos_edge->pair = neg_edge;
             neg_edge->pair = pos_edge;
             edge_map[pair<int, int>(u, v)] = pos_edge;
@@ -2312,9 +2535,10 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
     }
     if (idx >= static_cast<int>(faces_index.size()))
         faces_index.resize(idx + 1);
+    face->centroid = face_center / size;
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
-    mesh_group[mesh_group_name].face_index.insert(idx);
+    material_group[mesh_group_name].face_index.insert(idx);
     face_index_usage.insert(idx);
     return VERNON_SUCCESS;
 }
@@ -2555,13 +2779,7 @@ void PolygonMesh::edgeContraction(int u, int v, Vector3f &newPos, vector<int> &a
 void PolygonMesh::deleteFace(int idx) {
     if (face_map.find(idx) == face_map.end())
         return;
-    HalfEdgeEdge *edge = face_map[idx]->edge;
-    HalfEdgeEdge *tmp = edge;
-    vector<HalfEdgeEdge *> edge_set;
-    do {
-        edge_set.emplace_back(tmp);
-        tmp = tmp->next;
-    } while (tmp != edge);
+    vector<HalfEdgeEdge *> edge_set = face_map[idx]->getEdges();
     int edge_size = edge_set.size();
     std::unordered_map<int, int> edge_traits;
     std::unordered_map<int, int> vertex_adj_edges;
@@ -2592,8 +2810,9 @@ void PolygonMesh::deleteFace(int idx) {
                     edge_map[pair<int, int>(u, v)]->prev->pair->prev->next = edge_map[pair<int, int>(u, v)]->pair->next;
                     edge_map[pair<int, int>(u, v)]->pair->next->prev = edge_map[pair<int, int>(u, v)]->prev->pair->prev;
                     vertex_map[u]->edge = edge_map[pair<int, int>(u, v)]->pair->next;
-                } else
+                } else {
                     vertex_map[u]->edge = NULL;
+                }
             }
         } else {
             cout << "cur is not boundry" << endl;
@@ -2608,26 +2827,249 @@ void PolygonMesh::deleteFace(int idx) {
         }
         edge_set[i]->vertex->isBoundary = true;
     }
+    // delete boundry edge and  vertices which no longer has connection
+    std::vector<int> vid_backup;
     for (int i = 0; i < edge_size; ++i) {
         int v = edge_set[i]->vertex->vertex_id;
         int u = edge_set[i]->pair->vertex->vertex_id;
+        vid_backup.emplace_back(v);
         if (edge_traits[i] == 0) {
             delete edge_map[pair<int, int>(u, v)];
             delete edge_map[pair<int, int>(v, u)];
             edge_map.erase(pair<int, int>(u, v));
             edge_map.erase(pair<int, int>(v, u));
+            uint64_t e_id = MeshEdge::getEdgeId(u, v);
+            delete unique_edge_map[e_id];
+            unique_edge_map.erase(e_id);
         }
     }
+    for (auto &vid : vid_backup) {
+        if (vertex_map[vid]->isBoundary && vertex_map[vid]->edge == NULL) {
+            delete vertex_map[vid];
+            vertex_map.erase(vid);
+        }
+    }
+    // delete vertices which no longer has connection
     delete face_map[idx];
     face_map.erase(idx);
     faces_index[idx].clear();
-    for (auto it = mesh_group.begin(); it != mesh_group.end(); ++it) {
+    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
         if (it->second.face_index.find(idx) != it->second.face_index.end())
             it->second.face_index.erase(idx);
     }
     face_index_usage.erase(idx);
     cout << "delete end, max face_idx=" << max_face_idx << ",delete idx=" << idx << endl;
 }
+
+void PolygonMesh::deleteEdge(uint64 idx) {
+    std::pair<int, int> end_points = MeshEdge::getEdgeEndPoint(idx);
+    int u = end_points.first;
+    int v = end_points.second;
+    unique_ptr<vector<HalfEdgeEdge *>> edge_set_u = getAdjacentEdge(u);
+    unique_ptr<vector<HalfEdgeEdge *>> edge_set_v = getAdjacentEdge(v);
+    if (edge_set_u->size() == 2 || edge_set_v->size() == 2) {
+        std::cout << "edge endpoint has only 2 edjacent vertex" << std::endl;
+        return;
+    }
+    if (!unique_edge_map[idx]->isBoundary()) {
+        HalfEdgeFace *pos_face = edge_map[std::pair<int, int>(u, v)]->face;
+        vertex_map[u]->edge = edge_map[std::pair<int, int>(u, v)]->prev->pair;
+        vertex_map[v]->edge = edge_map[std::pair<int, int>(v, u)]->prev->pair;
+        pos_face->edge = edge_map[std::pair<int, int>(u, v)]->next;
+        edge_map[std::pair<int, int>(u, v)]->prev->next = edge_map[std::pair<int, int>(v, u)]->next;
+        edge_map[std::pair<int, int>(v, u)]->next->prev = edge_map[std::pair<int, int>(u, v)]->prev;
+        edge_map[std::pair<int, int>(u, v)]->next->prev = edge_map[std::pair<int, int>(v, u)]->prev;
+        edge_map[std::pair<int, int>(v, u)]->prev->next = edge_map[std::pair<int, int>(u, v)]->next;
+
+        HalfEdgeFace *neg_face = edge_map[std::pair<int, int>(v, u)]->face;
+        int pos_face_id = pos_face->face_id;
+        int neg_face_id = neg_face->face_id;
+        if (pos_face_id != neg_face_id) {
+            int face_id = neg_face_id;
+            delete face_map[face_id];
+            face_map.erase(face_id);
+            faces_index[face_id].clear();
+            for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+                if (it->second.face_index.find(face_id) != it->second.face_index.end())
+                    it->second.face_index.erase(face_id);
+            }
+            face_index_usage.erase(face_id);
+        }
+        delete edge_map[std::pair<int, int>(u, v)];
+        delete edge_map[std::pair<int, int>(v, u)];
+        edge_map.erase(std::pair<int, int>(u, v));
+        edge_map.erase(std::pair<int, int>(v, u));
+        delete unique_edge_map[idx];
+        unique_edge_map.erase(idx);
+        HalfEdgeEdge *edge = pos_face->edge;
+        std::vector<int> new_vid;
+        do {
+            edge = edge->next;
+            edge->face = pos_face;
+            new_vid.emplace_back(edge->vertex->vertex_id);
+        } while (edge != pos_face->edge);
+        // faces_index
+        faces_index[pos_face_id].clear();
+        faces_index[pos_face_id] = new_vid;
+    } else {
+        std::cout << "not allow to delete boundary edge" << std::endl;
+    }
+}
+
+void PolygonMesh::deleteVertex(int idx) {
+    HalfEdgeVertex *vert = vertex_map[idx];
+    unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(idx);
+    int n = edge_set->size();
+    if (n == 2) {
+        // delete vertex and two edge, create a new edge to connect endpoint
+        int u = edge_set->at(0)->vertex->vertex_id;
+        int v = edge_set->at(1)->vertex->vertex_id;
+        uint64_t new_e_id = MeshEdge::getEdgeId(u, v);
+        edge_map[std::pair<int, int>(u, v)] = new HalfEdgeEdge(vertex_map[v]);
+        edge_map[std::pair<int, int>(v, u)] = new HalfEdgeEdge(vertex_map[u]);
+        vertex_map[v]->edge = edge_map[std::pair<int, int>(v, u)];
+        vertex_map[u]->edge = edge_map[std::pair<int, int>(u, v)];
+        edge_map[std::pair<int, int>(u, v)]->pair = edge_map[std::pair<int, int>(v, u)];
+        edge_map[std::pair<int, int>(v, u)]->pair = edge_map[std::pair<int, int>(u, v)];
+        unique_edge_map[new_e_id] =
+            new MeshEdge(edge_map[std::pair<int, int>(u, v)], edge_map[std::pair<int, int>(v, u)]);
+        for (int i = n - 1; i >= 0; --i) {
+            HalfEdgeEdge *tmp_edge = edge_set->at(i);
+            HalfEdgeEdge *tmp_edge_pair = tmp_edge->pair;
+            int v_id = tmp_edge->vertex->vertex_id;
+            int another_id = (v_id == u) ? v : u;
+            tmp_edge->next->prev = edge_map[std::pair<int, int>(another_id, v_id)];
+            edge_map[std::pair<int, int>(another_id, v_id)]->next = tmp_edge->next;
+            tmp_edge_pair->prev->next = edge_map[std::pair<int, int>(v_id, another_id)];
+            edge_map[std::pair<int, int>(v_id, another_id)]->prev = tmp_edge_pair->prev;
+            if (tmp_edge->face)
+                tmp_edge->face->edge = edge_map[std::pair<int, int>(another_id, v_id)];
+            edge_map[std::pair<int, int>(another_id, v_id)]->face = tmp_edge->face;
+            if (tmp_edge_pair->face)
+                tmp_edge_pair->face->edge = edge_map[std::pair<int, int>(v_id, another_id)];
+            edge_map[std::pair<int, int>(v_id, another_id)]->face = tmp_edge_pair->face;
+            uint64_t e_id = MeshEdge::getEdgeId(idx, v_id);
+            edge_map.erase(std::pair<int, int>(idx, v_id));
+            edge_map.erase(std::pair<int, int>(v_id, idx));
+            delete tmp_edge;
+            delete tmp_edge_pair;
+            delete unique_edge_map[e_id];
+            unique_edge_map.erase(e_id);
+        }
+        delete vertex_map[idx];
+        vertex_map.erase(idx);
+        // make all edges point to the same face
+        if (edge_map[std::pair<int, int>(u, v)]->face) {
+            int face_id_1 = edge_map[std::pair<int, int>(u, v)]->face->face_id;
+            for (size_t i = 0; i < faces_index[face_id_1].size(); ++i) {
+                if (faces_index[face_id_1][i] == idx) {
+                    faces_index[face_id_1].erase(faces_index[face_id_1].begin() + i);
+                    break;
+                }
+            }
+        }
+        if (edge_map[std::pair<int, int>(v, u)]->face) {
+            int face_id_2 = edge_map[std::pair<int, int>(v, u)]->face->face_id;
+            for (size_t i = 0; i < faces_index[face_id_2].size(); ++i) {
+                if (faces_index[face_id_2][i] == idx) {
+                    faces_index[face_id_2].erase(faces_index[face_id_2].begin() + i);
+                    break;
+                }
+            }
+        }
+        std::cout << "n=2 delete vertex end " << idx << std::endl;
+        return;
+    }
+    if (!vert->isBoundary) {
+        std::cout << "delete vertex , not boundary vertex=" << n << std::endl;
+        // retain one face and delete other faces, delete all related edges
+        HalfEdgeFace *face = nullptr;
+        for (int i = n - 1; i >= 0; --i) {
+            HalfEdgeEdge *tmp_edge = edge_set->at(i);
+            HalfEdgeEdge *tmp_edge_pair = tmp_edge->pair;
+            tmp_edge->next->prev = tmp_edge_pair->prev;
+            tmp_edge_pair->prev->next = tmp_edge->next;
+            if (i == n - 1) {
+                face = tmp_edge->face;
+                face->edge = tmp_edge->next;
+            } else if (tmp_edge->next->face->face_id != face->face_id) {
+                int face_id = tmp_edge->next->face->face_id;
+                delete face_map[face_id];
+                face_map.erase(face_id);
+                faces_index[face_id].clear();
+                for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+                    if (it->second.face_index.find(face_id) != it->second.face_index.end())
+                        it->second.face_index.erase(face_id);
+                }
+                face_index_usage.erase(face_id);
+            }
+            int u = tmp_edge->vertex->vertex_id;
+            int v = tmp_edge_pair->vertex->vertex_id;
+            // make vertex not point to a deleted edge
+            tmp_edge->vertex->edge = tmp_edge->next;
+            uint64_t e_id = MeshEdge::getEdgeId(u, v);
+            edge_map.erase(std::pair<int, int>(u, v));
+            edge_map.erase(std::pair<int, int>(v, u));
+            delete tmp_edge;
+            delete tmp_edge_pair;
+            delete unique_edge_map[e_id];
+            unique_edge_map.erase(e_id);
+        }
+        delete vertex_map[idx];
+        vertex_map.erase(idx);
+        // make all edges point to the same face
+        HalfEdgeEdge *edge = face->edge;
+        std::vector<int> new_vid;
+        do {
+            edge = edge->next;
+            edge->face = face;
+            new_vid.emplace_back(edge->vertex->vertex_id);
+        } while (edge != face->edge);
+        // faces_index
+        faces_index[face->face_id].clear();
+        faces_index[face->face_id] = new_vid;
+    } else {
+        if (!n) {
+            delete vertex_map[idx];
+            vertex_map.erase(idx);
+        } else {
+            std::cout << "not allow to delete boundary vertex" << std::endl;
+        }
+    }
+    std::cout << "delete vertex end " << idx << std::endl;
+}
+
+void PolygonMesh::mirrorOnPlane(const PlaneSurface &plane) {
+    std::unordered_map<int, int> mirror_idx;
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        Eigen::Vector3f plane_pos = plane.normal * plane.distance;
+        Eigen::Vector3f dir = it->second->position - plane_pos;
+        float dist = plane.normal.dot(dir);
+        Eigen::Vector3f opposite_pos = it->second->position - 2 * dist * plane.normal;
+        int vert_id = addVertex(opposite_pos);
+        mirror_idx[it->first] = vert_id;
+    }
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        std::vector<int> f_idx;
+        std::cout << "face=" << it->first << ",size=" << faces_index[it->first].size() << std::endl;
+        for (auto idx = faces_index[it->first].rbegin(); idx != faces_index[it->first].rend(); ++idx) {
+            if (mirror_idx.find(*idx) == mirror_idx.end()) {
+                std::cout << "not find vertex=" << *idx << std::endl;
+                continue;
+            }
+            f_idx.emplace_back(mirror_idx[*idx]);
+        }
+        for (auto &f : f_idx) {
+            std::cout << "fidx=" << f << std::endl;
+        }
+        addFace(max_face_idx++, f_idx);
+    }
+    std::cout << "before finalize" << std::endl;
+    meshFinalized();
+    std::cout << "end finalize" << std::endl;
+}
+
+void PolygonMesh::mirrorOnPoint(const Eigen::Vector3f &point) {}
 
 void PolygonMesh::generateLOD(int level) {
     int n = vertex_map.size();
@@ -2641,127 +3083,6 @@ void PolygonMesh::generateLOD(int level) {
         cout << "u=" << it->first.u << ",v=" << it->first.v << endl;
         edgeContraction(it->first.u, it->first.v, newPos, it->second);
     }
-}
-
-void PolygonMesh::deleteVertex(int idx) {
-    HalfEdgeVertex *vert = vertex_map[idx];
-    unique_ptr<vector<HalfEdgeEdge *>> edge_set = getAdjacentEdge(idx);
-    int n = edge_set->size();
-    vector<int> vert_idx;
-    int face_idx = 0;
-    vector<HalfEdgeEdge *> prev_edge;
-    vector<HalfEdgeEdge *> succ_edge;
-    vector<int> boundry_index;
-    HalfEdgeFace *newFace = nullptr;
-    cout << "edge size: " << n << endl;
-    for (int i = n - 1; i >= 0; --i) {
-        HalfEdgeEdge *edge = edge_set->at(i);
-        HalfEdgeFace *face = edge->face;
-        vector<int> face_vert;
-        int face_vert_index = 0;
-        if (face) {
-            HalfEdgeEdge *tmp_edge = face->edge;
-            do {
-                if (tmp_edge->vertex->vertex_id == idx) {
-                    face_vert_index = face_vert.size();
-                } else
-                    face_vert.emplace_back(tmp_edge->vertex->vertex_id);
-                cout << "u=" << tmp_edge->vertex->vertex_id << endl;
-                tmp_edge = tmp_edge->next;
-            } while (tmp_edge != face->edge);
-            for (int j = 0; j < face_vert.size(); ++j) {
-                int v_id = face_vert[(j + face_vert_index) % face_vert.size()];
-                int sz = vert_idx.size();
-                if (!sz || v_id != vert_idx[sz - 1]) {
-                    vert_idx.emplace_back(v_id);
-                }
-            }
-            face_idx = face->face_id;
-            cout << "face idx = " << face_idx << endl;
-            face_map.erase(face->face_id);
-        } else {
-            boundry_index.emplace_back(vert_idx.size());
-            cout << "boundry=" << vert_idx.size() << endl;
-            succ_edge.emplace_back(edge->next);
-            HalfEdgeEdge *tmp = edge;
-            HalfEdgeEdge *prev_tmp_edge = nullptr;
-            while (tmp->vertex->vertex_id != idx) {
-                cout << "loop=" << tmp->vertex->vertex_id << endl;
-                prev_tmp_edge = tmp;
-                tmp = tmp->next;
-            }
-            prev_edge.emplace_back(prev_tmp_edge);
-        }
-        edge_map.erase(pair<int, int>(idx, edge->vertex->vertex_id));
-        edge_map.erase(pair<int, int>(edge->vertex->vertex_id, idx));
-    }
-    if (!vert->isBoundary && vert_idx.size() > 1)
-        vert_idx.pop_back();
-    int m = vert_idx.size();
-    for (int i = 0; i < m; ++i)
-        cout << "after u=" << vert_idx[i] << endl;
-    if (vert->isBoundary) {
-        int k = boundry_index.size();
-        cout << "m=" << m << ",k=" << k << endl;
-        for (int i = 0; i < k; ++i) {
-            int left = boundry_index[i];
-            int right = boundry_index[(i + 1) % k];
-            HalfEdgeEdge *p_edge = prev_edge[(i + 1) % k];
-            HalfEdgeEdge *s_edge = succ_edge[(i + 1) % k];
-            int l = left;
-            int r = right;
-            if (i == k - 1)
-                r = right + m;
-            for (int j = l; j < r; ++j) {
-                if (m == 0)
-                    break;
-                int u = vert_idx[j % m];
-                int v = vert_idx[(j + 1) % m];
-                int w = vert_idx[(j + 2) % m];
-                vertex_map[u]->isBoundary = true;
-                if (j < r - 1) {
-                    edge_map[pair<int, int>(u, v)]->face = newFace;
-                    vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
-                    edge_map[pair<int, int>(u, v)]->isBoundary = true;
-                }
-                if (j < r - 2) {
-                    edge_map[pair<int, int>(u, v)]->next = edge_map[pair<int, int>(v, w)];
-                }
-                if (j == r - 1) {
-                    vertex_map[u]->edge = s_edge;
-                }
-                if (j == l) {
-                    p_edge->next = edge_map[pair<int, int>(u, v)];
-                }
-                if (j == r - 2) {
-                    edge_map[pair<int, int>(u, v)]->next = s_edge;
-                }
-            }
-        }
-    } else {
-        for (int i = 0; i < m; ++i) {
-            int u = vert_idx[i];
-            int v = vert_idx[(i + 1) % m];
-            int w = vert_idx[(i + 2) % m];
-            vertex_map[u]->edge = edge_map[pair<int, int>(u, v)];
-            edge_map[pair<int, int>(u, v)]->next = edge_map[pair<int, int>(v, w)];
-            if (i == 0 && m > 2) {
-                newFace = new HalfEdgeFace(face_idx, edge_map[pair<int, int>(u, v)]);
-                face_map[face_idx] = newFace;
-            }
-            edge_map[pair<int, int>(u, v)]->face = newFace;
-            if (edge_map[pair<int, int>(u, v)]->face == nullptr) {
-                edge_map[pair<int, int>(u, v)]->isBoundary = true;
-                edge_map[pair<int, int>(v, u)]->isBoundary = true;
-                vertex_map[u]->isBoundary = true;
-                vertex_map[v]->isBoundary = true;
-            }
-        }
-    }
-    vertex_map.erase(idx);
-    cout << "before" << endl;
-    ComputeVertexNormal();
-    cout << "end" << endl;
 }
 
 void PolygonMesh::smooth(float lambda, int times) {
@@ -3044,13 +3365,13 @@ void PolygonMesh::generateUVMap() {
     // updateGradientAndHessian(Hessian, gradient, total_energy, size);
     // secondOrderSolver(Hessian, gradient, uv_coord, total_energy, size);
     uv_mapping->meshUpdate();
-    float width = uv_mapping->topBoundBox.maxVertex.x() - uv_mapping->topBoundBox.minVertex.x();
-    float height = uv_mapping->topBoundBox.maxVertex.y() - uv_mapping->topBoundBox.minVertex.y();
+    float width = uv_mapping->aabb.maxVertex.x() - uv_mapping->aabb.minVertex.x();
+    float height = uv_mapping->aabb.maxVertex.y() - uv_mapping->aabb.minVertex.y();
     float uv_scale = width > height ? width : height;
     for (auto it = uv_mapping->vertex_map.begin(); it != uv_mapping->vertex_map.end(); ++it) {
         int i = it->first;
-        float u_coord = (it->second->position.x() - uv_mapping->topBoundBox.minVertex.x()) / uv_scale;
-        float v_coord = (it->second->position.y() - uv_mapping->topBoundBox.minVertex.y()) / uv_scale;
+        float u_coord = (it->second->position.x() - uv_mapping->aabb.minVertex.x()) / uv_scale;
+        float v_coord = (it->second->position.y() - uv_mapping->aabb.minVertex.y()) / uv_scale;
         //        float u_coord = it->second->position.x();
         //        float v_coord = it->second->position.y();
         vertex_map[i]->tex.x() = u_coord;

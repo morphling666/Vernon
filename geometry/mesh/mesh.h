@@ -1,10 +1,11 @@
 #ifndef MESH_H
 #define MESH_H
 
-#include "HalfEdge.h"
+// #include "HalfEdge.h"
+#include "geometry/primitive.h"
 #include "physical_engine/physical_element.h"
 #include "render/material/material.h"
-#include "utils/BVH.h"
+//#include "utils/BVH.h"
 #include <iostream>
 #include <map>
 #include <memory>
@@ -200,28 +201,33 @@ struct ExponentialMap {
 
 class PolygonMesh;
 
-struct MeshIntersection : public Intersection {
-    int face_index;
-    Eigen::Vector3f hit_pos;
-};
-
 struct MeshGroup {
     MeshGroup();
-    MeshGroup(PolygonMesh *p);
     MeshGroup(const MeshGroup &mg);
     MeshGroup &operator=(const MeshGroup &mg);
-    BoundBox &getBoundBox() { return box; }
-    MeshIntersection rayIntersectWithMesh(Ray &ray);
-    Intersection rayIntersect(Ray &ray);
+
     std::unordered_set<int> face_index;
     std::unordered_set<int> vertex_index;
-    BoundBox box;
-    std::shared_ptr<Material> material;
-    // std::unique_ptr<Material> material;
-    std::shared_ptr<PhysicalElement> sim_elem;
+
     int subdivision_level = 0;
     int smooth_level = 0;
-    PolygonMesh *parent;
+    // PolygonMesh *parent;
+};
+
+struct MaterialGroup : public MeshGroup {
+    MaterialGroup();
+    MaterialGroup(const MaterialGroup &mg);
+    MaterialGroup &operator=(const MaterialGroup &mg);
+
+    std::shared_ptr<Material> material;
+};
+
+struct PhysicalGroup : public MeshGroup {
+    PhysicalGroup();
+    PhysicalGroup(const PhysicalGroup &mg);
+    PhysicalGroup &operator=(const PhysicalGroup &mg);
+
+    std::shared_ptr<PhysicalElement> sim_elem;
 };
 
 struct HeatFlowBasedMethod {

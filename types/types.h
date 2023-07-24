@@ -1,6 +1,7 @@
 #ifndef TYPES_H
 #define TYPES_H
 
+#include "editor/component/basic_component.h"
 #include "reflection/reflection.h"
 #include <eigen3/Eigen/Eigen>
 #include <glm/glm.hpp>
@@ -11,6 +12,8 @@
 namespace Vernon {
 
 enum VernonResult { VERNON_SUCCESS, VERNON_ERROR };
+
+#define TO_STRING(name) #name
 
 template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
     static constexpr std::string_view name = "Eigen::Vector2";
@@ -53,6 +56,42 @@ struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eig
         reflection::Field{"w", static_cast<T &(Eigen::Quaternion<T>::*)()>(&Eigen::Quaternion<T>::w), attr},
     };
 };
+
+template <> struct reflection::TypeInfo<std::string> : reflection::TypeInfoBase<std::string> {
+    static constexpr std::string_view name = "std::string";
+    static constexpr reflection::PropertyList attr{};
+    static constexpr reflection::FieldList fields = {
+        reflection::Field{"data", static_cast<char *(std::string::*)()>(&std::string::data), attr},
+    };
+};
+
+#ifdef USE_DOUBLE
+using VernonMatrix2 = Eigen::Matrix2d;
+using VernonMatrix3 = Eigen::Matrix3d;
+using VernonMatrix4 = Eigen::Matrix4d;
+using VernonMatrixX = Eigen::MatrixXd;
+
+using VernonVector2 = Eigen::Vector2d;
+using VernonVector3 = Eigen::Vector3d;
+using VernonVector4 = Eigen::Vector4d;
+using VernonVectorX = Eigen::VectorXd;
+
+using VernonQuaternion = Eigen::Quaterniond;
+#else
+
+using VernonMatrix2 = Eigen::Matrix2f;
+using VernonMatrix3 = Eigen::Matrix3f;
+using VernonMatrix4 = Eigen::Matrix4f;
+using VernonMatrixX = Eigen::MatrixXf;
+
+using VernonVector2 = Eigen::Vector2f;
+using VernonVector3 = Eigen::Vector3f;
+using VernonVector4 = Eigen::Vector4f;
+using VernonVectorX = Eigen::VectorXf;
+
+using VernonQuaternion = Eigen::Quaternionf;
+
+#endif
 
 } // namespace Vernon
 

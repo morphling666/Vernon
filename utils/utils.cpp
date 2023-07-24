@@ -40,7 +40,8 @@ float sign(float x) {
         return -1.0;
 }
 
-Eigen::Vector3f rotateWithAxis(Eigen::Vector3f &vec, Eigen::Vector3f &axis, float sin_theta, float cos_theta) {
+Eigen::Vector3f rotateWithAxis(const Eigen::Vector3f &vec, const Eigen::Vector3f &axis, float sin_theta,
+                               float cos_theta) {
     // Rodrigues’ Rotation Formula
     // v′ = v cosθ + u × v * sinθ + (u . v) u (1 − cosθ)
     return vec * cos_theta + axis.cross(vec) * sin_theta + axis.dot(vec) * (1.0 - cos_theta) * axis;
@@ -132,6 +133,17 @@ bool lineSegmentIntersectWithTriangle2D(const Vector2f &x1, const Vector2f &x2, 
     bool intersect3 = lineSegmentIntersect2D((double)x2.x(), (double)x2.y(), (double)x3.x(), (double)x3.y(),
                                              (double)p1.x(), (double)p1.y(), (double)p2.x(), (double)p2.y(), &x, &y);
     return intersect1 || intersect2 || intersect3;
+}
+
+std::vector<int> canonPermutation(std::vector<int> v) {
+    int n = v.size();
+    std::vector<int> min_v = v;
+    for (int i = 0; i < n; ++i) {
+        std::rotate(v.begin(), v.begin() + 1, v.end());
+        if (v < min_v)
+            min_v = v;
+    }
+    return min_v;
 }
 
 } // namespace Vernon

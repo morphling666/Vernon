@@ -76,10 +76,6 @@ public:
             root = new BVHNode<T>(res, objs.size(), objs[0]);
         else
             root = new BVHNode<T>(res, objs.size());
-        //    cout << "minVert:" << endl;
-        //    cout << root->box.minVertex << endl;
-        //    cout << "maxVert:" << endl;
-        //    cout << root->box.maxVertex << endl;
         recursiveBuildBVHTree(objs, 0, objs.size(), root, axis);
     }
     Intersection rayIntersection(BVHNode<T> *node, Ray &ray) {
@@ -203,8 +199,6 @@ private:
         depthFirstTraverse(node->left);
         depthFirstTraverse(node->right);
     }
-    // std::vector<BoundBox> primitives;
-    // std::vector<std::unique_ptr<T>> &objects;
     BVHNode<T> *root;
 };
 
