@@ -65,20 +65,20 @@ void Delaunay3D::insertVertex(int v_id) {
             }
         }
     }*/
-    /*for (auto it = tetra.begin(); it != tetra.end(); ++it) {
+    for (auto it = tetra.begin(); it != tetra.end(); ++it) {
         if (inSphere(it->first, vertex_map[v_id]->pos) > 0) {
             bad_tetra.insert(it->first);
             recursiveFind(bad_tetra, it->first, vertex_map[v_id]->pos);
             break;
         }
-    }*/
-    for (auto it = tetra.begin(); it != tetra.end(); ++it) {
-        if (inTetrahedron(it->first, vertex_map[v_id]->pos)) {
-            bad_tetra.insert(it->first);
-            recursiveFind(bad_tetra, it->first, vertex_map[v_id]->pos);
-            break;
-        }
     }
+    //    for (auto it = tetra.begin(); it != tetra.end(); ++it) {
+    //        if (inTetrahedron(it->first, vertex_map[v_id]->pos)) {
+    //            bad_tetra.insert(it->first);
+    //            recursiveFind(bad_tetra, it->first, vertex_map[v_id]->pos);
+    //            break;
+    //        }
+    //    }
     //    for (auto it = tetra.begin(); it != tetra.end(); ++it) {
     //        if (inSphere(it->first, vertex_map[v_id]->pos) > 0) {
     //            bad_tetra.insert(it->first);
@@ -203,7 +203,7 @@ void Delaunay3D::giantTetrahedronImpl() {
             insertVertex(index);
         }
     }
-    std::unordered_set<int> shell_tetra;
+    /*std::unordered_set<int> shell_tetra;
     for (auto it = tetra.begin(); it != tetra.end(); ++it) {
         for (int i = 0; i < 4; ++i) {
             int v_id = it->second->vertex[i]->idx;
@@ -215,7 +215,7 @@ void Delaunay3D::giantTetrahedronImpl() {
     }
     for (auto it = shell_tetra.begin(); it != shell_tetra.end(); ++it) {
         deleteTetrahedron(*it);
-    }
+    }*/
 }
 
 void Delaunay3D::ghostTetrahedronImpl() {
@@ -243,23 +243,23 @@ void Delaunay3D::ghostTetrahedronImpl() {
             insertVertex(i);
         }
     }
-    std::unordered_set<int> shell_tetra;
-    for (auto it = tetra.begin(); it != tetra.end();) {
-        bool exist = false;
-        for (int i = 0; i < 4; ++i) {
-            std::array<Eigen::Vector3f, 4> te{it->second->vertex[i]->pos, it->second->facet[i]->vertex[0]->pos,
-                                              it->second->facet[i]->vertex[1]->pos,
-                                              it->second->facet[i]->vertex[2]->pos};
-            if (orientND(te) < 0) {
-                // shell_tetra.insert(it->first);
-                exist = true;
-                deleteTetrahedron((it++)->first);
-                break;
-            }
-        }
-        if (!exist)
-            ++it;
-    }
+    //    std::unordered_set<int> shell_tetra;
+    //    for (auto it = tetra.begin(); it != tetra.end();) {
+    //        bool exist = false;
+    //        for (int i = 0; i < 4; ++i) {
+    //            std::array<Eigen::Vector3f, 4> te{it->second->vertex[i]->pos, it->second->facet[i]->vertex[0]->pos,
+    //                                              it->second->facet[i]->vertex[1]->pos,
+    //                                              it->second->facet[i]->vertex[2]->pos};
+    //            if (orientND(te) < 0) {
+    //                // shell_tetra.insert(it->first);
+    //                exist = true;
+    //                deleteTetrahedron((it++)->first);
+    //                break;
+    //            }
+    //        }
+    //        if (!exist)
+    //            ++it;
+    //    }
 }
 
 void Delaunay3D::tetrahedralize() {
@@ -267,6 +267,9 @@ void Delaunay3D::tetrahedralize() {
         return;
     giantTetrahedronImpl();
     // ghostTetrahedronImpl();
+}
+
+void Delaunay3D::prepareRenderBuffer() {
     int index = 0;
     for (auto it = tetra.begin(); it != tetra.end(); ++it) {
         Eigen::Vector3f centroid(0, 0, 0);
@@ -316,31 +319,279 @@ void Delaunay3D::tetrahedralize() {
     }
 }
 
-void Delaunay3D::setConstrain(std::vector<std::vector<int>> &facet) { constrains.facet = facet; }
+void Delaunay3D::setConstrain(std::vector<std::vector<int>> &facet) {}
+
+void Delaunay3D::segmentRecovery() {
+    for (auto it = unique_facet.begin(); it != unique_facet.end(); ++it) {
+        int u = it->second->pos_facet->vertex[0]->idx;
+        int v = it->second->pos_facet->vertex[1]->idx;
+        int w = it->second->pos_facet->vertex[2]->idx;
+        float cos_vuw = (vertex_map[v]->pos - vertex_map[u]->pos).dot(vertex_map[w]->pos - vertex_map[u]->pos);
+        float cos_uvw = (vertex_map[u]->pos - vertex_map[v]->pos).dot(vertex_map[w]->pos - vertex_map[v]->pos);
+        float cos_uwv = (vertex_map[v]->pos - vertex_map[w]->pos).dot(vertex_map[u]->pos - vertex_map[w]->pos);
+        if (cos_vuw > 0)
+            vertex_acute[u] = true;
+        if (cos_uvw > 0)
+            vertex_acute[v] = true;
+        if (cos_uwv > 0)
+            vertex_acute[w] = true;
+    }
+    std::unordered_map<std::string, Segment *> new_constrain;
+    std::unordered_set<std::string> split_edge;
+    for (auto &edge : constrain_edge) {
+        int u = edge.second->vertex[0]->idx;
+        int v = edge.second->vertex[1]->idx;
+        if (!vertex_acute[u] && !vertex_acute[v]) {
+            std::cout << "type 1" << std::endl;
+            sgement_type[edge.first] = 1;
+        } else if (vertex_acute[u] && vertex_acute[v]) {
+            std::cout << "type 3" << std::endl;
+            Eigen::Vector3f mid = (edge.second->vertex[0]->pos + edge.second->vertex[1]->pos) / 2.0;
+            //             std::cout<<"pos1="<<edge.second->vertex[0]->pos<<std::endl;
+            //             std::cout<<"pos2="<<edge.second->vertex[1]->pos<<std::endl;
+            //             std::cout<<"mid="<<mid<<std::endl;
+            int index = points.size() + 4;
+            std::string iv = Segment::segmentSignature(u, index);
+            std::string vj = Segment::segmentSignature(v, index);
+            points.emplace_back(mid);
+            addVertex(index, mid);
+            insertVertex(index);
+            sgement_type[iv] = 2;
+            sgement_type[vj] = 2;
+            original_acute_vertex[u] = u;
+            original_acute_vertex[v] = v;
+            new_constrain[iv] = new Segment(vertex_map[u], vertex_map[index]);
+            new_constrain[vj] = new Segment(vertex_map[v], vertex_map[index]);
+            split_edge.insert(Segment::segmentSignature(u, v));
+        } else {
+            std::cout << "type 2" << std::endl;
+            sgement_type[edge.first] = 2;
+            if (vertex_acute[v]) {
+                edge.second->vertex[0] = vertex_map[v];
+                edge.second->vertex[1] = vertex_map[u];
+                original_acute_vertex[v] = v;
+            } else {
+                original_acute_vertex[u] = u;
+            }
+        }
+    }
+    for (auto &c : new_constrain) {
+        constrain_edge[c.first] = c.second;
+        constrains.segment_sig[c.first] = false;
+    }
+    for (auto &e : split_edge) {
+        delete constrain_edge[e];
+        constrain_edge.erase(e);
+        constrains.segment_sig.erase(e);
+    }
+    for (auto it = unique_facet.begin(); it != unique_facet.end(); ++it) {
+        int u = it->second->pos_facet->vertex[0]->idx;
+        int v = it->second->pos_facet->vertex[1]->idx;
+        int w = it->second->pos_facet->vertex[2]->idx;
+        std::string uv_sig = Segment::segmentSignature(u, v);
+        std::string uw_sig = Segment::segmentSignature(u, w);
+        std::string vw_sig = Segment::segmentSignature(v, w);
+        if (constrains.segment_sig.find(uv_sig) != constrains.segment_sig.end()) {
+            constrains.segment_sig[uv_sig] = true;
+        }
+        if (constrains.segment_sig.find(uw_sig) != constrains.segment_sig.end()) {
+            constrains.segment_sig[uw_sig] = true;
+        }
+        if (constrains.segment_sig.find(vw_sig) != constrains.segment_sig.end()) {
+            constrains.segment_sig[vw_sig] = true;
+        }
+    }
+    while (1) {
+        std::cout << "3" << std::endl;
+        std::unordered_set<std::string> missing_segment;
+        for (auto &seg : constrains.segment_sig) {
+            if (!seg.second) {
+                missing_segment.insert(seg.first);
+                Segment *segment = constrain_edge[seg.first];
+                int u = segment->vertex[0]->idx;
+                int v = segment->vertex[1]->idx;
+                Eigen::Vector3f center = (vertex_map[u]->pos + vertex_map[v]->pos) / 2.0;
+                float dimeter = (vertex_map[u]->pos - vertex_map[v]->pos).norm();
+                float max_radius = std::numeric_limits<float>::lowest();
+                int ref_v = -1;
+                for (auto &vert : vertex_map) {
+                    if (vert.second->idx != u && vert.second->idx != v) {
+                        if ((vert.second->pos - center).norm() < dimeter / 2.0) {
+                            Eigen::Vector3f a = (vertex_map[u]->pos - vert.second->pos).normalized();
+                            Eigen::Vector3f b = (vertex_map[v]->pos - vert.second->pos).normalized();
+                            float sin_c = a.cross(b).norm();
+                            float _2R = dimeter / sin_c;
+                            if (_2R > max_radius) {
+                                ref_v = vert.second->idx;
+                                max_radius = _2R;
+                            }
+                        }
+                    }
+                }
+                if (ref_v == -1) {
+                    std::cout << "should exist a point" << std::endl;
+                } else {
+                    reference_point[seg.first] = ref_v;
+                }
+            }
+        }
+        std::cout << "4" << std::endl;
+        if (!missing_segment.size())
+            break;
+        while (missing_segment.size()) {
+            std::string sig = *missing_segment.begin();
+            missing_segment.erase(sig);
+            Eigen::Vector3f ei = constrain_edge[sig]->vertex[0]->pos;
+            Eigen::Vector3f ej = constrain_edge[sig]->vertex[1]->pos;
+            Eigen::Vector3f new_pos;
+            int index = points.size() + 4;
+            int ref_p = reference_point[sig];
+            std::string iv = Segment::segmentSignature(index, constrain_edge[sig]->vertex[0]->idx);
+            std::string vj = Segment::segmentSignature(index, constrain_edge[sig]->vertex[1]->idx);
+            if (sgement_type[sig] == 1) {
+                if ((vertex_map[ref_p]->pos - ei).norm() < constrain_edge[sig]->length / 2.0) {
+                    float radius = (vertex_map[ref_p]->pos - ei).norm();
+                    new_pos = ei + radius * (ej - ei).normalized();
+                } else if ((vertex_map[ref_p]->pos - ej).norm() < constrain_edge[sig]->length / 2.0) {
+                    float radius = (vertex_map[ref_p]->pos - ej).norm();
+                    new_pos = ej + radius * (ei - ej).normalized();
+                } else {
+                    new_pos = (ei + ej) / 2.0;
+                }
+                sgement_type[iv] = 1;
+                sgement_type[vj] = 1;
+            } else if (sgement_type[sig] == 2) {
+                int orig_acute = original_acute_vertex[constrain_edge[sig]->vertex[0]->idx];
+                Eigen::Vector3f ek = vertex_map[orig_acute]->pos;
+                float radius = (vertex_map[ref_p]->pos - ek).norm();
+                new_pos = ek + radius * (ej - ei).normalized();
+                float vej = (ej - new_pos).norm();
+                float vp = (vertex_map[ref_p]->pos - new_pos).norm();
+                if (vej < vp) {
+                    float eiv = (ei - new_pos).norm();
+                    if (vp < eiv / 2.0) {
+                        radius = (ek - ei).norm() + eiv - vp;
+                        new_pos = ek + radius * (ej - ei).normalized();
+                    } else {
+                        radius = (ek - ei).norm() + eiv / 2.0;
+                        new_pos = ek + radius * (ej - ei).normalized();
+                    }
+                }
+                sgement_type[iv] = 2;
+                sgement_type[vj] = 2;
+                original_acute_vertex[index] = constrain_edge[sig]->vertex[0]->idx;
+            }
+            constrains.segment_sig.erase(sig);
+            constrains.segment_sig[iv] = false;
+            constrains.segment_sig[vj] = false;
+            points.emplace_back(new_pos);
+            addVertex(index, new_pos);
+            constrain_edge[iv] = new Segment(constrain_edge[sig]->vertex[0], vertex_map[index]);
+            constrain_edge[vj] = new Segment(vertex_map[index], constrain_edge[sig]->vertex[1]);
+            delete constrain_edge[sig];
+            constrain_edge.erase(sig);
+            if (!ghost_tetra.size() && outsideTriangulation(index)) {
+                std::cout << "outside: " << index << std::endl;
+            } else {
+                std::cout << "insert: " << index << std::endl;
+                insertVertex(index);
+            }
+        }
+        for (auto it = unique_facet.begin(); it != unique_facet.end(); ++it) {
+            int u = it->second->pos_facet->vertex[0]->idx;
+            int v = it->second->pos_facet->vertex[1]->idx;
+            int w = it->second->pos_facet->vertex[2]->idx;
+            std::string uv_sig = Segment::segmentSignature(u, v);
+            std::string uw_sig = Segment::segmentSignature(u, w);
+            std::string vw_sig = Segment::segmentSignature(v, w);
+            if (constrains.segment_sig.find(uv_sig) != constrains.segment_sig.end()) {
+                constrains.segment_sig[uv_sig] = true;
+            }
+            if (constrains.segment_sig.find(uw_sig) != constrains.segment_sig.end()) {
+                constrains.segment_sig[uw_sig] = true;
+            }
+            if (constrains.segment_sig.find(vw_sig) != constrains.segment_sig.end()) {
+                constrains.segment_sig[vw_sig] = true;
+            }
+        }
+    }
+    std::cout << "end" << std::endl;
+}
+
+void Delaunay3D::degeneracyRemove() {}
+
+void Delaunay3D::facetRecovery() {}
 
 void Delaunay3D::operator<<(PolygonMesh &mesh) {
     std::unordered_map<int, HalfEdgeVertex *> &vertices = mesh.getVertices();
     std::vector<std::vector<int>> &faces_index = mesh.getFaceIndex();
     std::unordered_map<int, int> index_map;
-    int index = 0;
+    int index = 4;
     for (auto it = vertices.begin(); it != vertices.end(); ++it) {
         points.emplace_back(it->second->position);
         index_map[it->first] = index++;
+        constrains.vertices[index_map[it->first]] = false;
+        vertex_acute[index_map[it->first]] = false;
     }
+    tetrahedralize();
     for (auto &f_index : faces_index) {
         std::vector<int> vids;
         for (auto &vid : f_index) {
             vids.emplace_back(index_map[vid]);
         }
-        constrains.facet.emplace_back(vids);
+        std::string v01 = Segment::segmentSignature(vids[0], vids[1]);
+        std::string v02 = Segment::segmentSignature(vids[0], vids[2]);
+        std::string v12 = Segment::segmentSignature(vids[1], vids[2]);
+        if (constrain_edge.find(v01) == constrain_edge.end()) {
+            constrain_edge[v01] = new Segment(vertex_map[vids[0]], vertex_map[vids[1]]);
+            constrains.segment_sig[v01] = false;
+        }
+        if (constrain_edge.find(v02) == constrain_edge.end()) {
+            constrain_edge[v02] = new Segment(vertex_map[vids[0]], vertex_map[vids[2]]);
+            constrains.segment_sig[v02] = false;
+        }
+        if (constrain_edge.find(v12) == constrain_edge.end()) {
+            constrain_edge[v12] = new Segment(vertex_map[vids[1]], vertex_map[vids[2]]);
+            constrains.segment_sig[v12] = false;
+        }
         std::string signature;
         std::sort(vids.begin(), vids.end());
         for (auto val : vids) {
             signature += std::to_string(val) + "_";
         }
-        constrain_sig.insert(signature);
+        constrains.facet_sig[signature] = false;
     }
-    tetrahedralize();
+    segmentRecovery();
+    std::unordered_set<int> shell_tetra;
+    for (auto it = tetra.begin(); it != tetra.end(); ++it) {
+        for (int i = 0; i < 4; ++i) {
+            int v_id = it->second->vertex[i]->idx;
+            if (v_id == 0 || v_id == 1 || v_id == 2 || v_id == 3) {
+                shell_tetra.insert(it->first);
+                break;
+            }
+        }
+    }
+    for (auto it = shell_tetra.begin(); it != shell_tetra.end(); ++it) {
+        deleteTetrahedron(*it);
+    }
+    /*std::unordered_set<int> shell_tetra;
+    for (auto it = tetra.begin(); it != tetra.end();) {
+        bool exist = false;
+        for (int i = 0; i < 4; ++i) {
+            std::array<Eigen::Vector3f, 4> te{it->second->vertex[i]->pos, it->second->facet[i]->vertex[0]->pos,
+                                              it->second->facet[i]->vertex[1]->pos,
+                                              it->second->facet[i]->vertex[2]->pos};
+            if (orientND(te) < 0) {
+                exist = true;
+                deleteTetrahedron((it++)->first);
+                break;
+            }
+        }
+        if (!exist)
+            ++it;
+    }*/
+    prepareRenderBuffer();
 }
 
 void Delaunay3D::render(Camera *camera) {

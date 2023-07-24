@@ -222,9 +222,9 @@ void Scene::initScene() {
     //    tetra = std::make_unique<Delaunay::Delaunay3D>(points.begin(), points.end());
     //    tetra->tetrahedralize();
     tetra = std::make_unique<Delaunay::Delaunay3D>();
-    PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Bunny_head.obj");
+    // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Bunny_head.obj");
     // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/bunny.obj");
-    // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Nefertiti_face.obj");
+    PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Nefertiti_face.obj");
     *tetra << *poly;
     // terrain generating
     // terrain = make_unique<Terrain>(300, 300, 20);
