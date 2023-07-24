@@ -1,7 +1,9 @@
 [![CI](https://github.com/morphling666/Vernon/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/morphling666/Vernon/actions/workflows/main.yml)
 Vernon
 ===
-Powerful Graphics Engine
+# Powerful Graphics Engine
+It is a supler powerful engine which supports 3D modeling, material creation, physics simulation and Robotics control.
+
 ![image](./backup/modeling.png)
 ## MACOS Build
 ### Install the tools
