@@ -194,8 +194,7 @@ VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
     return VERNON_SUCCESS;
 }
 
-void Scene::initScene() {
-    registerRenderPasses();
+void tetrahedronTest(std::unique_ptr<Delaunay::Delaunay3D> &tetra) {
     //    std::random_device rd;
     //    std::mt19937 gen(rd());
     //    std::uniform_real_distribution<> dist1(0, 2);
@@ -226,10 +225,22 @@ void Scene::initScene() {
     // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/bunny.obj");
     PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Nefertiti_face.obj");
     *tetra << *poly;
+}
+
+void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
+    terrain = make_unique<Terrain>(300, 300, 20);
+    terrain->generate();
+    terrain->addToScene(scene);
+}
+
+void Scene::initScene() {
+    registerRenderPasses();
+    robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
+    robot->addToScene(this);
+    // test tetrahedron
+    // tetrahedronTest(tetra);
     // terrain generating
-    // terrain = make_unique<Terrain>(300, 300, 20);
-    // terrain->generate();
-    // terrain->addToScene(this);
+    // terrainTest(terrain, this);
 }
 
 void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name) {
@@ -310,6 +321,8 @@ void Scene::renderGameView() {
         std::cout << "render tetra" << std::endl;
         tetra->render(active_camera);
     }
+    if (robot)
+        robot->render();
     //    int width = 2 * current_window->width();
     //    int height = 2 * current_window->height();
     //    void *pixels = malloc(width * height * 4);
