@@ -19,17 +19,40 @@ int commonPerpendicular(const StraightLine &line1, const StraightLine &line2, Ve
     return 0;
 }
 
-void FixedJoint::render() {}
+void VernonJoint::setChildParentLink(const std::string &child_name, const std::string &parent_name) {
+    child_link_name = child_name;
+    parent_link_name = parent_name;
+}
 
-VernonLink::VernonLink(const std::string &name) {}
+VernonLink::VernonLink(const std::string &name) : _name(name) {}
 
-void VernonLink::render() {}
+void VernonLink::render() {
+    for (auto &geo : geometry) {
+        geo->renderFace();
+    }
+}
 
 Skeleton::Skeleton() {}
 
 void Skeleton::buildSkeleton() {}
 
-void Skeleton::updateJointCoordinate(FixedJoint *parent_joint, FixedJoint *child_joint) {}
+void Skeleton::addLink(const std::shared_ptr<VernonLink> &link) {
+    skeleton.addNode(link->name());
+    links[link->name()] = link;
+}
+
+void Skeleton::addJoint(const std::shared_ptr<VernonJoint> &joint) {
+    skeleton.addNode(joint->name());
+    skeleton.addEdge(joint->childLinkName(), joint->name());
+    skeleton.addEdge(joint->name(), joint->parentLinkName());
+    joints[joint->name()] = joint;
+}
+
+void Skeleton::render() {
+    for (auto it = links.begin(); it != links.end(); ++it) {
+        it->second->render();
+    }
+}
 
 } // namespace Kinematic
 } // namespace Vernon

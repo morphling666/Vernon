@@ -1139,7 +1139,6 @@ void MainEditorProxy::createBasicObject(BasicObjectType type) {
     }
     case MeshSphere: {
         shared_ptr<Sphere> sphere = make_shared<Sphere>();
-        sphere->generateShpere();
         scene->AddObject(sphere);
         break;
     }

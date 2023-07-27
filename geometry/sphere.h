@@ -24,8 +24,8 @@ private:
 
 class Sphere : public PolygonMesh {
 public:
-    Sphere();
-    Sphere(const Eigen::Vector3f &origin, float r);
+    Sphere(Primitive *parent_ = nullptr);
+    Sphere(float r, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero(), Primitive *parent_ = nullptr);
     void generateShpere();
     ~Sphere() {}
 

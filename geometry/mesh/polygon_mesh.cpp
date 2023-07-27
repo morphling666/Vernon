@@ -2088,7 +2088,6 @@ void PolygonMesh::meshFinalized() {
             }
         }
     }
-    std::cout << "7" << std::endl;
     buildHierachyBoundBox();
     cout << "edge map size=" << edge_map.size() << endl;
     findBoundries();
