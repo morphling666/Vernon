@@ -95,6 +95,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../types/types.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/primitive.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/sphere.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/cylinder.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/coordinate.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/plane.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/cube.h
@@ -113,6 +114,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/cylinder.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/curve.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/object.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/coordinate.cpp
