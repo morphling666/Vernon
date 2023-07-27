@@ -28,6 +28,7 @@ public:
         }
     }
     void setOrigin(const VernonVector3 &pos);
+    void setLocalCoordinate(const VernonVector3 &origin, const VernonVector3 &orient);
     inline void setTransformable(bool enable) { fixed = !enable; }
     void enableWorldProxy(Transform *proxy_);
     void enableParentProxy(Transform *proxy_);

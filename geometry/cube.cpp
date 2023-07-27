@@ -28,6 +28,31 @@ Cube::Cube(float w, float h, float d, Primitive *parent_) : PolygonMesh(parent_)
     quadMesh();
 }
 
+Cube::Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin, Primitive *parent_)
+    : PolygonMesh(parent_), width(size.x()), height(size.y()), depth(size.z()) {
+    trait = POLYGON_MESH;
+    cube_vertex[0] =
+        Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() - size.z() / 2.0);
+    cube_vertex[1] =
+        Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() + size.z() / 2.0);
+    cube_vertex[2] =
+        Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() + size.z() / 2.0);
+    cube_vertex[3] =
+        Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() - size.z() / 2.0);
+
+    cube_vertex[4] =
+        Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() + size.y() / 2.0, origin.z() - size.z() / 2.0);
+    cube_vertex[5] =
+        Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() + size.y() / 2.0, origin.z() + size.z() / 2.0);
+    cube_vertex[6] =
+        Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() + size.y() / 2.0, origin.z() + size.z() / 2.0);
+    cube_vertex[7] =
+        Eigen::Vector3f(origin.x() + size.x() / 2.0, origin.y() + size.y() / 2.0, origin.z() - size.z() / 2.0);
+    for (int i = 0; i < 8; ++i)
+        addVertex(i, cube_vertex[i]);
+    quadMesh();
+}
+
 void Cube::changeToCoordinatesShader() {
     coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
 }
@@ -58,7 +83,6 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
 }
 
 void Cube::quadMesh() {
-    printf("2\n");
     int face_idx = 0;
     vector<int> vert_idx(4, 0);
     // bottom
@@ -97,7 +121,6 @@ void Cube::quadMesh() {
     vert_idx[2] = 7;
     vert_idx[3] = 3;
     addFace(face_idx++, vert_idx);
-    printf("3\n");
     meshFinalized();
 }
 

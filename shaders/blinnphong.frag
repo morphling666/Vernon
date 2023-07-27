@@ -246,7 +246,7 @@ vec3 blinnPhong() {
     }
     vec3 color = kd;
     // diffuse color
-    color = pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
+    // color = pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
     vec3 pos_normal = ApplyTangentNormalMap();
     // vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);

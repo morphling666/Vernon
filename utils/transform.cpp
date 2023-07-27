@@ -193,6 +193,8 @@ void Transform::createWidget(QWidget *widget, QGridLayout *layout, int &row, Ver
     ++row;
 }
 
+void Transform::setLocalCoordinate(const VernonVector3 &origin, const VernonVector3 &orient) { local_origin = origin; }
+
 void Transform::setParent(Transform *p) {
     if (parent == p)
         return;

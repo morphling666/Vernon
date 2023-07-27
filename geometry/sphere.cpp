@@ -6,16 +6,15 @@ using namespace Eigen;
 
 namespace Vernon {
 
-Sphere::Sphere() {
+Sphere::Sphere(Primitive *parent_) : PolygonMesh(parent_), latitude_level(24), longitude_level(12), radius(0.6) {
     centroid.setZero();
-    radius = 0.6;
-    latitude_level = 24;
-    longitude_level = 12;
+    generateShpere();
 }
 
-Sphere::Sphere(const Eigen::Vector3f &origin, float r) {
+Sphere::Sphere(float r, const Eigen::Vector3f &origin, Primitive *parent_)
+    : PolygonMesh(parent_), latitude_level(24), longitude_level(12), radius(r) {
     centroid = origin;
-    radius = r;
+    generateShpere();
 }
 
 void Sphere::generateShpere() {

@@ -17,8 +17,9 @@
 #include "render/prt.h"
 #include "render/render.h"
 #include "render/texture.h"
+#include "robotics/robot.h"
 #include "stroke/stroke.h"
-//#include "utils/spatial_hashing.h"
+
 #include "reflection/serialization.h"
 #include "utils/vernon_test.h"
 #include <QMatrix4x4>
@@ -197,6 +198,8 @@ private:
     std::unique_ptr<Terrain> terrain;
     // tetra
     std::unique_ptr<Delaunay::Delaunay3D> tetra;
+    // robot
+    std::unique_ptr<Robotics::Robot> robot;
     std::string scene_name;
     // <id, camera>
     std::unordered_map<int, std::unique_ptr<Camera>> cameras;
