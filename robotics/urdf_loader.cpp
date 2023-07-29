@@ -63,18 +63,18 @@ void URDFLoader::operator>>(Robot &robot) {
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
                 std::shared_ptr<Cube> cube = std::make_shared<Cube>(visual.geometry.box_size.value());
-                // cube->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                cube->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 cube->applyMaterial(material);
                 link->addGeometry(cube);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = visual.geometry.cylinder_size.value();
                 std::shared_ptr<Geometry::Cylinder> cylinder = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
-                // cylinder->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                cylinder->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 cylinder->applyMaterial(material);
                 link->addGeometry(cylinder);
             } else if (geo_type == "sphere") {
                 std::shared_ptr<Sphere> sphere = std::make_shared<Sphere>(visual.geometry.sphere_radius.value());
-                // sphere->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                sphere->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 sphere->applyMaterial(material);
                 link->addGeometry(sphere);
             } else if (geo_type == "mesh") {
@@ -124,6 +124,7 @@ void URDFLoader::operator>>(Robot &robot) {
             robot.skeleton().addJoint(joint);
         }
     }
+    robot.skeleton().finalize();
 }
 
 void URDFLoader::operator<<(Robot &robot) {}
