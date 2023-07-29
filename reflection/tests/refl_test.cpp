@@ -77,7 +77,8 @@ CLASS_REFLECTION_END
 
 CLASS_REFLECTION(NewPoint)
 INHERIT(BASE_CLASS(Point))
-FIELD_BEGIN(NewPoint, "NewPoint") FIELD(z, NewPoint, PROPERTY("Hint", "rouphness")) FIELD_END CLASS_REFLECTION_END
+FIELD_BEGIN(NewPoint, "NewPoint")
+FIELD(z, NewPoint, PROPERTY("Hint", "rouphness")) FIELD_END CLASS_REFLECTION_END
 
     int main() {
     /*Point p{10,20};

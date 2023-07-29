@@ -88,6 +88,7 @@ template <typename NodeType, typename EdgeAttrType = int> class Graph {
 public:
     Graph() {}
     GraphNode<NodeType> *node(const NodeType &id) { return graph_nodes[id]; }
+    std::unordered_map<NodeType, GraphNode<NodeType> *> &nodes() { return graph_nodes; }
     void addNode(const NodeType &id) {
         if (graph_nodes.find(id) == graph_nodes.end()) {
             graph_nodes[id] = new GraphNode<NodeType>(id);

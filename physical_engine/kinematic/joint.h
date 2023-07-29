@@ -122,11 +122,13 @@ public:
     void buildSkeleton();
     void addLink(const std::shared_ptr<VernonLink> &link);
     void addJoint(const std::shared_ptr<VernonJoint> &joint);
+    void finalize();
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> &getJoints() { return joints; }
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> &getLinks() { return links; }
 
 protected:
-    Vernon::Utils::DirectedGraph<std::string> skeleton;
+    void updateTransform(const std::string &node_name, bool is_link);
+    Vernon::Utils::DirectedGraph<std::string> joint_link_graph;
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> joints;
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> links;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators;
