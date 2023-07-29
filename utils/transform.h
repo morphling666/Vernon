@@ -129,6 +129,19 @@ VernonMatrix4 lookAt(const VernonVector3 &eye, const VernonVector3 &target, cons
 
 } // namespace TransformUtils
 
+namespace Utils {
+
+struct Transform {
+    Eigen::Vector3f local_origin;
+    Eigen::Vector3f origin;
+    // rpy
+    Eigen::Vector3f local_orient;
+    Eigen::Vector3f orient;
+    Transform *parent;
+};
+
+} // namespace Utils
+
 } // namespace Vernon
 
 #endif
