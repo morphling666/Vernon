@@ -6,6 +6,7 @@
 *log
 *.vscode
 .qtc_clangd
+.cache
 *build
 debug
 release
