@@ -1,12 +1,11 @@
 #include "class_factory.h"
-#include <iostream>
+#include "logger/logger.h"
 
 namespace Vernon {
 
 void MaterialNodeFactory::registerClass(const std::string_view &cls_name, ConstructFunc func) {
-    std::cout << "material node register cls=" << cls_name << std::endl;
+    VernonLogging.getLogger("MatertialNodeFactory").VDebug("material node register class={}", cls_name);
     construct_map[cls_name] = func;
-    std::cout << "after register" << std::endl;
 }
 
 std::unordered_map<std::string_view, ConstructFunc> &
@@ -21,9 +20,8 @@ void MaterialNodeFactory::registerClassToCategory(const std::string_view &catego
 }
 
 void ClassFactory::registerClass(const std::string_view &cls_name, ConstructFunc func) {
-    std::cout << "register cls=" << cls_name << std::endl;
+    VernonLogging.getLogger("ClassFactory").VDebug("register class={}", cls_name);
     construct_map[cls_name] = func;
-    std::cout << "after register" << std::endl;
 }
 
 std::unordered_map<std::string_view, ConstructFunc> &

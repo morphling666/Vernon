@@ -1,17 +1,13 @@
 #ifndef MATERIAL_H
 #define MATERIAL_H
 
-// #include "physical_engine/physical_element.h"
 #include "reflection/reflection.h"
-#include "render/render.h"
+#include "render/render_pass.h"
 #include "render/texture.h"
 #include "utils/sample_algorithm.h"
-#include <QOpenGLFunctions>
-#include <QOpenGLShader>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLWidget>
 
 namespace Vernon {
+namespace Render {
 
 struct NormalDistributionFunction {
     virtual double compute(Eigen::Vector3f &n, Eigen::Vector3f &h, double rough) = 0;
@@ -142,23 +138,6 @@ public:
     Texture2D specularTexture;
 };
 
-CLASS_REFLECTION(BlinnPhongMaterial)
-FIELD_BEGIN(BlinnPhongMaterial, "BlinnPhongMaterial")
-FIELD(diffuse_color, BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
-FIELD(specular_color, BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
-FIELD(ambient_color, BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
-FIELD(emissive_color, BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
-FIELD(Ni, BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
-FIELD(shininess, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)), PROPERTY("Hint", "focus of specular"))
-FIELD(d, BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
-FIELD(illum, BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
-FIELD(base_color_factor, BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
-FIELD(emissive_factor, BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
-FIELD(strength, BlinnPhongMaterial, PROPERTY("Hint", "strength"))
-FIELD_END
-REGISTER_TO_F(ClassFactory)
-CLASS_REFLECTION_END
-
 class PBRMaterial : public Material {
 public:
     PBRMaterial();
@@ -179,27 +158,6 @@ public:
     Texture2D EavgTexture;
 };
 
-CLASS_REFLECTION(PBRMaterial)
-FIELD_BEGIN(PBRMaterial, "PBRMaterial")
-FIELD(roughness, PBRMaterial, PROPERTY("Hint", "rouphness"))
-FIELD(metallic, PBRMaterial, PROPERTY("Hint", "metallic"))
-FIELD(base_color_factor, PBRMaterial, PROPERTY("Hint", "base color factor"))
-FIELD(emissive_factor, PBRMaterial, PROPERTY("Hint", "emissive factor"))
-FIELD(strength, PBRMaterial, PROPERTY("Hint", "strength"))
-FIELD_END
-REGISTER_TO_F(ClassFactory)
-CLASS_REFLECTION_END
-
-/*class MaterialFactory {
-public:
-    static void initMaterialFactory();
-    static void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
-    static void printMaterials();
-    static Material *makeInstance(const std::string &name);
-    static Material *makeInstance(Material *material);
-    static std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
-};*/
-
 class MaterialLibrary {
 public:
     static MaterialLibrary &instance() {
@@ -217,6 +175,35 @@ private:
     MaterialLibrary();
     std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
 };
+} // namespace Render
+CLASS_REFLECTION(Render::BlinnPhongMaterial)
+FIELD_BEGIN(Render::BlinnPhongMaterial)
+FIELD(diffuse_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "diffuse color"))
+FIELD(specular_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "specular color"))
+FIELD(ambient_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "ambient color"))
+FIELD(emissive_color, Render::BlinnPhongMaterial, PROPERTY("Hint", "emissive color"))
+FIELD(Ni, Render::BlinnPhongMaterial, PROPERTY("Range Value", Range(0.001, 10.0)), PROPERTY("Hint", "optical density"))
+FIELD(shininess, Render::BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1000.0)),
+      PROPERTY("Hint", "focus of specular"))
+FIELD(d, Render::BlinnPhongMaterial, PROPERTY("Range value", Range(0.0, 1.0)), PROPERTY("Hint", "dissolve factor"))
+FIELD(illum, Render::BlinnPhongMaterial, PROPERTY("List value", Range(0.0, 1.0)), PROPERTY("Hint", "illum model"))
+FIELD(base_color_factor, Render::BlinnPhongMaterial, PROPERTY("Hint", "base color factor"))
+FIELD(emissive_factor, Render::BlinnPhongMaterial, PROPERTY("Hint", "emissive factor"))
+FIELD(strength, Render::BlinnPhongMaterial, PROPERTY("Hint", "strength"))
+FIELD_END
+REGISTER_TO_F(ClassFactory)
+CLASS_REFLECTION_END
+
+CLASS_REFLECTION(Render::PBRMaterial)
+FIELD_BEGIN(Render::PBRMaterial)
+FIELD(roughness, Render::PBRMaterial, PROPERTY("Hint", "rouphness"))
+FIELD(metallic, Render::PBRMaterial, PROPERTY("Hint", "metallic"))
+FIELD(base_color_factor, Render::PBRMaterial, PROPERTY("Hint", "base color factor"))
+FIELD(emissive_factor, Render::PBRMaterial, PROPERTY("Hint", "emissive factor"))
+FIELD(strength, Render::PBRMaterial, PROPERTY("Hint", "strength"))
+FIELD_END
+REGISTER_TO_F(ClassFactory)
+CLASS_REFLECTION_END
 
 } // namespace Vernon
 

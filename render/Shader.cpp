@@ -3,27 +3,26 @@
 #include <iostream>
 #include <sstream>
 #include <string>
-using namespace std;
-using namespace cv;
 
 namespace Vernon {
+namespace Render {
 
-void Shader::shaderInit(const string &vert, const string &frag) {
+void Shader::shaderInit(const std::string &vert, const std::string &frag) {
     bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, QString(vert.c_str()));
     if (!success) {
-        VERNON_LOG(ERROR) << "shaderProgram addShaderFromSourceFile failed!" << shader.log().toStdString() << endl;
+        VernonLogging.getLogger("Shader").VError("Vertex Shader add failed!, {}", shader.log().toStdString());
         return;
     }
 
     success = shader.addShaderFromSourceFile(QOpenGLShader::Fragment, QString(frag.c_str()));
     if (!success) {
-        VERNON_LOG(ERROR) << "shaderProgram addShaderFromSourceFile failed!" << shader.log().toStdString() << endl;
+        VernonLogging.getLogger("Shader").VError("Fragment Shader add failed!, {}", shader.log().toStdString());
         return;
     }
 
     success = shader.link();
     if (!success) {
-        VERNON_LOG(ERROR) << "shaderProgram link failed!" << shader.log().toStdString() << endl;
+        VernonLogging.getLogger("Shader").VError("Shader link failed!, {}", shader.log().toStdString());
     }
 }
 
@@ -48,9 +47,9 @@ void Shader::SetUniformLocation(void *value, UniformType type, size_t count, con
         glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR2) {
         glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == SCALE_FLOAT) {
+    } else if (type == SCALAR_FLOAT) {
         glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
-    } else if (type == SCALE_INT) {
+    } else if (type == SCALAR_INT) {
         glUniform1iv(loc, count, static_cast<const int *>(value));
     } else if (type == SAMPLER2D) {
         glUniform1iv(loc, count, static_cast<const int *>(value));
@@ -63,11 +62,12 @@ void Shader::bindUniformBlock(const std::string &name) {
 }
 
 int Shader::allocateSamplerID() {
-    int id = firstMissingNonNegative(sampler_id);
+    int id = Utils::firstMissingNonNegative(sampler_id);
     sampler_id.insert(id);
     return id;
 }
 
 Shader::~Shader() { shaderDelete(); }
 
+} // namespace Render
 } // namespace Vernon

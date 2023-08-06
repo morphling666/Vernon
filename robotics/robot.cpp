@@ -1,5 +1,6 @@
-//#include "robot.h"
-#include "Scene.h"
+#include "scene.h"
+#include "urdf_loader.h"
+
 namespace Vernon {
 namespace Robotics {
 

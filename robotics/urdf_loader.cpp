@@ -1,3 +1,4 @@
+#include "urdf_loader.h"
 #include "geometry/cube.h"
 #include "geometry/cylinder.h"
 #include "geometry/sphere.h"
@@ -44,13 +45,14 @@ void URDFLoader::urdfParser(const std::string &filename) {
 void URDFLoader::operator>>(Robot &robot) {
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
-        std::shared_ptr<Kinematic::VernonLink> link = std::make_shared<Kinematic::VernonLink>(it->first);
+        std::shared_ptr<PhysicsEngine::Kinematics::VernonLink> link =
+            std::make_shared<PhysicsEngine::Kinematics::VernonLink>(it->first);
         link->setMass(it->second.inertial.mass);
         link->setInertia(it->second.inertial.inertia);
         link->transform.setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
         for (auto &visual : it->second.visual) {
             std::string &geo_type = visual.geometry.geo_type;
-            std::shared_ptr<BlinnPhongMaterial> material = std::make_shared<BlinnPhongMaterial>();
+            std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
             material->material_name = visual.material.name;
             if (visual.material.rgba.has_value()) {
                 Eigen::Vector4f rgba = visual.material.rgba.value();
@@ -62,7 +64,8 @@ void URDFLoader::operator>>(Robot &robot) {
             }
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
-                std::shared_ptr<Cube> cube = std::make_shared<Cube>(visual.geometry.box_size.value());
+                std::shared_ptr<Geometry::Cube> cube =
+                    std::make_shared<Geometry::Cube>(visual.geometry.box_size.value());
                 cube->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 cube->applyMaterial(material);
                 link->addGeometry(cube);
@@ -73,13 +76,14 @@ void URDFLoader::operator>>(Robot &robot) {
                 cylinder->applyMaterial(material);
                 link->addGeometry(cylinder);
             } else if (geo_type == "sphere") {
-                std::shared_ptr<Sphere> sphere = std::make_shared<Sphere>(visual.geometry.sphere_radius.value());
+                std::shared_ptr<Geometry::Sphere> sphere =
+                    std::make_shared<Geometry::Sphere>(visual.geometry.sphere_radius.value());
                 sphere->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 sphere->applyMaterial(material);
                 link->addGeometry(sphere);
             } else if (geo_type == "mesh") {
-                std::shared_ptr<PolygonMesh> mesh =
-                    std::make_shared<PolygonMesh>(visual.geometry.mesh_info.value().first);
+                std::shared_ptr<Geometry::PolygonMesh> mesh =
+                    std::make_shared<Geometry::PolygonMesh>(visual.geometry.mesh_info.value().first);
                 mesh->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 mesh->applyMaterial(material);
                 link->addGeometry(mesh);
@@ -89,36 +93,42 @@ void URDFLoader::operator>>(Robot &robot) {
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         if (it->second.type == "fixed") {
-            std::shared_ptr<Kinematic::FixedJoint> joint = std::make_shared<Kinematic::FixedJoint>(it->first);
+            std::shared_ptr<PhysicsEngine::Kinematics::FixedJoint> joint =
+                std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
             robot.skeleton().addJoint(joint);
         } else if (it->second.type == "continuous") {
-            std::shared_ptr<Kinematic::ContinousJoint> joint =
-                std::make_shared<Kinematic::ContinousJoint>(it->first, it->second.axis.value(), it->second.origin.xyz);
+            std::shared_ptr<PhysicsEngine::Kinematics::ContinousJoint> joint =
+                std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
+                                                                            it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
             robot.skeleton().addJoint(joint);
         } else if (it->second.type == "revolute") {
-            std::shared_ptr<Kinematic::RevolauteJoint> joint =
-                std::make_shared<Kinematic::RevolauteJoint>(it->first, it->second.axis.value(), it->second.origin.xyz);
+            std::shared_ptr<PhysicsEngine::Kinematics::RevolauteJoint> joint =
+                std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
+                                                                            it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
             robot.skeleton().addJoint(joint);
         } else if (it->second.type == "prismatic") {
-            std::shared_ptr<Kinematic::PrismaticJoint> joint =
-                std::make_shared<Kinematic::PrismaticJoint>(it->first, it->second.axis.value(), it->second.origin.xyz);
+            std::shared_ptr<PhysicsEngine::Kinematics::PrismaticJoint> joint =
+                std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
+                                                                            it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
             robot.skeleton().addJoint(joint);
         } else if (it->second.type == "floating") {
-            std::shared_ptr<Kinematic::FloatingJoint> joint = std::make_shared<Kinematic::FloatingJoint>(it->first);
+            std::shared_ptr<PhysicsEngine::Kinematics::FloatingJoint> joint =
+                std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
             robot.skeleton().addJoint(joint);
         } else if (it->second.type == "planar") {
-            std::shared_ptr<Kinematic::PlanarJoint> joint =
-                std::make_shared<Kinematic::PlanarJoint>(it->first, it->second.axis.value(), it->second.origin.xyz);
+            std::shared_ptr<PhysicsEngine::Kinematics::PlanarJoint> joint =
+                std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value(),
+                                                                         it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
             robot.skeleton().addJoint(joint);

@@ -9,15 +9,16 @@ namespace Geometry {
 
 class Cylinder : public PolygonMesh {
 public:
-    Cylinder(Primitive *parent_ = nullptr);
-    Cylinder(float length, float radius, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero(),
-             Primitive *parent_ = nullptr);
+    Cylinder();
+    Cylinder(float length, float radius, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero());
     void constructMesh(const Eigen::Vector3f &origin);
 
 protected:
     float length;
     float radius;
     int smooth_level;
+    int latitude_level;
+    int longitude_level;
 };
 
 } // namespace Geometry

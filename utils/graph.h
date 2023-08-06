@@ -89,6 +89,26 @@ public:
     Graph() {}
     GraphNode<NodeType> *node(const NodeType &id) { return graph_nodes[id]; }
     std::unordered_map<NodeType, GraphNode<NodeType> *> &nodes() { return graph_nodes; }
+    void deleteNode(const NodeType &id) {
+        if (graph_nodes.find(id) != graph_nodes.end()) {
+            for (auto it = adjacent_table[id].begin(); it != adjacent_table[id].end(); ++it) {
+                delete it->second;
+            }
+            adjacent_table.erase(id);
+            for (auto out_it = adjacent_table.begin(); out_it != adjacent_table.end(); ++out_it) {
+                NodeType out_id = out_it->first;
+                for (auto in_it = adjacent_table[out_id].begin(); in_it != adjacent_table[out_id].end(); ++in_it) {
+                    if (in_it->first == id) {
+                        delete in_it->second;
+                        break;
+                    }
+                }
+                adjacent_table[out_id].erase(id);
+            }
+            delete graph_nodes[id];
+            graph_nodes.erase(id);
+        }
+    }
     void addNode(const NodeType &id) {
         if (graph_nodes.find(id) == graph_nodes.end()) {
             graph_nodes[id] = new GraphNode<NodeType>(id);
@@ -131,6 +151,33 @@ protected:
 template <typename NodeType, typename EdgeAttrType = int> class DirectedGraph : public Graph<NodeType, EdgeAttrType> {
 public:
     DirectedGraph() : Graph<NodeType, EdgeAttrType>() {}
+    void substituteNode(const NodeType &from, const NodeType &to) {
+        if (Graph<NodeType, EdgeAttrType>::graph_nodes.find(from) != Graph<NodeType, EdgeAttrType>::graph_nodes.end()) {
+            for (auto it = Graph<NodeType, EdgeAttrType>::adjacent_table[from].begin();
+                 it != Graph<NodeType, EdgeAttrType>::adjacent_table[from].end(); ++it) {
+                addEdge(to, it->first, it->second->attr);
+            }
+            for (auto out_it = Graph<NodeType, EdgeAttrType>::adjacent_table.begin();
+                 out_it != Graph<NodeType, EdgeAttrType>::adjacent_table.end(); ++out_it) {
+                NodeType out_id = out_it->first;
+                if (out_id != from) {
+                    for (auto in_it = Graph<NodeType, EdgeAttrType>::adjacent_table[out_id].begin();
+                         in_it != Graph<NodeType, EdgeAttrType>::adjacent_table[out_id].end(); ++in_it) {
+                        if (in_it->first == from) {
+                            addEdge(out_id, to, in_it->second->attr);
+                            break;
+                        }
+                    }
+                }
+            }
+            deleteNode(from);
+        }
+    }
+    void deleteNode(const NodeType &id) {
+        Graph<NodeType, EdgeAttrType>::deleteNode(id);
+        succ_nodes.erase(id);
+        pred_nodes.erase(id);
+    }
     void addEdge(const NodeType &a, const NodeType &b) { addEdge(a, b, EdgeAttrType()); }
     void addEdge(const NodeType &a, const NodeType &b, const EdgeAttrType &attr) {
         Graph<NodeType, EdgeAttrType>::addNode(a);

@@ -5,7 +5,7 @@
 #include "mesh.h"
 
 namespace Vernon {
-
+namespace Geometry {
 struct Vertex {
     Eigen::Vector3f pos;
     int idx;
@@ -64,7 +64,7 @@ struct OrientFacet {
         pair = nullptr;
         unique_facet = nullptr;
         normal = (v->pos - u->pos).cross(w->pos - u->pos).normalized();
-        std::vector<int> canon_perm = canonPermutation(std::vector<int>{u->idx, v->idx, w->idx});
+        std::vector<int> canon_perm = Utils::canonPermutation(std::vector<int>{u->idx, v->idx, w->idx});
         for (auto val : canon_perm) {
             signature += std::to_string(val) + "_";
         }
@@ -113,14 +113,14 @@ struct Tetrahedral {
 
 class PolyhedralMesh : public Object {
 public:
-    PolyhedralMesh(Primitive *parent_ = nullptr) : Object(parent_) {}
+    PolyhedralMesh(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : Object(sys) {}
 };
 
 class TetrahedralMesh : public PolyhedralMesh {
 public:
-    TetrahedralMesh(Primitive *parent_ = nullptr) : PolyhedralMesh(parent_) {}
+    TetrahedralMesh(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : PolyhedralMesh(sys) {}
 };
-
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

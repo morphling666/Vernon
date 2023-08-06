@@ -1,0 +1,657 @@
+#include "mesh_render_pass.h"
+#include "scene.h"
+
+namespace Vernon {
+namespace Render {
+
+MeshRenderPass::MeshRenderPass(Geometry::PolygonMesh *mesh, int mode)
+    : ObjectRenderPass(mesh->_name + "_pass"), mesh(mesh), render_mode(mode) {
+    updateWholeMeshRenderInfo();
+}
+
+MeshRenderPass::MeshRenderPass(const std::string_view &name, Geometry::PolygonMesh *mesh, int mode)
+    : ObjectRenderPass(name), mesh(mesh), render_mode(mode) {
+    updateWholeMeshRenderInfo();
+}
+
+void MeshRenderPass::updateRenderInfo(int update_mode) {
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        if (update_mode & 0x1) {
+            render_buffer[i * 16] = vertex_map[i]->position.x();
+            render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
+            render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
+        }
+        if (update_mode & 0x2) {
+            render_buffer[i * 16 + 3] = vertex_map[i]->normal.x();
+            render_buffer[i * 16 + 4] = vertex_map[i]->normal.y();
+            render_buffer[i * 16 + 5] = vertex_map[i]->normal.z();
+        }
+        if (update_mode & 0x4) {
+            render_buffer[i * 16 + 6] = vertex_map[i]->tex.x();
+            render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
+        }
+        //        if ((update_mode & 0x8) && viewers) {
+        //            unordered_map<int, vector<float>> light_transport_coeff = viewers->getLightTransportCoeff(this);
+        //            vector<float> &light_coeff = viewers->getLightCoeff();
+        //            Vector3f La(0.0f, 0.0f, 0.0f);
+        //            for (int order = 0; order < light_coeff.size() / 3; ++order) {
+        //                Vector3f tmp(light_coeff[3 * order], light_coeff[3 * order + 1], light_coeff[3 * order + 2]);
+        //                La += tmp * light_transport_coeff[i][order];
+        //            }
+        //            render_buffer[16 * i + 8] = La.x();
+        //            render_buffer[16 * i + 9] = La.y();
+        //            render_buffer[16 * i + 10] = La.z();
+        //        }
+    }
+    int unique_vertex_idx = 0;
+    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
+    std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
+    for (auto group = material_group.begin(); group != material_group.end(); ++group) {
+        for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
+             ++face_iter) {
+            int j = *face_iter;
+            int face_vertex_size = faces_index[j].size();
+            for (int i = 1; i < face_vertex_size - 1; ++i) {
+                int index_0 = faces_index[j][0];
+                int index_1 = faces_index[j][i];
+                int index_2 = faces_index[j][i + 1];
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_0]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_0]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_0]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_1]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_1]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_1]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+                flatten_render_buffer[unique_vertex_idx * 16] = vertex_map[index_2]->position.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 1] = vertex_map[index_2]->position.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 2] = vertex_map[index_2]->position.z();
+
+                flatten_render_buffer[unique_vertex_idx * 16 + 3] = face_map[j]->normal.x();
+                flatten_render_buffer[unique_vertex_idx * 16 + 4] = face_map[j]->normal.y();
+                flatten_render_buffer[unique_vertex_idx * 16 + 5] = face_map[j]->normal.z();
+                unique_vertex_idx += 1;
+            }
+        }
+    }
+}
+
+void MeshRenderPass::updateWholeMeshRenderInfo() {
+    size_t max_vertex_index = mesh->maxVertexIndex();
+    render_buffer.resize(max_vertex_index * 16, 0.0f);
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        render_buffer[i * 16] = vertex_map[i]->position.x();
+        render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
+        render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
+        render_buffer[i * 16 + 3] = vertex_map[i]->normal.x();
+        render_buffer[i * 16 + 4] = vertex_map[i]->normal.y();
+        render_buffer[i * 16 + 5] = vertex_map[i]->normal.z();
+        render_buffer[i * 16 + 6] = vertex_map[i]->tex.x();
+        render_buffer[i * 16 + 7] = vertex_map[i]->tex.y();
+        // weight
+        int joint_size = it->second->skin.joints.size();
+        render_buffer[i * 16 + 11] = joint_size ? it->second->skin.weights[0] : 0.25;
+        render_buffer[i * 16 + 12] = joint_size ? it->second->skin.weights[1] : 0.25;
+        render_buffer[i * 16 + 13] = joint_size ? it->second->skin.weights[2] : 0.25;
+        render_buffer[i * 16 + 14] = joint_size ? it->second->skin.weights[3] : 0.25;
+        // joint size
+        render_buffer[i * 16 + 15] = (float)joint_size;
+    }
+    flatten_render_buffer.clear();
+    int unique_vertex_idx = 0;
+    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
+    std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
+    for (auto group = material_group.begin(); group != material_group.end(); ++group) {
+        triangle_index_buffer[group->first].clear();
+        triangle_index_flatten_buffer[group->first].clear();
+        for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
+             ++face_iter) {
+            int j = *face_iter;
+            int face_vertex_size = faces_index[j].size();
+            for (int i = 1; i < face_vertex_size - 1; ++i) {
+                int index_0 = faces_index[j][0];
+                int index_1 = faces_index[j][i];
+                int index_2 = faces_index[j][i + 1];
+                triangle_index_buffer[group->first].emplace_back(index_0);
+                triangle_index_buffer[group->first].emplace_back(index_1);
+                triangle_index_buffer[group->first].emplace_back(index_2);
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_0]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_1]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.y());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->position.z());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.x());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.y());
+                flatten_render_buffer.emplace_back(face_map[j]->normal.z());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->tex.x());
+                flatten_render_buffer.emplace_back(vertex_map[index_2]->tex.y());
+                // La
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                // weight and joint number
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+                flatten_render_buffer.emplace_back(0);
+
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx);
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx + 1);
+                triangle_index_flatten_buffer[group->first].emplace_back(unique_vertex_idx + 2);
+
+                unique_vertex_idx += 3;
+            }
+        }
+    }
+}
+
+void MeshRenderPass::prepareRuntimeResource() {
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        int i = it->first;
+        // weight
+        int joint_size = it->second->skin.joints.size();
+        if (joint_size) {
+            glm::vec4 s_pos =
+                glm::vec4(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+            glm::vec4 s_norm = glm::vec4(it->second->normal.x(), it->second->normal.y(), it->second->normal.z(), 1.0);
+            glm::mat4 skinMatrix(0.0);
+            for (int j = 0; j < joint_size; ++j) {
+                skinMatrix += it->second->skin.weights[j] * it->second->skin.joints[j]->jointMatrix;
+            }
+            s_pos = skinMatrix * s_pos;
+            // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
+            // s_norm = skinMatrix * s_norm;
+            render_buffer[i * 16] = s_pos.x;
+            render_buffer[i * 16 + 1] = s_pos.y;
+            render_buffer[i * 16 + 2] = s_pos.z;
+            render_buffer[i * 16 + 3] = s_norm.x;
+            render_buffer[i * 16 + 4] = s_norm.y;
+            render_buffer[i * 16 + 5] = s_norm.z;
+        }
+    }
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat), render_buffer.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    // weight
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    // joint size
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+}
+
+void MeshRenderPass::prepareFlattenRuntimeResource() {
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, flatten_render_buffer.size() * sizeof(GLfloat), flatten_render_buffer.data(),
+                 GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    // weight
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
+    glEnableVertexAttribArray(4);
+    // joint size
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
+    glEnableVertexAttribArray(5);
+}
+
+void MeshRenderPass::render(Scene *scene) {
+    if (render_mode & ENABLE_VERTEX)
+        renderVertex(scene);
+    if (render_mode & ENABLE_EDGE)
+        renderEdge(scene);
+    if (render_mode & ENABLE_FACE)
+        renderFace(scene);
+    if (render_mode & ENABLE_NORMAL)
+        renderNormal(scene);
+    if (render_mode & ENABLE_GEODESIC)
+        renderGeodesic(scene);
+}
+
+void MeshRenderPass::renderFace(Scene *scene) {
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    for (auto &l : scene->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+        for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+            Shader &shader = mg->second.material->shader;
+            shader.shaderBind();
+            shader.SetUniformLocation(&mesh->transparency(), SCALAR_FLOAT, 1, "transparency");
+            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+            int shadow_map_sampler = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, "shadowMap");
+
+            Texture2D::bindTexture(GL_TEXTURE0 + shadow_map_sampler, GL_TEXTURE_2D, shadow_map);
+
+            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, SCALAR_FLOAT, 1, "quadratic");
+            } else if (light->type == SPOT_LIGHT) {
+                SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, SCALAR_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, SCALAR_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, SCALAR_FLOAT, 1, "quadratic");
+            }
+            shader.SetUniformLocation(&(light->type), SCALAR_INT, 1, "lightType");
+            prepareRuntimeResource();
+            shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
+            mg->second.material->loadUniformData();
+
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+
+            glDeleteBuffers(1, &EBO);
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
+
+            shader.shaderRelease();
+        }
+    }
+}
+
+void MeshRenderPass::renderFlattenFace(Scene *scene) {
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    for (auto &l : scene->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+        for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+            Shader &shader = mg->second.material->shader;
+            shader.shaderBind();
+            shader.SetUniformLocation(&mesh->transparency(), SCALAR_FLOAT, 1, "transparency");
+            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+            int shadow_map_sampler = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, "shadowMap");
+
+            Texture2D::bindTexture(GL_TEXTURE0 + shadow_map_sampler, GL_TEXTURE_2D, shadow_map);
+
+            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, SCALAR_FLOAT, 1, "quadratic");
+            } else if (light->type == SPOT_LIGHT) {
+                SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, SCALAR_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, SCALAR_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, SCALAR_FLOAT, 1, "quadratic");
+            }
+            shader.SetUniformLocation(&(light->type), SCALAR_INT, 1, "lightType");
+            prepareFlattenRuntimeResource();
+            shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
+            mg->second.material->loadUniformData();
+
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_flatten_buffer[mg->first].size() * sizeof(int),
+                         triangle_index_flatten_buffer[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, triangle_index_flatten_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+
+            glDeleteBuffers(1, &EBO);
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
+
+            shader.shaderRelease();
+        }
+    }
+}
+
+void MeshRenderPass::renderEdge(Scene *scene) {
+    edge_shader.shaderBind();
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edge_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edge_shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+    edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    prepareRuntimeResource();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    std::vector<int> triangle_index;
+    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
+    for (auto comp = material_group.begin(); comp != material_group.end(); ++comp) {
+        for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
+            int j = *it;
+            int poly_num = faces_index[j].size();
+            for (int i = 0; i < poly_num; ++i) {
+                triangle_index.emplace_back(faces_index[j][i]);
+                triangle_index.emplace_back(faces_index[j][(i + 1) % poly_num]);
+            }
+        }
+    }
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index.size() * sizeof(int), triangle_index.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, triangle_index.size(), GL_UNSIGNED_INT, 0);
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    edge_shader.shaderRelease();
+}
+
+void MeshRenderPass::renderVertex(Scene *scene) {
+    vertex_shader.shaderBind();
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    vertex_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    vertex_shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+    vertex_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Vector3f color(0.8f, 0.3f, 0.8f);
+    vertex_shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+
+    prepareRuntimeResource();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    std::vector<int> vertex_index;
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        vertex_index.emplace_back(it->first);
+    }
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    glDeleteBuffers(1, &EBO);
+    vertex_shader.shaderRelease();
+}
+
+void MeshRenderPass::renderNormal(Scene *scene) {
+    edge_shader.shaderBind();
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edge_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edge_shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+    edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+    unsigned int NVBO, NVAO;
+    glGenVertexArrays(1, &NVAO);
+    glGenBuffers(1, &NVBO);
+    glBindVertexArray(NVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, NVBO);
+    std::vector<GLfloat> vertex_data;
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        vertex_data.emplace_back(it->second->position(0));
+        vertex_data.emplace_back(it->second->position(1));
+        vertex_data.emplace_back(it->second->position(2));
+        vertex_data.emplace_back(it->second->position(0) + 0.1 * it->second->normal(0));
+        vertex_data.emplace_back(it->second->position(1) + 0.1 * it->second->normal(1));
+        vertex_data.emplace_back(it->second->position(2) + 0.1 * it->second->normal(2));
+    }
+    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat), vertex_data.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glDrawArrays(GL_LINES, 0, vertex_data.size() / 3);
+    glDeleteVertexArrays(1, &NVAO);
+    glDeleteBuffers(1, &NVBO);
+    edge_shader.shaderRelease();
+}
+
+void MeshRenderPass::renderGeodesic(Scene *scene) {}
+
+void MeshRenderPass::renderSilhouette(Scene *scene) {
+    findSilhouette(scene);
+    edge_shader.shaderBind();
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edge_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+    edge_shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+    edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    prepareRuntimeResource();
+    GLuint EBO;
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, silhouette.size() * sizeof(int), silhouette.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_LINES, silhouette.size(), GL_UNSIGNED_INT, 0);
+    glDeleteBuffers(1, &EBO);
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+    edge_shader.shaderRelease();
+}
+
+void MeshRenderPass::findSilhouette(Scene *scene) {
+    silhouette.clear();
+    std::map<std::pair<int, int>, Geometry::HalfEdgeEdge *> &edge_map = mesh->getEdges();
+    std::unordered_map<uint64_t, Geometry::MeshEdge *> unique_edge_map = mesh->getUniqueEdges();
+    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
+        std::pair<int, int> tmp_edge = Geometry::MeshEdge::getEdgeEndPoint(it->first);
+        Geometry::HalfEdgeEdge *edge = edge_map[tmp_edge];
+        Geometry::HalfEdgeFace *face1 = edge->face;
+        Geometry::HalfEdgeFace *face2 = edge->pair->face;
+        float sillhouette_val = 1.0;
+        if (face1) {
+            sillhouette_val *= face1->normal.dot(scene->getCamera()->direction);
+        }
+        if (face2) {
+            sillhouette_val *= face2->normal.dot(scene->getCamera()->direction);
+        }
+        if (sillhouette_val <= 0) {
+            silhouette.emplace_back(tmp_edge.first);
+            silhouette.emplace_back(tmp_edge.second);
+        }
+    }
+}
+
+void MeshRenderPass::renderShadow(Scene *scene) {
+    prepareRuntimeResource();
+    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+        GLuint EBO;
+        glGenBuffers(1, &EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &EBO);
+    }
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+}
+
+void MeshRenderPass::renderGbuffer(Scene *scene) {
+    Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadow_map);
+    prepareRuntimeResource();
+    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+        mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
+        mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
+        GLuint EBO;
+        glGenBuffers(1, &EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &EBO);
+    }
+    glDeleteVertexArrays(1, &VAO);
+    glDeleteBuffers(1, &VBO);
+}
+
+ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(const std::string_view &name, Geometry::PolygonMesh *mesh,
+                                                     GBuffer gbuffer_, int mode)
+    : MeshRenderPass(name, mesh, mode), gbuffer(gbuffer_) {
+    std::string vert = vernon_base_dir + "shaders/ssr.vert";
+    std::string frag = vernon_base_dir + "shaders/ssr.frag";
+    shader.shaderInit(vert, frag);
+}
+
+void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
+    Camera *camera = scene->getCamera();
+    for (auto &l : scene->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        shader.shaderBind();
+        Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
+        Eigen::Matrix4f lightMVP = model * light->getLightVPMatrix();
+        shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
+
+        shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+        shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+        shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+        shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
+        shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+        if (light->type == DIRECTIONAL_LIGHT) {
+            DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+            shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "uLightDir");
+            shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
+        } else if (light->type == POINT_LIGHT) {
+            PointLight *pl = dynamic_cast<PointLight *>(light.get());
+            shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+        }
+        shader.SetUniformLocation(&(light->type), SCALAR_INT, 1, "lightType");
+
+        int diffuseMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&diffuseMap, SCALAR_INT, 1, "uGDiffuse");
+        Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gbuffer.diffuseTextureID);
+
+        int depthMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&depthMap, SCALAR_INT, 1, "uGDepth");
+        Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gbuffer.depthTextureID);
+
+        int normalMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&normalMap, SCALAR_INT, 1, "uGNormalWorld");
+        Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gbuffer.normalTextureID);
+
+        int shadowMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&shadowMap, SCALAR_INT, 1, "uGShadow");
+        Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gbuffer.shadowTextureID);
+
+        int posMap = shader.allocateSamplerID();
+        shader.SetUniformLocation(&posMap, SCALAR_INT, 1, "uGPosWorld");
+        Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
+
+        prepareRuntimeResource();
+        std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+        for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+            glDeleteBuffers(1, &EBO);
+        }
+        glDeleteVertexArrays(1, &VAO);
+        glDeleteBuffers(1, &VBO);
+
+        shader.shaderRelease();
+    }
+}
+
+} // namespace Render
+} // namespace Vernon

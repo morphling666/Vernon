@@ -2,34 +2,26 @@
 #define OBJECT_HEADER
 
 #include "primitive.h"
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
-
-#define ENABLE_COORD 0x00000001
-#define ENABLE_FACE 0x00000002
-#define ENABLE_EDGE 0x00000004
-#define ENABLE_NORMAL 0x00000008
-#define ENABLE_VERTEX 0x00000010
-#define ENABLE_GEODESIC 0x00000020
 
 namespace Vernon {
 
 class Scene;
 
-enum ObjectTrait { PARAMATIC_CURVE, PARAMATIC_SURFACE, TRIANGLE_MESH, POLYGON_MESH, VOXEL_MESH };
-enum BasicObjectType { MeshPlane, MeshCube, MeshSphere };
-enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
-
 enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
+
+namespace Geometry {
+
+enum ObjectTrait { PARAMATIC_CURVE, PARAMATIC_SURFACE, TRIANGLE_MESH, POLYGON_MESH, VOXEL_MESH };
+enum BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
+enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
 class Coordinator;
 class Cube;
 class Rotator;
 
-struct ObjectIntersection : public Intersection {
-    ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
-    ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
+struct ObjectIntersection : public Utils::Intersection {
+    ObjectIntersection() : Intersection() { type = Utils::OBJECT_INTERSECTION; }
+    ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = Utils::OBJECT_INTERSECTION; }
     std::string obj_name;
 };
 
@@ -41,7 +33,7 @@ struct SurfaceObjectRelation : public SurfaceRelation {
 class Object : public Primitive {
 public:
     ENABLE_ALL_REFLECTION(Object)
-    Object(Primitive *parent_ = nullptr);
+    Object(Utils::TransformTreeSystem<Primitive> *sys = nullptr);
     Object(const Object &obj);
     Object &operator=(const Object &obj);
     virtual void renderVertex();
@@ -57,32 +49,33 @@ public:
     virtual void subdivision(SubdivisionType type, int level);
     virtual void generateLOD(int level);
     void addToScene(Scene *scene);
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
-    bool is_colidable() { return colidable; }
-    bool is_freezed() { return freeze; }
-    bool isTransparent() { return transparency > 1e-6; }
+    // 0 is opaque, 0~1 is transparency
+    bool isTransparent() { return _transparency > 1e-6; }
     void change_status(bool colide, bool frez) {
-        colidable = colide;
-        freeze = frez;
+        _colidable = colide;
+        _freeze = frez;
     }
+    bool &colidable() { return _colidable; }
+    bool &freeze() { return _freeze; }
+    float &transparency() { return _transparency; }
     virtual ~Object() {}
     ObjectTrait trait;
 
 protected:
     Scene *viewers;
-    bool colidable;
-    bool freeze;
-    float transparency;
+    bool _colidable;
+    bool _freeze;
+    float _transparency;
 };
 
-CLASS_REFLECTION(Object)
-INHERIT(BASE_CLASS(Primitive))
-FIELD_BEGIN(Object, "Object")
-FIELD(colidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
-FIELD(freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
-FIELD(transparency, Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
-FIELD_END
-CLASS_REFLECTION_END
+} // namespace Geometry
+
+CLASS_REFLECTION(Geometry::Object)
+INHERIT(BASE_CLASS(Primitive)) FIELD_BEGIN(Object)
+    FIELD(colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
+        FIELD(freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+            FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"),
+                  PROPERTY("Horizontal Slider", Range(0, 255))) FIELD_END CLASS_REFLECTION_END
 
 } // namespace Vernon
 #endif

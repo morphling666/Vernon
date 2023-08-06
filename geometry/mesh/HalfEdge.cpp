@@ -1,61 +1,18 @@
 #include "polygon_mesh.h"
 
 namespace Vernon {
+namespace Geometry {
 
-void HalfEdgeVertex::setParent(Primitive *parent_) {
-    Primitive::setParent(parent_);
-    local_position = transform.mapFromWorldToLocalPoint(position);
-}
-
-void HalfEdgeVertex::primitiveTranslate(const Eigen::Vector3f &offset) {
-    Primitive::primitiveTranslate(offset);
+void HalfEdgeVertex::translate(const Eigen::Vector3f &offset) {
     position += offset;
-    local_position = transform.mapFromWorldToLocalPoint(position);
+    parent->meshUpdate();
 }
 
-void HalfEdgeVertex::primitiveScale(const Eigen::Vector3f &sc) {
-    transform.scaleOnPosition(sc, position);
-    Primitive::primitiveScale(sc);
-    local_position = transform.mapFromWorldToLocalPoint(position);
-}
+void HalfEdgeVertex::scale(const Eigen::Vector3f &sc) { parent->meshUpdate(); }
 
-void HalfEdgeVertex::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
-    transform.rotateOnPosition(angle, axis, position);
-    Primitive::primitiveRotate(angle, axis);
-    local_position = transform.mapFromWorldToLocalPoint(position);
-}
+void HalfEdgeVertex::rotate(float angle, const Eigen::Vector3f &axis) { parent->meshUpdate(); }
 
-void HalfEdgeVertex::primitiveTransform(const Eigen::Matrix4f &trans) {
-    transform.transformOnPosition(trans, position);
-    Primitive::primitiveTransform(trans);
-    // transform.transformOnPosition(trans, position);
-    local_position = transform.mapFromWorldToLocalPoint(position);
-}
-
-void HalfEdgeVertex::updatePosition(const Eigen::Vector3f &scale_factor) {
-    local_position = local_position.cwiseProduct(scale_factor);
-    position = transform.mapFromLocalToWorldPoint(local_position);
-    // local_position = transform.mapFromWorldToLocalPoint(position);
-}
-
-void HalfEdgeVertex::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    Primitive::createWidget(widget, layout, row, locker);
-    if (reflection::TypeInfo<HalfEdgeVertex>::isMember("position")) {
-        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        QLabel *label = createLabel(widget, "Position");
-        layout->addWidget(label, row, 0, 1, 1);
-        createWidgets(widget, "position", *this, widgets);
-        int i = 1;
-        for (auto &w : widgets) {
-            if (w.first == Vernon_DoubleSpinBox) {
-                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(position(i - 1));
-                layout->addWidget(w.second, row, i, 1, 1);
-            }
-            ++i;
-        }
-    }
-    ++row;
-}
+void HalfEdgeVertex::trsTransform(const Eigen::Matrix4f &trans) { parent->meshUpdate(); }
 
 HalfEdgeEdge::HalfEdgeEdge(HalfEdgeVertex *vert) {
     vertex = vert;
@@ -86,68 +43,45 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive(nullptr) {
     centroid += e1->vertex->position;
     centroid += e2->vertex->position;
     centroid /= 2.0;
-    transform.setOrigin(centroid);
-    name = "edge_" + std::to_string(u) + "_" + std::to_string(v);
+    transform.origin = centroid;
+    _name = "edge_" + std::to_string(u) + "_" + std::to_string(v);
 }
 
-void MeshEdge::primitiveTranslate(const Eigen::Vector3f &offset) {
-    Primitive::primitiveTranslate(offset);
+void MeshEdge::translate(const Eigen::Vector3f &offset) {
+    PolygonMesh *parent = positive_edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
         v->position += offset;
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
+    parent->meshUpdate();
 }
 
-void MeshEdge::primitiveScale(const Eigen::Vector3f &sc) {
-    Primitive::primitiveScale(sc);
+void MeshEdge::scale(const Eigen::Vector3f &sc) {
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        transform.scaleOnPosition(sc, v->position);
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
 }
 
-void MeshEdge::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
-    Primitive::primitiveRotate(angle, axis);
+void MeshEdge::rotate(float angle, const Eigen::Vector3f &axis) {
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        transform.rotateOnPosition(angle, axis, v->position);
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
 }
 
-void MeshEdge::primitiveTransform(const Eigen::Matrix4f &trans) {
+void MeshEdge::trsTransform(const Eigen::Matrix4f &trans) {
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        transform.transformOnPosition(trans, v->position);
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
-    Primitive::primitiveTransform(trans);
-}
-
-void MeshEdge::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    Primitive::createWidget(widget, layout, row, locker);
-    QLabel *label = createLabel(widget, "Boundry: " + std::to_string(isBoundary()));
-    layout->addWidget(label, row, 0, 1, 1);
-    ++row;
 }
 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
 
-HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(nullptr) {
-    face_id = index;
-    edge = e;
-    name = "face_" + std::to_string(index);
-}
-
-void HalfEdgeFace::setParent(Primitive *parent_) {
-    Primitive::setParent(parent_);
-    transform.setOrigin(centroid);
+HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(nullptr), edge(e), face_id(index) {
+    _name = "face_" + std::to_string(index);
 }
 
 std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() {
@@ -170,66 +104,42 @@ std::vector<HalfEdgeEdge *> HalfEdgeFace::getEdges() {
     return edges;
 }
 
-void HalfEdgeFace::primitiveTranslate(const Eigen::Vector3f &offset) {
-    Primitive::primitiveTranslate(offset);
+void HalfEdgeFace::translate(const Eigen::Vector3f &offset) {
+    PolygonMesh *parent = edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
         v->position += offset;
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
+    parent->meshUpdate();
 }
 
-void HalfEdgeFace::primitiveScale(const Eigen::Vector3f &sc) {
-    Primitive::primitiveScale(sc);
+void HalfEdgeFace::scale(const Eigen::Vector3f &sc) {
+    PolygonMesh *parent = edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        transform.scaleOnPosition(sc, v->position);
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
+    parent->meshUpdate();
 }
 
-void HalfEdgeFace::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
-    Primitive::primitiveRotate(angle, axis);
+void HalfEdgeFace::rotate(float angle, const Eigen::Vector3f &axis) {
+    PolygonMesh *parent = edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        transform.rotateOnPosition(angle, axis, v->position);
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
+    parent->meshUpdate();
 }
 
-void HalfEdgeFace::primitiveTransform(const Eigen::Matrix4f &trans) {
+void HalfEdgeFace::trsTransform(const Eigen::Matrix4f &trans) {
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        transform.transformOnPosition(trans, v->position);
         v->centroid = v->position;
-        v->local_position = transform.mapFromWorldToLocalPoint(v->position);
     }
-    Primitive::primitiveTransform(trans);
 }
 
-void HalfEdgeFace::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    Primitive::createWidget(widget, layout, row, locker);
-    if (reflection::TypeInfo<HalfEdgeFace>::isMember("normal")) {
-        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        QLabel *label = createLabel(widget, "Normal");
-        layout->addWidget(label, row, 0, 1, 1);
-        createWidgets(widget, "normal", *this, widgets);
-        int i = 1;
-        for (auto &w : widgets) {
-            if (w.first == Vernon_DoubleSpinBox) {
-                static_cast<VernonDoubleSpinBox *>(w.second)->setValue(normal(i - 1));
-                layout->addWidget(w.second, row, i, 1, 1);
-            }
-            ++i;
-        }
-    }
-    ++row;
-}
-
-void HalfEdgeFace::rayIntersection(const Ray3f &ray, Intersection &intersection) {
+void HalfEdgeFace::rayIntersection(const Utils::Ray3f &ray, Utils::Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
     mesh_inter.t = std::numeric_limits<float>::max();
     std::vector<HalfEdgeVertex *> vertices = getVertices();
@@ -325,4 +235,5 @@ void HalfEdgeFace::regionSelection(ViewField &region, SurfaceRelation &relation,
     }
 }
 
+} // namespace Geometry
 } // namespace Vernon

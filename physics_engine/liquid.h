@@ -6,8 +6,7 @@
 #include "physical_element.h"
 
 namespace Vernon {
-
-class Plane;
+namespace PhysicsEngine {
 
 // reference: Water Wave Packets, siggraph17
 
@@ -64,8 +63,8 @@ struct WavePacket {
 
 class Liquid : public PhysicalElement {
 public:
-    Liquid(BoundBoxType type = AXIS_ALIGNED_BOX);
-    Liquid(Object *o);
+    Liquid(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
+    Liquid(Geometry::Object *o);
     float evalPhi(float u, float v);
     float evalPhi(Eigen::Vector3f &x);
     void subdividePacket(float delta_t);
@@ -85,6 +84,7 @@ public:
     std::unordered_set<int> packet_id_usage;
 };
 
+}
 } // namespace Vernon
 
 #endif

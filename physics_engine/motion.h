@@ -9,12 +9,13 @@
 #include "rigid_body.h"
 
 namespace Vernon {
+namespace PhysicsEngine {
 
 class Motion {
 public:
     Motion() {}
     void setFrame(float fps);
-    void addObject(std::shared_ptr<Object> &obj);
+    void addObject(std::shared_ptr<Geometry::Object> &obj);
     void collisionHanlde(std::shared_ptr<PhysicalElement> &pe1, std::shared_ptr<PhysicalElement> &pe2);
     void reset();
     void update();
@@ -24,6 +25,7 @@ private:
     float frame_interval;
 };
 
+}
 } // namespace Vernon
 
 #endif // MOTION_H

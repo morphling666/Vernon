@@ -10,8 +10,9 @@
 #include <opencv2/opencv.hpp>
 
 namespace Vernon {
+namespace Render {
 
-enum UniformType { MATRIX4x4, MATRIX3x3, VECTOR4, VECTOR3, VECTOR2, SCALE_FLOAT, SCALE_INT, SAMPLER2D };
+enum UniformType { MATRIX4x4, MATRIX3x3, VECTOR4, VECTOR3, VECTOR2, SCALAR_FLOAT, SCALAR_INT, SAMPLER2D };
 
 class Shader {
 public:
@@ -31,6 +32,7 @@ private:
     std::unordered_set<int> sampler_id;
 };
 
+} // namespace Render
 } // namespace Vernon
 
 #endif

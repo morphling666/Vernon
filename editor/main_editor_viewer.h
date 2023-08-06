@@ -1,9 +1,9 @@
 #ifndef MAIN_EDITOR_VIEWER_H
 #define MAIN_EDITOR_VIEWER_H
 
-#include "Scene.h"
 #include "geometry/voronoi/voronoi.h"
 #include "main_editor_proxy.h"
+#include "scene.h"
 #include "utils/gltf.h"
 #include "utils/graph.h"
 #include "utils/kdtree.h"
@@ -59,7 +59,9 @@ public:
     void paintEvent(QPaintEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
     // void setUI(Ui::MainEditor *main_ui) { ui = main_ui; }
-    inline std::unordered_map<int, std::shared_ptr<Vernon::Object>> &getObjects() { return proxy.getObjects(); }
+    inline std::unordered_map<int, std::shared_ptr<Vernon::Geometry::Object>> &getObjects() {
+        return proxy.getObjects();
+    }
     // Ui::MainEditor *getUI() { return ui; }
     virtual ~MainEditorViewer();
 
@@ -70,7 +72,7 @@ public:
     float time_stamp = 0.0f;
     unsigned long long prev_timpstamp = 0;
     // std::unique_ptr<Vernon::Scene> scene;
-    Vernon::Voronoi *voro;
+    Vernon::Geometry::Voronoi *voro;
     QPointF press_pos;
     QPointF move_pos;
     QPointF release_pos;
@@ -80,10 +82,9 @@ public:
     QTimer *timer;
     RenderThread *render_thread;
     QMenu menu;
-    std::unordered_map<std::string, uint32_t> cmd_map;
     bool is_run = false;
     // public slots:
-    void loadObject(string &filename);
+    void loadObject(std::string &filename);
     void setRenderMode(int mode);
     void reconstruct_mesh(std::string &points_cloud_file);
     void load_gltf(std::string &gltf_file);

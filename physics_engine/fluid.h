@@ -6,15 +6,14 @@
 #include "physical_element.h"
 
 namespace Vernon {
+namespace PhysicsEngine {
 
 enum FluidSolver { SHALLOW_WAVE, SPH };
 
-class Plane;
-
 class Fluid : public PhysicalElement {
 public:
-    Fluid(BoundBoxType type = AXIS_ALIGNED_BOX);
-    Fluid(Object *o, FluidSolver st = SHALLOW_WAVE);
+    Fluid(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
+    Fluid(Geometry::Object *o, FluidSolver st = SHALLOW_WAVE);
     void initStatus();
     void resetStatus();
     void preprocessStatus(float delta_t);
@@ -34,6 +33,7 @@ public:
     size_t N;
 };
 
+}
 } // namespace Vernon
 
 #endif

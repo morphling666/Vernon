@@ -4,13 +4,12 @@
 #include "mesh/polygon_mesh.h"
 
 namespace Vernon {
-
+namespace Geometry {
 class Cube : public PolygonMesh {
 public:
-    Cube(Primitive *parent_ = nullptr);
-    Cube(float w, float h, float d, Primitive *parent_ = nullptr);
-    Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero(),
-         Primitive *parent_ = nullptr);
+    Cube();
+    Cube(float w, float h, float d);
+    Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero());
     void changeToCoordinatesShader();
     void renderAsCoordinates(const Eigen::Vector3f &rgb);
     void quadMesh();
@@ -18,7 +17,7 @@ public:
     ~Cube();
 
 private:
-    Shader coord_shader;
+    Render::Shader coord_shader;
     float width;
     float height;
     float depth;
@@ -29,6 +28,7 @@ private:
     };
 };
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

@@ -16,7 +16,7 @@ SOURCES += \
     editor/*.cpp \
     editor/component/*.cpp \
     editor/material_editor/*.cpp \
-    Scene.cpp \
+    scene.cpp \
     main_editor_proxy.cpp \
     animation/animation.cpp \
     stroke/stroke.cpp \
@@ -28,8 +28,8 @@ SOURCES += \
     render/*.cpp \
     render/material/*.cpp \
     render/light/*.cpp \
-    physical_engine/*.cpp \
-    physical_engine/kinematic/*.cpp \
+    physics_engine/*.cpp \
+    physics_engine/kinematics/*.cpp \
     robotics/*.cpp \
     procedual_generator/*.cpp \
     reflection/*.cpp \
@@ -39,7 +39,7 @@ HEADERS += \
     editor/*.h \
     editor/component/*.h \
     editor/material_editor/*.h \
-    Scene.h \
+    scene.h \
     main_editor_proxy.h \
     types/types.h \
     animation/animation.h \
@@ -52,8 +52,8 @@ HEADERS += \
     render/*.h \
     render/material/*.h \
     render/light/*.h \
-    physical_engine/*.h \
-    physical_engine/kinematic/*.h \
+    physics_engine/*.h \
+    physics_engine/kinematics/*.h \
     robotics/*.h \
     procedual_generator/*.h \
     reflection/*.h \
