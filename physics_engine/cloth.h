@@ -7,14 +7,16 @@
 
 namespace Vernon {
 
+namespace PhysicsEngine {
+
 enum SolverType { IMPLICIT, PBD };
 
 struct RigidBody;
 
 class Cloth : public PhysicalElement {
 public:
-    Cloth(BoundBoxType type = AXIS_ALIGNED_BOX);
-    Cloth(Object *o, SolverType st = IMPLICIT);
+    Cloth(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
+    Cloth(Geometry::Object *o, SolverType st = IMPLICIT);
     void initStatus();
     void resetStatus();
     void preprocessStatus(float delta_t);
@@ -34,6 +36,7 @@ public:
     std::unordered_set<int> fixed_points;
 };
 
+}
 } // namespace Vernon
 
 #endif

@@ -1,15 +1,14 @@
 #include "polygon_mesh.h"
-#include "Scene.h"
+#include "scene.h"
 #include <fstream>
 using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
+namespace Geometry {
+PolygonMesh::PolygonMesh(Utils::TransformTreeSystem<Primitive> *sys) : Object(sys) { initShader(); }
 
-PolygonMesh::PolygonMesh(Primitive *parent_) : Object(parent_) { initShader(); }
-
-PolygonMesh::PolygonMesh(const std::string &objFilePath, Primitive *parent_) : Object(parent_) {
-    // loadObjectFile(objFilePath);
+PolygonMesh::PolygonMesh(const std::string &objFilePath, Utils::TransformTreeSystem<Primitive> *sys) : Object(sys) {
     ObjLoader obj_loader(objFilePath);
     obj_loader >> *this;
     initShader();
@@ -85,18 +84,18 @@ float voronoiAreaCompute(unique_ptr<vector<HalfEdgeEdge *>> edge_set, Vector3f &
     return A_mixed;
 }
 
-void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) {
+void PolygonMesh::rayIntersection(const Utils::Ray3f &ray, Utils::Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
     bvh.rayIntersect(ray, mesh_inter);
-    mesh_inter.obj_name = name;
-    if (intersection.type == OBJECT_INTERSECTION) {
+    mesh_inter.obj_name = _name;
+    if (intersection.type == Utils::OBJECT_INTERSECTION) {
         static_cast<ObjectIntersection &>(intersection).t = mesh_inter.t;
         static_cast<ObjectIntersection &>(intersection).is_hit = mesh_inter.is_hit;
         static_cast<ObjectIntersection &>(intersection).obj_name = mesh_inter.obj_name;
-    } else if (intersection.type == MESHFACE_INTERSECTION) {
+    } else if (intersection.type == Utils::MESHFACE_INTERSECTION) {
         // std::cout << "mesh inter name=" << mesh_inter.obj_name << std::endl;
         static_cast<MeshFaceIntersection &>(intersection) = mesh_inter;
-    } else if (intersection.type == MESHEDGE_INTERSECTION) {
+    } else if (intersection.type == Utils::MESHEDGE_INTERSECTION) {
         static_cast<MeshEdgeIntersection &>(intersection).is_hit = false;
         static_cast<MeshEdgeIntersection &>(intersection).t = 0;
         static_cast<MeshEdgeIntersection &>(intersection).obj_name = mesh_inter.obj_name;
@@ -109,7 +108,8 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
             for (int i = 0; i < vertex_size; ++i) {
                 int v1 = faces_index[mesh_inter.face_id][i];
                 int v2 = faces_index[mesh_inter.face_id][(i + 1) % vertex_size];
-                float dist = pointDistanceToLineSegment(hit_pos, vertex_map[v1]->position, vertex_map[v2]->position);
+                float dist =
+                    Utils::pointDistanceToLineSegment(hit_pos, vertex_map[v1]->position, vertex_map[v2]->position);
                 if (dist < min_dist) {
                     min_dist = dist;
                     id = std::pair<int, int>(v1, v2);
@@ -123,7 +123,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, Intersection &intersection) 
                 static_cast<MeshEdgeIntersection &>(intersection).edge_id = MeshEdge::getEdgeId(id.first, id.second);
             }
         }
-    } else if (intersection.type == MESHVERTEX_INTERSECTION) {
+    } else if (intersection.type == Utils::MESHVERTEX_INTERSECTION) {
         static_cast<MeshVertexIntersection &>(intersection).is_hit = false;
         static_cast<MeshVertexIntersection &>(intersection).t = 0;
         static_cast<MeshVertexIntersection &>(intersection).obj_name = mesh_inter.obj_name;
@@ -160,22 +160,22 @@ void PolygonMesh::regionSelection(ViewField &region, SurfaceRelation &relation,
         int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
         int size = static_cast<SurfaceObjectRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
-            static_cast<SurfaceObjectRelation &>(relation).obj_name.emplace_back(name);
+            static_cast<SurfaceObjectRelation &>(relation).obj_name.emplace_back(_name);
     } else if (relation.type == MESHFACE_RELATION) {
         int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
         int size = static_cast<SurfaceFaceRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
-            static_cast<SurfaceFaceRelation &>(relation).obj_name.emplace_back(name);
+            static_cast<SurfaceFaceRelation &>(relation).obj_name.emplace_back(_name);
     } else if (relation.type == MESHEDGE_RELATION) {
         int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
         int size = static_cast<SurfaceEdgeRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
-            static_cast<SurfaceEdgeRelation &>(relation).obj_name.emplace_back(name);
+            static_cast<SurfaceEdgeRelation &>(relation).obj_name.emplace_back(_name);
     } else if (relation.type == MESHVERTEX_RELATION) {
         int name_size = static_cast<SurfaceObjectRelation &>(relation).obj_name.size();
         int size = static_cast<SurfaceVertexRelation &>(relation).relation.size() - name_size;
         for (int i = 0; i < size; ++i)
-            static_cast<SurfaceVertexRelation &>(relation).obj_name.emplace_back(name);
+            static_cast<SurfaceVertexRelation &>(relation).obj_name.emplace_back(_name);
     }
 }
 
@@ -212,12 +212,12 @@ void PolygonMesh::saveToFile(const std::string &filename) {
 void PolygonMesh::renderVertex() {
     vertexShader.shaderBind();
     Camera *camera = viewers->getCamera();
-
-    vertexShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    vertexShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    vertexShader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     Eigen::Vector3f color(0.8f, 0.3f, 0.8f);
-    vertexShader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
 
     prepareForRender();
     GLuint EBO;
@@ -239,10 +239,10 @@ void PolygonMesh::renderVertex() {
 void PolygonMesh::renderEdge() {
     edgeShader.shaderBind();
     Camera *camera = viewers->getCamera();
-
-    edgeShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    edgeShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    edgeShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edgeShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
@@ -269,10 +269,10 @@ void PolygonMesh::renderEdge() {
 void PolygonMesh::renderNormal() {
     edgeShader.shaderBind();
     Camera *camera = viewers->getCamera();
-
-    edgeShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    edgeShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    edgeShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edgeShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
     unsigned int NVBO, NVAO;
     glGenVertexArrays(1, &NVAO);
@@ -306,50 +306,51 @@ void PolygonMesh::renderFace() {
     }*/
     return renderFlattenFace();
     Camera *camera = viewers->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &l : viewers->getLight()) {
         std::unique_ptr<Light> &light = l.second;
         if (!globalIllumination) {
             for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-                Shader &shader = mg->second.material->shader;
+                Render::Shader &shader = mg->second.material->shader;
                 shader.shaderBind();
-                shader.SetUniformLocation(&transparency, SCALE_FLOAT, 1, "transparency");
-                shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+                shader.SetUniformLocation(&_transparency, Render::SCALAR_FLOAT, 1, "transparency");
+                shader.SetUniformLocation(lightMVP.data(), Render::MATRIX4x4, 1, "depthMVP");
                 int shadowMap = shader.allocateSamplerID();
-                shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
+                shader.SetUniformLocation(&shadowMap, Render::SAMPLER2D, 1, "shadowMap");
 
-                Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+                Render::Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
-                shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-                shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-                shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+                shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+                shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+                shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
-                shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
-                shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(camera->position.data(), Render::VECTOR3, 1, "cameraPos");
+                shader.SetUniformLocation(light->position.data(), Render::VECTOR3, 1, "lightPos");
                 if (light->type == DIRECTIONAL_LIGHT) {
                     DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-                    shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(camera->direction.data(), Render::VECTOR3, 1, "lightDir");
                     // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
-                    shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+                    shader.SetUniformLocation(dl->radiance.data(), Render::VECTOR3, 1, "lightRadiance");
                 } else if (light->type == POINT_LIGHT) {
                     PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                    shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
-                    shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
-                    shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
-                    shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
+                    shader.SetUniformLocation(pl->intensity.data(), Render::VECTOR3, 1, "intensity");
+                    shader.SetUniformLocation(&pl->constant, Render::SCALAR_FLOAT, 1, "constant");
+                    shader.SetUniformLocation(&pl->linear, Render::SCALAR_FLOAT, 1, "linear");
+                    shader.SetUniformLocation(&pl->quadratic, Render::SCALAR_FLOAT, 1, "quadratic");
                 } else if (light->type == SPOT_LIGHT) {
                     SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
-                    shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
-                    shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
-                    shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
-                    shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
-                    shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
-                    shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
-                    shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
-                    shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
+                    shader.SetUniformLocation(sl->position.data(), Render::VECTOR3, 1, "lightPos");
+                    shader.SetUniformLocation(sl->direction.data(), Render::VECTOR3, 1, "lightDir");
+                    shader.SetUniformLocation(sl->intensity.data(), Render::VECTOR3, 1, "intensity");
+                    shader.SetUniformLocation(&sl->cutoff, Render::SCALAR_FLOAT, 1, "cutoff");
+                    shader.SetUniformLocation(&sl->outer_cutoff, Render::SCALAR_FLOAT, 1, "outer_cutoff");
+                    shader.SetUniformLocation(&sl->constant, Render::SCALAR_FLOAT, 1, "constant");
+                    shader.SetUniformLocation(&sl->linear, Render::SCALAR_FLOAT, 1, "linear");
+                    shader.SetUniformLocation(&sl->quadratic, Render::SCALAR_FLOAT, 1, "quadratic");
                 }
-                shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+                shader.SetUniformLocation(&(light->type), Render::SCALAR_INT, 1, "lightType");
                 prepareForRender();
-                shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
+                shader.SetUniformLocation(&mg->second.material->type, Render::SCALAR_INT, 1, "material_type");
                 mg->second.material->loadUniformData();
 
                 GLuint EBO;
@@ -367,43 +368,43 @@ void PolygonMesh::renderFace() {
             }
         } else {
             GlobalIllumionShader.shaderBind();
-            GlobalIllumionShader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
+            GlobalIllumionShader.SetUniformLocation(lightMVP.data(), Render::MATRIX4x4, 1, "lightMVP");
 
-            GlobalIllumionShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-            GlobalIllumionShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-            GlobalIllumionShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+            GlobalIllumionShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+            GlobalIllumionShader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+            GlobalIllumionShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
-            GlobalIllumionShader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "uCameraPos");
-            GlobalIllumionShader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            GlobalIllumionShader.SetUniformLocation(camera->position.data(), Render::VECTOR3, 1, "uCameraPos");
+            GlobalIllumionShader.SetUniformLocation(light->position.data(), Render::VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-                GlobalIllumionShader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "uLightDir");
-                GlobalIllumionShader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "uLightRadiance");
+                GlobalIllumionShader.SetUniformLocation(dl->direction.data(), Render::VECTOR3, 1, "uLightDir");
+                GlobalIllumionShader.SetUniformLocation(dl->radiance.data(), Render::VECTOR3, 1, "uLightRadiance");
             } else if (light->type == POINT_LIGHT) {
                 PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                GlobalIllumionShader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                GlobalIllumionShader.SetUniformLocation(pl->intensity.data(), Render::VECTOR3, 1, "intensity");
             }
-            GlobalIllumionShader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+            GlobalIllumionShader.SetUniformLocation(&(light->type), Render::SCALAR_INT, 1, "lightType");
 
             int diffuseMap = GlobalIllumionShader.allocateSamplerID();
-            GlobalIllumionShader.SetUniformLocation(&diffuseMap, SCALE_INT, 1, "uGDiffuse");
-            Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
+            GlobalIllumionShader.SetUniformLocation(&diffuseMap, Render::SCALAR_INT, 1, "uGDiffuse");
+            Render::Texture2D::bindTexture(GL_TEXTURE0 + diffuseMap, GL_TEXTURE_2D, gBuffer.diffuseTextureID);
 
             int depthMap = GlobalIllumionShader.allocateSamplerID();
-            GlobalIllumionShader.SetUniformLocation(&depthMap, SCALE_INT, 1, "uGDepth");
-            Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
+            GlobalIllumionShader.SetUniformLocation(&depthMap, Render::SCALAR_INT, 1, "uGDepth");
+            Render::Texture2D::bindTexture(GL_TEXTURE0 + depthMap, GL_TEXTURE_2D, gBuffer.depthTextureID);
 
             int normalMap = GlobalIllumionShader.allocateSamplerID();
-            GlobalIllumionShader.SetUniformLocation(&normalMap, SCALE_INT, 1, "uGNormalWorld");
-            Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
+            GlobalIllumionShader.SetUniformLocation(&normalMap, Render::SCALAR_INT, 1, "uGNormalWorld");
+            Render::Texture2D::bindTexture(GL_TEXTURE0 + normalMap, GL_TEXTURE_2D, gBuffer.normalTextureID);
 
             int shadowMap = GlobalIllumionShader.allocateSamplerID();
-            GlobalIllumionShader.SetUniformLocation(&shadowMap, SCALE_INT, 1, "uGShadow");
-            Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
+            GlobalIllumionShader.SetUniformLocation(&shadowMap, Render::SCALAR_INT, 1, "uGShadow");
+            Render::Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, gBuffer.shadowTextureID);
 
             int posMap = GlobalIllumionShader.allocateSamplerID();
-            GlobalIllumionShader.SetUniformLocation(&posMap, SCALE_INT, 1, "uGPosWorld");
-            Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
+            GlobalIllumionShader.SetUniformLocation(&posMap, Render::SCALAR_INT, 1, "uGPosWorld");
+            Render::Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gBuffer.posTextureID);
 
             prepareForRender();
 
@@ -426,49 +427,50 @@ void PolygonMesh::renderFace() {
 
 void PolygonMesh::renderFlattenFace() {
     Camera *camera = viewers->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &l : viewers->getLight()) {
         std::unique_ptr<Light> &light = l.second;
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-            Shader &shader = mg->second.material->shader;
+            Render::Shader &shader = mg->second.material->shader;
             shader.shaderBind();
-            shader.SetUniformLocation(&transparency, SCALE_FLOAT, 1, "transparency");
-            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+            shader.SetUniformLocation(&_transparency, Render::SCALAR_FLOAT, 1, "transparency");
+            shader.SetUniformLocation(lightMVP.data(), Render::MATRIX4x4, 1, "depthMVP");
             int shadowMap = shader.allocateSamplerID();
-            shader.SetUniformLocation(&shadowMap, SAMPLER2D, 1, "shadowMap");
+            shader.SetUniformLocation(&shadowMap, Render::SAMPLER2D, 1, "shadowMap");
 
-            Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
+            Render::Texture2D::bindTexture(GL_TEXTURE0 + shadowMap, GL_TEXTURE_2D, shadowMapTexture);
 
-            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-            shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+            shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
-            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
-            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            shader.SetUniformLocation(camera->position.data(), Render::VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), Render::VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
                 // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
-                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
-                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+                shader.SetUniformLocation(camera->direction.data(), Render::VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), Render::VECTOR3, 1, "lightRadiance");
             } else if (light->type == POINT_LIGHT) {
                 PointLight *pl = dynamic_cast<PointLight *>(light.get());
-                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
-                shader.SetUniformLocation(&pl->constant, SCALE_FLOAT, 1, "constant");
-                shader.SetUniformLocation(&pl->linear, SCALE_FLOAT, 1, "linear");
-                shader.SetUniformLocation(&pl->quadratic, SCALE_FLOAT, 1, "quadratic");
+                shader.SetUniformLocation(pl->intensity.data(), Render::VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, Render::SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, Render::SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, Render::SCALAR_FLOAT, 1, "quadratic");
             } else if (light->type == SPOT_LIGHT) {
                 SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
-                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
-                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
-                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
-                shader.SetUniformLocation(&sl->cutoff, SCALE_FLOAT, 1, "cutoff");
-                shader.SetUniformLocation(&sl->outer_cutoff, SCALE_FLOAT, 1, "outer_cutoff");
-                shader.SetUniformLocation(&sl->constant, SCALE_FLOAT, 1, "constant");
-                shader.SetUniformLocation(&sl->linear, SCALE_FLOAT, 1, "linear");
-                shader.SetUniformLocation(&sl->quadratic, SCALE_FLOAT, 1, "quadratic");
+                shader.SetUniformLocation(sl->position.data(), Render::VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), Render::VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), Render::VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, Render::SCALAR_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, Render::SCALAR_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, Render::SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, Render::SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, Render::SCALAR_FLOAT, 1, "quadratic");
             }
-            shader.SetUniformLocation(&(light->type), SCALE_INT, 1, "lightType");
+            shader.SetUniformLocation(&(light->type), Render::SCALAR_INT, 1, "lightType");
             prepareForFlattenRender();
-            shader.SetUniformLocation(&mg->second.material->type, SCALE_INT, 1, "material_type");
+            shader.SetUniformLocation(&mg->second.material->type, Render::SCALAR_INT, 1, "material_type");
             mg->second.material->loadUniformData();
 
             GLuint EBO;
@@ -497,10 +499,11 @@ void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id, const Eigen:
         ++i;
     }
     Eigen::Vector3f rgb = color;
-    vertex_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    vertex_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    vertex_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
-    vertex_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    vertex_hightlight_shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    vertex_hightlight_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    vertex_hightlight_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
+    vertex_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
     prepareForRender();
 
     GLuint EBO;
@@ -526,10 +529,11 @@ void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eige
         edge_id.emplace_back(id.second);
     }
     Eigen::Vector3f rgb = color;
-    edge_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    edge_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    edge_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
-    edge_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edge_hightlight_shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    edge_hightlight_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    edge_hightlight_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
+    edge_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
@@ -556,10 +560,11 @@ void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Ve
         }
     }
     Eigen::Vector3f rgb = color;
-    face_hightlight_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    face_hightlight_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    face_hightlight_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
-    face_hightlight_shader.SetUniformLocation((void *)color.data(), VECTOR3, 1, "color");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    face_hightlight_shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    face_hightlight_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    face_hightlight_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
+    face_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
@@ -641,97 +646,72 @@ void PolygonMesh::prepareForFlattenRender() {
     glEnableVertexAttribArray(5);
 }
 
-void PolygonMesh::primitiveTranslate(const Eigen::Vector3f &offset) {
-    Primitive::primitiveTranslate(offset);
+void PolygonMesh::translate(const Eigen::Vector3f &offset) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->updatePosition(Eigen::Vector3f::Ones());
+        it->second->position += offset;
     }
     meshUpdate();
 }
 
-void PolygonMesh::primitiveScale(const Eigen::Vector3f &sc) {
-    Primitive::primitiveScale(sc);
+void PolygonMesh::scale(const Eigen::Vector3f &sc) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->updatePosition(sc);
+        // it->second->updatePosition(sc);
     }
     meshUpdate();
 }
 
-void PolygonMesh::primitiveRotate(float angle, const Eigen::Vector3f &axis) {
-    Primitive::primitiveRotate(angle, axis);
+void PolygonMesh::rotate(float angle, const Eigen::Vector3f &axis) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->updatePosition(Eigen::Vector3f::Ones());
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::primitiveTransform(const Eigen::Matrix4f &trans) {
-    Primitive::primitiveTransform(trans);
-    Eigen::Vector3f translate_vec(trans(0, 3), trans(1, 3), trans(2, 3));
-    Eigen::Vector3f scale_vec;
-    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            rotation(i, j) = trans(i, j);
-        }
-    }
-    for (int i = 0; i < 3; ++i) {
-        scale_vec(i) = std::sqrt(rotation(0, i) * rotation(0, i) + rotation(1, i) * rotation(1, i) +
-                                 rotation(2, i) * rotation(2, i));
-    }
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            rotation(i, j) = rotation(i, j) / scale_vec(j);
-        }
-    }
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->updatePosition(scale_vec);
         // it->second->updatePosition(Eigen::Vector3f::Ones());
     }
     meshUpdate();
-    /*for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+}
+
+void PolygonMesh::rotate(const Eigen::Matrix3f &rotation) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        // it->second->updatePosition(Eigen::Vector3f::Ones());
+    }
+    meshUpdate();
+}
+
+void PolygonMesh::trsTransform(const Eigen::Matrix4f &trans) {
+    Eigen::Vector3f translate_vec;
+    Eigen::Vector3f scale_vec;
+    Eigen::Matrix3f rotation;
+    Utils::detachTransform(trans, translate_vec, rotation, scale_vec);
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        // it->second->updatePosition(scale_vec);
+    }
+    meshUpdate();
+}
+
+void PolygonMesh::generalTransform(const Eigen::Matrix4f &trans) {
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector4f tmp(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
         tmp = trans * tmp;
-        it->second->position = tmp.head<3>();
+        it->second->position = tmp.head<3>() / tmp(3);
     }
-    meshUpdate();*/
+    meshUpdate();
 }
 
-void PolygonMesh::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    Object::createWidget(widget, layout, row, locker);
-    QLabel *vertex_label = createLabel(widget, "Vertex Number: " + std::to_string(vertex_map.size()));
-    layout->addWidget(vertex_label, row, 0, 1, 2);
-    ++row;
-    QLabel *edge_label = createLabel(widget, "Edge Number: " + std::to_string(unique_edge_map.size()));
-    layout->addWidget(edge_label, row, 0, 1, 2);
-    ++row;
-    QLabel *face_label = createLabel(widget, "Face Number: " + std::to_string(face_map.size()));
-    layout->addWidget(face_label, row, 0, 1, 2);
-    ++row;
-    int genus = 1 - (vertex_map.size() + face_map.size() - unique_edge_map.size()) / 2;
-    QLabel *genus_label = createLabel(widget, "Genus Number: " + std::to_string(genus));
-    layout->addWidget(genus_label, row, 0, 1, 2);
-    ++row;
-}
-
-void PolygonMesh::applyMaterial(const shared_ptr<Material> &material) {
+void PolygonMesh::applyMaterial(const shared_ptr<Render::Material> &material) {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
         it->second.material = material;
     }
 }
 
-void PolygonMesh::applyMaterial(const shared_ptr<Material> &material, const string &mesh_group_name) {
+void PolygonMesh::applyMaterial(const shared_ptr<Render::Material> &material, const string &mesh_group_name) {
     material_group[mesh_group_name].material = material;
 }
 
 void PolygonMesh::resetMaterial() {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
         // it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
-        it->second.material = MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
+        it->second.material = Render::MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
     }
 }
 
-void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicalElement> &pe) {
+void PolygonMesh::applyPhysicalTrait(const shared_ptr<PhysicsEngine::PhysicalElement> &pe) {
     //    physical_elem = pe;
     //    physical_elem->bindObject(this);
 }
@@ -746,10 +726,10 @@ void PolygonMesh::renderSilhouette() {
     findSilhouette();
     edgeShader.shaderBind();
     Camera *camera = viewers->getCamera();
-
-    edgeShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    edgeShader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    edgeShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    edgeShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    edgeShader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    edgeShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     prepareForRender();
     GLuint EBO;
     glGenBuffers(1, &EBO);
@@ -782,7 +762,7 @@ void PolygonMesh::renderShadowMap() {
 }
 
 void PolygonMesh::renderGBuffers() {
-    Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
+    Render::Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadowMapTexture);
     prepareForRender();
 
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
@@ -859,9 +839,7 @@ void PolygonMesh::buildHierachyBoundBox() {
     float max_y = -min_y;
     float max_z = -min_z;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector4f tmp_vertex(it->second->position(0), it->second->position(1), it->second->position(2), 1.0);
-        // tmp_vertex = transform.getModelMatrix() * tmp_vertex;
-        vertex_position[it->first] = Vector3f(tmp_vertex.x(), tmp_vertex.y(), tmp_vertex.z());
+        Eigen::Vector3f &tmp_vertex = it->second->position;
         min_x = tmp_vertex.x() < min_x ? tmp_vertex.x() : min_x;
         min_y = tmp_vertex.y() < min_y ? tmp_vertex.y() : min_y;
         min_z = tmp_vertex.z() < min_z ? tmp_vertex.z() : min_z;
@@ -873,12 +851,7 @@ void PolygonMesh::buildHierachyBoundBox() {
     aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
     auto begin = std::chrono::steady_clock::now();
     auto begin_ms = chrono::duration_cast<chrono::milliseconds>(begin.time_since_epoch());
-    //    min_x = numeric_limits<float>::max();
-    //    min_y = numeric_limits<float>::max();
-    //    min_z = numeric_limits<float>::max();
-    //    max_x = -min_x;
-    //    max_y = -min_y;
-    //    max_z = -min_z;
+
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         int face_id = it->first;
         min_x = numeric_limits<float>::max();
@@ -888,19 +861,20 @@ void PolygonMesh::buildHierachyBoundBox() {
         max_y = -min_y;
         max_z = -min_z;
         for (auto &v_id : faces_index[face_id]) {
-            min_x = vertex_position[v_id].x() < min_x ? vertex_position[v_id].x() : min_x;
-            min_y = vertex_position[v_id].y() < min_y ? vertex_position[v_id].y() : min_y;
-            min_z = vertex_position[v_id].z() < min_z ? vertex_position[v_id].z() : min_z;
+            Eigen::Vector3f &vertex_position = vertex_map[v_id]->position;
+            min_x = vertex_position.x() < min_x ? vertex_position.x() : min_x;
+            min_y = vertex_position.y() < min_y ? vertex_position.y() : min_y;
+            min_z = vertex_position.z() < min_z ? vertex_position.z() : min_z;
 
-            max_x = vertex_position[v_id].x() > max_x ? vertex_position[v_id].x() : max_x;
-            max_y = vertex_position[v_id].y() > max_y ? vertex_position[v_id].y() : max_y;
-            max_z = vertex_position[v_id].z() > max_z ? vertex_position[v_id].z() : max_z;
+            max_x = vertex_position.x() > max_x ? vertex_position.x() : max_x;
+            max_y = vertex_position.y() > max_y ? vertex_position.y() : max_y;
+            max_z = vertex_position.z() > max_z ? vertex_position.z() : max_z;
         }
         it->second->aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
     }
     bvh.clear();
     bvh.buildBVHTree(
-        face_map.begin(), face_map.end(), [](auto it) { return it->second; }, face_map.size(), BVHTree::HLBVH);
+        face_map.begin(), face_map.end(), [](auto it) { return it->second; }, face_map.size(), Utils::BVHTree::HLBVH);
 
     auto end = std::chrono::steady_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
@@ -920,7 +894,7 @@ void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {
     grids.v[7] = Vector3f(grids.v[4](0), grids.v[4](1), grids.v[4](2) + grid_len);
 }
 
-void generateGrids(BoundBox3f &bb, ImplicitSurface *surface, float grid_len, vector<Grid> &grids) {
+void generateGrids(Utils::BoundBox3f &bb, ImplicitSurface *surface, float grid_len, vector<Grid> &grids) {
     Vector3f min_vert = bb.minVertex;
     Vector3f max_vert = bb.maxVertex;
     float truncation = 0.16;
@@ -1035,8 +1009,8 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
         }
     }
     file.close();
-    KdTree kd_tree(points);
-    BoundBox3f bb(points.begin(), points.end());
+    Utils::KdTree kd_tree(points);
+    Utils::BoundBox3f bb(points.begin(), points.end());
     Graph g;
     float eps = 0.05f;
     int Nbhd = 10;
@@ -1201,15 +1175,16 @@ void PolygonMesh::reconstructMesh(const string &pointsCloudFilePath) {
     //    }
 }
 
-void PolygonMesh::generateImplicitSurface(const BoundBox3f &region, int level, unique_ptr<ImplicitSurface> &surface) {
+void PolygonMesh::generateImplicitSurface(const Utils::BoundBox3f &region, int level,
+                                          unique_ptr<ImplicitSurface> &surface) {
     unique_ptr<MarchingCubes> mc = make_unique<MarchingCubes>(region, level);
-    unique_ptr<vector<OctreeNode *>> nodeList = mc->octree->getLeefNode();
+    unique_ptr<vector<Utils::OctreeNode *>> nodeList = mc->octree->getLeefNode();
     int vertex_idx = 0;
     int face_idx = 0;
     map<Vector3f, int, Vector3fCmp> v_map;
 
     for (size_t i = 0; i < nodeList->size(); ++i) {
-        OctreeNode *node = nodeList->at(i);
+        Utils::OctreeNode *node = nodeList->at(i);
         int cubeindex = 0;
         vector<Vector3f> v(8, Vector3f::Zero());
         v[0] = Vector3f(node->x_range.first, node->y_range.first, node->z_range.first);
@@ -1472,7 +1447,7 @@ void PolygonMesh::reset() {
 
 PolygonMesh::~PolygonMesh() {
     reset();
-    VERNON_LOG(INFO) << "polygon mesh deconstruction" << endl;
+    VernonLogging.getLogger("Geometry").VDebug("PolygonMesh {} deconstruction", _name);
 }
 
 void PolygonMesh::deepCopyWithMesh(const PolygonMesh &mesh) {
@@ -1953,7 +1928,6 @@ void PolygonMesh::meshFinalized() {
     // std::cout<<"2"<<std::endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        it->second->setParent(this);
         centroid += it->second->position;
         unique_ptr<vector<HalfEdgeEdge *>> adj_edges = getAdjacentEdge(i);
         // cout<<"adj edge="<<adj_edges->size()<<endl;
@@ -1967,13 +1941,11 @@ void PolygonMesh::meshFinalized() {
     }
     // std::cout<<"3"<<std::endl;
     centroid /= vertex_map.size();
-    transform.setOrigin(centroid);
-    // transform.setOrigin(Eigen::Vector3f::Zero());
+    transform.origin = centroid;
     edge_pair.clear();
     // std::cout<<"4"<<std::endl;
     for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
         std::pair<int, int> uv = MeshEdge::getEdgeEndPoint(it->first);
-        it->second->setParent(this);
         int u = uv.first;
         int v = uv.second;
         EdgePair edgePair(u, v);
@@ -1986,7 +1958,6 @@ void PolygonMesh::meshFinalized() {
     // std::cout<<"5"<<std::endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
-        it->second->local_position = it->second->position - centroid;
         render_buffer[i * 16] = vertex_map[i]->position.x();
         render_buffer[i * 16 + 1] = vertex_map[i]->position.y();
         render_buffer[i * 16 + 2] = vertex_map[i]->position.z();
@@ -2004,8 +1975,6 @@ void PolygonMesh::meshFinalized() {
         // joint size
         render_buffer[i * 16 + 15] = (float)joint_size;
     }
-    // Texture tex;
-    // std::cout<<"6"<<std::endl;
     flatten_render_buffer.clear();
     int unique_vertex_idx = 0;
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
@@ -2014,7 +1983,6 @@ void PolygonMesh::meshFinalized() {
         for (auto face_iter = group->second.face_index.begin(); face_iter != group->second.face_index.end();
              ++face_iter) {
             int j = *face_iter;
-            face_map[j]->setParent(this);
             int face_vertex_size = faces_index[j].size();
             for (int i = 1; i < face_vertex_size - 1; ++i) {
                 int index_0 = faces_index[j][0];
@@ -2173,7 +2141,7 @@ int PolygonMesh::allocateVertexID() {
     vector<int> nums;
     for (auto &vertex_id : vertex_index_usage)
         nums.emplace_back(vertex_id);
-    return firstMissingPositive(nums);
+    return Utils::firstMissingPositive(nums);
 }
 
 void PolygonMesh::addVertex(int idx, const Eigen::Vector3f &vert, const string &mesh_group_name) {
@@ -2182,7 +2150,7 @@ void PolygonMesh::addVertex(int idx, const Eigen::Vector3f &vert, const string &
         vertex_map[idx]->position = vert;
         return;
     }
-    HalfEdgeVertex *vertex = new HalfEdgeVertex(idx, vert);
+    HalfEdgeVertex *vertex = new HalfEdgeVertex(idx, vert, this);
     vertex_map[idx] = vertex;
     if (idx > max_vert_idx - 1)
         max_vert_idx = idx + 1;
@@ -2403,17 +2371,17 @@ int PolygonMesh::allocateFaceID() {
     vector<int> nums;
     for (auto &face_id : face_index_usage)
         nums.emplace_back(face_id);
-    return firstMissingPositive(nums);
+    return Utils::firstMissingPositive(nums);
 }
 
-VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const string &mesh_group_name) {
+int PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const string &mesh_group_name) {
     if (face_map.find(idx) != face_map.end()) {
         cout << "face " << idx << "is existed" << endl;
-        return VERNON_ERROR;
+        return -1;
     }
     if (vert_idx.size() < 3) {
         cout << "vertex number is less than 3" << endl;
-        return VERNON_ERROR;
+        return -1;
     }
     // cout<<"face idx="<<idx<<endl;
     HalfEdgeFace *face = NULL;
@@ -2431,7 +2399,7 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
         if (edge_it != edge_map.end()) {
             if (edge_it->second->face != NULL) {
                 cout << "edge dup, lead to unmanifold, will not add face" << endl;
-                return VERNON_ERROR;
+                return -1;
             }
         }
     }
@@ -2539,12 +2507,12 @@ VernonResult PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const st
     max_face_idx = faces_index.size();
     material_group[mesh_group_name].face_index.insert(idx);
     face_index_usage.insert(idx);
-    return VERNON_SUCCESS;
+    return 0;
 }
 
 int PolygonMesh::addFace(const std::vector<int> &vert_idx, const std::string &mesh_group_name) {
     int face_idx = allocateFaceID();
-    if (addFace(face_idx, vert_idx, mesh_group_name))
+    if (!addFace(face_idx, vert_idx, mesh_group_name))
         return face_idx;
     return -1;
 }
@@ -3311,7 +3279,7 @@ void PolygonMesh::generateUVMap() {
     int n = boundry.boundry.size();
     cout << "boundry=" << n << endl;
     if (!n) {
-        VERNON_LOG(INFO) << "PolygonMesh should be cut" << endl;
+        VernonLogging.getLogger("Geometry").VWarning("PolygonMesh {} has no boundry, should be cut first", _name);
         return;
     }
     // Tutte algorithm with fix boundry (circle)
@@ -3394,8 +3362,8 @@ void PolygonMesh::updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::Vect
         Vector3f U3 = uv_mapping->vertex_map[faces_index[it->first][2]]->position;
         // symmetric Dirichlet energy
         // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
-        float orig_area = triangleArea<3>(p1, p2, p3);
-        float param_area = triangleArea<3>(U1, U2, U3);
+        float orig_area = Utils::triangleArea<3>(p1, p2, p3);
+        float param_area = Utils::triangleArea<3>(U1, U2, U3);
 
         float detP = 2.0 * orig_area;
         float dotP = (p3 - p1).dot(p2 - p1);
@@ -4021,8 +3989,8 @@ void PolygonMesh::firstOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vector
                 // cout<<"mat="<<mat<<endl;
                 // symmetric Dirichlet energy
                 // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
-                float orig_area = triangleArea<3>(p1, p2, p3);
-                float param_area = triangleArea<3>(U1, U2, U3);
+                float orig_area = Utils::triangleArea<3>(p1, p2, p3);
+                float param_area = Utils::triangleArea<3>(U1, U2, U3);
                 float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
                 float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
                                (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
@@ -4169,8 +4137,8 @@ void PolygonMesh::secondOrderSolver(MatrixXf &Hessian, VectorXf &gradient, Vecto
                 // cout<<"mat="<<mat<<endl;
                 // symmetric Dirichlet energy
                 // (1 + sigma1^-2 + sigma2-2)(sigma1^2 + sigma2^2)
-                float orig_area = triangleArea<3>(p1, p2, p3);
-                float param_area = triangleArea<3>(U1, U2, U3);
+                float orig_area = Utils::triangleArea<3>(p1, p2, p3);
+                float param_area = Utils::triangleArea<3>(U1, U2, U3);
                 float term1 = 1.0 + pow(orig_area, 2.0) / pow(param_area, 2.0);
                 float term2 = ((u3 - u1).squaredNorm() * (p2 - p1).squaredNorm() +
                                (u2 - u1).squaredNorm() * (p3 - p1).squaredNorm()) /
@@ -4430,4 +4398,5 @@ void PolygonMesh::scalePoints(int width, int height) {
     }
 }
 
+} // namespace Geometry
 } // namespace Vernon

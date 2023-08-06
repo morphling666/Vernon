@@ -2,18 +2,26 @@
 #include <cstdlib>
 #include <ctime>
 
-using namespace std;
-
 namespace Vernon {
 
-Logger::Logger(LoggerLevel l, const std::string &filename) : level(l), file_type(USER_FILE), log_filename(filename) {
-    log_file.open(log_filename, ios_base::app);
+Logger::Logger(const std::string_view &name)
+    : logger_name(name), level(WARNING), message_format(LOGGING_MESSAGE), stream_type(STANDARD_OUT) {}
+
+void Logger::setStream(LoggerStreamType type, const std::string &filename) {
+    stream_type = type;
+    if (type == USER_FILE) {
+        if (file_path.has_value()) {
+            if (log_file.is_open() && file_path.value() != filename) {
+                log_file.close();
+            }
+        }
+        file_path = filename;
+        log_file.open(file_path.value(), std::ios_base::app);
+    }
 }
 
-Logger::Logger(LoggerLevel l, LoggerFileType type) : level(l), file_type(type) {}
-
 std::ostream &Logger::getStream() {
-    switch (file_type) {
+    switch (stream_type) {
     case STANDARD_OUT:
         return std::cout;
     case STANDARD_ERR:
@@ -25,36 +33,40 @@ std::ostream &Logger::getStream() {
     }
 }
 
-std::ostream &Logger::stream(const int line, const std::string &function) {
+std::string Logger::getCurrentTimeString() {
     time_t tm;
     time(&tm);
-    char time_string[128];
-    ctime_r(&tm, time_string);
-    std::string prefix_out(time_string);
-    prefix_out[prefix_out.size() - 1] = ' ';
-    prefix_out += "in " + function + ", line: " + std::to_string(line);
-    getStream() << prefix_out;
+    char time_str[128];
+    ctime_r(&tm, time_str);
+    std::string time_string(time_str);
+    time_string[time_string.length() - 1] = ' ';
+    return time_string;
+}
+
+std::string Logger::getLoggingLevelString() {
+    std::string level_str = " [UNKNOW]: ";
     switch (level) {
+    case DEBUG:
+        level_str = " [DEBUG]: ";
+        break;
     case INFO:
-        getStream() << " [INFO]: " << std::flush;
+        level_str = " [INFO]: ";
         break;
     case WARNING:
-        getStream() << " [WARN]: " << std::flush;
+        level_str = " [WARNING]: ";
         break;
     case ERROR:
-        getStream() << " [ERROR]: " << std::flush;
+        level_str = " [ERROR]: ";
         break;
     case FATAL:
-        getStream() << " [FATAL]: " << std::flush;
+        level_str = " [FATAL]: ";
         break;
-    default:
-        getStream() << " [UNKNOW]: " << std::flush;
     }
-    return getStream();
+    return level_str;
 }
 
 Logger::~Logger() {
-    if (file_type == USER_FILE && log_file.is_open())
+    if (stream_type == USER_FILE && log_file.is_open())
         log_file.close();
 }
 

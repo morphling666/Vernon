@@ -3,7 +3,7 @@ using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
-
+namespace Geometry {
 TriangleMesh::TriangleMesh() {}
 
 void TriangleMesh::loopSubdivision() {
@@ -104,5 +104,5 @@ void TriangleMesh::subdivision(SubdivisionType type, int level) {
 }
 
 TriangleMesh::~TriangleMesh() {}
-
+} // namespace Geometry
 } // namespace Vernon

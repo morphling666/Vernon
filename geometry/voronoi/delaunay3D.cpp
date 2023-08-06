@@ -2,6 +2,7 @@
 #include "render/camera.h"
 
 namespace Vernon {
+namespace Geometry {
 namespace Delaunay {
 
 float Delaunay3D::inSphere(int t_id, const Eigen::Vector3f &u) {
@@ -161,7 +162,7 @@ bool Delaunay3D::outsideTriangulation(int v_id) {
 }
 
 void Delaunay3D::giantTetrahedronImpl() {
-    BoundBox3f box(points.begin(), points.end());
+    Utils::BoundBox3f box(points.begin(), points.end());
     // normal.x() * (x-box.maxVertex.x()) + normal.y() * (y-box.maxVertex.y()) + normal.z() * (z-box.maxVertex.z())=0;
     Eigen::Vector3f giant_tetra_vertex[4];
     giant_tetra_vertex[0] = box.minVertex;
@@ -598,9 +599,9 @@ void Delaunay3D::render(Camera *camera) {
     GLuint VAO, VBO, EBO;
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     edge_shader.shaderBind();
-    edge_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    edge_shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-    edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    edge_shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    edge_shader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
+    edge_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -625,16 +626,16 @@ void Delaunay3D::render(Camera *camera) {
     edge_shader.shaderRelease();
 
     face_shader.shaderBind();
-    face_shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    face_shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-    face_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    face_shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    face_shader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
+    face_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     Eigen::Vector3f ambient_color = Eigen::Vector3f(0.005, 0.005, 0.005);
     Eigen::Vector3f diffuse_color = Eigen::Vector3f(0.5, 0.5, 0.5);
     Eigen::Vector3f specular_color = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
-    face_shader.SetUniformLocation(ambient_color.data(), VECTOR3, 1, "ka");
-    face_shader.SetUniformLocation(diffuse_color.data(), VECTOR3, 1, "kd");
-    face_shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
-    face_shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+    face_shader.SetUniformLocation(ambient_color.data(), Render::VECTOR3, 1, "ka");
+    face_shader.SetUniformLocation(diffuse_color.data(), Render::VECTOR3, 1, "kd");
+    face_shader.SetUniformLocation(camera->position.data(), Render::VECTOR3, 1, "cameraPos");
+    face_shader.SetUniformLocation(camera->direction.data(), Render::VECTOR3, 1, "lightDir");
 
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -664,7 +665,7 @@ void Delaunay3D::refineTetrahedralize() {}
 void Delaunay3D::addVertex(int idx, const Eigen::Vector3f &v) { vertex_map[idx] = new Vertex{v, idx}; }
 // 0,1,2 3   1,3,2,0   3,1,0,2  2,3,0,1
 int Delaunay3D::addTetrahedron(const std::array<int, 4> &vertex) {
-    int idx = firstMissingNonNegative(tetrahedral_idx);
+    int idx = Utils::firstMissingNonNegative(tetrahedral_idx);
     OrientFacet *facets[4];
     Vertex *vertex_of_facet[4];
     int faces_index[4][4] = {{0, 1, 2, 3}, {1, 3, 2, 0}, {3, 1, 0, 2}, {2, 3, 0, 1}};
@@ -745,5 +746,5 @@ int Delaunay3D::adjacentVertex(int facet_id) {}
 int Delaunay3D::adjacentFacet(int vertex_id) {}
 
 } // namespace Delaunay
-
+} // namespace Geometry
 } // namespace Vernon

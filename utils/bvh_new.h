@@ -1,7 +1,7 @@
 #ifndef BVH_H
 #define BVH_H
 
-#include "boundbox_new.h"
+#include "boundbox.h"
 #include "geometry/primitive.h"
 #include "view_field.h"
 //#include "memory_arena.h"
@@ -9,13 +9,14 @@
 #include "utils.h"
 
 namespace Vernon {
+namespace Utils {
 
 struct MortonCode {
     MortonCode() {
         prim = nullptr;
         morton_code = 0;
     }
-    MortonCode(const VernonVector3 &v) { EncodeMorton3(v); }
+    MortonCode(const Eigen::Vector3f &v) { EncodeMorton3(v); }
     inline uint32_t LeftShift3(uint32_t x) {
         if (x == (1 << 10))
             --x;
@@ -25,7 +26,7 @@ struct MortonCode {
         x = (x | (x << 2)) & 0b00001001001001001001001001001001;
         return x;
     }
-    inline void EncodeMorton3(const VernonVector3 &v) {
+    inline void EncodeMorton3(const Eigen::Vector3f &v) {
         morton_code = (LeftShift3(v.z()) << 2) | (LeftShift3(v.y()) << 1) | LeftShift3(v.x());
     }
     uint32_t morton_code;
@@ -351,9 +352,9 @@ public:
         //            mortons[i].EncodeMorton3(offset * morton_scale);
         //            mortons[i].prim = primitives[i];
         //        }
-        parallel::parallelFor(0, prim_size, [&](int i) {
+        Parallel::parallelFor(0, prim_size, [&](int i) {
             float morton_scale = 1024;
-            VernonVector3 offset = res.normalization(primitives[i]->centroid);
+            Eigen::Vector3f offset = res.normalization(primitives[i]->centroid);
             mortons[i].EncodeMorton3(offset * morton_scale);
             mortons[i].prim = primitives[i];
         });
@@ -382,7 +383,7 @@ public:
         //                                               treelet.primitive_size, nodes_created, first_prim_offset);
         //            atomic_nodes += nodes_created;
         //        }
-        parallel::parallelFor(0, treelets.size(), [&](int i) {
+        Parallel::parallelFor(0, treelets.size(), [&](int i) {
             BVHTreelet &treelet = treelets[i];
             int nodes_created = 0;
             // total 30 bits, we use higher 12 bits for one cluster, subdivide from bit 28 to bit 0
@@ -550,5 +551,6 @@ public:
     int total_nodes;
 };
 
+} // namespace Utils
 } // namespace Vernon
 #endif

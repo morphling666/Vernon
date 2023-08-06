@@ -1,11 +1,9 @@
 #include "erosion.h"
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
 
-Erosion::Erosion(shared_ptr<PolygonMesh> &m, vector<float> &h, vector<Eigen::Vector3f> &pos, vector<float> &lift,
-                 int sim_step)
+Erosion::Erosion(std::shared_ptr<Geometry::PolygonMesh> &m, std::vector<float> &h, std::vector<Eigen::Vector3f> &pos,
+                 std::vector<float> &lift, int sim_step)
     : step(sim_step) {
     mesh = m;
     int size = h.size();
@@ -37,7 +35,7 @@ void Erosion::run() {
             break;
         }
     }
-    unordered_map<int, HalfEdgeVertex *> &vertex = mesh->getVertices();
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex = mesh->getVertices();
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         // it->second->position = nodes_position[it->first];
         it->second->position.x() = nodes_position[it->first].x();
@@ -49,7 +47,7 @@ void Erosion::run() {
 
 void Erosion::thermalErosion(int node_index) {
     float talus_angle = 10.0;
-    std::unique_ptr<vector<HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
+    std::unique_ptr<std::vector<Geometry::HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
     int adj_edge_size = adj_edges->size();
     float ct = 0.1;
     for (int i = 0; i < adj_edge_size; ++i) {
@@ -68,15 +66,15 @@ void Erosion::hydraulicErosion(int node_index) {
     float Kd = 0.1;
     float Kc = 5.0;
     float Ks = 0.3;
-    std::unique_ptr<vector<HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
+    std::unique_ptr<std::vector<Geometry::HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
     int adj_edge_size = adj_edges->size();
     if (!adj_edge_size)
         return;
     std::vector<int> candidate_vert;
-    Vector2f cur_pos(nodes_position[node_index].x(), nodes_position[node_index].y());
+    Eigen::Vector2f cur_pos(nodes_position[node_index].x(), nodes_position[node_index].y());
     for (int i = 0; i < adj_edge_size; ++i) {
         int vert_idx = adj_edges->at(i)->vertex->vertex_id;
-        Vector2f adj_pos(nodes_position[vert_idx].x(), nodes_position[vert_idx].y());
+        Eigen::Vector2f adj_pos(nodes_position[vert_idx].x(), nodes_position[vert_idx].y());
         float slop = (nodes_position[node_index].z() - nodes_position[vert_idx].z()) / (cur_pos - adj_pos).norm();
         if (slop > 0.0)
             candidate_vert.emplace_back(vert_idx);

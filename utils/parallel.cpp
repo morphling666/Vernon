@@ -4,7 +4,7 @@
 #include <vector>
 namespace Vernon {
 
-namespace parallel {
+namespace Parallel {
 
 std::vector<std::thread> loop_threads;
 
@@ -41,6 +41,6 @@ void parallelFor(int begin, int end, std::function<void(int)> &&iter_func) {
     }
 }
 
-} // namespace parallel
+} // namespace Parallel
 
 } // namespace Vernon

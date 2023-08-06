@@ -1,16 +1,15 @@
 #include "cloth.h"
 #include "rigid_body.h"
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
+namespace PhysicsEngine {
 
-Cloth::Cloth(BoundBoxType type) {
+Cloth::Cloth(Utils::BoundBoxType type) {
     trait = CLOTH;
     box_type = type;
 }
 
-Cloth::Cloth(Object *o, SolverType st) {
+Cloth::Cloth(Geometry::Object *o, SolverType st) {
     obj = o;
     solver_type = st;
     trait = CLOTH;
@@ -18,15 +17,15 @@ Cloth::Cloth(Object *o, SolverType st) {
 
 void Cloth::initStatus() {
     if (!obj) {
-        cerr << "object uninitialized" << endl;
+        VernonLogging.getLogger("Cloth").VWarning("object has not been initialized");
         return;
     }
-    PolygonMesh *mesh = dynamic_cast<PolygonMesh *>(obj);
+    Geometry::PolygonMesh *mesh = dynamic_cast<Geometry::PolygonMesh *>(obj);
     mesh->getVertices(points);
     init_points = points;
     mesh->getNeighbourEdges(edges);
     for (auto it = points.begin(); it != points.end(); ++it) {
-        velocity[it->first] = Vector3f::Zero();
+        velocity[it->first] = Eigen::Vector3f::Zero();
     }
     fixed_points.insert(0);
     fixed_points.insert(2);
@@ -46,17 +45,17 @@ void Cloth::preprocessStatus(float delta_t) {
     }
 }
 
-void Cloth::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
+void Cloth::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {
     float dampling = 0.5;
     if (pe->trait == RIGID_BODY) {
-        shared_ptr<RigidBody> rigid = dynamic_pointer_cast<RigidBody>(pe);
-        if (rigid->box_type == SPHERE_BOX) {
-            Vector3f centroid = rigid->sbb.getCenter();
+        std::shared_ptr<RigidBody> rigid = std::dynamic_pointer_cast<RigidBody>(pe);
+        if (rigid->box_type == Utils::SPHERE_BOX) {
+            Eigen::Vector3f centroid = rigid->sbb.getCenter();
             float r = rigid->sbb.radius();
             for (auto it = points.begin(); it != points.end(); ++it) {
                 int i = it->first;
                 if (fixed_points.find(i) == fixed_points.end() && rigid->sbb.isInBox(points[i])) {
-                    Vector3f delta_v = (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
+                    Eigen::Vector3f delta_v = (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
                     delta_v *= dampling;
                     velocity[i] += delta_v;
                     points[i] = centroid + r * (points[i] - centroid).normalized();
@@ -66,11 +65,11 @@ void Cloth::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
     }
 }
 
-void Cloth::postprocessStatus() { dynamic_cast<PolygonMesh *>(obj)->updateVertex(points); }
+void Cloth::postprocessStatus() { dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(points); }
 
 void Cloth::resetStatus() {
     points = init_points;
-    dynamic_cast<PolygonMesh *>(obj)->updateVertex(init_points);
+    dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_points);
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         velocity[i].setZero();
@@ -82,7 +81,7 @@ void Cloth::implicitClothSolver(float delta_t) {
     float dampling = 0.97;
     float g = 9.8;
     // elasticity = 24.0f;
-    vector<Vector3f> points_bar(points.size(), Vector3f::Zero());
+    std::vector<Eigen::Vector3f> points_bar(points.size(), Eigen::Vector3f::Zero());
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         if (fixed_points.find(i) == fixed_points.end()) {
@@ -91,7 +90,7 @@ void Cloth::implicitClothSolver(float delta_t) {
         }
     }
     for (int k = 0; k < K; ++k) {
-        vector<Vector3f> gradient(points.size(), Vector3f::Zero());
+        std::vector<Eigen::Vector3f> gradient(points.size(), Eigen::Vector3f::Zero());
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
@@ -101,7 +100,7 @@ void Cloth::implicitClothSolver(float delta_t) {
         for (auto &edge : edges) {
             int u = edge.u;
             int v = edge.v;
-            Vector3f tmp = points[u] - points[v];
+            Eigen::Vector3f tmp = points[u] - points[v];
             float cur_len = tmp.lpNorm<1>();
             if (fixed_points.find(u) == fixed_points.end()) {
                 gradient[u] += elasticity * (1.0f - edge.length / cur_len) * tmp;
@@ -113,7 +112,7 @@ void Cloth::implicitClothSolver(float delta_t) {
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
-                gradient[i] -= Vector3f(0.0f, -mass * g, 0.0f);
+                gradient[i] -= Eigen::Vector3f(0.0f, -mass * g, 0.0f);
                 points[i] -= 1.0f / (mass / pow(delta_t, 2.0) + 4 * elasticity) * gradient[i];
             }
         }
@@ -131,29 +130,29 @@ void Cloth::PBDSolver(float delta_t) {
     float dampling = 0.97f;
     float g = 9.8;
     float a = 0.2;
-    vector<Vector3f> forces(points.size(), Vector3f(0.0f, -mass * g, 0.0f));
+    std::vector<Eigen::Vector3f> forces(points.size(), Eigen::Vector3f(0.0f, -mass * g, 0.0f));
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         if (fixed_points.find(i) == fixed_points.end()) {
             // points[i] += delta_t * velocity[i];
-            velocity[i] += Vector3f(0.0f, -g * delta_t, 0.0f);
+            velocity[i] += Eigen::Vector3f(0.0f, -g * delta_t, 0.0f);
             velocity[i] *= dampling;
             points[i] += delta_t * velocity[i];
         }
     }
     for (int k = 0; k < K; ++k) {
-        unordered_map<int, Vector3f> sum_x;
-        unordered_map<int, int> sum_n;
+        std::unordered_map<int, Eigen::Vector3f> sum_x;
+        std::unordered_map<int, int> sum_n;
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
-            sum_x[i] = Vector3f::Zero();
+            sum_x[i] = Eigen::Vector3f::Zero();
             sum_n[i] = 0;
         }
         for (auto &edge : edges) {
             int u = edge.u;
             int v = edge.v;
             float len = edge.length;
-            Vector3f tmp = points[u] - points[v];
+            Eigen::Vector3f tmp = points[u] - points[v];
             if (fixed_points.find(u) == fixed_points.end()) {
                 sum_x[u] += (points[u] + points[v] + len * tmp.normalized()) / 2.0f;
                 sum_n[u] += 1;
@@ -173,4 +172,5 @@ void Cloth::PBDSolver(float delta_t) {
     }
 }
 
+}
 } // namespace Vernon

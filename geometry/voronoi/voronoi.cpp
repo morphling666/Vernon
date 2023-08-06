@@ -8,6 +8,7 @@ using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
+namespace Geometry {
 
 DelaunayVoronoi2D::DelaunayVoronoi2D() {}
 DelaunayVoronoi2D::DelaunayVoronoi2D(std::vector<Vector3f> &points) { generateDefault(points); }
@@ -585,8 +586,8 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
                 Vector3f v0 = DelaunayMesh->getVertices()[faces_index[i][0]]->position;
                 Vector3f v1 = DelaunayMesh->getVertices()[faces_index[i][j]]->position;
                 Vector3f v2 = DelaunayMesh->getVertices()[faces_index[i][j + 1]]->position;
-                if (lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
-                                                       v_v.head<2>())) {
+                if (Utils::lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
+                                                              v_v.head<2>())) {
                     need_deleted_faces.insert(i);
                     break;
                 }
@@ -625,4 +626,5 @@ void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
     }
 }
 
+} // namespace Geometry
 } // namespace Vernon

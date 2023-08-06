@@ -1,30 +1,24 @@
 #include "editor/main_editor_viewer.h"
-//#include "ui_main_editor.h"
-#include "geometry/mesh/polygon_mesh.h"
-#include "geometry/mesh/triangle_mesh.h"
 #include "utils/parallel.h"
 #include <fstream>
 #include <iostream>
-using namespace std;
-using namespace glm;
-using namespace Eigen;
 
 namespace Vernon {
 
 void BRDF::setScene(Scene *s) { scene = s; }
 
-float BRDF::computeSpecular(Vector3f &normal, Vector3f &middle, Ray3f &ray) {
+float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Utils::Ray3f &ray) {
     float specular = pow(middle.dot(normal), 10.0);
     if (specular < 0.0)
         return 0.0;
-    Intersection sect;
+    Utils::Intersection sect;
     scene->rayIntersect(ray, sect);
     if (sect.is_hit)
         return 0.0;
     return specular;
 }
 
-float BRDF::computeDiffuse(Vector3f &normal, Ray3f &ray) {
+float BRDF::computeDiffuse(Eigen::Vector3f &normal, Utils::Ray3f &ray) {
     float diffuse = ray.direction.dot(normal);
     if (diffuse < 0.0)
         return 0.0;
@@ -34,10 +28,6 @@ float BRDF::computeDiffuse(Vector3f &normal, Ray3f &ray) {
     //    }
     return diffuse;
 }
-
-// void Scene::setCurrentWindow(MyOpenGLWidget *widget) {
-//    current_window = widget;
-//}
 
 void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
 
@@ -67,20 +57,20 @@ void Scene::deserialize(BinaryDeserializer &s) {
 void Scene::bvhRebuild() {
     bvh.clear();
     bvh.buildBVHTree(
-        objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size(), BVHTree::HLBVH);
+        objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size(),
+        Utils::BVHTree::HLBVH);
 }
 
 void Scene::objectUpdate() { bvhRebuild(); }
 
-void Scene::deleteObject(std::shared_ptr<Object> &obj) {
+void Scene::deleteObject(std::shared_ptr<Geometry::Object> &obj) {
     if (object_to_index.find(obj) != object_to_index.end()) {
         int index = object_to_index[obj];
-        VERNON_CHECK(objects.find(index) != objects.end());
         objects.erase(index);
         object_to_index.erase(obj);
         object_to_group.erase(index);
         current_object_ids.erase(index);
-        cout << "delete object id=" << index << endl;
+        std::cout << "delete object id=" << index << std::endl;
     }
 }
 
@@ -89,22 +79,26 @@ int Scene::allocateObjectID() {
     //    for (auto &obj_id: current_object_ids)
     //        nums.emplace_back(obj_id);
     //    return firstMissingPositive(nums);
-    return firstMissingNonNegative(current_object_ids);
+    return Utils::firstMissingNonNegative(current_object_ids);
 }
 
-void Scene::AddObject(const std::shared_ptr<Object> &obj) {
+void Scene::AddObject(const std::shared_ptr<Geometry::Object> &obj) {
     int index = allocateObjectID();
     objects[index] = obj;
     object_to_index[obj] = index;
     current_object_ids.insert(index);
     obj->addToScene(this);
     std::string obj_name = "Object_" + std::to_string(index);
+    if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj)) {
+        const std::shared_ptr<Geometry::PolygonMesh> &mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
+        objects_render_pass[index] = std::make_shared<Render::MeshRenderPass>(mesh.get());
+    }
     obj_name_to_index[obj_name] = index;
     obj->setName(obj_name);
-    cout << "allocate obj id=" << index << endl;
+    std::cout << "allocate obj id=" << index << std::endl;
     bvhRebuild();
-    BoundBox3f aabb_orig = bvh.getRootBoundBox();
-    BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
+    Utils::BoundBox3f aabb_orig = bvh.getRootBoundBox();
+    Utils::BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
     aabb_orig.Union(default_box);
     for (auto &camera : cameras)
         camera.second->scaleViewRegion(aabb_orig.minVertex, aabb_orig.maxVertex);
@@ -126,23 +120,23 @@ int Scene::allocateGroupID() {
     //    for (auto &group_id: current_group_ids)
     //        nums.emplace_back(group_id);
     //    return firstMissingPositive(nums);
-    return firstMissingNonNegative(current_group_ids);
+    return Utils::firstMissingNonNegative(current_group_ids);
 }
 
 int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     if (!obj_ids.size())
         return -1;
     int group_id = allocateGroupID();
-    cout << "allocate group=" << group_id << endl;
+    std::cout << "allocate group=" << group_id << std::endl;
     current_group_ids.insert(group_id);
     std::string group_name = "ObjectGroup_" + std::to_string(group_id);
-    PrimitiveGroup<Object> *obj_group = new PrimitiveGroup<Object>(nullptr);
+    PrimitiveGroup *obj_group = new PrimitiveGroup(nullptr);
     obj_group->setName(group_name);
     group_name_to_index[group_name] = group_id;
     for (auto &id : obj_ids) {
         // if object already in another group, unpack from that group, then pack into current group
         if (object_to_group.find(id) != object_to_group.end() && object_to_group[id] != group_id) {
-            object_group[object_to_group[id]]->unpackFromGroup(objects[id]->name);
+            object_group[object_to_group[id]]->unpackFromGroup(objects[id]->name());
         }
         obj_group->packIntoGroup(objects[id].get());
         object_to_group[id] = group_id;
@@ -152,49 +146,49 @@ int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
 }
 
 void Scene::unpackGroup(int group_id) {
-    for (auto &child : object_group[group_id]->children) {
+    for (auto &child : object_group[group_id]->children()) {
         int obj_id = obj_name_to_index[child.first];
         object_to_group.erase(obj_id);
     }
     current_group_ids.erase(group_id);
-    group_name_to_index.erase(object_group[group_id]->name);
+    group_name_to_index.erase(object_group[group_id]->name());
     object_group[group_id]->unpackGroup();
     delete object_group[group_id];
     object_group.erase(group_id);
 }
 
 void Scene::deleteGroup(int group_id) {
-    for (auto &child : object_group[group_id]->children) {
+    for (auto &child : object_group[group_id]->children()) {
         int obj_id = obj_name_to_index[child.first];
         object_to_group.erase(obj_id);
         deleteObject(objects[obj_id]);
     }
     current_group_ids.erase(group_id);
-    group_name_to_index.erase(object_group[group_id]->name);
+    group_name_to_index.erase(object_group[group_id]->name());
     delete object_group[group_id];
     object_group.erase(group_id);
-    cout << "delete group id=" << group_id << endl;
+    std::cout << "delete group id=" << group_id << std::endl;
 }
 
-VernonResult Scene::loadObject(const std::string &objPath, objectType type) {
-    ifstream file(objPath);
+int Scene::loadObject(const std::string &objPath, objectType type) {
+    std::ifstream file(objPath);
     if (!file.is_open()) {
-        VERNON_LOG(ERROR) << "object file " << objPath << " open failed" << endl;
-        return VERNON_ERROR;
+        VernonLogging.getLogger("Scene").VWarning("object file {} open failed", objPath);
+        return -1;
     }
     file.close();
     if (type == POLY_MESH) {
-        shared_ptr<PolygonMesh> obj = make_shared<PolygonMesh>(objPath);
+        std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>(objPath);
         AddObject(obj);
     } else if (type == POINTS_CLOUD) {
-        shared_ptr<PolygonMesh> obj = make_shared<PolygonMesh>();
+        std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>();
         obj->reconstructMesh(objPath);
         AddObject(obj);
     }
-    return VERNON_SUCCESS;
+    return 0;
 }
 
-void tetrahedronTest(std::unique_ptr<Delaunay::Delaunay3D> &tetra) {
+void tetrahedronTest(std::unique_ptr<Geometry::Delaunay::Delaunay3D> &tetra) {
     //    std::random_device rd;
     //    std::mt19937 gen(rd());
     //    std::uniform_real_distribution<> dist1(0, 2);
@@ -220,21 +214,21 @@ void tetrahedronTest(std::unique_ptr<Delaunay::Delaunay3D> &tetra) {
     //    }
     //    tetra = std::make_unique<Delaunay::Delaunay3D>(points.begin(), points.end());
     //    tetra->tetrahedralize();
-    tetra = std::make_unique<Delaunay::Delaunay3D>();
+    tetra = std::make_unique<Geometry::Delaunay::Delaunay3D>();
     // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Bunny_head.obj");
     // PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/bunny.obj");
-    PolygonMesh *poly = new PolygonMesh(vernon_base_dir + "models/Nefertiti_face.obj");
+    Geometry::PolygonMesh *poly = new Geometry::PolygonMesh(vernon_base_dir + "models/Nefertiti_face.obj");
     *tetra << *poly;
 }
 
 void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
-    terrain = make_unique<Terrain>(300, 300, 20);
+    terrain = std::make_unique<Terrain>(300, 300, 20);
     terrain->generate();
     terrain->addToScene(scene);
 }
 
 void Scene::initScene() {
-    registerRenderPasses();
+    Render::registerRenderPasses();
     robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
     robot->addToScene(this);
     // test tetrahedron
@@ -300,8 +294,8 @@ void Scene::render() {
 
 void Scene::renderEditView() {
     for (auto &obj : objects) {
-        if (obj.second->trait != VOXEL_MESH) {
-            dynamic_pointer_cast<PolygonMesh>(obj.second)->render(renderMode);
+        if (obj.second->trait != Geometry::VOXEL_MESH) {
+            dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->render(renderMode);
         }
     }
 }
@@ -309,12 +303,12 @@ void Scene::renderEditView() {
 int render_num = 0;
 
 void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
-    dumpPixelToFile("runtime_frames/screen" + to_string(render_num) + ".jpg", width, height, pixels);
+    Utils::dumpPixelToFile("runtime_frames/screen" + std::to_string(render_num) + ".jpg", width, height, pixels);
 }
 
 void Scene::renderGameView() {
     faceCulling(active_camera->getViewField());
-    render_graph.render();
+    render_graph.render(this);
     if (terrain)
         terrain->render();
     if (tetra) {
@@ -333,12 +327,9 @@ void Scene::renderGameView() {
 }
 
 void Scene::animationPlay(float ts) {
-    cout << "animation before" << endl;
     if (animation)
         animation->update(ts);
-    cout << "motion before" << endl;
     motion.update();
-    cout << "motion after" << endl;
 }
 
 void Scene::initMotion(float fps) {
@@ -346,7 +337,6 @@ void Scene::initMotion(float fps) {
     for (auto &obj : objects) {
         motion.addObject(obj.second);
     }
-    cout << "init mtion" << endl;
 }
 
 void Scene::resetMotion() { motion.reset(); }

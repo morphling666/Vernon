@@ -1,15 +1,14 @@
 #include "motion.h"
 #include <iostream>
-using namespace Eigen;
-using namespace std;
 
 namespace Vernon {
+namespace PhysicsEngine {
 
 void Motion::setFrame(float fps) { frame_interval = 1.0f / fps; }
 
-void Motion::addObject(shared_ptr<Object> &obj) {
-    if (obj->trait != VOXEL_MESH) {
-        shared_ptr<PolygonMesh> poly = dynamic_pointer_cast<PolygonMesh>(obj);
+void Motion::addObject(std::shared_ptr<Geometry::Object> &obj) {
+    if (obj->trait != Geometry::VOXEL_MESH) {
+        std::shared_ptr<Geometry::PolygonMesh> poly = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
         //        if (poly->physical_elem) {
         //            poly->physical_elem->initStatus();
         //            objects.emplace_back(poly->physical_elem);
@@ -38,4 +37,5 @@ void Motion::update() {
     }
 }
 
+}
 } // namespace Vernon
