@@ -72,8 +72,8 @@ template <typename NodeType> struct GraphNode {
 
 template <typename NodeType, typename EdgeAttrType> struct GraphEdge {
     GraphEdge() {}
-    GraphEdge(const NodeType &i, const NodeType &o) : in_node(i), out_node(o) {}
-    GraphEdge(const NodeType &i, const NodeType &o, const EdgeAttrType &a) : in_node(i), out_node(o), attr(a) {}
+    GraphEdge(const NodeType &o, const NodeType &i) : out_node(o), in_node(i) {}
+    GraphEdge(const NodeType &o, const NodeType &i, const EdgeAttrType &a) : out_node(o), in_node(i), attr(a) {}
     GraphEdge(const GraphEdge &edge) = default;
     GraphEdge &operator=(const GraphEdge &edge) = default;
     void setAttribute(const EdgeAttrType &a) { attr = a; }
