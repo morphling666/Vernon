@@ -1,13 +1,12 @@
 #ifndef OCTREE_H
 #define OCTREE_H
 
-//#include "basic_shape/mesh/mesh.h"
-//#include "boundbox.h"
-#include "boundbox_new.h"
+#include "boundbox.h"
 #include <eigen3/Eigen/Eigen>
 #include <vector>
 
 namespace Vernon {
+namespace Utils {
 // TODO: use template to generalize value type
 struct OctreeNode {
     OctreeNode() {}
@@ -48,6 +47,7 @@ private:
     size_t depth;
 };
 
+} // namespace Utils
 } // namespace Vernon
 
 #endif

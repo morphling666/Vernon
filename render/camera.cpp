@@ -1,4 +1,5 @@
 #include "camera.h"
+#include "utils/transform.h"
 #include "utils/utils.h"
 
 namespace Vernon {
@@ -20,7 +21,7 @@ void Camera::updateRotateMatrix() {
 }
 
 void Camera::updateTranslationMatrix() {
-    translation = TransformUtils::translate(VernonMatrix4::Identity(), -position);
+    translation = Utils::translate<float>(Eigen::Matrix4f::Identity(), -position);
 }
 
 void Camera::updateViewMatrix() {
@@ -39,7 +40,7 @@ void Camera::rotateView(const Eigen::Vector2f &screen_offset) {
     float radius = (focus - position).norm();
     Eigen::Vector3f pos_offset = radius * (-screen_offset.x() * u + screen_offset.y() * v);
     Eigen::Vector3f axis = u;
-    up = rotateWithAxis(up, axis, std::sin(screen_offset.y()), std::cos(screen_offset.y()));
+    up = Utils::rotateWithAxis(up, axis, std::sin(screen_offset.y()), std::cos(screen_offset.y()));
     Eigen::Vector3f pos_after_move = position + pos_offset;
     direction = (focus - pos_after_move).normalized();
     position = focus - direction * radius;
@@ -52,7 +53,7 @@ void Camera::rotateView(const Eigen::Vector2f &screen_offset) {
 void Camera::rotate(float angle, const Eigen::Vector3f &axis) {
     float radius = (focus - position).norm();
     Eigen::AngleAxisf angleAxis(angle, axis.normalized());
-    VernonMatrix3 rot_matrix = angleAxis.matrix();
+    Eigen::Matrix3f rot_matrix = angleAxis.matrix();
     direction = rot_matrix * direction;
     u = rot_matrix * u;
     v = rot_matrix * v;
@@ -74,32 +75,34 @@ void Camera::moveOnPlane(const Eigen::Vector2f &screen_offset) {
 }
 
 void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
-    VernonVector4 glm_dir(direction.x(), direction.y(), direction.z(), 1.0);
-    VernonVector4 screen_dir = projection * rotation * VernonVector4(direction.x(), direction.y(), direction.z(), 1.0);
-    VernonVector2 s_dir(screen_dir.x() / screen_dir.w(), screen_dir.y() / screen_dir.w());
+    Eigen::Vector4f glm_dir(direction.x(), direction.y(), direction.z(), 1.0);
+    Eigen::Vector4f screen_dir =
+        projection * rotation * Eigen::Vector4f(direction.x(), direction.y(), direction.z(), 1.0);
+    Eigen::Vector2f s_dir(screen_dir.x() / screen_dir.w(), screen_dir.y() / screen_dir.w());
     float sign = screen_offset.dot(s_dir) < 0.0 ? -1.0 : 1.0;
     float radius = 20.0;
     float len = sign * radius * screen_offset.norm();
-    VernonVector3 offset = direction * len;
+    Eigen::Vector3f offset = direction * len;
     position += offset;
     focus += offset;
     updateTranslationMatrix();
     view = rotation * translation;
 }
 
-VernonVector3 Camera::NDCSpaceToWorldSpace(const VernonVector3 &ndc_pos) {
-    VernonVector4 world_pos = (projection * view).inverse() * VernonVector4(ndc_pos.x(), ndc_pos.y(), ndc_pos.z(), 1.0);
-    return VernonVector3(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
+Eigen::Vector3f Camera::NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos) {
+    Eigen::Vector4f world_pos =
+        (projection * view).inverse() * Eigen::Vector4f(ndc_pos.x(), ndc_pos.y(), ndc_pos.z(), 1.0);
+    return Eigen::Vector3f(world_pos.x() / world_pos.w(), world_pos.y() / world_pos.w(), world_pos.z() / world_pos.w());
 }
 
-VernonVector3 Camera::worldSpaceToNDCSpace(const VernonVector3 &world_pos) {
-    VernonVector4 ndc_pos = projection * view * VernonVector4(world_pos.x(), world_pos.y(), world_pos.z(), 1.0);
-    return VernonVector3(ndc_pos.x() / ndc_pos.w(), ndc_pos.y() / ndc_pos.w(), ndc_pos.z() / ndc_pos.w());
+Eigen::Vector3f Camera::worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos) {
+    Eigen::Vector4f ndc_pos = projection * view * Eigen::Vector4f(world_pos.x(), world_pos.y(), world_pos.z(), 1.0);
+    return Eigen::Vector3f(ndc_pos.x() / ndc_pos.w(), ndc_pos.y() / ndc_pos.w(), ndc_pos.z() / ndc_pos.w());
 }
 
 OrthographicCamera::OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                                       const Eigen::Vector3f &up_vec, Primitive *parent_)
-    : Camera(parent_) {
+                                       const Eigen::Vector3f &up_vec)
+    : Camera() {
     position = pos;
     focus = focus_point;
     direction = (focus - position).normalized();
@@ -121,7 +124,7 @@ void OrthographicCamera::setOrth(float left, float right, float bottom, float to
     top_ = top;
     z_near = near;
     z_far = far;
-    projection = TransformUtils::ortho(left, right, bottom, top, near, far);
+    projection = Utils::ortho(left, right, bottom, top, near, far);
     view_field.left_plane = PlaneSurface();
     view_field.right_plane = PlaneSurface();
     view_field.bottom_plane = PlaneSurface();
@@ -135,7 +138,7 @@ void OrthographicCamera::setScaleFactor(float scale) {
     right_ /= scale;
     bottom_ /= scale;
     top_ /= scale;
-    projection = TransformUtils::ortho(left_, right_, bottom_, top_, z_near, z_far);
+    projection = Utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
 void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
@@ -149,7 +152,7 @@ void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, con
     left_ = -right_;
     top_ = right_ / ratio;
     bottom_ = -top_;
-    projection = TransformUtils::ortho(left_, right_, bottom_, top_, z_near, z_far);
+    projection = Utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
 ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
@@ -188,8 +191,8 @@ void OrthographicCamera::updateViewField() {
 }
 
 PerspectiveCamera::PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                                     const Eigen::Vector3f &up_vec, Primitive *parent_)
-    : Camera(parent_) {
+                                     const Eigen::Vector3f &up_vec)
+    : Camera() {
     position = pos;
     focus = focus_point;
     direction = (focus - position).normalized();
@@ -211,7 +214,7 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     height_ = height;
     z_near = near;
     z_far = far;
-    projection = TransformUtils::perspective(TransformUtils::radians(angle), aspect, near, far);
+    projection = Utils::perspective(Utils::radians(angle), aspect, near, far);
     view_field.left_plane = PlaneSurface();
     view_field.right_plane = PlaneSurface();
     view_field.bottom_plane = PlaneSurface();
@@ -267,7 +270,7 @@ void PerspectiveCamera::setScaleFactor(float scale) {
         fov = 1.0f;
     if (fov >= 45.0f)
         fov = 45.0f;
-    projection = TransformUtils::perspective(TransformUtils::radians(fov), aspect, z_near, z_far);
+    projection = Utils::perspective(Utils::radians(fov), aspect, z_near, z_far);
     //    left_ /= scale;
     //    right_ /= scale;
     //    bottom_ /= scale;

@@ -22,10 +22,10 @@ struct Vector3fCmp {
 class MarchingCubes {
 public:
     MarchingCubes();
-    MarchingCubes(const BoundBox3f &box, int level);
+    MarchingCubes(const Utils::BoundBox3f &box, int level);
     MarchingCubes(int level);
     ~MarchingCubes() { octree.reset(); }
-    std::unique_ptr<Octree> octree;
+    std::unique_ptr<Utils::Octree> octree;
     std::unordered_map<int, std::pair<int, int>> edgeMap;
     int edgemap[256][12] = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},       {9, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},

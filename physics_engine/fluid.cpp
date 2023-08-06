@@ -1,31 +1,30 @@
 #include "fluid.h"
 #include "geometry/plane.h"
 #include "utils/utils.h"
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
+namespace PhysicsEngine {
 
-Fluid::Fluid(BoundBoxType type) {
+Fluid::Fluid(Utils::BoundBoxType type) {
     trait = FLUID;
     box_type = type;
 }
 
-Fluid::Fluid(Object *o, FluidSolver st) {
+Fluid::Fluid(Geometry::Object *o, FluidSolver st) {
     solver_type = st;
     trait = FLUID;
-    obj = dynamic_cast<Plane *>(o);
+    obj = dynamic_cast<Geometry::Plane *>(o);
 }
 
 void Fluid::initStatus() {
-    Plane *plane = dynamic_cast<Plane *>(obj);
+    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
     plane->getVertices(particle);
     init_particle = particle;
     height.resize(plane->MLevel() + 1);
     velocity.resize(plane->MLevel() + 1);
     for (int i = 0; i <= plane->MLevel(); ++i) {
-        vector<float> tmp_height;
-        vector<float> tmp_v;
+        std::vector<float> tmp_height;
+        std::vector<float> tmp_v;
         for (int j = 0; j <= plane->NLevel(); ++j) {
             tmp_height.emplace_back(particle[i * (plane->NLevel() + 1) + j].y() + 1.0f);
             tmp_v.emplace_back(0.0f);
@@ -41,7 +40,7 @@ int tt = 0;
 
 void Fluid::resetStatus() {
     particle = init_particle;
-    Plane *plane = dynamic_cast<Plane *>(obj);
+    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
     plane->updateVertex(particle);
     for (int i = 0; i <= plane->MLevel(); ++i) {
         for (int j = 0; j <= plane->NLevel(); ++j) {
@@ -64,10 +63,10 @@ void Fluid::preprocessStatus(float delta_t) {
     }
 }
 
-void Fluid::PCGSolver(MatrixXf &b, vector<vector<bool>> &tags) {
-    Plane *plane = dynamic_cast<Plane *>(obj);
-    MatrixXf A(plane->MLevel() + 1, plane->MLevel() + 1);
-    MatrixXf v(plane->MLevel() + 1, plane->NLevel() + 1);
+void Fluid::PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags) {
+    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    Eigen::MatrixXf A(plane->MLevel() + 1, plane->MLevel() + 1);
+    Eigen::MatrixXf v(plane->MLevel() + 1, plane->NLevel() + 1);
     for (int i = 0; i <= plane->MLevel(); ++i) {
         for (int j = 0; j <= plane->MLevel(); ++j) {
             if (i == j && (i == 0 || i == plane->MLevel()))
@@ -81,8 +80,7 @@ void Fluid::PCGSolver(MatrixXf &b, vector<vector<bool>> &tags) {
         }
     }
     // cout<<A<<endl;
-    LinearEquationSolver(A, v, b);
-    cout << v << endl;
+    Utils::LinearEquationSolver(A, v, b);
     for (int i = 0; i <= plane->MLevel(); ++i) {
         for (int j = 0; j <= plane->NLevel(); ++j) {
             velocity[i][j] = v(i, j);
@@ -94,13 +92,13 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     float dampling = 0.996;
     float rate = 0.005;
     float gamma = 0.1;
-    Plane *plane = dynamic_cast<Plane *>(obj);
+    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
     // srand((unsigned)time(NULL));
-    vector<vector<bool>> tags(plane->MLevel() + 1, vector<bool>(plane->NLevel() + 1, false));
-    vector<vector<float>> low_height = height;
+    std::vector<std::vector<bool>> tags(plane->MLevel() + 1, std::vector<bool>(plane->NLevel() + 1, false));
+    std::vector<std::vector<float>> low_height = height;
     if (tt == 0)
         low_height[5][5] = 0.8f;
-    MatrixXf b(plane->MLevel() + 1, plane->NLevel() + 1);
+    Eigen::MatrixXf b(plane->MLevel() + 1, plane->NLevel() + 1);
     for (int i = 0; i <= plane->MLevel(); ++i) {
         for (int j = 0; j <= plane->NLevel(); ++j) {
             new_height[i][j] = height[i][j] + dampling * (height[i][j] - old_height[i][j]);
@@ -140,10 +138,10 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     }
 }
 
-void Fluid::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {}
+void Fluid::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {}
 
 void Fluid::postprocessStatus() {
-    Plane *plane = dynamic_cast<Plane *>(obj);
+    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
     for (int i = 0; i <= plane->MLevel(); ++i) {
         for (int j = 0; j <= plane->NLevel(); ++j) {
             particle[i * (plane->NLevel() + 1) + j].y() = new_height[i][j] - 1.0f;
@@ -152,4 +150,5 @@ void Fluid::postprocessStatus() {
     plane->updateVertex(particle);
 }
 
+}
 } // namespace Vernon

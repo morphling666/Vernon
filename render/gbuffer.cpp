@@ -1,7 +1,8 @@
 #include "gbuffer.h"
-using namespace std;
+#include "logger/logger.h"
 
 namespace Vernon {
+namespace Render {
 
 GBuffer::GBuffer() {}
 
@@ -95,7 +96,7 @@ GBufferStatus GBuffer::prepareGBufferTexture(GLuint &frameBufferID, int width, i
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rboDepth);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        cerr << "framebuffer not complete" << endl;
+        VernonLogging.getLogger("GBuffer").VWarning("framebuffer not complete");
         release();
         return GBufferFail;
     }
@@ -110,4 +111,5 @@ void GBuffer::release() {
     activeTextureID.clear();
 }
 
+} // namespace Render
 } // namespace Vernon

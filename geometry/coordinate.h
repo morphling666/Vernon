@@ -5,39 +5,42 @@
 #include "mesh/polygon_mesh.h"
 
 namespace Vernon {
+namespace Geometry {
 
 class Coordinator : public PolygonMesh {
 public:
-    Coordinator(Primitive *parent_ = nullptr);
+    Coordinator();
     void setColor(const Eigen::Vector3f &rgb);
     void renderFace() override;
 
 private:
     Eigen::Vector3f color;
-    Shader coord_shader;
+    Render::Shader coord_shader;
 };
 
 class Rotator : public PolygonMesh {
 public:
-    Rotator(Primitive *parent_ = nullptr);
+    Rotator();
     void setColor(const Eigen::Vector3f &rgb);
     void renderFace() override;
 
 private:
     Eigen::Vector3f color;
-    Shader coord_shader;
+    Render::Shader coord_shader;
 };
+
+} // namespace Geometry
 
 enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER };
 
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
-    void setTransform(Transform *transform);
+    void setTransform(const Utils::Transform &transform);
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
-    void highlightHitComponent(Ray3f &ray);
+    void highlightHitComponent(Utils::Ray3f &ray);
     void resetStatus();
     // reset to origin = (0,0,0), coord_x=(1,0,0), coord_y=(0,1,0), coord_z=(0,0,1)
     void resetCoordinate();
@@ -55,23 +58,23 @@ public:
     Eigen::Matrix4f updateScale(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updateRotate(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updatePosition(const Eigen::Vector2f &screen_offset);
-    void updateActiveComponent(Ray3f &ray);
-    Cube cube_center;
+    void updateActiveComponent(Utils::Ray3f &ray);
+    Geometry::Cube cube_center;
     // scale_coord object
-    Cube cube_x;
-    Cube cube_y;
-    Cube cube_z;
-    Cube scale_x;
-    Cube scale_y;
-    Cube scale_z;
+    Geometry::Cube cube_x;
+    Geometry::Cube cube_y;
+    Geometry::Cube cube_z;
+    Geometry::Cube scale_x;
+    Geometry::Cube scale_y;
+    Geometry::Cube scale_z;
     // move_coord object
-    Coordinator move_x;
-    Coordinator move_y;
-    Coordinator move_z;
+    Geometry::Coordinator move_x;
+    Geometry::Coordinator move_y;
+    Geometry::Coordinator move_z;
     // rotate_coord object
-    Rotator rotate_x;
-    Rotator rotate_y;
-    Rotator rotate_z;
+    Geometry::Rotator rotate_x;
+    Geometry::Rotator rotate_y;
+    Geometry::Rotator rotate_z;
     CoordinateMode mode;
     // world coordinate
     Eigen::Vector3f origin;

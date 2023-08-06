@@ -5,13 +5,14 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLShader>
 
+namespace Vernon {
+namespace Render {
+
 #define DIFFUSE_TEXTURE 0x00001
 #define DEPTH_TEXTURE 0x00010
 #define NORMAL_TEXTURE 0x00100
 #define SHADOW_TEXTURE 0x01000
 #define POS_TEXTURE 0x10000
-
-namespace Vernon {
 
 enum GBufferStatus { GBufferSuccess, GBufferFail };
 class GBuffer {
@@ -34,6 +35,7 @@ public:
     std::vector<GLuint> frameBuffers;
 };
 
+} // namespace Render
 } // namespace Vernon
 
 #endif

@@ -11,7 +11,6 @@
 #include <unordered_set>
 #include <vector>
 
-#include "reflection/reflection.h"
 #include "render/material/material.h"
 
 namespace Vernon {
@@ -70,29 +69,29 @@ public:
         return true;
     }
     std::string &getFunctionCode() { return function_code; }
-    virtual void dumpUniformParameters(std::vector<UniformAttribute> &attrs) {
+    virtual void dumpUniformParameters(std::vector<Render::UniformAttribute> &attrs) {
         std::string prefix = node_name + std::to_string(node_id) + "_";
         for (auto &param : uniform_param_list) {
-            UniformAttribute attr;
+            Render::UniformAttribute attr;
             attr.name = prefix + param.first;
             attr.count = 1;
             attr.value = node_inputs[param.first];
             if (node_inputs[param.first].type() == typeid(float)) {
-                attr.type = SCALE_FLOAT;
+                attr.type = Render::SCALAR_FLOAT;
             } else if (node_inputs[param.first].type() == typeid(int)) {
-                attr.type = SCALE_INT;
-            } else if (node_inputs[param.first].type() == typeid(Sampler2D)) {
-                attr.type = SAMPLER2D;
+                attr.type = Render::SCALAR_INT;
+            } else if (node_inputs[param.first].type() == typeid(Render::Sampler2D)) {
+                attr.type = Render::SAMPLER2D;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Vector2f)) {
-                attr.type = VECTOR2;
+                attr.type = Render::VECTOR2;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Vector3f)) {
-                attr.type = VECTOR3;
+                attr.type = Render::VECTOR3;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Vector4f)) {
-                attr.type = VECTOR4;
+                attr.type = Render::VECTOR4;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Matrix3f)) {
-                attr.type = MATRIX3x3;
+                attr.type = Render::MATRIX3x3;
             } else if (node_inputs[param.first].type() == typeid(Eigen::Matrix4f)) {
-                attr.type = MATRIX4x4;
+                attr.type = Render::MATRIX4x4;
             }
             attrs.emplace_back(attr);
         }
@@ -157,8 +156,8 @@ public:
         insertInput<Eigen::Vector3f>("normal", Eigen::Vector3f(0.5, 0.5, 0.5));
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
-        BlinnPhongMaterial material;
-        reflection::TypeInfo<BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto &&var) {
+        Render::BlinnPhongMaterial material;
+        TypeInfo<Render::BlinnPhongMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
             insertInput(name, var);
             field.property_list.forEach([&](auto property) {
@@ -198,8 +197,8 @@ public:
         insertInput<Eigen::Vector3f>("emissive_color", Eigen::Vector3f::Zero());
         insertInput<Eigen::Vector3f>("occlusion_color", Eigen::Vector3f::Zero());
         insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
-        PBRMaterial material;
-        reflection::TypeInfo<PBRMaterial>::forEachVar(material, [&](auto field, auto &&var) {
+        Render::PBRMaterial material;
+        TypeInfo<Render::PBRMaterial>::forEachVar(material, [&](auto field, auto &&var) {
             std::string name(field.name.data());
             insertInput(name, var);
             field.property_list.forEach([&](auto property) {
@@ -380,7 +379,7 @@ class TextureSamplerNode : public MaterialNode {
 public:
     TextureSamplerNode() {
         insertInput<Eigen::Vector2f>("UVs", Eigen::Vector2f::Zero());
-        insertInput<Sampler2D>("Sampler", Sampler2D());
+        insertInput<Render::Sampler2D>("Sampler", Render::Sampler2D());
         insertOutput<Eigen::Vector3f>("RGB", Eigen::Vector3f::Zero());
         node_outputs_expand["RGB"].emplace_back(std::pair("R", 0.0f));
         node_outputs_expand["RGB"].emplace_back(std::pair("G", 0.0f));
@@ -388,8 +387,8 @@ public:
         node_outputs_expand["RGB"].emplace_back(std::pair("A", 0.0f));
         node_outputs_expand["RGB"].emplace_back(
             std::pair<std::string, Eigen::Vector4f>("RGBA", Eigen::Vector4f::Zero()));
-        Sampler2D sampler;
-        reflection::TypeInfo<Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
+        Render::Sampler2D sampler;
+        TypeInfo<Render::Sampler2D>::forEachVar(sampler, [&](auto field, auto &&var) {
             std::string name = "Sampler";
             field.property_list.forEach([&](auto property) {
                 std::string property_name(property.name.data());
@@ -401,7 +400,7 @@ public:
     void _setInput(const std::string &name, std::any &&value) override {
         std::cout << "Sampler node set input=" << value.type().name() << std::endl;
         if (value.type() == typeid(std::string) && name == "Sampler") {
-            setInput<Sampler2D>("Sampler", Sampler2D(std::any_cast<std::string>(value)));
+            setInput<Render::Sampler2D>("Sampler", Render::Sampler2D(std::any_cast<std::string>(value)));
         } else {
             std::cout << "sampler type name=" << value.type().name() << std::endl;
         }
@@ -431,7 +430,7 @@ public:
                     uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
                 } else if (node_inputs[input.first].type() == typeid(int)) {
                     uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
-                } else if (node_inputs[input.first].type() == typeid(Sampler2D)) {
+                } else if (node_inputs[input.first].type() == typeid(Render::Sampler2D)) {
                     uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
                 } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                     uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);
@@ -496,12 +495,12 @@ public:
 class GlobalTimeNode : public MaterialNode {
 public:
     GlobalTimeNode() { insertOutput<float>("out", 0.0); }
-    void dumpUniformParameters(std::vector<UniformAttribute> &attrs) override {
-        UniformAttribute attr;
+    void dumpUniformParameters(std::vector<Render::UniformAttribute> &attrs) override {
+        Render::UniformAttribute attr;
         attr.name = "time_ms";
         attr.count = 1;
         attr.value = 0.0;
-        attr.type = SCALE_FLOAT;
+        attr.type = Render::SCALAR_FLOAT;
         attrs.emplace_back(attr);
     }
     std::string &codeGenerate() override {
@@ -730,7 +729,7 @@ public:
 };
 
 CLASS_REFLECTION(BlinnPhongMaterialNode)
-FIELD_BEGIN(BlinnPhongMaterialNode, "BlinnPhongMaterial")
+FIELD_BEGIN_AND_SET_NAME(BlinnPhongMaterialNode, "BlinnPhongMaterial")
 FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -738,7 +737,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(PBRMaterialNode)
-FIELD_BEGIN(PBRMaterialNode, "PBRMaterial")
+FIELD_BEGIN_AND_SET_NAME(PBRMaterialNode, "PBRMaterial")
 FIELD(node_inputs, MaterialNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, MaterialNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -746,7 +745,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "MaterialNode")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantNode)
-FIELD_BEGIN(ConstantNode, "Constant")
+FIELD_BEGIN_AND_SET_NAME(ConstantNode, "Constant")
 FIELD(node_inputs, ConstantNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, ConstantNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -754,7 +753,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantVector2Node)
-FIELD_BEGIN(ConstantVector2Node, "ConstantVector2")
+FIELD_BEGIN_AND_SET_NAME(ConstantVector2Node, "ConstantVector2")
 FIELD(node_inputs, ConstantVector2Node, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, ConstantVector2Node, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -762,7 +761,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantVector3Node)
-FIELD_BEGIN(ConstantVector3Node, "ConstantVector3")
+FIELD_BEGIN_AND_SET_NAME(ConstantVector3Node, "ConstantVector3")
 FIELD(node_inputs, ConstantVector3Node, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, ConstantVector3Node, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -770,7 +769,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(ConstantVector4Node)
-FIELD_BEGIN(ConstantVector4Node, "ConstantVector4")
+FIELD_BEGIN_AND_SET_NAME(ConstantVector4Node, "ConstantVector4")
 FIELD(node_inputs, ConstantVector4Node, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, ConstantVector4Node, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -778,7 +777,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Constants")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(TextureSamplerNode)
-FIELD_BEGIN(TextureSamplerNode, "TextureSampler")
+FIELD_BEGIN_AND_SET_NAME(TextureSamplerNode, "TextureSampler")
 FIELD(node_inputs, TextureSamplerNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, TextureSamplerNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -786,7 +785,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Samplers")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(TextureCoordNode)
-FIELD_BEGIN(TextureCoordNode, "TextureCoord")
+FIELD_BEGIN_AND_SET_NAME(TextureCoordNode, "TextureCoord")
 FIELD(node_inputs, TextureCoordNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, TextureCoordNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -794,7 +793,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Inputs")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(GlobalTimeNode)
-FIELD_BEGIN(GlobalTimeNode, "GlobalTime")
+FIELD_BEGIN_AND_SET_NAME(GlobalTimeNode, "GlobalTime")
 FIELD(node_inputs, GlobalTimeNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, GlobalTimeNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -802,7 +801,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Inputs")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(AddNode)
-FIELD_BEGIN(AddNode, "Add")
+FIELD_BEGIN_AND_SET_NAME(AddNode, "Add")
 FIELD(node_inputs, AddNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, AddNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END
@@ -810,7 +809,7 @@ REGISTER_TO_FC(MaterialNodeFactory, "Utils")
 CLASS_REFLECTION_END
 
 CLASS_REFLECTION(MultNode)
-FIELD_BEGIN(MultNode, "Mult")
+FIELD_BEGIN_AND_SET_NAME(MultNode, "Mult")
 FIELD(node_inputs, MultNode, PROPERTY("inputs", SERIALIZABLE))
 FIELD(node_outputs, MultNode, PROPERTY("outputs", SERIALIZABLE))
 FIELD_END

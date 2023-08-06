@@ -1,11 +1,11 @@
 #include "physical_element.h"
 #include "geometry/object.h"
-#include <iostream>
-using namespace std;
+#include "logger/logger.h"
 
 namespace Vernon {
+namespace PhysicsEngine {
 
-void PhysicalElement::bindObject(Object *o) { obj = o; }
+void PhysicalElement::bindObject(Geometry::Object *o) { obj = o; }
 
 std::unordered_map<std::string, std::shared_ptr<PhysicalElement>> PhysicalElementFactory::physical_element_library;
 
@@ -16,8 +16,9 @@ void PhysicalElementFactory::registerPhysicalElement(const std::string &name,
 
 void PhysicalElementFactory::printPhysicalElements() {
     for (auto it = physical_element_library.begin(); it != physical_element_library.end(); ++it) {
-        cout << "physical name: " << it->first << ", physcial type: " << it->second->trait << endl;
+        VernonLogging.getLogger("physicalElementLib").VDebug("physical name: {}, physcial type: ", it->first, it->second->trait);
     }
 }
 
+}
 } // namespace Vernon

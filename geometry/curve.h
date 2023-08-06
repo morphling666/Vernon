@@ -25,12 +25,12 @@
 #define CubicChaikin 3
 
 namespace Vernon {
-
+namespace Geometry {
 class Curve : public Object {
 public:
-    Curve(Primitive *parent_ = nullptr);
-    Curve(std::vector<Eigen::Vector2f> &points, Primitive *parent_ = nullptr);
-    Curve(std::vector<Eigen::Vector3f> &points, Primitive *parent_ = nullptr);
+    Curve();
+    Curve(std::vector<Eigen::Vector2f> &points);
+    Curve(std::vector<Eigen::Vector3f> &points);
     void draw(int mode, int submode = 0, int method = 0);
     std::vector<Eigen::Vector3f> &cubicSpineFit();
     void renderCurve();
@@ -58,7 +58,7 @@ private:
     int sample_size;
     std::vector<Eigen::Vector3f> interpolation_points;
 };
-
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

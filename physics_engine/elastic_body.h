@@ -6,13 +6,14 @@
 #include "physical_element.h"
 
 namespace Vernon {
+namespace PhysicsEngine {
 
 enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL };
 
 class ElasticBody : public PhysicalElement {
 public:
-    ElasticBody(BoundBoxType type = AXIS_ALIGNED_BOX);
-    ElasticBody(Object *o, float m = 1.0f);
+    ElasticBody(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
+    ElasticBody(Geometry::Object *o, float m = 1.0f);
     void initStatus();
     void resetStatus();
     void preprocessStatus(float delta_t);
@@ -33,7 +34,7 @@ public:
     std::unordered_map<int, Eigen::Vector3f> particle;
     std::unordered_map<int, Eigen::Vector3f> init_particle;
 };
-
+}
 } // namespace Vernon
 
 #endif

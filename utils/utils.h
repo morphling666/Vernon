@@ -10,7 +10,7 @@
 #include <unordered_set>
 
 namespace Vernon {
-
+namespace Utils {
 /// \brief get the pesedu inverse matrix
 /// \param A: m x n dimesion matrix
 /// \return pesedu inverse matrix of A
@@ -144,6 +144,7 @@ template <typename T> void radixSort(std::vector<T> &numbers, uint32_t total_bit
 
 std::vector<int> canonPermutation(std::vector<int> v);
 
+} // namespace Utils
 } // namespace Vernon
 
 #endif
