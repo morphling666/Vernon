@@ -7,6 +7,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 #set(CMAKE_VERBOSE_MAKEFILEON ON)
+# set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_compile_options(-O3)
 # add_compile_options(-std=gnu++1z)
@@ -26,7 +27,7 @@ find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS OpenGLWidgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS OpenGLWidgets)
 
 add_subdirectory(geometry)
-add_subdirectory(physical_engine)
+add_subdirectory(physics_engine)
 add_subdirectory(robotics)
 add_subdirectory(render)
 add_subdirectory(animation)
@@ -35,7 +36,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-file(GLOB BASE_SOURCES Scene.cpp main_editor_proxy.cpp editor/*.cpp editor/material_editor/*cpp editor/component/*.cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
+file(GLOB BASE_SOURCES scene.cpp main_editor_proxy.cpp editor/*.cpp editor/material_editor/*cpp editor/component/*.cpp reflection/*.cpp env.cpp animation/*.cpp stroke/stroke.cpp procedual_generator/*.cpp utils/*.cpp logger/*.cpp)
 
 file(GLOB QRC_SOURCES theme/dark/*.qrc)
 
@@ -67,7 +68,7 @@ endif()
 
 
 target_link_libraries(Vernon PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets
-                    render physical_engine robotics geometry animation
+                    render physics_engine robotics geometry animation
                     jsoncpp tinyxml2 opencv_calib3d opencv_core opencv_features2d
                     opencv_flann opencv_highgui opencv_img_hash opencv_imgcodecs
                     opencv_imgproc opencv_ml opencv_objdetect opencv_photo

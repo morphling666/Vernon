@@ -2,6 +2,7 @@
 #include "polygon_mesh.h"
 
 namespace Vernon {
+namespace Render {
 
 MtlLoader::MtlLoader(const std::string &dir, const std::string &name) : mtl_dir(dir), mtl_filename(name) {}
 
@@ -9,7 +10,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
     std::string mtlFilePath = mtl_dir + mtl_filename;
     std::fstream mtl_stream(mtlFilePath);
     if (!mtl_stream.is_open()) {
-        VERNON_ERR(WARNING) << "mtl file " << mtlFilePath << " open fail" << std::endl;
+        VernonLogging.getLogger("Render").VWarning("material file {} open failed", mtlFilePath);
         return;
     }
     std::string line;
@@ -34,7 +35,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
             }
             if (value == "Ka") {
                 int i = 0;
-                VernonVector3 ka;
+                Eigen::Vector3f ka;
                 while (ss >> value) {
                     ka(i++) = stof(value);
                 }
@@ -42,7 +43,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
             }
             if (value == "Kd") {
                 int i = 0;
-                VernonVector3 kd;
+                Eigen::Vector3f kd;
                 while (ss >> value) {
                     kd(i++) = stof(value);
                 }
@@ -50,7 +51,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
             }
             if (value == "Ks") {
                 int i = 0;
-                VernonVector3 ks;
+                Eigen::Vector3f ks;
                 while (ss >> value) {
                     ks(i++) = stof(value);
                 }
@@ -58,7 +59,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
             }
             if (value == "Ke") {
                 int i = 0;
-                VernonVector3 ke;
+                Eigen::Vector3f ke;
                 while (ss >> value) {
                     ke(i++) = stof(value);
                 }
@@ -84,37 +85,41 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
 
 void MtlLoader::operator<<(std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> &mtl) {}
 
+} // namespace Render
+
+namespace Geometry {
+
 ObjLoader::ObjLoader(const std::string &filename_) : filename(filename_) {}
 
 void ObjLoader::operator>>(PolygonMesh &obj) {
     std::ifstream file(filename);
     if (!file.is_open()) {
-        VERNON_ERR(WARNING) << "object file " << filename << " open failed" << std::endl;
+        VernonLogging.getLogger("Geometry").VWarning("object file {} open failed", filename);
         return;
     }
 
     std::string line;
-    std::vector<VernonVector3> normals;
-    std::vector<VernonVector2> textures;
+    std::vector<Eigen::Vector3f> normals;
+    std::vector<Eigen::Vector2f> textures;
     std::string cur_mesh_group_name = "VernonDefaultMeshGroup";
 
     MaterialGroup current_mesh_group;
     int vertex_id = 0;
     int face_id = 0;
-    std::unordered_map<std::string, std::shared_ptr<BlinnPhongMaterial>> materials;
+    std::unordered_map<std::string, std::shared_ptr<Render::BlinnPhongMaterial>> materials;
     while (getline(file, line)) {
         std::string value;
         std::stringstream ss(line);
         if (ss >> value) {
             if (value == "v") {
-                VernonVector3 point;
+                Eigen::Vector3f point;
                 int i = 0;
                 while (ss >> value) {
                     point(i++) = stof(value);
                 }
                 obj.addVertex(vertex_id++, point, cur_mesh_group_name);
             } else if (value == "vn") {
-                VernonVector3 point;
+                Eigen::Vector3f point;
                 int i = 0;
                 while (ss >> value) {
                     point(i++) = stof(value);
@@ -122,12 +127,12 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
                 normals.emplace_back(point);
 
             } else if (value == "vt") {
-                VernonVector3 point;
+                Eigen::Vector3f point;
                 int i = 0;
                 while (ss >> value) {
                     point(i++) = stof(value);
                 }
-                VernonVector2 tex(i);
+                Eigen::Vector2f tex(i);
                 for (int k = 0; k < i; ++k) {
                     tex(k) = point(k);
                 }
@@ -186,14 +191,14 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
                 if (pos != std::string::npos) {
                     mtl_dir += filename.substr(0, pos + 1);
                 }
-                MtlLoader mtl_loader(mtl_dir, value);
+                Render::MtlLoader mtl_loader(mtl_dir, value);
                 mtl_loader >> materials;
             } else if (value == "o") {
                 ss >> value;
                 cur_mesh_group_name = value;
                 obj.setMaterialGroup(value, current_mesh_group);
             } else {
-                VERNON_ERR(WARNING) << "keyword " << value << " do not support yet" << std::endl;
+                VernonLogging.getLogger("Geometry").VWarning("keyword {} do not support yet", value);
                 continue;
             }
         }
@@ -230,4 +235,5 @@ void ObjLoader::operator<<(PolygonMesh &obj) {
     obj_file.close();
 }
 
+} // namespace Geometry
 } // namespace Vernon

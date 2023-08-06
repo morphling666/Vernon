@@ -3,12 +3,12 @@
 namespace Vernon {
 namespace Geometry {
 
-Cylinder::Cylinder(Primitive *parent_) : PolygonMesh(parent_), length(1.0), radius(1.0), smooth_level(8) {
+Cylinder::Cylinder() : PolygonMesh(), length(1.0), radius(1.0), smooth_level(8) {
     constructMesh(Eigen::Vector3f::Zero());
 }
 
-Cylinder::Cylinder(float length, float radius, const Eigen::Vector3f &origin, Primitive *parent_)
-    : PolygonMesh(parent_), length(length), radius(radius), smooth_level(8) {
+Cylinder::Cylinder(float length, float radius, const Eigen::Vector3f &origin)
+    : PolygonMesh(), length(length), radius(radius), smooth_level(8) {
     constructMesh(origin);
 }
 

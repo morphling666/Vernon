@@ -34,7 +34,7 @@ std::string &MaterialNode::codeGenerate() {
                 uniform_param_list[input.first] = std::string("uniform float " + prefix + input.first);
             } else if (node_inputs[input.first].type() == typeid(int)) {
                 uniform_param_list[input.first] = std::string("uniform int " + prefix + input.first);
-            } else if (node_inputs[input.first].type() == typeid(Sampler2D)) {
+            } else if (node_inputs[input.first].type() == typeid(Render::Sampler2D)) {
                 uniform_param_list[input.first] = std::string("uniform sampler2D " + prefix + input.first);
             } else if (node_inputs[input.first].type() == typeid(Eigen::Vector2f)) {
                 uniform_param_list[input.first] = std::string("uniform vec2 " + prefix + input.first);

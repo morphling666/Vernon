@@ -32,7 +32,7 @@ class Stroke {
 public:
     Stroke(Scene *sc);
     void strokePointDisplay();
-    void setTargetObject(const std::shared_ptr<PolygonMesh> &obj);
+    void setTargetObject(const std::shared_ptr<Geometry::PolygonMesh> &obj);
     void strokeFaceDisplay();
     virtual void strokeSampling(Eigen::Vector2f &pos);
     virtual void strokeDisplay();
@@ -45,16 +45,16 @@ protected:
     std::vector<float> vertex_buffer;
     std::vector<int> edge_index_buffer;
     std::vector<Eigen::Vector2f> sample_points;
-    std::unique_ptr<Curve> curve;
-    std::shared_ptr<PolygonMesh> mesh;
+    std::unique_ptr<Geometry::Curve> curve;
+    std::shared_ptr<Geometry::PolygonMesh> mesh;
     std::vector<Eigen::Vector3f> mesh_points;
     std::unordered_set<int> mesh_faces;
     std::unordered_set<int> mesh_vertices;
     std::vector<float> mesh_points_buffer;
     // std::unordered_map<int, bool> boundry_vertex;
     GLuint VAO, VBO;
-    Shader vertexShader;
-    Shader faceShader;
+    Render::Shader vertexShader;
+    Render::Shader faceShader;
     Eigen::Vector3f centroid;
     Aperture aperture;
     float radius;
@@ -148,8 +148,7 @@ protected:
     void drawTexture();
     void updateParameterization(std::unordered_map<int, bool> &boundry_vertex);
     bool uvValid(Eigen::Vector2f &uv);
-    // TextureEntry texture;
-    Texture2D texture;
+    Render::Texture2D texture;
     std::vector<int> stroke_face_index;
     std::unordered_map<int, ExponentialMap> stroke_local_coord;
     // [min_u, max_u]

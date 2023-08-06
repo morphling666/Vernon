@@ -1,10 +1,9 @@
 #include "rigid_body.h"
-using namespace Eigen;
-using namespace std;
 
 namespace Vernon {
+namespace PhysicsEngine {
 
-RigidBody::RigidBody(BoundBoxType type) {
+RigidBody::RigidBody(Utils::BoundBoxType type) {
     mass = 10.0f;
     force.setZero();
     v.setZero();
@@ -16,7 +15,7 @@ RigidBody::RigidBody(BoundBoxType type) {
     box_type = type;
 }
 
-RigidBody::RigidBody(Object *o, float m) {
+RigidBody::RigidBody(Geometry::Object *o, float m) {
     mass = m;
     obj = o;
     v.setZero();
@@ -28,7 +27,7 @@ RigidBody::RigidBody(Object *o, float m) {
 }
 
 void RigidBody::recordInitState() {
-    dynamic_cast<PolygonMesh *>(obj)->getVertices(init_particle);
+    dynamic_cast<Geometry::PolygonMesh *>(obj)->getVertices(init_particle);
     basicInit();
 }
 
@@ -38,16 +37,16 @@ void RigidBody::resetStatus() {
     force.setZero();
     q.setIdentity();
     R = Eigen::Matrix3f::Identity();
-    dynamic_cast<PolygonMesh *>(obj)->updateVertex(init_particle);
+    dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_particle);
     initStatus();
 }
 
 void RigidBody::initStatus() {
     if (!obj) {
-        cerr << "object is not initialized" << endl;
+        VernonLogging.getLogger("RigidBody").VWarning("object has not been initialized");
         return;
     }
-    PolygonMesh *mesh = dynamic_cast<PolygonMesh *>(obj);
+    Geometry::PolygonMesh *mesh = dynamic_cast<Geometry::PolygonMesh *>(obj);
     mesh->getVertices(particle);
     init_particle = particle;
     x = mesh->getCentriod();
@@ -66,10 +65,10 @@ void RigidBody::initStatus() {
 
 void RigidBody::basicInit() {
     if (!obj) {
-        cerr << "object is not initialized" << endl;
+        VernonLogging.getLogger("RigidBody").VWarning("object has not been initialized");
         return;
     }
-    PolygonMesh *mesh = dynamic_cast<PolygonMesh *>(obj);
+    Geometry::PolygonMesh *mesh = dynamic_cast<Geometry::PolygonMesh *>(obj);
     mesh->getVertices(particle);
     x = mesh->getCentriod();
     centroid = x;
@@ -109,7 +108,7 @@ Eigen::Matrix3f RigidBody::Star(Eigen::Vector3f &a) {
 }
 
 void RigidBody::preprocessStatus(float delta_t) {
-    if (obj->is_freezed()) {
+    if (obj->freeze()) {
         return;
     }
     float v_decay = 0.8;
@@ -156,30 +155,30 @@ void RigidBody::postprocessStatus() {
         particle[i] = R * (particle[i] - centroid) + x;
     }
     centroid = x;
-    dynamic_cast<PolygonMesh *>(obj)->updateVertex(particle);
+    dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(particle);
 }
 
-void RigidBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) {
+void RigidBody::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {
     if (pe->trait != RIGID_BODY)
         return;
-    shared_ptr<RigidBody> rigid = dynamic_pointer_cast<RigidBody>(pe);
-    if (obj->is_freezed() || !rigid->obj->is_colidable())
+    std::shared_ptr<RigidBody> rigid = std::dynamic_pointer_cast<RigidBody>(pe);
+    if (obj->freeze() || !rigid->obj->colidable())
         return;
     float v_decay = 0.8;
     float w_decay = 0.8;
-    Vector3f Normal(0.0f, 1.0f, 0.0f);
+    Eigen::Vector3f Normal(0.0f, 1.0f, 0.0f);
     int collide_index = 0;
-    Vector3f collide_point(Vector3f::Zero());
-    Vector3f record_point(Vector3f::Zero());
+    Eigen::Vector3f collide_point(Eigen::Vector3f::Zero());
+    Eigen::Vector3f record_point(Eigen::Vector3f::Zero());
     bool is_collide = false;
     float u_T = 0.9;
     float u_N = 0.8;
-    Vector3f update_x = x;
+    Eigen::Vector3f update_x = x;
     for (auto it = particle.begin(); it != particle.end(); ++it) {
         int i = it->first;
-        Vector3f tmp = R * (particle[i] - centroid);
-        Vector3f tmp_pos = tmp + x;
-        Vector3f tmp_v = v + omega.cross(tmp);
+        Eigen::Vector3f tmp = R * (particle[i] - centroid);
+        Eigen::Vector3f tmp_pos = tmp + x;
+        Eigen::Vector3f tmp_v = v + omega.cross(tmp);
         if (rigid->aabb.isInBox(tmp_pos) && tmp_v.dot(Normal) < 0) {
             collide_point += tmp_pos;
             record_point += particle[i];
@@ -193,20 +192,21 @@ void RigidBody::collisionHandle(shared_ptr<PhysicalElement> &pe, float delta_t) 
         collide_point[1] = rigid->aabb.maxVertex[1];
         // x = collide_point - R * (record_point - centroid);
 
-        Vector3f tmp = R * (record_point - centroid);
-        Vector3f tmp_v = v + omega.cross(tmp);
-        Vector3f v_N = (tmp_v.dot(Normal)) * Normal;
-        Vector3f v_T = tmp_v - v_N;
-        float a = max(0.0f, 1 - u_T * (1 + u_N) * v_N.lpNorm<1>() / v_T.lpNorm<1>());
-        Vector3f v_N_new = -u_N * v_N;
-        Vector3f v_T_new = a * v_T;
-        Vector3f v_new = v_N_new + v_T_new;
-        Matrix3f K = Matrix3f::Identity() / mass - Star(tmp) * Iinv.inverse() * Star(tmp);
-        Vector3f impluse = K.inverse() * (v_new - tmp_v);
+        Eigen::Vector3f tmp = R * (record_point - centroid);
+        Eigen::Vector3f tmp_v = v + omega.cross(tmp);
+        Eigen::Vector3f v_N = (tmp_v.dot(Normal)) * Normal;
+        Eigen::Vector3f v_T = tmp_v - v_N;
+        float a = std::max(0.0f, 1 - u_T * (1 + u_N) * v_N.lpNorm<1>() / v_T.lpNorm<1>());
+        Eigen::Vector3f v_N_new = -u_N * v_N;
+        Eigen::Vector3f v_T_new = a * v_T;
+        Eigen::Vector3f v_new = v_N_new + v_T_new;
+        Eigen::Matrix3f K = Eigen::Matrix3f::Identity() / mass - Star(tmp) * Iinv.inverse() * Star(tmp);
+        Eigen::Vector3f impluse = K.inverse() * (v_new - tmp_v);
         v += impluse / mass;
         omega += Iinv.inverse() * tmp.cross(impluse);
         x = centroid + (rigid->aabb.maxVertex[1] - collide_point[1]) * (record_point - centroid).normalized();
     }
 }
 
+}
 } // namespace Vernon

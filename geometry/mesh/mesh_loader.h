@@ -7,7 +7,8 @@
 
 namespace Vernon {
 
-class PolygonMesh;
+namespace Render {
+
 class BlinnPhongMaterial;
 
 class MtlLoader {
@@ -21,6 +22,12 @@ private:
     std::string mtl_filename;
 };
 
+} // namespace Render
+
+namespace Geometry {
+
+class PolygonMesh;
+
 class ObjLoader {
 public:
     ObjLoader(const std::string &filename_);
@@ -31,6 +38,7 @@ private:
     std::string filename;
 };
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

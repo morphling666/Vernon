@@ -1,4 +1,4 @@
-#include "Scene.h"
+#include "scene.h"
 using namespace Eigen;
 using namespace std;
 
@@ -21,7 +21,7 @@ Stroke::Stroke(Scene *sc) {
     }
 }
 
-void Stroke::setTargetObject(const std::shared_ptr<PolygonMesh> &obj) { mesh = obj; }
+void Stroke::setTargetObject(const std::shared_ptr<Geometry::PolygonMesh> &obj) { mesh = obj; }
 
 float Stroke::calculateWorldRadius(float scene_radius) {
     Vector3f p = scene->getCurrentCursorPos();
@@ -37,7 +37,7 @@ void Stroke::strokeSampling(Eigen::Vector2f &pos) {
         return;
     }
     sample_points.emplace_back(pos);
-    downSampling(sample_points, 0.2);
+    Utils::downSampling(sample_points, 0.2);
     mesh_points.clear();
     mesh_faces.clear();
     mesh_vertices.clear();
@@ -52,11 +52,11 @@ void Stroke::strokePointDisplay() {
     vertexShader.shaderBind();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     Camera *camera = scene->getCamera();
-    vertexShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    vertexShader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(glm::value_ptr(red), Render::VECTOR3, 1, "color");
     // prepare mesh points buffer
     int point_size = mesh_points.size();
     mesh_points_buffer.resize(3 * point_size);
@@ -95,7 +95,7 @@ void Stroke::strokeFaceDisplay() {
     int seq_id = 0;
     for (auto it = mesh_faces.begin(); it != mesh_faces.end(); ++it) {
         int index = *it;
-        unordered_map<int, HalfEdgeVertex *> vertex = mesh->getVertices();
+        unordered_map<int, Geometry::HalfEdgeVertex *> vertex = mesh->getVertices();
         vector<int> vertex_index = mesh->getFaceVertices(index);
         int size = vertex_index.size();
         // cout<<"index="<<index<<", vert size="<<size<<endl;
@@ -112,11 +112,11 @@ void Stroke::strokeFaceDisplay() {
     faceShader.shaderBind();
     Camera *camera = scene->getCamera();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
-    faceShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    faceShader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-    faceShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    faceShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    faceShader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
+    faceShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     Vector3f green(1.0f, 0.5f, 0.0f);
-    faceShader.SetUniformLocation(green.data(), VECTOR3, 1, "color");
+    faceShader.SetUniformLocation(green.data(), Render::VECTOR3, 1, "color");
 
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -149,17 +149,17 @@ void Stroke::strokeDisplay() {
     coord.n = scene->getCamera()->direction;
     coord.e1 = scene->getCamera()->u.normalized();
     coord.e2 = coord.n.cross(coord.e1);
-    MeshFaceIntersection intersect;
+    Geometry::MeshFaceIntersection intersect;
     if (mesh) {
         Vector3f position = scene->NDCSpaceToWorldSpace(screen_pos);
         Vector3f dir = (position - scene->getCamera()->position).normalized();
-        Ray3f ray(scene->getCamera()->position, dir);
+        Utils::Ray3f ray(scene->getCamera()->position, dir);
         mesh->rayIntersect(ray, intersect);
         if (intersect.is_hit) {
             radius = 0.1;
             centroid = ray.position + intersect.t * ray.direction;
             coord.n = mesh->getFaces()[intersect.face_id]->normal;
-            SampleAlgorithm::LocalBasis(coord.n, coord.e1, coord.e2);
+            Utils::SampleAlgorithm::LocalBasis(coord.n, coord.e1, coord.e2);
         }
     }
     if (!intersect.is_hit) {
@@ -169,7 +169,7 @@ void Stroke::strokeDisplay() {
     for (int i = 0; i < 20; ++i) {
         float theta = i * stride;
         Vector3f vec = radius * coord.e2;
-        Vector3f point = rotateWithAxis(vec, coord.n, sin(theta), cos(theta));
+        Vector3f point = Utils::rotateWithAxis(vec, coord.n, sin(theta), cos(theta));
         point += centroid;
 
         vertex_buffer[i * 3] = point.x();
@@ -180,11 +180,11 @@ void Stroke::strokeDisplay() {
     vertexShader.shaderBind();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     Camera *camera = scene->getCamera();
-    vertexShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    vertexShader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(glm::value_ptr(red), Render::VECTOR3, 1, "color");
 
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -299,7 +299,7 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
         return;
     }
     sample_points.emplace_back(pos);
-    downSampling(sample_points, 0.2);
+    Utils::downSampling(sample_points, 0.2);
     mesh_points.clear();
     mesh_faces.clear();
     mesh_vertices.clear();
@@ -307,15 +307,15 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
     stroke_local_coord.clear();
     // boundry_vertex.clear();
     if (sample_points.size() > 1) {
-        curve.reset(new Curve(sample_points));
+        curve.reset(new Geometry::Curve(sample_points));
         vector<Vector3f> inter_points = curve->cubicSpineFit();
         for (auto &p : inter_points) {
 
             Vector3f position = scene->NDCSpaceToWorldSpace(Vector3f(p.x(), p.y(), 1.0f));
             Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Ray3f ray(scene->getCamera()->position, dir);
-            MeshFaceIntersection intersect;
+            Utils::Ray3f ray(scene->getCamera()->position, dir);
+            Geometry::MeshFaceIntersection intersect;
             mesh->rayIntersect(ray, intersect);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
@@ -400,7 +400,7 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
     if (!mesh)
         return;
     sample_points.emplace_back(pos);
-    downSampling(sample_points, 0.2);
+    Utils::downSampling(sample_points, 0.2);
     mesh_points.clear();
     mesh_faces.clear();
     mesh_vertices.clear();
@@ -408,16 +408,16 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
     stroke_local_coord.clear();
     // boundry_vertex.clear();
     if (sample_points.size() > 1) {
-        curve.reset(new Curve(sample_points));
+        curve.reset(new Geometry::Curve(sample_points));
         vector<Vector3f> inter_points = curve->cubicSpineFit();
         for (auto &p : inter_points) {
             Vector3f position = scene->NDCSpaceToWorldSpace(Eigen::Vector3f(p.x(), p.y(), 1.0f));
             Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Ray3f ray(scene->getCamera()->position, dir);
+            Utils::Ray3f ray(scene->getCamera()->position, dir);
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
-            MeshFaceIntersection intersect;
+            Geometry::MeshFaceIntersection intersect;
             mesh->rayIntersect(ray, intersect);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
@@ -430,7 +430,7 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
 }
 
 void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_vertex) {
-    unordered_map<int, HalfEdgeVertex *> &vertices = mesh->getVertices();
+    unordered_map<int, Geometry::HalfEdgeVertex *> &vertices = mesh->getVertices();
     unordered_map<int, bool> vertex_boundry;
     unordered_map<int, int> counters;
     float epi = 0.0001;
@@ -438,7 +438,7 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
     for (auto it = boundry_vertex.begin(); it != boundry_vertex.end(); ++it) {
         if (it->second) {
             stop = false;
-            unique_ptr<vector<HalfEdgeEdge *>> adj_edge = mesh->getAdjacentEdge(it->first);
+            unique_ptr<vector<Geometry::HalfEdgeEdge *>> adj_edge = mesh->getAdjacentEdge(it->first);
             int size = adj_edge->size();
             for (int i = 0; i < size; ++i) {
                 int adj_vert = adj_edge->at(i)->vertex->vertex_id;
@@ -453,7 +453,7 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
     if (stop)
         return;
     for (auto it = vertex_boundry.begin(); it != vertex_boundry.end(); ++it) {
-        unique_ptr<vector<HalfEdgeEdge *>> adj_edge = mesh->getAdjacentEdge(it->first);
+        unique_ptr<vector<Geometry::HalfEdgeEdge *>> adj_edge = mesh->getAdjacentEdge(it->first);
         int size = adj_edge->size();
         stroke_local_coord[it->first].local_coord.n = vertices[it->first]->normal;
         stroke_local_coord[it->first].local_coord.e1 = Vector3f::Zero();
@@ -465,7 +465,7 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
                 ++count;
                 Vector3f dir = vertices[it->first]->position - vertices[adj_vert]->position;
                 float weight = 1.0 / (dir.norm() + epi);
-                Vector3f proj = projection(vertices[adj_vert]->normal, dir);
+                Vector3f proj = Utils::projection(vertices[adj_vert]->normal, dir);
                 Vector3f tangent = proj * dir.norm() / proj.norm();
                 Vector2f uv = stroke_local_coord[adj_vert].local_coord.uv(tangent);
                 // stroke_local_coord[it->first].uv += weight * (stroke_local_coord[adj_vert].uv + uv);
@@ -512,26 +512,26 @@ void ShadingStroke::strokeParameterize() {
         unordered_map<int, int> min_dist_vert;
 
         vector<ExponentialMap> exp_map(points_size);
-        unordered_map<int, HalfEdgeFace *> &faces = mesh->getFaces();
-        unordered_map<int, HalfEdgeVertex *> &vertices = mesh->getVertices();
+        unordered_map<int, Geometry::HalfEdgeFace *> &faces = mesh->getFaces();
+        unordered_map<int, Geometry::HalfEdgeVertex *> &vertices = mesh->getVertices();
         Vector3f dir(Vector3f::Zero());
         for (int i = 0; i < points_size; ++i) {
             exp_map[i].local_coord.n = faces[stroke_face_index[i]]->normal;
             if (i == 0 && i + 1 < points_size) {
                 dir = mesh_points[i + 1] - mesh_points[i];
-                exp_map[i].local_coord.e1 = projection(exp_map[i].local_coord.n, dir).normalized();
+                exp_map[i].local_coord.e1 = Utils::projection(exp_map[i].local_coord.n, dir).normalized();
             } else if (i > 0 && i + 1 < points_size) {
                 dir = mesh_points[i + 1] - mesh_points[i];
-                Vector3f proj_forward = projection(exp_map[i].local_coord.n, dir);
+                Vector3f proj_forward = Utils::projection(exp_map[i].local_coord.n, dir);
                 dir = mesh_points[i] - mesh_points[i - 1];
-                Vector3f proj_backward = projection(exp_map[i].local_coord.n, dir);
+                Vector3f proj_backward = Utils::projection(exp_map[i].local_coord.n, dir);
                 exp_map[i].local_coord.e1 = (proj_forward + proj_backward).normalized();
             } else if (i == points_size - 1 && i - 1 >= 0) {
                 dir = mesh_points[i] - mesh_points[i - 1];
-                exp_map[i].local_coord.e1 = projection(exp_map[i].local_coord.n, dir).normalized();
+                exp_map[i].local_coord.e1 = Utils::projection(exp_map[i].local_coord.n, dir).normalized();
             } else if (points_size == 1) {
                 dir = -scene->getCamera()->u;
-                exp_map[i].local_coord.e1 = projection(exp_map[i].local_coord.n, dir).normalized();
+                exp_map[i].local_coord.e1 = Utils::projection(exp_map[i].local_coord.n, dir).normalized();
             }
             exp_map[i].uv(1) = 0.0;
             if (i == 0) {
@@ -563,7 +563,7 @@ void ShadingStroke::strokeParameterize() {
             int nearest_point = min_dist_vert[*it];
             Vector3f dist_vec = vertices[*it]->position - mesh_points[nearest_point];
             NormalCoord coord = exp_map[nearest_point].local_coord;
-            Vector3f proj = projection(coord.n, dist_vec);
+            Vector3f proj = Utils::projection(coord.n, dist_vec);
             Vector3f tangent = proj * dist_vec.norm() / proj.norm();
             stroke_local_coord[*it].uv = exp_map[nearest_point].uv + coord.uv(tangent);
             // cout<<"uv="<<stroke_local_coord[*it].uv<<endl;
@@ -594,9 +594,9 @@ void ShadingStroke::strokeParameterize() {
 
 void ShadingStroke::drawTexture() {
     if (mesh) {
-        PolygonMesh *uv_mapping = mesh->getUVMapping();
+        Geometry::PolygonMesh *uv_mapping = mesh->getUVMapping();
         if (!uv_mapping) {
-            VERNON_LOG(INFO) << "please first generate UV" << endl;
+            VernonLogging.getLogger("ShadingStroke").VError("please first generate UV");
             return;
         }
     }
@@ -618,17 +618,17 @@ void ShadingStroke::display_valid_region() {
     vertexShader.shaderBind();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     Camera *camera = scene->getCamera();
-    vertexShader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
-    vertexShader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
-    vertexShader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    vertexShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
+    vertexShader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
+    vertexShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
     Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(red.data(), VECTOR3, 1, "color");
+    vertexShader.SetUniformLocation(red.data(), Render::VECTOR3, 1, "color");
     // prepare mesh points buffer
     int point_size = mesh_vertices.size();
     mesh_points_buffer.resize(3 * point_size);
     vector<int> vertex_index;
     int i = 0;
-    unordered_map<int, HalfEdgeVertex *> &vertices = mesh->getVertices();
+    unordered_map<int, Geometry::HalfEdgeVertex *> &vertices = mesh->getVertices();
     for (auto it = mesh_vertices.begin(); it != mesh_vertices.end(); ++it) {
         if (uvValid(stroke_local_coord[*it].uv)) {
             mesh_points_buffer[i * 3] = vertices[*it]->position.x();

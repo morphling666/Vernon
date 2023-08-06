@@ -23,7 +23,7 @@ boundbox_test: boundbox_test.cpp
 string_utils_test: string_utils_test.cpp ../string_utils.cpp
 	$(CXX) -o $@ $(CXX_FLAGS) $^
 
-transform_test: transform_test.cpp ../transform.cpp
+transform_test: transform_test.cpp ../utils.cpp
 	$(CXX) -o $@ $(CXX_FLAGS) $^
 
 view_field_test: view_field_test.cpp

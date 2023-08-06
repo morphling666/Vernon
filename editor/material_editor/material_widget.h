@@ -22,10 +22,10 @@ QT_END_NAMESPACE
 class MaterialWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
     explicit MaterialWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
-        scene = make_unique<Vernon::Scene>(this);
+        scene = std::make_unique<Vernon::Scene>(this);
         setFocusPolicy(Qt::StrongFocus);
     }
-    void setMaterial(const std::shared_ptr<Vernon::Material> &material);
+    void setMaterial(const std::shared_ptr<Vernon::Render::Material> &material);
     void initializeGL() override;
     void paintGL() override;
     void mousePressEvent(QMouseEvent *event) override;

@@ -3,13 +3,13 @@
 
 #include "geometry/mesh/polygon_mesh.h"
 #include "physical_element.h"
-#include "types/types.h"
 
 namespace Vernon {
+namespace PhysicsEngine {
 
 struct RigidBody : public PhysicalElement {
-    RigidBody(BoundBoxType type = AXIS_ALIGNED_BOX);
-    RigidBody(Object *o, float m = 10.0f);
+    RigidBody(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
+    RigidBody(Geometry::Object *o, float m = 10.0f);
     void recordInitState();
     void basicInit();
     void initStatus();
@@ -41,10 +41,11 @@ struct RigidBody : public PhysicalElement {
     std::vector<Eigen::Vector3f> F;
     std::unordered_map<int, Eigen::Vector3f> particle;
     std::unordered_map<int, Eigen::Vector3f> init_particle;
-    BoundBox3f aabb;
-    SphereBoundBox3f sbb;
+    Utils::BoundBox3f aabb;
+    Utils::SphereBoundBox3f sbb;
 };
 
+}
 } // namespace Vernon
 
 #endif

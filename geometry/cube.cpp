@@ -1,10 +1,11 @@
-#include "Scene.h"
+#include "scene.h"
 #include <iostream>
 using namespace std;
 
 namespace Vernon {
+namespace Geometry {
 
-Cube::Cube(Primitive *parent_) : PolygonMesh(parent_), width(1.0), height(1.0), depth(1.0) {
+Cube::Cube() : PolygonMesh(), width(1.0), height(1.0), depth(1.0) {
     trait = POLYGON_MESH;
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
@@ -12,7 +13,7 @@ Cube::Cube(Primitive *parent_) : PolygonMesh(parent_), width(1.0), height(1.0), 
     // triangleMesh();
 }
 
-Cube::Cube(float w, float h, float d, Primitive *parent_) : PolygonMesh(parent_), width(w), height(h), depth(d) {
+Cube::Cube(float w, float h, float d) : PolygonMesh(), width(w), height(h), depth(d) {
     trait = POLYGON_MESH;
     cube_vertex[0] = Eigen::Vector3f(-width / 2.0, -height / 2.0, -depth / 2.0);
     cube_vertex[1] = Eigen::Vector3f(-width / 2.0, -height / 2.0, depth / 2.0);
@@ -28,8 +29,8 @@ Cube::Cube(float w, float h, float d, Primitive *parent_) : PolygonMesh(parent_)
     quadMesh();
 }
 
-Cube::Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin, Primitive *parent_)
-    : PolygonMesh(parent_), width(size.x()), height(size.y()), depth(size.z()) {
+Cube::Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin)
+    : PolygonMesh(), width(size.x()), height(size.y()), depth(size.z()) {
     trait = POLYGON_MESH;
     cube_vertex[0] =
         Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() - size.z() / 2.0);
@@ -62,11 +63,12 @@ void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
     Camera *camera = viewers->getCamera();
     Eigen::Vector3f color = rgb;
     Eigen::Matrix4f projection = camera->projection;
-    coord_shader.SetUniformLocation(projection.data(), MATRIX4x4, 1, "projection");
-    coord_shader.SetUniformLocation(transform.getModelMatrix().data(), MATRIX4x4, 1, "model");
-    coord_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    coord_shader.SetUniformLocation(projection.data(), Render::MATRIX4x4, 1, "projection");
+    coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    coord_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
-    coord_shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
+    coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
     prepareForRender();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         unsigned int EBO;
@@ -180,4 +182,5 @@ void Cube::triangleMesh() {
 
 Cube::~Cube() {}
 
+} // namespace Geometry
 } // namespace Vernon

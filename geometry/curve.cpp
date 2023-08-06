@@ -3,10 +3,10 @@
 using namespace std;
 
 namespace Vernon {
+namespace Geometry {
+Curve::Curve() : Object() { trait = PARAMATIC_CURVE; }
 
-Curve::Curve(Primitive *parent_) : Object(parent_) { trait = PARAMATIC_CURVE; }
-
-Curve::Curve(std::vector<Eigen::Vector2f> &points, Primitive *parent_) : Object(parent_) {
+Curve::Curve(std::vector<Eigen::Vector2f> &points) : Object() {
     trait = PARAMATIC_CURVE;
     sample_size = points.size();
     for (auto &p : points) {
@@ -16,7 +16,7 @@ Curve::Curve(std::vector<Eigen::Vector2f> &points, Primitive *parent_) : Object(
     }
 }
 
-Curve::Curve(std::vector<Eigen::Vector3f> &points, Primitive *parent_) : Object(parent_) {
+Curve::Curve(std::vector<Eigen::Vector3f> &points) : Object() {
     trait = PARAMATIC_CURVE;
     sample_size = points.size();
     for (auto &p : points) {
@@ -544,5 +544,5 @@ void Curve::InterpolationSubvision(int n, float alpha, int level) {
         }
     }
 }
-
+} // namespace Geometry
 } // namespace Vernon

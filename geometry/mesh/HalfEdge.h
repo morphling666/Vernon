@@ -6,6 +6,7 @@
 #include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
+namespace Geometry {
 
 struct HalfEdgeVertex;
 struct HalfEdgeFace;
@@ -23,11 +24,10 @@ struct HalfEdgeEdge {
 
 struct MeshEdge : public Primitive {
     MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2);
-    void primitiveTranslate(const Eigen::Vector3f &offset) override;
-    void primitiveScale(const Eigen::Vector3f &sc) override;
-    void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
-    void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
+    void translate(const Eigen::Vector3f &offset) override;
+    void scale(const Eigen::Vector3f &sc) override;
+    void rotate(float angle, const Eigen::Vector3f &axis) override;
+    void trsTransform(const Eigen::Matrix4f &trans) override;
     std::vector<HalfEdgeVertex *> getVertices();
     static inline uint64_t getEdgeId(int u, int v) {
         if (u < v)
@@ -44,38 +44,31 @@ struct MeshEdge : public Primitive {
     uint64_t edge_id;
 };
 
+class PolygonMesh;
+
 struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e);
-    void setParent(Primitive *parent_) override;
-    void primitiveTranslate(const Eigen::Vector3f &offset) override;
-    void primitiveScale(const Eigen::Vector3f &sc) override;
-    void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
-    void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
+    void translate(const Eigen::Vector3f &offset) override;
+    void scale(const Eigen::Vector3f &sc) override;
+    void rotate(float angle, const Eigen::Vector3f &axis) override;
+    void trsTransform(const Eigen::Matrix4f &trans) override;
     std::vector<HalfEdgeVertex *> getVertices();
     std::vector<HalfEdgeEdge *> getEdges();
+    std::vector<std::vector<int>> triangle_index;
     HalfEdgeEdge *edge;
     Eigen::Vector3f normal;
     int face_id;
-    std::vector<std::vector<int>> triangle_index;
 
 protected:
-    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
+    void rayIntersection(const Utils::Ray3f &ray, Utils::Intersection &intersection) override;
     void regionSelection(ViewField &region, SurfaceRelation &relation,
                          std::function<bool(SurfaceRelationType)> filter) override;
 };
 
-CLASS_REFLECTION(HalfEdgeFace)
-INHERIT(BASE_CLASS(Primitive))
-FIELD_BEGIN(HalfEdgeFace, "HalfEdgeFace")
-FIELD(normal, HalfEdgeFace, PROPERTY("Hint", "Face normal"), PROPERTY("Vectorf", 3))
-FIELD_END
-CLASS_REFLECTION_END
-
 struct HalfEdgeVertex : public Primitive {
-    HalfEdgeVertex(int index, const Eigen::Vector3f &pos) : Primitive(nullptr) {
+    HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMesh *parent_ = nullptr)
+        : Primitive(nullptr), parent(parent_) {
         position = pos;
-        local_position = pos;
         vertex_id = index;
         edge = NULL;
         isBoundary = false;
@@ -83,17 +76,13 @@ struct HalfEdgeVertex : public Primitive {
         normal.setZero();
         color.setZero();
         centroid = position;
-        transform.setOrigin(pos);
-        name = "vertex_" + std::to_string(index);
+        transform.origin = pos;
+        _name = "vertex_" + std::to_string(index);
     }
-    void setParent(Primitive *parent_) override;
-    void primitiveTranslate(const Eigen::Vector3f &offset) override;
-    void primitiveScale(const Eigen::Vector3f &sc) override;
-    void primitiveRotate(float angle, const Eigen::Vector3f &axis) override;
-    void primitiveTransform(const Eigen::Matrix4f &trans) override;
-    void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
-    void updatePosition(const Eigen::Vector3f &scale_factor);
-    Eigen::Vector3f local_position;
+    void translate(const Eigen::Vector3f &offset) override;
+    void scale(const Eigen::Vector3f &sc) override;
+    void rotate(float angle, const Eigen::Vector3f &axis) override;
+    void trsTransform(const Eigen::Matrix4f &trans) override;
     Eigen::Vector3f position;
     Eigen::Vector3f normal;
     Eigen::Vector3f dir;
@@ -102,17 +91,22 @@ struct HalfEdgeVertex : public Primitive {
     Eigen::Vector3f color;
     Skin skin;
     HalfEdgeEdge *edge;
+    PolygonMesh *parent;
     int vertex_id;
     float curvate;
     bool isBoundary;
 };
 
-CLASS_REFLECTION(HalfEdgeVertex)
-INHERIT(BASE_CLASS(Primitive))
-FIELD_BEGIN(HalfEdgeVertex, "HalfEdgeVertex")
-FIELD(position, HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"), PROPERTY("Vectorf", 3))
-FIELD_END
-CLASS_REFLECTION_END
+} // namespace Geometry
+
+CLASS_REFLECTION(Geometry::HalfEdgeFace)
+INHERIT(BASE_CLASS(Primitive)) FIELD_BEGIN(Geometry::HalfEdgeFace)
+    FIELD(normal, Geometry::HalfEdgeFace, PROPERTY("Hint", "Face normal"),
+          PROPERTY("Vectorf", 3)) FIELD_END CLASS_REFLECTION_END
+
+    CLASS_REFLECTION(Geometry::HalfEdgeVertex) INHERIT(BASE_CLASS(Primitive)) FIELD_BEGIN(Geometry::HalfEdgeVertex)
+        FIELD(position, Geometry::HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"),
+              PROPERTY("Vectorf", 3)) FIELD_END CLASS_REFLECTION_END
 
 } // namespace Vernon
 
