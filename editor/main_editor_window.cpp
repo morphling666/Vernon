@@ -227,14 +227,14 @@ void MainEditorWindow::resizeEvent(QResizeEvent *event) {
 }
 
 void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim) {
-    //    if (!prim->children.size())
-    //        return;
-    //    for (auto &child : prim->children) {
-    //        QTreeWidgetItem *node_item = new QTreeWidgetItem();
-    //        node_item->setText(0, QString(child.second->name.data()));
-    //        parent->addChild(node_item);
-    //        addChildNode(node_item, child.second);
-    //    }
+    // if (!prim->children.size())
+    //     return;
+    // for (auto &child : prim->children) {
+    //     QTreeWidgetItem *node_item = new QTreeWidgetItem();
+    //     node_item->setText(0, QString(child.second->name.data()));
+    //     parent->addChild(node_item);
+    //     addChildNode(node_item, child.second);
+    // }
 }
 
 void MainEditorWindow::clearHierarchy() { hierarchy->clear(); }
@@ -245,7 +245,6 @@ void MainEditorWindow::updateHierarchy() {
     std::unordered_map<int, std::shared_ptr<Vernon::Geometry::Object>> &objs = proxy.getObjects();
     for (auto &obj : objs) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);
-        // tree_item->setText(colume, QString(obj.second->name.data()));
         tree_item->setText(0, QString(obj.second->name().data()));
         addChildNode(tree_item, obj.second.get());
     }

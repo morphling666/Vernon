@@ -89,10 +89,10 @@ void Scene::AddObject(const std::shared_ptr<Geometry::Object> &obj) {
     current_object_ids.insert(index);
     obj->addToScene(this);
     std::string obj_name = "Object_" + std::to_string(index);
-    if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj)) {
-        const std::shared_ptr<Geometry::PolygonMesh> &mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
-        objects_render_pass[index] = std::make_shared<Render::MeshRenderPass>(mesh.get());
-    }
+    // if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj)) {
+    //     const std::shared_ptr<Geometry::PolygonMesh> &mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
+    //     objects_render_pass[index] = std::make_shared<Render::MeshRenderPass>(mesh.get());
+    // }
     obj_name_to_index[obj_name] = index;
     obj->setName(obj_name);
     std::cout << "allocate obj id=" << index << std::endl;
@@ -295,7 +295,7 @@ void Scene::render() {
 void Scene::renderEditView() {
     for (auto &obj : objects) {
         if (obj.second->trait != Geometry::VOXEL_MESH) {
-            dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->render(renderMode);
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->render(renderMode);
         }
     }
 }

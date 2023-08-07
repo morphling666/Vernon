@@ -71,11 +71,11 @@ protected:
 } // namespace Geometry
 
 CLASS_REFLECTION(Geometry::Object)
-INHERIT(BASE_CLASS(Primitive)) FIELD_BEGIN(Object)
-    FIELD(colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
-        FIELD(freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
-            FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"),
-                  PROPERTY("Horizontal Slider", Range(0, 255))) FIELD_END CLASS_REFLECTION_END
+INHERIT(BASE_CLASS(Primitive))
+FIELD_BEGIN(Object) FIELD(colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
+    FIELD(freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+        FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"),
+              PROPERTY("Horizontal Slider", Range(0, 255))) FIELD_END CLASS_REFLECTION_END
 
 } // namespace Vernon
 #endif
