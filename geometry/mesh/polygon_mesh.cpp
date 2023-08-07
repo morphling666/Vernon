@@ -1928,6 +1928,7 @@ void PolygonMesh::meshFinalized() {
     // std::cout<<"2"<<std::endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
+        it->second->parent = this;
         centroid += it->second->position;
         unique_ptr<vector<HalfEdgeEdge *>> adj_edges = getAdjacentEdge(i);
         // cout<<"adj edge="<<adj_edges->size()<<endl;

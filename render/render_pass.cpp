@@ -1,4 +1,6 @@
+#include "logger/logger.h"
 #include "scene.h"
+#include <memory>
 
 namespace Vernon {
 
@@ -251,8 +253,8 @@ void CascadedShadowMapPass::render(Scene *scene) {
                 Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->setShadowMap(lightMVP, shadow_texture[0]);
-                dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderShadowMap();
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->setShadowMap(lightMVP, shadow_texture[0]);
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderShadowMap();
             }
         }
     }
@@ -340,7 +342,7 @@ void GBufferPass::render(Scene *scene) {
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
                 // obj.second->setShadowMap(lightMVP, shadow_texture);
-                dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderGBuffers();
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderGBuffers();
             }
         }
     }
@@ -359,6 +361,29 @@ ForwardRenderPass::ForwardRenderPass(const std::string_view &name, GBuffer &buff
 void ForwardRenderPass::render(Scene *scene) {
     bool enableGlobalIllumination = false;
     Camera *camera = scene->getCamera();
+    // std::map<float, std::shared_ptr<Geometry::Object>> sorted_objects;
+    // for (auto &obj : scene->getObjects()) {
+    //     if (obj.second->isTransparent()) {
+    //         // make depthest transparetn object sort in the front
+    //         Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(obj.second->centroid);
+    //         sorted_objects.insert({1.0 - ndc_pos.z(), obj.second});
+    //     } else {
+    //         // make opaque object sort in the front, index promise to less than -1
+    //         sorted_objects.insert({-(obj.first + 2), obj.second});
+    //     }
+    // }
+    // for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
+    //     if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)) {
+    //         if (enableGlobalIllumination) {
+    //             std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->setGBuffer(gbuffer);
+    //             std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->enableGlobalIllumination();
+    //         } else
+    //             std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->disableGlobalIllumination();
+    //         VernonLogging.getLogger("render").VWarning("render_mode={}",scene->getRenderMode());
+    //         std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->render(scene->getRenderMode());
+    //     }
+    // }
+    auto &objects = scene->getObjects();
     std::map<float, int> sorted_objects;
     for (auto &obj : scene->getObjects()) {
         if (obj.second->isTransparent()) {
@@ -370,18 +395,15 @@ void ForwardRenderPass::render(Scene *scene) {
             sorted_objects.insert({-(obj.first + 2), obj.first});
         }
     }
-    std::unordered_map<int, std::shared_ptr<Render::ObjectRenderPass>> &object_render_pass =
-        scene->getObjectsRenderPass();
     for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
-        object_render_pass[it->second]->render(scene);
-        //        if (dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)) {
-        //            if (enableGlobalIllumination) {
-        //                dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->setGBuffer(gbuffer);
-        //                dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->enableGlobalIllumination();
-        //            } else
-        //                dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->disableGlobalIllumination();
-        //            dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->render(scene->getRenderMode());
-        //        }
+        if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])) {
+            if (enableGlobalIllumination) {
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->setGBuffer(gbuffer);
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->enableGlobalIllumination();
+            } else
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->disableGlobalIllumination();
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->render(scene->getRenderMode());
+        }
     }
 }
 
