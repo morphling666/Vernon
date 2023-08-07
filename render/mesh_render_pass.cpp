@@ -4,6 +4,70 @@
 namespace Vernon {
 namespace Render {
 
+void UnifiedMeshRenderPass::renderFace(Scene *scene) {
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    int transparency = 0;
+    for (auto &l : scene->getLight()) {
+        std::unique_ptr<Light> &light = l.second;
+        for (auto it = render_groups.begin(); it != render_groups.end(); ++it) {
+            Shader &shader = it->second.material->shader;
+            shader.shaderBind();
+            shader.SetUniformLocation(&transparency, SCALAR_FLOAT, 1, "transparency");
+            shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+            int shadow_map_sampler = shader.allocateSamplerID();
+            shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, "shadowMap");
+
+            Texture2D::bindTexture(GL_TEXTURE0 + shadow_map_sampler, GL_TEXTURE_2D, shadow_map);
+
+            shader.SetUniformLocation(camera->projection.data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
+            shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
+
+            shader.SetUniformLocation(camera->position.data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
+            if (light->type == DIRECTIONAL_LIGHT) {
+                DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
+                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
+            } else if (light->type == POINT_LIGHT) {
+                PointLight *pl = dynamic_cast<PointLight *>(light.get());
+                shader.SetUniformLocation(pl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&pl->constant, SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&pl->linear, SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&pl->quadratic, SCALAR_FLOAT, 1, "quadratic");
+            } else if (light->type == SPOT_LIGHT) {
+                SpotLight *sl = dynamic_cast<SpotLight *>(light.get());
+                shader.SetUniformLocation(sl->position.data(), VECTOR3, 1, "lightPos");
+                shader.SetUniformLocation(sl->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(sl->intensity.data(), VECTOR3, 1, "intensity");
+                shader.SetUniformLocation(&sl->cutoff, SCALAR_FLOAT, 1, "cutoff");
+                shader.SetUniformLocation(&sl->outer_cutoff, SCALAR_FLOAT, 1, "outer_cutoff");
+                shader.SetUniformLocation(&sl->constant, SCALAR_FLOAT, 1, "constant");
+                shader.SetUniformLocation(&sl->linear, SCALAR_FLOAT, 1, "linear");
+                shader.SetUniformLocation(&sl->quadratic, SCALAR_FLOAT, 1, "quadratic");
+            }
+            shader.SetUniformLocation(&(light->type), SCALAR_INT, 1, "lightType");
+            prepareRuntimeResource();
+            shader.SetUniformLocation(&it->second.material->type, SCALAR_INT, 1, "material_type");
+            it->second.material->loadUniformData();
+
+            GLuint EBO;
+            glGenBuffers(1, &EBO);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, it->second.triangle_index_buffer.size() * sizeof(int), it->second.triangle_index_buffer.data(), GL_STATIC_DRAW);
+            glDrawElements(GL_TRIANGLES, it->second.triangle_index_buffer.size(), GL_UNSIGNED_INT, 0);
+
+            glDeleteBuffers(1, &EBO);
+            glDeleteVertexArrays(1, &VAO);
+            glDeleteBuffers(1, &VBO);
+
+            shader.shaderRelease();
+        }
+    }
+}
+
 MeshRenderPass::MeshRenderPass(Geometry::PolygonMesh *mesh, int mode)
     : ObjectRenderPass(mesh->_name + "_pass"), mesh(mesh), render_mode(mode) {
     updateWholeMeshRenderInfo();
