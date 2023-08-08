@@ -55,8 +55,8 @@ void Stroke::strokePointDisplay() {
     vertexShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
     vertexShader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
     vertexShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
-    glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), Render::VECTOR3, 1, "color");
+    Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
+    vertexShader.SetUniformLocation(red.data(), Render::VECTOR3, 1, "color");
     // prepare mesh points buffer
     int point_size = mesh_points.size();
     mesh_points_buffer.resize(3 * point_size);
@@ -183,8 +183,8 @@ void Stroke::strokeDisplay() {
     vertexShader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
     vertexShader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
     vertexShader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
-    glm::vec3 red(1.0f, 0.0f, 0.0f);
-    vertexShader.SetUniformLocation(glm::value_ptr(red), Render::VECTOR3, 1, "color");
+    Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
+    vertexShader.SetUniformLocation(red.data(), Render::VECTOR3, 1, "color");
 
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);

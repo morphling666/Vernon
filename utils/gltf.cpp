@@ -1,4 +1,5 @@
 #include "gltf.h"
+#include "base64.h"
 #include <iostream>
 using namespace std;
 using namespace Eigen;
@@ -1038,16 +1039,18 @@ void GLTF::fillSkinData(int skin_idx) {
     assert(gltfAccessor[invBindMatrices_idx].componentType == FLOAT);
     float *invBindMatrices_data =
         reinterpret_cast<float *>(gltfBufferData[invBindMatrices_buffer]->data() + invBindMatrices_offset);
-    vector<glm::mat4> invBindMatrices;
+    std::vector<Eigen::Matrix4f> invBindMatrices;
     int stride = 16;
     if (invBindMatrices_stride != -1)
         stride = invBindMatrices_stride / sizeof(float);
     for (int l = 0; l < gltfAccessor[invBindMatrices_idx].count; ++l) {
         if (gltfAccessor[invBindMatrices_idx].type == MAT4) {
-            glm::mat4 invBindMatrix;
+            Eigen::Matrix4f invBindMatrix;
             for (int i = 0; i < 4; ++i) {
                 for (int j = 0; j < 4; ++j) {
-                    invBindMatrix[i][j] = invBindMatrices_data[i * 4 + j];
+                    // invBindMatrix[i][j] = invBindMatrices_data[i * 4 + j];
+                    // col-major
+                    invBindMatrix(j, i) = invBindMatrices_data[i * 4 + j];
                 }
             }
             invBindMatrices.emplace_back(invBindMatrix);
@@ -1059,7 +1062,7 @@ void GLTF::fillSkinData(int skin_idx) {
     for (int i = 0; i < joints_size; ++i) {
         // cout<<"joint id="<<gltfSkin[skin_idx].joints[i]<<endl;
         joints[gltfSkin[skin_idx].joints[i]]->invBindMatrix = invBindMatrices[i];
-        joints[gltfSkin[skin_idx].joints[i]]->bindMatrix = glm::inverse(invBindMatrices[i]);
+        joints[gltfSkin[skin_idx].joints[i]]->bindMatrix = invBindMatrices[i].inverse();
     }
     if (root_node != -1)
         skeleton->set_skeleton(joints[root_node]);
@@ -1121,8 +1124,6 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
     int node_size = node.children.size();
     Matrix3d rot = node.rotation.toRotationMatrix();
     // cout<<"rot="<<rot<<endl;
-    // glm::mat4 scale(1.0);
-    // glm::mat4 translation(1.0);
     Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
     // scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
     Eigen::Matrix4f scale = Utils::scale<float>(Eigen::Matrix4f::Identity(),
@@ -1293,29 +1294,29 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
 }
 
 void GLTF::recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
-                                  glm::mat4 &parent_trans) {
+                                  Eigen::Matrix4f &parent_trans) {
     int node_size = node.children.size();
     Matrix3d rot = node.rotation.toRotationMatrix();
     // cout<<"rot="<<rot<<endl;
-    glm::mat4 scale(1.0);
-    glm::mat4 translation(1.0);
-    glm::mat4 rotation(1.0);
-    scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
-    translation =
-        glm::translate(translation, glm::vec3(node.translation.x(), node.translation.y(), node.translation.z()));
+    Eigen::Matrix4f scale = Eigen::Matrix4f::Identity();
+    Eigen::Matrix4f translation = Eigen::Matrix4f::Identity();
+    Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
+    scale = Utils::scale(scale, Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
+    translation = Utils::translate(translation,
+                                   Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
     // cout<<"trans="<<node.translation<<endl;
     for (int i = 0; i < 3; ++i) {
         for (int j = 0; j < 3; ++j) {
-            rotation[i][j] = rot(j, i);
+            rotation(i, j) = rot(i, j);
         }
     }
-    glm::mat4 transform(1.0);
+    Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
     for (int i = 0; i < 4; ++i) {
         for (int j = 0; j < 4; ++j) {
-            transform[i][j] = node.transform(j, i);
+            transform(i, j) = node.transform(i, j);
         }
     }
-    glm::mat4 tmp = transform * translation * rotation * scale;
+    Eigen::Matrix4f tmp = transform * translation * rotation * scale;
     transform = parent_trans * tmp;
     Joint *joint = new Joint(node_index, transform);
     joint->transform = tmp;
@@ -1336,13 +1337,13 @@ void GLTF::recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index
 void GLTF::addToScene(Scene *sc) {
     for (size_t i = 0; i < gltfScene.size(); ++i) {
         // build skeleton hierarchy
-        glm::mat4 identity(1.0);
+        Eigen::Matrix4f identity = Eigen::Matrix4f::Identity();
         Joint *root_node = new Joint(-1, identity);
         skeleton.reset(new Skeleton(root_node));
         std::vector<Joint *> children;
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
-            glm::mat4 transform(1.0);
+            Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
             recursiveBuildSkeleton(children, node_idx, gltfNode[node_idx], transform);
         }
         // cout<<"chilren size="<<children.size()<<",ref
