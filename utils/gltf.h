@@ -1,7 +1,6 @@
 #ifndef GLTF_H
 #define GLTF_H
 
-#include "base64.h"
 #include "scene.h"
 #include <eigen3/Eigen/Eigen>
 #include <fstream>
@@ -214,7 +213,7 @@ public:
     void jsonParser(std::string &filename, Json::Value &root);
     void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
-                                glm::mat4 &parent_trans);
+                                Eigen::Matrix4f &parent_trans);
     void fillPositionData(int pos_idx, std::shared_ptr<Geometry::PolygonMesh> &obj, int primitive_id);
     void fillFaceIndex(int indices_idx, std::shared_ptr<Geometry::PolygonMesh> &obj, int primitive_id);
     void fillJointData(std::vector<int> &joint_idx, int skin_idx, std::shared_ptr<Geometry::PolygonMesh> &obj);
