@@ -1,7 +1,7 @@
 #ifndef MATERIAL_WIDGET
 #define MATERIAL_WIDGET
 
-#include "Scene.h"
+#include "scene.h"
 
 #include <QFileDialog>
 #include <QKeyEvent>
@@ -9,9 +9,6 @@
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {

@@ -81,7 +81,8 @@ FIELD_BEGIN(NewPoint)
 FIELD(z, NewPoint, PROPERTY("Hint", "rouphness"))
 FIELD_END CLASS_REFLECTION_END
 
-int main() {
+    int
+    main() {
     /*Point p{10,20};
     TypeInfo<Point>::fields.forEach([&p](auto field) {
         cout << "variable: "<<field.name<< ",is_static: "<<field.is_static<< endl;

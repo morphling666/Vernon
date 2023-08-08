@@ -1,44 +1,41 @@
 #include "skin.h"
-#include <iostream>
-using namespace std;
-using namespace Eigen;
-using namespace glm;
+#include "logger/logger.h"
 
 namespace Vernon {
 
 Joint::Joint() {
     parent = NULL;
     node_index = -1;
-    rotation = mat4(1.0);
-    scale = mat4(1.0);
-    translation = mat4(1.0);
-    bindMatrix = mat4(1.0);
-    invBindMatrix = mat4(1.0);
-    jointMatrix = mat4(1.0);
-    transform = mat4(1.0);
+    rotation = Eigen::Matrix4f::Identity();
+    scale = Eigen::Matrix4f::Identity();
+    translation = Eigen::Matrix4f::Identity();
+    bindMatrix = Eigen::Matrix4f::Identity();
+    invBindMatrix = Eigen::Matrix4f::Identity();
+    jointMatrix = Eigen::Matrix4f::Identity();
+    transform = Eigen::Matrix4f::Identity();
 }
 
-Joint::Joint(int index, glm::mat4 &mat) {
+Joint::Joint(int index, const Eigen::Matrix4f &mat) {
     node_index = index;
     bindMatrix = mat;
-    invBindMatrix = glm::inverse(mat);
-    transform = mat4(1.0);
-    rotation = mat4(1.0);
-    scale = mat4(1.0);
-    translation = mat4(1.0);
-    jointMatrix = mat4(1.0);
+    invBindMatrix = mat.inverse();
+    transform = Eigen::Matrix4f::Identity();
+    rotation = Eigen::Matrix4f::Identity();
+    scale = Eigen::Matrix4f::Identity();
+    translation = Eigen::Matrix4f::Identity();
+    jointMatrix = Eigen::Matrix4f::Identity();
     parent = NULL;
 }
 
-Joint::Joint(int index, glm::mat4 &mat, glm::mat4 &invmat) {
+Joint::Joint(int index, const Eigen::Matrix4f &mat, const Eigen::Matrix4f &invmat) {
     node_index = index;
     bindMatrix = mat;
     invBindMatrix = invmat;
-    transform = mat4(1.0);
-    rotation = mat4(1.0);
-    scale = mat4(1.0);
-    translation = mat4(1.0);
-    jointMatrix = mat4(1.0);
+    transform = Eigen::Matrix4f::Identity();
+    rotation = Eigen::Matrix4f::Identity();
+    scale = Eigen::Matrix4f::Identity();
+    translation = Eigen::Matrix4f::Identity();
+    jointMatrix = Eigen::Matrix4f::Identity();
     parent = NULL;
 }
 
@@ -69,13 +66,13 @@ Joint &Joint::operator=(const Joint &joint) {
     return *this;
 }
 
-glm::mat4 Joint::TRS() {
+Eigen::Matrix4f Joint::TRS() {
     // transform = translation * rotation * scale * transform;
     // return transform;
     return translation * rotation * scale;
 }
 
-glm::mat4 Joint::calcJointMatrix() {
+Eigen::Matrix4f Joint::calcJointMatrix() {
     if (parent == NULL) {
         return bindMatrix;
     }
@@ -83,13 +80,13 @@ glm::mat4 Joint::calcJointMatrix() {
     // return TRS();
 }
 
-void Joint::setScale(glm::mat4 &s) { scale = s; }
+void Joint::setScale(const Eigen::Matrix4f &s) { scale = s; }
 
-void Joint::setTranslation(glm::mat4 &t) { translation = t; }
+void Joint::setTranslation(const Eigen::Matrix4f &t) { translation = t; }
 
-void Joint::setRotation(glm::mat4 &r) { rotation = r; }
+void Joint::setRotation(const Eigen::Matrix4f &r) { rotation = r; }
 
-void Joint::setTransform(glm::mat4 &trans, TransformType type) {
+void Joint::setTransform(const Eigen::Matrix4f &trans, TransformType type) {
     switch (type) {
     case ROTATION:
         rotation = trans;
@@ -101,7 +98,7 @@ void Joint::setTransform(glm::mat4 &trans, TransformType type) {
         translation = trans;
         break;
     default:
-        cout << "unkonwn type" << endl;
+        VernonLogging.getLogger("SkinMesh").VWarning("Unknown transform type");
         break;
     }
 }
