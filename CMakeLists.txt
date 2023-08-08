@@ -30,7 +30,6 @@ add_subdirectory(geometry)
 add_subdirectory(physics_engine)
 add_subdirectory(robotics)
 add_subdirectory(render)
-add_subdirectory(animation)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -68,8 +67,8 @@ endif()
 
 
 target_link_libraries(Vernon PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets
-                    render physics_engine robotics geometry animation
-                    jsoncpp tinyxml2 opencv_calib3d opencv_core opencv_features2d
+                    render physics_engine robotics geometry jsoncpp tinyxml2
+					opencv_calib3d opencv_core opencv_features2d
                     opencv_flann opencv_highgui opencv_img_hash opencv_imgcodecs
                     opencv_imgproc opencv_ml opencv_objdetect opencv_photo
                     opencv_stitching opencv_superres opencv_video opencv_videostab

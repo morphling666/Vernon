@@ -25,20 +25,19 @@ struct RenderGroup {
     std::vector<int> triangle_index_flatten_buffer;
 };
 
-class UnifiedMeshRenderPass: public RenderPass {
+class UnifiedMeshRenderPass : public RenderPass {
     UnifiedMeshRenderPass(const std::string_view &name, int mode = ENABLE_FACE) : RenderPass(name), render_mode(mode) {}
     void commitMesh(std::shared_ptr<Geometry::PolygonMesh> &mesh) {}
     virtual void renderFace(Scene *scene);
+
 protected:
-    void prepareRuntimeResource();
-    void prepareFlattenRuntimeResource();
     int render_mode;
     GLuint shadow_map;
     Eigen::Matrix4f lightMVP;
     GLuint VAO;
     GLuint VBO;
-    std::unordered_map<std::string, std::shared_ptr<Geometry::PolygonMesh>> mesh_map; 
-    std::unordered_map<std::string, RenderGroup> render_groups; 
+    std::unordered_map<std::string, std::shared_ptr<Geometry::PolygonMesh>> mesh_map;
+    std::unordered_map<std::string, RenderGroup> render_groups;
 };
 
 class MeshRenderPass : public ObjectRenderPass {

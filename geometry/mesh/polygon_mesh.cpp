@@ -584,22 +584,23 @@ void PolygonMesh::prepareForRender() {
         // weight
         int joint_size = it->second->skin.joints.size();
         if (joint_size) {
-            glm::vec4 s_pos =
-                glm::vec4(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-            glm::vec4 s_norm = glm::vec4(it->second->normal.x(), it->second->normal.y(), it->second->normal.z(), 1.0);
-            glm::mat4 skinMatrix(0.0);
+            Eigen::Vector4f s_pos =
+                Eigen::Vector4f(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
+            Eigen::Vector4f s_norm =
+                Eigen::Vector4f(it->second->normal.x(), it->second->normal.y(), it->second->normal.z(), 1.0);
+            Eigen::Matrix4f skinMatrix = Eigen::Matrix4f::Identity();
             for (int j = 0; j < joint_size; ++j) {
                 skinMatrix += it->second->skin.weights[j] * it->second->skin.joints[j]->jointMatrix;
             }
             s_pos = skinMatrix * s_pos;
             // cout<<s_pos.x<<" "<<s_pos.y<<" "<<s_pos.z<<endl;
             // s_norm = skinMatrix * s_norm;
-            render_buffer[i * 16] = s_pos.x;
-            render_buffer[i * 16 + 1] = s_pos.y;
-            render_buffer[i * 16 + 2] = s_pos.z;
-            render_buffer[i * 16 + 3] = s_norm.x;
-            render_buffer[i * 16 + 4] = s_norm.y;
-            render_buffer[i * 16 + 5] = s_norm.z;
+            render_buffer[i * 16] = s_pos.x();
+            render_buffer[i * 16 + 1] = s_pos.y();
+            render_buffer[i * 16 + 2] = s_pos.z();
+            render_buffer[i * 16 + 3] = s_norm.x();
+            render_buffer[i * 16 + 4] = s_norm.y();
+            render_buffer[i * 16 + 5] = s_norm.z();
         }
     }
     glGenVertexArrays(1, &VAO);

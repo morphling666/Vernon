@@ -51,7 +51,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../utils/graph.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/thread_pool.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/marching_cubes.h
-- /Users/yuanxinyu/Vernon/scripts/../utils/bvh.h
+- /Users/yuanxinyu/Vernon/scripts/../utils/BVH.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/implicit_surface.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/view_field.h
 - /Users/yuanxinyu/Vernon/scripts/../utils/transform.h
