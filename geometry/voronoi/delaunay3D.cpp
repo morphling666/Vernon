@@ -603,26 +603,27 @@ void Delaunay3D::render(Camera *camera) {
     edge_shader.SetUniformLocation(model.data(), Render::MATRIX4x4, 1, "model");
     edge_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(6 * sizeof(float)));
-    glEnableVertexAttribArray(2);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(3 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(1);
+    VernonOpenGLBackend.glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(6 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(2);
 
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_element_buffer.size() * sizeof(int), edge_element_buffer.data(),
-                 GL_STATIC_DRAW);
-    glDrawElements(GL_LINES, edge_element_buffer.size(), GL_UNSIGNED_INT, 0);
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_element_buffer.size() * sizeof(int),
+                                     edge_element_buffer.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINES, edge_element_buffer.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     edge_shader.shaderRelease();
 
     face_shader.shaderBind();
@@ -637,26 +638,27 @@ void Delaunay3D::render(Camera *camera) {
     face_shader.SetUniformLocation(camera->position.data(), Render::VECTOR3, 1, "cameraPos");
     face_shader.SetUniformLocation(camera->direction.data(), Render::VECTOR3, 1, "lightDir");
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(6 * sizeof(float)));
-    glEnableVertexAttribArray(2);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(3 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(1);
+    VernonOpenGLBackend.glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void *)(6 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(2);
 
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, face_element_buffer.size() * sizeof(int), face_element_buffer.data(),
-                 GL_STATIC_DRAW);
-    glDrawElements(GL_TRIANGLES, face_element_buffer.size(), GL_UNSIGNED_INT, 0);
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, face_element_buffer.size() * sizeof(int),
+                                     face_element_buffer.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, face_element_buffer.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     face_shader.shaderRelease();
 }
 

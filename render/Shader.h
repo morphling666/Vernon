@@ -1,13 +1,8 @@
 #ifndef SHADER_H
 #define SHADER_H
 
-#include "utils/utils.h"
-#include "utils/vernon_test.h"
-#include <QOpenGLFunctions>
-#include <QOpenGLShader>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLWidget>
-#include <opencv2/opencv.hpp>
+#include "backends/vernon_impl_qt.h"
+#include <unordered_set>
 
 namespace Vernon {
 namespace Render {
@@ -28,7 +23,7 @@ public:
     ~Shader();
 
 private:
-    QOpenGLShaderProgram shader;
+    VernonOpenGLShaderProgram shader;
     std::unordered_set<int> sampler_id;
 };
 

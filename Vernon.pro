@@ -17,6 +17,7 @@ SOURCES += \
     editor/component/*.cpp \
     editor/material_editor/*.cpp \
     scene.cpp \
+    backends/*.cpp \
     main_editor_proxy.cpp \
     animation/animation.cpp \
     stroke/stroke.cpp \
@@ -39,6 +40,7 @@ HEADERS += \
     editor/*.h \
     editor/component/*.h \
     editor/material_editor/*.h \
+    backends/*.h \
     scene.h \
     main_editor_proxy.h \
     types/types.h \
