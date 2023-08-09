@@ -5,6 +5,8 @@
 #include "geometry/mesh/polygon_mesh.h"
 #include "render_pass.h"
 
+#include <functional>
+
 #define ENABLE_COORD 0x00000001
 #define ENABLE_FACE 0x00000002
 #define ENABLE_EDGE 0x00000004
@@ -53,26 +55,50 @@ public:
     void renderNormal(Scene *scene);
     void renderGeodesic(Scene *scene);
     void renderSilhouette(Scene *scene);
-    void renderShadow(Scene *scene);
-    void renderGbuffer(Scene *scene);
-
-protected:
-    void findSilhouette(Scene *scene);
-    void updateWholeMeshRenderInfo();
+    void renderShadow();
+    void renderGbuffer();
+    void hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
+    void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
+    void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
+    void setMVP(const Eigen::Matrix4f &MVP) { lightMVP = MVP; }
+    void setGBuffer(GBuffer &buffer) { gbuffer = buffer; }
+    void setShadowMap(GLuint &tex) { shadow_map = tex; }
+    void setGI(bool enable_gi) { globalIllumination = enable_gi; }
     void prepareRuntimeResource();
     void prepareFlattenRuntimeResource();
+    std::unordered_map<std::string, std::vector<int>> &getTriangleIndexBuffer() { return triangle_index_buffer; }
+    std::unordered_map<std::string, std::vector<int>> &getFlattenTriangleIndexBuffer() {
+        return triangle_index_flatten_buffer;
+    }
+    GLuint &vertexArrayBuffer() { return VAO; }
+    GLuint &dataBuffer() { return VBO; }
+    std::function<void(Scene *)> render_face_func;
+
+protected:
+    void initShader();
+    /// \brief find silhouette in mesh and write to silhouette buffer
+    void findSilhouette(Scene *scene);
+    void updateWholeMeshRenderInfo();
     Geometry::PolygonMesh *mesh;
-    int render_mode;
-    GLuint shadow_map;
+    Shader vertex_hightlight_shader;
+    Shader edge_hightlight_shader;
+    Shader face_hightlight_shader;
     GLuint VAO;
     GLuint VBO;
     Shader edge_shader;
     Shader vertex_shader;
+    Shader GlobalIllumionShader;
+    bool globalIllumination = false;
+
+    int render_mode;
+    GLuint shadow_map;
     Eigen::Matrix4f lightMVP;
+    GBuffer gbuffer;
     std::vector<float> render_buffer;
     std::vector<float> flatten_render_buffer;
     // silhouette edges index
     std::vector<int> silhouette;
+    // accelarate render, so we prepare vertex information and face index of mesh
     std::unordered_map<std::string, std::vector<int>> triangle_index_buffer;
     std::unordered_map<std::string, std::vector<int>> triangle_index_flatten_buffer;
 };

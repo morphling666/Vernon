@@ -146,17 +146,11 @@ void Material::loadUniformData() {
             if (attr.type == SCALAR_INT) {
                 int val = std::any_cast<int>(attr.value);
                 attr.ptr = &val;
-                //                int *val_ = new int;
-                //                *val_ = std::any_cast<int>(attr.value);
-                //                attr.ptr = val_;
                 // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == SCALAR_FLOAT) {
                 float val = std::any_cast<float>(attr.value);
                 attr.ptr = &val;
-                //                float *val_ = new float;
-                //                *val_ = std::any_cast<float>(attr.value);
-                //                attr.ptr = val_;
                 // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR2) {
