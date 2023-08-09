@@ -1,4 +1,4 @@
-#include "scene.h"
+#include "object.h"
 
 namespace Vernon {
 namespace Geometry {

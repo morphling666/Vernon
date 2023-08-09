@@ -2,8 +2,6 @@
 #define GBUFFER_H
 
 #include "render/texture.h"
-#include <QOpenGLFunctions>
-#include <QOpenGLShader>
 
 namespace Vernon {
 namespace Render {

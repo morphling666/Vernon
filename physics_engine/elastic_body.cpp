@@ -1,6 +1,7 @@
 #include "elastic_body.h"
 #include "rigid_body.h"
 #include "utils/utils.h"
+#include "logger/logger.h"
 
 namespace Vernon {
 namespace PhysicsEngine {

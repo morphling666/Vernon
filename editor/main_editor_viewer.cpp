@@ -64,8 +64,8 @@ void MainEditorViewer::initializeGL() {
     glEnable(GL_CULL_FACE);
     // glCullFace(GL_BACK);
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
-    //    QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
-    //    QSurfaceFormat::setDefaultFormat(sf);
+    // QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+    // QSurfaceFormat::setDefaultFormat(sf);
     proxy.initScene();
 }
 

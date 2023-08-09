@@ -1,8 +1,5 @@
 #pragma once
 #include <OpenGL/OpenGL.h>
-#include <QtGui/qopenglcontext.h>
-#include <QtGui/qopenglcontext_platform.h>
-#include <unordered_set>
 #ifndef VERNON_IMPL_QT_H
 #define VERNON_IMPL_QT_H
 
@@ -10,7 +7,6 @@
 
 #ifdef USE_QT_BACKEDN
 
-#include <QWidget>
 #include <QOpenGLFunctions>
 #include <QOpenGLFunctions_3_3_Core>
 #include <QOpenGLShader>
@@ -18,51 +14,9 @@
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 
-class VernonWidget : public QWidget {
-public:
-    VernonWidget(QWidget *parent = nullptr) : QWidget(parent) {
-        mouse_press_handler = [&](QMouseEvent *event) {
-            QWidget::mousePressEvent(event);
-        };
-        mouse_release_handler = [&](QMouseEvent *event) {
-            QWidget::mouseReleaseEvent(event);
-        };
-        mouse_move_handler = [&](QMouseEvent *event) {
-            QWidget::mouseMoveEvent(event);
-        };
-        key_press_handler = [&](QKeyEvent *event) {
-            QWidget::keyPressEvent(event);
-        };
-        key_release_handler = [&](QKeyEvent *event) {
-            QWidget::keyReleaseEvent(event);
-        };
-        wheel_handler = [&](QWheelEvent *event) {
-            QWidget::wheelEvent(event);
-        };
-        paint_handler = [&](QPaintEvent *event) {
-            QWidget::paintEvent(event);
-        };
-    }
-    std::function<void(QMouseEvent *)> mouse_press_handler;
-    std::function<void(QMouseEvent *)> mouse_release_handler;
-    std::function<void(QMouseEvent *)> mouse_move_handler;
-    std::function<void(QKeyEvent *)> key_press_handler;
-    std::function<void(QKeyEvent *)> key_release_handler;
-    std::function<void(QWheelEvent *)> wheel_handler;
-    std::function<void(QPaintEvent *)> paint_handler;
-
-protected:
-    void mousePressEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void wheelEvent(QWheelEvent *event) override;
-    void keyPressEvent(QKeyEvent *event) override;
-    void keyReleaseEvent(QKeyEvent *event) override;
-    void paintEvent(QPaintEvent *event) override;
-};
-
 typedef QOpenGLFunctions_3_3_Core VernonOpenGLFunctions;
 typedef QOpenGLContext VernonOpenGLContext;
+typedef QOpenGLShaderProgram VernonOpenGLShaderProgram;
 
 class OpenGLBackend {
 public:
@@ -71,85 +25,156 @@ public:
         return backend;
     }
     void glGenBuffers(GLsizei n, GLuint *buffers) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glGenBuffers(n, buffers);
+        return gl_func->glGenBuffers(n, buffers);
     }
     void glBufferData(GLenum target, GLsizeiptr size, void *data, GLenum usage) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glBufferData(target, size, data, usage);
+        return gl_func->glBufferData(target, size, data, usage);
     }
     void glBindBuffer(GLenum target, GLuint buffer) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glBindBuffer(target, buffer);
+        return gl_func->glBindBuffer(target, buffer);
     }
     void glDeleteBuffers(GLsizei n, const GLuint *buffers) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDeleteBuffers(n, buffers);
+        return gl_func->glDeleteBuffers(n, buffers);
     }
     void glGenVertexArrays(GLsizei n, GLuint *arrays) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glGenVertexArrays(n, arrays);
+        return gl_func->glGenVertexArrays(n, arrays);
     }
     void glBindVertexArray(GLuint array) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glBindVertexArray(array);
+        return gl_func->glBindVertexArray(array);
     }
     void glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const GLvoid *pointer) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glVertexAttribPointer(index, size, type, normalized, stride, pointer);
+        return gl_func->glVertexAttribPointer(index, size, type, normalized, stride, pointer);
     }
     void glEnableVertexAttribArray(GLuint index) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glEnableVertexAttribArray(index);
+        return gl_func->glEnableVertexAttribArray(index);
     }
     void glDeleteVertexArrays(GLsizei n, const GLuint *arrays) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDeleteVertexArrays(n, arrays);
+        return gl_func->glDeleteVertexArrays(n, arrays);
+    }
+    void glDrawBuffers(GLsizei n, const GLenum *bufs) {
+        return gl_func->glDrawBuffers(n, bufs); 
     }
     void glDrawArrays(GLenum mode, GLint first, GLsizei count) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDrawArrays(mode, first, count);
+        return gl_func->glDrawArrays(mode, first, count);
     }
     void glDrawElements(GLenum mode, GLsizei count, GLenum type, const GLvoid *indices) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDrawElements(mode, count, type, indices);
+        return gl_func->glDrawElements(mode, count, type, indices);
     }
     void glGenFramebuffers(GLsizei n, GLuint *framebuffers) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glGenFramebuffers(n, framebuffers);
+        return gl_func->glGenFramebuffers(n, framebuffers);
+    }
+    void glBindFramebuffer(GLenum target, GLuint framebuffer) {
+        return gl_func->glBindFramebuffer(target, framebuffer);
+    }
+    void glFramebufferTexture(GLenum target, GLenum attachment, GLuint texture, GLint level) {
+        return gl_func->glFramebufferTexture(target, attachment, texture, level);
+    }
+    GLenum glCheckFramebufferStatus(GLenum target) {
+        return gl_func->glCheckFramebufferStatus(target);
     }
     void glDeleteFramebuffers(GLsizei n, const GLuint *framebuffers) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDeleteFramebuffers(n, framebuffers);
+        return gl_func->glDeleteFramebuffers(n, framebuffers);
     }
     void glGenRenderbuffers(GLsizei n, GLuint *renderbuffers) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glGenRenderbuffers(n, renderbuffers);
+        return gl_func->glGenRenderbuffers(n, renderbuffers);
+    }
+    void glBindRenderbuffer(GLenum target, GLuint renderbuffer) {
+        return gl_func->glBindRenderbuffer(target, renderbuffer);
+    }
+    void glRenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height) {
+        return gl_func->glRenderbufferStorage(target, internalformat, width, height);
+    }
+    void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer) {
+        return gl_func->glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
     }
     void glDeleteRenderbuffers(GLsizei n, const GLuint *renderbuffers) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDeleteRenderbuffers(n, renderbuffers);
+        return gl_func->glDeleteRenderbuffers(n, renderbuffers);
     }
     void glGenerateMipmap(GLenum target) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glGenerateMipmap(target);
+        return gl_func->glGenerateMipmap(target);
     }
     void glGenTextures(GLsizei n, GLuint *textures) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glGenTextures(n ,textures);
+        return gl_func->glGenTextures(n ,textures);
     }
     void glDeleteTextures(GLsizei n, const GLuint *textures) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDeleteTextures(n ,textures);
+        return gl_func->glDeleteTextures(n ,textures);
     }
     void glActiveTexture(GLenum texture) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glActiveTexture(texture);
+        return gl_func->glActiveTexture(texture);
     }
     void glBindTexture(GLenum target, GLuint texture) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glBindTexture(target, texture);
+        return gl_func->glBindTexture(target, texture);
+    }
+    void glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+        return gl_func->glTexImage1D(target, level, internalformat, width, border, format, type, pixels);
+    }
+    void glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+        return gl_func->glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+    }
+    void glTexImage3D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+        return gl_func->glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels);
+    }
+    void glTexParameteri(GLenum target, GLenum pname, GLint param) {
+        return gl_func->glTexParameteri(target, pname, param);
     }
     void glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glViewport(x, y, width, height);
+        return gl_func->glViewport(x, y, width, height);
+    }
+    GLint glGetUniformLocation(GLuint program, const GLchar *name) {
+        return gl_func->glGetUniformLocation(program, name);
+    }
+    void glUniformMatrix4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
+        return gl_func->glUniformMatrix4fv(location, count, transpose, value);
+    }
+    GLuint glGetUniformBlockIndex(GLuint program, const GLchar *uniformBlockName) {
+        return gl_func->glGetUniformBlockIndex(program, uniformBlockName);
+    }
+    void glUniformBlockBinding(GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) {
+        return gl_func->glUniformBlockBinding(program, uniformBlockIndex, uniformBlockBinding);
+    }
+    void glUniform4fv(GLint location, GLsizei count, const GLfloat *value) {
+        return gl_func->glUniform4fv(location, count, value);
+    }
+    void glUniform3fv(GLint location, GLsizei count, const GLfloat *value) {
+        return gl_func->glUniform3fv(location, count, value);
+    }
+    void glUniform2fv(GLint location, GLsizei count, const GLfloat *value) {
+        return gl_func->glUniform2fv(location, count, value);
+    }
+    void glUniform1fv(GLint location, GLsizei count, const GLfloat *value) {
+        return gl_func->glUniform1fv(location, count, value);
+    }
+    void glUniform1iv(GLint location, GLsizei count, const GLint *value) {
+        return gl_func->glUniform1iv(location, count, value);
     }
     void glBlendFunc(GLenum sfactor, GLenum dfactor) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glBlendFunc(sfactor, dfactor);
+        return gl_func->glBlendFunc(sfactor, dfactor);
     }
     void glDepthFunc(GLenum func) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glDepthFunc(func);
+        return gl_func->glDepthFunc(func);
     }
     void glClearColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glClearColor(red, green, blue, alpha);
+        return gl_func->glClearColor(red, green, blue, alpha);
     }
     void glClear(GLbitfield mask) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glClear(mask);
+        return gl_func->glClear(mask);
     }
     void glEnable(GLenum cap) {
-        return QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(VernonOpenGLContext::currentContext())->glEnable(cap);
+        return gl_func->glEnable(cap);
     }
+    void updateContext() {
+        ctx = VernonOpenGLContext::currentContext();
+        gl_func = QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(ctx);
+    }
+private:
+    OpenGLBackend() {
+        updateContext();
+    }
+    VernonOpenGLContext *ctx;
+    VernonOpenGLFunctions *gl_func;
 };
 
+#define VernonOpenGLBackend OpenGLBackend::instance()
 class VernonOpenGLWidget : public QOpenGLWidget, protected VernonOpenGLFunctions {
 public:
     VernonOpenGLWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
@@ -158,10 +183,6 @@ public:
         context()->setShareContext(widget->context());
     }
     ~VernonOpenGLWidget() { }
-};
-
-class VernonVisualContext {
-
 };
 
 #endif

@@ -1,7 +1,7 @@
 #include "Shader.h"
-#include <fstream>
-#include <iostream>
-#include <sstream>
+#include "logger/logger.h"
+#include "utils/utils.h"
+
 #include <string>
 
 namespace Vernon {
@@ -38,27 +38,27 @@ void Shader::shaderRelease() {
 void Shader::shaderDelete() { shader.removeAllShaders(); }
 
 void Shader::SetUniformLocation(void *value, UniformType type, size_t count, const std::string &name) {
-    GLuint loc = glGetUniformLocation(shader.programId(), name.c_str());
+    GLuint loc = VernonOpenGLBackend.glGetUniformLocation(shader.programId(), name.c_str());
     if (type == MATRIX4x4) {
-        glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
+        VernonOpenGLBackend.glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR4) {
-        glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
+        VernonOpenGLBackend.glUniform4fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR3) {
-        glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
+        VernonOpenGLBackend.glUniform3fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == VECTOR2) {
-        glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
+        VernonOpenGLBackend.glUniform2fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == SCALAR_FLOAT) {
-        glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
+        VernonOpenGLBackend.glUniform1fv(loc, count, static_cast<const GLfloat *>(value));
     } else if (type == SCALAR_INT) {
-        glUniform1iv(loc, count, static_cast<const int *>(value));
+        VernonOpenGLBackend.glUniform1iv(loc, count, static_cast<const int *>(value));
     } else if (type == SAMPLER2D) {
-        glUniform1iv(loc, count, static_cast<const int *>(value));
+        VernonOpenGLBackend.glUniform1iv(loc, count, static_cast<const int *>(value));
     }
 }
 
 void Shader::bindUniformBlock(const std::string &name) {
-    unsigned int uniformBlockIndex = glGetUniformBlockIndex(shader.programId(), name.c_str());
-    glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
+    unsigned int uniformBlockIndex = VernonOpenGLBackend.glGetUniformBlockIndex(shader.programId(), name.c_str());
+    VernonOpenGLBackend.glUniformBlockBinding(shader.programId(), uniformBlockIndex, 0);
 }
 
 int Shader::allocateSamplerID() {

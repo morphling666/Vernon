@@ -30,16 +30,17 @@ void CoordinateTrait::customedRenderFace(Scene *scene, PolygonMesh *mesh) {
 
     for (auto mg = mesh->getMaterialGroup().begin(); mg != mesh->getMaterialGroup().end(); ++mg) {
         unsigned int EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                     mesh->render_pass->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
-                     mesh->render_pass->getTriangleIndexBuffer()[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, mesh->render_pass->getTriangleIndexBuffer()[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
+        VernonOpenGLBackend.glGenBuffers(1, &EBO);
+        VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                         mesh->render_pass->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
+                                         mesh->render_pass->getTriangleIndexBuffer()[mg->first].data(), GL_STATIC_DRAW);
+        VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, mesh->render_pass->getTriangleIndexBuffer()[mg->first].size(),
+                                           GL_UNSIGNED_INT, 0);
+        VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     }
-    glDeleteVertexArrays(1, &mesh->render_pass->vertexArrayBuffer());
-    glDeleteBuffers(1, &mesh->render_pass->dataBuffer());
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &mesh->render_pass->vertexArrayBuffer());
+    VernonOpenGLBackend.glDeleteBuffers(1, &mesh->render_pass->dataBuffer());
     coord_shader.shaderRelease();
 }
 

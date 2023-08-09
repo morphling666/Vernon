@@ -26,76 +26,76 @@ GBuffer &GBuffer::operator=(const GBuffer &buffer) {
 GBufferStatus GBuffer::prepareGBufferTexture(GLuint &frameBufferID, int width, int height) {
     //    GLint qt_buffer;
     //    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &qt_buffer);
-    glGenFramebuffers(1, &frameBufferID);
-    glBindFramebuffer(GL_FRAMEBUFFER, frameBufferID);
+    VernonOpenGLBackend.glGenFramebuffers(1, &frameBufferID);
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, frameBufferID);
     frameBuffers.emplace_back(frameBufferID);
     // diffuse texture
-    glGenTextures(1, &diffuseTextureID);
-    glBindTexture(GL_TEXTURE_2D, diffuseTextureID);
+    VernonOpenGLBackend.glGenTextures(1, &diffuseTextureID);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, diffuseTextureID);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, diffuseTextureID, 0);
+    VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, diffuseTextureID, 0);
     tex_attach.emplace_back(GL_COLOR_ATTACHMENT0);
     activeTextureID.emplace_back(diffuseTextureID);
     // depth texture
-    glGenTextures(1, &depthTextureID);
-    glBindTexture(GL_TEXTURE_2D, depthTextureID);
+    VernonOpenGLBackend.glGenTextures(1, &depthTextureID);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, depthTextureID);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, depthTextureID, 0);
+    VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, depthTextureID, 0);
     tex_attach.emplace_back(GL_COLOR_ATTACHMENT1);
     activeTextureID.emplace_back(depthTextureID);
     // normal texture
-    glGenTextures(1, &normalTextureID);
-    glBindTexture(GL_TEXTURE_2D, normalTextureID);
+    VernonOpenGLBackend.glGenTextures(1, &normalTextureID);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, normalTextureID);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, normalTextureID, 0);
+    VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, normalTextureID, 0);
     tex_attach.emplace_back(GL_COLOR_ATTACHMENT2);
     activeTextureID.emplace_back(normalTextureID);
     // shadow texture
-    glGenTextures(1, &shadowTextureID);
-    glBindTexture(GL_TEXTURE_2D, shadowTextureID);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, shadowTextureID, 0);
+    VernonOpenGLBackend.glGenTextures(1, &shadowTextureID);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, shadowTextureID);
+    VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, shadowTextureID, 0);
     tex_attach.emplace_back(GL_COLOR_ATTACHMENT3);
     activeTextureID.emplace_back(shadowTextureID);
     // position texture
-    glGenTextures(1, &posTextureID);
-    glBindTexture(GL_TEXTURE_2D, posTextureID);
+    VernonOpenGLBackend.glGenTextures(1, &posTextureID);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, posTextureID);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT4, posTextureID, 0);
+    VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, 0);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT4, posTextureID, 0);
     tex_attach.emplace_back(GL_COLOR_ATTACHMENT4);
     activeTextureID.emplace_back(posTextureID);
     // draw buffers
-    glDrawBuffers(tex_attach.size(), tex_attach.data());
+    VernonOpenGLBackend.glDrawBuffers(tex_attach.size(), tex_attach.data());
 
-    glGenRenderbuffers(1, &rboDepth);
-    glBindRenderbuffer(GL_RENDERBUFFER, rboDepth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rboDepth);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    VernonOpenGLBackend.glGenRenderbuffers(1, &rboDepth);
+    VernonOpenGLBackend.glBindRenderbuffer(GL_RENDERBUFFER, rboDepth);
+    VernonOpenGLBackend.glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
+    VernonOpenGLBackend.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rboDepth);
+    if (VernonOpenGLBackend.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         VernonLogging.getLogger("GBuffer").VWarning("framebuffer not complete");
         release();
         return GBufferFail;
@@ -104,10 +104,10 @@ GBufferStatus GBuffer::prepareGBufferTexture(GLuint &frameBufferID, int width, i
 }
 
 void GBuffer::release() {
-    glDeleteBuffers(tex_attach.size(), tex_attach.data());
-    glDeleteRenderbuffers(1, &rboDepth);
-    glDeleteTextures(activeTextureID.size(), activeTextureID.data());
-    glDeleteFramebuffers(frameBuffers.size(), frameBuffers.data());
+    VernonOpenGLBackend.glDeleteBuffers(tex_attach.size(), tex_attach.data());
+    VernonOpenGLBackend.glDeleteRenderbuffers(1, &rboDepth);
+    VernonOpenGLBackend.glDeleteTextures(activeTextureID.size(), activeTextureID.data());
+    VernonOpenGLBackend.glDeleteFramebuffers(frameBuffers.size(), frameBuffers.data());
     activeTextureID.clear();
 }
 
