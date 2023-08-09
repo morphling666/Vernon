@@ -115,33 +115,34 @@ void EnvironmentPass::render(Scene *scene) {
     shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
 
     GLuint VBO, VAO;
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, lines_buffer.size() * sizeof(float), lines_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, lines_buffer.size() * sizeof(float), lines_buffer.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
 
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, lines_element_id.size() * sizeof(int), lines_element_id.data(),
-                 GL_STATIC_DRAW);
-    glDrawElements(GL_LINES, lines_element_id.size(), GL_UNSIGNED_INT, 0);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, lines_element_id.size() * sizeof(int),
+                                     lines_element_id.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINES, lines_element_id.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
 
     color = Eigen::Vector3f(0.0, 0.0, 0.0);
     shader.SetUniformLocation(color.data(), VECTOR3, 1, "color");
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, center_lines_element_id.size() * sizeof(int), center_lines_element_id.data(),
-                 GL_STATIC_DRAW);
-    glDrawElements(GL_LINES, center_lines_element_id.size(), GL_UNSIGNED_INT, 0);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, center_lines_element_id.size() * sizeof(int),
+                                     center_lines_element_id.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINES, center_lines_element_id.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
 
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     shader.shaderRelease();
 }
 
@@ -164,18 +165,18 @@ void CubeMapEnvironmentPass::setCubeMap(const std::vector<std::string> &paths) {
 }
 
 void CubeMapEnvironmentPass::render(Scene *scene) {
-    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    VernonOpenGLBackend.glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     GLuint skyboxVAO, skyboxVBO;
-    glGenVertexArrays(1, &skyboxVAO);
-    glGenBuffers(1, &skyboxVBO);
-    glBindVertexArray(skyboxVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), &skyboxVertices, GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glGenVertexArrays(1, &skyboxVAO);
+    VernonOpenGLBackend.glGenBuffers(1, &skyboxVBO);
+    VernonOpenGLBackend.glBindVertexArray(skyboxVAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, sizeof(skyboxVertices), &skyboxVertices, GL_STATIC_DRAW);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
     // glDepthMask(GL_FALSE);
-    glDepthFunc(GL_LEQUAL); // change depth function so depth test passes when
-                            // values are equal to depth buffer's content
+    VernonOpenGLBackend.glDepthFunc(GL_LEQUAL); // change depth function so depth test passes when
+                                                // values are equal to depth buffer's content
     shader.shaderBind();
     Camera *camera = scene->getCamera();
     Eigen::Matrix4f new_view = camera->view;
@@ -188,15 +189,15 @@ void CubeMapEnvironmentPass::render(Scene *scene) {
     int cube_map_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&cube_map_sampler, SCALAR_INT, 1, "cubeMap");
     // skybox cube
-    glBindVertexArray(skyboxVAO);
+    VernonOpenGLBackend.glBindVertexArray(skyboxVAO);
 
     texture.bindTexture(GL_TEXTURE0);
 
-    glDrawArrays(GL_TRIANGLES, 0, 36);
-    glDepthFunc(GL_LESS);
+    VernonOpenGLBackend.glDrawArrays(GL_TRIANGLES, 0, 36);
+    VernonOpenGLBackend.glDepthFunc(GL_LESS);
     // glDepthMask(GL_TRUE);
-    glDeleteBuffers(1, &skyboxVBO);
-    glDeleteVertexArrays(1, &skyboxVAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &skyboxVBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &skyboxVAO);
     shader.shaderRelease();
 }
 
@@ -208,32 +209,33 @@ CascadedShadowMapPass::CascadedShadowMapPass(const std::string_view &name, int w
     std::string frag = vernon_base_dir + "shaders/shadow_map.frag";
     shader.shaderInit(vert, frag);
 
-    glGenFramebuffers(1, &shadowmap_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, shadowmap_framebuffer);
+    VernonOpenGLBackend.glGenFramebuffers(1, &shadowmap_framebuffer);
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, shadowmap_framebuffer);
     GLuint shadow_map_id;
-    glGenTextures(1, &shadow_map_id);
-    glBindTexture(GL_TEXTURE_2D, shadow_map_id);
+    VernonOpenGLBackend.glGenTextures(1, &shadow_map_id);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, shadow_map_id);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, resolution_width, resolution_height, 0, GL_RGBA, GL_FLOAT, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, shadow_map_id, 0);
+    VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, resolution_width, resolution_height, 0, GL_RGBA,
+                                     GL_FLOAT, 0);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    VernonOpenGLBackend.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, shadow_map_id, 0);
     GLuint attachments[1] = {GL_COLOR_ATTACHMENT0};
-    glDrawBuffers(1, attachments);
+    VernonOpenGLBackend.glDrawBuffers(1, attachments);
     GLuint rboDepth;
-    glGenRenderbuffers(1, &rboDepth);
-    glBindRenderbuffer(GL_RENDERBUFFER, rboDepth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, resolution_width, resolution_height);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rboDepth);
+    VernonOpenGLBackend.glGenRenderbuffers(1, &rboDepth);
+    VernonOpenGLBackend.glBindRenderbuffer(GL_RENDERBUFFER, rboDepth);
+    VernonOpenGLBackend.glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, resolution_width, resolution_height);
+    VernonOpenGLBackend.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rboDepth);
 
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    if (VernonOpenGLBackend.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         std::cout << "shadow map framebuffer not complete!" << std::endl;
-        glDeleteTextures(1, &shadow_map_id);
-        glDeleteRenderbuffers(1, &rboDepth);
-        glDeleteBuffers(1, attachments);
-        glDeleteFramebuffers(1, &shadowmap_framebuffer);
+        VernonOpenGLBackend.glDeleteTextures(1, &shadow_map_id);
+        VernonOpenGLBackend.glDeleteRenderbuffers(1, &rboDepth);
+        VernonOpenGLBackend.glDeleteBuffers(1, attachments);
+        VernonOpenGLBackend.glDeleteFramebuffers(1, &shadowmap_framebuffer);
         return;
     }
     shadow_texture[0] = shadow_map_id;
@@ -241,9 +243,9 @@ CascadedShadowMapPass::CascadedShadowMapPass(const std::string_view &name, int w
 
 void CascadedShadowMapPass::render(Scene *scene) {
     shader.shaderBind();
-    glViewport(0, 0, resolution_width, resolution_height);
-    glBindFramebuffer(GL_FRAMEBUFFER, shadowmap_framebuffer);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glViewport(0, 0, resolution_width, resolution_height);
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, shadowmap_framebuffer);
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     std::unordered_map<int, std::unique_ptr<Light>> &lights = scene->getLight();
     Utils::BoundBox3f aabb_orig = scene->getBoundBox();
     for (auto it = lights.begin(); it != lights.end(); ++it) {
@@ -260,9 +262,9 @@ void CascadedShadowMapPass::render(Scene *scene) {
     }
     shader.shaderRelease();
     // restore framebuffer
-    glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
-    glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 GBufferPass::GBufferPass(const std::string_view &name, GLuint shadow_tex)
@@ -310,10 +312,10 @@ void GBufferPass::render(Scene *scene) {
         resolution_height = 2 * scene->height();
     shader.shaderBind();
 
-    glViewport(0, 0, resolution_width, resolution_height);
-    glBindFramebuffer(GL_FRAMEBUFFER, gbuffer_framebuffer);
+    VernonOpenGLBackend.glViewport(0, 0, resolution_width, resolution_height);
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, gbuffer_framebuffer);
 
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     Camera *camera = scene->getCamera();
     int shadowmap_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&shadowmap_sampler, SCALAR_INT, 1, "shadowMap");
@@ -341,16 +343,15 @@ void GBufferPass::render(Scene *scene) {
                 shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                // obj.second->setShadowMap(lightMVP, shadow_texture);
                 std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderGBuffers();
             }
         }
     }
     shader.shaderRelease();
     // restore framebuffer
-    glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
-    glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->defaultFramebufferObject());
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 ForwardRenderPass::ForwardRenderPass(const std::string_view &name) : RenderPass(name) {}
@@ -361,28 +362,6 @@ ForwardRenderPass::ForwardRenderPass(const std::string_view &name, GBuffer &buff
 void ForwardRenderPass::render(Scene *scene) {
     bool enableGlobalIllumination = false;
     Camera *camera = scene->getCamera();
-    // std::map<float, std::shared_ptr<Geometry::Object>> sorted_objects;
-    // for (auto &obj : scene->getObjects()) {
-    //     if (obj.second->isTransparent()) {
-    //         // make depthest transparetn object sort in the front
-    //         Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(obj.second->centroid);
-    //         sorted_objects.insert({1.0 - ndc_pos.z(), obj.second});
-    //     } else {
-    //         // make opaque object sort in the front, index promise to less than -1
-    //         sorted_objects.insert({-(obj.first + 2), obj.second});
-    //     }
-    // }
-    // for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
-    //     if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)) {
-    //         if (enableGlobalIllumination) {
-    //             std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->setGBuffer(gbuffer);
-    //             std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->enableGlobalIllumination();
-    //         } else
-    //             std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->disableGlobalIllumination();
-    //         VernonLogging.getLogger("render").VWarning("render_mode={}",scene->getRenderMode());
-    //         std::dynamic_pointer_cast<Geometry::PolygonMesh>(it->second)->render(scene->getRenderMode());
-    //     }
-    // }
     auto &objects = scene->getObjects();
     std::map<float, int> sorted_objects;
     for (auto &obj : scene->getObjects()) {

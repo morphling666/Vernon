@@ -1,4 +1,5 @@
 #include "rigid_body.h"
+#include "logger/logger.h"
 
 namespace Vernon {
 namespace PhysicsEngine {

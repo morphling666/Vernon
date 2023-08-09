@@ -33,7 +33,7 @@ void VirtualTexture::deallocateAllTexture() {
 
 void VirtualTexture::deallocateTexture(GLuint texture_id) {
     GLuint tex_id = texture_id;
-    glDeleteTextures(1, &tex_id);
+    VernonOpenGLBackend.glDeleteTextures(1, &tex_id);
 }
 
 TextureCubeMap::TextureCubeMap() {
@@ -45,23 +45,23 @@ TextureCubeMap::TextureCubeMap() {
                   {GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE}};
     texture_target = GL_TEXTURE_CUBE_MAP;
     create_texture = [this](const std::vector<std::string> &cube_map) {
-        glGenTextures(1, &texture_id);
-        glBindTexture(texture_target, texture_id);
+        VernonOpenGLBackend.glGenTextures(1, &texture_id);
+        VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
         for (auto &param : param_list) {
-            glTexParameteri(texture_target, param.parameter_name, param.parameter);
+            VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
         }
         for (int i = 0; i < 6; i++) {
             cv::Mat img = imread(cube_map[i], cv::IMREAD_COLOR);
             cvtColor(img, img, cv::COLOR_BGR2RGB);
             GLsizei width = img.cols;
             GLsizei height = img.rows;
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE,
-                         img.data);
-            glGenerateMipmap(texture_target);
+            VernonOpenGLBackend.glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width, height, 0, GL_RGB,
+                                             GL_UNSIGNED_BYTE, img.data);
+            VernonOpenGLBackend.glGenerateMipmap(texture_target);
         }
         // restore texture status
-        glBindTexture(GL_TEXTURE_2D, 0);
+        VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, 0);
     };
 }
 

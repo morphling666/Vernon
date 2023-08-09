@@ -1,4 +1,5 @@
 #include "mesh_render_pass.h"
+#include "backends/vernon_impl_qt.h"
 #include "scene.h"
 
 namespace Vernon {
@@ -54,15 +55,17 @@ void UnifiedMeshRenderPass::renderFace(Scene *scene) {
             it->second.material->loadUniformData();
 
             GLuint EBO;
-            glGenBuffers(1, &EBO);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, it->second.triangle_index_buffer.size() * sizeof(int),
-                         it->second.triangle_index_buffer.data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLES, it->second.triangle_index_buffer.size(), GL_UNSIGNED_INT, 0);
+            VernonOpenGLBackend.glGenBuffers(1, &EBO);
+            VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                             it->second.triangle_index_buffer.size() * sizeof(int),
+                                             it->second.triangle_index_buffer.data(), GL_STATIC_DRAW);
+            VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, it->second.triangle_index_buffer.size(), GL_UNSIGNED_INT,
+                                               0);
 
-            glDeleteBuffers(1, &EBO);
-            glDeleteVertexArrays(1, &VAO);
-            glDeleteBuffers(1, &VBO);
+            VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+            VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+            VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 
             shader.shaderRelease();
         }
@@ -316,48 +319,59 @@ void MeshRenderPass::prepareRuntimeResource() {
             render_buffer[i * 16 + 5] = s_norm.z();
         }
     }
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat), render_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
-    glEnableVertexAttribArray(3);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, render_buffer.size() * sizeof(GLfloat), render_buffer.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(3 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(1);
+    VernonOpenGLBackend.glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(6 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(2);
+    VernonOpenGLBackend.glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(8 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(3);
     // weight
-    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
-    glEnableVertexAttribArray(4);
+    VernonOpenGLBackend.glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(11 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(4);
     // joint size
-    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
-    glEnableVertexAttribArray(5);
+    VernonOpenGLBackend.glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(15 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(5);
 }
 
 void MeshRenderPass::prepareFlattenRuntimeResource() {
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, flatten_render_buffer.size() * sizeof(GLfloat), flatten_render_buffer.data(),
-                 GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(6 * sizeof(float)));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(8 * sizeof(float)));
-    glEnableVertexAttribArray(3);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, flatten_render_buffer.size() * sizeof(GLfloat),
+                                     flatten_render_buffer.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(3 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(1);
+    VernonOpenGLBackend.glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(6 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(2);
+    VernonOpenGLBackend.glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(8 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(3);
     // weight
-    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(11 * sizeof(float)));
-    glEnableVertexAttribArray(4);
+    VernonOpenGLBackend.glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(11 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(4);
     // joint size
-    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float), (void *)(15 * sizeof(float)));
-    glEnableVertexAttribArray(5);
+    VernonOpenGLBackend.glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, 16 * sizeof(float),
+                                              (void *)(15 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(5);
 }
 
 void MeshRenderPass::render(Scene *scene) {
@@ -424,15 +438,17 @@ void MeshRenderPass::renderFace(Scene *scene) {
             mg->second.material->loadUniformData();
 
             GLuint EBO;
-            glGenBuffers(1, &EBO);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+            VernonOpenGLBackend.glGenBuffers(1, &EBO);
+            VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                             triangle_index_buffer[mg->first].size() * sizeof(int),
+                                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+            VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT,
+                                               0);
 
-            glDeleteBuffers(1, &EBO);
-            glDeleteVertexArrays(1, &VAO);
-            glDeleteBuffers(1, &VBO);
+            VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+            VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+            VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 
             shader.shaderRelease();
         }
@@ -489,15 +505,17 @@ void MeshRenderPass::renderFlattenFace(Scene *scene) {
             mg->second.material->loadUniformData();
 
             GLuint EBO;
-            glGenBuffers(1, &EBO);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_flatten_buffer[mg->first].size() * sizeof(int),
-                         triangle_index_flatten_buffer[mg->first].data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLES, triangle_index_flatten_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+            VernonOpenGLBackend.glGenBuffers(1, &EBO);
+            VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                             triangle_index_flatten_buffer[mg->first].size() * sizeof(int),
+                                             triangle_index_flatten_buffer[mg->first].data(), GL_STATIC_DRAW);
+            VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_flatten_buffer[mg->first].size(),
+                                               GL_UNSIGNED_INT, 0);
 
-            glDeleteBuffers(1, &EBO);
-            glDeleteVertexArrays(1, &VAO);
-            glDeleteBuffers(1, &VBO);
+            VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+            VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+            VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 
             shader.shaderRelease();
         }
@@ -513,8 +531,8 @@ void MeshRenderPass::renderEdge(Scene *scene) {
     edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
     prepareRuntimeResource();
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     std::vector<int> triangle_index;
     std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
@@ -528,11 +546,12 @@ void MeshRenderPass::renderEdge(Scene *scene) {
             }
         }
     }
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index.size() * sizeof(int), triangle_index.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_LINES, triangle_index.size(), GL_UNSIGNED_INT, 0);
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index.size() * sizeof(int),
+                                     triangle_index.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINES, triangle_index.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     edge_shader.shaderRelease();
 }
 
@@ -548,18 +567,19 @@ void MeshRenderPass::renderVertex(Scene *scene) {
 
     prepareRuntimeResource();
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     std::vector<int> vertex_index;
     std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         vertex_index.emplace_back(it->first);
     }
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     vertex_shader.shaderRelease();
 }
 
@@ -572,10 +592,10 @@ void MeshRenderPass::renderNormal(Scene *scene) {
     edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
 
     unsigned int NVBO, NVAO;
-    glGenVertexArrays(1, &NVAO);
-    glGenBuffers(1, &NVBO);
-    glBindVertexArray(NVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, NVBO);
+    VernonOpenGLBackend.glGenVertexArrays(1, &NVAO);
+    VernonOpenGLBackend.glGenBuffers(1, &NVBO);
+    VernonOpenGLBackend.glBindVertexArray(NVAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, NVBO);
     std::vector<GLfloat> vertex_data;
     std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
@@ -586,14 +606,15 @@ void MeshRenderPass::renderNormal(Scene *scene) {
         vertex_data.emplace_back(it->second->position(1) + 0.1 * it->second->normal(1));
         vertex_data.emplace_back(it->second->position(2) + 0.1 * it->second->normal(2));
     }
-    glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat), vertex_data.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glDrawArrays(GL_LINES, 0, vertex_data.size() / 3);
-    glDeleteVertexArrays(1, &NVAO);
-    glDeleteBuffers(1, &NVBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, vertex_data.size() * sizeof(GLfloat), vertex_data.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)(3 * sizeof(float)));
+    VernonOpenGLBackend.glEnableVertexAttribArray(1);
+    VernonOpenGLBackend.glDrawArrays(GL_LINES, 0, vertex_data.size() / 3);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &NVAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &NVBO);
     edge_shader.shaderRelease();
 }
 
@@ -609,14 +630,15 @@ void MeshRenderPass::renderSilhouette(Scene *scene) {
     edge_shader.SetUniformLocation(camera->view.data(), MATRIX4x4, 1, "view");
     prepareRuntimeResource();
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, silhouette.size() * sizeof(int), silhouette.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_LINES, silhouette.size(), GL_UNSIGNED_INT, 0);
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, silhouette.size() * sizeof(int), silhouette.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINES, silhouette.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     edge_shader.shaderRelease();
 }
 
@@ -648,15 +670,15 @@ void MeshRenderPass::renderShadow() {
     std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         GLuint EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
+        VernonOpenGLBackend.glGenBuffers(1, &EBO);
+        VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+        VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     }
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 }
 
 void MeshRenderPass::renderGbuffer() {
@@ -667,15 +689,15 @@ void MeshRenderPass::renderGbuffer() {
         mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
         mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
         GLuint EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
+        VernonOpenGLBackend.glGenBuffers(1, &EBO);
+        VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
+                                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+        VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
+        VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     }
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 }
 
 void MeshRenderPass::hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene) {
@@ -696,14 +718,15 @@ void MeshRenderPass::hightlightVertices(std::unordered_set<int> &v_id, const Eig
     prepareRuntimeResource();
 
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_id.size() * sizeof(int), vertex_id.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_POINTS, vertex_id.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_id.size() * sizeof(int), vertex_id.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_POINTS, vertex_id.size(), GL_UNSIGNED_INT, 0);
 
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 
     vertex_hightlight_shader.shaderRelease();
 }
@@ -725,14 +748,15 @@ void MeshRenderPass::hightlightEdges(std::unordered_set<uint64_t> &e_id, const E
     edge_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
     prepareRuntimeResource();
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_id.size() * sizeof(int), edge_id.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_LINES, edge_id.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_id.size() * sizeof(int), edge_id.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINES, edge_id.size(), GL_UNSIGNED_INT, 0);
 
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     edge_hightlight_shader.shaderRelease();
 }
 
@@ -757,14 +781,15 @@ void MeshRenderPass::hightlightFaces(std::unordered_set<int> &f_id, const Eigen:
     face_hightlight_shader.SetUniformLocation((void *)color.data(), Render::VECTOR3, 1, "color");
     prepareRuntimeResource();
     GLuint EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, face_id.size() * sizeof(int), face_id.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_TRIANGLES, face_id.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, face_id.size() * sizeof(int), face_id.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, face_id.size(), GL_UNSIGNED_INT, 0);
 
-    glDeleteBuffers(1, &EBO);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     face_hightlight_shader.shaderRelease();
 }
 
@@ -825,15 +850,17 @@ void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
         std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             GLuint EBO;
-            glGenBuffers(1, &EBO);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                         triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-            glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-            glDeleteBuffers(1, &EBO);
+            VernonOpenGLBackend.glGenBuffers(1, &EBO);
+            VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+            VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                                             triangle_index_buffer[mg->first].size() * sizeof(int),
+                                             triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
+            VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT,
+                                               0);
+            VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
         }
-        glDeleteVertexArrays(1, &VAO);
-        glDeleteBuffers(1, &VBO);
+        VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+        VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 
         shader.shaderRelease();
     }
