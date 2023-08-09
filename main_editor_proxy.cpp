@@ -1299,7 +1299,7 @@ void MainEditorProxy::initScene() {
         scene->render_graph.buildPass<Render::CustomedRenderPass, const std::string_view &>("model_editor_pass");
     customed_pass->render_func = [this]() {
         for (auto &obj_id : selected_obj_group) {
-            scene->getObjects()[obj_id]->renderSilhouette();
+            scene->getObjects()[obj_id]->renderSilhouette(scene.get());
         }
         for (auto &v_group : selected_vertex_group) {
             int obj_id = v_group.first;

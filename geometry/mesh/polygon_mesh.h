@@ -145,11 +145,8 @@ public:
     void applyPhysicalTrait(const std::shared_ptr<PhysicsEngine::PhysicalElement> &pe);
     void resetPhysicalTrait();
 
-    void setShadowMap(Eigen::Matrix4f &MVP, GLuint tex) {
-        lightMVP = MVP;
-        shadowMapTexture = tex;
-    }
-    void setGBuffer(Render::GBuffer &buffer) { gBuffer = buffer; }
+    void setShadowMap(Eigen::Matrix4f &MVP, GLuint tex);
+    void setGBuffer(Render::GBuffer &buffer);
     void setTexCoord(int vert_id, Eigen::Vector2f &coord) { vertex_map[vert_id]->tex = coord; }
     void setNormal(int vert_id, Eigen::Vector3f &normal) { vertex_map[vert_id]->normal = normal; }
     void setSmoothLevel(int level, const std::string &mesh_group_name) {
@@ -162,20 +159,18 @@ public:
     }
     // return the clockwise boundry of mesh
     std::unique_ptr<std::vector<HalfEdgeVertex *>> getMeshBoundry(int index);
-    // rendering primitives prepare
-    void prepareForRender();
-    void prepareForFlattenRender();
     // render objects
-    void renderVertex() override;
-    void renderEdge() override;
-    void renderFace() override;
-    void renderNormal() override;
-    void renderGeodesic() override;
-    void renderSilhouette() override;
-    void renderFlattenFace();
-    void hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color);
-    void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color);
-    void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color);
+    void render(Scene *scene) override;
+    void renderVertex(Scene *scene);
+    void renderEdge(Scene *scene);
+    void renderFace(Scene *scene);
+    void renderNormal(Scene *scene);
+    void renderGeodesic(Scene *scene);
+    void renderSilhouette(Scene *scene) override;
+    void renderFlattenFace(Scene *scene);
+    void hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
+    void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
+    void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     // transform model
     void translate(const Eigen::Vector3f &offset) override;
     void scale(const Eigen::Vector3f &sc) override;
@@ -184,8 +179,8 @@ public:
     void trsTransform(const Eigen::Matrix4f &trans) override;
     void generalTransform(const Eigen::Matrix4f &trans) override;
 
-    void enableGlobalIllumination() { globalIllumination = true; }
-    void disableGlobalIllumination() { globalIllumination = false; }
+    void enableGlobalIllumination();
+    void disableGlobalIllumination();
     // render pass related data
     void renderShadowMap();
     void renderGBuffers();
@@ -271,7 +266,6 @@ public:
     std::vector<std::vector<int>> &getFaceIndex() { return faces_index; }
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
     std::unordered_map<std::string, MaterialGroup> &getMaterialGroup() { return material_group; }
-    std::unordered_map<std::string, std::vector<int>> &getTriangleIndexBuffer() { return triangle_index_buffer; }
     // new version with smart pointer
     std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
     std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);
@@ -290,15 +284,11 @@ public:
 
     ~PolygonMesh();
 
-    // std::shared_ptr<PhysicalElement> physical_elem;
+    std::unique_ptr<Render::MeshRenderPass> render_pass;
 
 protected:
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
-    /// \brief find silhouette in mesh and write to silhouette buffer
-    void findSilhouette();
-    // initialize shaders for rendering
-    void initShader();
     // obj format loader
     // VernonResult loadObjectFile(const std::string &objFilePath);
     // mtl format parser
@@ -335,8 +325,6 @@ protected:
     std::unordered_map<uint64_t, MeshEdge *> unique_edge_map;
     // mesh may have several boundries
     std::vector<Boundry> boundries;
-    // silhouette edges index
-    std::vector<int> silhouette;
 
     UVInfo uv_map;
     PolygonMesh *uv_mapping = NULL;
@@ -344,37 +332,15 @@ protected:
     std::unordered_map<int, Eigen::Matrix4f> error_map;
     std::unordered_set<EdgePair, EdgePairHash> edge_pair;
     std::map<EdgePair, std::vector<int>> quadric_error;
-    // accelarate render, so we prepare vertex information and face index when
-    // mesh finalize
-    std::vector<float> render_buffer;
-    std::vector<float> flatten_render_buffer;
-
-    std::unordered_map<std::string, std::vector<int>> triangle_index_buffer;
-    std::unordered_map<std::string, std::vector<int>> triangle_index_flatten_buffer;
     // store each faces' vertex id
     std::vector<std::vector<int>> faces_index;
 
     std::unordered_map<int, HeatFlowBasedMethod> heat;
-    bool globalIllumination = false;
-    // Eigen::Vector3f centriod;
-    // std::unordered_map<std::string, MeshGroup> mesh_group;
+
     std::unordered_map<std::string, MaterialGroup> material_group;
     std::unordered_map<std::string, PhysicalGroup> physical_group;
     // std::vector<std::shared_ptr<MeshGroup>> hierarchy_mesh;
     Utils::BVHTree bvh;
-    Eigen::Matrix4f lightMVP;
-    GLuint shadowMapTexture;
-    Render::GBuffer gBuffer;
-
-    Render::Shader vertexShader;
-    Render::Shader edgeShader;
-    Render::Shader GlobalIllumionShader; // ssr
-
-    Render::Shader vertex_hightlight_shader;
-    Render::Shader edge_hightlight_shader;
-    Render::Shader face_hightlight_shader;
-
-    GLuint VAO, VBO;
 
     int max_vert_idx = 0;
     int max_face_idx = 0;

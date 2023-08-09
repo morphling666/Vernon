@@ -88,7 +88,7 @@ protected:
 class VernonLink : public Primitive {
 public:
     VernonLink(const std::string &name);
-    void render();
+    void render(Scene *scene);
     void addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh) { geometry.emplace_back(mesh); }
     void setMass(double mass) { _mass = mass; }
     void setInertia(const Eigen::Matrix3f &inertia) { _inertia = inertia; }
@@ -111,7 +111,7 @@ class Skeleton {
 public:
     Skeleton();
     Skeleton(const std::string &path);
-    void render();
+    void render(Scene *scene);
     void buildSkeleton();
     void addLink(const std::shared_ptr<VernonLink> &link);
     void addJoint(const std::shared_ptr<VernonJoint> &joint);

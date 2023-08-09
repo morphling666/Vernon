@@ -36,19 +36,12 @@ public:
     Object(Utils::TransformTreeSystem<Primitive> *sys = nullptr);
     Object(const Object &obj);
     Object &operator=(const Object &obj);
-    virtual void renderVertex();
-    virtual void renderEdge();
-    virtual void renderFace();
-    virtual void renderNormal();
-    virtual void renderGeodesic();
-    virtual void renderSilhouette();
-    void render(int renderMode);
-
+    virtual void render(Scene *scene) {}
+    virtual void renderSilhouette(Scene *scene) {}
     virtual void generateUV();
     virtual void smooth(int level, bool is_global);
     virtual void subdivision(SubdivisionType type, int level);
     virtual void generateLOD(int level);
-    void addToScene(Scene *scene);
     // 0 is opaque, 0~1 is transparency
     bool isTransparent() { return _transparency > 1e-6; }
     void change_status(bool colide, bool frez) {
@@ -62,7 +55,6 @@ public:
     ObjectTrait trait;
 
 protected:
-    Scene *viewers;
     bool _colidable;
     bool _freeze;
     float _transparency;
@@ -74,9 +66,9 @@ CLASS_REFLECTION(Geometry::Object)
 INHERIT(BASE_CLASS(Primitive))
 FIELD_BEGIN(Object)
 FIELD(colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
-    FIELD(freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
-        FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"),
-              PROPERTY("Horizontal Slider", Range(0, 255))) FIELD_END CLASS_REFLECTION_END
+FIELD(freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
+FIELD_END CLASS_REFLECTION_END
 
 } // namespace Vernon
 #endif

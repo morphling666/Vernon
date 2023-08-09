@@ -102,8 +102,8 @@ struct HalfEdgeVertex : public Primitive {
 CLASS_REFLECTION(Geometry::HalfEdgeFace)
 INHERIT(BASE_CLASS(Primitive))
 FIELD_BEGIN(Geometry::HalfEdgeFace)
-FIELD(normal, Geometry::HalfEdgeFace, PROPERTY("Hint", "Face normal"),
-      PROPERTY("Vectorf", 3)) FIELD_END CLASS_REFLECTION_END
+FIELD(normal, Geometry::HalfEdgeFace, PROPERTY("Hint", "Face normal"), PROPERTY("Vectorf", 3))
+FIELD_END CLASS_REFLECTION_END
 
     CLASS_REFLECTION(Geometry::HalfEdgeVertex) INHERIT(BASE_CLASS(Primitive)) FIELD_BEGIN(Geometry::HalfEdgeVertex)
         FIELD(position, Geometry::HalfEdgeVertex, PROPERTY("Hint", "Vertex Position"),
