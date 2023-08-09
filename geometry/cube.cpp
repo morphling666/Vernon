@@ -54,36 +54,6 @@ Cube::Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin)
     quadMesh();
 }
 
-void Cube::changeToCoordinatesShader() {
-    coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
-}
-
-void Cube::renderAsCoordinates(const Eigen::Vector3f &rgb) {
-    coord_shader.shaderBind();
-    Camera *camera = viewers->getCamera();
-    Eigen::Vector3f color = rgb;
-    Eigen::Matrix4f projection = camera->projection;
-    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    coord_shader.SetUniformLocation(projection.data(), Render::MATRIX4x4, 1, "projection");
-    coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    coord_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
-
-    coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
-    prepareForRender();
-    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-        unsigned int EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
-    }
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    coord_shader.shaderRelease();
-}
-
 void Cube::quadMesh() {
     int face_idx = 0;
     vector<int> vert_idx(4, 0);

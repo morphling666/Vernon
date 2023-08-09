@@ -87,7 +87,6 @@ void Scene::AddObject(const std::shared_ptr<Geometry::Object> &obj) {
     objects[index] = obj;
     object_to_index[obj] = index;
     current_object_ids.insert(index);
-    obj->addToScene(this);
     std::string obj_name = "Object_" + std::to_string(index);
     // if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj)) {
     //     const std::shared_ptr<Geometry::PolygonMesh> &mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
@@ -230,7 +229,7 @@ void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
 void Scene::initScene() {
     Render::registerRenderPasses();
     robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
-    robot->addToScene(this);
+    // robot->addToScene(this);
     // test tetrahedron
     // tetrahedronTest(tetra);
     // terrain generating
@@ -295,7 +294,7 @@ void Scene::render() {
 void Scene::renderEditView() {
     for (auto &obj : objects) {
         if (obj.second->trait != Geometry::VOXEL_MESH) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->render(renderMode);
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->render(this);
         }
     }
 }
@@ -316,7 +315,7 @@ void Scene::renderGameView() {
         tetra->render(active_camera);
     }
     if (robot)
-        robot->render();
+        robot->render(this);
     //    int width = 2 * current_window->width();
     //    int height = 2 * current_window->height();
     //    void *pixels = malloc(width * height * 4);

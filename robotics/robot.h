@@ -13,15 +13,13 @@ namespace Robotics {
 class Robot {
 public:
     Robot(const std::string &filename);
-    void addToScene(Scene *scene_);
     Eigen::VectorXd &stateVector() { return state_vector; }
     Eigen::VectorXd &inputVector() { return input_vector; }
     PhysicsEngine::Kinematics::Skeleton &skeleton() { return _skeleton; }
-    void render();
+    void render(Scene *scene);
     void step(float delta_t);
 
 protected:
-    Scene *scene;
     Eigen::VectorXd state_vector;
     Eigen::VectorXd input_vector;
     PhysicsEngine::Kinematics::Skeleton _skeleton;
