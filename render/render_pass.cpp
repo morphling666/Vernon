@@ -402,7 +402,7 @@ void ForwardRenderPass::render(Scene *scene) {
                 std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->enableGlobalIllumination();
             } else
                 std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->disableGlobalIllumination();
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->render(scene->getRenderMode());
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->render(scene);
         }
     }
 }

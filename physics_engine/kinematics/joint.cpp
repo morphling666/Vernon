@@ -27,9 +27,9 @@ void VernonJoint::setChildParentLink(const std::string &child_name, const std::s
 
 VernonLink::VernonLink(const std::string &name) : Primitive(name) {}
 
-void VernonLink::render() {
+void VernonLink::render(Scene *scene) {
     for (auto &geo : geometry) {
-        geo->renderFace();
+        geo->renderFace(scene);
     }
 }
 
@@ -74,9 +74,9 @@ void Skeleton::finalize() {
     }
 }
 
-void Skeleton::render() {
+void Skeleton::render(Scene *scene) {
     for (auto it = links.begin(); it != links.end(); ++it) {
-        it->second->render();
+        it->second->render(scene);
     }
 }
 

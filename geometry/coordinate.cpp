@@ -7,8 +7,43 @@ namespace Vernon {
 
 namespace Geometry {
 
-Coordinator::Coordinator() : PolygonMesh() {
+CoordinateTrait::CoordinateTrait() {
     coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
+    color = Eigen::Vector3f(1.0, 0.0, 0.0);
+}
+
+void CoordinateTrait::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
+
+void CoordinateTrait::customedRenderFace(Scene *scene, PolygonMesh *mesh) {
+    coord_shader.shaderBind();
+
+    Camera *camera = scene->getCamera();
+    Eigen::Matrix4f projection = camera->projection;
+    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
+    coord_shader.SetUniformLocation(projection.data(), Render::MATRIX4x4, 1, "projection");
+    coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
+    coord_shader.SetUniformLocation(camera->getView().data(), Render::MATRIX4x4, 1, "view");
+    coord_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
+
+    coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
+    mesh->render_pass->prepareRuntimeResource();
+
+    for (auto mg = mesh->getMaterialGroup().begin(); mg != mesh->getMaterialGroup().end(); ++mg) {
+        unsigned int EBO;
+        glGenBuffers(1, &EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     mesh->render_pass->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
+                     mesh->render_pass->getTriangleIndexBuffer()[mg->first].data(), GL_STATIC_DRAW);
+        glDrawElements(GL_TRIANGLES, mesh->render_pass->getTriangleIndexBuffer()[mg->first].size(), GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &EBO);
+    }
+    glDeleteVertexArrays(1, &mesh->render_pass->vertexArrayBuffer());
+    glDeleteBuffers(1, &mesh->render_pass->dataBuffer());
+    coord_shader.shaderRelease();
+}
+
+CoordinateMover::CoordinateMover() : PolygonMesh(), CoordinateTrait() {
     vector<Vector3f> obj_vertex;
     // bottom square
     obj_vertex.emplace_back(Vector3f(-0.01, 0.02, -0.01));
@@ -59,42 +94,10 @@ Coordinator::Coordinator() : PolygonMesh() {
     addFace(12, cone_behind);
     meshFinalized();
     setTransformOrigin(Eigen::Vector3f::Zero());
-    color = Eigen::Vector3f(1.0, 0.0, 0.0);
+    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
-void Coordinator::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
-
-void Coordinator::renderFace() {
-    coord_shader.shaderBind();
-    Camera *camera = viewers->getCamera();
-    Eigen::Matrix4f projection = camera->projection;
-    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    coord_shader.SetUniformLocation(projection.data(), Render::MATRIX4x4, 1, "projection");
-    coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    coord_shader.SetUniformLocation(camera->getView().data(), Render::MATRIX4x4, 1, "view");
-    coord_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
-
-    coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
-    prepareForRender();
-
-    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-        unsigned int EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
-    }
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-
-    coord_shader.shaderRelease();
-}
-
-Rotator::Rotator() : PolygonMesh() {
-    coord_shader.shaderDelete();
-    coord_shader.shaderInit(vernon_base_dir + "shaders/coordinate.vert", vernon_base_dir + "shaders/coordinate.frag");
+CoordinateRotator::CoordinateRotator() : PolygonMesh(), CoordinateTrait() {
     vector<Vector3f> obj_vertex;
     float inner_radius = 0.2;
     float outer_radius = 0.3;
@@ -124,35 +127,18 @@ Rotator::Rotator() : PolygonMesh() {
     addFace(5, tmp_face);
     meshFinalized();
     setTransformOrigin(Eigen::Vector3f::Zero());
-    color = Eigen::Vector3f(1.0, 0.0, 0.0);
+    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
-void Rotator::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
-
-void Rotator::renderFace() {
-    coord_shader.shaderBind();
-
-    Camera *camera = viewers->getCamera();
-    Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    coord_shader.SetUniformLocation(camera->projection.data(), Render::MATRIX4x4, 1, "projection");
-    coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    coord_shader.SetUniformLocation(camera->getView().data(), Render::MATRIX4x4, 1, "view");
-
-    coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
-    prepareForRender();
-
-    for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
-        unsigned int EBO;
-        glGenBuffers(1, &EBO);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer[mg->first].size() * sizeof(int),
-                     triangle_index_buffer[mg->first].data(), GL_STATIC_DRAW);
-        glDrawElements(GL_TRIANGLES, triangle_index_buffer[mg->first].size(), GL_UNSIGNED_INT, 0);
-        glDeleteBuffers(1, &EBO);
-    }
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    coord_shader.shaderRelease();
+CoordinateScaler::CoordinateScaler() : Cube(), CoordinateTrait() {
+    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+}
+CoordinateScaler::CoordinateScaler(float w, float h, float d) : Cube(w, h, d), CoordinateTrait() {
+    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+}
+CoordinateScaler::CoordinateScaler(const Eigen::Vector3f &size, const Eigen::Vector3f &origin)
+    : Cube(size, origin), CoordinateTrait() {
+    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
 } // namespace Geometry
@@ -178,20 +164,17 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
     rotate_y.rotate(PI / 2.0, Eigen::Vector3f(1.0, 0.0, 0.0));
     rotate_z.setColor(Eigen::Vector3f(0.0, 0.0, 1.0));
 
-    cube_x.changeToCoordinatesShader();
-    cube_y.changeToCoordinatesShader();
-    cube_z.changeToCoordinatesShader();
-    cube_center.changeToCoordinatesShader();
-    scale_x.changeToCoordinatesShader();
-    scale_y.changeToCoordinatesShader();
-    scale_z.changeToCoordinatesShader();
-
     cube_x.translate(Eigen::Vector3f(0.25, 0.0, 0.0));
+    cube_y.setColor(Eigen::Vector3f(0.0, 1.0, 0.0));
     cube_y.translate(Eigen::Vector3f(0.0, 0.25, 0.0));
     cube_z.translate(Eigen::Vector3f(0.0, 0.0, 0.25));
+    cube_z.setColor(Eigen::Vector3f(0.0, 0.0, 1.0));
 
+    scale_x.setColor(Eigen::Vector3f(1.0, 0.84, 0.0));
     scale_x.translate(Eigen::Vector3f(0.5, 0.0, 0.0));
+    scale_y.setColor(Eigen::Vector3f(1.0, 0.84, 0.0));
     scale_y.translate(Eigen::Vector3f(0.0, 0.5, 0.0));
+    scale_z.setColor(Eigen::Vector3f(1.0, 0.84, 0.0));
     scale_z.translate(Eigen::Vector3f(0.0, 0.0, 0.5));
 
     cube_x.setTransformOrigin(Eigen::Vector3f::Zero());
@@ -201,6 +184,7 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
     scale_y.setTransformOrigin(Eigen::Vector3f::Zero());
     scale_z.setTransformOrigin(Eigen::Vector3f::Zero());
 
+    cube_center.setColor(Eigen::Vector3f(1.0, 0.84, 0.0));
     addToScene(sc);
 }
 
@@ -713,25 +697,7 @@ void CoordinateComponentor::resetStatus() {
     hit_component = COMPONENT_NONE;
 }
 
-void CoordinateComponentor::addToScene(Scene *sc) {
-    cube_center.addToScene(sc);
-    cube_x.addToScene(sc);
-    cube_y.addToScene(sc);
-    cube_z.addToScene(sc);
-    scale_x.addToScene(sc);
-    scale_y.addToScene(sc);
-    scale_z.addToScene(sc);
-    // move_coord object
-    move_x.addToScene(sc);
-    move_y.addToScene(sc);
-    move_z.addToScene(sc);
-    // rotate_coord object
-    rotate_x.addToScene(sc);
-    rotate_y.addToScene(sc);
-    rotate_z.addToScene(sc);
-
-    scene = sc;
-}
+void CoordinateComponentor::addToScene(Scene *sc) { scene = sc; }
 
 void CoordinateComponentor::render() {
     glClear(GL_DEPTH_BUFFER_BIT);
@@ -771,49 +737,49 @@ void CoordinateComponentor::render() {
     switch (mode) {
     case MOVE_MODE:
         if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
-            cube_center.renderSilhouette();
+            cube_center.renderSilhouette(scene);
         else if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
-            move_x.renderSilhouette();
+            move_x.renderSilhouette(scene);
         else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y)
-            move_y.renderSilhouette();
+            move_y.renderSilhouette(scene);
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
-            move_z.renderSilhouette();
-        cube_center.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
-        move_x.renderFace();
-        move_y.renderFace();
-        move_z.renderFace();
+            move_z.renderSilhouette(scene);
+        cube_center.renderFace(scene);
+        move_x.renderFace(scene);
+        move_y.renderFace(scene);
+        move_z.renderFace(scene);
         break;
     case SCALE_MODE:
         if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
-            cube_center.renderSilhouette();
+            cube_center.renderSilhouette(scene);
         else if (active_component == COMPONENT_X || hit_component == COMPONENT_X) {
-            cube_x.renderSilhouette();
-            scale_x.renderSilhouette();
+            cube_x.renderSilhouette(scene);
+            scale_x.renderSilhouette(scene);
         } else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y) {
-            cube_y.renderSilhouette();
-            scale_y.renderSilhouette();
+            cube_y.renderSilhouette(scene);
+            scale_y.renderSilhouette(scene);
         } else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z) {
-            cube_z.renderSilhouette();
-            scale_z.renderSilhouette();
+            cube_z.renderSilhouette(scene);
+            scale_z.renderSilhouette(scene);
         }
-        cube_center.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
-        cube_x.renderAsCoordinates(Eigen::Vector3f(1.0, 0.0, 0.0));
-        cube_y.renderAsCoordinates(Eigen::Vector3f(0.0, 1.0, 0.0));
-        cube_z.renderAsCoordinates(Eigen::Vector3f(0.0, 0.0, 1.0));
-        scale_x.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
-        scale_y.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
-        scale_z.renderAsCoordinates(Eigen::Vector3f(1.0, 0.84, 0.0));
+        cube_center.renderFace(scene);
+        cube_x.renderFace(scene);
+        cube_y.renderFace(scene);
+        cube_z.renderFace(scene);
+        scale_x.renderFace(scene);
+        scale_y.renderFace(scene);
+        scale_z.renderFace(scene);
         break;
     case ROTATE_MODE:
         if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
-            rotate_x.renderSilhouette();
+            rotate_x.renderSilhouette(scene);
         else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y)
-            rotate_y.renderSilhouette();
+            rotate_y.renderSilhouette(scene);
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
-            rotate_z.renderSilhouette();
-        rotate_x.renderFace();
-        rotate_y.renderFace();
-        rotate_z.renderFace();
+            rotate_z.renderSilhouette(scene);
+        rotate_x.renderFace(scene);
+        rotate_y.renderFace(scene);
+        rotate_z.renderFace(scene);
         break;
     }
 }

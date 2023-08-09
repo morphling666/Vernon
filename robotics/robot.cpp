@@ -20,15 +20,7 @@ Robot::Robot(const std::string &filename) {
     //    }
 }
 
-void Robot::addToScene(Scene *scene_) {
-    for (auto it = _skeleton.getLinks().begin(); it != _skeleton.getLinks().end(); ++it) {
-        for (auto &geo : it->second->getGeometry()) {
-            geo->addToScene(scene_);
-        }
-    }
-}
-
-void Robot::render() { _skeleton.render(); }
+void Robot::render(Scene *scene) { _skeleton.render(scene); }
 
 void step(float delta_t) {}
 

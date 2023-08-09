@@ -1,4 +1,5 @@
 #include "render_graph.h"
+#include "logger/logger.h"
 
 namespace Vernon {
 namespace Render {
