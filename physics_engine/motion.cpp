@@ -9,10 +9,10 @@ void Motion::setFrame(float fps) { frame_interval = 1.0f / fps; }
 void Motion::addObject(std::shared_ptr<Geometry::Object> &obj) {
     if (obj->trait != Geometry::VOXEL_MESH) {
         std::shared_ptr<Geometry::PolygonMesh> poly = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
-        //        if (poly->physical_elem) {
-        //            poly->physical_elem->initStatus();
-        //            objects.emplace_back(poly->physical_elem);
-        //        }
+        // if (poly->physical_elem) {
+        //     poly->physical_elem->initStatus();
+        //     objects.emplace_back(poly->physical_elem);
+        // }
     }
 }
 

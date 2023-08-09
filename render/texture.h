@@ -1,7 +1,7 @@
 #ifndef TEXTURE_H
 #define TEXTURE_H
 
-#include <QOpenGLFunctions>
+#include "backends/vernon_impl_qt.h"
 #include <eigen3/Eigen/Eigen>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
@@ -55,17 +55,18 @@ public:
                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_1D;
             create_texture = [this](GLsizei size[DIM], void *texture_data) {
-                glGenTextures(1, &texture_id);
-                glBindTexture(texture_target, texture_id);
+                VernonOpenGLBackend.glGenTextures(1, &texture_id);
+                VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
                 for (auto &param : param_list) {
-                    glTexParameteri(texture_target, param.parameter_name, param.parameter);
+                    VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                glTexImage1D(texture_target, 0, data_format, size[0], 0, data_format, data_type, texture_data);
-                glGenerateMipmap(texture_target);
+                VernonOpenGLBackend.glTexImage1D(texture_target, 0, data_format, size[0], 0, data_format, data_type,
+                                                 texture_data);
+                VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
-                glBindTexture(texture_target, 0);
+                VernonOpenGLBackend.glBindTexture(texture_target, 0);
             };
         } else if constexpr (DIM == 2) {
             param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
@@ -74,17 +75,18 @@ public:
                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_2D;
             create_texture = [this](GLsizei size[DIM], void *texture_data) {
-                glGenTextures(1, &texture_id);
-                glBindTexture(texture_target, texture_id);
+                VernonOpenGLBackend.glGenTextures(1, &texture_id);
+                VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
                 for (auto &param : param_list) {
-                    glTexParameteri(texture_target, param.parameter_name, param.parameter);
+                    VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                glTexImage2D(texture_target, 0, data_format, size[0], size[1], 0, data_format, data_type, texture_data);
-                glGenerateMipmap(texture_target);
+                VernonOpenGLBackend.glTexImage2D(texture_target, 0, data_format, size[0], size[1], 0, data_format,
+                                                 data_type, texture_data);
+                VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
-                glBindTexture(texture_target, 0);
+                VernonOpenGLBackend.glBindTexture(texture_target, 0);
             };
         } else if constexpr (DIM == 3) {
             param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
@@ -94,18 +96,18 @@ public:
                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_3D;
             create_texture = [this](GLsizei size[DIM], void *texture_data) {
-                glGenTextures(1, &texture_id);
-                glBindTexture(texture_target, texture_id);
+                VernonOpenGLBackend.glGenTextures(1, &texture_id);
+                VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
                 for (auto &param : param_list) {
-                    glTexParameteri(texture_target, param.parameter_name, param.parameter);
+                    VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                glTexImage2D(texture_target, 0, data_format, size[0], size[1], size[2], 0, data_format, data_type,
-                             texture_data);
-                glGenerateMipmap(texture_target);
+                VernonOpenGLBackend.glTexImage3D(texture_target, 0, data_format, size[0], size[1], size[2], 0,
+                                                 data_format, data_type, texture_data);
+                VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
-                glBindTexture(texture_target, 0);
+                VernonOpenGLBackend.glBindTexture(texture_target, 0);
             };
         }
     }
@@ -192,13 +194,13 @@ public:
     void bindTexture(GLenum sampler_targe) {
         if (valid) {
             // printf("bind texture id %d\n", texture_id);
-            glActiveTexture(sampler_targe);
-            glBindTexture(texture_target, texture_id);
+            VernonOpenGLBackend.glActiveTexture(sampler_targe);
+            VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
         }
     }
     static void bindTexture(GLenum target, GLenum targeType, GLuint textureId) {
-        glActiveTexture(target);
-        glBindTexture(targeType, textureId);
+        VernonOpenGLBackend.glActiveTexture(target);
+        VernonOpenGLBackend.glBindTexture(targeType, textureId);
     }
     void releaseTexture() {
         if (valid) {

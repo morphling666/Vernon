@@ -67,25 +67,26 @@ void Stroke::strokePointDisplay() {
         mesh_points_buffer[i * 3 + 2] = mesh_points[i].z();
         vertex_index.emplace_back(i);
     }
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, mesh_points_buffer.size() * sizeof(GLfloat), mesh_points_buffer.data(),
-                 GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, mesh_points_buffer.size() * sizeof(GLfloat),
+                                     mesh_points_buffer.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
 
     unsigned int EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_LINE_STRIP, vertex_index.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINE_STRIP, vertex_index.size(), GL_UNSIGNED_INT, 0);
     // glDrawArrays(GL_POINTS, 0, vertex_data.size() / 3);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     vertexShader.shaderRelease();
 }
 
@@ -118,22 +119,24 @@ void Stroke::strokeFaceDisplay() {
     Vector3f green(1.0f, 0.5f, 0.0f);
     faceShader.SetUniformLocation(green.data(), Render::VECTOR3, 1, "color");
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
     unsigned int EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vert_index.size() * sizeof(int), vert_index.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_TRIANGLES, vert_index.size(), GL_UNSIGNED_INT, 0);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, vert_index.size() * sizeof(int), vert_index.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, vert_index.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     faceShader.shaderRelease();
 }
 
@@ -186,25 +189,26 @@ void Stroke::strokeDisplay() {
     Eigen::Vector3f red(1.0f, 0.0f, 0.0f);
     vertexShader.SetUniformLocation(red.data(), Render::VECTOR3, 1, "color");
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, vertex_buffer.size() * sizeof(GLfloat), vertex_buffer.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
 
     unsigned int EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_index_buffer.size() * sizeof(int), edge_index_buffer.data(),
-                 GL_STATIC_DRAW);
-    glDrawElements(GL_LINE_LOOP, edge_index_buffer.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, edge_index_buffer.size() * sizeof(int),
+                                     edge_index_buffer.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_LINE_LOOP, edge_index_buffer.size(), GL_UNSIGNED_INT, 0);
     // glDrawArrays(GL_POINTS, 0, vertex_data.size() / 3);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
 
     vertexShader.shaderRelease();
     //    if (sample_points.size() > 1) {
@@ -639,24 +643,26 @@ void ShadingStroke::display_valid_region() {
         }
     }
 
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 3 * vertex_index.size() * sizeof(GLfloat), mesh_points_buffer.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, 3 * vertex_index.size() * sizeof(GLfloat),
+                                     mesh_points_buffer.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
 
     unsigned int EBO;
-    glGenBuffers(1, &EBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(), GL_STATIC_DRAW);
-    glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
+    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, vertex_index.size() * sizeof(int), vertex_index.data(),
+                                     GL_STATIC_DRAW);
+    VernonOpenGLBackend.glDrawElements(GL_POINTS, vertex_index.size(), GL_UNSIGNED_INT, 0);
     // glDrawArrays(GL_POINTS, 0, vertex_data.size() / 3);
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-    glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     vertexShader.shaderRelease();
 }
 

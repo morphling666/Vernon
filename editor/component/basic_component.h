@@ -36,13 +36,13 @@ enum VernonWidgetType {
 class VernonWidget : public QWidget {
 public:
     VernonWidget(QWidget *parent = nullptr);
-    std::function<void(VernonWidget *, QMouseEvent *)> mouse_press_handler;
-    std::function<void(VernonWidget *, QMouseEvent *)> mouse_release_handler;
-    std::function<void(VernonWidget *, QMouseEvent *)> mouse_move_handler;
-    std::function<void(VernonWidget *, QKeyEvent *)> key_press_handler;
-    std::function<void(VernonWidget *, QKeyEvent *)> key_release_handler;
-    std::function<void(VernonWidget *, QWheelEvent *)> wheel_handler;
-    std::function<void(VernonWidget *, QPaintEvent *)> paint_handler;
+    std::function<void(QMouseEvent *)> mouse_press_handler;
+    std::function<void(QMouseEvent *)> mouse_release_handler;
+    std::function<void(QMouseEvent *)> mouse_move_handler;
+    std::function<void(QKeyEvent *)> key_press_handler;
+    std::function<void(QKeyEvent *)> key_release_handler;
+    std::function<void(QWheelEvent *)> wheel_handler;
+    std::function<void(QPaintEvent *)> paint_handler;
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;

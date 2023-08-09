@@ -1,5 +1,6 @@
 #include <QGridLayout>
 
+#include "backends/vernon_impl_qt.h"
 #include "editor/main_editor_window.h"
 #include "utils/gltf.h"
 
@@ -1433,9 +1434,9 @@ void MainEditorProxy::initScene() {
 void MainEditorProxy::render() {
     auto begin = std::chrono::steady_clock::now();
     auto begin_ms = std::chrono::duration_cast<std::chrono::milliseconds>(begin.time_since_epoch());
-    glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_PROGRAM_POINT_SIZE);
+    VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glEnable(GL_PROGRAM_POINT_SIZE);
     scene->render();
 
     if (active_stroke)

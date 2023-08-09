@@ -1,5 +1,7 @@
 #include "material.h"
 #include "env.h"
+#include "logger/logger.h"
+#include <fstream>
 
 namespace Vernon {
 
