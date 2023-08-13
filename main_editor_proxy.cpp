@@ -152,6 +152,26 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
         .transition<const Eigen::Vector2f &>(
             VertexEditMode, VernonMouseEvent(Qt::AltModifier, Qt::LeftButton, MouseMove), VertexEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool { return cameraRotateOrMove(screen_pos); })
+        .transition<const Eigen::Vector2f &>(
+            VertexEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MousePress), VertexEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // inactive coordinator
+                cur_cursor_pos = screen_pos;
+                return true;
+            })
+        .transition<const Eigen::Vector2f &>(
+            VertexEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseMove), VertexEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // move camera focus as game players view
+                return cameraFocusMove(screen_pos);
+            })
+        .transition<const Eigen::Vector2f &>(
+            VertexEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseRelease), VertexEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // inactive coordinator
+                cur_cursor_pos = screen_pos;
+                return true;
+            })
         .transition<const Eigen::Vector2f &>(EdgeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
                                              EdgeEditMode,
                                              [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -185,6 +205,26 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
         .transition<const Eigen::Vector2f &>(
             EdgeEditMode, VernonMouseEvent(Qt::AltModifier, Qt::LeftButton, MouseMove), EdgeEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool { return cameraRotateOrMove(screen_pos); })
+        .transition<const Eigen::Vector2f &>(
+            EdgeEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MousePress), EdgeEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // inactive coordinator
+                cur_cursor_pos = screen_pos;
+                return true;
+            })
+        .transition<const Eigen::Vector2f &>(
+            EdgeEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseMove), EdgeEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // move camera focus as game players view
+                return cameraFocusMove(screen_pos);
+            })
+        .transition<const Eigen::Vector2f &>(
+            EdgeEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseRelease), EdgeEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // inactive coordinator
+                cur_cursor_pos = screen_pos;
+                return true;
+            })
         .transition<const Eigen::Vector2f &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
                                              FaceEditMode,
                                              [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -200,15 +240,15 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
         .transition<const Eigen::Vector2f &>(
             FaceEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), FaceEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool { return tryToSelectFace(screen_pos, true); })
-        .transition<const Eigen::Vector2f &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease),
-                                             FaceEditMode,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 // scale object and display coordinator
-                                                 std::cout << "face release" << std::endl;
-                                                 prev_cursor_pos = cur_cursor_pos;
-                                                 cur_cursor_pos = screen_pos;
-                                                 return checkSelectedFaceRegion(prev_cursor_pos, cur_cursor_pos);
-                                             })
+        .transition<const Eigen::Vector2f &>(
+            FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease), FaceEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // scale object and display coordinator
+                std::cout << "face release" << std::endl;
+                prev_cursor_pos = cur_cursor_pos;
+                cur_cursor_pos = screen_pos;
+                return checkSelectedFaceRegion(prev_cursor_pos, cur_cursor_pos);
+            })
         .transition<const Eigen::Vector2f &>(
             FaceEditMode, VernonMouseEvent(Qt::AltModifier, Qt::LeftButton, MousePress), FaceEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -218,16 +258,36 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
         .transition<const Eigen::Vector2f &>(
             FaceEditMode, VernonMouseEvent(Qt::AltModifier, Qt::LeftButton, MouseMove), FaceEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool { return cameraRotateOrMove(screen_pos); })
-        .transition<const Eigen::Vector2f &>(StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MousePress),
-                                             StrokeEditMode,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 std::cout << "stroke mouse press=" << screen_pos << std::endl;
-                                                 Eigen::Vector2f pos;
-                                                 pos.x() = (screen_pos.x() - (width() >> 1)) / (width() >> 1);
-                                                 pos.y() = -(screen_pos.y() - (height() >> 1)) / (height() >> 1);
-                                                 active_stroke->strokeSampling(pos);
-                                                 return true;
-                                             })
+        .transition<const Eigen::Vector2f &>(
+            FaceEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MousePress), FaceEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // inactive coordinator
+                cur_cursor_pos = screen_pos;
+                return true;
+            })
+        .transition<const Eigen::Vector2f &>(
+            FaceEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseMove), FaceEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // move camera focus as game players view
+                return cameraFocusMove(screen_pos);
+            })
+        .transition<const Eigen::Vector2f &>(
+            FaceEditMode, VernonMouseEvent(Qt::ControlModifier, Qt::LeftButton, MouseRelease), FaceEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // inactive coordinator
+                cur_cursor_pos = screen_pos;
+                return true;
+            })
+        .transition<const Eigen::Vector2f &>(
+            StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MousePress), StrokeEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                std::cout << "stroke mouse press=" << screen_pos << std::endl;
+                Eigen::Vector2f pos;
+                pos.x() = (screen_pos.x() - (width() >> 1)) / (width() >> 1);
+                pos.y() = -(screen_pos.y() - (height() >> 1)) / (height() >> 1);
+                active_stroke->strokeSampling(pos);
+                return true;
+            })
         .transition<const Eigen::Vector2f &>(
             StrokeEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove), StrokeEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -970,13 +1030,13 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
     for (auto &obj_id : selected_obj_group) {
         int group_id = scene->getGroupID(obj_id);
         if (group_id == -1) {
-            scene->system.generalTransformWithRefCoord(scene->getObjects()[obj_id]->name(), trans,
-                                                       coordinator->getTransform());
-            // scene->getObjects()[obj_id]->trsTransform(trans);
+            Utils::Transform transform;
+            transform.origin = transform.local_origin = coordinator->getTransform().origin;
+            scene->system.generalTransformWithRefCoord(scene->getObjects()[obj_id]->name(), trans, transform);
         } else {
-            // scene->getObjectGroup()[group_id]->trsTransform(trans);
-            scene->system.generalTransformWithRefCoord(scene->getObjectGroup()[group_id]->name(), trans,
-                                                       coordinator->getTransform());
+            Utils::Transform transform;
+            transform.origin = transform.local_origin = coordinator->getTransform().origin;
+            scene->system.generalTransformWithRefCoord(scene->getObjectGroup()[group_id]->name(), trans, transform);
         }
     }
     scene->bvhRebuild();
@@ -987,10 +1047,9 @@ void MainEditorProxy::updateVertex(const Eigen::Matrix4f &trans) {
     for (auto &vertex_group : selected_vertex_group) {
         int obj_id = vertex_group.first;
         for (auto &v_id : vertex_group.second) {
-            std::string vertex_name = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                                          ->getVertices()[v_id]
-                                          ->name();
-            scene->system.generalTransformWithRefCoord(vertex_name, trans, coordinator->getTransform());
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->getVertices()[v_id]
+                ->generalTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1001,10 +1060,9 @@ void MainEditorProxy::updateEdge(const Eigen::Matrix4f &trans) {
     for (auto &edge_group : selected_edge_group) {
         int obj_id = edge_group.first;
         for (auto &e_id : edge_group.second) {
-            std::string edge_name = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                                        ->getUniqueEdges()[e_id]
-                                        ->name();
-            scene->system.generalTransformWithRefCoord(edge_name, trans, coordinator->getTransform());
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->getUniqueEdges()[e_id]
+                ->generalTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1015,9 +1073,9 @@ void MainEditorProxy::updateFace(const Eigen::Matrix4f &trans) {
     for (auto &face_group : selected_face_group) {
         int obj_id = face_group.first;
         for (auto &f_id : face_group.second) {
-            std::string face_name =
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getFaces()[f_id]->name();
-            scene->system.generalTransformWithRefCoord(face_name, trans, coordinator->getTransform());
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->getFaces()[f_id]
+                ->generalTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1270,38 +1328,38 @@ void MainEditorProxy::initScene() {
         vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
         vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
     };
-    //    vector<std::string> faces{
-    //        "models/cubemap/Skybox/posx.jpg",
-    //        "models/cubemap/Skybox/negx.jpg",
-    //        "models/cubemap/Skybox/posy.jpg",
-    //        "models/cubemap/Skybox/negy.jpg",
-    //        "models/cubemap/Skybox/posz.jpg",
-    //        "models/cubemap/Skybox/negz.jpg",
-    //    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/Indoor/posx.jpg",
-    //        "models/cubemap/Indoor/negx.jpg",
-    //        "models/cubemap/Indoor/posy.jpg",
-    //        "models/cubemap/Indoor/negy.jpg",
-    //        "models/cubemap/Indoor/posz.jpg",
-    //        "models/cubemap/Indoor/negz.jpg",
-    //    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/GraceCathedral/posx.jpg",
-    //        "models/cubemap/GraceCathedral/negx.jpg",
-    //        "models/cubemap/GraceCathedral/posy.jpg",
-    //        "models/cubemap/GraceCathedral/negy.jpg",
-    //        "models/cubemap/GraceCathedral/posz.jpg",
-    //        "models/cubemap/GraceCathedral/negz.jpg",
-    //    };
-    //    vector<std::string> faces{
-    //        "models/cubemap/CornellBox/posx.jpg",
-    //        "models/cubemap/CornellBox/negx.jpg",
-    //        "models/cubemap/CornellBox/posy.jpg",
-    //        "models/cubemap/CornellBox/negy.jpg",
-    //        "models/cubemap/CornellBox/posz.jpg",
-    //        "models/cubemap/CornellBox/negz.jpg",
-    //    };
+    // vector<std::string> faces{
+    //     "models/cubemap/Skybox/posx.jpg",
+    //     "models/cubemap/Skybox/negx.jpg",
+    //     "models/cubemap/Skybox/posy.jpg",
+    //     "models/cubemap/Skybox/negy.jpg",
+    //     "models/cubemap/Skybox/posz.jpg",
+    //     "models/cubemap/Skybox/negz.jpg",
+    // };
+    // vector<std::string> faces{
+    //     "models/cubemap/Indoor/posx.jpg",
+    //     "models/cubemap/Indoor/negx.jpg",
+    //     "models/cubemap/Indoor/posy.jpg",
+    //     "models/cubemap/Indoor/negy.jpg",
+    //     "models/cubemap/Indoor/posz.jpg",
+    //     "models/cubemap/Indoor/negz.jpg",
+    // };
+    // vector<std::string> faces{
+    //     "models/cubemap/GraceCathedral/posx.jpg",
+    //     "models/cubemap/GraceCathedral/negx.jpg",
+    //     "models/cubemap/GraceCathedral/posy.jpg",
+    //     "models/cubemap/GraceCathedral/negy.jpg",
+    //     "models/cubemap/GraceCathedral/posz.jpg",
+    //     "models/cubemap/GraceCathedral/negz.jpg",
+    // };
+    // vector<std::string> faces{
+    //     "models/cubemap/CornellBox/posx.jpg",
+    //     "models/cubemap/CornellBox/negx.jpg",
+    //     "models/cubemap/CornellBox/posy.jpg",
+    //     "models/cubemap/CornellBox/negy.jpg",
+    //     "models/cubemap/CornellBox/posz.jpg",
+    //     "models/cubemap/CornellBox/negz.jpg",
+    // };
 
     Render::CascadedShadowMapPass *shadow_pass =
         scene->render_graph.buildPass<Render::CascadedShadowMapPass, const std::string_view &, int, int, int>(
@@ -1318,32 +1376,32 @@ void MainEditorProxy::initScene() {
         for (auto &v_group : selected_vertex_group) {
             int obj_id = v_group.first;
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f));
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f), scene.get());
         }
         for (auto &e_group : selected_edge_group) {
             int obj_id = e_group.first;
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f));
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
         }
         for (auto &f_group : selected_face_group) {
             int obj_id = f_group.first;
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f));
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
         }
         for (auto &v_group : highlight_vertex_group) {
             int obj_id = v_group.first;
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f));
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
         }
         for (auto &e_group : highlight_edge_group) {
             int obj_id = e_group.first;
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0));
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
         }
         for (auto &f_group : highlight_face_group) {
             int obj_id = f_group.first;
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0));
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
         }
     };
     // scene->render_graph.buildPass<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *>(faces,
@@ -1368,23 +1426,23 @@ void MainEditorProxy::initScene() {
     Eigen::Vector3f lightDir(-1, -1, -1);
     std::unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
 
-    //    Eigen::Vector3f pos(0, 300, 300);
-    //    Eigen::Vector3f intensity(10000, 10000, 10000);
-    //    Eigen::Vector3f radiance(2, 2, 2);
-    //    Eigen::Vector3f lightDir(0, -1, -1);
-    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // Eigen::Vector3f pos(0, 300, 300);
+    // Eigen::Vector3f intensity(10000, 10000, 10000);
+    // Eigen::Vector3f radiance(2, 2, 2);
+    // Eigen::Vector3f lightDir(0, -1, -1);
+    // unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
     // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     // spolt light
-    //    unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
-    //                                                      Eigen::Vector3f(0, -1, -1),
-    //                                                      Eigen::Vector3f(9000, 9000, 9000),
-    //                                                      glm::cos(glm::radians(12.5f)),
-    //                                                      glm::cos(glm::radians(17.5f))));
+    // unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
+    //                                                     Eigen::Vector3f(0, -1, -1),
+    //                                                     Eigen::Vector3f(9000, 9000, 9000),
+    //                                                     glm::cos(glm::radians(12.5f)),
+    //                                                     glm::cos(glm::radians(17.5f))));
     // terrain light
-    //    Eigen::Vector3f pos(0, 300, 300);
-    //    Eigen::Vector3f radiance(5, 5, 5);
-    //    Eigen::Vector3f lightDir(0, -1, -1);
-    //    unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    // Eigen::Vector3f pos(0, 300, 300);
+    // Eigen::Vector3f radiance(5, 5, 5);
+    // Eigen::Vector3f lightDir(0, -1, -1);
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
     scene->AddLight(std::move(default_light));
     float near = 0.1;
     float far = 1000.0f;

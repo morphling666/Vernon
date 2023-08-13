@@ -32,7 +32,7 @@ struct Primitive {
     }
     std::string name() const { return _name; }
     inline void setCoordMode(Utils::TransformCoordinate mode) { coord_mode = mode; }
-    Utils::Transform &getCurrenTransform() { return system->getTransform(_name, coord_mode); }
+    Utils::Transform &getCurrenTransform() { return transform; }
     inline Eigen::Vector3f &getCentriod() { return centroid; }
     inline Utils::BoundBox3f &getBoundBox() { return aabb; }
     void translate(const Eigen::Vector3f &offset);

@@ -1,7 +1,6 @@
 #include "physics_engine/kinematics/joint.h"
 #include "scene.h"
 #include "urdf_loader.h"
-#include <iostream>
 
 namespace Vernon {
 namespace Robotics {
