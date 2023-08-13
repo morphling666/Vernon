@@ -63,6 +63,7 @@ public:
     void setMVP(const Eigen::Matrix4f &MVP) { lightMVP = MVP; }
     void setGBuffer(GBuffer &buffer) { gbuffer = buffer; }
     void setShadowMap(GLuint &tex) { shadow_map = tex; }
+    void setRenderMode(int mode) { render_mode = mode; }
     void setGI(bool enable_gi) { globalIllumination = enable_gi; }
     void prepareRuntimeResource();
     void prepareFlattenRuntimeResource();

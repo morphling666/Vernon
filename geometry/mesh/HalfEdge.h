@@ -24,10 +24,10 @@ struct HalfEdgeEdge {
 
 struct MeshEdge : public Primitive {
     MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2);
-    void translate(const Eigen::Vector3f &offset) override;
-    void scale(const Eigen::Vector3f &sc) override;
-    void rotate(float angle, const Eigen::Vector3f &axis) override;
-    void trsTransform(const Eigen::Matrix4f &trans) override;
+    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) override;
+    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) override;
+    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) override;
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) override;
     std::vector<HalfEdgeVertex *> getVertices();
     static inline uint64_t getEdgeId(int u, int v) {
         if (u < v)
@@ -48,10 +48,10 @@ class PolygonMesh;
 
 struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e);
-    void translate(const Eigen::Vector3f &offset) override;
-    void scale(const Eigen::Vector3f &sc) override;
-    void rotate(float angle, const Eigen::Vector3f &axis) override;
-    void trsTransform(const Eigen::Matrix4f &trans) override;
+    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) override;
+    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) override;
+    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) override;
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) override;
     std::vector<HalfEdgeVertex *> getVertices();
     std::vector<HalfEdgeEdge *> getEdges();
     std::vector<std::vector<int>> triangle_index;
@@ -79,10 +79,10 @@ struct HalfEdgeVertex : public Primitive {
         transform.origin = pos;
         _name = "vertex_" + std::to_string(index);
     }
-    void translate(const Eigen::Vector3f &offset) override;
-    void scale(const Eigen::Vector3f &sc) override;
-    void rotate(float angle, const Eigen::Vector3f &axis) override;
-    void trsTransform(const Eigen::Matrix4f &trans) override;
+    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) override;
+    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) override;
+    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) override;
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) override;
     Eigen::Vector3f position;
     Eigen::Vector3f normal;
     Eigen::Vector3f dir;

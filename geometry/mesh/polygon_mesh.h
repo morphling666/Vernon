@@ -172,12 +172,10 @@ public:
     void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     // transform model
-    void translate(const Eigen::Vector3f &offset) override;
-    void scale(const Eigen::Vector3f &sc) override;
-    void rotate(float angle, const Eigen::Vector3f &axis) override;
-    void rotate(const Eigen::Matrix3f &rotation) override;
-    void trsTransform(const Eigen::Matrix4f &trans) override;
-    void generalTransform(const Eigen::Matrix4f &trans) override;
+    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) override;
+    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) override;
+    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) override;
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) override;
 
     void enableGlobalIllumination();
     void disableGlobalIllumination();

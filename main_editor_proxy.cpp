@@ -2,6 +2,8 @@
 
 #include "backends/vernon_impl_qt.h"
 #include "editor/main_editor_window.h"
+#include "logger/logger.h"
+#include "render/render_pass.h"
 #include "utils/gltf.h"
 
 namespace Vernon {
@@ -968,9 +970,13 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
     for (auto &obj_id : selected_obj_group) {
         int group_id = scene->getGroupID(obj_id);
         if (group_id == -1) {
-            scene->getObjects()[obj_id]->trsTransform(trans);
+            scene->system.generalTransformWithRefCoord(scene->getObjects()[obj_id]->name(), trans,
+                                                       coordinator->getTransform());
+            // scene->getObjects()[obj_id]->trsTransform(trans);
         } else {
-            scene->getObjectGroup()[group_id]->trsTransform(trans);
+            // scene->getObjectGroup()[group_id]->trsTransform(trans);
+            scene->system.generalTransformWithRefCoord(scene->getObjectGroup()[group_id]->name(), trans,
+                                                       coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -981,9 +987,10 @@ void MainEditorProxy::updateVertex(const Eigen::Matrix4f &trans) {
     for (auto &vertex_group : selected_vertex_group) {
         int obj_id = vertex_group.first;
         for (auto &v_id : vertex_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->getVertices()[v_id]
-                ->trsTransform(trans);
+            std::string vertex_name = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                                          ->getVertices()[v_id]
+                                          ->name();
+            scene->system.generalTransformWithRefCoord(vertex_name, trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -994,9 +1001,10 @@ void MainEditorProxy::updateEdge(const Eigen::Matrix4f &trans) {
     for (auto &edge_group : selected_edge_group) {
         int obj_id = edge_group.first;
         for (auto &e_id : edge_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->getUniqueEdges()[e_id]
-                ->trsTransform(trans);
+            std::string edge_name = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                                        ->getUniqueEdges()[e_id]
+                                        ->name();
+            scene->system.generalTransformWithRefCoord(edge_name, trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1007,9 +1015,9 @@ void MainEditorProxy::updateFace(const Eigen::Matrix4f &trans) {
     for (auto &face_group : selected_face_group) {
         int obj_id = face_group.first;
         for (auto &f_id : face_group.second) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->getFaces()[f_id]
-                ->trsTransform(trans);
+            std::string face_name =
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getFaces()[f_id]->name();
+            scene->system.generalTransformWithRefCoord(face_name, trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1031,7 +1039,7 @@ int MainEditorProxy::checkObjectHit(const Eigen::Vector2f &screen_pos) {
     }
     Geometry::ObjectIntersection inter;
     scene->rayIntersect(ray, inter);
-    printf("hit object : %d, %f\n", inter.is_hit, inter.t);
+    VernonLogging.getLogger("ModelEditor").VDebug("hit object: is_hit = {}, t = {}", inter.is_hit, inter.t);
     if (!inter.is_hit)
         return -1;
     return scene->getObjectID(inter.obj_name);
@@ -1053,6 +1061,7 @@ std::pair<int, int> MainEditorProxy::checkVertexHit(const Eigen::Vector2f &scree
     }
     Geometry::MeshVertexIntersection inter;
     scene->rayIntersect(ray, inter);
+    VernonLogging.getLogger("ModelEditor").VDebug("hit vertex: is_hit = {}, id = {}", inter.is_hit, inter.vertex_id);
     if (!inter.is_hit)
         return {-1, -1};
     return std::pair<int, int>(scene->getObjectID(inter.obj_name), inter.vertex_id);
@@ -1074,6 +1083,7 @@ std::pair<int, uint64_t> MainEditorProxy::checkEdgeHit(const Eigen::Vector2f &sc
     }
     Geometry::MeshEdgeIntersection inter;
     scene->rayIntersect(ray, inter);
+    VernonLogging.getLogger("ModelEditor").VDebug("hit edge: is_hit = {}, id = {}", inter.is_hit, inter.edge_id);
     if (!inter.is_hit)
         return {-1, -1};
     return std::pair<int, uint64_t>(scene->getObjectID(inter.obj_name), inter.edge_id);
@@ -1095,6 +1105,7 @@ std::pair<int, int> MainEditorProxy::checkFaceHit(const Eigen::Vector2f &screen_
     }
     Geometry::MeshFaceIntersection inter;
     scene->rayIntersect(ray, inter);
+    VernonLogging.getLogger("ModelEditor").VDebug("hit face: is_hit = {}, id = {}", inter.is_hit, inter.face_id);
     if (!inter.is_hit)
         return std::pair<int, int>(-1, -1);
     return std::pair<int, int>(scene->getObjectID(inter.obj_name), inter.face_id);
@@ -1148,7 +1159,9 @@ void MainEditorProxy::createBasicObject(Geometry::BasicObjectType type) {
     updateSceneHierarchy();
 }
 
-void MainEditorProxy::setRenderMode(int mode) { scene->setRenderMode(mode); }
+void MainEditorProxy::setRenderMode(int mode) {
+    scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")->setRenderMode(scene.get(), mode);
+}
 
 void MainEditorProxy::reconstructObject(const std::string &filename) { scene->loadObject(filename, POINTS_CLOUD); }
 
@@ -1535,7 +1548,6 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
         }
         Utils::Transform transform;
         // select a group
-        std::cout << "group id size=" << group_ids.size() << std::endl;
         if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
             int group_id = *(group_ids.begin());
             transform = scene->getObjectGroup()[group_id]->getCurrenTransform();
@@ -1546,7 +1558,7 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
             }
             transform = tmp_primitive_group->getCurrenTransform();
         }
-        std::cout << "mode=" << mode << ", origin=" << transform.origin << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("object coord mode={}, origin={}", mode, transform.origin);
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
         return true;
@@ -1579,7 +1591,7 @@ bool MainEditorProxy::setupVertexCoordinate(CoordinateMode mode) {
             }
             transform = tmp_primitive_group->getCurrenTransform();
         }
-        std::cout << "mode=" << mode << ", origin=" << transform.origin << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("vertex coord mode={}, origin={}", mode, transform.origin);
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
         if (tmp_primitive_group)
@@ -1614,7 +1626,7 @@ bool MainEditorProxy::setupEdgeCoordinate(CoordinateMode mode) {
             }
             transform = tmp_primitive_group->getCurrenTransform();
         }
-        std::cout << "mode=" << mode << ", origin=" << transform.origin << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("edge coord mode={}, origin={}", mode, transform.origin);
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
         return true;
@@ -1647,7 +1659,7 @@ bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
             }
             transform = tmp_primitive_group->getCurrenTransform();
         }
-        std::cout << "mode=" << mode << ", origin=" << transform.origin << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("face coord mode={}, origin={}", mode, transform.origin);
         coordinator->setTransform(transform);
         coordinator->switchComponentMode(mode);
         return true;
@@ -1712,15 +1724,15 @@ bool MainEditorProxy::cameraPositionMove(Direction dir) {
     }
     active_camera->translate(move_vec);
     active_camera->updateViewMatrix();
-    //    light_transport_coeff.clear();
-    //    for (auto &obj : objects) {
-    //        vector<Vector3f> normals;
-    //        vector<Vector3f> vertex;
-    //        obj->get_mesh()->getNormal(normals);
-    //        obj->get_mesh()->getVertex(vertex);
-    //        light_transport_coeff[obj->get_mesh()] =
-    //        prt.evalLightTransport(normals, vertex, camera.position);
-    //    }
+    // light_transport_coeff.clear();
+    // for (auto &obj : objects) {
+    //     vector<Vector3f> normals;
+    //     vector<Vector3f> vertex;
+    //     obj->get_mesh()->getNormal(normals);
+    //     obj->get_mesh()->getVertex(vertex);
+    //     light_transport_coeff[obj->get_mesh()] =
+    //     prt.evalLightTransport(normals, vertex, camera.position);
+    // }
 
     return true;
 }
@@ -1793,7 +1805,6 @@ bool MainEditorProxy::cameraViewScale(const Eigen::Vector2f &delta) {
             camera->updateViewMatrix();
         }
     }
-    std::cout << "wheel move" << std::endl;
     return true;
 }
 
@@ -1819,16 +1830,19 @@ void MainEditorProxy::setEditMode(MainEditorState state) {
     cur_state = state;
     switch (state) {
     case ObjectEditMode:
-        scene->setRenderMode(ENABLE_FACE);
+        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")->setRenderMode(scene.get(), ENABLE_FACE);
         break;
     case VertexEditMode:
-        scene->setRenderMode(ENABLE_VERTEX | ENABLE_EDGE | ENABLE_FACE);
+        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")
+            ->setRenderMode(scene.get(), ENABLE_VERTEX | ENABLE_EDGE | ENABLE_FACE);
         break;
     case EdgeEditMode:
-        scene->setRenderMode(ENABLE_EDGE | ENABLE_FACE);
+        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")
+            ->setRenderMode(scene.get(), ENABLE_EDGE | ENABLE_FACE);
         break;
     case FaceEditMode:
-        scene->setRenderMode(ENABLE_EDGE | ENABLE_FACE);
+        scene->render_graph.getPass<Render::ForwardRenderPass>("forward_pass")
+            ->setRenderMode(scene.get(), ENABLE_EDGE | ENABLE_FACE);
         break;
     default:
         break;
@@ -1906,11 +1920,10 @@ bool MainEditorProxy::checkSelectedFaceRegion(const Eigen::Vector2f &start_pos, 
     };
     scene->regionSelect(region, relations, filter);
     int face_size = relations.face_id.size();
-    std::cout << "select face size=" << face_size << std::endl;
     for (int i = 0; i < face_size; ++i) {
         int obj_id = scene->getObjectID(relations.obj_name[i]);
         selected_face_group[obj_id].insert(relations.face_id[i]);
-        std::cout << "face id=" << relations.face_id[i] << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("selected face id={}", relations.face_id[i]);
     }
     return true;
 }
@@ -1939,11 +1952,10 @@ bool MainEditorProxy::checkSelectedEdgeRegion(const Eigen::Vector2f &start_pos, 
     };
     scene->regionSelect(region, relations, filter);
     int edge_size = relations.edge_id.size();
-    std::cout << "select edge size=" << edge_size << std::endl;
     for (int i = 0; i < edge_size; ++i) {
         int obj_id = scene->getObjectID(relations.obj_name[i]);
         selected_edge_group[obj_id].insert(relations.edge_id[i]);
-        std::cout << "edge id=" << relations.edge_id[i] << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("selected edge id={}", relations.edge_id[i]);
     }
     return true;
 }
@@ -1972,22 +1984,21 @@ bool MainEditorProxy::checkSelectedVertexRegion(const Eigen::Vector2f &start_pos
     };
     scene->regionSelect(region, relations, filter);
     int vertex_size = relations.vertex_id.size();
-    std::cout << "select vertex size=" << vertex_size << std::endl;
     for (int i = 0; i < vertex_size; ++i) {
         int obj_id = scene->getObjectID(relations.obj_name[i]);
         selected_vertex_group[obj_id].insert(relations.vertex_id[i]);
-        std::cout << "vertex id=" << relations.vertex_id[i] << std::endl;
+        VernonLogging.getLogger("ModelEditor").VDebug("selected vertex id={}", relations.vertex_id[i]);
     }
     return true;
 }
 
 void MainEditorProxy::rollBack() {
-    //    BinaryDeserializer deserializer(memo.pop());
-    //    deserializer >> cur_state;
-    //    deserializer >> selected_obj_group;
-    //    deserializer >> selected_face_group;
-    //    deserializer >> selected_edge_group;
-    //    deserializer >> selected_vertex_group;
+    // BinaryDeserializer deserializer(memo.pop());
+    // deserializer >> cur_state;
+    // deserializer >> selected_obj_group;
+    // deserializer >> selected_face_group;
+    // deserializer >> selected_edge_group;
+    // deserializer >> selected_vertex_group;
 }
 
 MainEditorProxy::~MainEditorProxy() { Render::MaterialLibrary::instance().clearMaterialLibrary(); }

@@ -133,6 +133,19 @@ struct Transform {
     void setLocalCoordinate(const Eigen::Vector3f &origin, const Eigen::Vector3f &rpy);
     Eigen::Matrix3f getWorldRotation() const;
     Eigen::Matrix3f getLocalRotation() const;
+    Eigen::Vector3f mapFromLocalToWorldPosition(const Eigen::Vector3f &local_pos) const {
+        return origin + axis_x * local_pos(0) + axis_y * local_pos(1) + axis_z * local_pos(2);
+    }
+    Eigen::Vector3f mapFromLocalToWorldVector(const Eigen::Vector3f &local_vec) const {
+        return axis_x * local_vec(0) + axis_y * local_vec(1) + axis_z * local_vec(2);
+    }
+    Eigen::Vector3f mapFromWorldToLocalPosition(const Eigen::Vector3f &world_pos) const {
+        Eigen::Vector3f local_pos = world_pos - origin;
+        return Eigen::Vector3f(axis_x.dot(local_pos), axis_y.dot(local_pos), axis_z.dot(local_pos));
+    }
+    Eigen::Vector3f mapFromWorldToLocalVector(const Eigen::Vector3f &world_vec) const {
+        return Eigen::Vector3f(axis_x.dot(world_vec), axis_y.dot(world_vec), axis_z.dot(world_vec));
+    }
     Eigen::Vector3f scale_vector;
     // world position of coordinator origin
     Eigen::Vector3f origin;
@@ -153,7 +166,7 @@ struct Transform {
 };
 
 enum TransformCoordinate { WorldCoordinate, ParentCoordinate, LocalCoordinate };
-
+enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2 };
 template <typename T> class TransformTreeSystem {
 public:
     TransformTreeSystem() {}
@@ -168,10 +181,19 @@ public:
             tree_nodes[node->name()] = node;
         }
     }
+    void deleteNode(const std::shared_ptr<T> &node) {
+        if (tree_nodes.find(node->name()) != tree_nodes.end()) {
+            hierarchy.deleteNode(node->name());
+            tree_nodes.erase(node->name());
+        }
+    }
     void setParentChild(const std::shared_ptr<T> &parent, const std::shared_ptr<T> &child) {
         addNode(parent);
         addNode(child);
         hierarchy.addEdge(parent->name(), child->name());
+    }
+    void cancelParentChild(const std::shared_ptr<T> &parent, const std::shared_ptr<T> &child) {
+        hierarchy.deleteEdge(parent->name(), child->name());
     }
     void setLocalTransform(const std::string &name, const Eigen::Vector3f &origin, const Eigen::Vector3f &rpy) {
         tree_nodes[name]->transform.local_origin = origin;
@@ -194,6 +216,10 @@ public:
                 tree_nodes[it->first]->transform.axis_x = tree_nodes[it->first]->transform.local_axis_x;
                 tree_nodes[it->first]->transform.axis_y = tree_nodes[it->first]->transform.local_axis_y;
                 tree_nodes[it->first]->transform.axis_z = tree_nodes[it->first]->transform.local_axis_z;
+                std::cout << "root node name=" << it->first << ",origin=" << tree_nodes[it->first]->transform.origin
+                          << ",axis_x=" << tree_nodes[it->first]->transform.axis_x
+                          << ",axis_y=" << tree_nodes[it->first]->transform.axis_y
+                          << ",axis_z=" << tree_nodes[it->first]->transform.axis_z << std::endl;
                 updateTransformNodeFromLocal(it->first);
             }
         }
@@ -210,17 +236,18 @@ public:
         }
     }
     Eigen::Vector3f mapFromLocalToWorldPosition(const std::string &name, const Eigen::Vector3f &local_pos) {
-        return tree_nodes[name]->transform.axis_x * local_pos(0) + tree_nodes[name]->transform.axis_y * local_pos(1) +
-               tree_nodes[name]->transform.axis_z * local_pos(2);
+        return tree_nodes[name]->transform.origin + tree_nodes[name]->transform.axis_x * local_pos(0) +
+               tree_nodes[name]->transform.axis_y * local_pos(1) + tree_nodes[name]->transform.axis_z * local_pos(2);
     }
     Eigen::Vector3f mapFromLocalToWorldVector(const std::string &name, const Eigen::Vector3f &local_vec) {
         return tree_nodes[name]->transform.axis_x * local_vec(0) + tree_nodes[name]->transform.axis_y * local_vec(1) +
                tree_nodes[name]->transform.axis_z * local_vec(2);
     }
     Eigen::Vector3f mapFromWorldToLocalPosition(const std::string &name, const Eigen::Vector3f &world_pos) {
-        return Eigen::Vector3f(tree_nodes[name]->transform.axis_x.dot(world_pos),
-                               tree_nodes[name]->transform.axis_y.dot(world_pos),
-                               tree_nodes[name]->transform.axis_z.dot(world_pos));
+        Eigen::Vector3f local_pos = world_pos - tree_nodes[name]->transform.origin;
+        return Eigen::Vector3f(tree_nodes[name]->transform.axis_x.dot(local_pos),
+                               tree_nodes[name]->transform.axis_y.dot(local_pos),
+                               tree_nodes[name]->transform.axis_z.dot(local_pos));
     }
     Eigen::Vector3f mapFromWorldToLocalVector(const std::string &name, const Eigen::Vector3f &world_vec) {
         return Eigen::Vector3f(tree_nodes[name]->transform.axis_x.dot(world_vec),
@@ -229,71 +256,194 @@ public:
     }
     Transform &getTransform(const std::string &name, TransformCoordinate mode) { return tree_nodes[name]->transform; }
     void translate(const std::string &name, const Eigen::Vector3f &offset) {
-        tree_nodes[name]->translate(offset);
-        tree_nodes[name]->transfrom.origin += offset;
-        updateTransformNodeFromGlobal(name);
+        translate(name, offset, Utils::Transform());
     }
     void rotate(const std::string &name, float angle, const Eigen::Vector3f &axis) {
-        tree_nodes[name]->rotate(angle, axis);
-        Eigen::AngleAxisf rot(angle, axis);
-        Eigen::Matrix3f current_rot;
-        current_rot.block(0, 0, 3, 1) = tree_nodes[name]->transfrom.axis_x;
-        current_rot.block(0, 1, 3, 1) = tree_nodes[name]->transfrom.axis_y;
-        current_rot.block(0, 2, 3, 1) = tree_nodes[name]->transfrom.axis_z;
-        current_rot = rot.toRotationMatrix() * current_rot;
-        tree_nodes[name]->transfrom.axis_x = current_rot.col(0);
-        tree_nodes[name]->transfrom.axis_y = current_rot.col(0);
-        tree_nodes[name]->transfrom.axis_z = current_rot.col(0);
-        if (hierarchy.pred(name).size()) {
-            std::string parent_name = hierarchy.pred(name)[0]->identifier;
-            tree_nodes[name]->transform.local_axis_x =
-                mapFromWorldToLocalVector(parent_name, tree_nodes[name]->transform.axis_x);
-            tree_nodes[name]->transform.local_axis_y =
-                mapFromWorldToLocalVector(parent_name, tree_nodes[name]->transform.axis_y);
-            tree_nodes[name]->transform.local_axis_z =
-                mapFromWorldToLocalVector(parent_name, tree_nodes[name]->transform.axis_z);
-        } else {
-            tree_nodes[name]->transfrom.local_axis_x = tree_nodes[name]->transfrom.axis_x;
-            tree_nodes[name]->transfrom.local_axis_y = tree_nodes[name]->transfrom.axis_y;
-            tree_nodes[name]->transfrom.local_axis_z = tree_nodes[name]->transfrom.axis_z;
-        }
-        updateTransformNodeFromGlobal(name);
+        rotate(name, Eigen::AngleAxisf(angle, axis));
+    }
+    void rotate(const std::string &name, const Eigen::Matrix3f &rotation) {
+        rotate(name, rotation, Utils::Transform());
     }
     void scale(const std::string &name, const Eigen::Vector3f &scale_factor) {
-        tree_nodes[name]->scale(scale_factor);
-        for (auto &node : hierarchy.succ(name)) {
-            tree_nodes[node->identifier]->transform.local_orgin *= scale_factor;
-            tree_nodes[node->identifier]->transform.origin =
-                mapFromLocalToWorldPosition(name, tree_nodes[node->identifier]->transform.local_orgin);
-            updateTransformNodeFromLocal(node->identifier);
+        scale(name, scale_factor, Utils::Transform());
+    }
+    void generalTransform(const std::string &name, const Eigen::Matrix4f &trans) {
+        generalTransform(name, trans, Utils::Transform());
+    }
+    void translateWithRefCoord(const std::string &name, const Eigen::Vector3f &offset, const Transform &ref_coord,
+                               int mask = UpdateOrigin | UpdateOrient) {
+        tree_nodes[name]->translateWithRefCoord(offset, ref_coord);
+        if (mask & UpdateOrigin) {
+            Eigen::Vector3f local_origin = ref_coord.mapFromWorldToLocalPosition(tree_nodes[name]->transform.origin);
+            local_origin += offset;
+            Eigen::Vector3f world_origin = ref_coord.mapFromLocalToWorldPosition(local_origin);
+            tree_nodes[name]->transform.origin = world_origin;
+            if (!hierarchy.pred(name).size()) {
+                tree_nodes[name]->transform.local_origin = world_origin;
+            } else {
+                auto it = hierarchy.pred(name).begin();
+                tree_nodes[name]->transform.local_origin = mapFromWorldToLocalPosition(it->first, world_origin);
+            }
         }
+        for (auto &node : hierarchy.succ(name)) {
+            translateWithRefCoord(node.first, offset, ref_coord, mask);
+        }
+    }
+    void rotateWithRefCoord(const std::string &name, float angle, const Eigen::Vector3f &axis,
+                            const Transform &ref_coord, int mask = UpdateOrigin | UpdateOrient) {
+        rotateWithRefCoord(name, Eigen::AngleAxisf(angle, axis).toRotationMatrix(), ref_coord, mask);
+    }
+    void rotateWithRefCoord(const std::string &name, const Eigen::Matrix3f &rotation, const Transform &ref_coord,
+                            int mask = UpdateOrigin | UpdateOrient) {
+        tree_nodes[name]->rotateWithRefCoord(rotation, ref_coord);
+        if (mask & UpdateOrigin) {
+            Eigen::Vector3f local_origin = ref_coord.mapFromWorldToLocalPosition(tree_nodes[name]->transform.origin);
+            local_origin = rotation * local_origin;
+            Eigen::Vector3f world_origin = ref_coord.mapFromLocalToWorldPosition(local_origin);
+            tree_nodes[name]->transform.origin = world_origin;
+            if (!hierarchy.pred(name).size()) {
+                tree_nodes[name]->transform.local_origin = world_origin;
+            } else {
+                auto it = hierarchy.pred(name).begin();
+                tree_nodes[name]->transform.local_origin = mapFromWorldToLocalPosition(it->first, world_origin);
+            }
+        }
+        if (mask & UpdateOrient) {
+            Eigen::Vector3f local_axis_x = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_x);
+            Eigen::Vector3f local_axis_y = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_y);
+            Eigen::Vector3f local_axis_z = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_z);
+            local_axis_x = rotation * local_axis_x;
+            local_axis_y = rotation * local_axis_y;
+            local_axis_z = rotation * local_axis_z;
+            Eigen::Vector3f world_axis_x = ref_coord.mapFromLocalToWorldVector(local_axis_x);
+            Eigen::Vector3f world_axis_y = ref_coord.mapFromLocalToWorldVector(local_axis_y);
+            Eigen::Vector3f world_axis_z = ref_coord.mapFromLocalToWorldVector(local_axis_z);
+            tree_nodes[name]->transform.axis_x = world_axis_x;
+            tree_nodes[name]->transform.axis_y = world_axis_y;
+            tree_nodes[name]->transform.axis_z = world_axis_z;
+            if (!hierarchy.pred(name).size()) {
+                tree_nodes[name]->transform.local_axis_x = world_axis_x;
+                tree_nodes[name]->transform.local_axis_y = world_axis_y;
+                tree_nodes[name]->transform.local_axis_z = world_axis_z;
+            } else {
+                auto it = hierarchy.pred(name).begin();
+                tree_nodes[name]->transform.local_axis_x = mapFromWorldToLocalVector(it->first, world_axis_x);
+                tree_nodes[name]->transform.local_axis_y = mapFromWorldToLocalVector(it->first, world_axis_y);
+                tree_nodes[name]->transform.local_axis_z = mapFromWorldToLocalVector(it->first, world_axis_z);
+            }
+        }
+        for (auto &node : hierarchy.succ(name)) {
+            rotateWithRefCoord(node.first, rotation, ref_coord, mask);
+        }
+    }
+    void scaleWithRefCoord(const std::string &name, const Eigen::Vector3f &scale_vector, const Transform &ref_coord,
+                           int mask = UpdateOrigin | UpdateOrient) {
+        tree_nodes[name]->scaleWithRefCoord(scale_vector, ref_coord);
+        if (mask & UpdateOrigin) {
+            Eigen::Vector3f local_origin = ref_coord.mapFromWorldToLocalPosition(tree_nodes[name]->transform.origin);
+            local_origin = local_origin.cwiseProduct(scale_vector);
+            Eigen::Vector3f world_origin = ref_coord.mapFromLocalToWorldPosition(local_origin);
+            tree_nodes[name]->transform.origin = world_origin;
+            if (!hierarchy.pred(name).size()) {
+                tree_nodes[name]->transform.local_origin = world_origin;
+            } else {
+                auto it = hierarchy.pred(name).begin();
+                tree_nodes[name]->transform.local_origin = mapFromWorldToLocalPosition(it->first, world_origin);
+            }
+        }
+        for (auto &node : hierarchy.succ(name)) {
+            scaleWithRefCoord(node.first, scale_vector, ref_coord, mask);
+        }
+    }
+    void generalTransformWithRefCoord(const std::string &name, const Eigen::Matrix4f &trans, const Transform &ref_coord,
+                                      int mask = UpdateOrigin | UpdateOrient) {
+        tree_nodes[name]->generalTransformWithRefCoord(trans, ref_coord);
+        if (mask & UpdateOrigin) {
+            Eigen::Vector3f local_origin = ref_coord.mapFromWorldToLocalPosition(tree_nodes[name]->transform.origin);
+            Eigen::Vector4f tmp_origin(0.0, 0.0, 0.0, 1.0);
+            tmp_origin.head<3>() = local_origin;
+            tmp_origin = trans * tmp_origin;
+            Eigen::Vector3f world_origin = ref_coord.mapFromLocalToWorldPosition(local_origin);
+            tree_nodes[name]->transform.origin = world_origin;
+            if (!hierarchy.pred(name).size()) {
+                tree_nodes[name]->transform.local_origin = world_origin;
+            } else {
+                auto it = hierarchy.pred(name).begin();
+                tree_nodes[name]->transform.local_origin = mapFromWorldToLocalPosition(it->first, world_origin);
+            }
+        }
+        if (mask & UpdateOrient) {
+            Eigen::Vector3f local_axis_x = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_x);
+            Eigen::Vector3f local_axis_y = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_y);
+            Eigen::Vector3f local_axis_z = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_z);
+            Eigen::Vector4f tmp_x(0.0, 0.0, 0.0, 1.0);
+            Eigen::Vector4f tmp_y(0.0, 0.0, 0.0, 1.0);
+            Eigen::Vector4f tmp_z(0.0, 0.0, 0.0, 1.0);
+            tmp_x.head<3>() = local_axis_x;
+            tmp_y.head<3>() = local_axis_y;
+            tmp_z.head<3>() = local_axis_z;
+            tmp_x = trans * tmp_x;
+            tmp_y = trans * tmp_y;
+            tmp_z = trans * tmp_z;
+            local_axis_x = tmp_x.head<3>();
+            local_axis_y = tmp_y.head<3>();
+            local_axis_z = tmp_z.head<3>();
+            Eigen::Vector3f world_axis_x = ref_coord.mapFromLocalToWorldVector(local_axis_x);
+            Eigen::Vector3f world_axis_y = ref_coord.mapFromLocalToWorldVector(local_axis_y);
+            Eigen::Vector3f world_axis_z = ref_coord.mapFromLocalToWorldVector(local_axis_z);
+            tree_nodes[name]->transform.axis_x = world_axis_x;
+            tree_nodes[name]->transform.axis_y = world_axis_y;
+            tree_nodes[name]->transform.axis_z = world_axis_z;
+            if (!hierarchy.pred(name).size()) {
+                tree_nodes[name]->transform.local_axis_x = world_axis_x;
+                tree_nodes[name]->transform.local_axis_y = world_axis_y;
+                tree_nodes[name]->transform.local_axis_z = world_axis_z;
+            } else {
+                auto it = hierarchy.pred(name).begin();
+                tree_nodes[name]->transform.local_axis_x = mapFromWorldToLocalVector(it->first, world_axis_x);
+                tree_nodes[name]->transform.local_axis_y = mapFromWorldToLocalVector(it->first, world_axis_y);
+                tree_nodes[name]->transform.local_axis_z = mapFromWorldToLocalVector(it->first, world_axis_z);
+            }
+        }
+        for (auto &node : hierarchy.succ(name)) {
+            generalTransformWithRefCoord(node.first, trans, ref_coord, mask);
+        }
+    }
+    void printHierarchy() {
+        for (auto &node : hierarchy.nodes())
+            std::cout << "node: " << node.first << std::endl;
+        hierarchy.printGraph();
     }
 
 protected:
     void updateTransformNodeFromLocal(const std::string &name) {
         for (auto &node : hierarchy.succ(name)) {
-            tree_nodes[node->identifier]->transform.origin =
-                mapFromLocalToWorldPosition(name, tree_nodes[node->identifier]->transform.local_origin);
-            tree_nodes[node->identifier]->transform.axis_x =
-                mapFromLocalToWorldVector(name, tree_nodes[node->identifier]->transform.local_axis_x);
-            tree_nodes[node->identifier]->transform.axis_y =
-                mapFromLocalToWorldVector(name, tree_nodes[node->identifier]->transform.local_axis_y);
-            tree_nodes[node->identifier]->transform.axis_z =
-                mapFromLocalToWorldVector(name, tree_nodes[node->identifier]->transform.local_axis_z);
-            updateTransformNodeFromLocal(node->identifier);
+            tree_nodes[node.first]->transform.origin =
+                mapFromLocalToWorldPosition(name, tree_nodes[node.first]->transform.local_origin);
+            tree_nodes[node.first]->transform.axis_x =
+                mapFromLocalToWorldVector(name, tree_nodes[node.first]->transform.local_axis_x);
+            tree_nodes[node.first]->transform.axis_y =
+                mapFromLocalToWorldVector(name, tree_nodes[node.first]->transform.local_axis_y);
+            tree_nodes[node.first]->transform.axis_z =
+                mapFromLocalToWorldVector(name, tree_nodes[node.first]->transform.local_axis_z);
+            std::cout << "node name=" << node.first << ",origin=" << tree_nodes[node.first]->transform.origin
+                      << ",axis_x=" << tree_nodes[node.first]->transform.axis_x
+                      << ",axis_y=" << tree_nodes[node.first]->transform.axis_y
+                      << ",axis_z=" << tree_nodes[node.first]->transform.axis_z << std::endl;
+            updateTransformNodeFromLocal(node.first);
         }
     }
     void updateTransformNodeFromGlobal(const std::string &name) {
         for (auto &node : hierarchy.succ(name)) {
-            tree_nodes[node->identifier]->transform.local_origin =
-                mapFromWorldToLocalPosition(name, tree_nodes[node->identifier]->transform.origin);
-            tree_nodes[node->identifier]->transform.local_axis_x =
-                mapFromWorldToLocalVector(name, tree_nodes[node->identifier]->transform.axis_x);
-            tree_nodes[node->identifier]->transform.local_axis_y =
-                mapFromWorldToLocalVector(name, tree_nodes[node->identifier]->transform.axis_y);
-            tree_nodes[node->identifier]->transform.local_axis_z =
-                mapFromWorldToLocalVector(name, tree_nodes[node->identifier]->transform.axis_z);
-            updateTransformNodeFromGlobal(node->identifier);
+            tree_nodes[node.first]->transform.local_origin =
+                mapFromWorldToLocalPosition(name, tree_nodes[node.first]->transform.origin);
+            tree_nodes[node.first]->transform.local_axis_x =
+                mapFromWorldToLocalVector(name, tree_nodes[node.first]->transform.axis_x);
+            tree_nodes[node.first]->transform.local_axis_y =
+                mapFromWorldToLocalVector(name, tree_nodes[node.first]->transform.axis_y);
+            tree_nodes[node.first]->transform.local_axis_z =
+                mapFromWorldToLocalVector(name, tree_nodes[node.first]->transform.axis_z);
+            updateTransformNodeFromGlobal(node.first);
         }
     }
     DirectedGraph<std::string> hierarchy;

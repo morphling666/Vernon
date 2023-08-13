@@ -179,13 +179,15 @@ class ForwardRenderPass : public RenderPass {
 public:
     ForwardRenderPass(const std::string_view &name);
     ForwardRenderPass(const std::string_view &name, GBuffer &buffer);
+    void setRenderMode(Scene *scene, int mode);
+    void setGI(bool enable_gi);
     void render(Scene *scene) override;
-    void addMeshRenderPass(MeshRenderPass *pass);
 
 protected:
     int resolution_width;
     int resolution_height;
     GBuffer gbuffer;
+    bool enableGlobalIllumination = false;
 };
 
 class DeferredRenderPass : public RenderPass {

@@ -7,6 +7,8 @@
 #include <eigen3/Eigen/Eigen>
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace Vernon {
 namespace Robotics {
