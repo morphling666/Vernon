@@ -1,5 +1,7 @@
+#include "physics_engine/kinematics/joint.h"
 #include "scene.h"
 #include "urdf_loader.h"
+#include <iostream>
 
 namespace Vernon {
 namespace Robotics {
@@ -7,17 +9,25 @@ namespace Robotics {
 Robot::Robot(const std::string &filename) {
     URDFLoader loader(filename);
     loader >> *this;
-    //    for (auto it = _skeleton.getJoints().begin(); it != _skeleton.getJoints().end(); ++it) {
-    //        if (std::dynamic_pointer_cast<Kinematic::RevolauteJoint>(it->second)) {
-
-    //        } else if (std::dynamic_pointer_cast<Kinematic::ContinousJoint>(it->second)) {
-
-    //        } else if (std::dynamic_pointer_cast<Kinematic::PrismaticJoint>(it->second)) {
-
-    //        } else if (std::dynamic_pointer_cast<Kinematic::PlanarJoint>(it->second)) {
-
-    //        }
-    //    }
+    for (auto it = _skeleton.getJoints().begin(); it != _skeleton.getJoints().end(); ++it) {
+        if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
+            std::cout << "cotinuous" << std::endl;
+            _skeleton.getTransformSystem().rotateWithRefCoord(joint->_name, PI / 8, Eigen::Vector3f(0, -1, 0),
+                                                              joint->transform, Utils::UpdateOrigin);
+        } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
+            std::cout << "revolute" << std::endl;
+            _skeleton.getTransformSystem().rotateWithRefCoord(joint->_name, PI / 8, Eigen::Vector3f(0, -1, 0),
+                                                              joint->transform, Utils::UpdateOrigin);
+        } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
+            std::cout << "prismatic" << std::endl;
+            _skeleton.getTransformSystem().translateWithRefCoord(joint->_name, Eigen::Vector3f(2, 0, 0),
+                                                                 joint->transform, Utils::UpdateOrigin);
+        } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PlanarJoint>(it->second)) {
+            std::cout << "planar" << std::endl;
+        } else {
+            std::cout << "unknow" << std::endl;
+        }
+    }
 }
 
 void Robot::render(Scene *scene) { _skeleton.render(scene); }

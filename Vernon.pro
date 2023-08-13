@@ -84,7 +84,20 @@ LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lop
     -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
     -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 }
-
+wasm {
+# QMAKE_LFLAGS += -s USE_WEBGL2=1 -s FULL_ES3=1
+QMAKE_LFLAGS += -s USE_WEBGL2=1 -s FULL_ES3=1
+INCLUDEPATH += /usr/local/include
+INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
+INCLUDEPATH += /Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/include
+INCLUDEPATH += /Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/include
+LIBS+= -L/Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/lib -ltinyxml2
+LIBS+= -L/Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/lib -ljsoncpp
+LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
+    -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
+    -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab \
+    -lopencv_ximgproc
+}
 unix:!macx {
 # linux compile param
 }

@@ -61,11 +61,23 @@ public:
 private:
     void print(std::vector<std::string> &list, int &index) { getStream() << list[index] << std::endl; }
     template <typename T> void print(std::vector<std::string> &list, int &index, const T &t) {
-        getStream() << list[index] << t << std::endl;
+        if (index >= list.size()) {
+            getStream() << t;
+        } else {
+            getStream() << list[index] << t;
+        }
+        if (index < list.size() - 1) {
+            getStream() << list[index + 1];
+        }
+        getStream() << std::endl;
     }
     template <typename T, typename... Args>
     void print(std::vector<std::string> &list, int &index, const T &t, const Args &...rest) {
-        getStream() << list[index] << t;
+        if (index >= list.size()) {
+            getStream() << t;
+        } else {
+            getStream() << list[index] << t;
+        }
         ++index;
         print(list, index, rest...);
     }

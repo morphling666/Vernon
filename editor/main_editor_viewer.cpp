@@ -60,10 +60,10 @@ void MainEditorViewer::initializeGL() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     // glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
-    glEnable(GL_LINE_SMOOTH);
+    // glEnable(GL_LINE_SMOOTH);
     glEnable(GL_CULL_FACE);
     // glCullFace(GL_BACK);
-    glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
+    // glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     // QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     // QSurfaceFormat::setDefaultFormat(sf);
     proxy.initScene();

@@ -10,13 +10,10 @@ using namespace Vernon;
 void MaterialWidget::initializeGL() {
 
     initializeOpenGLFunctions();
-    glPointSize(5.0);
+    // glPointSize(5.0);
     glEnable(GL_DEPTH_TEST);
-    glEnable(GL_LINE_SMOOTH);
-    //    glEnable(GL_CULL_FACE);
-    //    glCullFace(GL_BACK);
-
-    glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
+    // glEnable(GL_LINE_SMOOTH);
+    // glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     QSurfaceFormat::setDefaultFormat(sf);
     if (scene) {

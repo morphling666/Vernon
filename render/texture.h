@@ -53,7 +53,11 @@ public:
             param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
+#if defined(VERNON_OPENGL_ES3)
+            texture_target = GL_TEXTURE_2D;
+#else
             texture_target = GL_TEXTURE_1D;
+#endif
             create_texture = [this](GLsizei size[DIM], void *texture_data) {
                 VernonOpenGLBackend.glGenTextures(1, &texture_id);
                 VernonOpenGLBackend.glBindTexture(texture_target, texture_id);

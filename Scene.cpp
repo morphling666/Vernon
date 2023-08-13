@@ -66,6 +66,7 @@ void Scene::objectUpdate() { bvhRebuild(); }
 void Scene::deleteObject(std::shared_ptr<Geometry::Object> &obj) {
     if (object_to_index.find(obj) != object_to_index.end()) {
         int index = object_to_index[obj];
+        system.deleteNode(objects[index]);
         objects.erase(index);
         object_to_index.erase(obj);
         object_to_group.erase(index);
@@ -74,13 +75,7 @@ void Scene::deleteObject(std::shared_ptr<Geometry::Object> &obj) {
     }
 }
 
-int Scene::allocateObjectID() {
-    //    vector<int> nums;
-    //    for (auto &obj_id: current_object_ids)
-    //        nums.emplace_back(obj_id);
-    //    return firstMissingPositive(nums);
-    return Utils::firstMissingNonNegative(current_object_ids);
-}
+int Scene::allocateObjectID() { return Utils::firstMissingNonNegative(current_object_ids); }
 
 void Scene::AddObject(const std::shared_ptr<Geometry::Object> &obj) {
     int index = allocateObjectID();
@@ -88,12 +83,9 @@ void Scene::AddObject(const std::shared_ptr<Geometry::Object> &obj) {
     object_to_index[obj] = index;
     current_object_ids.insert(index);
     std::string obj_name = "Object_" + std::to_string(index);
-    // if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj)) {
-    //     const std::shared_ptr<Geometry::PolygonMesh> &mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj);
-    //     objects_render_pass[index] = std::make_shared<Render::MeshRenderPass>(mesh.get());
-    // }
     obj_name_to_index[obj_name] = index;
     obj->setName(obj_name);
+    system.addNode(obj);
     std::cout << "allocate obj id=" << index << std::endl;
     bvhRebuild();
     Utils::BoundBox3f aabb_orig = bvh.getRootBoundBox();
@@ -122,6 +114,16 @@ int Scene::allocateGroupID() {
     return Utils::firstMissingNonNegative(current_group_ids);
 }
 
+void Scene::packIntoGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj) {
+    system.setParentChild(group, obj);
+    group->packIntoGroup(obj.get());
+}
+
+void Scene::unPackFromGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj) {
+    system.cancelParentChild(group, obj);
+    group->unpackFromGroup(obj->name());
+}
+
 int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     if (!obj_ids.size())
         return -1;
@@ -129,15 +131,17 @@ int Scene::packToGroup(std::unordered_set<int> &obj_ids) {
     std::cout << "allocate group=" << group_id << std::endl;
     current_group_ids.insert(group_id);
     std::string group_name = "ObjectGroup_" + std::to_string(group_id);
-    PrimitiveGroup *obj_group = new PrimitiveGroup(nullptr);
+    // PrimitiveGroup *obj_group = new PrimitiveGroup(nullptr);
+    std::shared_ptr<PrimitiveGroup> obj_group = std::make_shared<PrimitiveGroup>();
+    system.addNode(obj_group);
     obj_group->setName(group_name);
     group_name_to_index[group_name] = group_id;
     for (auto &id : obj_ids) {
         // if object already in another group, unpack from that group, then pack into current group
         if (object_to_group.find(id) != object_to_group.end() && object_to_group[id] != group_id) {
-            object_group[object_to_group[id]]->unpackFromGroup(objects[id]->name());
+            unPackFromGroup(object_group[object_to_group[id]], objects[id]);
         }
-        obj_group->packIntoGroup(objects[id].get());
+        packIntoGroup(obj_group, objects[id]);
         object_to_group[id] = group_id;
     }
     object_group[group_id] = obj_group;
@@ -148,11 +152,13 @@ void Scene::unpackGroup(int group_id) {
     for (auto &child : object_group[group_id]->children()) {
         int obj_id = obj_name_to_index[child.first];
         object_to_group.erase(obj_id);
+        system.cancelParentChild(object_group[group_id], objects[obj_id]);
     }
     current_group_ids.erase(group_id);
     group_name_to_index.erase(object_group[group_id]->name());
     object_group[group_id]->unpackGroup();
-    delete object_group[group_id];
+    // delete object_group[group_id];
+    system.deleteNode(object_group[group_id]);
     object_group.erase(group_id);
 }
 
@@ -160,11 +166,13 @@ void Scene::deleteGroup(int group_id) {
     for (auto &child : object_group[group_id]->children()) {
         int obj_id = obj_name_to_index[child.first];
         object_to_group.erase(obj_id);
+        system.cancelParentChild(object_group[group_id], objects[obj_id]);
         deleteObject(objects[obj_id]);
     }
     current_group_ids.erase(group_id);
     group_name_to_index.erase(object_group[group_id]->name());
-    delete object_group[group_id];
+    // delete object_group[group_id];
+    system.deleteNode(object_group[group_id]);
     object_group.erase(group_id);
     std::cout << "delete group id=" << group_id << std::endl;
 }
