@@ -18,6 +18,7 @@ public:
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
     std::string &childLinkName() { return child_link_name; }
     std::string &parentLinkName() { return parent_link_name; }
+    virtual ~VernonJoint() {}
 protected:
     std::string parent_link_name;
     std::string child_link_name;
@@ -89,7 +90,7 @@ class VernonLink : public Primitive {
 public:
     VernonLink(const std::string &name);
     void render(Scene *scene);
-    void addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh) { geometry.emplace_back(mesh); }
+    void addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh);
     void setMass(double mass) { _mass = mass; }
     void setInertia(const Eigen::Matrix3f &inertia) { _inertia = inertia; }
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> &getGeometry() { return geometry; }
@@ -118,7 +119,7 @@ public:
     void finalize();
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> &getJoints() { return joints; }
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> &getLinks() { return links; }
-
+    Utils::TransformTreeSystem<Primitive> &getTransformSystem() { return system; }
 protected:
     void updateTransform(const std::string &node_name, bool is_link);
     Utils::DirectedGraph<std::string> joint_link_graph;

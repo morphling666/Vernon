@@ -1,5 +1,4 @@
 #pragma once
-#include <OpenGL/OpenGL.h>
 #ifndef VERNON_IMPL_QT_H
 #define VERNON_IMPL_QT_H
 
@@ -8,13 +7,21 @@
 #ifdef USE_QT_BACKEDN
 
 #include <QOpenGLFunctions>
+#if defined (VERNON_OPENGL_ES3)
+#include <QOpenGLExtraFunctions>
+#else
 #include <QOpenGLFunctions_3_3_Core>
+#endif
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 
+#if defined (VERNON_OPENGL_ES3)
+typedef QOpenGLExtraFunctions VernonOpenGLFunctions;
+#else
 typedef QOpenGLFunctions_3_3_Core VernonOpenGLFunctions;
+#endif
 typedef QOpenGLContext VernonOpenGLContext;
 typedef QOpenGLShaderProgram VernonOpenGLShaderProgram;
 
@@ -106,7 +113,11 @@ public:
         return gl_func->glBindTexture(target, texture);
     }
     void glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+#if defined (VERNON_OPENGL_ES3)
+        return gl_func->glTexImage2D(target, level, internalformat, width, 1, border, format, type, pixels);
+#else
         return gl_func->glTexImage1D(target, level, internalformat, width, border, format, type, pixels);
+#endif
     }
     void glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
         return gl_func->glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
@@ -164,7 +175,11 @@ public:
     }
     void updateContext() {
         ctx = VernonOpenGLContext::currentContext();
+#if defined (VERNON_OPENGL_ES3)
+        gl_func = ctx->extraFunctions();
+#else
         gl_func = QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(ctx);
+        #endif
     }
 private:
     OpenGLBackend() {

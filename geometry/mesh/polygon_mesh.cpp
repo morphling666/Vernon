@@ -214,50 +214,40 @@ void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Ve
     render_pass->hightlightFaces(f_id, color, scene);
 }
 
-void PolygonMesh::translate(const Eigen::Vector3f &offset) {
+void PolygonMesh::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {
+    Eigen::Vector3f world_offset = ref_coord.mapFromLocalToWorldVector(offset);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        it->second->position += offset;
+        it->second->position += world_offset;
     }
     meshUpdate();
 }
 
-void PolygonMesh::scale(const Eigen::Vector3f &sc) {
+void PolygonMesh::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        // it->second->updatePosition(sc);
+        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(it->second->position);
+        local_pos.x() *= sc.x();
+        local_pos.y() *= sc.y();
+        local_pos.z() *= sc.z();
+        it->second->position = ref_coord.mapFromLocalToWorldPosition(local_pos);
     }
     meshUpdate();
 }
 
-void PolygonMesh::rotate(float angle, const Eigen::Vector3f &axis) {
+void PolygonMesh::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        // it->second->updatePosition(Eigen::Vector3f::Ones());
+        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(it->second->position);
+        local_pos = rotation * local_pos;
+        it->second->position = ref_coord.mapFromLocalToWorldPosition(local_pos);
     }
     meshUpdate();
 }
 
-void PolygonMesh::rotate(const Eigen::Matrix3f &rotation) {
+void PolygonMesh::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        // it->second->updatePosition(Eigen::Vector3f::Ones());
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::trsTransform(const Eigen::Matrix4f &trans) {
-    Eigen::Vector3f translate_vec;
-    Eigen::Vector3f scale_vec;
-    Eigen::Matrix3f rotation;
-    Utils::detachTransform(trans, translate_vec, rotation, scale_vec);
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        // it->second->updatePosition(scale_vec);
-    }
-    meshUpdate();
-}
-
-void PolygonMesh::generalTransform(const Eigen::Matrix4f &trans) {
-    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector4f tmp(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
-        tmp = trans * tmp;
-        it->second->position = tmp.head<3>() / tmp(3);
+        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(it->second->position);
+        Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
+        tmp_pos = trans * tmp_pos;
+        it->second->position = ref_coord.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
     meshUpdate();
 }

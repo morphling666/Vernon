@@ -359,6 +359,16 @@ ForwardRenderPass::ForwardRenderPass(const std::string_view &name) : RenderPass(
 ForwardRenderPass::ForwardRenderPass(const std::string_view &name, GBuffer &buffer)
     : RenderPass(name), gbuffer(buffer) {}
 
+void ForwardRenderPass::setRenderMode(Scene *scene, int mode) {
+    for (auto &obj : scene->getObjects()) {
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)) {
+            mesh->render_pass->setRenderMode(mode);
+        }
+    }
+}
+
+void ForwardRenderPass::setGI(bool enable_gi) { enableGlobalIllumination = enable_gi; }
+
 void ForwardRenderPass::render(Scene *scene) {
     bool enableGlobalIllumination = false;
     Camera *camera = scene->getCamera();

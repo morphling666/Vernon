@@ -6,6 +6,7 @@
 #include "geometry/coordinate.h"
 #include "geometry/cube.h"
 #include "geometry/plane.h"
+#include "geometry/primitive.h"
 #include "geometry/sphere.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "physics_engine/motion.h"
@@ -22,8 +23,6 @@
 
 #include "reflection/serialization.h"
 #include "utils/vernon_test.h"
-
-#include <vector>
 
 class MainEditorViewer;
 
@@ -58,6 +57,8 @@ public:
     int packToGroup(std::unordered_set<int> &obj_ids);
     void unpackGroup(int group_id);
     void deleteGroup(int group_id);
+    void packIntoGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj);
+    void unPackFromGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj);
 
     void objectUpdate();
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
@@ -77,7 +78,7 @@ public:
     std::unordered_map<int, std::shared_ptr<Render::ObjectRenderPass>> &getObjectsRenderPass() {
         return objects_render_pass;
     }
-    std::unordered_map<int, PrimitiveGroup *> &getObjectGroup() { return object_group; }
+    std::unordered_map<int, std::shared_ptr<PrimitiveGroup>> &getObjectGroup() { return object_group; }
     Utils::BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
     // light related functions
     void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
@@ -194,7 +195,8 @@ private:
     std::unordered_set<int> current_object_ids;
     // objects group
     std::unordered_map<std::string, int> group_name_to_index;
-    std::unordered_map<int, PrimitiveGroup *> object_group;
+    // std::unordered_map<int, PrimitiveGroup *> object_group;
+    std::unordered_map<int, std::shared_ptr<PrimitiveGroup>> object_group;
     std::unordered_map<int, int> object_to_group;
     // selected objects set
     std::unordered_set<int> current_group_ids;

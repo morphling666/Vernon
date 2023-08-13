@@ -187,14 +187,26 @@ public:
             Graph<NodeType, EdgeAttrType>::adjacent_table[a][b] = new GraphEdge<NodeType, EdgeAttrType>(a, b, attr);
             ++Graph<NodeType, EdgeAttrType>::graph_nodes[a]->out_degree;
             ++Graph<NodeType, EdgeAttrType>::graph_nodes[b]->in_degree;
-            succ_nodes[a].emplace_back(Graph<NodeType, EdgeAttrType>::graph_nodes[b]);
-            pred_nodes[b].emplace_back(Graph<NodeType, EdgeAttrType>::graph_nodes[a]);
+            succ_nodes[a][b] = Graph<NodeType, EdgeAttrType>::graph_nodes[b];
+            pred_nodes[b][a] = Graph<NodeType, EdgeAttrType>::graph_nodes[a];
         }
     }
-    std::unordered_map<NodeType, std::vector<GraphNode<NodeType> *>> &succ() { return succ_nodes; }
-    std::unordered_map<NodeType, std::vector<GraphNode<NodeType> *>> &pred() { return pred_nodes; }
-    std::vector<GraphNode<NodeType> *> &succ(const NodeType &id) { return succ_nodes[id]; }
-    std::vector<GraphNode<NodeType> *> &pred(const NodeType &id) { return pred_nodes[id]; }
+    void deleteEdge(const NodeType &a, const NodeType &b) {
+        if (Graph<NodeType, EdgeAttrType>::adjacent_table.find(a) !=
+            Graph<NodeType, EdgeAttrType>::adjacent_table.end()) {
+            if (Graph<NodeType, EdgeAttrType>::adjacent_table[a].find(b) !=
+                Graph<NodeType, EdgeAttrType>::adjacent_table[a].end()) {
+                succ_nodes[a].erase(b);
+                pred_nodes[b].erase(a);
+                delete Graph<NodeType, EdgeAttrType>::adjacent_table[a][b];
+                Graph<NodeType, EdgeAttrType>::adjacent_table[a].erase(b);
+            }
+        }
+    }
+    std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> &succ() { return succ_nodes; }
+    std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> &pred() { return pred_nodes; }
+    std::unordered_map<NodeType, GraphNode<NodeType> *> &succ(const NodeType &id) { return succ_nodes[id]; }
+    std::unordered_map<NodeType, GraphNode<NodeType> *> &pred(const NodeType &id) { return pred_nodes[id]; }
     void clear() {
         Graph<NodeType, EdgeAttrType>::clear();
         succ_nodes.clear();
@@ -206,8 +218,8 @@ public:
     }
 
 protected:
-    std::unordered_map<NodeType, std::vector<GraphNode<NodeType> *>> succ_nodes;
-    std::unordered_map<NodeType, std::vector<GraphNode<NodeType> *>> pred_nodes;
+    std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> succ_nodes;
+    std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> pred_nodes;
 };
 
 template <typename NodeType, typename EdgeAttrType = int> class UndirectedGraph : public Graph<NodeType, EdgeAttrType> {

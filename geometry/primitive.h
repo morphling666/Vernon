@@ -35,12 +35,18 @@ struct Primitive {
     Utils::Transform &getCurrenTransform() { return system->getTransform(_name, coord_mode); }
     inline Eigen::Vector3f &getCentriod() { return centroid; }
     inline Utils::BoundBox3f &getBoundBox() { return aabb; }
-    virtual void translate(const Eigen::Vector3f &offset);
-    virtual void rotate(float angle, const Eigen::Vector3f &axis);
-    virtual void rotate(const Eigen::Matrix3f &rotation);
-    virtual void scale(const Eigen::Vector3f &scale_factor);
-    virtual void trsTransform(const Eigen::Matrix4f &trans);
-    virtual void generalTransform(const Eigen::Matrix4f &trans);
+    void translate(const Eigen::Vector3f &offset);
+    void rotate(float angle, const Eigen::Vector3f &axis);
+    void rotate(const Eigen::Matrix3f &rotation);
+    void scale(const Eigen::Vector3f &scale_factor);
+    void generalTransform(const Eigen::Matrix4f &trans);
+    virtual void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {}
+    virtual void rotateWithRefCoord(float angle, const Eigen::Vector3f &axis, const Utils::Transform &ref_coord) {
+        rotateWithRefCoord(Eigen::AngleAxisf(angle, axis).toRotationMatrix(), ref_coord);
+    }
+    virtual void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {}
+    virtual void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transform &ref_coord) {}
+    virtual void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {}
     virtual ~Primitive();
     std::string _name;
     Utils::TransformCoordinate coord_mode;

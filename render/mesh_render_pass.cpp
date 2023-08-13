@@ -375,16 +375,21 @@ void MeshRenderPass::prepareFlattenRuntimeResource() {
 }
 
 void MeshRenderPass::render(Scene *scene) {
-    if (render_mode & ENABLE_VERTEX)
+    if (render_mode & ENABLE_VERTEX) {
         renderVertex(scene);
-    if (render_mode & ENABLE_EDGE)
+    }
+    if (render_mode & ENABLE_EDGE) {
         renderEdge(scene);
-    if (render_mode & ENABLE_FACE)
+    }
+    if (render_mode & ENABLE_FACE) {
         render_face_func(scene);
-    if (render_mode & ENABLE_NORMAL)
+    }
+    if (render_mode & ENABLE_NORMAL) {
         renderNormal(scene);
-    if (render_mode & ENABLE_GEODESIC)
+    }
+    if (render_mode & ENABLE_GEODESIC) {
         renderGeodesic(scene);
+    }
 }
 
 void MeshRenderPass::renderFace(Scene *scene) {

@@ -43,6 +43,14 @@ class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
     void setTransform(const Utils::Transform &transform);
+    Utils::Transform getTransform() {
+        Utils::Transform transform;
+        transform.origin = origin;
+        transform.axis_x = coord_x;
+        transform.axis_y = coord_y;
+        transform.axis_z = coord_z;
+        return transform;
+    }
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
