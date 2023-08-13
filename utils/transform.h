@@ -130,6 +130,7 @@ template <typename T> Eigen::Matrix3<T> getRotation(const Eigen::Vector3<T> &rpy
 // nodes transform influence world_pos and local_pos and local_axis and children's world_pos
 struct Transform {
     Transform();
+    Transform(const Eigen::Vector3f &o, const Eigen::Vector3f &x, const Eigen::Vector3f &y, const Eigen::Vector3f &z);
     void setLocalCoordinate(const Eigen::Vector3f &origin, const Eigen::Vector3f &rpy);
     Eigen::Matrix3f getWorldRotation() const;
     Eigen::Matrix3f getLocalRotation() const;
