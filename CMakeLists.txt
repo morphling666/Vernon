@@ -65,7 +65,7 @@ else()
     endif()
 endif()
 
-
+# target_link_options(Vernon PRIVATE "SHELL:-s FULL_ES3=1")
 target_link_libraries(Vernon PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets
                     render physics_engine robotics geometry jsoncpp tinyxml2
 					opencv_calib3d opencv_core opencv_features2d

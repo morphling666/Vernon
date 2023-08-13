@@ -50,8 +50,15 @@ void URDFLoader::operator>>(Robot &robot) {
         link->setMass(it->second.inertial.mass);
         link->setInertia(it->second.inertial.inertia);
         link->transform.setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
+        int index = 0;
         for (auto &visual : it->second.visual) {
             std::string &geo_type = visual.geometry.geo_type;
+            std::string geo_name;
+            if (!visual.name.has_value()) {
+                geo_name = link->_name + "_" + std::to_string(index);
+            } else {
+                geo_name = visual.name.value();
+            }
             std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
             material->material_name = visual.material.name;
             if (visual.material.rgba.has_value()) {
@@ -67,27 +74,33 @@ void URDFLoader::operator>>(Robot &robot) {
                 std::shared_ptr<Geometry::Cube> cube =
                     std::make_shared<Geometry::Cube>(visual.geometry.box_size.value());
                 cube->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                cube->_name = geo_name;
                 cube->applyMaterial(material);
                 link->addGeometry(cube);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = visual.geometry.cylinder_size.value();
                 std::shared_ptr<Geometry::Cylinder> cylinder = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
                 cylinder->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                cylinder->_name = geo_name;
+                cylinder->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
                 cylinder->applyMaterial(material);
                 link->addGeometry(cylinder);
             } else if (geo_type == "sphere") {
                 std::shared_ptr<Geometry::Sphere> sphere =
                     std::make_shared<Geometry::Sphere>(visual.geometry.sphere_radius.value());
                 sphere->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                sphere->_name = geo_name;
                 sphere->applyMaterial(material);
                 link->addGeometry(sphere);
             } else if (geo_type == "mesh") {
                 std::shared_ptr<Geometry::PolygonMesh> mesh =
                     std::make_shared<Geometry::PolygonMesh>(visual.geometry.mesh_info.value().first);
                 mesh->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                mesh->_name = geo_name;
                 mesh->applyMaterial(material);
                 link->addGeometry(mesh);
             }
+            index++;
         }
         robot.skeleton().addLink(link);
     }

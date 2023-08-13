@@ -1,11 +1,10 @@
-#include <QApplication>
-#include <QFile>
-#include <filesystem>
-//#include "editor/main_editor.h"
-//#include "editor/main_editor_viewer.h"
 #include "editor/main_editor_window.h"
 #include "env.h"
 #include "logger/logger.h"
+
+#include <QApplication>
+#include <QFile>
+#include <filesystem>
 
 using namespace std;
 
@@ -19,7 +18,7 @@ int main(int argc, char *argv[]) {
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication a(argc, argv);
     // get Vernon base address
-    Vernon::getVernonBaseAddressFromExecutionPath(filesystem::current_path());
+    Vernon::getVernonBaseAddressFromExecutionPath(filesystem::current_path().string());
     // dark style sheet
     QString dir(Vernon::vernon_base_dir.c_str());
     QFile style_sheet(dir + "theme/dark/darkstyle.qss");
