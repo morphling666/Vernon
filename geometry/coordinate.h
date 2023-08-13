@@ -43,14 +43,7 @@ class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
     void setTransform(const Utils::Transform &transform);
-    Utils::Transform getTransform() {
-        Utils::Transform transform;
-        transform.origin = origin;
-        transform.axis_x = coord_x;
-        transform.axis_y = coord_y;
-        transform.axis_z = coord_z;
-        return transform;
-    }
+    Utils::Transform getTransform() { return Utils::Transform(origin, coord_x, coord_y, coord_z); }
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
@@ -100,11 +93,6 @@ public:
     Scene *scene = NULL;
     CoordinateActiveComponent active_component = COMPONENT_NONE;
     CoordinateActiveComponent hit_component = COMPONENT_NONE;
-
-    Eigen::Matrix4f translate_mat;
-    Eigen::Matrix4f scale_mat;
-    Eigen::Matrix4f rotate_mat;
-    Eigen::Matrix4f transform_mat;
 
     Eigen::Vector3f coord_scale_vec;
 };

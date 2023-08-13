@@ -146,9 +146,7 @@ CoordinateScaler::CoordinateScaler(const Eigen::Vector3f &size, const Eigen::Vec
 
 CoordinateComponentor::CoordinateComponentor(Scene *sc)
     : cube_center(0.1, 0.1, 0.1), cube_x(0.4, 0.05, 0.05), cube_y(0.05, 0.4, 0.05), cube_z(0.05, 0.05, 0.4),
-      scale_x(0.1, 0.1, 0.1), scale_y(0.1, 0.1, 0.1), scale_z(0.1, 0.1, 0.1), is_fixed(false),
-      translate_mat(Eigen::Matrix4f::Identity()), scale_mat(Eigen::Matrix4f::Identity()),
-      rotate_mat(Eigen::Matrix4f::Identity()), transform_mat(Eigen::Matrix4f::Identity()) {
+      scale_x(0.1, 0.1, 0.1), scale_y(0.1, 0.1, 0.1), scale_z(0.1, 0.1, 0.1), is_fixed(false) {
     mode = MOVE_MODE;
     origin.setZero();
     coord_scale_vec.setOnes();
@@ -322,9 +320,6 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
 
     origin += move_vector;
     Eigen::Matrix4f trans = Utils::translate<float>(Eigen::Matrix4f::Identity(), move_vector);
-    // Eigen::Matrix4f prev_mat = transform_mat;
-    // translate_mat = trans * translate_mat;
-    // transform_mat = translate_mat * rotate_mat * scale_mat;
     return trans;
 }
 
@@ -382,10 +377,6 @@ Eigen::Matrix4f CoordinateComponentor::updateScale(const Eigen::Vector2f &screen
     default:
         break;
     }
-    // Eigen::Matrix4f prev_mat = transform_mat;
-    // scale_mat = TransformUtils::scale(scale_mat, scale_vector);
-    // transform_mat = translate_mat * rotate_mat * scale_mat;
-    // return transform_mat * prev_mat.inverse();
     Eigen::Matrix4f trans = Utils::scale<float>(Eigen::Matrix4f::Identity(), scale_vector);
     return trans;
 }
@@ -432,12 +423,6 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
     // update coordinates
     Eigen::Matrix4f rot = Utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, axis);
 
-    // Eigen::Matrix4f prev_mat = transform_mat;
-    // rotate_mat = rot * rotate_mat;
-    // transform_mat = translate_mat * rotate_mat * scale_mat;
-
-    // Eigen::Matrix4f trans = transform_mat * prev_mat.inverse();
-
     if (!is_fixed) {
         Eigen::Vector4f tmp_coord = Eigen::Vector4f(coord_x.x(), coord_x.y(), coord_x.z(), 1.0);
         tmp_coord = rot * tmp_coord;
@@ -451,20 +436,20 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         tmp_coord = rot * tmp_coord;
         coord_z = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
 
-        cube_center.rotate(theta_stride, axis);
-        move_x.rotate(theta_stride, axis);
-        move_y.rotate(theta_stride, axis);
-        move_z.rotate(theta_stride, axis);
-        cube_x.rotate(theta_stride, axis);
-        cube_y.rotate(theta_stride, axis);
-        cube_z.rotate(theta_stride, axis);
-        scale_x.rotate(theta_stride, axis);
-        scale_y.rotate(theta_stride, axis);
-        scale_z.rotate(theta_stride, axis);
+        cube_center.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        move_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        move_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        move_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        cube_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        cube_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        cube_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        scale_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        scale_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        scale_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
 
-        rotate_x.rotate(theta_stride, axis);
-        rotate_y.rotate(theta_stride, axis);
-        rotate_z.rotate(theta_stride, axis);
+        rotate_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        rotate_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        rotate_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
     }
 
     return rot;
@@ -702,7 +687,6 @@ void CoordinateComponentor::addToScene(Scene *sc) { scene = sc; }
 
 void CoordinateComponentor::render() {
     glClear(GL_DEPTH_BUFFER_BIT);
-    Eigen::Matrix4f prev_mat = transform_mat;
     Camera *camera = scene->getCamera();
     float epsilon = 1e-8;
     // make coordinate displayed size always fixed
@@ -745,10 +729,10 @@ void CoordinateComponentor::render() {
             move_y.renderSilhouette(scene);
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
             move_z.renderSilhouette(scene);
-        cube_center.renderFace(scene);
-        move_x.renderFace(scene);
-        move_y.renderFace(scene);
-        move_z.renderFace(scene);
+        cube_center.render(scene);
+        move_x.render(scene);
+        move_y.render(scene);
+        move_z.render(scene);
         break;
     case SCALE_MODE:
         if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
@@ -763,13 +747,13 @@ void CoordinateComponentor::render() {
             cube_z.renderSilhouette(scene);
             scale_z.renderSilhouette(scene);
         }
-        cube_center.renderFace(scene);
-        cube_x.renderFace(scene);
-        cube_y.renderFace(scene);
-        cube_z.renderFace(scene);
-        scale_x.renderFace(scene);
-        scale_y.renderFace(scene);
-        scale_z.renderFace(scene);
+        cube_center.render(scene);
+        cube_x.render(scene);
+        cube_y.render(scene);
+        cube_z.render(scene);
+        scale_x.render(scene);
+        scale_y.render(scene);
+        scale_z.render(scene);
         break;
     case ROTATE_MODE:
         if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
@@ -778,9 +762,9 @@ void CoordinateComponentor::render() {
             rotate_y.renderSilhouette(scene);
         else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
             rotate_z.renderSilhouette(scene);
-        rotate_x.renderFace(scene);
-        rotate_y.renderFace(scene);
-        rotate_z.renderFace(scene);
+        rotate_x.render(scene);
+        rotate_y.render(scene);
+        rotate_z.render(scene);
         break;
     }
 }
