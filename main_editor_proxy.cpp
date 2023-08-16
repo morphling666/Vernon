@@ -1030,13 +1030,16 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
     for (auto &obj_id : selected_obj_group) {
         int group_id = scene->getGroupID(obj_id);
         if (group_id == -1) {
-            Utils::Transform transform;
-            transform.origin = transform.local_origin = coordinator->getTransform().origin;
-            scene->system.generalTransformWithRefCoord(scene->getObjects()[obj_id]->name(), trans, transform);
+            // VernonLogging.getLogger("MainEditor").VWarning("transofrm={}",trans);
+            scene->system.generalTransformWithRefCoord(scene->getObjects()[obj_id]->name(), trans,
+                                                       coordinator->getTransform());
+            VernonLogging.getLogger("MainEditor")
+                .VWarning("after transform origin={},axis_x={},axis_y={},axis_z={}",
+                          scene->getObjects()[obj_id]->transform.origin, scene->getObjects()[obj_id]->transform.axis_x,
+                          scene->getObjects()[obj_id]->transform.axis_y, scene->getObjects()[obj_id]->transform.axis_z);
         } else {
-            Utils::Transform transform;
-            transform.origin = transform.local_origin = coordinator->getTransform().origin;
-            scene->system.generalTransformWithRefCoord(scene->getObjectGroup()[group_id]->name(), trans, transform);
+            scene->system.generalTransformWithRefCoord(scene->getObjectGroup()[group_id]->name(), trans,
+                                                       coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1609,6 +1612,9 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
         if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
             int group_id = *(group_ids.begin());
             transform = scene->getObjectGroup()[group_id]->getCurrenTransform();
+        } else if (group_ids.size() == 1 && *(group_ids.begin()) == -1) { // select a object
+            int obj_id = *selected_obj_group.begin();
+            transform = scene->getObjects()[obj_id]->getCurrenTransform();
         } else { // select mixed items, maybe objects or groups or both
             tmp_primitive_group.reset(new PrimitiveGroup());
             for (auto &obj_id : selected_obj_group) {

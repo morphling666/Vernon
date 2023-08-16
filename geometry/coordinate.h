@@ -43,7 +43,7 @@ class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
     void setTransform(const Utils::Transform &transform);
-    Utils::Transform getTransform() { return Utils::Transform(origin, coord_x, coord_y, coord_z); }
+    Utils::Transform getTransform();
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
@@ -84,6 +84,7 @@ public:
     Geometry::CoordinateRotator rotate_z;
     CoordinateMode mode;
     // world coordinate
+    Utils::Transform ref_coord;
     Eigen::Vector3f origin;
     Eigen::Vector3f coord_x;
     Eigen::Vector3f coord_y;
