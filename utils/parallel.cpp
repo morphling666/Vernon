@@ -13,7 +13,7 @@ void parallelFor(int begin, int end, std::function<void(int)> &&iter_func) {
         return;
     int core_num = getCoreNum();
     int stride = std::max(1, (end - begin + core_num - 1) / core_num);
-    std::cout << "stride=" << stride << std::endl;
+    // std::cout << "stride=" << stride << std::endl;
     ParallelFor loop(begin, end, stride, std::forward<std::function<void(int)>>(iter_func));
     if (!loop_threads.size()) {
         loop_threads.resize(core_num - 1);

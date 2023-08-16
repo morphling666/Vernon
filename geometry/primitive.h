@@ -42,7 +42,7 @@ struct Primitive {
     void generalTransform(const Eigen::Matrix4f &trans);
     virtual void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {}
     virtual void rotateWithRefCoord(float angle, const Eigen::Vector3f &axis, const Utils::Transform &ref_coord) {
-        rotateWithRefCoord(Eigen::AngleAxisf(angle, axis).toRotationMatrix(), ref_coord);
+        rotateWithRefCoord(Eigen::AngleAxisf(angle, axis.normalized()).toRotationMatrix(), ref_coord);
     }
     virtual void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {}
     virtual void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transform &ref_coord) {}

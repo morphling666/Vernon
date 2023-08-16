@@ -127,6 +127,14 @@ template <typename T> Eigen::Matrix3<T> getRotation(const Eigen::Vector3<T> &rpy
     return getRotation(rpy(0), rpy(1), rpy(2));
 }
 
+inline void GramSchmidtProcess(Eigen::Vector3f &a, Eigen::Vector3f &b, Eigen::Vector3f &c) {
+    Eigen::Vector3f beta_0 = a.normalized();
+    Eigen::Vector3f beta_1 = b - beta_0.dot(b) * beta_0;
+    Eigen::Vector3f beta_2 = c - c.dot(beta_0) * beta_0 - c.dot(beta_1) * beta_1;
+    a = beta_0.normalized();
+    b = beta_1.normalized();
+    c = beta_2.normalized();
+}
 // nodes transform influence world_pos and local_pos and local_axis and children's world_pos
 struct Transform {
     Transform();
@@ -237,30 +245,23 @@ public:
         }
     }
     Eigen::Vector3f mapFromLocalToWorldPosition(const std::string &name, const Eigen::Vector3f &local_pos) {
-        return tree_nodes[name]->transform.origin + tree_nodes[name]->transform.axis_x * local_pos(0) +
-               tree_nodes[name]->transform.axis_y * local_pos(1) + tree_nodes[name]->transform.axis_z * local_pos(2);
+        return tree_nodes[name]->transform.mapFromLocalToWorldPosition(local_pos);
     }
     Eigen::Vector3f mapFromLocalToWorldVector(const std::string &name, const Eigen::Vector3f &local_vec) {
-        return tree_nodes[name]->transform.axis_x * local_vec(0) + tree_nodes[name]->transform.axis_y * local_vec(1) +
-               tree_nodes[name]->transform.axis_z * local_vec(2);
+        return tree_nodes[name]->transform.mapFromLocalToWorldVector(local_vec);
     }
     Eigen::Vector3f mapFromWorldToLocalPosition(const std::string &name, const Eigen::Vector3f &world_pos) {
-        Eigen::Vector3f local_pos = world_pos - tree_nodes[name]->transform.origin;
-        return Eigen::Vector3f(tree_nodes[name]->transform.axis_x.dot(local_pos),
-                               tree_nodes[name]->transform.axis_y.dot(local_pos),
-                               tree_nodes[name]->transform.axis_z.dot(local_pos));
+        return tree_nodes[name]->transform.mapFromWorldToLocalPosition(world_pos);
     }
     Eigen::Vector3f mapFromWorldToLocalVector(const std::string &name, const Eigen::Vector3f &world_vec) {
-        return Eigen::Vector3f(tree_nodes[name]->transform.axis_x.dot(world_vec),
-                               tree_nodes[name]->transform.axis_y.dot(world_vec),
-                               tree_nodes[name]->transform.axis_z.dot(world_vec));
+        return tree_nodes[name]->transform.mapFromWorldToLocalVector(world_vec);
     }
     Transform &getTransform(const std::string &name, TransformCoordinate mode) { return tree_nodes[name]->transform; }
     void translate(const std::string &name, const Eigen::Vector3f &offset) {
         translate(name, offset, Utils::Transform());
     }
     void rotate(const std::string &name, float angle, const Eigen::Vector3f &axis) {
-        rotate(name, Eigen::AngleAxisf(angle, axis));
+        rotate(name, Eigen::AngleAxisf(angle, axis.normalized()));
     }
     void rotate(const std::string &name, const Eigen::Matrix3f &rotation) {
         rotate(name, rotation, Utils::Transform());
@@ -292,7 +293,7 @@ public:
     }
     void rotateWithRefCoord(const std::string &name, float angle, const Eigen::Vector3f &axis,
                             const Transform &ref_coord, int mask = UpdateOrigin | UpdateOrient) {
-        rotateWithRefCoord(name, Eigen::AngleAxisf(angle, axis).toRotationMatrix(), ref_coord, mask);
+        rotateWithRefCoord(name, Eigen::AngleAxisf(angle, axis.normalized()).toRotationMatrix(), ref_coord, mask);
     }
     void rotateWithRefCoord(const std::string &name, const Eigen::Matrix3f &rotation, const Transform &ref_coord,
                             int mask = UpdateOrigin | UpdateOrient) {
@@ -310,18 +311,20 @@ public:
             }
         }
         if (mask & UpdateOrient) {
-            Eigen::Vector3f local_axis_x = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_x);
-            Eigen::Vector3f local_axis_y = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_y);
-            Eigen::Vector3f local_axis_z = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_z);
-            local_axis_x = rotation * local_axis_x;
-            local_axis_y = rotation * local_axis_y;
-            local_axis_z = rotation * local_axis_z;
-            Eigen::Vector3f world_axis_x = ref_coord.mapFromLocalToWorldVector(local_axis_x);
-            Eigen::Vector3f world_axis_y = ref_coord.mapFromLocalToWorldVector(local_axis_y);
-            Eigen::Vector3f world_axis_z = ref_coord.mapFromLocalToWorldVector(local_axis_z);
+            Eigen::Matrix3f rot_to_world = ref_coord.getWorldRotation();
+            Eigen::Matrix3f final = rot_to_world * rotation * rot_to_world.transpose();
+            Eigen::Vector3f world_axis_x = tree_nodes[name]->transform.axis_x;
+            Eigen::Vector3f world_axis_y = tree_nodes[name]->transform.axis_y;
+            Eigen::Vector3f world_axis_z = tree_nodes[name]->transform.axis_z;
+            world_axis_x = final * world_axis_x;
+            world_axis_y = final * world_axis_y;
+            world_axis_z = final * world_axis_z;
+            GramSchmidtProcess(world_axis_x, world_axis_y, world_axis_z);
+
             tree_nodes[name]->transform.axis_x = world_axis_x;
             tree_nodes[name]->transform.axis_y = world_axis_y;
             tree_nodes[name]->transform.axis_z = world_axis_z;
+
             if (!hierarchy.pred(name).size()) {
                 tree_nodes[name]->transform.local_axis_x = world_axis_x;
                 tree_nodes[name]->transform.local_axis_y = world_axis_y;
@@ -364,7 +367,7 @@ public:
             Eigen::Vector4f tmp_origin(0.0, 0.0, 0.0, 1.0);
             tmp_origin.head<3>() = local_origin;
             tmp_origin = trans * tmp_origin;
-            Eigen::Vector3f world_origin = ref_coord.mapFromLocalToWorldPosition(local_origin);
+            Eigen::Vector3f world_origin = ref_coord.mapFromLocalToWorldPosition(tmp_origin.head<3>());
             tree_nodes[name]->transform.origin = world_origin;
             if (!hierarchy.pred(name).size()) {
                 tree_nodes[name]->transform.local_origin = world_origin;
@@ -374,27 +377,24 @@ public:
             }
         }
         if (mask & UpdateOrient) {
-            Eigen::Vector3f local_axis_x = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_x);
-            Eigen::Vector3f local_axis_y = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_y);
-            Eigen::Vector3f local_axis_z = ref_coord.mapFromWorldToLocalVector(tree_nodes[name]->transform.axis_z);
-            Eigen::Vector4f tmp_x(0.0, 0.0, 0.0, 1.0);
-            Eigen::Vector4f tmp_y(0.0, 0.0, 0.0, 1.0);
-            Eigen::Vector4f tmp_z(0.0, 0.0, 0.0, 1.0);
-            tmp_x.head<3>() = local_axis_x;
-            tmp_y.head<3>() = local_axis_y;
-            tmp_z.head<3>() = local_axis_z;
-            tmp_x = trans * tmp_x;
-            tmp_y = trans * tmp_y;
-            tmp_z = trans * tmp_z;
-            local_axis_x = tmp_x.head<3>();
-            local_axis_y = tmp_y.head<3>();
-            local_axis_z = tmp_z.head<3>();
-            Eigen::Vector3f world_axis_x = ref_coord.mapFromLocalToWorldVector(local_axis_x);
-            Eigen::Vector3f world_axis_y = ref_coord.mapFromLocalToWorldVector(local_axis_y);
-            Eigen::Vector3f world_axis_z = ref_coord.mapFromLocalToWorldVector(local_axis_z);
+            Eigen::Matrix3f rot_to_world = ref_coord.getWorldRotation();
+            Eigen::Matrix4f rot_to_world44 = Eigen::Matrix4f::Identity();
+            rot_to_world44.block(0, 0, 3, 3) = rot_to_world;
+            Eigen::Matrix4f final = rot_to_world44 * trans * rot_to_world44.transpose();
+            Eigen::Vector3f world_axis_x = tree_nodes[name]->transform.axis_x;
+            Eigen::Vector3f world_axis_y = tree_nodes[name]->transform.axis_y;
+            Eigen::Vector3f world_axis_z = tree_nodes[name]->transform.axis_z;
+            Eigen::Vector4f tmp_coord = Eigen::Vector4f(world_axis_x.x(), world_axis_x.y(), world_axis_x.z(), 0.0);
+            world_axis_x = (final * tmp_coord).head<3>();
+            tmp_coord = Eigen::Vector4f(world_axis_y.x(), world_axis_y.y(), world_axis_y.z(), 0.0);
+            world_axis_y = (final * tmp_coord).head<3>();
+            tmp_coord = Eigen::Vector4f(world_axis_z.x(), world_axis_z.y(), world_axis_z.z(), 0.0);
+            world_axis_z = (final * tmp_coord).head<3>();
+            GramSchmidtProcess(world_axis_x, world_axis_y, world_axis_z);
             tree_nodes[name]->transform.axis_x = world_axis_x;
             tree_nodes[name]->transform.axis_y = world_axis_y;
             tree_nodes[name]->transform.axis_z = world_axis_z;
+
             if (!hierarchy.pred(name).size()) {
                 tree_nodes[name]->transform.local_axis_x = world_axis_x;
                 tree_nodes[name]->transform.local_axis_y = world_axis_y;
