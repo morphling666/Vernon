@@ -359,7 +359,7 @@ void PolygonMesh::buildHierachyBoundBox() {
 
     auto end = std::chrono::steady_clock::now();
     auto end_ms = chrono::duration_cast<chrono::milliseconds>(end.time_since_epoch());
-    printf("bvh build cost=%lf\n", end_ms.count() - begin_ms.count());
+    VernonLogging.getLogger("Mesh").VDebug("mesh bvh build cost={}", end_ms.count() - begin_ms.count());
     // bvh.printTree();
 }
 
@@ -1406,7 +1406,6 @@ void PolygonMesh::meshFinalized() {
     ComputeVertexNormal();
     centroid.setZero();
     // use for PolygonMesh simplify (qudric error algorithm)
-    // std::cout<<"2"<<std::endl;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int i = it->first;
         it->second->parent = this;
@@ -1421,11 +1420,10 @@ void PolygonMesh::meshFinalized() {
             it->second->isBoundary = false;
         updateErrorMap(i, std::move(adj_edges));
     }
-    // std::cout<<"3"<<std::endl;
     centroid /= vertex_map.size();
     transform.origin = centroid;
     edge_pair.clear();
-    // std::cout<<"4"<<std::endl;
+
     for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
         std::pair<int, int> uv = MeshEdge::getEdgeEndPoint(it->first);
         int u = uv.first;
@@ -1438,7 +1436,6 @@ void PolygonMesh::meshFinalized() {
     }
     render_pass.reset(new Render::MeshRenderPass(this));
     buildHierachyBoundBox();
-    cout << "edge map size=" << edge_map.size() << endl;
     findBoundries();
 }
 

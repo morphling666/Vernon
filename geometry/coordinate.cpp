@@ -208,6 +208,7 @@ void CoordinateComponentor::resetCoordinate() {
 }
 
 void CoordinateComponentor::setTransform(const Utils::Transform &transform) {
+    ref_coord = transform;
     resetCoordinate();
     is_fixed = false;
     coord_x = transform.axis_x;
@@ -232,6 +233,11 @@ void CoordinateComponentor::setTransform(const Utils::Transform &transform) {
     rotate_z.rotate(rot);
 
     updateOrigin(transform.origin);
+}
+
+Utils::Transform CoordinateComponentor::getTransform() {
+    // return Utils::Transform(origin, coord_x, coord_y, coord_z);
+    return ref_coord;
 }
 
 void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
@@ -318,8 +324,10 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
     rotate_y.translate(move_vector);
     rotate_z.translate(move_vector);
 
+    Eigen::Matrix4f trans =
+        Utils::translate<float>(Eigen::Matrix4f::Identity(), getTransform().mapFromWorldToLocalVector(move_vector));
     origin += move_vector;
-    Eigen::Matrix4f trans = Utils::translate<float>(Eigen::Matrix4f::Identity(), move_vector);
+    // Eigen::Matrix4f trans = Utils::translate<float>(Eigen::Matrix4f::Identity(), move_vector);
     return trans;
 }
 
@@ -385,6 +393,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
     float theta_stride = screen_offset.norm() * PI / std::sqrt(2);
     Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
     Eigen::Vector3f axis;
+    Eigen::Vector3f local_axis;
     switch (active_component) {
     case COMPONENT_X: {
         Eigen::Vector3f coordy_proj = scene->worldSpaceToNDCSpace(coord_y);
@@ -394,6 +403,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         if (proj_space_vec.dot(tmp) > 0)
             theta_stride = -theta_stride;
         axis = coord_x;
+        local_axis = Eigen::Vector3f(1.0, 0.0, 0.0);
         break;
     }
     case COMPONENT_Y: {
@@ -404,6 +414,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         if (proj_space_vec.dot(tmp) > 0)
             theta_stride = -theta_stride;
         axis = coord_y;
+        local_axis = Eigen::Vector3f(0.0, 1.0, 0.0);
         break;
     }
     case COMPONENT_Z: {
@@ -414,6 +425,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         if (proj_space_vec.dot(tmp) > 0)
             theta_stride = -theta_stride;
         axis = coord_z;
+        local_axis = Eigen::Vector3f(0.0, 0.0, 1.0);
         break;
     }
     default:
@@ -422,40 +434,54 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
     }
     // update coordinates
     Eigen::Matrix4f rot = Utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, axis);
-
+    Eigen::Matrix4f local_rot = Utils::rotate<float>(Eigen::Matrix4f::Identity(), theta_stride, local_axis);
     if (!is_fixed) {
-        Eigen::Vector4f tmp_coord = Eigen::Vector4f(coord_x.x(), coord_x.y(), coord_x.z(), 1.0);
-        tmp_coord = rot * tmp_coord;
-        coord_x = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
+        Eigen::Matrix3f rot_to_world = ref_coord.getWorldRotation();
+        Eigen::Matrix4f rot_to_world44 = Eigen::Matrix4f::Identity();
+        rot_to_world44.block(0, 0, 3, 3) = rot_to_world;
+        Eigen::Matrix4f cur_rot44 = toRotationMatrix();
+        Eigen::Matrix4f world_rot = rot_to_world44 * local_rot * rot_to_world44.transpose();
+        Eigen::Vector4f tmp_coord = Eigen::Vector4f(coord_x.x(), coord_x.y(), coord_x.z(), 0.0);
 
-        tmp_coord = Eigen::Vector4f(coord_y.x(), coord_y.y(), coord_y.z(), 1.0);
-        tmp_coord = rot * tmp_coord;
-        coord_y = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
+        coord_x = (world_rot * tmp_coord).head<3>();
+        tmp_coord = Eigen::Vector4f(coord_y.x(), coord_y.y(), coord_y.z(), 0.0);
+        coord_y = (world_rot * tmp_coord).head<3>();
+        tmp_coord = Eigen::Vector4f(coord_z.x(), coord_z.y(), coord_z.z(), 0.0);
+        coord_z = (world_rot * tmp_coord).head<3>();
+        Utils::GramSchmidtProcess(coord_x, coord_y, coord_z);
+        // Eigen::Vector4f tmp_coord = Eigen::Vector4f(coord_x.x(), coord_x.y(), coord_x.z(), 1.0);
+        // tmp_coord = rot * tmp_coord;
+        // coord_x = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
 
-        tmp_coord = Eigen::Vector4f(coord_z.x(), coord_z.y(), coord_z.z(), 1.0);
-        tmp_coord = rot * tmp_coord;
-        coord_z = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
+        // tmp_coord = Eigen::Vector4f(coord_y.x(), coord_y.y(), coord_y.z(), 1.0);
+        // tmp_coord = rot * tmp_coord;
+        // coord_y = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
 
-        cube_center.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        move_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        move_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        move_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        cube_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        cube_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        cube_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        scale_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        scale_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        scale_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        // tmp_coord = Eigen::Vector4f(coord_z.x(), coord_z.y(), coord_z.z(), 1.0);
+        // tmp_coord = rot * tmp_coord;
+        // coord_z = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
+        // std::cout<<"coord x="<<coord_x<<",coord y="<<coord_y<<",coord_z="<<coord_z<<std::endl;
+        cube_center.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        move_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        move_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        move_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        cube_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        cube_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        cube_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        scale_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        scale_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        scale_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
 
-        rotate_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        rotate_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
-        rotate_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, axis).toRotationMatrix(), getTransform());
+        rotate_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        rotate_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        rotate_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
     }
 
-    return rot;
+    return local_rot;
 }
 
 Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &screen_offset) {
+    ref_coord = Utils::Transform(origin, coord_x, coord_y, coord_z);
     Eigen::Matrix4f trans = Eigen::Matrix4f::Identity();
     switch (mode) {
     case MOVE_MODE:
@@ -686,7 +712,7 @@ void CoordinateComponentor::resetStatus() {
 void CoordinateComponentor::addToScene(Scene *sc) { scene = sc; }
 
 void CoordinateComponentor::render() {
-    glClear(GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glClear(GL_DEPTH_BUFFER_BIT);
     Camera *camera = scene->getCamera();
     float epsilon = 1e-8;
     // make coordinate displayed size always fixed
@@ -700,22 +726,38 @@ void CoordinateComponentor::render() {
     coord_scale_vec.x() = ratio;
     coord_scale_vec.y() = ratio;
     coord_scale_vec.z() = ratio;
-    cube_center.scale(coord_scale_vec);
-    move_x.scale(coord_scale_vec);
-    move_y.scale(coord_scale_vec);
-    move_z.scale(coord_scale_vec);
+    // cube_center.scale(coord_scale_vec);
+    // move_x.scale(coord_scale_vec);
+    // move_y.scale(coord_scale_vec);
+    // move_z.scale(coord_scale_vec);
 
-    cube_x.scale(coord_scale_vec);
-    cube_y.scale(coord_scale_vec);
-    cube_z.scale(coord_scale_vec);
+    // cube_x.scale(coord_scale_vec);
+    // cube_y.scale(coord_scale_vec);
+    // cube_z.scale(coord_scale_vec);
 
-    scale_x.scale(coord_scale_vec);
-    scale_y.scale(coord_scale_vec);
-    scale_z.scale(coord_scale_vec);
+    // scale_x.scale(coord_scale_vec);
+    // scale_y.scale(coord_scale_vec);
+    // scale_z.scale(coord_scale_vec);
 
-    rotate_x.scale(coord_scale_vec);
-    rotate_y.scale(coord_scale_vec);
-    rotate_z.scale(coord_scale_vec);
+    // rotate_x.scale(coord_scale_vec);
+    // rotate_y.scale(coord_scale_vec);
+    // rotate_z.scale(coord_scale_vec);
+    cube_center.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    move_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    move_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    move_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+
+    cube_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    cube_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    cube_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+
+    scale_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    scale_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    scale_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+
+    rotate_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    rotate_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    rotate_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
     coord_scale_vec.x() = factor;
     coord_scale_vec.y() = factor;
     coord_scale_vec.z() = factor;
