@@ -1,18 +1,6 @@
-//#include "utils/transform.h"
-#include "utils/utils.h"
+#include "utils/transform.h"
 #include <iostream>
-// using namespace glm;
-// using namespace Eigen;
-// using namespace Vernon;
-template <typename T> Eigen::Matrix3<T> getRotation(T roll, T pitch, T yaw) {
-    Eigen::AngleAxis<T> rollAngle(roll, Eigen::Vector3<T>::UnitX());
-    Eigen::AngleAxis<T> pitchAngle(pitch, Eigen::Vector3<T>::UnitY());
-    Eigen::AngleAxis<T> yawAngle(yaw, Eigen::Vector3<T>::UnitZ());
-
-    Eigen::Quaternion<T> q = yawAngle * pitchAngle * rollAngle;
-
-    return q.matrix();
-}
+using namespace Vernon;
 
 // int main() {
 //    VernonMatrix4 trans(VernonMatrix4::Identity());
@@ -70,9 +58,75 @@ template <typename T> Eigen::Matrix3<T> getRotation(T roll, T pitch, T yaw) {
 //    std::cout << "scale=" << scale_vec << std::endl;
 //    return 0;
 //}
+struct TestTransform {
+    TestTransform(const std::string &n) : _name(n) {
+        // position = Eigen::Vector3f(2.0, 1.5, 1.5);
+        transform = Utils::Transform(
+            Eigen::Vector3f(1.0, 1.2, 2.0), Eigen::Vector3f(std::cos(M_PI / 6), std::sin(M_PI / 6), 0.0),
+            Eigen::Vector3f(-std::sin(M_PI / 6), std::cos(M_PI / 6), 0.0), Eigen::Vector3f(0.0, 0.0, 1.0));
+        position.setZero();
+    }
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {
+        std::cout << "prev position=" << position << std::endl;
+        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(position);
+        Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
+        tmp_pos = trans * tmp_pos;
+        position = ref_coord.mapFromLocalToWorldPosition(tmp_pos.head<3>());
+        std::cout << "after position=" << position << std::endl;
+    }
+    std::string name() const { return _name; }
+    std::string _name;
+    Utils::Transform transform;
+    Eigen::Vector3f position;
+};
+
+void rotateAxis(Utils::Transform &transform, Eigen::Matrix4f &trans) {
+    Eigen::Vector4f axis_x(0, 0, 0, 0);
+    Eigen::Vector4f axis_y(0, 0, 0, 0);
+    Eigen::Vector4f axis_z(0, 0, 0, 0);
+    axis_x.head<3>() = transform.axis_x;
+    axis_y.head<3>() = transform.axis_y;
+    axis_z.head<3>() = transform.axis_z;
+    axis_x = trans * axis_x;
+    axis_y = trans * axis_y;
+    axis_z = trans * axis_z;
+    transform.axis_x = axis_x.head<3>();
+    transform.axis_y = axis_y.head<3>();
+    transform.axis_z = axis_z.head<3>();
+}
 
 int main() {
-    Eigen::Vector3f rpy(0, 0.04, 0);
-    std::cout << getRotation(rpy(0), rpy(1), rpy(2)) << std::endl;
+    Utils::Transform transform(
+        Eigen::Vector3f(1.0, 1.2, 2.0), Eigen::Vector3f(std::cos(M_PI / 6), std::sin(M_PI / 6), 0.0),
+        Eigen::Vector3f(-std::sin(M_PI / 6), std::cos(M_PI / 6), 0.0), Eigen::Vector3f(0.0, 0.0, 1.0));
+    std::shared_ptr<TestTransform> obj = std::make_shared<TestTransform>("test");
+    Utils::TransformTreeSystem<TestTransform> system;
+    system.addNode(obj);
+    srand((unsigned)time(NULL));
+    for (int i = 0; i < 1000; ++i) {
+        int axis_index = rand() % 3;
+        float angle = (rand() % 256) / 50.0;
+        Eigen::Vector3f local_axis(0, 0, 0);
+        // std::cout<<"index="<<axis_index<<std::endl;
+        local_axis(axis_index) = 1;
+        Eigen::Vector3f axis;
+        if (axis_index == 0)
+            axis = transform.axis_x;
+        else if (axis_index == 1)
+            axis = transform.axis_y;
+        else
+            axis = transform.axis_z;
+        // std::cout<<"local_axis="<<local_axis<<",axis="<<axis<<std::endl;
+        Eigen::Matrix4f local_trans = Utils::rotate<float>(Eigen::Matrix4f::Identity(), angle, local_axis);
+        Eigen::Matrix4f trans = Utils::rotate<float>(Eigen::Matrix4f::Identity(), angle, axis);
+        Eigen::Matrix4f m44 = Eigen::Matrix4f::Identity();
+        Eigen::Matrix3f m33 = transform.getWorldRotation().transpose();
+        std::cout << "m33=" << m33 << std::endl;
+        m44.block(0, 0, 3, 3) = m33;
+        // std::cout<<"g trans="<<trans<<",l trnas="<<m44.transpose()*local_trans*m44<<std::endl;
+        std::cout << "error=" << trans - m44.transpose() * local_trans * m44 << std::endl;
+        // system.generalTransformWithRefCoord("test", local_trans, transform);
+        rotateAxis(transform, trans);
+    }
     return 0;
 }
