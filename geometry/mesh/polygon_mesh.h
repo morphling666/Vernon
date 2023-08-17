@@ -244,9 +244,22 @@ public:
         buildHierachyBoundBox();
     }
     void meshUpdate() {
+        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+            std::vector<int> &v_ids = faces_index[it->first];
+            Eigen::Vector3f center(0, 0, 0);
+            for (int i = 0; i < v_ids.size(); ++i) {
+                int u = v_ids[i];
+                int v = v_ids[(i + 1) % v_ids.size()];
+                uint64_t e_id = MeshEdge::getEdgeId(u, v);
+                unique_edge_map[e_id]->centroid = (vertex_map[u]->position + vertex_map[v]->position) / 2;
+                center += vertex_map[u]->position;
+            }
+            it->second->centroid = center / v_ids.size();
+        }
         centroid.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             centroid += it->second->position;
+            it->second->centroid = it->second->position;
         }
         centroid /= vertex_map.size();
         ComputeVertexNormal();

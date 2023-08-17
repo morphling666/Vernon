@@ -8,6 +8,11 @@ Transform::Transform()
       local_axis_x(axis_x), axis_y(Eigen::Vector3f(0.0, 1.0, 0.0)), local_axis_y(axis_y),
       axis_z(Eigen::Vector3f(0.0, 0.0, 1.0)), local_axis_z(axis_z) {}
 
+Transform::Transform(const Eigen::Vector3f &o)
+    : origin(o), local_origin(o), axis_x(Eigen::Vector3f(1.0, 0.0, 0.0)), local_axis_x(axis_x),
+      axis_y(Eigen::Vector3f(0.0, 1.0, 0.0)), local_axis_y(axis_y), axis_z(Eigen::Vector3f(0.0, 0.0, 1.0)),
+      local_axis_z(axis_z) {}
+
 Transform::Transform(const Eigen::Vector3f &o, const Eigen::Vector3f &x, const Eigen::Vector3f &y,
                      const Eigen::Vector3f &z)
     : origin(o), local_origin(o), axis_x(x), local_axis_x(x), axis_y(y), local_axis_y(y), axis_z(z), local_axis_z(z) {}

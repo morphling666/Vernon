@@ -177,6 +177,44 @@ void Scene::deleteGroup(int group_id) {
     std::cout << "delete group id=" << group_id << std::endl;
 }
 
+std::pair<Utils::Transform, bool> Scene::getObjectGroupTransform(int group_id) {
+    switch (object_group[group_id]->coord_mode) {
+    case Utils::WorldCoordinate:
+        return {object_group[group_id]->getWorldTransform(), true};
+    case Utils::CameraCoordinate:
+        return {Utils::Transform(active_camera->position, active_camera->u, active_camera->v, active_camera->direction),
+                true};
+    case Utils::ParentCoordinate:
+        if (auto prim = system.parentNode(object_group[group_id]->_name))
+            return {prim->getLocalTransform(), true};
+        return {object_group[group_id]->getWorldTransform(), true};
+    case Utils::LocalCoordinate:
+        return {object_group[group_id]->getLocalTransform(), false};
+    default:
+        break;
+    }
+    return {Utils::Transform(object_group[group_id]->centroid), true};
+}
+
+std::pair<Utils::Transform, bool> Scene::getObjectTransform(int obj_id) {
+    switch (objects[obj_id]->coord_mode) {
+    case Utils::WorldCoordinate:
+        return {objects[obj_id]->getWorldTransform(), true};
+    case Utils::CameraCoordinate:
+        return {Utils::Transform(active_camera->position, active_camera->u, active_camera->v, active_camera->direction),
+                true};
+    case Utils::ParentCoordinate:
+        if (auto prim = system.parentNode(objects[obj_id]->_name))
+            return {prim->getLocalTransform(), true};
+        return {objects[obj_id]->getWorldTransform(), true};
+    case Utils::LocalCoordinate:
+        return {objects[obj_id]->getLocalTransform(), false};
+    default:
+        break;
+    }
+    return {Utils::Transform(objects[obj_id]->centroid), true};
+}
+
 int Scene::loadObject(const std::string &objPath, objectType type) {
     std::ifstream file(objPath);
     if (!file.is_open()) {
