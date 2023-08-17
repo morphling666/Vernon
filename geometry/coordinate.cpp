@@ -207,10 +207,10 @@ void CoordinateComponentor::resetCoordinate() {
     rotate_z.generalTransform(trans);
 }
 
-void CoordinateComponentor::setTransform(const Utils::Transform &transform) {
+void CoordinateComponentor::setTransform(const Utils::Transform &transform, bool fixed) {
     ref_coord = transform;
+    is_fixed = fixed;
     resetCoordinate();
-    is_fixed = false;
     coord_x = transform.axis_x;
     coord_y = transform.axis_y;
     coord_z = transform.axis_z;

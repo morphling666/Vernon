@@ -138,6 +138,7 @@ inline void GramSchmidtProcess(Eigen::Vector3f &a, Eigen::Vector3f &b, Eigen::Ve
 // nodes transform influence world_pos and local_pos and local_axis and children's world_pos
 struct Transform {
     Transform();
+    Transform(const Eigen::Vector3f &o);
     Transform(const Eigen::Vector3f &o, const Eigen::Vector3f &x, const Eigen::Vector3f &y, const Eigen::Vector3f &z);
     void setLocalCoordinate(const Eigen::Vector3f &origin, const Eigen::Vector3f &rpy);
     Eigen::Matrix3f getWorldRotation() const;
@@ -155,7 +156,6 @@ struct Transform {
     Eigen::Vector3f mapFromWorldToLocalVector(const Eigen::Vector3f &world_vec) const {
         return Eigen::Vector3f(axis_x.dot(world_vec), axis_y.dot(world_vec), axis_z.dot(world_vec));
     }
-    Eigen::Vector3f scale_vector;
     // world position of coordinator origin
     Eigen::Vector3f origin;
     // position of coordinator origin relevant to parent
@@ -174,7 +174,7 @@ struct Transform {
     Eigen::Vector3f local_axis_z;
 };
 
-enum TransformCoordinate { WorldCoordinate, ParentCoordinate, LocalCoordinate };
+enum TransformCoordinate { WorldCoordinate, CameraCoordinate, ParentCoordinate, LocalCoordinate };
 enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2 };
 template <typename T> class TransformTreeSystem {
 public:
@@ -195,6 +195,17 @@ public:
             hierarchy.deleteNode(node->name());
             tree_nodes.erase(node->name());
         }
+    }
+    std::shared_ptr<T> node(const std::string &name) {
+        if (tree_nodes.find(name))
+            return tree_nodes[name];
+        else
+            return nullptr;
+    }
+    std::shared_ptr<T> parentNode(const std::string &name) {
+        if (!hierarchy.pred(name).size())
+            return nullptr;
+        return tree_nodes[hierarchy.pred(name).begin()->first];
     }
     void setParentChild(const std::shared_ptr<T> &parent, const std::shared_ptr<T> &child) {
         addNode(parent);
@@ -256,7 +267,6 @@ public:
     Eigen::Vector3f mapFromWorldToLocalVector(const std::string &name, const Eigen::Vector3f &world_vec) {
         return tree_nodes[name]->transform.mapFromWorldToLocalVector(world_vec);
     }
-    Transform &getTransform(const std::string &name, TransformCoordinate mode) { return tree_nodes[name]->transform; }
     void translate(const std::string &name, const Eigen::Vector3f &offset) {
         translate(name, offset, Utils::Transform());
     }

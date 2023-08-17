@@ -8,9 +8,9 @@
 namespace Vernon {
 
 struct Primitive {
-    Primitive(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : coord_mode(Utils::LocalCoordinate), system(sys) {}
+    Primitive(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : coord_mode(Utils::WorldCoordinate), system(sys) {}
     Primitive(const std::string &name, Utils::TransformTreeSystem<Primitive> *sys = nullptr)
-        : _name(name), coord_mode(Utils::LocalCoordinate), system(sys) {}
+        : _name(name), coord_mode(Utils::WorldCoordinate), system(sys) {}
     void setTransformTreeSystem(Utils::TransformTreeSystem<Primitive> *sys) { system = sys; }
     Utils::TransformTreeSystem<Primitive> *transformTreeSystem() { return system; }
     template <typename IntersectionType> void rayIntersect(const Utils::Ray3f &ray, IntersectionType &intersection) {
@@ -32,7 +32,8 @@ struct Primitive {
     }
     std::string name() const { return _name; }
     inline void setCoordMode(Utils::TransformCoordinate mode) { coord_mode = mode; }
-    Utils::Transform &getCurrenTransform() { return transform; }
+    Utils::Transform getWorldTransform() const { return Utils::Transform(centroid); }
+    Utils::Transform getLocalTransform() const { return transform; }
     inline Eigen::Vector3f &getCentriod() { return centroid; }
     inline Utils::BoundBox3f &getBoundBox() { return aabb; }
     void translate(const Eigen::Vector3f &offset);
