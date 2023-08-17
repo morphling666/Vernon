@@ -59,6 +59,8 @@ public:
     void deleteGroup(int group_id);
     void packIntoGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj);
     void unPackFromGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj);
+    std::pair<Utils::Transform, bool> getObjectGroupTransform(int group_id);
+    std::pair<Utils::Transform, bool> getObjectTransform(int obj_id);
 
     void objectUpdate();
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);

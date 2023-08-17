@@ -1030,7 +1030,6 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
     for (auto &obj_id : selected_obj_group) {
         int group_id = scene->getGroupID(obj_id);
         if (group_id == -1) {
-            // VernonLogging.getLogger("MainEditor").VWarning("transofrm={}",trans);
             scene->system.generalTransformWithRefCoord(scene->getObjects()[obj_id]->name(), trans,
                                                        coordinator->getTransform());
             VernonLogging.getLogger("MainEditor")
@@ -1607,41 +1606,57 @@ bool MainEditorProxy::setupObjectCoordinate(CoordinateMode mode) {
         for (auto &obj_id : selected_obj_group) {
             group_ids.insert(scene->getGroupID(obj_id));
         }
-        Utils::Transform transform;
+        std::pair<Utils::Transform, bool> transform;
         // select a group
         if (group_ids.size() == 1 && *(group_ids.begin()) != -1) {
             int group_id = *(group_ids.begin());
-            transform = scene->getObjectGroup()[group_id]->getCurrenTransform();
+            transform = scene->getObjectGroupTransform(group_id);
         } else if (group_ids.size() == 1 && *(group_ids.begin()) == -1) { // select a object
             int obj_id = *selected_obj_group.begin();
-            transform = scene->getObjects()[obj_id]->getCurrenTransform();
+            transform = scene->getObjectTransform(obj_id);
         } else { // select mixed items, maybe objects or groups or both
             tmp_primitive_group.reset(new PrimitiveGroup());
             for (auto &obj_id : selected_obj_group) {
                 tmp_primitive_group->packIntoGroup(scene->getObjects()[obj_id].get());
             }
-            transform = tmp_primitive_group->getCurrenTransform();
+            transform = {tmp_primitive_group->getWorldTransform(), true};
         }
-        VernonLogging.getLogger("ModelEditor").VDebug("object coord mode={}, origin={}", mode, transform.origin);
-        coordinator->setTransform(transform);
+        VernonLogging.getLogger("ModelEditor").VDebug("object coord mode={}, origin={}", mode, transform.first.origin);
+        coordinator->setTransform(transform.first, transform.second);
         coordinator->switchComponentMode(mode);
         return true;
     }
     return false;
 }
 
+std::pair<Utils::Transform, bool> getPrimitiveTransform(Primitive *prim, Scene *scene) {
+    switch (prim->coord_mode) {
+    case Utils::WorldCoordinate:
+        return {prim->getWorldTransform(), true};
+    case Utils::CameraCoordinate:
+        return {Utils::Transform(scene->getCamera()->position, scene->getCamera()->u, scene->getCamera()->v,
+                                 scene->getCamera()->direction),
+                true};
+    case Utils::LocalCoordinate:
+        return {prim->getLocalTransform(), false};
+    default:
+        break;
+    }
+    return {prim->getWorldTransform(), true};
+}
+
 bool MainEditorProxy::setupVertexCoordinate(CoordinateMode mode) {
     if (selected_vertex_group.size()) {
         int size = 0;
         Eigen::Vector3f centroid(Eigen::Vector3f::Zero());
-        Utils::Transform transform;
+        std::pair<Utils::Transform, bool> transform;
         if (selected_vertex_group.size() == 1 && selected_vertex_group.begin()->second.size() == 1) {
             // select one vertex on one object
             int obj_id = selected_vertex_group.begin()->first;
             int v_id = *(selected_vertex_group.begin()->second.begin());
-            transform = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                            ->getVertices()[v_id]
-                            ->getCurrenTransform();
+            transform = getPrimitiveTransform(
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getVertices()[v_id],
+                scene.get());
         } else {
             // select multiple object or multiple vertices
             tmp_primitive_group.reset(new PrimitiveGroup());
@@ -1653,10 +1668,10 @@ bool MainEditorProxy::setupVertexCoordinate(CoordinateMode mode) {
                             ->getVertices()[v_id]);
                 }
             }
-            transform = tmp_primitive_group->getCurrenTransform();
+            transform = {tmp_primitive_group->getWorldTransform(), true};
         }
-        VernonLogging.getLogger("ModelEditor").VDebug("vertex coord mode={}, origin={}", mode, transform.origin);
-        coordinator->setTransform(transform);
+        VernonLogging.getLogger("ModelEditor").VDebug("vertex coord mode={}, origin={}", mode, transform.first.origin);
+        coordinator->setTransform(transform.first, transform.second);
         coordinator->switchComponentMode(mode);
         if (tmp_primitive_group)
             tmp_primitive_group.reset();
@@ -1669,14 +1684,14 @@ bool MainEditorProxy::setupEdgeCoordinate(CoordinateMode mode) {
     if (selected_edge_group.size()) {
         int size = 0;
         Eigen::Vector3f centroid(Eigen::Vector3f::Zero());
-        Utils::Transform transform;
+        std::pair<Utils::Transform, bool> transform;
         if (selected_edge_group.size() == 1 && selected_edge_group.begin()->second.size() == 1) {
             // select one edge on one object
             int obj_id = selected_edge_group.begin()->first;
             uint64_t e_id = *(selected_edge_group.begin()->second.begin());
-            transform = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                            ->getUniqueEdges()[e_id]
-                            ->getCurrenTransform();
+            transform = getPrimitiveTransform(
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getUniqueEdges()[e_id],
+                scene.get());
         } else {
             // select multiple object or multiple edges
             tmp_primitive_group.reset(new PrimitiveGroup());
@@ -1688,11 +1703,13 @@ bool MainEditorProxy::setupEdgeCoordinate(CoordinateMode mode) {
                             ->getUniqueEdges()[e_id]);
                 }
             }
-            transform = tmp_primitive_group->getCurrenTransform();
+            transform = {tmp_primitive_group->getWorldTransform(), true};
         }
-        VernonLogging.getLogger("ModelEditor").VDebug("edge coord mode={}, origin={}", mode, transform.origin);
-        coordinator->setTransform(transform);
+        VernonLogging.getLogger("ModelEditor").VDebug("edge coord mode={}, origin={}", mode, transform.first.origin);
+        coordinator->setTransform(transform.first, transform.second);
         coordinator->switchComponentMode(mode);
+        if (tmp_primitive_group)
+            tmp_primitive_group.reset();
         return true;
     }
     return false;
@@ -1702,14 +1719,14 @@ bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
     if (selected_face_group.size()) {
         int size = 0;
         Eigen::Vector3f centroid(Eigen::Vector3f::Zero());
-        Utils::Transform transform;
+        std::pair<Utils::Transform, bool> transform;
         if (selected_face_group.size() == 1 && selected_face_group.begin()->second.size() == 1) {
             // select one face on one object
             int obj_id = selected_face_group.begin()->first;
             int f_id = *(selected_face_group.begin()->second.begin());
-            transform = std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                            ->getFaces()[f_id]
-                            ->getCurrenTransform();
+            transform = getPrimitiveTransform(
+                std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])->getFaces()[f_id],
+                scene.get());
         } else {
             // select multiple object or multiple faces
             tmp_primitive_group.reset(new PrimitiveGroup());
@@ -1721,11 +1738,13 @@ bool MainEditorProxy::setupFaceCoordinate(CoordinateMode mode) {
                             ->getFaces()[f_id]);
                 }
             }
-            transform = tmp_primitive_group->getCurrenTransform();
+            transform = {tmp_primitive_group->getWorldTransform(), true};
         }
-        VernonLogging.getLogger("ModelEditor").VDebug("face coord mode={}, origin={}", mode, transform.origin);
-        coordinator->setTransform(transform);
+        VernonLogging.getLogger("ModelEditor").VDebug("face coord mode={}, origin={}", mode, transform.first.origin);
+        coordinator->setTransform(transform.first, transform.second);
         coordinator->switchComponentMode(mode);
+        if (tmp_primitive_group)
+            tmp_primitive_group.reset();
         return true;
     }
     return false;
