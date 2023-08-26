@@ -1,7 +1,7 @@
 #include "elastic_body.h"
+#include "logger/logger.h"
 #include "rigid_body.h"
 #include "utils/utils.h"
-#include "logger/logger.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
@@ -137,5 +137,5 @@ void ElasticBody::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float de
     }
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon

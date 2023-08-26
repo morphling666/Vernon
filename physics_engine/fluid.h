@@ -33,7 +33,7 @@ public:
     size_t N;
 };
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
 
 #endif

@@ -7,7 +7,8 @@ namespace PhysicsEngine {
 
 WaveRectangle::WaveRectangle() {}
 
-WaveRectangle::WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::Vector3f &top_right_, const Eigen::Vector3f &ref_dir) {
+WaveRectangle::WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::Vector3f &top_right_,
+                             const Eigen::Vector3f &ref_dir) {
     bottom_left = bottom_left_;
     top_right = top_right_;
     Eigen::Vector3f cross_dir = top_right_ - bottom_left_;
@@ -40,8 +41,8 @@ WaveRectangle &WaveRectangle::operator=(const WaveRectangle &rec) {
 
 WavePacket::WavePacket() {}
 
-WavePacket::WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, float a, float k_min,
-                       float k_max, float delta, float g, float rou)
+WavePacket::WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, float a,
+                       float k_min, float k_max, float delta, float g, float rou)
     : amplitude(a), min_wavenumber(k_min), max_wavenumber(k_max), surface_tension(delta), gravity(g),
       water_density(rou), extent(rec), p1(v1), p2(v2) {
     wavenumber = (k_min + k_max) / 2.0;
@@ -293,8 +294,8 @@ void Liquid::emitWavePacket(int num, float v, float delta_t) {
         int id = allocatePacketID();
         float left = prev_x + v * delta_t;
         WaveRectangle rec1(Eigen::Vector3f(left, 0, -1), Eigen::Vector3f(left + 2.0, 0, 1), Eigen::Vector3f(0, 0, 1));
-        packets[id] =
-            WavePacket(rec1, Eigen::Vector3f(left + 0.9, 0, 1), Eigen::Vector3f(left + 1.1, 0, 1), 2.0, k * 0.5, k * 1.5, 0.072);
+        packets[id] = WavePacket(rec1, Eigen::Vector3f(left + 0.9, 0, 1), Eigen::Vector3f(left + 1.1, 0, 1), 2.0,
+                                 k * 0.5, k * 1.5, 0.072);
     }
     prev_x = prev_x + v * delta_t;
 }
@@ -327,5 +328,5 @@ void Liquid::postprocessStatus() {
     plane->updateVertex(particle);
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
