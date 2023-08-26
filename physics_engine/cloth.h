@@ -36,7 +36,7 @@ public:
     std::unordered_set<int> fixed_points;
 };
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
 
 #endif

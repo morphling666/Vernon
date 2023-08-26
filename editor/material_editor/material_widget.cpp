@@ -37,7 +37,7 @@ void MaterialWidget::initializeGL() {
         std::shared_ptr<Geometry::PolygonMesh> sphere =
             std::make_shared<Geometry::PolygonMesh>("models/capsule/capsule.obj");
         sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
-        sphere->sizeScale(Eigen::Vector3f(0.4, 0.4, 0.4));
+        sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
         // shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f::Zero(), 0.4);
 
         scene->AddObject(sphere);

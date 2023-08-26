@@ -16,9 +16,10 @@ void PhysicalElementFactory::registerPhysicalElement(const std::string &name,
 
 void PhysicalElementFactory::printPhysicalElements() {
     for (auto it = physical_element_library.begin(); it != physical_element_library.end(); ++it) {
-        VernonLogging.getLogger("physicalElementLib").VDebug("physical name: {}, physcial type: ", it->first, it->second->trait);
+        VernonLogging.getLogger("physicalElementLib")
+            .VDebug("physical name: {}, physcial type: ", it->first, it->second->trait);
     }
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon

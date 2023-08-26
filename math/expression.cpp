@@ -1,0 +1,576 @@
+#include "expression.h"
+#include "base_function.h"
+#include "formula.h"
+#include "numeric.h"
+#include <typeindex>
+
+namespace Vernon {
+namespace Symbolic {
+
+AddExpr::AddExpr(const Expression &e1, const Expression &e2) {
+    if (e1.type() == typeid(AddExpr)) {
+        _summands = e1.get<AddExpr>().summands();
+    } else {
+        _summands.emplace_back(e1);
+    }
+    if (e2.type() == typeid(AddExpr)) {
+        AddExpr expr = e2.get<AddExpr>();
+        _summands.insert(_summands.end(), expr._summands.begin(), expr._summands.end());
+    } else {
+        _summands.emplace_back(e2);
+    }
+}
+
+double AddExpr::eval(Enviroment &env) {
+    double result = 0;
+    for (auto &expr : _summands) {
+        result += expr.eval(env);
+    }
+    return result;
+}
+Expression AddExpr::diff(const Symbol &s) {
+    if (!_summands.size())
+        return Expression(0.0);
+    Expression e;
+    for (auto &expr : _summands) {
+        e += expr.diff(s);
+    }
+    return e;
+}
+
+Expression AddExpr::simplify() const {
+    AddExpr r;
+    // 1-element sum:  (a) -> a
+    if (_summands.size() == 1)
+        return _summands.front().simplify();
+
+    // absorb sum of sums: a + (a + a) + a -> a + a + a + a
+    for (auto i = _summands.begin(); i != _summands.end(); ++i) {
+        Expression s = i->simplify();
+        if (s.type() == typeid(AddExpr)) {
+            AddExpr sum = s.get<AddExpr>();
+            r.summands().insert(r.summands().end(), sum.summands().begin(), sum.summands().end());
+        } else
+            r.summands().emplace_back(s);
+    }
+    // collect matrices
+    // int firstm = 1;
+    // SymbolicMatrix m(1,1);
+    // for (auto j = r.summands().begin(); j != r.summands().end();) {
+    //     if (j->type() == typeid(SymbolicMatrix)) {
+    //         if (firstm) {
+    //             m = *CastPtr<const SymbolicMatrix>(*j);
+    //             firstm = 1 - firstm;
+    //         }
+    //         else
+    //             m = m + *CastPtr<const SymbolicMatrix>(*j);
+    //         j = r.summands().erase(j);
+    //     }
+    //     else
+    //         ++j;
+    // }
+    // if (!firstm)
+    //     r.summands().push_back(m.simplify());
+
+    // group common terms
+    for (auto j = r.summands().begin(); j != r.summands().end();) {
+        // numbers will be grouped later
+        if (j->type() == typeid(NumericExpr)) {
+            ++j;
+            continue;
+        }
+        NumericExpr n(1.0);
+        Expression j1 = *j;
+
+        // the leading coefficient of products must be ignored in grouping comparisons
+        if (j1.type() == typeid(ProductExpr)) {
+            ProductExpr j2 = j1.get<ProductExpr>();
+            if (!j2.factors().empty() && j2.factors().front().type() == typeid(NumericExpr)) {
+                // n = Number<void>(j2->factors().front());
+                n = j2.factors().front().get<NumericExpr>();
+                j2.factors().pop_front();
+                j1 = j2.simplify();
+            }
+        }
+        std::list<Expression>::iterator k;
+        for (++(k = j); k != r.summands().end();) {
+            // numbers will be grouped later
+            if (k->type() == typeid(NumericExpr)) {
+                ++k;
+                continue;
+            }
+
+            Expression k1 = *k;
+            NumericExpr coeff(1.0);
+            // the leading coefficient of products must be ignored
+            // in grouping comparisons
+
+            if (k1.type() == typeid(ProductExpr)) {
+                // make a copy of k1
+                ProductExpr k2 = k1.get<ProductExpr>();
+                if (!k2.factors().empty() && k2.factors().front().type() == typeid(NumericExpr)) {
+                    coeff = k2.factors().front().get<NumericExpr>();
+                    k2.factors().pop_front();
+                    k1 = Expression(std::make_shared<ProductExpr>(k2));
+                }
+            }
+            if (j1.isEqual(k1)) {
+                n = n + coeff;
+                k = r.summands().erase(k);
+            } else
+                ++k;
+        }
+        if (n.isZero())
+            j = r.summands().erase(j);
+        else {
+            *(j++) = (n * j1).simplify();
+        }
+    }
+    // move numbers to the back
+    NumericExpr n(0.0);
+    for (auto j = r.summands().begin(); j != r.summands().end();) {
+        if (j->type() == typeid(NumericExpr)) {
+            n = n + j->get<NumericExpr>();
+            j = r.summands().erase(j);
+        } else
+            ++j;
+    }
+    if (!n.isZero())
+        r.summands().push_back(n.simplify());
+    if (!r.summands().size())
+        return Expression(std::make_shared<NumericExpr>(0.0));
+    if (r.summands().size() == 1)
+        return r.summands().front();
+    return Expression(std::make_shared<AddExpr>(r));
+}
+
+bool AddExpr::isEqual(const Expression &e) const {
+    if (type() != e.type())
+        return false;
+    // make a copy of e
+    AddExpr p = e.get<AddExpr>();
+
+    std::list<Expression>::iterator j;
+
+    if (_summands.size() != p.summands().size())
+        return false;
+    for (auto i = _summands.begin(); i != _summands.end(); ++i) {
+        for (j = p.summands().begin(); j != p.summands().end() && *i != *j; ++j)
+            ;
+        if (j == p.summands().end())
+            return false;
+        p.summands().erase(j);
+    }
+
+    return true;
+}
+
+ProductExpr::ProductExpr(const Expression &e1, const Expression &e2) {
+    if (e1.type() == typeid(ProductExpr)) {
+        _factors = e1.get<ProductExpr>().factors();
+    } else {
+        _factors.emplace_back(e1);
+    }
+    if (e2.type() == typeid(ProductExpr)) {
+        ProductExpr expr = e2.get<ProductExpr>();
+        _factors.insert(_factors.end(), expr.factors().begin(), expr.factors().end());
+    } else {
+        _factors.emplace_back(e2);
+    }
+}
+
+bool ProductExpr::isEqual(const Expression &e) const {
+    if (type() != e.type())
+        return false;
+    // make a copy of e
+    ProductExpr p = e.get<ProductExpr>();
+
+    std::list<Expression>::iterator j;
+
+    if (_factors.size() != p.factors().size())
+        return false;
+    for (auto i = _factors.begin(); i != _factors.end(); ++i) {
+        for (j = p.factors().begin(); j != p.factors().end() && *i != *j; ++j)
+            ;
+        if (j == p.factors().end())
+            return false;
+        p.factors().erase(j);
+    }
+
+    return true;
+}
+
+double ProductExpr::eval(Enviroment &env) {
+    double result = 1;
+    for (auto &expr : _factors) {
+        result *= expr.eval(env);
+    }
+    return result;
+}
+
+Expression ProductExpr::diff(const Symbol &s) {
+    if (!_factors.size())
+        return Expression(0.0);
+    if (_factors.size() == 1) {
+        return _factors.front().diff(s);
+    }
+    Expression e;
+    for (auto i = _factors.begin(); i != _factors.end(); ++i) {
+        ProductExpr tmp;
+        for (auto j = _factors.begin(); j != _factors.end(); ++j) {
+            if (i != j)
+                tmp._factors.emplace_back(*j);
+        }
+        e += i->diff(s) * Expression(std::make_shared<ProductExpr>(tmp));
+    }
+    return e;
+}
+
+Expression ProductExpr::simplify() const {
+    std::list<Expression>::const_iterator i;
+    std::list<Expression>::iterator j, k, k1;
+    ProductExpr r;
+
+    // 1-element product:  (a) -> a
+    if (_factors.size() == 1)
+        return _factors.front().simplify();
+
+    for (i = _factors.begin(); i != _factors.end(); ++i) {
+        // absorb product of product: a * (a * a) * a -> a * a * a * a
+        Expression e = i->simplify();
+        if (e.type() == typeid(ProductExpr)) {
+            ProductExpr product = e.get<ProductExpr>();
+            r._factors.insert(r._factors.end(), product._factors.begin(), product._factors.end());
+        } else
+            r._factors.emplace_back(e);
+    }
+
+    // if any matrices appear in the product,
+    // pull everything (commutative) into the matrix
+    // SymbolicMatrix m(1,1,1);
+    // for(j = r._factors.begin(); j != r._factors.end();) {
+    //     // found a matrix
+    //     if(j->type() == typeid(SymbolicMatrix)) {
+    //         int br = 0;
+    //         std::list<Expression>::iterator k;
+    //         m = j->get<SymbolicMatrix>();
+    //         // some terms preceding the matrix must be brought in from the left
+    //         k = j;
+    //         if(j != r._factors.begin())
+    //             for(k-- ; 1;) {
+    //                 // this is the last element so end the loop
+    //                 if (k == r._factors.begin())
+    //                     br = 1;
+    //                 // only multiply with elements that commute, i.e. "scalars"
+    //                 if (k->commute(m)) {
+    //                     m = *k * m;
+    //                     k1 = k;
+    //                     if(k != r._factors.begin())
+    //                         k--;
+    //                     r._factors.erase(k1);
+    //                 }
+    //                 else
+    //                     br = 1;
+    //                 if (br)
+    //                     break;
+    //             }
+    //             // some terms following the matrix must be brought in from the right
+    //             k = j;
+    //             for (++k; k != r._factors.end();)
+    //                 // multiply matrices with matrices
+    //                 if (k->type() == typeid(SymbolicMatrix)) {
+    //                     m = m * k->get<SymbolicMatrix>();
+    //                     k = r._factors.erase(k);
+    //                 }
+    //                 // only multiply with elements that commute, i.e. "scalars"
+    //                 else if (k->commute(m)) {
+    //                     m = m * *k;
+    //                     k = r._factors.erase(k);
+    //                 }
+    //                 else
+    //                     break;
+
+    //             // set *j to the resulting matrix
+    //             *j = m.simplify();
+    //             // set j to the next element after the last non-commuting element
+    //             j = k;
+    //     }
+    //     else
+    //         ++j;
+    // }
+
+    // group common terms
+    for (j = r._factors.begin(); j != r._factors.end(); ++j) {
+        // numbers will be grouped later
+        if (j->type() == typeid(NumericExpr))
+            continue;
+
+        Expression n(1.0);
+        Expression j1 = *j;
+
+        // the exponent in products must be ignored in grouping comparisons
+        if (j1.type() == typeid(PowExpr)) {
+            PowExpr j2 = j1.get<PowExpr>();
+            n = j2.power();
+            j1 = j2.base();
+        }
+
+        for (++(k = j); k != r._factors.end() && j->isCommutative(*k);) {
+            // numbers will be grouped later
+            if (k->type() == typeid(NumericExpr)) {
+                ++k;
+                continue;
+            }
+
+            Expression k1 = *k;
+            Expression power(1.0);
+            // the exponent in products must be ignored in grouping comparisons
+            if (k1.type() == typeid(PowExpr)) {
+                PowExpr k2 = k1.get<PowExpr>();
+                power = k2.power();
+                k1 = k2.base();
+            }
+            if (j1.isEqual(k1)) {
+                n = n + power;
+                k = r._factors.erase(k);
+            } else
+                ++k;
+        }
+        if (n == 0)
+            *j = 1;
+        else if (n == 1)
+            *j = j1;
+        else {
+            *j = (j1 ^ n).simplify();
+        }
+    }
+    // move numbers to the front
+    NumericExpr n(1.0);
+    for (j = r._factors.begin(); j != r._factors.end();) {
+        if (j->type() == typeid(NumericExpr)) {
+            n = n * j->get<NumericExpr>();
+            if (n.isZero())
+                return Expression(0.0);
+            j = r._factors.erase(j);
+        } else
+            ++j;
+    }
+    if (!n.isOne())
+        r._factors.push_front(n.simplify());
+    if (!r._factors.size())
+        return Expression(1.0);
+    if (r._factors.size() == 1)
+        return r._factors.front();
+    return Expression(std::make_shared<ProductExpr>(r));
+}
+
+bool NumericExpr::isZero() const { return (std::any_cast<double>(value) == Math::zero(double())); }
+bool NumericExpr::isOne() const { return (std::any_cast<double>(value) == Math::one(double())); }
+bool NumericExpr::isNegative() const { return (std::any_cast<double>(value) < Math::zero(double())); }
+
+bool NumericExpr::isEqual(const Expression &e) const { return *this == e.get<NumericExpr>(); }
+
+Expression NumericExpr::simplify() const { return Expression(std::make_shared<NumericExpr>(*this)); }
+
+NumericExpr &NumericExpr::operator=(const NumericExpr &expr) {
+    value = expr.value;
+    return *this;
+}
+
+NumericExpr &NumericExpr::operator-() {
+    value = -std::any_cast<double>(value);
+    return *this;
+}
+
+NumericExpr NumericExpr::operator+(const NumericExpr &expr) {
+    if (numericType() != expr.numericType()) {
+        return *this;
+    }
+    double val = std::any_cast<double>(value) + std::any_cast<double>(expr.value);
+    return NumericExpr(val);
+}
+
+NumericExpr &NumericExpr::operator+=(const NumericExpr &expr) {
+    *this = *this + expr;
+    return *this;
+}
+
+NumericExpr NumericExpr::operator-(const NumericExpr &expr) {
+    if (numericType() != expr.numericType()) {
+        return *this;
+    }
+    double val = std::any_cast<double>(value) - std::any_cast<double>(expr.value);
+    return NumericExpr(val);
+}
+
+NumericExpr &NumericExpr::operator-=(const NumericExpr &expr) {
+    *this = *this - expr;
+    return *this;
+}
+
+NumericExpr NumericExpr::operator*(const NumericExpr &expr) {
+    if (numericType() != expr.numericType()) {
+        return *this;
+    }
+    double val = std::any_cast<double>(value) * std::any_cast<double>(expr.value);
+    return NumericExpr(val);
+}
+
+NumericExpr &NumericExpr::operator*=(const NumericExpr &expr) {
+    *this = *this * expr;
+    return *this;
+}
+
+NumericExpr NumericExpr::operator/(const NumericExpr &expr) const {
+    if (numericType() != expr.numericType()) {
+        return *this;
+    }
+    double val = std::any_cast<double>(value) / std::any_cast<double>(expr.value);
+    return NumericExpr(val);
+}
+
+NumericExpr &NumericExpr::operator/=(const NumericExpr &expr) {
+    *this = *this / expr;
+    return *this;
+}
+bool NumericExpr::operator==(const NumericExpr &expr) const {
+    if (numericType() != expr.numericType()) {
+        return false;
+    }
+    return std::any_cast<double>(value) == std::any_cast<double>(expr.value);
+}
+bool NumericExpr::operator>(const NumericExpr &expr) {
+    if (numericType() != expr.numericType()) {
+        return false;
+    }
+    return std::any_cast<double>(value) > std::any_cast<double>(expr.value);
+}
+
+bool NumericExpr::operator<(const NumericExpr &expr) {
+    if (numericType() != expr.numericType()) {
+        return false;
+    }
+    return std::any_cast<double>(value) < std::any_cast<double>(expr.value);
+}
+
+bool NumericExpr::operator>=(const NumericExpr &expr) { return *this > expr || *this == expr; }
+
+bool NumericExpr::operator<=(const NumericExpr &expr) { return *this < expr || *this == expr; }
+
+Expression VarExpr::simplify() const { return Expression(std::make_shared<VarExpr>(*this)); }
+
+bool VarExpr::isEqual(const Expression &e) const {
+    if (e.type() == typeid(AddExpr)) {
+        AddExpr expr = e.get<AddExpr>();
+        if (expr.summands().size() != 1)
+            return false;
+        return isEqual(*expr.summands().begin());
+    }
+    if (e.type() == typeid(ProductExpr)) {
+        ProductExpr expr = e.get<ProductExpr>();
+        if (expr.factors().size() != 1)
+            return false;
+        return isEqual(*expr.factors().begin());
+    }
+    if (e.type() != typeid(VarExpr))
+        return false;
+    if (sym.to_string() == e.get<VarExpr>().to_string())
+        return true;
+    return false;
+}
+
+Expression VarExpr::diff(const Symbol &s) {
+    if (s.to_string() == sym.to_string()) {
+        Expression e(std::make_shared<NumericExpr>(1.0));
+        return e;
+    } else {
+        Expression e(std::make_shared<NumericExpr>(0.0));
+        return e;
+    }
+}
+
+Expression::Expression(const Symbol &s) { expr = std::make_shared<VarExpr>(s); }
+
+Expression::Expression(const Expression &e) { *this = e; }
+
+Expression &Expression::operator=(const Expression &e) {
+    expr = e.expr->clone();
+    return *this;
+}
+
+const std::type_info &Expression::type() const { return expr->type(); }
+
+std::string Expression::to_string() const { return expr->to_string(); }
+
+bool Expression::isEqual(const Expression &e) const { return expr->isEqual(e); }
+
+double Expression::eval(Enviroment &env) { return expr->eval(env); }
+
+Expression Expression::simplify() const {
+    return expr->simplify();
+    // return *this;
+}
+
+Expression Expression::diff(const Symbol &s, int degree) {
+    Expression e;
+    BaseExpr *ptr = expr.get();
+    while (degree--) {
+        e = ptr->diff(s);
+        ptr = e.expr.get();
+    }
+    return e;
+}
+
+Expression Expression::operator-() const { return Expression(std::make_shared<ProductExpr>(Expression(-1.0), *this)); }
+
+Expression Expression::operator+(const Expression &e) {
+    return (expr == nullptr) ? e : Expression(std::make_shared<AddExpr>(*this, e));
+}
+
+Expression operator+(Expression &e1, Symbol &s) { return Expression(std::make_shared<AddExpr>(e1, Expression(s))); }
+
+Expression Expression::operator-(const Expression &e) {
+    return (expr == nullptr) ? -e : Expression(std::make_shared<AddExpr>(*this, -e));
+}
+
+Expression Expression::operator*(const Expression &e) {
+    return (expr == nullptr) ? e : Expression(std::make_shared<ProductExpr>(*this, e));
+}
+
+Expression Expression::operator*(Symbol &s) { return Expression(std::make_shared<ProductExpr>(*this, Expression(s))); }
+
+Expression operator*(NumericExpr &e1, Expression &e2) {
+    Expression num_expr(std::make_shared<NumericExpr>(e1));
+    return Expression(std::make_shared<ProductExpr>(num_expr, e2));
+}
+
+Expression Expression::operator/(const Expression &e) const {
+    return Expression(std::make_shared<ProductExpr>(*this, Expression(std::make_shared<PowExpr>(e, -1.0))));
+}
+
+Expression Expression::operator^(const Expression &e) { return Expression(std::make_shared<PowExpr>(*this, e)); }
+
+Expression &Expression::operator+=(const Expression &e) {
+    if (expr == nullptr) {
+        expr = e.expr;
+    } else
+        expr = std::make_shared<AddExpr>(*this, e);
+    return *this;
+}
+
+Expression &Expression::operator*=(const Expression &e) {
+    if (expr == nullptr) {
+        expr = e.expr;
+    } else
+        expr = std::make_shared<ProductExpr>(*this, e);
+    return *this;
+}
+
+bool Expression::operator==(const Expression &e) { return expr->isEqual(e); }
+
+bool Expression::operator==(double val) { return *this == Expression(val); }
+
+bool Expression::operator!=(const Expression &e) const { return !expr->isEqual(e); }
+
+} // namespace Symbolic
+} // namespace Vernon

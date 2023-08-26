@@ -9,7 +9,7 @@
 namespace Vernon {
 namespace Robotics {
 
-URDFLoader::URDFLoader(const std::string &filename) { urdfParser(filename); }
+URDFLoader::URDFLoader(const std::string &filename) : urdf_path(filename) { urdfParser(filename); }
 
 void URDFLoader::urdfParser(const std::string &filename) {
     tinyxml2::XMLDocument doc;
@@ -93,8 +93,14 @@ void URDFLoader::operator>>(Robot &robot) {
                 sphere->applyMaterial(material);
                 link->addGeometry(sphere);
             } else if (geo_type == "mesh") {
-                std::shared_ptr<Geometry::PolygonMesh> mesh =
-                    std::make_shared<Geometry::PolygonMesh>(visual.geometry.mesh_info.value().first);
+                int pos;
+                std::string path = visual.geometry.mesh_info.value().first;
+                if ((pos = urdf_path.find_last_of('/')) != std::string::npos) {
+                    path = urdf_path.substr(0, pos) + '/' + path;
+                }
+                std::cout << "path=" << path << std::endl;
+                std::shared_ptr<Geometry::PolygonMesh> mesh = std::make_shared<Geometry::PolygonMesh>(path);
+                mesh->scale(visual.geometry.mesh_info.value().second);
                 mesh->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 mesh->_name = geo_name;
                 mesh->applyMaterial(material);
@@ -163,6 +169,7 @@ URDFLink URDFLoader::linkParser(tinyxml2::XMLElement *link_elem) {
     while (inertial_node) {
         std::string in_type(inertial_node->Value());
         tinyxml2::XMLElement *inertial_elem = inertial_node->ToElement();
+        std::cout << "link intype=" << in_type << std::endl;
         if (in_type == "inertial") {
             link.inertial = inertialParser(inertial_elem);
         } else if (in_type == "visual") {
@@ -201,12 +208,14 @@ URDFTransmission URDFLoader::transmissionParser(tinyxml2::XMLElement *transmissi
     URDFTransmission transmission;
     if (!transmission_elem)
         return transmission;
-    std::string type(transmission_elem->Attribute("type"));
-    std::cout << "transmition type=" << type << std::endl;
-    transmission.type = type;
-    std::string name(transmission_elem->Attribute("name"));
-    std::cout << "transmition name=" << name << std::endl;
-    transmission.name = name;
+    if (transmission_elem->Attribute("type")) {
+        transmission.type = transmission_elem->Attribute("type");
+        std::cout << "transmition type=" << transmission.type << std::endl;
+    }
+    if (transmission_elem->Attribute("name")) {
+        transmission.name = transmission_elem->Attribute("name");
+        std::cout << "transmition name=" << transmission.name << std::endl;
+    }
     tinyxml2::XMLNode *inertial_node = transmission_elem->FirstChild();
     while (inertial_node) {
         std::string in_type(inertial_node->Value());
@@ -274,15 +283,20 @@ URDFInertial URDFLoader::inertialParser(tinyxml2::XMLElement *inertial_elem) {
         } else if (in_type == "inertia") {
             if (inertial_elem->Attribute("ixx")) {
                 inertial.inertia(0, 0) = std::stod(inertial_elem->Attribute("ixx"));
-            } else if (inertial_elem->Attribute("ixy")) {
+            }
+            if (inertial_elem->Attribute("ixy")) {
                 inertial.inertia(0, 1) = inertial.inertia(1, 0) = std::stod(inertial_elem->Attribute("ixy"));
-            } else if (inertial_elem->Attribute("ixz")) {
+            }
+            if (inertial_elem->Attribute("ixz")) {
                 inertial.inertia(0, 2) = inertial.inertia(2, 0) = std::stod(inertial_elem->Attribute("ixz"));
-            } else if (inertial_elem->Attribute("iyy")) {
+            }
+            if (inertial_elem->Attribute("iyy")) {
                 inertial.inertia(1, 1) = std::stod(inertial_elem->Attribute("iyy"));
-            } else if (inertial_elem->Attribute("iyz")) {
+            }
+            if (inertial_elem->Attribute("iyz")) {
                 inertial.inertia(1, 2) = inertial.inertia(2, 1) = std::stod(inertial_elem->Attribute("iyz"));
-            } else if (inertial_elem->Attribute("izz")) {
+            }
+            if (inertial_elem->Attribute("izz")) {
                 inertial.inertia(2, 2) = std::stod(inertial_elem->Attribute("izz"));
             }
             std::cout << "inertia=" << inertial.inertia << std::endl;
