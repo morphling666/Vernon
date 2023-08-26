@@ -1,6 +1,6 @@
 #include "cloth.h"
-#include "rigid_body.h"
 #include "logger/logger.h"
+#include "rigid_body.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
@@ -56,7 +56,8 @@ void Cloth::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t)
             for (auto it = points.begin(); it != points.end(); ++it) {
                 int i = it->first;
                 if (fixed_points.find(i) == fixed_points.end() && rigid->sbb.isInBox(points[i])) {
-                    Eigen::Vector3f delta_v = (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
+                    Eigen::Vector3f delta_v =
+                        (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
                     delta_v *= dampling;
                     velocity[i] += delta_v;
                     points[i] = centroid + r * (points[i] - centroid).normalized();
@@ -173,5 +174,5 @@ void Cloth::PBDSolver(float delta_t) {
     }
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon

@@ -37,5 +37,5 @@ void Motion::update() {
     }
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon

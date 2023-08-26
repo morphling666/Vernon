@@ -232,7 +232,7 @@ public:
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
     }
-    void sizeScale(const Eigen::Vector3f &s) {
+    void scaleFromCentroid(const Eigen::Vector3f &s) {
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             Eigen::Vector3f dist = it->second->position - centroid;
             dist.x() *= s.x();
@@ -240,8 +240,7 @@ public:
             dist.z() *= s.z();
             it->second->position = centroid + dist;
         }
-        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
-        buildHierachyBoundBox();
+        meshUpdate();
     }
     void meshUpdate() {
         for (auto it = face_map.begin(); it != face_map.end(); ++it) {

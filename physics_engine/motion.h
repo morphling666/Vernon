@@ -25,7 +25,7 @@ private:
     float frame_interval;
 };
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
 
 #endif // MOTION_H

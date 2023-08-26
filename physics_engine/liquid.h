@@ -84,7 +84,7 @@ public:
     std::unordered_set<int> packet_id_usage;
 };
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
 
 #endif
