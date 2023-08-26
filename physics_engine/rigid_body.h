@@ -45,7 +45,7 @@ struct RigidBody : public PhysicalElement {
     Utils::SphereBoundBox3f sbb;
 };
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
 
 #endif

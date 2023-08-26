@@ -150,5 +150,5 @@ void Fluid::postprocessStatus() {
     plane->updateVertex(particle);
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon

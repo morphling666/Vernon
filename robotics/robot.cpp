@@ -11,11 +11,11 @@ Robot::Robot(const std::string &filename) {
     for (auto it = _skeleton.getJoints().begin(); it != _skeleton.getJoints().end(); ++it) {
         if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
             std::cout << "cotinuous" << std::endl;
-            _skeleton.getTransformSystem().rotateWithRefCoord(joint->_name, PI / 8, Eigen::Vector3f(0, -1, 0),
+            _skeleton.getTransformSystem().rotateWithRefCoord(joint->_name, PI / 16, Eigen::Vector3f(0, -1, 0),
                                                               joint->transform, Utils::UpdateOrigin);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
             std::cout << "revolute" << std::endl;
-            _skeleton.getTransformSystem().rotateWithRefCoord(joint->_name, PI / 8, Eigen::Vector3f(0, -1, 0),
+            _skeleton.getTransformSystem().rotateWithRefCoord(joint->_name, PI / 16, Eigen::Vector3f(0, -1, 0),
                                                               joint->transform, Utils::UpdateOrigin);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
             std::cout << "prismatic" << std::endl;

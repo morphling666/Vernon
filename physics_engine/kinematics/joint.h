@@ -19,6 +19,7 @@ public:
     std::string &childLinkName() { return child_link_name; }
     std::string &parentLinkName() { return parent_link_name; }
     virtual ~VernonJoint() {}
+
 protected:
     std::string parent_link_name;
     std::string child_link_name;
@@ -38,7 +39,8 @@ public:
 
 class PrismaticJoint : public VernonJoint {
 public:
-    PrismaticJoint(const std::string &name, const Eigen::Vector3f &dir, const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
+    PrismaticJoint(const std::string &name, const Eigen::Vector3f &dir,
+                   const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
         : VernonJoint(name), direction(dir), origin(pos) {
         DOF = 1;
     }
@@ -76,7 +78,8 @@ public:
 
 class PlanarJoint : public VernonJoint {
 public:
-    PlanarJoint(const std::string &name, const Eigen::Vector3f &normal_, const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
+    PlanarJoint(const std::string &name, const Eigen::Vector3f &normal_,
+                const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
         : VernonJoint(name), normal(normal_), origin(pos) {
         DOF = 2;
     }
@@ -94,6 +97,7 @@ public:
     void setMass(double mass) { _mass = mass; }
     void setInertia(const Eigen::Matrix3f &inertia) { _inertia = inertia; }
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> &getGeometry() { return geometry; }
+
 protected:
     double _mass;
     Eigen::Matrix3f _inertia;
@@ -120,6 +124,7 @@ public:
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> &getJoints() { return joints; }
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> &getLinks() { return links; }
     Utils::TransformTreeSystem<Primitive> &getTransformSystem() { return system; }
+
 protected:
     void updateTransform(const std::string &node_name, bool is_link);
     Utils::DirectedGraph<std::string> joint_link_graph;
@@ -134,8 +139,8 @@ protected:
     Eigen::VectorXd joint_angle;
 };
 
-} // namespace Kinematic
-}
+} // namespace Kinematics
+} // namespace PhysicsEngine
 } // namespace Vernon
 
 #endif

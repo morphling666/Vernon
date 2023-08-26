@@ -209,5 +209,5 @@ void RigidBody::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delt
     }
 }
 
-}
+} // namespace PhysicsEngine
 } // namespace Vernon
