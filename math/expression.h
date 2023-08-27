@@ -17,11 +17,13 @@ class Enviroment;
 class Symbol;
 class NumericExpr;
 class Equation;
-
+typedef std::list<Equation> Equations;
+typedef std::list<Equations> PatternMatches;
 class SymbolicInterface {
 public:
     virtual std::string to_string() const = 0;
     virtual Expression diff(const Symbol &s) = 0;
+    virtual Expression integrate(const Symbol &s) = 0;
     virtual Expression simplify() const = 0;
     virtual double eval(Enviroment &env) = 0;
     virtual ~SymbolicInterface() {}
@@ -75,8 +77,11 @@ public:
     const std::type_info &type() const;
     bool isCommutative(const Expression &e) const { return true; }
     Expression diff(const Symbol &s, int degree = 1);
+    Expression integrate(const Symbol &s, int degree = 1) const;
     Expression simplify() const;
-    Expression substitute(const Expression &x, const Expression &y, int &n) {}
+    Expression substitute(const Expression &x, const Expression &y, int &n) { return Expression{}; }
+    PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
+    PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     bool isEqual(const Expression &e) const;
     std::string to_string() const;
     Expression operator-() const;
@@ -87,11 +92,11 @@ public:
     template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression operator*(T val);
     Expression operator*(Symbol &s);
     Expression operator/(const Expression &e) const;
-    Expression operator^(const Expression &e);
+    Expression operator^(const Expression &e) const;
     Expression &operator+=(const Expression &e);
     Expression &operator*=(const Expression &e);
-    bool operator==(double val);
-    bool operator==(const Expression &e);
+    bool operator==(double val) const;
+    bool operator==(const Expression &e) const;
     bool operator!=(const Expression &e) const;
     // operator +
     template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
@@ -102,9 +107,16 @@ public:
     // operator *
     template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
     friend Expression operator*(Symbol &s, T val);
-    // template<typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
-    // friend Expression operator*(T val, Symbol &s);
+    template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
+    friend Expression operator*(T val, const Symbol &s);
+    template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
+    friend Expression operator*(T val, const Expression &e);
     friend Expression operator*(NumericExpr &e1, Expression &e2);
+    template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
+    friend Expression operator/(T val, const Expression &e);
+    friend Expression operator^(const Symbol &s, const Expression &e);
+    template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
+    friend Expression operator^(const Symbol &s, T val);
     ~Expression() {}
 
 protected:
@@ -119,6 +131,9 @@ public:
     virtual std::shared_ptr<BaseExpr> clone() const { return std::make_shared<BaseExpr>(*this); }
     Expression simplify() const { return Expression{}; }
     Expression diff(const Symbol &s) { return Expression{}; }
+    Expression integrate(const Symbol &s) { return Expression{}; };
+    virtual PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
+    virtual PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     virtual const std::type_info &type() const { return typeid(*this); }
     std::string to_string() const { return ""; }
     virtual ~BaseExpr() {}
@@ -133,6 +148,9 @@ public:
     double eval(Enviroment &env);
     std::list<Expression> &summands() { return _summands; }
     Expression diff(const Symbol &s);
+    Expression integrate(const Symbol &s);
+    PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
+    PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     Expression simplify() const;
     std::string to_string() const {
         std::string sum("(");
@@ -158,6 +176,9 @@ public:
     bool isEqual(const Expression &e) const;
     double eval(Enviroment &env);
     Expression diff(const Symbol &s);
+    Expression integrate(const Symbol &s);
+    PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
+    PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     Expression simplify() const;
     std::list<Expression> &factors() { return _factors; }
     std::string to_string() const {
@@ -191,6 +212,7 @@ public:
     const std::type_info &numericType() const { return value.type(); }
     double eval(Enviroment &env) { return std::any_cast<double>(value); }
     Expression diff(const Symbol &s) { return Expression(std::make_shared<NumericExpr>(0.0)); }
+    Expression integrate(const Symbol &s);
     std::string to_string() const { return std::to_string(std::any_cast<double>(value)); }
     Expression simplify() const;
     NumericExpr &operator=(const NumericExpr &expr);
@@ -218,9 +240,11 @@ public:
     VarExpr(const Symbol &s) : sym(s) {}
     std::shared_ptr<BaseExpr> clone() const { return std::make_shared<VarExpr>(*this); }
     Expression simplify() const;
+    PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
     bool isEqual(const Expression &e) const;
     double eval(Enviroment &env) { return env.getVal(sym); }
     Expression diff(const Symbol &s);
+    Expression integrate(const Symbol &s);
     std::string to_string() const { return sym.to_string(); }
 
 protected:
@@ -247,10 +271,16 @@ template <typename T> Expression operator*(Symbol &s, T val) {
     return Expression(std::make_shared<ProductExpr>(Expression(s), Expression(val)));
 }
 
-// template<typename T, typename std::enable_if_t<std::is_arithmetic_v<T>, T>>
-// Expression operator*(T val, Symbol &s) {
-//     return Expression(std::make_shared<ProductExpr>(Expression(s), Expression(val)));
-// }
+template <typename T> Expression operator*(T val, const Symbol &s) { return s * val; }
+
+template <typename T> Expression operator*(T val, const Expression &e) { return e * val; }
+
+template <typename T> Expression operator/(T val, const Expression &e) {
+    Expression div = e ^ Expression(-1);
+    return div * Expression(val);
+}
+
+template <typename T> Expression operator^(const Symbol &s, T val) { return Expression(s) ^ Expression(val); }
 
 } // namespace Symbolic
 } // namespace Vernon
