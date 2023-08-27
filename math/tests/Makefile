@@ -5,7 +5,7 @@ CXX_FLAGS:=-std=c++17 -O2 -I. -I../.. -I/usr/local/Cellar/opencv/4.8.0_1/include
 TARGET:=autodiff_test
 
 PHONG: $(TARGET)
-autodiff_test: autodiff_test.cpp ../expression.cpp ../base_function.cpp
+autodiff_test: autodiff_test.cpp ../expression.cpp ../base_function.cpp ../formula.cpp
 	$(CXX) -o $@ $(CXX_FLAGS) $^
 
 clean:
