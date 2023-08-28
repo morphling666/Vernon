@@ -67,3 +67,46 @@ int main() {
     test_integrate();
     return 0;
 }
+
+class Number {
+public:
+    template <typename NumType> Number(NumType val) { _value = std::make_unique<NumberStorage<NumType>>(val); }
+    bool has_value() const { return _value != nullptr; }
+    const std::type_info &type() const { return _value ? _value->type() : typeid(void); }
+    template <typename NumType> NumType cast() {
+        auto tmp = dynamic_cast<NumberStorage<NumType> *>(_value.get());
+        return static_cast<NumType>(tmp->value);
+    }
+    Number &operator=(const Number &num) {
+        _value = num._value->clone();
+        return *this;
+    }
+    template <typename NumType> Number &operator=(NumType val) {
+        _value = std::make_unique<NumberStorage<NumType>>(val);
+        return *this;
+    }
+    template <typename NumType> Number operator+(NumType val) {
+        auto v = _value->add(val);
+    }
+
+private:
+    struct StorageBase {
+        virtual ~StorageBase() = default;
+        virtual const std::type_info &type() const = 0;
+        virtual std::unique_ptr<StorageBase> clone() const = 0;
+        virtual std::unique_ptr<StorageBase> add(const std::unique_ptr<StorageBase> &a) const = 0;
+    };
+    template <typename NumType> struct NumberStorage : public StorageBase {
+    public:
+        NumberStorage() {}
+        NumberStorage(NumType val) : value(val) {}
+        const std::type_info &type() const override { return typeid(NumType); }
+        std::unique_ptr<StorageBase> clone() const override { return std::make_unique<NumberStorage<NumType>>(value); }
+        std::unique_ptr<StorageBase> add(const std::unique_ptr<StorageBase> &a) const override {
+            
+        };
+        NumType value;
+    };
+    std::unique_ptr<StorageBase> _value;
+};
+
