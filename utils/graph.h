@@ -92,6 +92,7 @@ public:
     void deleteNode(const NodeType &id) {
         if (graph_nodes.find(id) != graph_nodes.end()) {
             for (auto it = adjacent_table[id].begin(); it != adjacent_table[id].end(); ++it) {
+                --graph_nodes[it->first]->in_degree;
                 delete it->second;
             }
             adjacent_table.erase(id);
@@ -99,6 +100,7 @@ public:
                 NodeType out_id = out_it->first;
                 for (auto in_it = adjacent_table[out_id].begin(); in_it != adjacent_table[out_id].end(); ++in_it) {
                     if (in_it->first == id) {
+                        --graph_nodes[out_id]->out_degree;
                         delete in_it->second;
                         break;
                     }
