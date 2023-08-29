@@ -20,7 +20,14 @@ public:
 enum PhaseStatus { PHASE_READY, PHASE_INFLIGHT, PHASE_END};
 class Phase {
 public:
-    Phase(const std::string &name, int vpipe_id): _name(name), virtual_pipe_id(vpipe_id), is_exit(false) {}
+    Phase(const std::string &name): _name(name), is_exit(false) {
+        enter = [&]() {
+            return true;
+        };
+        exit = [&]() {
+            return true;
+        };
+    }
     const std::string &name() { return _name; }
     PhaseStatus status() const { return _status; }
     void setStatus(PhaseStatus status) { _status = status; }
@@ -28,6 +35,8 @@ public:
     void pipeExit() { is_exit = true; }
     bool shouldExit() { return is_exit; }
 protected:
+    std::function<bool()> enter;
+    std::function<bool()> exit;
     Workloads _workloads;
     PhaseStatus _status;
     const std::string _name;
@@ -92,7 +101,7 @@ struct KernelConfig {
 
 class DMAPhase : public Phase {
 public:
-    DMAPhase(const std::string &name, int vpipe_id, int load_bytes): Phase(name, vpipe_id), _load_bytes(load_bytes) {
+    DMAPhase(const std::string &name, int load_bytes): Phase(name), _load_bytes(load_bytes) {
         ISA::TMALDG(_workloads, _load_bytes);
     }
 protected:
@@ -101,7 +110,7 @@ protected:
 
 class MMAPhase : public Phase {
 public:
-    MMAPhase(const std::string &name, int vpipe_id, int macs): Phase(name, vpipe_id), _macs(macs) {
+    MMAPhase(const std::string &name, int macs): Phase(name), _macs(macs) {
         ISA::HGMMA(_workloads, _macs);
     }
 protected:
@@ -110,7 +119,7 @@ protected:
 
 class EpilogPhase : public Phase  {
 public:
-    EpilogPhase(const std::string &name, int vpipe_id, int store_bytes): Phase(name, vpipe_id), _store_bytes(store_bytes) {
+    EpilogPhase(const std::string &name, int store_bytes): Phase(name), _store_bytes(store_bytes) {
         ISA::TMASTG(_workloads, _store_bytes);
     }
 protected:
@@ -124,24 +133,22 @@ public:
     }
     void kernelLaunch(PhaseGraph &graph) {
         int load_tile_bytes = _config.tile_size.tile_k * (_config.tile_size.tile_m + _config.tile_size.tile_n);
+        int k_iter =  _config.gemm_size.k / _config.tile_size.tile_k;
         int macs = _config.tile_size.tile_m * _config.tile_size.tile_n;
         int store_bytes = _config.tile_size.tile_m * _config.tile_size.tile_n;
         for (int i = 0; i < total_tile_num; ++i) {
-            graph.buildPhase<DMAPhase>("dma_"+std::to_string(i), 0, load_tile_bytes);
-            graph.buildPhase<DMAPhase>("mma_"+std::to_string(i), 1, macs);
-            graph.buildPhase<DMAPhase>("epilog_"+std::to_string(i), 2, store_bytes);
-            graph.addDependency("dma_"+std::to_string(i), "mma_"+std::to_string(i));
-            graph.addDependency("mma_"+std::to_string(i), "epilog_"+std::to_string(i));
-            if (i) {
-                graph.addDependency("dma_"+std::to_string(i-1), "dma_"+std::to_string(i));
-                graph.addDependency("mma_"+std::to_string(i-1), "mma_"+std::to_string(i));
-                graph.addDependency("epilog_"+std::to_string(i-1), "epilog_"+std::to_string(i));
+            for (int k = 0; k < k_iter; ++k) {
+                graph.buildPhase<DMAPhase>("dma_"+std::to_string(i) + "_" + std::to_string(k), load_tile_bytes);
+                graph.buildPhase<DMAPhase>("mma_"+std::to_string(i) + "_" + std::to_string(k), macs);
+                if (k) {
+                    graph.addDependency("dma_"+std::to_string(i) + "_" + std::to_string(k-1),
+                                "dma_"+std::to_string(i) + "_" + std::to_string(k));
+                    graph.addDependency("mma_"+std::to_string(i) + "_" + std::to_string(k-1),
+                                "mma_"+std::to_string(i) + "_" + std::to_string(k));
+                }
             }
-            if (i == total_tile_num - 1) {
-                graph.getPhase("dma_"+std::to_string(i))->pipeExit();
-                graph.getPhase("mma_"+std::to_string(i))->pipeExit();
-                graph.getPhase("epilog_"+std::to_string(i))->pipeExit();
-            }
+            graph.buildPhase<DMAPhase>("epilog_"+std::to_string(i), store_bytes);
+            graph.addDependency("mma_"+std::to_string(i) + "_" + std::to_string(k_iter-1), "epilog_"+std::to_string(i));
         }
     }
 protected:
