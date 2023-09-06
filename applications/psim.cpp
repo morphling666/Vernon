@@ -17,26 +17,39 @@ public:
         workload[DRAM_WRITE] += bytes;
     }
 };
+
+struct BlockIdx {
+    int x;
+    int y;
+    int z;
+    int w;
+};
+
 enum PhaseStatus { PHASE_READY, PHASE_INFLIGHT, PHASE_END};
 class Phase {
 public:
-    Phase(const std::string &name): _name(name), is_exit(false) {
-        enter = [&]() {
+    Phase(const std::string &name): _name(name), is_exit(false), _priority(0) {
+        enter = [&](const BlockIdx& idx) {
             return true;
         };
-        exit = [&]() {
+        exit = [&](const BlockIdx& idx) {
             return true;
         };
     }
+    int priority() { return _priority; }
     const std::string &name() { return _name; }
     PhaseStatus status() const { return _status; }
     void setStatus(PhaseStatus status) { _status = status; }
+    BlockIdx blockIdx() const { return block_idx; }
+    void setBlockIdx(const BlockIdx &idx) { block_idx = idx; }
     Workloads &workloads() { return _workloads; }
     void pipeExit() { is_exit = true; }
     bool shouldExit() { return is_exit; }
+    std::function<bool(const BlockIdx& idx)> enter;
+    std::function<bool(const BlockIdx& idx)> exit;
 protected:
-    std::function<bool()> enter;
-    std::function<bool()> exit;
+    BlockIdx block_idx;
+    int _priority;
     Workloads _workloads;
     PhaseStatus _status;
     const std::string _name;
@@ -67,7 +80,7 @@ public:
     }
     void deletePhase(const std::shared_ptr<Phase> &phase) {
         graph.deleteNode(phase->name());
-        phase_map.erase(phase->name());
+        // phase_map.erase(phase->name());
     }
     bool isEmpty() {
         return graph.nodes().size()? false: true;
@@ -140,6 +153,21 @@ public:
             for (int k = 0; k < k_iter; ++k) {
                 graph.buildPhase<DMAPhase>("dma_"+std::to_string(i) + "_" + std::to_string(k), load_tile_bytes);
                 graph.buildPhase<DMAPhase>("mma_"+std::to_string(i) + "_" + std::to_string(k), macs);
+                graph.addDependency("dma_"+std::to_string(i) + "_" + std::to_string(k),
+                                    "mma_"+std::to_string(i) + "_" + std::to_string(k));
+                graph.getPhase("dma_"+std::to_string(i) + "_" + std::to_string(k))->enter = [i,k, &graph](const BlockIdx& idx) {
+                    bool same_cta = true;
+                    if (k > 0) {
+                        std::shared_ptr<Phase> phase = graph.getPhase("dma_"+std::to_string(i) + "_" + std::to_string(k-1));
+                        same_cta = phase->blockIdx().x == idx.x && phase->blockIdx().y == idx.y && phase->blockIdx().z == idx.z;
+                    }
+                    return same_cta && idx.w == 0;
+                };
+                graph.getPhase("mma_"+std::to_string(i) + "_" + std::to_string(k))->enter = [i,k, &graph](const BlockIdx& idx) {
+                    std::shared_ptr<Phase> phase = graph.getPhase("dma_"+std::to_string(i) + "_" + std::to_string(k));
+                    bool same_cta = phase->blockIdx().x == idx.x && phase->blockIdx().y == idx.y && phase->blockIdx().z == idx.z;
+                    return same_cta && idx.w != 0;
+                };
                 if (k) {
                     graph.addDependency("dma_"+std::to_string(i) + "_" + std::to_string(k-1),
                                 "dma_"+std::to_string(i) + "_" + std::to_string(k));
@@ -148,6 +176,11 @@ public:
                 }
             }
             graph.buildPhase<DMAPhase>("epilog_"+std::to_string(i), store_bytes);
+            graph.getPhase("epilog_"+std::to_string(i))->enter = [i, k_iter, &graph](const BlockIdx& idx) {
+                std::shared_ptr<Phase> phase = graph.getPhase("mma_"+std::to_string(i) + "_" + std::to_string(k_iter-1));
+                bool same_cta = phase->blockIdx().x == idx.x && phase->blockIdx().y == idx.y && phase->blockIdx().z == idx.z;
+                return same_cta && idx.w == phase->blockIdx().w;
+            };
             graph.addDependency("mma_"+std::to_string(i) + "_" + std::to_string(k_iter-1), "epilog_"+std::to_string(i));
         }
     }
@@ -158,25 +191,11 @@ protected:
 
 struct Pipe {
     Pipe(): is_free(true) {}
-    Pipe(const Pipe &pipe) {
-        is_free = pipe.is_free;
-        phase = pipe.phase;
-        time_cost = pipe.time_cost;
-        resources = pipe.resources;
-        remain = pipe.remain;
-    }
-    Pipe &operator=(const Pipe &pipe) {
-        is_free = pipe.is_free;
-        phase = pipe.phase;
-        time_cost = pipe.time_cost;
-        resources = pipe.resources;
-        remain = pipe.remain;
-        return *this;
-    }
     void registerPhase(const std::shared_ptr<Phase> &p) {
         phase = p;
         remain = p->workloads();
         is_free = false;
+        p->setBlockIdx(idx);
     }
     void launchPhase() {
         double max_time = 0;
@@ -213,11 +232,20 @@ struct Pipe {
     std::shared_ptr<Phase> phase;
     Resources resources;
     Workloads remain;
+    BlockIdx idx;
 };
 
 struct SM {
     SM(int pipes_no = 3) {
         pipes.resize(pipes_no);
+    }
+    void assignPipeId() {
+        for (int i = 0; i < pipes.size(); ++i) {
+            pipes[i].idx.x = id;
+            pipes[i].idx.y = 0;
+            pipes[i].idx.z = 0;
+            pipes[i].idx.w = i;
+        }
     }
     void allocateResource() {
         Workloads workloads;
@@ -242,6 +270,7 @@ struct SM {
     }
     std::vector<Pipe> pipes;
     Resources resources;
+    int id;
 };
 
 class GPU {
@@ -250,8 +279,11 @@ public:
         resources[DRAM_READ] = 10000;
         resources[MATH] = 10000;
         resources[DRAM_WRITE] = 10000;
+        int index = 0;
         sms.resize(sm_no);
         for (auto &sm: sms) {
+            sm.id = index++;
+            sm.assignPipeId();
             sm.resources[DRAM_READ] = resources[DRAM_READ] / sm_no;
             sm.resources[MATH] = resources[MATH] / sm_no;
             sm.resources[DRAM_WRITE] = resources[DRAM_WRITE] / sm_no;
@@ -307,9 +339,15 @@ public:
         while (!graph.isEmpty()) {
             std::vector<std::shared_ptr<Phase>> ready_phase = graph.getReadyPhase();
             std::vector<Pipe *> free_pipes = _gpu.getFreePipe();
-            for (int i = 0; i < free_pipes.size(); ++i) {
-                if (i < ready_phase.size())
-                    free_pipes[i]->registerPhase(ready_phase[i]);
+            std::cout<<"start schedule:" << std::endl;
+            for (int i = 0; i < ready_phase.size(); ++i) {
+                for (int j = 0; j < free_pipes.size(); ++j) {
+                    if (free_pipes[j]->is_free && ready_phase[i]->enter(free_pipes[j]->idx)) {
+                        std::cout<<"schedule " << ready_phase[i]->name() << " on x="<<free_pipes[j]->idx.x<<",y="<<free_pipes[j]->idx.y<<",z="<<free_pipes[j]->idx.z<<",w="<<free_pipes[j]->idx.w<<std::endl;
+                        free_pipes[j]->registerPhase(ready_phase[i]);
+                        break;
+                    }
+                }
             }
             _gpu.allocateResource();
             double min_cost = _gpu.launch();
@@ -334,9 +372,12 @@ protected:
 int main() {
     GPU gpu(10);
     KernelConfig config;
-    config.gemm_size.m = 1024;
-    config.gemm_size.n = 512;
-    config.gemm_size.k = 1024;
+    // config.gemm_size.m = 1024;
+    // config.gemm_size.n = 512;
+    // config.gemm_size.k = 1024;
+    config.gemm_size.m = 256;
+    config.gemm_size.n = 256;
+    config.gemm_size.k = 128;
     config.tile_size.tile_m = 128;
     config.tile_size.tile_n = 128;
     config.tile_size.tile_k = 64;
