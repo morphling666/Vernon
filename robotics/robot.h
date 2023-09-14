@@ -2,7 +2,9 @@
 #ifndef ROBOT_H
 #define ROBOT_H
 
-#include "physics_engine/kinematics/joint.h"
+// #include "physics_engine/kinematics/joint.h"
+
+#include "physics_engine/multibody.h"
 
 namespace Vernon {
 
@@ -23,6 +25,7 @@ protected:
     Eigen::VectorXd state_vector;
     Eigen::VectorXd input_vector;
     PhysicsEngine::Kinematics::Skeleton _skeleton;
+    std::unique_ptr<PhysicsEngine::MultiBody> multibody;
 };
 
 } // namespace Robotics

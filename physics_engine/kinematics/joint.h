@@ -14,6 +14,7 @@ class VernonLink;
 class VernonJoint : public Primitive {
 public:
     VernonJoint(const std::string &name) : Primitive(name), DOF(0) {}
+    int degreeOfFreedom() { return DOF; }
     void render() {}
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
     std::string &childLinkName() { return child_link_name; }
@@ -45,6 +46,7 @@ public:
         DOF = 1;
     }
     void setAxis(const Eigen::Vector3f &axis) { direction = axis; }
+    Eigen::Vector3f axis() const { return direction; }
 
 protected:
     Eigen::Vector3f direction;
@@ -53,15 +55,16 @@ protected:
 
 class RevolauteJoint : public VernonJoint {
 public:
-    RevolauteJoint(const std::string &name, const Eigen::Vector3f &axis_,
+    RevolauteJoint(const std::string &name, const Eigen::Vector3f &axis,
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : VernonJoint(name), axis(axis_), origin(pos) {
+        : VernonJoint(name), _axis(axis), origin(pos) {
         DOF = 1;
     }
-    void setAxis(const Eigen::Vector3f &axis_) { axis = axis_; }
+    void setAxis(const Eigen::Vector3f &axis) { _axis = axis; }
+    Eigen::Vector3f axis() const { return _axis; }
 
 protected:
-    Eigen::Vector3f axis;
+    Eigen::Vector3f _axis;
     Eigen::Vector3f origin;
 
 private:
@@ -95,6 +98,8 @@ public:
     void render(Scene *scene);
     void addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh);
     void setMass(double mass) { _mass = mass; }
+    double mass() const { return _mass; }
+    Eigen::Matrix3f inertia() const { return _inertia; }
     void setInertia(const Eigen::Matrix3f &inertia) { _inertia = inertia; }
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> &getGeometry() { return geometry; }
 
@@ -116,6 +121,7 @@ class Skeleton {
 public:
     Skeleton();
     Skeleton(const std::string &path);
+    int degreeOfFreedom() { return DOF; }
     void render(Scene *scene);
     void buildSkeleton();
     void addLink(const std::shared_ptr<VernonLink> &link);
@@ -124,6 +130,7 @@ public:
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> &getJoints() { return joints; }
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> &getLinks() { return links; }
     Utils::TransformTreeSystem<Primitive> &getTransformSystem() { return system; }
+    Utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
 
 protected:
     void updateTransform(const std::string &node_name, bool is_link);
@@ -137,6 +144,7 @@ protected:
     Eigen::VectorXd link_length;
     Eigen::VectorXd link_offset;
     Eigen::VectorXd joint_angle;
+    int DOF;
 };
 
 } // namespace Kinematics
