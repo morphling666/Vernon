@@ -1,4 +1,6 @@
 #include "math/base_function.h"
+#include "math/symbolic.h"
+
 #include <eigen3/Eigen/Eigen>
 #include <eigen3/unsupported/Eigen/AutoDiff>
 #include <iostream>
@@ -46,6 +48,7 @@ void test_differentiate() {
     Vernon::Symbolic::Expression diff_simplify = diff.simplify();
     std::cout << "final derivation simpilfy=" << diff_simplify.to_string() << std::endl;
     std::cout << "final derivation val=" << diff_simplify.eval(env) << std::endl;
+    std::cout << "final derivation latex=" << diff_simplify.toLatex() << std::endl;
 }
 
 void test_integrate() {
@@ -60,53 +63,43 @@ void test_integrate() {
     std::cout << "poly integral val=" << integ.eval(env) << std::endl;
 }
 
+void test_matrix_symbol() {
+    Eigen::Vector3s a = Vernon::Symbolic::makeVectorSymbol<3>("a");
+    Eigen::Vector3s b = Vernon::Symbolic::makeVectorSymbol<3>("b");
+    Eigen::Vector3e c(a.x(), a.y(), a.z());
+    Eigen::Vector3e d(b.x(), b.y(), b.z());
+    std::cout << "cwise product:" << std::endl;
+    Eigen::Vector3e e = c.cwiseProduct(d);
+    std::cout << e << std::endl;
+    std::cout << "product:" << std::endl;
+    Eigen::Matrix3e f = c * d.transpose();
+    std::cout << f << std::endl;
+    std::cout << "add:" << std::endl;
+    Eigen::Vector3e g = c + d;
+    std::cout << g << std::endl;
+    std::cout << "sub:" << std::endl;
+    Eigen::Vector3e h = c - d;
+    std::cout << h << std::endl;
+}
+
+void test_transform() {
+    Vernon::Symbolic::Transform<Vernon::Symbolic::Expression> trans;
+    Eigen::Matrix3e rot = trans.getLocalRotation();
+    std::cout << rot << std::endl;
+    Vernon::Symbolic::Symbol theta("theta");
+    Eigen::AngleAxis<Vernon::Symbolic::Expression> axis(theta, Eigen::Vector3e(0, 0, 1));
+    std::cout << "axis=" << Vernon::Symbolic::simplify(axis.toRotationMatrix()) << std::endl;
+    Eigen::Vector3e vector(Vernon::Symbolic::Symbol("a"), Vernon::Symbolic::Symbol("b"), Vernon::Symbolic::Symbol("c"));
+    std::cout << Vernon::Symbolic::simplify(trans.mapFromWorldToLocalVector(vector)) << std::endl;
+    std::cout << "normal=" << Vernon::Symbolic::simplify(vector.normalized()) << std::endl;
+}
+
 int main() {
     // symbolic algebra test
     test_simplify();
     test_differentiate();
     test_integrate();
+    test_matrix_symbol();
+    test_transform();
     return 0;
 }
-
-class Number {
-public:
-    template <typename NumType> Number(NumType val) { _value = std::make_unique<NumberStorage<NumType>>(val); }
-    bool has_value() const { return _value != nullptr; }
-    const std::type_info &type() const { return _value ? _value->type() : typeid(void); }
-    template <typename NumType> NumType cast() {
-        auto tmp = dynamic_cast<NumberStorage<NumType> *>(_value.get());
-        return static_cast<NumType>(tmp->value);
-    }
-    Number &operator=(const Number &num) {
-        _value = num._value->clone();
-        return *this;
-    }
-    template <typename NumType> Number &operator=(NumType val) {
-        _value = std::make_unique<NumberStorage<NumType>>(val);
-        return *this;
-    }
-    template <typename NumType> Number operator+(NumType val) {
-        auto v = _value->add(val);
-    }
-
-private:
-    struct StorageBase {
-        virtual ~StorageBase() = default;
-        virtual const std::type_info &type() const = 0;
-        virtual std::unique_ptr<StorageBase> clone() const = 0;
-        virtual std::unique_ptr<StorageBase> add(const std::unique_ptr<StorageBase> &a) const = 0;
-    };
-    template <typename NumType> struct NumberStorage : public StorageBase {
-    public:
-        NumberStorage() {}
-        NumberStorage(NumType val) : value(val) {}
-        const std::type_info &type() const override { return typeid(NumType); }
-        std::unique_ptr<StorageBase> clone() const override { return std::make_unique<NumberStorage<NumType>>(value); }
-        std::unique_ptr<StorageBase> add(const std::unique_ptr<StorageBase> &a) const override {
-            
-        };
-        NumType value;
-    };
-    std::unique_ptr<StorageBase> _value;
-};
-

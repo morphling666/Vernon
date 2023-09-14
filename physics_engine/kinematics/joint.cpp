@@ -36,7 +36,7 @@ void VernonLink::render(Scene *scene) {
     }
 }
 
-Skeleton::Skeleton() {}
+Skeleton::Skeleton() : DOF(0) {}
 
 void Skeleton::buildSkeleton() {}
 
@@ -74,6 +74,7 @@ void Skeleton::finalize() {
             std::cout << "parent=" << parent_it->first << ",child=" << it->second->name() << std::endl;
             system.setParentChild(joints[parent_it->first], it->second);
         }
+        DOF += it->second->degreeOfFreedom();
     }
     system.updateTransformTreeFromLocal();
     system.printHierarchy();
