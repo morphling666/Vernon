@@ -4,6 +4,7 @@
 #include "numeric.h"
 
 #include <cstdlib>
+#include <iostream>
 #include <limits>
 #include <string>
 #include <vector>
@@ -11,9 +12,11 @@
 namespace Vernon {
 namespace Math {
 
+enum RationalOutputType { Decimal, Fraction };
+// output type : decimal or fraction
+static RationalOutputType output_preference = Fraction;
 template <typename T> class Rational {
 public:
-    enum RationalOutputType { Decimal, Fraction };
     // Constructors and Destructor
     Rational() : _numerator(zero(T())), _denominator(one(T())) {}
     Rational(T N) : _numerator(N), _denominator(one(T())) {}
@@ -28,50 +31,44 @@ public:
         }
         normalize();
     }
-    Rational(double d) {
-        static int base = std::numeric_limits<double>::radix;
-        static std::vector<Rational<T>> digits(0);
-        static Rational<T> rbase("0");
-        Rational<T> rint("0"), rfrac("0"), rfact;
-        double integer, fraction;
-        int sign = (d < 0);
-
-        // since we don't know the type T and base is usually small
-        // we can increment to find rbase
-        if (digits.size() == 0) {
-            digits.resize(base);
-            for (int i = 0; i < base; i++)
-                digits[i] = rbase++;
+    Rational(const std::string &s) {
+        std::string s1 = s;
+        std::string::size_type fraction, decimal, space;
+        _numerator = zero(T());
+        _denominator = one(T());
+        // erase spaces
+        space = s1.find(" ");
+        while (space != std::string::npos) {
+            s1.erase(space, 1);
+            space = s1.find(" ");
         }
+        bool sign = s1.find("-") == std::string::npos ? false : true;
+        fraction = s1.find("/");
+        decimal = s1.find(".");
 
-        if (sign)
-            fraction = modf(-d, &integer);
-        else
-            fraction = modf(d, &integer);
-
-        rfact = Rational<T>("1");
-        while (floor(integer) != 0.0) {
-            rint += digits[int(fmod(integer, base))];
-            integer /= base;
-            rint /= rbase;
-            rfact *= rbase;
+        if (fraction != std::string::npos) {
+            std::istringstream istr(s1.substr(0, fraction));
+            istr >> _numerator;
+            // the following line allows 1/2/3 == 1/6
+            *this /= Rational<T>(s1.substr(fraction + 1));
+        } else if (decimal != std::string::npos) {
+            std::istringstream istr(s1.substr(0, decimal));
+            istr >> _numerator;
+            std::string s2 = s1.substr(decimal + 1);
+            int power = s2.length(); // 10^power in denomenator
+            // change aaa.bbbb -> aaa + bbbb/10000
+            while (s2[0] == '0')
+                s2.erase(0, 1);
+            if (sign)
+                *this -= Rational<T>(s2 + "/" + "1" + std::string(power, '0'));
+            else
+                *this += Rational<T>(s2 + "/" + "1" + std::string(power, '0'));
+        } else {
+            std::istringstream istr(s1);
+            istr >> _numerator;
         }
-
-        rint *= rfact;
-        rfact = Rational<T>("1");
-        while (fraction != 0.0) {
-            rfrac *= rbase;
-            rfact /= rbase;
-            fraction *= base;
-            fraction = modf(fraction, &integer);
-            rfrac += digits[int(integer)];
-        }
-        rfrac *= rfact;
-        if (sign)
-            *this = -rint - rfrac;
-        else
-            *this = rint + rfrac;
     }
+    Rational(double d) : Rational<T>(std::to_string(d)) {}
     ~Rational() {}
     // Conversion operator
     operator double() const { return double(_numerator) / double(_denominator); }
@@ -165,6 +162,20 @@ public:
     bool operator<=(const Rational<T> &r) const { return (*this < r) || (*this == r); }
 
     static void output_style(RationalOutputType t) { output_preference = t; }
+    std::string to_string() const {
+        switch (output_preference) {
+        case Fraction:
+            if (_denominator == one(T()))
+                return std::to_string(_numerator);
+            return std::to_string(_numerator) + "/" + std::to_string(_denominator);
+        case Decimal:
+        default:
+            return std::to_string(double(*this));
+            break;
+        }
+        return std::to_string(double(*this));
+    }
+    friend std::ostream &operator<<(std::ostream &s, const Rational<T> &r);
 
 private:
     // Data Fields : Numerator and Denominator
@@ -180,79 +191,23 @@ private:
         }
         return a;
     }
-
-    // output type : decimal or fraction
-    static RationalOutputType output_preference;
 };
 
+template <typename T> std::ostream &operator<<(std::ostream &s, const Rational<T> &r) {
+    s << r.to_string();
+    return s;
+}
 // This function is a global function.
 // It should be in a global header file.
-template <class T> T abs(const T &x) {
+template <typename T> T abs(const T &x) {
     if (x > zero(T()))
         return x;
     return -x;
 }
 
-template <class T> Rational<T> zero(Rational<T>) { return Rational<T>(zero(T())); }
+template <typename T> Rational<T> zero(Rational<T>) { return Rational<T>(zero(T())); }
 
-template <class T> Rational<T> one(Rational<T>) { return Rational<T>(one(T())); }
-
-class Number {
-public:
-    template <typename NumType> Number(NumType val) { _value = std::make_unique<NumberStorage<NumType>>(val); }
-    bool has_value() const { return _value != nullptr; }
-    const std::type_info &type() const { return _value ? _value->type() : typeid(void); }
-    template <typename NumType> NumType cast() {
-        auto tmp = dynamic_cast<NumberStorage<NumType> *>(_value.get());
-        return static_cast<NumType>(tmp->value);
-    }
-    Number &operator=(const Number &num) {
-        _value = num._value->clone();
-        return *this;
-    }
-    template <typename NumType> Number &operator=(NumType val) {
-        _value = std::make_unique<NumberStorage<NumType>>(val);
-        return *this;
-    }
-    template <typename NumType> Number operator+(NumType val) {
-        if (type() == typeid(int)) {
-            auto tmp = cast<int>() + val;
-            return Number(tmp);
-        } else if (type() == typeid(double)) {
-            auto tmp = cast<double>() + val;
-            return Number(tmp);
-        } else if (type() == typeid(Rational<int>)) {
-            auto tmp = cast<Rational<int>>() + val;
-            return Number(tmp);
-        } else if (type() == typeid(Rational<double>)) {
-            auto tmp = cast<Rational<double>>() + val;
-            return Number(tmp);
-        } else if (type() == typeid(std::complex<int>)) {
-            auto tmp = cast<std::complex<int>>() + val;
-            return Number(tmp);
-        } else if (type() == typeid(std::complex<double>)) {
-            auto tmp = cast<std::complex<double>>() + val;
-            return Number(tmp);
-        }
-        return Number(val);
-    }
-
-private:
-    struct StorageBase {
-        virtual ~StorageBase() = default;
-        virtual const std::type_info &type() const = 0;
-        virtual std::unique_ptr<StorageBase> clone() const = 0;
-    };
-    template <typename NumType> struct NumberStorage : public StorageBase {
-    public:
-        NumberStorage() {}
-        NumberStorage(NumType val) : value(val) {}
-        const std::type_info &type() const override { return typeid(NumType); }
-        std::unique_ptr<StorageBase> clone() const override { return std::make_unique<NumberStorage<NumType>>(value); }
-        NumType value;
-    };
-    std::unique_ptr<StorageBase> _value;
-};
+template <typename T> Rational<T> one(Rational<T>) { return Rational<T>(one(T())); }
 
 } // namespace Math
 } // namespace Vernon

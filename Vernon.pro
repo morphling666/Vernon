@@ -34,7 +34,8 @@ SOURCES += \
     robotics/*.cpp \
     procedual_generator/*.cpp \
     reflection/*.cpp \
-    utils/*.cpp
+    utils/*.cpp \
+    math/*.cpp
 
 HEADERS += \
     editor/*.h \
@@ -59,7 +60,8 @@ HEADERS += \
     robotics/*.h \
     procedual_generator/*.h \
     reflection/*.h \
-    utils/*.h
+    utils/*.h \
+    math/*.h
 
 FORMS += \
     editor/main_editor.ui \
