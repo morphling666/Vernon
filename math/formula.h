@@ -41,11 +41,11 @@ public:
     ~Equation() {}
     std::string to_string() const { return lhs.to_string() + " == " + rhs.to_string(); }
     Expression substitute(const Expression &x, const Expression &y, int &n) {
-        return Expression(std::make_shared<Equation>(lhs.substitute(x, y, n), rhs.substitute(x, y, n)));
+        return Equation(lhs.substitute(x, y, n), rhs.substitute(x, y, n));
     }
     std::shared_ptr<BaseExpr> clone() const { return std::make_shared<Equation>(*this); }
-    Expression simplify() { return Expression(std::make_shared<Equation>(lhs.simplify(), rhs.simplify())); }
-    Expression diff(Symbol &s) { return Expression(std::make_shared<Equation>(lhs.diff(s), rhs.diff(s))); }
+    Expression simplify() { return Equation(lhs.simplify(), rhs.simplify()); }
+    Expression diff(Symbol &s) { return Equation(lhs.diff(s), rhs.diff(s)); }
     Expression integrate(const Symbol &s);
     Expression &rightHandSide() { return rhs; }
     Expression &leftHandSide() { return lhs; }
@@ -66,7 +66,7 @@ public:
         return l;
     }
     PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const {
-        return target.match(Expression(std::make_shared<Equation>(*this)), candidate);
+        return target.match(*this, candidate);
     }
     bool isEqual(const Expression &expr) const {
         if (expr.type() != type())

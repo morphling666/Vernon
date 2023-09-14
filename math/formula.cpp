@@ -4,7 +4,7 @@ namespace Vernon {
 namespace Symbolic {
 
 Expression Equation::integrate(const Symbol &s) {
-    return Expression(std::make_shared<Equation>(Integrate::integrate(lhs, s), Integrate::integrate(rhs, s)));
+    return Equation(Integrate::integrate(lhs, s), Integrate::integrate(rhs, s));
 }
 
 Expression diff(const Expression &s, const Symbol &x, unsigned int i) {
