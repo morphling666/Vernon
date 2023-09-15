@@ -88,10 +88,27 @@ void test_transform() {
     std::cout << rot << std::endl;
     Vernon::Symbolic::Symbol theta("theta");
     Eigen::AngleAxis<Vernon::Symbolic::Expression> axis(theta, Eigen::Vector3e(0, 0, 1));
-    std::cout << "axis=" << Vernon::Symbolic::simplify(axis.toRotationMatrix()) << std::endl;
+    std::cout << "axis=" << axis.toRotationMatrix() << std::endl;
     Eigen::Vector3e vector(Vernon::Symbolic::Symbol("a"), Vernon::Symbolic::Symbol("b"), Vernon::Symbolic::Symbol("c"));
-    std::cout << Vernon::Symbolic::simplify(trans.mapFromWorldToLocalVector(vector)) << std::endl;
-    std::cout << "normal=" << Vernon::Symbolic::simplify(vector.normalized()) << std::endl;
+    std::cout << trans.mapFromWorldToLocalVector(vector) << std::endl;
+    std::cout << "normal=" << vector.normalized() << std::endl;
+}
+
+void test_coeff() {
+    Vernon::Symbolic::Symbol a("a");
+    Vernon::Symbolic::Symbol b("b");
+    Vernon::Symbolic::Enviroment env;
+    env.assign(a, 2.5);
+    env.assign(b, 1.2);
+    Vernon::Symbolic::Expression expr = a * 2.0 + a * 3.2 * a + 3.1 + a * 9.8;
+    expr = expr.simplify();
+    // Vernon::Symbolic::Expression expr = std::sin(a * 2.0 + 3.2 + a + 3.1);
+    // Vernon::Symbolic::Expression expr = std::exp(Vernon::Symbolic::Symbol("e"));
+    int n = 0;
+    Vernon::Symbolic::Expression subs = expr.substitute(a, b, n);
+    std::cout << "subs=" << subs.to_string() << std::endl;
+    Vernon::Symbolic::Expression coeff = expr.coeff(a);
+    std::cout << "coeff=" << coeff.to_string() << std::endl;
 }
 
 int main() {
@@ -101,5 +118,6 @@ int main() {
     test_integrate();
     test_matrix_symbol();
     test_transform();
+    test_coeff();
     return 0;
 }

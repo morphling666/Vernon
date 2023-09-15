@@ -25,8 +25,8 @@ class SymbolicInterface {
 public:
     virtual std::string to_string() const = 0;
     virtual std::string toLatex() const = 0;
-    virtual Expression diff(const Symbol &s) = 0;
-    virtual Expression integrate(const Symbol &s) = 0;
+    virtual Expression diff(const Symbol &s) const = 0;
+    virtual Expression integrate(const Symbol &s) const = 0;
     virtual Expression simplify() const = 0;
     virtual double eval(Enviroment &env) = 0;
     virtual ~SymbolicInterface() {}
@@ -42,11 +42,11 @@ public:
     template <typename T> T get() const { return *(std::dynamic_pointer_cast<T>(expr)); }
     const std::type_info &type() const;
     bool isCommutative(const Expression &e) const { return true; }
-    Expression coeff(const Expression &e) const { return Expression{}; }
+    Expression coeff(const Expression &e) const;
     Expression diff(const Symbol &s, int degree = 1) const;
     Expression integrate(const Symbol &s, int degree = 1) const;
     Expression simplify() const;
-    Expression substitute(const Expression &x, const Expression &y, int &n) { return Expression{}; }
+    Expression substitute(const Expression &x, const Expression &y, int &n) const;
     PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
     PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     bool isEqual(const Expression &e) const;
@@ -112,9 +112,14 @@ public:
     double eval(Enviroment &env) { return 0; }
     virtual bool isEqual(const Expression &e) const { return false; }
     virtual std::shared_ptr<BaseExpr> clone() const { return std::make_shared<BaseExpr>(*this); }
+    virtual Expression coeff(const Expression &e) const { return 0; }
+    virtual Expression substitute(const Expression &x, const Expression &y, int &n) const {
+        n = 0;
+        return *this;
+    }
     Expression simplify() const { return Expression{}; }
-    Expression diff(const Symbol &s) { return Expression{}; }
-    Expression integrate(const Symbol &s) { return Expression{}; };
+    Expression diff(const Symbol &s) const { return Expression{}; }
+    Expression integrate(const Symbol &s) const { return Expression{}; };
     virtual PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
     virtual PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     virtual const std::type_info &type() const { return typeid(*this); }
@@ -130,14 +135,16 @@ public:
     Symbol(const std::string &name, const SymbolKind kind = Continous) : var_name(name), unique_id(getNextId(kind)) {}
     std::string to_string() const { return var_name; }
     void addDepend(const Symbol &s) { depends.insert(s.var_name); }
-    bool hasDepend(const Symbol &s) { return depends.find(s.var_name) != depends.end(); }
+    bool hasDepend(const Symbol &s) const { return depends.find(s.var_name) != depends.end(); }
     std::shared_ptr<BaseExpr> clone() const { return std::make_shared<Symbol>(*this); }
+    Expression coeff(const Expression &e) const;
+    Expression substitute(const Expression &x, const Expression &y, int &n) const;
     Expression simplify() const;
     PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
     bool isEqual(const Expression &e) const;
     double eval(Enviroment &env);
-    Expression diff(const Symbol &s);
-    Expression integrate(const Symbol &s);
+    Expression diff(const Symbol &s) const;
+    Expression integrate(const Symbol &s) const;
     std::string toLatex() const { return var_name; }
     // symbol
     Expression operator+(const Symbol &s) const;
@@ -196,9 +203,11 @@ public:
     std::shared_ptr<BaseExpr> clone() const { return std::make_shared<AddExpr>(*this); }
     bool isEqual(const Expression &e) const;
     double eval(Enviroment &env);
+    Expression coeff(const Expression &e) const;
+    Expression substitute(const Expression &x, const Expression &y, int &n) const;
     std::list<Expression> &summands() { return _summands; }
-    Expression diff(const Symbol &s);
-    Expression integrate(const Symbol &s);
+    Expression diff(const Symbol &s) const;
+    Expression integrate(const Symbol &s) const;
     PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
     PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     Expression simplify() const;
@@ -226,8 +235,10 @@ public:
     std::shared_ptr<BaseExpr> clone() const { return std::make_shared<ProductExpr>(*this); }
     bool isEqual(const Expression &e) const;
     double eval(Enviroment &env);
-    Expression diff(const Symbol &s);
-    Expression integrate(const Symbol &s);
+    Expression coeff(const Expression &e) const;
+    Expression substitute(const Expression &x, const Expression &y, int &n) const;
+    Expression diff(const Symbol &s) const;
+    Expression integrate(const Symbol &s) const;
     PatternMatches match(const Expression &target, const std::list<Expression> &candidate) const;
     PatternMatches match_parts(const Expression &target, const std::list<Expression> &candidate) const;
     Expression simplify() const;
@@ -258,10 +269,13 @@ public:
     bool isNegative() const;
     bool isEqual(const Expression &e) const;
     std::shared_ptr<BaseExpr> clone() const { return std::make_shared<NumericExpr>(*this); }
+    template <typename T> T cast() const { return value.cast<T>(); }
+    Expression coeff(const Expression &e) const;
+    Expression substitute(const Expression &x, const Expression &y, int &n) const;
     const std::type_info &numericType() const { return value.numericType(); }
     double eval(Enviroment &env) { return value.cast<double>(); }
-    Expression diff(const Symbol &s) { return 0; }
-    Expression integrate(const Symbol &s);
+    Expression diff(const Symbol &s) const { return 0; }
+    Expression integrate(const Symbol &s) const;
     std::string to_string() const { return value.to_string(); }
     std::string toLatex() const;
     Expression simplify() const;
@@ -269,7 +283,6 @@ public:
     NumericExpr operator-(const NumericExpr &expr) const;
     NumericExpr operator*(const NumericExpr &expr) const;
     NumericExpr operator/(const NumericExpr &expr) const;
-    NumericExpr &operator=(const NumericExpr &expr);
     NumericExpr &operator-();
     NumericExpr &operator+=(const NumericExpr &expr);
     NumericExpr &operator-=(const NumericExpr &expr);

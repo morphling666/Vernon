@@ -39,7 +39,7 @@ public:
     }
     Equation(const Expression &left, const Expression &right) : lhs(left), rhs(right) {}
     ~Equation() {}
-    std::string to_string() const { return lhs.to_string() + " == " + rhs.to_string(); }
+    std::string to_string() const { return lhs.to_string() + " = " + rhs.to_string(); }
     Expression substitute(const Expression &x, const Expression &y, int &n) {
         return Equation(lhs.substitute(x, y, n), rhs.substitute(x, y, n));
     }
