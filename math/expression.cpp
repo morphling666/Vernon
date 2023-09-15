@@ -10,6 +10,12 @@ namespace Symbolic {
 
 double Symbol::eval(Enviroment &env) { return env.getVal(*this); }
 
+Expression Symbol::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
 Expression Symbol::operator+(const Symbol &s) const { return AddExpr(*this, s).simplify(); }
 
 Expression Symbol::operator-(const Symbol &s) const { return AddExpr(*this, -Expression(s)).simplify(); }
@@ -59,6 +65,44 @@ double AddExpr::eval(Enviroment &env) {
     return result;
 }
 
+Expression AddExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (x.type() == type()) {
+        std::list<Expression>::const_iterator i;
+        std::list<Expression>::iterator j;
+        // make a copy of *this
+        AddExpr s1(*this);
+        AddExpr s2 = x.get<AddExpr>();
+        for (i = s2._summands.begin(); i != s2._summands.end(); ++i) {
+            for (j = s1._summands.begin(); j != s1._summands.end() && *i != *j; ++j)
+                ;
+            if (j == s1._summands.end())
+                break;
+            s1._summands.erase(j);
+        }
+        if (i == s2._summands.end()) {
+            ++n;
+            // reset the simplified and expanded flags
+            // since substitution may have changed this
+            // s1.simplified = s1.expanded = 0;
+            return s1.substitute(x, y, n) + y;
+        }
+    }
+
+    // sum does not contain expression for substitution
+    // try to substitute in each summand
+    AddExpr s;
+    for (auto i = _summands.begin(); i != _summands.end(); ++i)
+        s._summands.push_back(i->substitute(x, y, n));
+    return s;
+}
+
+Expression AddExpr::coeff(const Expression &e) const {
+    AddExpr r;
+    for (auto it = _summands.begin(); it != _summands.end(); ++it)
+        r._summands.push_back(it->coeff(e));
+    return r;
+}
+
 std::string AddExpr::toLatex() const {
     std::string res;
     int i = 0;
@@ -71,7 +115,7 @@ std::string AddExpr::toLatex() const {
     return res;
 }
 
-Expression AddExpr::diff(const Symbol &s) {
+Expression AddExpr::diff(const Symbol &s) const {
     if (!_summands.size())
         return Expression(0.0);
     Expression e;
@@ -81,7 +125,7 @@ Expression AddExpr::diff(const Symbol &s) {
     return e;
 }
 
-Expression AddExpr::integrate(const Symbol &s) {
+Expression AddExpr::integrate(const Symbol &s) const {
     AddExpr r;
     for (auto i = _summands.begin(); i != _summands.end(); ++i)
         r._summands.push_back(Integrate::integrate(*i, s));
@@ -183,25 +227,6 @@ Expression AddExpr::simplify() const {
         } else
             r.summands().emplace_back(s);
     }
-    // collect matrices
-    // int firstm = 1;
-    // SymbolicMatrix m(1,1);
-    // for (auto j = r.summands().begin(); j != r.summands().end();) {
-    //     if (j->type() == typeid(SymbolicMatrix)) {
-    //         if (firstm) {
-    //             m = *CastPtr<const SymbolicMatrix>(*j);
-    //             firstm = 1 - firstm;
-    //         }
-    //         else
-    //             m = m + *CastPtr<const SymbolicMatrix>(*j);
-    //         j = r.summands().erase(j);
-    //     }
-    //     else
-    //         ++j;
-    // }
-    // if (!firstm)
-    //     r.summands().push_back(m.simplify());
-
     // group common terms
     for (auto j = r.summands().begin(); j != r.summands().end();) {
         // numbers will be grouped later
@@ -271,6 +296,47 @@ Expression AddExpr::simplify() const {
         return Expression(0);
     if (r.summands().size() == 1)
         return r.summands().front();
+    // return r;
+    // apply sin^2+cos^2=1
+    std::list<Expression>::const_iterator sin_it = r._summands.end();
+    std::list<Expression>::const_iterator cos_it = r._summands.end();
+    Expression sin_expr;
+    Expression cos_expr;
+    for (auto it = r._summands.begin(); it != r._summands.end(); ++it) {
+        if (it->type() == typeid(PowExpr)) {
+            PowExpr p = it->get<PowExpr>();
+            if (p.base().type() == typeid(SinExpr) && p.power() == 2) {
+                sin_it = it;
+                sin_expr = *it;
+            } else if (p.base().type() == typeid(CosExpr) && p.power() == 2) {
+                cos_it = it;
+                cos_expr = *it;
+            }
+        } else if (it->type() == typeid(ProductExpr)) {
+            ProductExpr p = it->get<ProductExpr>();
+            for (auto f_it = p.factors().begin(); f_it != p.factors().end(); ++f_it) {
+                if (f_it->type() == typeid(PowExpr)) {
+                    PowExpr p = f_it->get<PowExpr>();
+                    if (p.base().type() == typeid(SinExpr) && p.power() == 2) {
+                        sin_it = it;
+                        sin_expr = *f_it;
+                    } else if (p.base().type() == typeid(CosExpr) && p.power() == 2) {
+                        cos_it = it;
+                        cos_expr = *f_it;
+                    }
+                }
+            }
+        }
+    }
+    if (sin_it != r._summands.end() && cos_it != r._summands.end()) {
+        Expression sin_coeff = r.coeff(sin_expr);
+        if (sin_coeff == r.coeff(cos_expr) && sin_coeff != 0) {
+            // std::cout<<"sin_coeff="<<sin_coeff<<std::endl;
+            r._summands.erase(sin_it);
+            r._summands.erase(cos_it);
+            return (Expression(r) + sin_coeff).simplify();
+        }
+    }
     return r;
 }
 
@@ -330,6 +396,207 @@ bool ProductExpr::isEqual(const Expression &e) const {
     return true;
 }
 
+Expression ProductExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (x.type() == type()) {
+        ProductExpr p = x.get<ProductExpr>();
+        // vector<T>::iterator has ordering comparisons
+        // while list<T>::iterator does not
+        std::list<Expression> u;
+        std::vector<Expression> v;
+        std::list<Expression>::const_iterator i;
+        std::list<Expression>::const_iterator i1;
+        std::vector<Expression>::iterator j, insert;
+        std::list<std::vector<Expression>::iterator>::iterator k;
+        // we store lists of locations (iterators) in v in the list l,
+        // each list in l should describe a path of unique locations through v
+        std::list<std::list<std::vector<Expression>::iterator>> l;
+        std::list<std::list<std::vector<Expression>::iterator>>::iterator li;
+
+        // expand positive integer powers to match each factor individually
+        for (i = p._factors.begin(); i != p._factors.end(); ++i) {
+            if (i->type() == typeid(PowExpr)) {
+                PowExpr p = i->get<PowExpr>();
+                if (p.power().type() == typeid(NumericExpr) &&
+                    p.power().get<NumericExpr>().numericType() == typeid(int)) {
+                    int n = p.power().get<NumericExpr>().cast<int>();
+                    if (n > 0) {
+                        if (p.base().type() == typeid(ProductExpr)) {
+                            ProductExpr pwp = p.base().get<ProductExpr>();
+                            for (int m = 0; m < n; ++m)
+                                u.insert(u.end(), pwp._factors.begin(), pwp._factors.end());
+                        } else
+                            for (int m = 0; m < n; ++m)
+                                u.push_back(p.base());
+                    } else
+                        u.push_back(*i);
+                } else
+                    u.push_back(*i);
+            } else
+                u.push_back(*i);
+        }
+
+        // expand positive integer powers to match each factor individually
+        for (i1 = _factors.begin(); i1 != _factors.end(); ++i1) {
+            if (i1->type() == typeid(PowExpr)) {
+                PowExpr p = i1->get<PowExpr>();
+                if (p.power().type() == typeid(NumericExpr) &&
+                    p.power().get<NumericExpr>().numericType() == typeid(int)) {
+                    int n = p.power().get<NumericExpr>().cast<int>();
+                    if (n > 0) {
+                        if (p.base().type() == typeid(ProductExpr)) {
+                            ProductExpr pwp = p.base().get<ProductExpr>();
+                            for (int m = 0; m < n; ++m)
+                                v.insert(v.end(), pwp._factors.begin(), pwp._factors.end());
+                        } else
+                            for (int m = 0; m < n; ++m)
+                                v.push_back(p.base());
+                    } else
+                        v.push_back(*i1);
+                } else
+                    v.push_back(*i1);
+            } else
+                v.push_back(*i1);
+        }
+
+        i = u.begin();
+
+        // initialize each path in l to begin with the location
+        // of the first factor of x (copied in p)
+        // there could be none, one or many such paths
+        for (j = v.begin(); j != v.end(); ++j)
+            if (*j == *i) {
+                l.push_back(std::list<std::vector<Expression>::iterator>());
+                l.back().push_back(j);
+            }
+
+        // build each path by considering all possible
+        // locations of subsequent factors of x and creating
+        // all possible paths
+        for (++i; i != u.end(); ++i) {
+            std::list<std::list<std::vector<Expression>::iterator>> l2;
+            for (j = v.begin(); j != v.end(); ++j)
+                if (*j == *i)
+                    for (li = l.begin(); li != l.end(); ++li)
+                        if (std::find(li->begin(), li->end(), j) == li->end()) {
+                            l2.push_back(*li);
+                            l2.back().push_back(j);
+                        }
+            l = l2;
+        }
+
+        // erase paths that are too short
+        for (li = l.begin(); li != l.end();)
+            if (li->size() != u.size())
+                li = l.erase(li);
+            else
+                ++li;
+
+        // search for a path which may be substituted
+        for (li = l.begin(); li != l.end(); ++li) {
+            for (k = li->begin(); k != li->end(); ++k) {
+                std::list<std::vector<Expression>::iterator>::iterator k1 = k;
+                // when consecutive values are in the wrong order
+                // check that they commute
+                for (++(k1 = k); k1 != li->end(); ++k1)
+                    if (*k1 < *k && !(*k)->isCommutative(**k1))
+                        break;
+                if (k1 != li->end())
+                    break;
+            }
+            // values cannot commute to the right order
+            if (k != li->end())
+                continue;
+
+            // try to find a position that all values
+            // can commute to, and set that as the place for substitution
+            for (insert = v.begin(); insert != v.end(); ++insert) {
+                for (k = li->begin(); k != li->end(); ++k) {
+                    std::vector<Expression>::iterator beg, end;
+                    if (insert <= *k) {
+                        beg = insert;
+                        end = *k;
+                    } else {
+                        beg = *k + 1;
+                        end = insert;
+                    }
+                    for (j = beg; j != end; ++j)
+                        if (std::find(li->begin(), li->end(), j) == li->end() && !j->isCommutative(**k))
+                            break;
+                    if (j != end)
+                        break;
+                }
+                if (k == li->end())
+                    break;
+            }
+            if (insert != v.end())
+                break;
+        }
+
+        // found a match
+        if (li != l.end() && insert != v.end()) {
+            ProductExpr resultl, resultr;
+
+            // if the term did not play a role in the substitution just copy it
+            for (j = v.begin(); j != insert; ++j)
+                if (std::find(li->begin(), li->end(), j) == li->end()) {
+                    if (j->isCommutative(x))
+                        resultr._factors.push_back(*j);
+                    else
+                        resultl._factors.push_back(*j);
+                }
+
+            // perform the substitution
+            resultl._factors.push_back(y);
+            ++n;
+
+            for (; j != v.end(); ++j)
+                if (std::find(li->begin(), li->end(), j) == li->end())
+                    resultr._factors.push_back(*j);
+
+            return Expression(resultl) * resultr.substitute(x, y, n);
+        }
+    }
+    // product does not contain expression for substitution
+    // try to substitute in each factor
+    ProductExpr p;
+    for (auto i = _factors.begin(); i != _factors.end(); ++i)
+        p._factors.push_back(i->substitute(x, y, n));
+    return p;
+}
+
+Expression ProductExpr::coeff(const Expression &e) const {
+    int c = 0;
+    Expression result = substitute(e, 1, c);
+
+    if (c != 1)
+        return 0;
+
+    if (e.type() == typeid(ProductExpr)) {
+        ProductExpr p = e.get<ProductExpr>();
+        for (auto it = p._factors.begin(); it != p._factors.end(); ++it) {
+            // numbers always substitute successfully
+            if (it->type() != typeid(NumericExpr))
+                result.substitute(*it, 1, c);
+            if (c != 1)
+                return 0;
+        }
+    }
+
+    if (e.type() == typeid(PowExpr)) {
+        PowExpr p = e.get<PowExpr>();
+        // numbers always substitute successfully
+        if (p.base().type() != typeid(NumericExpr))
+            result.substitute(p.base(), 1, c);
+        if (c != 1)
+            return 0;
+    }
+
+    if (e * result == *this)
+        return result;
+
+    return 0;
+}
+
 double ProductExpr::eval(Enviroment &env) {
     double result = 1;
     for (auto &expr : _factors) {
@@ -350,7 +617,7 @@ std::string ProductExpr::toLatex() const {
     return res;
 }
 
-Expression ProductExpr::diff(const Symbol &s) {
+Expression ProductExpr::diff(const Symbol &s) const {
     if (!_factors.size())
         return Expression(0.0);
     if (_factors.size() == 1) {
@@ -368,7 +635,7 @@ Expression ProductExpr::diff(const Symbol &s) {
     return e;
 }
 
-Expression ProductExpr::integrate(const Symbol &s) {
+Expression ProductExpr::integrate(const Symbol &s) const {
     int count = 0;
     std::list<Expression>::const_iterator i1;
 
@@ -668,18 +935,32 @@ bool NumericExpr::isZero() const { return value == Math::Number(0); }
 bool NumericExpr::isOne() const { return value == Math::Number(1); }
 bool NumericExpr::isNegative() const { return value < Math::Number(0); }
 
-bool NumericExpr::isEqual(const Expression &e) const { return *this == e.get<NumericExpr>(); }
+Expression NumericExpr::coeff(const Expression &e) const {
+    if (e.type() != typeid(NumericExpr))
+        return 0;
+    NumericExpr n = e.get<NumericExpr>();
+    return *this / n;
+}
+
+bool NumericExpr::isEqual(const Expression &e) const {
+    if (e.type() != typeid(NumericExpr))
+        return false;
+    return *this == e.get<NumericExpr>();
+}
 
 std::string NumericExpr::toLatex() const { return value.to_string(); }
 
 Expression NumericExpr::simplify() const { return *this; }
 
-Expression NumericExpr::integrate(const Symbol &s) { return s * *this; }
-
-NumericExpr &NumericExpr::operator=(const NumericExpr &expr) {
-    value = expr.value;
+Expression NumericExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
     return *this;
 }
+
+Expression NumericExpr::integrate(const Symbol &s) const { return s * *this; }
 
 NumericExpr &NumericExpr::operator-() {
     value = -value;
@@ -732,6 +1013,14 @@ Expression NumericExpr::operator/(const Expression &expr) const { return Product
 
 Expression Symbol::simplify() const { return *this; }
 
+Expression Symbol::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return *this;
+}
+
 bool Symbol::isEqual(const Expression &e) const {
     if (e.type() == typeid(AddExpr)) {
         AddExpr expr = e.get<AddExpr>();
@@ -766,7 +1055,7 @@ PatternMatches Symbol::match(const Expression &target, const std::list<Expressio
     return l;
 }
 
-Expression Symbol::diff(const Symbol &s) {
+Expression Symbol::diff(const Symbol &s) const {
     if (s.var_name == var_name) {
         return 1;
     } else if (hasDepend(s)) {
@@ -776,7 +1065,7 @@ Expression Symbol::diff(const Symbol &s) {
     }
 }
 
-Expression Symbol::integrate(const Symbol &s) {
+Expression Symbol::integrate(const Symbol &s) const {
     if (diff(s) == 0)
         return Expression(*this) * s;
     else
@@ -797,10 +1086,13 @@ bool Expression::isEqual(const Expression &e) const { return expr->isEqual(e); }
 
 double Expression::eval(Enviroment &env) { return expr->eval(env); }
 
-Expression Expression::simplify() const {
-    return expr->simplify();
-    // return *this;
+Expression Expression::simplify() const { return expr->simplify(); }
+
+Expression Expression::substitute(const Expression &x, const Expression &y, int &n) const {
+    return expr->substitute(x, y, n);
 }
+
+Expression Expression::coeff(const Expression &e) const { return expr->coeff(e).simplify(); }
 
 Expression Expression::diff(const Symbol &s, int degree) const {
     Expression e;

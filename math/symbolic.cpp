@@ -21,16 +21,6 @@ Eigen::VectorXs makeVectorSymbol(const std::string &name, int row) {
     return vector;
 }
 
-Eigen::MatrixXe diff(const Eigen::MatrixXe &expr, const Symbol &s) {
-    Eigen::MatrixXe e(expr.rows(), expr.cols());
-    for (int i = 0; i < expr.rows(); ++i) {
-        for (int j = 0; j < expr.cols(); ++j) {
-            e(i, j) = expr(i, j).diff(s).simplify();
-        }
-    }
-    return e;
-}
-
 Eigen::MatrixXe diff(const Eigen::VectorXe &expr, const Eigen::VectorXs &s) {
     Eigen::MatrixXe e(expr.size(), s.size());
     for (int i = 0; i < expr.size(); ++i) {
@@ -55,6 +45,17 @@ Eigen::MatrixXe simplify(const Eigen::MatrixXe &expr) {
         }
     }
     return e;
+}
+
+std::ostream &operator<<(std::ostream &o, const Eigen::MatrixXe &expr) {
+    for (int i = 0; i < expr.rows(); ++i) {
+        o << "[ ";
+        for (int j = 0; j < expr.cols(); ++j) {
+            o << expr(i, j) << " ";
+        }
+        o << "]\n";
+    }
+    return o;
 }
 
 } // namespace Symbolic

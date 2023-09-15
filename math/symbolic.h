@@ -71,7 +71,15 @@ Eigen::Matrix<Vernon::Symbolic::Symbol, Rows, Cols> makeMatrixSymbol(const std::
 
 void addDepend(Eigen::VectorXs &syms, const Symbol &s);
 
-Eigen::MatrixXe diff(const Eigen::MatrixXe &expr, const Symbol &s);
+template <typename T> Eigen::MatrixXe diff(const Eigen::MatrixX<T> &sym, const Symbol &s) {
+    Eigen::MatrixXe e(sym.rows(), sym.cols());
+    for (int i = 0; i < sym.rows(); ++i) {
+        for (int j = 0; j < sym.cols(); ++j) {
+            e(i, j) = sym(i, j).diff(s).simplify();
+        }
+    }
+    return e;
+}
 
 Eigen::MatrixXe diff(const Eigen::VectorXe &expr, const Eigen::VectorXs &s);
 
@@ -88,6 +96,20 @@ simplify(const Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols> &expr) {
     }
     return e;
 }
+
+template <int Rows, int Cols>
+std::ostream &operator<<(std::ostream &o, const Eigen::Matrix<Vernon::Symbolic::Expression, Rows, Cols> &expr) {
+    for (int i = 0; i < Rows; ++i) {
+        o << "[ ";
+        for (int j = 0; j < Cols; ++j) {
+            o << expr(i, j) << " ";
+        }
+        o << "]\n";
+    }
+    return o;
+}
+
+std::ostream &operator<<(std::ostream &o, const Eigen::MatrixXe &expr);
 
 template <typename T> struct Transform {
     Transform()

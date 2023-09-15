@@ -122,6 +122,32 @@ Expression PowExpr::simplify() const {
     return PowExpr(b, n);
 }
 
+Expression PowExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
+Expression PowExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (x.type() == typeid(PowExpr)) {
+        PowExpr p = x.get<PowExpr>();
+        if (_base == p._base && _power.type() == typeid(NumericExpr) && _power.type() == typeid(NumericExpr) &&
+            _power.get<NumericExpr>().numericType() == typeid(int) &&
+            p._power.get<NumericExpr>().numericType() == typeid(int)) {
+            int s = _power.get<NumericExpr>().cast<int>();
+            int t = p._power.get<NumericExpr>().cast<int>();
+            if ((s > 0) && (t > 0) && (s >= t)) {
+                ++n;
+                return PowExpr(_base, s - t).substitute(x, y, n) * y;
+            }
+        }
+    }
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return PowExpr(_base.substitute(x, y, n), _power.substitute(x, y, n));
+}
 // PatternMatches Symbol::match(const Expression &s, const std::list<Expression> &p) const {
 //     PatternMatches l;
 //     std::list<Expression>::const_iterator i, j;
@@ -202,11 +228,11 @@ PatternMatches PowExpr::match_parts(const Expression &target, const std::list<Ex
     return l;
 }
 
-Expression PowExpr::diff(const Symbol &s) {
+Expression PowExpr::diff(const Symbol &s) const {
     return (std::log(_base) * _power.diff(s) + (_power / _base) * _base.diff(s)) * Expression(*this);
 }
 
-Expression PowExpr::integrate(const Symbol &s) {
+Expression PowExpr::integrate(const Symbol &s) const {
     Expression self(*this);
     if (_base == s && _power.diff(s) == 0) {
         if (_power == -1)
@@ -227,6 +253,20 @@ bool LogExpr::isEqual(const Expression &e) const {
     // make a copy of e
     LogExpr p = e.get<LogExpr>();
     return _base.isEqual(p._base) && _anti.isEqual(p._anti);
+}
+
+Expression LogExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
+Expression LogExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return LogExpr(_base.substitute(x, y, n), _anti.substitute(x, y, n));
 }
 
 Expression LogExpr::simplify() const {
@@ -268,11 +308,11 @@ PatternMatches LogExpr::match(const Expression &target, const std::list<Expressi
     return l;
 }
 
-Expression LogExpr::diff(const Symbol &s) {
+Expression LogExpr::diff(const Symbol &s) const {
     return (_base * _anti.diff(s) - _anti * Expression(*this) * _base.diff(s)) / (_base * _anti * std::log(_base));
 }
 
-Expression LogExpr::integrate(const Symbol &s) {
+Expression LogExpr::integrate(const Symbol &s) const {
     Expression self(*this);
     // int(log_a(x)) = (x ln(x) - x) / ln(a)
     if (_anti == s && _base.diff(s) == 0)
@@ -291,6 +331,20 @@ bool SinExpr::isEqual(const Expression &e) const {
     return _param.isEqual(p._param);
 }
 
+Expression SinExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
+Expression SinExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return SinExpr(_param.substitute(x, y, n));
+}
+
 Expression SinExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
@@ -305,9 +359,9 @@ Expression SinExpr::simplify() const {
     return SinExpr(_param.simplify());
 }
 
-Expression SinExpr::diff(const Symbol &s) { return _param.diff(s) * Expression(CosExpr(_param)); }
+Expression SinExpr::diff(const Symbol &s) const { return _param.diff(s) * Expression(CosExpr(_param)); }
 
-Expression SinExpr::integrate(const Symbol &s) {
+Expression SinExpr::integrate(const Symbol &s) const {
     Expression self(*this);
     if (_param == s)
         return -std::cos(s);
@@ -340,6 +394,20 @@ bool CosExpr::isEqual(const Expression &e) const {
     return _param.isEqual(p._param);
 }
 
+Expression CosExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
+Expression CosExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return CosExpr(_param.substitute(x, y, n));
+}
+
 Expression CosExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
@@ -354,9 +422,9 @@ Expression CosExpr::simplify() const {
     return CosExpr(_param.simplify());
 }
 
-Expression CosExpr::diff(const Symbol &s) { return -_param.diff(s) * Expression(SinExpr(_param)); }
+Expression CosExpr::diff(const Symbol &s) const { return -_param.diff(s) * Expression(SinExpr(_param)); }
 
-Expression CosExpr::integrate(const Symbol &s) {
+Expression CosExpr::integrate(const Symbol &s) const {
     Expression self(CosExpr(*this));
     if (_param == s)
         return std::sin(s);
@@ -389,6 +457,20 @@ bool SinhExpr::isEqual(const Expression &e) const {
     return _param.isEqual(p._param);
 }
 
+Expression SinhExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
+Expression SinhExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return SinhExpr(_param.substitute(x, y, n));
+}
+
 Expression SinhExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
@@ -403,9 +485,9 @@ Expression SinhExpr::simplify() const {
     return SinhExpr(_param.simplify());
 }
 
-Expression SinhExpr::diff(const Symbol &s) { return _param.diff(s) * Expression(CoshExpr(_param)); }
+Expression SinhExpr::diff(const Symbol &s) const { return _param.diff(s) * Expression(CoshExpr(_param)); }
 
-Expression SinhExpr::integrate(const Symbol &s) {
+Expression SinhExpr::integrate(const Symbol &s) const {
     Expression self(*this);
     if (_param == s)
         return std::cosh(s);
@@ -438,6 +520,20 @@ bool CoshExpr::isEqual(const Expression &e) const {
     return _param.isEqual(p._param);
 }
 
+Expression CoshExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e)
+        return 1;
+    return 0;
+}
+
+Expression CoshExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    return CoshExpr(_param.substitute(x, y, n));
+}
+
 Expression CoshExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
@@ -452,9 +548,9 @@ Expression CoshExpr::simplify() const {
     return CoshExpr(_param.simplify());
 }
 
-Expression CoshExpr::diff(const Symbol &s) { return _param.diff(s) * Expression(SinhExpr(_param)); }
+Expression CoshExpr::diff(const Symbol &s) const { return _param.diff(s) * Expression(SinhExpr(_param)); }
 
-Expression CoshExpr::integrate(const Symbol &s) {
+Expression CoshExpr::integrate(const Symbol &s) const {
     Expression self(*this);
     if (_param == s)
         return std::sinh(s);
@@ -484,14 +580,30 @@ bool DeriveExpr::isEqual(const Expression &e) const {
         return false;
     // make a copy of e
     DeriveExpr p = e.get<DeriveExpr>();
-    return _expr.isEqual(p._expr) && _dep.isEqual(_dep);
+    return _expr.isEqual(p._expr) && _dep.isEqual(p._dep);
+}
+
+Expression DeriveExpr::coeff(const Expression &e) const {
+    if (Expression(*this) == e) {
+        return 1;
+    }
+    return 0;
+}
+
+Expression DeriveExpr::substitute(const Expression &x, const Expression &y, int &n) const {
+    if (Expression(*this) == x) {
+        ++n;
+        return y;
+    }
+    // return DeriveExpr(_expr.substitute(x, y, n), _dep.substitute(x, y, n));
+    return *this;
 }
 
 Expression DeriveExpr::simplify() const { return *this; }
 
-Expression DeriveExpr::diff(const Symbol &s) { return Expression{}; }
+Expression DeriveExpr::diff(const Symbol &s) const { return Expression{}; }
 
-Expression DeriveExpr::integrate(const Symbol &s) { return Expression{}; }
+Expression DeriveExpr::integrate(const Symbol &s) const { return Expression{}; }
 
 } // namespace Symbolic
 } // namespace Vernon
