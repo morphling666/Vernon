@@ -1,4 +1,5 @@
 #include "multibody.h"
+#include "math/formula.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
@@ -7,6 +8,14 @@ template <typename T, int Rows, int Cols>
 void convertMatrix(Eigen::Matrix<Symbolic::Expression, Rows, Cols> &dst, const Eigen::Matrix<T, Rows, Cols> &src) {
     for (int i = 0; i < Rows; ++i) {
         for (int j = 0; j < Cols; ++j) {
+            dst(i, j) = src(i, j);
+        }
+    }
+}
+
+template <typename T> void convertMatrix(Eigen::MatrixX<Symbolic::Expression> &dst, const Eigen::MatrixX<T> &src) {
+    for (int i = 0; i < src.rows(); ++i) {
+        for (int j = 0; j < src.cols(); ++j) {
             dst(i, j) = src(i, j);
         }
     }
@@ -33,10 +42,12 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
     q = Symbolic::makeVectorSymbol("q", DoF);
     Symbolic::Symbol t("t");
     Symbolic::addDepend(q, t);
-    Eigen::VectorXe qe;
-    convertMatrix(qe, q);
-    Eigen::VectorXe q_t = Symbolic::diff(qe, t);
-    std::cout << "qe=" << qe << std::endl;
+    Eigen::VectorXe q_dot = Symbolic::diff<Symbolic::Symbol>(q, t);
+    Eigen::VectorXe q_dot_dot(DoF);
+    Eigen::VectorXe tau(DoF);
+    convertMatrix(q_dot_dot, Symbolic::makeVectorSymbol("q_dot_dot", DoF));
+    convertMatrix(tau, Symbolic::makeVectorSymbol("tau", DoF));
+    std::cout << "q_dot=" << q_dot << std::endl;
     int index = 0;
     std::unordered_map<std::string, int> index_map;
     for (auto &joint : _skeleton->getJoints()) {
@@ -55,7 +66,6 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
         system.setParentChild(joint.first, child_name);
         if (_skeleton->jointLinkGraph().pred(parent_name).size()) {
             auto parent_it = _skeleton->jointLinkGraph().pred(parent_name).begin();
-            std::cout << "parent=" << parent_it->first << ",child=" << joint.first << std::endl;
             system.setParentChild(parent_it->first, joint.first);
         }
     }
@@ -69,7 +79,6 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
             convertMatrix(axis, joint->axis());
             std::cout << "axis=" << axis << std::endl;
             system.rotate(joint->_name, q[index++], axis);
-            std::cout << "1" << std::endl;
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
             std::cout << "revolute" << std::endl;
             Eigen::Vector3e axis;
@@ -116,33 +125,33 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
         } else if (auto pris_joint = std::dynamic_pointer_cast<Kinematics::PrismaticJoint>(joint)) {
             Eigen::Vector3e com = system.node(link.first).origin;
             Eigen::MatrixXe Jv = Symbolic::diff(com, q);
-            std::cout << "pris com=" << com << std::endl;
+            std::cout << "Jv=" << Jv << std::endl;
             Eigen::MatrixXe Jw(3, DoF);
             Jw.setZero();
+            std::cout << "Jw=" << Jw << std::endl;
             J.block(0, 0, Jv.rows(), Jv.cols()) = Jv;
             J.block(Jv.rows(), 0, Jw.rows(), Jw.cols()) = Jw;
-            std::cout << "J=" << J << std::endl;
         } else if (auto rev_joint = std::dynamic_pointer_cast<Kinematics::RevolauteJoint>(joint)) {
-            std::cout << "rev" << std::endl;
             Eigen::Vector3e com = system.node(link.first).origin;
             Eigen::MatrixXe Jv = Symbolic::diff(com, q);
             std::cout << "Jv=" << Jv << std::endl;
             Eigen::Vector3e axis;
             convertMatrix(axis, rev_joint->axis());
-            std::cout << "index=" << index_map[joint->name()] << std::endl;
-            Eigen::Vector3e w = system.mapFromLocalToWorldVector(joint->name(), axis);
-            std::cout << "w=" << w << std::endl;
+            Eigen::Vector3e w = system.mapFromLocalToWorldVector(joint->name(), axis) * q_dot[index_map[joint->name()]];
+            std::cout << "angular velocity=" << w << std::endl;
             omega_flow.block(3, 3, 3, 3) = Star(w);
             Eigen::MatrixXe Jw(3, DoF);
             Jw.setZero();
-            // for (int i = 0; i < 3; ++i) {
-            //     for (int j = 0; j < DoF; ++j) {
-            //         Jw(i, j) = w(i).coeff(q(j));
-            //     }
-            // }
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < DoF; ++j) {
+                    Jw(i, j) = w(i).coeff(q_dot(j));
+                }
+            }
+            std::cout << "Jw=" << Jw << std::endl;
             J.block(0, 0, Jv.rows(), Jv.cols()) = Jv;
             J.block(Jv.rows(), 0, Jw.rows(), Jw.cols()) = Jw;
         }
+        std::cout << "J=" << J << std::endl;
         M += J.transpose() * Mc * J;
         C += J.transpose() * Mc * Symbolic::diff(J, t) + J.transpose() * omega_flow * Mc * J;
     }
@@ -150,8 +159,8 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
     // Symbolic::Expression lhs = L.diff(q_dot).diff(t) - L.diff(q);
     // Symbolic::Expression M = lhs.coeff(q_dot_dot);
     // Symbolic::Expression C = lhs - M * q_dot_dot;
-    // std::cout << "M=" << M << std::endl;
-    // std::cout << "C=" << C << std::endl;
+    std::cout << "M=" << M << std::endl;
+    std::cout << "C=" << C << std::endl;
     Symbolic::Latex latex("multibody.tex");
     latex << M << std::endl;
     latex << C << std::endl;
