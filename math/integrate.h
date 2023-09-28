@@ -97,11 +97,9 @@ public:
         for (i = eq.begin(); i != eq.end(); ++i)
             try {
                 Expression bp = rhs(*i, b);
-                if (bp.type() == typeid(NumericExpr) && bp.get<NumericExpr>().numericType() == typeid(int) &&
-                    bp.get<NumericExpr>() > NumericExpr(0)) {
-                    Enviroment env;
-                    NumericExpr bp_num = bp.get<NumericExpr>();
-                    int n = bp_num.eval(env);
+                if (bp.type() == typeid(NumericExpr) && bp.cast<NumericExpr>()->numericType() == typeid(int) &&
+                    *bp.cast<NumericExpr>() > 0) {
+                    int n = bp.cast<NumericExpr>()->cast<int>();
                     NumericExpr sgn(1);
                     Expression integral;
                     Expression nf(1);
@@ -117,8 +115,9 @@ public:
             try {
                 if (diff(rhs(*i, a), x) == 0) {
                     Expression ap = rhs(*i, a), bp = rhs(*i, b);
-                    if (bp.type() == typeid(NumericExpr) && bp.get<NumericExpr>().eval(env) > 0) {
-                        int n = bp.get<NumericExpr>().eval(env);
+                    if (bp.type() == typeid(NumericExpr) && bp.cast<NumericExpr>()->numericType() == typeid(int) &&
+                        bp.cast<NumericExpr>()->cast<int>() > 0) {
+                        int n = bp.cast<NumericExpr>()->cast<int>();
                         int sgn = 1;
                         Expression integral;
                         Expression nf = 1 / ap;
@@ -135,8 +134,9 @@ public:
             try {
                 if (diff(rhs(*i, a), x) == 0 && diff(rhs(*i, c), x) == 0) {
                     Expression ap = rhs(*i, a), bp = rhs(*i, b);
-                    if (bp.type() == typeid(NumericExpr) && bp.get<NumericExpr>().eval(env) > 0) {
-                        int n = bp.get<NumericExpr>().eval(env);
+                    if (bp.type() == typeid(NumericExpr) && bp.cast<NumericExpr>()->numericType() == typeid(int) &&
+                        bp.cast<NumericExpr>()->cast<int>() > 0) {
+                        int n = bp.cast<NumericExpr>()->cast<int>();
                         int sgn = 1;
                         Expression integral;
                         Expression nf = 1 / ap;

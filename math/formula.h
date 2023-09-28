@@ -71,7 +71,7 @@ public:
     bool isEqual(const Expression &expr) const {
         if (expr.type() != type())
             return false;
-        return isEqual(expr.get<Equation>());
+        return isEqual(*expr.cast<Equation>());
     }
     bool isEqual(const Equation &eq) const {
         return (lhs.isEqual(eq.lhs) && rhs.isEqual(eq.rhs)) || (lhs.isEqual(eq.rhs) && rhs.isEqual(eq.lhs));
