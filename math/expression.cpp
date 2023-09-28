@@ -11,7 +11,7 @@ namespace Symbolic {
 double Symbol::eval(Enviroment &env) { return env.getVal(*this); }
 
 Expression Symbol::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
@@ -32,7 +32,7 @@ Expression Symbol::operator-(const Expression &e) const { return AddExpr(*this, 
 
 Expression Symbol::operator*(const Expression &e) const { return ProductExpr(*this, e).simplify(); }
 
-Expression Symbol::operator/(const Expression &e) const { return ProductExpr(*this, PowExpr(e, -1.0)).simplify(); }
+Expression Symbol::operator/(const Expression &e) const { return ProductExpr(*this, PowExpr(e, -1)).simplify(); }
 
 Expression Symbol::operator^(const Expression &e) const { return PowExpr(*this, e).simplify(); }
 
@@ -45,13 +45,13 @@ PatternMatches BaseExpr::match_parts(const Expression &target, const std::list<E
 
 AddExpr::AddExpr(const Expression &e1, const Expression &e2) {
     if (e1.type() == typeid(AddExpr)) {
-        _summands = e1.get<AddExpr>().summands();
+        _summands = e1.cast<AddExpr>()->summands();
     } else {
         _summands.emplace_back(e1);
     }
     if (e2.type() == typeid(AddExpr)) {
-        AddExpr expr = e2.get<AddExpr>();
-        _summands.insert(_summands.end(), expr._summands.begin(), expr._summands.end());
+        std::shared_ptr<AddExpr> expr = e2.cast<AddExpr>();
+        _summands.insert(_summands.end(), expr->_summands.begin(), expr->_summands.end());
     } else {
         _summands.emplace_back(e2);
     }
@@ -71,15 +71,15 @@ Expression AddExpr::substitute(const Expression &x, const Expression &y, int &n)
         std::list<Expression>::iterator j;
         // make a copy of *this
         AddExpr s1(*this);
-        AddExpr s2 = x.get<AddExpr>();
-        for (i = s2._summands.begin(); i != s2._summands.end(); ++i) {
+        std::shared_ptr<AddExpr> s2 = x.cast<AddExpr>();
+        for (i = s2->_summands.begin(); i != s2->_summands.end(); ++i) {
             for (j = s1._summands.begin(); j != s1._summands.end() && *i != *j; ++j)
                 ;
             if (j == s1._summands.end())
                 break;
             s1._summands.erase(j);
         }
-        if (i == s2._summands.end()) {
+        if (i == s2->_summands.end()) {
             ++n;
             // reset the simplified and expanded flags
             // since substitution may have changed this
@@ -145,13 +145,13 @@ PatternMatches AddExpr::match(const Expression &target, const std::list<Expressi
     if (target.type() != type())
         return l;
 
-    AddExpr sum = target.get<AddExpr>();
+    std::shared_ptr<AddExpr> sum = target.cast<AddExpr>();
     std::list<std::list<int>> thismatch;
     AddExpr rest(*this);
     rest._summands.pop_front();
     thismatch.push_back(std::list<int>()); // start with an empty sum
 
-    for (i = sum._summands.begin(); i != sum._summands.end(); ++i) {
+    for (i = sum->_summands.begin(); i != sum->_summands.end(); ++i) {
         for (j = thismatch.begin(); j != thismatch.end(); ++j) {
             std::list<int> s(*j);
             s.push_back(0);
@@ -162,7 +162,7 @@ PatternMatches AddExpr::match(const Expression &target, const std::list<Expressi
 
     for (j = thismatch.begin(); j != thismatch.end(); ++j) {
         AddExpr s1, s2;
-        for (k = j->begin(), i = sum._summands.begin(); k != j->end() && i != sum._summands.end(); ++i, ++k)
+        for (k = j->begin(), i = sum->_summands.begin(); k != j->end() && i != sum->_summands.end(); ++i, ++k)
             if (*k)
                 s1._summands.push_back(*i);
             else
@@ -222,8 +222,8 @@ Expression AddExpr::simplify() const {
     for (auto i = _summands.begin(); i != _summands.end(); ++i) {
         Expression s = i->simplify();
         if (s.type() == typeid(AddExpr)) {
-            AddExpr sum = s.get<AddExpr>();
-            r.summands().insert(r.summands().end(), sum.summands().begin(), sum.summands().end());
+            std::shared_ptr<AddExpr> sum = s.cast<AddExpr>();
+            r.summands().insert(r.summands().end(), sum->_summands.begin(), sum->_summands.end());
         } else
             r.summands().emplace_back(s);
     }
@@ -239,12 +239,12 @@ Expression AddExpr::simplify() const {
 
         // the leading coefficient of products must be ignored in grouping comparisons
         if (j1.type() == typeid(ProductExpr)) {
-            ProductExpr j2 = j1.get<ProductExpr>();
-            if (!j2.factors().empty() && j2.factors().front().type() == typeid(NumericExpr)) {
+            std::shared_ptr<ProductExpr> j2 = j1.cast<ProductExpr>();
+            if (!j2->factors().empty() && j2->factors().front().type() == typeid(NumericExpr)) {
                 // n = Number<void>(j2->factors().front());
-                n = j2.factors().front().get<NumericExpr>();
-                j2.factors().pop_front();
-                j1 = j2.simplify();
+                n = *j2->factors().front().cast<NumericExpr>();
+                j2->factors().pop_front();
+                j1 = j2->simplify();
             }
         }
         std::list<Expression>::iterator k;
@@ -262,11 +262,11 @@ Expression AddExpr::simplify() const {
 
             if (k1.type() == typeid(ProductExpr)) {
                 // make a copy of k1
-                ProductExpr k2 = k1.get<ProductExpr>();
-                if (!k2.factors().empty() && k2.factors().front().type() == typeid(NumericExpr)) {
-                    coeff = k2.factors().front().get<NumericExpr>();
-                    k2.factors().pop_front();
-                    k1 = k2;
+                std::shared_ptr<ProductExpr> k2 = k1.cast<ProductExpr>();
+                if (!k2->factors().empty() && k2->factors().front().type() == typeid(NumericExpr)) {
+                    coeff = *k2->factors().front().cast<NumericExpr>();
+                    k2->factors().pop_front();
+                    k1 = *k2;
                 }
             }
             if (j1.isEqual(k1)) {
@@ -285,7 +285,7 @@ Expression AddExpr::simplify() const {
     NumericExpr n(0);
     for (auto j = r.summands().begin(); j != r.summands().end();) {
         if (j->type() == typeid(NumericExpr)) {
-            n = n + j->get<NumericExpr>();
+            n = n + *j->cast<NumericExpr>();
             j = r.summands().erase(j);
         } else
             ++j;
@@ -298,29 +298,36 @@ Expression AddExpr::simplify() const {
         return r.summands().front();
     // return r;
     // apply sin^2+cos^2=1
+    // Pattern sin2cos2(pow(sin(placeholder_1), 2) + pow(sin(placeholder_1), 2), 1);
+    // Pattern sincos(sin(placeholder_1) * cos(placeholder_2) + cos(placeholder_2) * sin(placeholder_1),
+    // sin(placeholder_1 + placeholder_2)); Pattern coscos(cos(placeholder_1) * cos(placeholder_2) + sin(placeholder_1)
+    // * sin(placeholder_2), cos(placeholder_1 - placeholder_2)); Pattern cos2(pow(cos(placeholder_1),2) -
+    // pow(sin(placeholder_1),2), cos(2*placeholder_1)); Pattern sin2(2 * sin(placeholder_1) * cos(placeholder_1),
+    // sin(2*placeholder_1));
+
     std::list<Expression>::const_iterator sin_it = r._summands.end();
     std::list<Expression>::const_iterator cos_it = r._summands.end();
     Expression sin_expr;
     Expression cos_expr;
     for (auto it = r._summands.begin(); it != r._summands.end(); ++it) {
         if (it->type() == typeid(PowExpr)) {
-            PowExpr p = it->get<PowExpr>();
-            if (p.base().type() == typeid(SinExpr) && p.power() == 2) {
+            std::shared_ptr<PowExpr> p = it->cast<PowExpr>();
+            if (p->base().type() == typeid(SinExpr) && p->power() == 2) {
                 sin_it = it;
                 sin_expr = *it;
-            } else if (p.base().type() == typeid(CosExpr) && p.power() == 2) {
+            } else if (p->base().type() == typeid(CosExpr) && p->power() == 2) {
                 cos_it = it;
                 cos_expr = *it;
             }
         } else if (it->type() == typeid(ProductExpr)) {
-            ProductExpr p = it->get<ProductExpr>();
-            for (auto f_it = p.factors().begin(); f_it != p.factors().end(); ++f_it) {
+            std::shared_ptr<ProductExpr> prod = it->cast<ProductExpr>();
+            for (auto f_it = prod->factors().begin(); f_it != prod->factors().end(); ++f_it) {
                 if (f_it->type() == typeid(PowExpr)) {
-                    PowExpr p = f_it->get<PowExpr>();
-                    if (p.base().type() == typeid(SinExpr) && p.power() == 2) {
+                    std::shared_ptr<PowExpr> p = f_it->cast<PowExpr>();
+                    if (p->base().type() == typeid(SinExpr) && p->power() == 2) {
                         sin_it = it;
                         sin_expr = *f_it;
-                    } else if (p.base().type() == typeid(CosExpr) && p.power() == 2) {
+                    } else if (p->base().type() == typeid(CosExpr) && p->power() == 2) {
                         cos_it = it;
                         cos_expr = *f_it;
                     }
@@ -334,7 +341,7 @@ Expression AddExpr::simplify() const {
             // std::cout<<"sin_coeff="<<sin_coeff<<std::endl;
             r._summands.erase(sin_it);
             r._summands.erase(cos_it);
-            return (Expression(r) + sin_coeff).simplify();
+            return (sin_coeff + r).simplify();
         }
     }
     return r;
@@ -344,7 +351,7 @@ bool AddExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    AddExpr p = e.get<AddExpr>();
+    AddExpr p = *e.cast<AddExpr>();
 
     std::list<Expression>::iterator j;
 
@@ -363,13 +370,13 @@ bool AddExpr::isEqual(const Expression &e) const {
 
 ProductExpr::ProductExpr(const Expression &e1, const Expression &e2) {
     if (e1.type() == typeid(ProductExpr)) {
-        _factors = e1.get<ProductExpr>().factors();
+        _factors = e1.cast<ProductExpr>()->_factors;
     } else {
         _factors.emplace_back(e1);
     }
     if (e2.type() == typeid(ProductExpr)) {
-        ProductExpr expr = e2.get<ProductExpr>();
-        _factors.insert(_factors.end(), expr.factors().begin(), expr.factors().end());
+        std::shared_ptr<ProductExpr> expr = e2.cast<ProductExpr>();
+        _factors.insert(_factors.end(), expr->_factors.begin(), expr->_factors.end());
     } else {
         _factors.emplace_back(e2);
     }
@@ -379,7 +386,7 @@ bool ProductExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    ProductExpr p = e.get<ProductExpr>();
+    ProductExpr p = *e.cast<ProductExpr>();
 
     std::list<Expression>::iterator j;
 
@@ -398,7 +405,7 @@ bool ProductExpr::isEqual(const Expression &e) const {
 
 Expression ProductExpr::substitute(const Expression &x, const Expression &y, int &n) const {
     if (x.type() == type()) {
-        ProductExpr p = x.get<ProductExpr>();
+        std::shared_ptr<ProductExpr> prod = x.cast<ProductExpr>();
         // vector<T>::iterator has ordering comparisons
         // while list<T>::iterator does not
         std::list<Expression> u;
@@ -413,20 +420,20 @@ Expression ProductExpr::substitute(const Expression &x, const Expression &y, int
         std::list<std::list<std::vector<Expression>::iterator>>::iterator li;
 
         // expand positive integer powers to match each factor individually
-        for (i = p._factors.begin(); i != p._factors.end(); ++i) {
+        for (i = prod->_factors.begin(); i != prod->_factors.end(); ++i) {
             if (i->type() == typeid(PowExpr)) {
-                PowExpr p = i->get<PowExpr>();
-                if (p.power().type() == typeid(NumericExpr) &&
-                    p.power().get<NumericExpr>().numericType() == typeid(int)) {
-                    int n = p.power().get<NumericExpr>().cast<int>();
+                std::shared_ptr<PowExpr> p = i->cast<PowExpr>();
+                if (p->power().type() == typeid(NumericExpr) &&
+                    p->power().cast<NumericExpr>()->numericType() == typeid(int)) {
+                    int n = p->power().cast<NumericExpr>()->cast<int>();
                     if (n > 0) {
-                        if (p.base().type() == typeid(ProductExpr)) {
-                            ProductExpr pwp = p.base().get<ProductExpr>();
+                        if (p->base().type() == typeid(ProductExpr)) {
+                            std::shared_ptr<ProductExpr> pwp = p->base().cast<ProductExpr>();
                             for (int m = 0; m < n; ++m)
-                                u.insert(u.end(), pwp._factors.begin(), pwp._factors.end());
+                                u.insert(u.end(), pwp->_factors.begin(), pwp->_factors.end());
                         } else
                             for (int m = 0; m < n; ++m)
-                                u.push_back(p.base());
+                                u.push_back(p->base());
                     } else
                         u.push_back(*i);
                 } else
@@ -438,18 +445,18 @@ Expression ProductExpr::substitute(const Expression &x, const Expression &y, int
         // expand positive integer powers to match each factor individually
         for (i1 = _factors.begin(); i1 != _factors.end(); ++i1) {
             if (i1->type() == typeid(PowExpr)) {
-                PowExpr p = i1->get<PowExpr>();
-                if (p.power().type() == typeid(NumericExpr) &&
-                    p.power().get<NumericExpr>().numericType() == typeid(int)) {
-                    int n = p.power().get<NumericExpr>().cast<int>();
+                std::shared_ptr<PowExpr> p = i1->cast<PowExpr>();
+                if (p->power().type() == typeid(NumericExpr) &&
+                    p->power().cast<NumericExpr>()->numericType() == typeid(int)) {
+                    int n = p->power().cast<NumericExpr>()->cast<int>();
                     if (n > 0) {
-                        if (p.base().type() == typeid(ProductExpr)) {
-                            ProductExpr pwp = p.base().get<ProductExpr>();
+                        if (p->base().type() == typeid(ProductExpr)) {
+                            std::shared_ptr<ProductExpr> pwp = p->base().cast<ProductExpr>();
                             for (int m = 0; m < n; ++m)
-                                v.insert(v.end(), pwp._factors.begin(), pwp._factors.end());
+                                v.insert(v.end(), pwp->_factors.begin(), pwp->_factors.end());
                         } else
                             for (int m = 0; m < n; ++m)
-                                v.push_back(p.base());
+                                v.push_back(p->base());
                     } else
                         v.push_back(*i1);
                 } else
@@ -572,8 +579,8 @@ Expression ProductExpr::coeff(const Expression &e) const {
         return 0;
 
     if (e.type() == typeid(ProductExpr)) {
-        ProductExpr p = e.get<ProductExpr>();
-        for (auto it = p._factors.begin(); it != p._factors.end(); ++it) {
+        std::shared_ptr<ProductExpr> p = e.cast<ProductExpr>();
+        for (auto it = p->_factors.begin(); it != p->_factors.end(); ++it) {
             // numbers always substitute successfully
             if (it->type() != typeid(NumericExpr))
                 result.substitute(*it, 1, c);
@@ -583,10 +590,10 @@ Expression ProductExpr::coeff(const Expression &e) const {
     }
 
     if (e.type() == typeid(PowExpr)) {
-        PowExpr p = e.get<PowExpr>();
+        std::shared_ptr<PowExpr> p = e.cast<PowExpr>();
         // numbers always substitute successfully
-        if (p.base().type() != typeid(NumericExpr))
-            result.substitute(p.base(), 1, c);
+        if (p->base().type() != typeid(NumericExpr))
+            result.substitute(p->base(), 1, c);
         if (c != 1)
             return 0;
     }
@@ -619,7 +626,7 @@ std::string ProductExpr::toLatex() const {
 
 Expression ProductExpr::diff(const Symbol &s) const {
     if (!_factors.size())
-        return Expression(0.0);
+        return 0;
     if (_factors.size() == 1) {
         return _factors.front().diff(s);
     }
@@ -656,7 +663,7 @@ Expression ProductExpr::integrate(const Symbol &s) const {
     }
 
     if (count == 0)
-        return Expression(*this) * s;
+        return s * (*this);
     // return Integral(*this, s);
     return Integrate::integrate(*this, s);
 }
@@ -674,13 +681,13 @@ PatternMatches ProductExpr::match(const Expression &target, const std::list<Expr
     if (target.type() != type())
         return l;
 
-    ProductExpr prod = target.get<ProductExpr>();
+    std::shared_ptr<ProductExpr> prod = target.cast<ProductExpr>();
     std::list<std::list<int>> thismatch;
     ProductExpr rest(*this);
     rest._factors.pop_front();
     thismatch.push_back(std::list<int>()); // start with an empty product
 
-    for (i = prod._factors.begin(); i != prod._factors.end(); ++i) {
+    for (i = prod->_factors.begin(); i != prod->_factors.end(); ++i) {
         for (j = thismatch.begin(); j != thismatch.end(); ++j) {
             std::list<int> s(*j);
             s.push_back(0);
@@ -690,11 +697,11 @@ PatternMatches ProductExpr::match(const Expression &target, const std::list<Expr
     }
     for (j = thismatch.begin(); j != thismatch.end(); ++j) {
         ProductExpr p1, p2;
-        for (k = j->begin(), i = prod._factors.begin(); k != j->end() && i != prod._factors.end(); ++i, ++k)
+        for (k = j->begin(), i = prod->_factors.begin(); k != j->end() && i != prod->_factors.end(); ++i, ++k)
             if (*k)
                 p1._factors.push_back(*i);
             else {
-                for (k1 = k, i1 = i; k1 != j->end() && i1 != prod._factors.end(); ++i1, ++k1)
+                for (k1 = k, i1 = i; k1 != j->end() && i1 != prod->_factors.end(); ++i1, ++k1)
                     if ((*k ^ *k1) && !i->isCommutative(*i1))
                         break;
                 if (k1 == j->end())
@@ -725,17 +732,17 @@ PatternMatches ProductExpr::match_parts(const Expression &target, const std::lis
 
     for (i = pr._factors.begin(); i != pr._factors.end(); ++i)
         if (i->type() == typeid(PowExpr)) {
-            PowExpr pw = i->get<PowExpr>();
-            if (pw.power().type() == typeid(NumericExpr)) {
-                Enviroment env;
+            std::shared_ptr<PowExpr> pw = i->cast<PowExpr>();
+            if (pw->power().type() == typeid(NumericExpr) &&
+                pw->power().cast<NumericExpr>()->numericType() == typeid(int)) {
                 int s;
-                int t = pw.power().get<NumericExpr>().eval(env);
+                int t = pw->power().cast<NumericExpr>()->cast<int>();
                 if (t > 0)
-                    *i = pw.base();
+                    *i = pw->base();
                 if (i->type() == typeid(ProductExpr)) {
-                    ProductExpr pwp = i->get<ProductExpr>();
+                    std::shared_ptr<ProductExpr> pwp = i->cast<ProductExpr>();
                     for (s = t - 1; t > 0 && s > 0; s--)
-                        pr._factors.insert(i, pwp._factors.begin(), pwp._factors.end());
+                        pr._factors.insert(i, pwp->_factors.begin(), pwp->_factors.end());
                 } else
                     for (s = t - 1; t > 0 && s > 0; s--)
                         pr._factors.insert(i, *i);
@@ -806,8 +813,8 @@ Expression ProductExpr::simplify() const {
         // absorb product of product: a * (a * a) * a -> a * a * a * a
         Expression e = i->simplify();
         if (e.type() == typeid(ProductExpr)) {
-            ProductExpr product = e.get<ProductExpr>();
-            r._factors.insert(r._factors.end(), product._factors.begin(), product._factors.end());
+            std::shared_ptr<ProductExpr> product = e.cast<ProductExpr>();
+            r._factors.insert(r._factors.end(), product->_factors.begin(), product->_factors.end());
         } else
             r._factors.emplace_back(e);
     }
@@ -872,14 +879,14 @@ Expression ProductExpr::simplify() const {
         if (j->type() == typeid(NumericExpr))
             continue;
 
-        Expression n(1.0);
+        Expression n(1);
         Expression j1 = *j;
 
         // the exponent in products must be ignored in grouping comparisons
         if (j1.type() == typeid(PowExpr)) {
-            PowExpr j2 = j1.get<PowExpr>();
-            n = j2.power();
-            j1 = j2.base();
+            std::shared_ptr<PowExpr> j2 = j1.cast<PowExpr>();
+            n = j2->power();
+            j1 = j2->base();
         }
 
         for (++(k = j); k != r._factors.end() && j->isCommutative(*k);) {
@@ -893,9 +900,9 @@ Expression ProductExpr::simplify() const {
             Expression power(1);
             // the exponent in products must be ignored in grouping comparisons
             if (k1.type() == typeid(PowExpr)) {
-                PowExpr k2 = k1.get<PowExpr>();
-                power = k2.power();
-                k1 = k2.base();
+                std::shared_ptr<PowExpr> k2 = k1.cast<PowExpr>();
+                power = k2->power();
+                k1 = k2->base();
             }
             if (j1.isEqual(k1)) {
                 n = n + power;
@@ -915,9 +922,9 @@ Expression ProductExpr::simplify() const {
     NumericExpr n(1);
     for (j = r._factors.begin(); j != r._factors.end();) {
         if (j->type() == typeid(NumericExpr)) {
-            n = n * j->get<NumericExpr>();
+            n = n * (*j->cast<NumericExpr>());
             if (n.isZero())
-                return Expression(0);
+                return 0;
             j = r._factors.erase(j);
         } else
             ++j;
@@ -925,7 +932,7 @@ Expression ProductExpr::simplify() const {
     if (!n.isOne())
         r._factors.push_front(n.simplify());
     if (!r._factors.size())
-        return Expression(1);
+        return 1;
     if (r._factors.size() == 1)
         return r._factors.front();
     return r;
@@ -938,14 +945,13 @@ bool NumericExpr::isNegative() const { return value < Math::Number(0); }
 Expression NumericExpr::coeff(const Expression &e) const {
     if (e.type() != typeid(NumericExpr))
         return 0;
-    NumericExpr n = e.get<NumericExpr>();
-    return *this / n;
+    return *this / *e.cast<NumericExpr>();
 }
 
 bool NumericExpr::isEqual(const Expression &e) const {
     if (e.type() != typeid(NumericExpr))
         return false;
-    return *this == e.get<NumericExpr>();
+    return *this == *e.cast<NumericExpr>();
 }
 
 std::string NumericExpr::toLatex() const { return value.to_string(); }
@@ -953,7 +959,7 @@ std::string NumericExpr::toLatex() const { return value.to_string(); }
 Expression NumericExpr::simplify() const { return *this; }
 
 Expression NumericExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -1014,7 +1020,7 @@ Expression NumericExpr::operator/(const Expression &expr) const { return Product
 Expression Symbol::simplify() const { return *this; }
 
 Expression Symbol::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -1023,20 +1029,20 @@ Expression Symbol::substitute(const Expression &x, const Expression &y, int &n) 
 
 bool Symbol::isEqual(const Expression &e) const {
     if (e.type() == typeid(AddExpr)) {
-        AddExpr expr = e.get<AddExpr>();
-        if (expr.summands().size() != 1)
+        std::shared_ptr<AddExpr> expr = e.cast<AddExpr>();
+        if (expr->summands().size() != 1)
             return false;
-        return isEqual(*expr.summands().begin());
+        return isEqual(*expr->summands().begin());
     }
     if (e.type() == typeid(ProductExpr)) {
-        ProductExpr expr = e.get<ProductExpr>();
-        if (expr.factors().size() != 1)
+        std::shared_ptr<ProductExpr> expr = e.cast<ProductExpr>();
+        if (expr->factors().size() != 1)
             return false;
-        return isEqual(*expr.factors().begin());
+        return isEqual(*expr->factors().begin());
     }
     if (e.type() != typeid(Symbol))
         return false;
-    if (var_name == e.get<Symbol>().to_string())
+    if (var_name == e.cast<Symbol>()->var_name)
         return true;
     return false;
 }
@@ -1045,6 +1051,7 @@ PatternMatches Symbol::match(const Expression &target, const std::list<Expressio
     PatternMatches l;
     std::list<Expression>::const_iterator i, j;
     Expression self(*this);
+
     if (type() == typeid(Symbol) && find(candidate.begin(), candidate.end(), self) != candidate.end())
         pattern_match_OR(l, Equation(self, target));
 
@@ -1067,7 +1074,7 @@ Expression Symbol::diff(const Symbol &s) const {
 
 Expression Symbol::integrate(const Symbol &s) const {
     if (diff(s) == 0)
-        return Expression(*this) * s;
+        return s * *this;
     else
         return s * s / 2;
 }
@@ -1143,7 +1150,7 @@ Expression Expression::operator*(const Expression &e) const {
 }
 
 Expression Expression::operator/(const Expression &e) const {
-    return (expr == nullptr) ? e.simplify() : ProductExpr(*this, PowExpr(e, -1.0)).simplify();
+    return (expr == nullptr) ? e.simplify() : ProductExpr(*this, PowExpr(e, -1)).simplify();
 }
 
 Expression Expression::operator^(const Expression &e) const {
@@ -1178,7 +1185,7 @@ Expression &Expression::operator/=(const Expression &e) {
     if (expr == nullptr) {
         expr = e.simplify().expr;
     } else
-        expr = ProductExpr(*this, 1.0 / e).simplify().expr;
+        expr = ProductExpr(*this, 1 / e).simplify().expr;
     return *this;
 }
 

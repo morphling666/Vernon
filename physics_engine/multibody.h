@@ -2,11 +2,11 @@
 #ifndef MULTIBODY_H
 #define MULTIBODY_H
 
+//#include "math/symbolic/symbolic.h"
 #include "kinematics/joint.h"
-#include "math/latex.h"
+
 namespace Vernon {
 namespace PhysicsEngine {
-
 class MultiBody {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
@@ -16,10 +16,6 @@ public:
 
 protected:
     Kinematics::Skeleton *_skeleton;
-    Eigen::VectorXs q;
-    Symbolic::Expression kinematic_energy;
-    Symbolic::Expression potential_energy;
-    Symbolic::TransformTreeSystem<Symbolic::Expression> system;
 };
 
 } // namespace PhysicsEngine
