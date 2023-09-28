@@ -9,6 +9,8 @@ Robot::Robot(const std::string &filename) {
     URDFLoader loader(filename);
     loader >> *this;
     multibody = std::make_unique<PhysicsEngine::MultiBody>(&_skeleton);
+    state_vector.resize(_skeleton.degreeOfFreedom());
+    state_vector.setZero();
     // for (auto it = _skeleton.getJoints().begin(); it != _skeleton.getJoints().end(); ++it) {
     //     if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
     //         std::cout << "cotinuous" << std::endl;

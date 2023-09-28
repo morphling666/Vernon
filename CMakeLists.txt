@@ -18,11 +18,15 @@ include_directories(/usr/local/include)
 include_directories(/usr/local/Cellar/opencv/4.8.0_1/include/opencv4)
 include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
 include_directories(/usr/local/Cellar/tinyxml2/9.0.0/include)
+include_directories(/usr/local/Cellar/python@3.11/3.11.4_1/Frameworks/Python.framework/Versions/3.11/include/python3.11)
+include_directories(/usr/local/lib/python3.11/site-packages/pybind11/include)
 
 link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
 link_directories(/usr/local/Cellar/opencv/4.8.0_1/lib)
 link_directories(/usr/local/Cellar/tinyxml2/9.0.0/lib)
 
+find_package(Python3 REQUIRED)
+find_package(pybind11 REQUIRED HINTS "${Python3_SITELIB}")
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS OpenGLWidgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS OpenGLWidgets)
 

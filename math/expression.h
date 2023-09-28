@@ -38,8 +38,10 @@ public:
     template <typename T, typename = typename std::enable_if_t<std::is_arithmetic_v<T>, T>> Expression(T val);
     Expression(const BaseExpr &e);
     Expression(const Expression &e);
+    Expression(Expression &&e) { expr = e.expr; }
     double eval(Enviroment &env);
     template <typename T> T get() const { return *(std::dynamic_pointer_cast<T>(expr)); }
+    template <typename T> inline std::shared_ptr<T> cast() const { return std::dynamic_pointer_cast<T>(expr); }
     const std::type_info &type() const;
     bool isCommutative(const Expression &e) const { return true; }
     Expression coeff(const Expression &e) const;
@@ -59,6 +61,10 @@ public:
     // expression
     Expression operator-() const;
     Expression &operator=(const Expression &e);
+    Expression &operator=(Expression &&e) {
+        expr = e.expr;
+        return *this;
+    }
     Expression operator+(const Expression &e) const;
     Expression operator-(const Expression &e) const;
     Expression operator*(const Expression &e) const;

@@ -87,8 +87,8 @@ bool PowExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    PowExpr p = e.get<PowExpr>();
-    return _base.isEqual(p._base) && _power.isEqual(p._power);
+    std::shared_ptr<PowExpr> p = e.cast<PowExpr>();
+    return _base.isEqual(p->_base) && _power.isEqual(p->_power);
 }
 
 Expression PowExpr::simplify() const {
@@ -96,53 +96,51 @@ Expression PowExpr::simplify() const {
     Expression b = _base.simplify();
     Expression n = _power.simplify();
     if (n == 0)
-        return Expression(1);
+        return 1;
     if (n == 1)
         return b;
     if (b == 0)
-        return Expression(0);
+        return 0;
     if (b == 1)
-        return Expression(1);
+        return 1;
     if (b.type() == typeid(PowExpr)) {
-        PowExpr p = b.get<PowExpr>();
-        return (p._base ^ (p._power * n)).simplify();
+        std::shared_ptr<PowExpr> p = b.cast<PowExpr>();
+        return (p->_base ^ (p->_power * n)).simplify();
     }
     if (b.type() == typeid(NumericExpr) && n.type() == typeid(NumericExpr)) {
-        Enviroment env;
-        double i = n.get<NumericExpr>().eval(env);
-        double x = b.get<NumericExpr>().eval(env);
-        double val = std::pow(x, i);
-        return val;
+        double i = n.cast<NumericExpr>()->cast<double>();
+        double x = b.cast<NumericExpr>()->cast<double>();
+        return std::pow(x, i);
     }
     if (n.type() == typeid(LogExpr)) {
-        LogExpr l = n.get<LogExpr>();
-        if (l.base().isEqual(b))
-            return l.anti();
+        std::shared_ptr<LogExpr> l = n.cast<LogExpr>();
+        if (l->base().isEqual(b))
+            return l->anti();
     }
     return PowExpr(b, n);
 }
 
 Expression PowExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
 
 Expression PowExpr::substitute(const Expression &x, const Expression &y, int &n) const {
     if (x.type() == typeid(PowExpr)) {
-        PowExpr p = x.get<PowExpr>();
-        if (_base == p._base && _power.type() == typeid(NumericExpr) && _power.type() == typeid(NumericExpr) &&
-            _power.get<NumericExpr>().numericType() == typeid(int) &&
-            p._power.get<NumericExpr>().numericType() == typeid(int)) {
-            int s = _power.get<NumericExpr>().cast<int>();
-            int t = p._power.get<NumericExpr>().cast<int>();
+        std::shared_ptr<PowExpr> p = x.cast<PowExpr>();
+        if (_base == p->_base && _power.type() == typeid(NumericExpr) && _power.type() == typeid(NumericExpr) &&
+            _power.cast<NumericExpr>()->numericType() == typeid(int) &&
+            p->_power.cast<NumericExpr>()->numericType() == typeid(int)) {
+            int s = _power.cast<NumericExpr>()->cast<int>();
+            int t = p->_power.cast<NumericExpr>()->cast<int>();
             if ((s > 0) && (t > 0) && (s >= t)) {
                 ++n;
                 return PowExpr(_base, s - t).substitute(x, y, n) * y;
             }
         }
     }
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -188,36 +186,34 @@ Expression PowExpr::substitute(const Expression &x, const Expression &y, int &n)
 // }
 PatternMatches PowExpr::match(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Expression self(*this);
-    if (self == target) {
+    if (target == *this) {
         pattern_match_TRUE(l);
         return l;
     }
 
     if (type() == target.type()) {
-        PowExpr sym = target.get<PowExpr>();
-        pattern_match_OR(l, _base.match(sym._base, candidate));
-        pattern_match_AND(l, _power.match(sym._power, candidate));
+        std::shared_ptr<PowExpr> sym = target.cast<PowExpr>();
+        pattern_match_OR(l, _base.match(sym->_base, candidate));
+        pattern_match_AND(l, _power.match(sym->_power, candidate));
     }
     return l;
 }
 
 PatternMatches PowExpr::match_parts(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Enviroment env;
     if (target.type() == typeid(PowExpr)) {
-        PowExpr pw = target.get<PowExpr>();
-        l = pw.base().match(_base, candidate);
-        if (!l.empty() && _power.type() == typeid(NumericExpr) && pw.power().type() == typeid(NumericExpr)) {
-            double s = _power.get<NumericExpr>().eval(env);
-            double t = pw.power().get<NumericExpr>().eval(env);
+        std::shared_ptr<PowExpr> pw = target.cast<PowExpr>();
+        l = pw->base().match(_base, candidate);
+        if (!l.empty() && _power.type() == typeid(NumericExpr) && pw->power().type() == typeid(NumericExpr)) {
+            double s = _power.cast<NumericExpr>()->cast<double>();
+            double t = pw->power().cast<NumericExpr>()->cast<double>();
             if ((s < 0) || (t < 0) || (s < t))
                 pattern_match_FALSE(l);
         }
     }
 
     if (_power.type() == typeid(NumericExpr)) {
-        int n = abs(_power.get<NumericExpr>().eval(env));
+        int n = abs(_power.cast<NumericExpr>()->cast<int>());
         ProductExpr pr;
         while (n--)
             pr.factors().insert(pr.factors().end(), _power);
@@ -229,7 +225,7 @@ PatternMatches PowExpr::match_parts(const Expression &target, const std::list<Ex
 }
 
 Expression PowExpr::diff(const Symbol &s) const {
-    return (std::log(_base) * _power.diff(s) + (_power / _base) * _base.diff(s)) * Expression(*this);
+    return (std::log(_base) * _power.diff(s) + (_power / _base) * _base.diff(s)) * (*this);
 }
 
 Expression PowExpr::integrate(const Symbol &s) const {
@@ -251,18 +247,18 @@ bool LogExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    LogExpr p = e.get<LogExpr>();
-    return _base.isEqual(p._base) && _anti.isEqual(p._anti);
+    std::shared_ptr<LogExpr> p = e.cast<LogExpr>();
+    return _base.isEqual(p->_base) && _anti.isEqual(p->_anti);
 }
 
 Expression LogExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
 
 Expression LogExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -274,71 +270,67 @@ Expression LogExpr::simplify() const {
     Expression b = _base.simplify();
     Expression n = _anti.simplify();
     if (n == 1)
-        return Expression(0);
+        return 0;
     if (n == b)
-        return Expression(0);
+        return 0;
     if (n.type() == typeid(PowExpr)) {
-        PowExpr p = n.get<PowExpr>();
-        if (p.base() == b)
-            return p.power();
+        std::shared_ptr<PowExpr> p = n.cast<PowExpr>();
+        if (p->base() == b)
+            return p->power();
     }
     if (b.type() == typeid(NumericExpr) && n.type() == typeid(NumericExpr)) {
-        Enviroment env;
-        double i = n.get<NumericExpr>().eval(env);
-        double x = b.get<NumericExpr>().eval(env);
-        double val = std::log(x) / std::log(i);
-        return Expression(val);
+        double i = n.cast<NumericExpr>()->cast<double>();
+        double x = b.cast<NumericExpr>()->cast<double>();
+        return std::log(x) / std::log(i);
     }
     return LogExpr(b, n);
 }
 
 PatternMatches LogExpr::match(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Expression self(*this);
-    if (self == target) {
+    if (target == *this) {
         pattern_match_TRUE(l);
         return l;
     }
 
     if (type() == target.type()) {
-        LogExpr sym = target.get<LogExpr>();
-        pattern_match_OR(l, _base.match(sym._base, candidate));
-        pattern_match_AND(l, _anti.match(sym._anti, candidate));
+        std::shared_ptr<LogExpr> sym = target.cast<LogExpr>();
+        pattern_match_OR(l, _base.match(sym->_base, candidate));
+        pattern_match_AND(l, _anti.match(sym->_anti, candidate));
     }
     return l;
 }
 
 Expression LogExpr::diff(const Symbol &s) const {
-    return (_base * _anti.diff(s) - _anti * Expression(*this) * _base.diff(s)) / (_base * _anti * std::log(_base));
+    return (_base * _anti.diff(s) - _anti * (*this) * _base.diff(s)) / (_base * _anti * std::log(_base));
 }
 
 Expression LogExpr::integrate(const Symbol &s) const {
-    Expression self(*this);
     // int(log_a(x)) = (x ln(x) - x) / ln(a)
     if (_anti == s && _base.diff(s) == 0)
-        return (_anti * self - _anti) / std::log(_base);
+        return (_anti * (*this) - _anti) / std::log(_base);
     if (diff(s) == 0)
-        return self * s;
+        return s * (*this);
     // return Integral(*this,s);
-    return Integrate::integrate(self, s);
+    return Integrate::integrate(*this, s);
 }
 
 bool SinExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    SinExpr p = e.get<SinExpr>();
-    return _param.isEqual(p._param);
+    std::shared_ptr<SinExpr> p = e.cast<SinExpr>();
+    return _param.isEqual(p->_param);
 }
 
 Expression SinExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
 
 Expression SinExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -348,40 +340,37 @@ Expression SinExpr::substitute(const Expression &x, const Expression &y, int &n)
 Expression SinExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
-        ProductExpr p = n.get<ProductExpr>();
-        if (p.factors().front() == -1)
+        std::shared_ptr<ProductExpr> p = n.cast<ProductExpr>();
+        if (p->factors().front() == -1)
             return -Expression(SinExpr(-n));
     }
     if (n.type() == typeid(NumericExpr)) {
-        Enviroment env;
-        return Expression(std::sin(n.eval(env)));
+        return std::sin(n.cast<NumericExpr>()->cast<double>());
     }
-    return SinExpr(_param.simplify());
+    return SinExpr(n);
 }
 
-Expression SinExpr::diff(const Symbol &s) const { return _param.diff(s) * Expression(CosExpr(_param)); }
+Expression SinExpr::diff(const Symbol &s) const { return _param.diff(s) * CosExpr(_param); }
 
 Expression SinExpr::integrate(const Symbol &s) const {
-    Expression self(*this);
     if (_param == s)
         return -std::cos(s);
     if (diff(s) == 0)
-        return self * s;
+        return s * (*this);
     // return Integral(*this,s);
-    return Integrate::integrate(self, s);
+    return Integrate::integrate(*this, s);
 }
 
 PatternMatches SinExpr::match(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Expression self(*this);
-    if (self == target) {
+    if (target == *this) {
         pattern_match_TRUE(l);
         return l;
     }
 
     if (type() == target.type()) {
-        SinExpr sym = target.get<SinExpr>();
-        pattern_match_OR(l, _param.match(sym._param, candidate));
+        std::shared_ptr<SinExpr> sym = target.cast<SinExpr>();
+        pattern_match_OR(l, _param.match(sym->_param, candidate));
     }
     return l;
 }
@@ -390,18 +379,18 @@ bool CosExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    CosExpr p = e.get<CosExpr>();
-    return _param.isEqual(p._param);
+    std::shared_ptr<CosExpr> p = e.cast<CosExpr>();
+    return _param.isEqual(p->_param);
 }
 
 Expression CosExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
 
 Expression CosExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -411,40 +400,37 @@ Expression CosExpr::substitute(const Expression &x, const Expression &y, int &n)
 Expression CosExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
-        ProductExpr p = n.get<ProductExpr>();
-        if (p.factors().front() == -1)
+        std::shared_ptr<ProductExpr> p = n.cast<ProductExpr>();
+        if (p->factors().front() == -1)
             return CosExpr(-n);
     }
     if (n.type() == typeid(NumericExpr)) {
-        Enviroment env;
-        return Expression(std::cos(n.eval(env)));
+        return std::cos(n.cast<NumericExpr>()->cast<double>());
     }
-    return CosExpr(_param.simplify());
+    return CosExpr(n);
 }
 
-Expression CosExpr::diff(const Symbol &s) const { return -_param.diff(s) * Expression(SinExpr(_param)); }
+Expression CosExpr::diff(const Symbol &s) const { return -_param.diff(s) * SinExpr(_param); }
 
 Expression CosExpr::integrate(const Symbol &s) const {
-    Expression self(CosExpr(*this));
     if (_param == s)
         return std::sin(s);
     if (diff(s) == 0)
-        return self * s;
+        return s * (*this);
     // return Integral(*this,s);
-    return Integrate::integrate(self, s);
+    return Integrate::integrate(*this, s);
 }
 
 PatternMatches CosExpr::match(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Expression self(*this);
-    if (self == target) {
+    if (target == *this) {
         pattern_match_TRUE(l);
         return l;
     }
 
     if (type() == target.type()) {
-        CosExpr sym = target.get<CosExpr>();
-        pattern_match_OR(l, _param.match(sym._param, candidate));
+        std::shared_ptr<CosExpr> sym = target.cast<CosExpr>();
+        pattern_match_OR(l, _param.match(sym->_param, candidate));
     }
     return l;
 }
@@ -453,18 +439,18 @@ bool SinhExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    SinhExpr p = e.get<SinhExpr>();
-    return _param.isEqual(p._param);
+    std::shared_ptr<SinhExpr> p = e.cast<SinhExpr>();
+    return _param.isEqual(p->_param);
 }
 
 Expression SinhExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
 
 Expression SinhExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -474,40 +460,37 @@ Expression SinhExpr::substitute(const Expression &x, const Expression &y, int &n
 Expression SinhExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
-        ProductExpr p = n.get<ProductExpr>();
-        if (p.factors().front() == -1)
+        std::shared_ptr<ProductExpr> p = n.cast<ProductExpr>();
+        if (p->factors().front() == -1)
             return -Expression(SinhExpr(-n));
     }
     if (n.type() == typeid(NumericExpr)) {
-        Enviroment env;
-        return Expression(std::sinh(n.eval(env)));
+        return std::sinh(n.cast<NumericExpr>()->cast<double>());
     }
-    return SinhExpr(_param.simplify());
+    return SinhExpr(n);
 }
 
-Expression SinhExpr::diff(const Symbol &s) const { return _param.diff(s) * Expression(CoshExpr(_param)); }
+Expression SinhExpr::diff(const Symbol &s) const { return _param.diff(s) * CoshExpr(_param); }
 
 Expression SinhExpr::integrate(const Symbol &s) const {
-    Expression self(*this);
     if (_param == s)
         return std::cosh(s);
     if (diff(s) == 0)
-        return self * s;
+        return s * (*this);
     // return Integral(*this,s);
-    return Integrate::integrate(self, s);
+    return Integrate::integrate(*this, s);
 }
 
 PatternMatches SinhExpr::match(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Expression self(*this);
-    if (self == target) {
+    if (target == *this) {
         pattern_match_TRUE(l);
         return l;
     }
 
     if (type() == target.type()) {
-        SinhExpr sym = target.get<SinhExpr>();
-        pattern_match_OR(l, _param.match(sym._param, candidate));
+        std::shared_ptr<SinhExpr> sym = target.cast<SinhExpr>();
+        pattern_match_OR(l, _param.match(sym->_param, candidate));
     }
     return l;
 }
@@ -516,18 +499,18 @@ bool CoshExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    CoshExpr p = e.get<CoshExpr>();
-    return _param.isEqual(p._param);
+    std::shared_ptr<CoshExpr> p = e.cast<CoshExpr>();
+    return _param.isEqual(p->_param);
 }
 
 Expression CoshExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e)
+    if (e == *this)
         return 1;
     return 0;
 }
 
 Expression CoshExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }
@@ -537,40 +520,37 @@ Expression CoshExpr::substitute(const Expression &x, const Expression &y, int &n
 Expression CoshExpr::simplify() const {
     Expression n = _param.simplify();
     if (n.type() == typeid(ProductExpr)) {
-        ProductExpr p = n.get<ProductExpr>();
-        if (p.factors().front() == -1)
+        std::shared_ptr<ProductExpr> p = n.cast<ProductExpr>();
+        if (p->factors().front() == -1)
             return CoshExpr(-n);
     }
     if (n.type() == typeid(NumericExpr)) {
-        Enviroment env;
-        return Expression(std::cosh(n.eval(env)));
+        return std::cosh(n.cast<NumericExpr>()->cast<double>());
     }
-    return CoshExpr(_param.simplify());
+    return CoshExpr(n);
 }
 
 Expression CoshExpr::diff(const Symbol &s) const { return _param.diff(s) * Expression(SinhExpr(_param)); }
 
 Expression CoshExpr::integrate(const Symbol &s) const {
-    Expression self(*this);
     if (_param == s)
         return std::sinh(s);
     if (diff(s) == 0)
-        return self * s;
+        return s * (*this);
     // return Integral(*this,s);
-    return Integrate::integrate(self, s);
+    return Integrate::integrate(*this, s);
 }
 
 PatternMatches CoshExpr::match(const Expression &target, const std::list<Expression> &candidate) const {
     PatternMatches l;
-    Expression self(*this);
-    if (self == target) {
+    if (target == *this) {
         pattern_match_TRUE(l);
         return l;
     }
 
     if (type() == target.type()) {
-        CoshExpr sym = target.get<CoshExpr>();
-        pattern_match_OR(l, _param.match(sym._param, candidate));
+        std::shared_ptr<CoshExpr> sym = target.cast<CoshExpr>();
+        pattern_match_OR(l, _param.match(sym->_param, candidate));
     }
     return l;
 }
@@ -579,19 +559,19 @@ bool DeriveExpr::isEqual(const Expression &e) const {
     if (type() != e.type())
         return false;
     // make a copy of e
-    DeriveExpr p = e.get<DeriveExpr>();
-    return _expr.isEqual(p._expr) && _dep.isEqual(p._dep);
+    std::shared_ptr<DeriveExpr> p = e.cast<DeriveExpr>();
+    return _expr.isEqual(p->_expr) && _dep.isEqual(p->_dep);
 }
 
 Expression DeriveExpr::coeff(const Expression &e) const {
-    if (Expression(*this) == e) {
+    if (e == *this) {
         return 1;
     }
     return 0;
 }
 
 Expression DeriveExpr::substitute(const Expression &x, const Expression &y, int &n) const {
-    if (Expression(*this) == x) {
+    if (x == *this) {
         ++n;
         return y;
     }

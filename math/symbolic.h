@@ -167,6 +167,17 @@ template <typename T> struct Transform {
     Eigen::Vector3<T> mapFromWorldToLocalVector(const Eigen::Vector3<T> &world_vec) const {
         return Eigen::Vector3<T>(axis_x.dot(world_vec), axis_y.dot(world_vec), axis_z.dot(world_vec));
     }
+    friend std::ostream &operator<<(std::ostream &s, const Transform<T> &transform) {
+        s << "world origin: " << transform.origin;
+        s << "world axis x: " << transform.axis_x;
+        s << "world axis y: " << transform.axis_y;
+        s << "world axis z: " << transform.axis_z;
+        s << "local origin: " << transform.local_origin;
+        s << "local axis x: " << transform.local_axis_x;
+        s << "local axis y: " << transform.local_axis_y;
+        s << "local axis z: " << transform.local_axis_z;
+        return s;
+    }
     // world position of coordinator origin
     Eigen::Vector3<T> origin;
     // position of coordinator origin relevant to parent
@@ -295,11 +306,11 @@ public:
     }
     void translate(const std::string &name, const Eigen::Vector3<DataType> &offset,
                    int mask = UpdateOrigin | UpdateOrient) {
-        translateWithRefCoord(name, offset, tree_nodes[name], mask);
+        translateWithRefCoord(name, offset, Transform<DataType>(tree_nodes[name]), mask);
     }
     void rotate(const std::string &name, DataType angle, const Eigen::Vector3<DataType> &axis,
                 int mask = UpdateOrigin | UpdateOrient) {
-        rotateWithRefCoord(name, angle, axis, tree_nodes[name], mask);
+        rotateWithRefCoord(name, angle, axis, Transform<DataType>(tree_nodes[name]), mask);
     }
     void translateWithRefCoord(const std::string &name, const Eigen::Vector3<DataType> &offset,
                                const Transform<DataType> &ref_coord, int mask = UpdateOrigin | UpdateOrient) {
@@ -325,7 +336,10 @@ public:
     }
     void rotateWithRefCoord(const std::string &name, const Eigen::Matrix3<DataType> &rotation,
                             const Transform<DataType> &ref_coord, int mask = UpdateOrigin | UpdateOrient) {
+        std::cout << "ref_coord: " << ref_coord << std::endl;
+        std::cout << "rotation:" << rotation << std::endl;
         if (mask & UpdateOrigin) {
+            std::cout << "update origin" << std::endl;
             Eigen::Vector3<DataType> local_origin = ref_coord.mapFromWorldToLocalPosition(tree_nodes[name].origin);
             local_origin = rotation * local_origin;
             Eigen::Vector3<DataType> world_origin = ref_coord.mapFromLocalToWorldPosition(local_origin);
@@ -336,8 +350,11 @@ public:
                 auto it = hierarchy.pred(name).begin();
                 tree_nodes[name].local_origin = mapFromWorldToLocalPosition(it->first, world_origin);
             }
+            std::cout << "world_orgin:" << tree_nodes[name].origin << std::endl;
+            std::cout << "local_orgin:" << tree_nodes[name].local_origin << std::endl;
         }
         if (mask & UpdateOrient) {
+            std::cout << "update orient" << std::endl;
             Eigen::Matrix3<DataType> rot_to_world = ref_coord.getWorldRotation();
             Eigen::Matrix3<DataType> final = rot_to_world * rotation * rot_to_world.transpose();
             Eigen::Vector3<DataType> world_axis_x = tree_nodes[name].axis_x;
@@ -361,11 +378,12 @@ public:
                 tree_nodes[name].local_axis_y = mapFromWorldToLocalVector(it->first, world_axis_y);
                 tree_nodes[name].local_axis_z = mapFromWorldToLocalVector(it->first, world_axis_z);
             }
-            std::cout << "final=" << final << std::endl;
+            std::cout << "final coord: " << tree_nodes[name] << std::endl;
         }
         for (auto &node : hierarchy.succ(name)) {
+            std::cout << "parent name=" << name << std::endl;
+            std::cout << "child name=" << node.first << std::endl;
             rotateWithRefCoord(node.first, rotation, ref_coord, mask);
-            std::cout << "name=" << node.first << std::endl;
         }
     }
     void printHierarchy() {
