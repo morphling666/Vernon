@@ -35,7 +35,7 @@ SOURCES += \
     procedual_generator/*.cpp \
     reflection/*.cpp \
     utils/*.cpp \
-    math/*.cpp
+    math/symbolic/*.cpp
 
 HEADERS += \
     editor/*.h \
@@ -61,7 +61,7 @@ HEADERS += \
     procedual_generator/*.h \
     reflection/*.h \
     utils/*.h \
-    math/*.h
+    math/symbolic/*.h
 
 FORMS += \
     editor/main_editor.ui \
@@ -76,10 +76,15 @@ OBJECTS_DIR += ./qmake_build
 # QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
 macx {
 # macx compile param
+QMAKE_CXXFLAGS += -O3
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
 INCLUDEPATH += /usr/local/Cellar/tinyxml2/9.0.0/include
+INCLUDEPATH += /usr/local/Cellar/python@3.11/3.11.4_1/Frameworks/Python.framework/Versions/3.11/include/python3.11
+INCLUDEPATH += /usr/local/lib/python3.11/site-packages/pybind11/include
+
+LIBS+= -L/usr/local/Cellar/python@3.11/3.11.4_1/Frameworks/Python.framework/Versions/3.11/lib -lpython3.11
 LIBS+= -L/usr/local/Cellar/tinyxml2/9.0.0/lib -ltinyxml2
 LIBS+= -L/usr/local/Cellar/jsoncpp/1.9.5/lib -ljsoncpp
 LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
@@ -93,6 +98,7 @@ INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
 INCLUDEPATH += /Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/include
 INCLUDEPATH += /Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/include
+
 LIBS+= -L/Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/lib -ltinyxml2
 LIBS+= -L/Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/lib -ljsoncpp
 LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \

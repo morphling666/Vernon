@@ -274,8 +274,9 @@ void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
 
 void Scene::initScene() {
     Render::registerRenderPasses();
-    robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
-    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
+    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
+    robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
+    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/double_pendulum.urdf");
     // test tetrahedron
     // tetrahedronTest(tetra);
     // terrain generating

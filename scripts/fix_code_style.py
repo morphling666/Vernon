@@ -28,7 +28,7 @@ def main() :
             sys.exit(p.returncode)
 
 def dump_files_to_yaml() : 
-    folders =['editor', 'utils', 'types', 'geometry', 'render', 'logger', 'math',
+    folders =['editor', 'utils', 'types', 'geometry', 'render', 'logger', 'math', 'ecs',
             'physics_engine', 'robotics', 'reflection', 'procedual_generator', 'animation', 'stroke'] 
     path_list = []
     path_list += glob.glob(vernon_root + '*.h', recursive = True)
