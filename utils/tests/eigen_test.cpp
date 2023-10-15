@@ -5,6 +5,14 @@
 using namespace std;
 using namespace Eigen;
 
+Eigen::VectorXf test_move() {
+    Eigen::VectorXf tmp(5);
+    tmp(0) = 1;
+    tmp(1) = 3;
+    tmp(2) = 2;
+    return std::move(tmp);
+}
+
 int main() {
     Eigen::Vector3f e1(1.0, 0.0, 0.0);
     Vector3f e2(0.0, 1.0, 0.0);
@@ -23,5 +31,19 @@ int main() {
 
     Vector2f vec2d = dir.head<2>();
     cout << vec2d << endl;
+    cout << test_move() << endl;
+    Eigen::Vector<float, 6> m;
+    Eigen::Vector<float, 6> f;
+    for (int i = 0; i < 6; ++i) {
+        m(i) = i;
+        f(i) = 6 - i;
+    }
+    Eigen::MatrixXf Si(6, 1);
+    Eigen::VectorXf qdd(6);
+    qdd.setOnes();
+    Si.setOnes();
+    Eigen::Vector<float, 6> res = Si * qdd.block(0, 0, 1, 1);
+    cout << "6x1 x 1 x 1" << endl;
+    cout << res << endl;
     return 0;
 }

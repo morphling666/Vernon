@@ -20,6 +20,7 @@ public:
     std::string &childLinkName() { return child_link_name; }
     std::string &parentLinkName() { return parent_link_name; }
     virtual ~VernonJoint() {}
+    int joint_id;
 
 protected:
     std::string parent_link_name;
@@ -102,6 +103,7 @@ public:
     Eigen::Matrix3f inertia() const { return _inertia; }
     void setInertia(const Eigen::Matrix3f &inertia) { _inertia = inertia; }
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> &getGeometry() { return geometry; }
+    int link_id;
 
 protected:
     double _mass;
@@ -129,8 +131,24 @@ public:
     void finalize();
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> &getJoints() { return joints; }
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> &getLinks() { return links; }
+    std::shared_ptr<VernonJoint> &getJoint(int joint_id) { return joints[joint_index[joint_id]]; }
+    std::shared_ptr<VernonLink> &getLink(int link_id) { return links[link_index[link_id]]; }
     Utils::TransformTreeSystem<Primitive> &getTransformSystem() { return system; }
     Utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
+    // 1 to NJ
+    std::unordered_map<int, std::string> joint_index;
+    // 0 to NB
+    std::unordered_map<int, std::string> link_index;
+    // p(i) precedent links of joint i
+    std::unordered_map<int, int> pred_link_of_joint;
+    // s(i) successive links of joint i
+    std::unordered_map<int, int> succ_link_of_joint;
+    // lambda(i) parent link of i
+    std::unordered_map<int, int> parent_link;
+    // miu(i) children links of link i
+    std::unordered_map<int, std::vector<int>> children_links;
+    // k(i) joints between link i and base link
+    std::unordered_map<int, std::vector<int>> path_joints;
 
 protected:
     void updateTransform(const std::string &node_name, bool is_link);
@@ -139,11 +157,11 @@ protected:
     std::unordered_map<std::string, std::shared_ptr<VernonJoint>> joints;
     std::unordered_map<std::string, std::shared_ptr<VernonLink>> links;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators;
-    // DH parameter (alpha_{i-1}, a_{i-1}, d_i, theta_i)
-    Eigen::VectorXd link_twist;
-    Eigen::VectorXd link_length;
-    Eigen::VectorXd link_offset;
-    Eigen::VectorXd joint_angle;
+
+    Utils::DirectedGraph<std::string, std::string> connect_graph;
+    std::unordered_set<std::string> chord_joints;
+    // v(i) links starting at link i
+    // std::unordered_map<int, std::vector<int>> path_links;
     int DOF;
 };
 
