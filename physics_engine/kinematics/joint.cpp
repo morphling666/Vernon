@@ -42,6 +42,8 @@ void Skeleton::buildSkeleton() {}
 
 void Skeleton::addLink(const std::shared_ptr<VernonLink> &link) {
     joint_link_graph.addNode(link->name());
+    // new connect graph
+    connect_graph.addNode(link->name());
     links[link->name()] = link;
     link->setTransformTreeSystem(&system);
     system.addNode(link);
@@ -54,12 +56,22 @@ void Skeleton::addJoint(const std::shared_ptr<VernonJoint> &joint) {
     joint_link_graph.addNode(joint->name());
     joint_link_graph.addEdge(joint->name(), joint->childLinkName());
     joint_link_graph.addEdge(joint->parentLinkName(), joint->name());
+    // new connect graph
+    if (connect_graph.node(joint->childLinkName())->in_degree >= 1) {
+        // graph has circle
+        chord_joints.insert(connect_graph.edge(joint->parentLinkName(), joint->childLinkName())->attr);
+    } else {
+        connect_graph.addEdge(joint->parentLinkName(), joint->childLinkName(), joint->name());
+    }
     joints[joint->name()] = joint;
     joint->setTransformTreeSystem(&system);
     system.addNode(joint);
 }
 
 void Skeleton::finalize() {
+    // fixed link as base, always number 0
+    if (links.find("world") == links.end())
+        links["world"] = std::make_shared<VernonLink>("world");
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         std::string parent_name = it->second->parentLinkName();
         std::string child_name = it->second->childLinkName();
@@ -75,6 +87,83 @@ void Skeleton::finalize() {
             system.setParentChild(joints[parent_it->first], it->second);
         }
         DOF += it->second->degreeOfFreedom();
+    }
+    std::cout << "1" << std::endl;
+    std::string base_link = "world";
+    for (auto &node : connect_graph.nodes()) {
+        if (!node.second->in_degree) {
+            std::string root_name = node.second->identifier;
+            if (root_name != base_link) {
+                std::string base_joint = "vernon_base_joint";
+                joints[base_joint] = std::make_shared<FloatingJoint>(base_joint);
+                joints[base_joint]->setChildParentLink(root_name, base_link);
+                connect_graph.addNode(base_link);
+                connect_graph.addEdge(base_link, root_name, base_joint);
+            }
+            break;
+        }
+    }
+    std::cout << "2" << std::endl;
+    int link_idx = 0;
+    connect_graph.DFS(base_link, [&](Utils::GraphNode<std::string> *node) {
+        links[node->identifier]->link_id = link_idx++;
+        link_index[link_idx - 1] = node->identifier;
+        std::cout << "node name=" << node->identifier << ",id=" << link_idx - 1 << std::endl;
+        if (connect_graph.node(node->identifier)->in_degree) {
+            std::string &j_name =
+                connect_graph.edge(connect_graph.pred(node->identifier).begin()->first, node->identifier)->attr;
+            joints[j_name]->joint_id = links[node->identifier]->link_id;
+            joint_index[links[node->identifier]->link_id] = j_name;
+        }
+    });
+    std::cout << "3" << std::endl;
+    int j_id = links.size();
+    for (auto &chord : chord_joints) {
+        joints[chord]->joint_id = j_id++;
+        joint_index[joints[chord]->joint_id] = chord;
+    }
+    std::cout << "4" << std::endl;
+    for (auto &node : connect_graph.nodes()) {
+        int link_id = links[node.second->identifier]->link_id;
+        for (auto &succ_node : connect_graph.succ(node.first))
+            children_links[link_id].emplace_back(links[succ_node.first]->link_id);
+        for (auto &pred_node : connect_graph.pred(node.first))
+            parent_link[link_id] = links[pred_node.first]->link_id;
+    }
+    std::cout << "5" << std::endl;
+    for (auto it = joints.begin(); it != joints.end(); ++it) {
+        pred_link_of_joint[it->second->joint_id] = links[it->second->parentLinkName()]->link_id;
+        succ_link_of_joint[it->second->joint_id] = links[it->second->childLinkName()]->link_id;
+    }
+    std::cout << "6" << std::endl;
+    for (auto it = links.begin(); it != links.end(); ++it) {
+        std::string cur_name = it->first;
+        while (connect_graph.node(cur_name)->in_degree) {
+            path_joints[it->second->link_id].emplace_back(links[cur_name]->link_id);
+            cur_name = connect_graph.pred(cur_name).begin()->second->identifier;
+        }
+    }
+    std::cout << "7" << std::endl;
+    for (auto &j : joint_index) {
+        std::cout << "joint id=" << j.first << ", joint name=" << j.second << std::endl;
+    }
+    for (auto &l : link_index) {
+        std::cout << "link id=" << l.first << ", link name=" << l.second << std::endl;
+    }
+    for (auto &l : pred_link_of_joint) {
+        std::cout << "joint id=" << l.first << ", pred link id=" << l.second << std::endl;
+    }
+    for (auto &l : succ_link_of_joint) {
+        std::cout << "joint id=" << l.first << ", succ link id=" << l.second << std::endl;
+    }
+    for (auto &l : parent_link) {
+        std::cout << "link id=" << l.first << ", parent link id=" << l.second << std::endl;
+    }
+    for (auto &l : path_joints) {
+        std::cout << "link id=" << l.first;
+        for (auto &id : path_joints[l.first])
+            std::cout << ", path joint id=" << id << " ";
+        std::cout << std::endl;
     }
     system.updateTransformTreeFromLocal();
     system.printHierarchy();

@@ -89,6 +89,9 @@ public:
     Graph() {}
     GraphNode<NodeType> *node(const NodeType &id) { return graph_nodes[id]; }
     std::unordered_map<NodeType, GraphNode<NodeType> *> &nodes() { return graph_nodes; }
+    GraphEdge<NodeType, EdgeAttrType> *edge(const NodeType &parent, const NodeType &child) {
+        return adjacent_table[parent][child];
+    }
     void deleteNode(const NodeType &id) {
         if (graph_nodes.find(id) != graph_nodes.end()) {
             for (auto it = adjacent_table[id].begin(); it != adjacent_table[id].end(); ++it) {
@@ -140,12 +143,29 @@ public:
         }
         adjacent_table.clear();
     }
+    template <typename Func> void DFS(const NodeType &start_node, Func &&func) {
+        std::unordered_map<NodeType, bool> visited;
+        for (auto it = graph_nodes.begin(); it != graph_nodes.end(); ++it) {
+            visited[it->first] = false;
+        }
+        DFSRecursive(start_node, visited, std::forward<Func>(func));
+    }
     ~Graph() {
         std::cout << "graph clear" << std::endl;
         clear();
     }
 
 protected:
+    template <typename Func>
+    void DFSRecursive(const NodeType &node, std::unordered_map<NodeType, bool> &visited, Func &&func) {
+        if (visited[node])
+            return;
+        func(graph_nodes[node]);
+        visited[node] = true;
+        for (auto it = adjacent_table[node].begin(); it != adjacent_table[node].end(); ++it) {
+            DFSRecursive(it->first, visited, std::forward<Func>(func));
+        }
+    }
     std::unordered_map<NodeType, GraphNode<NodeType> *> graph_nodes;
     std::unordered_map<NodeType, std::unordered_map<NodeType, GraphEdge<NodeType, EdgeAttrType> *>> adjacent_table;
 };
