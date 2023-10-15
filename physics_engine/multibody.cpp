@@ -1,35 +1,35 @@
 #include "multibody.h"
-#include "math/symbolic/symbolic.h"
+// #include "math/symbolic/symbolic.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
 
-template <typename T, int Rows, int Cols>
-void convertMatrix(Eigen::Matrix<Symbolic::Expression, Rows, Cols> &dst, const Eigen::Matrix<T, Rows, Cols> &src) {
-    for (int i = 0; i < Rows; ++i) {
-        for (int j = 0; j < Cols; ++j) {
-            dst(i, j) = src(i, j);
-        }
-    }
-}
+// template <typename T, int Rows, int Cols>
+// void convertMatrix(Eigen::Matrix<Symbolic::Expression, Rows, Cols> &dst, const Eigen::Matrix<T, Rows, Cols> &src) {
+//     for (int i = 0; i < Rows; ++i) {
+//         for (int j = 0; j < Cols; ++j) {
+//             dst(i, j) = src(i, j);
+//         }
+//     }
+// }
 
-template <typename T> void convertMatrix(Eigen::MatrixX<Symbolic::Expression> &dst, const Eigen::MatrixX<T> &src) {
-    for (int i = 0; i < src.rows(); ++i) {
-        for (int j = 0; j < src.cols(); ++j) {
-            dst(i, j) = src(i, j);
-        }
-    }
-}
+// template <typename T> void convertMatrix(Eigen::MatrixX<Symbolic::Expression> &dst, const Eigen::MatrixX<T> &src) {
+//     for (int i = 0; i < src.rows(); ++i) {
+//         for (int j = 0; j < src.cols(); ++j) {
+//             dst(i, j) = src(i, j);
+//         }
+//     }
+// }
 
-void convertTransform(Symbolic::Transform<Symbolic::Expression> &dst, const Utils::Transform &src) {
-    convertMatrix(dst.origin, src.origin);
-    convertMatrix(dst.axis_x, src.axis_x);
-    convertMatrix(dst.axis_y, src.axis_y);
-    convertMatrix(dst.axis_z, src.axis_z);
-    convertMatrix(dst.local_axis_x, src.local_axis_x);
-    convertMatrix(dst.local_axis_y, src.local_axis_y);
-    convertMatrix(dst.local_axis_z, src.local_axis_z);
-}
+// void convertTransform(Symbolic::Transform<Symbolic::Expression> &dst, const Utils::Transform &src) {
+//     convertMatrix(dst.origin, src.origin);
+//     convertMatrix(dst.axis_x, src.axis_x);
+//     convertMatrix(dst.axis_y, src.axis_y);
+//     convertMatrix(dst.axis_z, src.axis_z);
+//     convertMatrix(dst.local_axis_x, src.local_axis_x);
+//     convertMatrix(dst.local_axis_y, src.local_axis_y);
+//     convertMatrix(dst.local_axis_z, src.local_axis_z);
+// }
 
 template <typename T> Eigen::Matrix3<T> Star(Eigen::Vector3<T> &a) {
     Eigen::Matrix3<T> res;
@@ -38,7 +38,47 @@ template <typename T> Eigen::Matrix3<T> Star(Eigen::Vector3<T> &a) {
 }
 
 MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
-    Symbolic::SymEnv::initialize();
+    int DoF = _skeleton->degreeOfFreedom();
+    joint_position.resize(DoF);
+    joint_velocity.resize(DoF);
+    joint_accelerate.resize(DoF);
+    joint_force.resize(DoF);
+    // init to zero
+    joint_position.setZero();
+    joint_velocity.setZero();
+    joint_accelerate.setZero();
+    joint_force.setZero();
+    int link_num = _skeleton->getLinks().size();
+    v.resize(link_num);
+    a.resize(link_num);
+    f.resize(link_num);
+    I.resize(link_num);
+    fx.resize(link_num);
+    XT.resize(link_num);
+    X.resize(link_num);
+    for (int i = 0; i < link_num; ++i) {
+        fx[i].setZero();
+        X[i].resize(link_num);
+    }
+    auto &joints = _skeleton->getJoints();
+    int idx = 0;
+    joint_start_index.resize(joints.size() + 1);
+    joint_start_index[0] = 0;
+    for (int i = 1; i <= joints.size(); ++i) {
+        joint_start_index[i] = idx;
+        idx += _skeleton->getJoint(i)->degreeOfFreedom();
+    }
+    joint_position(1) = M_PI / 3;
+    joint_force = inverseKinematics(joint_accelerate, joint_velocity, joint_position);
+    for (int i = 1; i < link_num; ++i) {
+        std::cout << "link id=" << i << std::endl;
+        std::cout << "v=" << v[i] << std::endl;
+        std::cout << "a=" << a[i] << std::endl;
+        std::cout << "f=" << f[i] << std::endl;
+        std::cout << "I=" << I[i] << std::endl;
+    }
+    std::cout << "joint force=" << joint_force << std::endl;
+    /* Symbolic::SymEnv::initialize();
     int DoF = _skeleton->degreeOfFreedom();
     Symbolic::TransformTreeSystem<Symbolic::Expression> system;
     Eigen::VectorXs q = Symbolic::makeVectorSymbol("q", DoF);
@@ -187,15 +227,213 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
         M += J.transpose() * Mc * J;
         C += J.transpose() * Mc * Symbolic::diff(J, t) + J.transpose() * omega_flow * Mc * J;
     }
-    // Symbolic::Expression L = kinematic_energy - potential_energy;
-    // Symbolic::Expression lhs = L.diff(q_dot).diff(t) - L.diff(q);
-    // Symbolic::Expression M = lhs.coeff(q_dot_dot);
-    // Symbolic::Expression C = lhs - M * q_dot_dot;
     std::cout << "M=" << Symbolic::simplify(M) << std::endl;
-    std::cout << "C=" << Symbolic::simplify(C) << std::endl;
+    std::cout << "C=" << Symbolic::simplify(C) << std::endl;*/
     // Symbolic::Latex latex("multibody.tex");
-    // latex << M << std::endl;
-    // latex << C << std::endl;
+}
+
+inline Eigen::Matrix<float, 6, 6> rot(const Eigen::Matrix3f &E) {
+    Eigen::Matrix<float, 6, 6> tmp;
+    tmp.setZero();
+    return std::move(tmp);
+}
+
+template <typename T> Eigen::Matrix3<T> euclideanCross(const Eigen::Vector3<T> &r) {
+    Eigen::Matrix3<T> res;
+    res << 0, -r[2], r[1], r[2], 0, -r[0], -r[1], r[0], 0;
+    return std::move(res);
+}
+
+// V x
+template <typename T> Eigen::Matrix<T, 6, 6> spatialCross(const Eigen::Vector<T, 6> &v) {
+    Eigen::Matrix<T, 6, 6> tmp;
+    tmp.setZero();
+    Eigen::Matrix3<T> wx = euclideanCross<T>(v.block(0, 0, 3, 1));
+    tmp.block(0, 0, 3, 3) = wx;
+    tmp.block(3, 0, 3, 3) = euclideanCross<T>(v.block(3, 0, 3, 1));
+    tmp.block(3, 3, 3, 3) = wx;
+    return std::move(tmp);
+}
+
+// V x*
+template <typename T> Eigen::Matrix<T, 6, 6> spatialCrossStar(const Eigen::Vector<T, 6> &v) {
+    Eigen::Matrix<T, 6, 6> tmp;
+    tmp.setZero();
+    Eigen::Matrix3<T> wx = euclideanCross<T>(v.block(0, 0, 3, 1));
+    tmp.block(0, 0, 3, 3) = wx;
+    tmp.block(0, 3, 3, 3) = euclideanCross<T>(v.block(3, 0, 3, 1));
+    tmp.block(3, 3, 3, 3) = wx;
+    return std::move(tmp);
+}
+template <typename T> struct SpatialTransformHelper {
+    SpatialTransformHelper(const Utils::Transform &A, const Utils::Transform &B) : _A(A), _B(B) {
+        // r: origin of B in coordinate A
+        r = _A.mapFromWorldToLocalPosition(_B.origin);
+        E = _B.getWorldRotation() * _A.getWorldRotation().transpose();
+    }
+    // motion vector Pl¨ucker transform from A to B
+    Eigen::Matrix<T, 6, 6> motionSpatialTransformAtoB() {
+        Eigen::Matrix<T, 6, 6> X_A_to_B;
+        X_A_to_B.setZero();
+        X_A_to_B.block(0, 0, 3, 3) = E;
+        X_A_to_B.block(3, 0, 3, 3) = -E * euclideanCross(r);
+        X_A_to_B.block(3, 3, 3, 3) = E;
+        return std::move(X_A_to_B);
+    }
+    // motion vector Pl¨ucker transform from B to A
+    Eigen::Matrix<T, 6, 6> motionSpatialTransformBtoA() {
+        Eigen::Matrix<T, 6, 6> X_B_to_A;
+        X_B_to_A.setZero();
+        X_B_to_A.block(0, 0, 3, 3) = E.transpose();
+        X_B_to_A.block(3, 0, 3, 3) = euclideanCross(r) * E.transpose();
+        X_B_to_A.block(3, 3, 3, 3) = E.transpose();
+        return std::move(X_B_to_A);
+    }
+    // force vector Pl¨ucker transform from B to A
+    Eigen::Matrix<T, 6, 6> forceSpatialTransformAtoB() {
+        Eigen::Matrix<T, 6, 6> X_A_to_B_star;
+        X_A_to_B_star.setZero();
+        X_A_to_B_star.block(0, 0, 3, 3) = E;
+        X_A_to_B_star.block(0, 3, 3, 3) = -E * euclideanCross(r);
+        X_A_to_B_star.block(3, 3, 3, 3) = E;
+        return std::move(X_A_to_B_star);
+    }
+    // Pl¨ucker transform from B to A
+    Eigen::Matrix<T, 6, 6> forceSpatialTransformBtoA() {
+        Eigen::Matrix<T, 6, 6> X_B_to_A_star;
+        X_B_to_A_star.setZero();
+        X_B_to_A_star.block(0, 0, 3, 3) = E.transpose();
+        X_B_to_A_star.block(0, 3, 3, 3) = euclideanCross(r) * E.transpose();
+        X_B_to_A_star.block(3, 3, 3, 3) = E.transpose();
+        return std::move(X_B_to_A_star);
+    }
+
+private:
+    // r define in coordinate A
+    Eigen::Vector3<T> r;
+    // rotation matrix from A to B
+    Eigen::Matrix3<T> E;
+    const Utils::Transform &_A;
+    const Utils::Transform &_B;
+};
+
+template <typename T>
+Eigen::Matrix<T, 6, 6> spatialInertia(const Eigen::Matrix3<T> &Ic, const Eigen::Vector3<T> &c, T mass) {
+    Eigen::Matrix<T, 6, 6> tmp;
+    Eigen::Matrix3<T> cx = euclideanCross(c);
+    tmp.block(0, 0, 3, 3) = Ic + mass * cx * cx.transpose();
+    tmp.block(0, 3, 3, 3) = mass * cx;
+    tmp.block(3, 0, 3, 3) = mass * cx.transpose();
+    tmp.block(3, 3, 3, 3) = mass * cx * Eigen::Matrix3<T>::Identity();
+    return std::move(tmp);
+}
+
+template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformStar(const Eigen::Matrix<T, 6, 6> &X) {
+    Eigen::Matrix<T, 6, 6> X_star;
+    X_star.block(0, 0, 3, 3) = X.block(0, 0, 3, 3);
+    X_star.block(0, 3, 3, 3) = X.block(3, 0, 3, 3);
+    X_star.block(3, 0, 3, 3) = X.block(0, 3, 3, 3);
+    X_star.block(3, 3, 3, 3) = X.block(3, 3, 3, 3);
+    return std::move(X_star);
+}
+
+JointParam MultiBody::calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot) {
+    std::shared_ptr<Kinematics::VernonJoint> &joint = _skeleton->getJoint(joint_id);
+    int start_idx = joint_start_index[joint_id];
+    JointParam param(joint->degreeOfFreedom());
+    if (auto jo = std::dynamic_pointer_cast<Kinematics::RevolauteJoint>(joint)) {
+        param.Si.block(0, 0, 3, 1) = jo->axis();
+        Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix();
+        param.Xj.block(0, 0, 3, 3) = E;
+        param.Xj.block(3, 3, 3, 3) = E;
+        param.vj = param.Si * q_dot(start_idx);
+    } else if (auto jo = std::dynamic_pointer_cast<Kinematics::ContinousJoint>(joint)) {
+        param.Si.block(0, 0, 3, 1) = jo->axis();
+        Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix();
+        param.Xj.block(0, 0, 3, 3) = E;
+        param.Xj.block(3, 3, 3, 3) = E;
+        param.vj = param.Si * q_dot(start_idx);
+    } else if (auto jo = std::dynamic_pointer_cast<Kinematics::PrismaticJoint>(joint)) {
+        param.Si.block(3, 0, 3, 1) = jo->axis();
+        param.Xj.setIdentity();
+        Eigen::Vector3f offset = q(start_idx) * jo->axis();
+        param.Xj.block(3, 0, 3, 3) = -euclideanCross(offset);
+        param.vj = param.Si * q_dot(start_idx);
+    } else if (auto jo = std::dynamic_pointer_cast<Kinematics::FixedJoint>(joint)) {
+        param.Xj.setIdentity();
+        param.Ti.setIdentity();
+    } else if (auto jo = std::dynamic_pointer_cast<Kinematics::FloatingJoint>(joint)) {
+        std::cout << "not suppport floating" << std::endl;
+    }
+    return param;
+}
+
+Eigen::Matrix<float, 6, 6> getSpatialTransform(const Utils::Transform &from, const Utils::Transform &to) {
+    Eigen::Matrix<float, 6, 6> X;
+    Eigen::Vector3f r = from.mapFromWorldToLocalPosition(to.origin);
+    return std::move(X);
+}
+
+Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
+    int DoF = _skeleton->degreeOfFreedom();
+    int link_num = _skeleton->getLinks().size();
+    v[0].setZero();
+    float g = 9.8;
+    a[0].setZero();
+    a[0](5) = -g;
+    std::unordered_map<int, JointParam> joint_param;
+    auto &links = _skeleton->getLinks();
+    auto &joints = _skeleton->getJoints();
+    for (int i = 1; i < link_num; ++i) {
+        std::string &link_name = _skeleton->link_index[i];
+        std::string &joint_name = _skeleton->joint_index[i];
+        int start_idx = joint_start_index[i];
+        JointParam param = calcJointParam(i, q, q_dot);
+        joint_param[i] = param;
+        int parent_idx = _skeleton->parent_link[i];
+        int dof = joints[joint_name]->degreeOfFreedom();
+        Utils::Transform prev_joint_coord;
+        if (parent_idx) {
+            prev_joint_coord = _skeleton->getJoint(parent_idx)->transform;
+        }
+        SpatialTransformHelper<float> helper(joints[joint_name]->transform, prev_joint_coord);
+        XT[i] = helper.motionSpatialTransformAtoB();
+        X[parent_idx][i] = param.Xj * XT[i];
+        if (parent_idx) {
+            X[0][i] = X[parent_idx][i] * X[0][parent_idx];
+        }
+        v[i] = X[parent_idx][i] * v[parent_idx] + param.vj;
+        a[i] = X[parent_idx][i] * a[parent_idx] + param.Si * q_dot_dot.block(start_idx, 0, dof, 1) + param.cj +
+               spatialCrossStar<float>(v[i]) * param.vj;
+        Eigen::Vector3f com =
+            joints[joint_name]->transform.mapFromWorldToLocalPosition(links[link_name]->transform.origin);
+        I[i] = spatialInertia<float>(links[link_name]->inertia(), com, links[link_name]->mass());
+        f[i] = I[i] * a[i] + spatialCrossStar<float>(v[i]) * I[i] * v[i] - spatialTransformStar<float>(X[0][i]) * fx[i];
+    }
+    Eigen::VectorXf tau(DoF);
+    for (int i = link_num - 1; i >= 1; --i) {
+        std::string &link_name = _skeleton->link_index[i];
+        std::string &joint_name = _skeleton->joint_index[i];
+        JointParam param = joint_param[i];
+        int start_idx = joint_start_index[i];
+        int dof = joints[joint_name]->degreeOfFreedom();
+        tau.block(start_idx, 0, dof, 1) = param.Si.transpose() * f[i];
+        int parent_idx = _skeleton->parent_link[i];
+        if (parent_idx) {
+            f[parent_idx] += spatialTransformStar<float>(X[i][parent_idx]) * f[i];
+        }
+    }
+    return std::move(tau);
+}
+
+Eigen::VectorXf MultiBody::forwardKinematics(Eigen::VectorXf &tau, Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot,
+                                             Eigen::VectorXf &q) {
+    int DoF = _skeleton->degreeOfFreedom();
+    Eigen::VectorXf zero_q_dot_dot(DoF);
+    zero_q_dot_dot.setZero();
+    Eigen::VectorXf C = inverseKinematics(zero_q_dot_dot, joint_velocity, joint_position);
+    Eigen::MatrixXf H(DoF, DoF);
+    return H.inverse() * (tau - C);
 }
 
 void MultiBody::setForce(const std::string &joint_name, const Eigen::Vector3f &force) {}
