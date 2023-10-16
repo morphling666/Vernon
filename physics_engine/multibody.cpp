@@ -53,6 +53,7 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
     a.resize(link_num);
     f.resize(link_num);
     I.resize(link_num);
+    Ic.resize(link_num);
     fx.resize(link_num);
     XT.resize(link_num);
     X.resize(link_num);
@@ -69,6 +70,7 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
         idx += _skeleton->getJoint(i)->degreeOfFreedom();
     }
     joint_position(1) = M_PI / 3;
+    std::cout << "inverse kinematic" << std::endl;
     joint_force = inverseKinematics(joint_accelerate, joint_velocity, joint_position);
     for (int i = 1; i < link_num; ++i) {
         std::cout << "link id=" << i << std::endl;
@@ -78,6 +80,9 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
         std::cout << "I=" << I[i] << std::endl;
     }
     std::cout << "joint force=" << joint_force << std::endl;
+    std::cout << "forward kinematic" << std::endl;
+    joint_accelerate = forwardKinematics(joint_force, joint_accelerate, joint_velocity, joint_position);
+    std::cout << "joint acc=" << joint_accelerate << std::endl;
     /* Symbolic::SymEnv::initialize();
     int DoF = _skeleton->degreeOfFreedom();
     Symbolic::TransformTreeSystem<Symbolic::Expression> system;
@@ -321,10 +326,10 @@ template <typename T>
 Eigen::Matrix<T, 6, 6> spatialInertia(const Eigen::Matrix3<T> &Ic, const Eigen::Vector3<T> &c, T mass) {
     Eigen::Matrix<T, 6, 6> tmp;
     Eigen::Matrix3<T> cx = euclideanCross(c);
-    tmp.block(0, 0, 3, 3) = Ic + mass * cx * cx.transpose();
+    tmp.block(0, 0, 3, 3) = Ic - mass * cx * cx;
     tmp.block(0, 3, 3, 3) = mass * cx;
-    tmp.block(3, 0, 3, 3) = mass * cx.transpose();
-    tmp.block(3, 3, 3, 3) = mass * cx * Eigen::Matrix3<T>::Identity();
+    tmp.block(3, 0, 3, 3) = -mass * cx;
+    tmp.block(3, 3, 3, 3) = mass * Eigen::Matrix3<T>::Identity();
     return std::move(tmp);
 }
 
@@ -426,13 +431,50 @@ Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::
     return std::move(tau);
 }
 
+Eigen::MatrixXf MultiBody::calcH() {
+    int DoF = _skeleton->degreeOfFreedom();
+    Eigen::MatrixXf H(DoF, DoF);
+    H.setZero();
+    auto &links = _skeleton->getLinks();
+    auto &joints = _skeleton->getJoints();
+    int link_num = links.size();
+    for (int i = 1; i < link_num; ++i)
+        Ic[i] = I[i];
+    for (int i = link_num - 1; i >= 1; --i) {
+        int parent_idx = _skeleton->parent_link[i];
+        if (parent_idx) {
+            Ic[parent_idx] = Ic[parent_idx] + spatialTransformStar<float>(X[i][parent_idx]) * Ic[i] * X[parent_idx][i];
+        }
+        JointParam param = calcJointParam(i, joint_position, joint_velocity);
+        Eigen::MatrixXf F = Ic[i] * param.Si;
+        int start_idx = joint_start_index[i];
+        int dof = _skeleton->getJoint(i)->degreeOfFreedom();
+        H.block(start_idx, start_idx, dof, dof) = param.Si.transpose() * F;
+        int j = i;
+        parent_idx = _skeleton->parent_link[j];
+        while (parent_idx) {
+            F = spatialTransformStar<float>(X[j][parent_idx]) * F;
+            j = parent_idx;
+            param = calcJointParam(j, joint_position, joint_velocity);
+            int j_start_idx = joint_start_index[j];
+            int j_dof = _skeleton->getJoint(j)->degreeOfFreedom();
+            H.block(start_idx, j_start_idx, dof, j_dof) = F.transpose() * param.Si;
+            H.block(j_start_idx, start_idx, j_dof, dof) = H.block(start_idx, j_start_idx, dof, j_dof).transpose();
+            parent_idx = _skeleton->parent_link[j];
+        }
+    }
+    return std::move(H);
+}
+
 Eigen::VectorXf MultiBody::forwardKinematics(Eigen::VectorXf &tau, Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot,
                                              Eigen::VectorXf &q) {
     int DoF = _skeleton->degreeOfFreedom();
     Eigen::VectorXf zero_q_dot_dot(DoF);
     zero_q_dot_dot.setZero();
     Eigen::VectorXf C = inverseKinematics(zero_q_dot_dot, joint_velocity, joint_position);
-    Eigen::MatrixXf H(DoF, DoF);
+    Eigen::MatrixXf H = calcH();
+    std::cout << "C=" << C << std::endl;
+    std::cout << "H=" << H << std::endl;
     return H.inverse() * (tau - C);
 }
 
