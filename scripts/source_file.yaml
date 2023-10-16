@@ -182,7 +182,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/fluid.h
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/rigid_body.h
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/kinematics/joint.h
-- /Users/yuanxinyu/Vernon/scripts/../physics_engine/kinematics/inverse_kinematic.h
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/elastic_body.cpp
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/rigid_body.cpp
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/fluid.cpp
