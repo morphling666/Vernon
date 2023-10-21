@@ -1,4 +1,4 @@
-#include "ecs/entity_manager.h"
+#include "arch/ecs/entity_manager.h"
 #include <iostream>
 
 struct A : public Vernon::ECS::Component {
@@ -80,7 +80,7 @@ int main() {
     manager.getComponent<A>(p1).a = 1;
     manager.getComponent<B>(p1).b = 2;
     manager.addComponent<C>(p1);
-    // manager.forEach<B, C>([](B &comp1, C &comp2) {
+    // manager.forEach(manager.withAny<B, C>(), [](B &comp1, C &comp2) {
     //     comp1.b = 4;
     //     comp2.c = 10;
     // });

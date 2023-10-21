@@ -90,8 +90,14 @@ public:
     GraphNode<NodeType> *node(const NodeType &id) { return graph_nodes[id]; }
     std::unordered_map<NodeType, GraphNode<NodeType> *> &nodes() { return graph_nodes; }
     GraphEdge<NodeType, EdgeAttrType> *edge(const NodeType &parent, const NodeType &child) {
-        return adjacent_table[parent][child];
+        if (adjacent_table.find(parent) != adjacent_table.end()) {
+            if (adjacent_table[parent].find(child) != adjacent_table[parent].end())
+                return adjacent_table[parent][child];
+        }
+        return nullptr;
     }
+    bool isEmpty() const { return !graph_nodes.size(); }
+    size_t size() const { return graph_nodes.size(); }
     void deleteNode(const NodeType &id) {
         if (graph_nodes.find(id) != graph_nodes.end()) {
             for (auto it = adjacent_table[id].begin(); it != adjacent_table[id].end(); ++it) {
@@ -229,6 +235,24 @@ public:
     std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> &pred() { return pred_nodes; }
     std::unordered_map<NodeType, GraphNode<NodeType> *> &succ(const NodeType &id) { return succ_nodes[id]; }
     std::unordered_map<NodeType, GraphNode<NodeType> *> &pred(const NodeType &id) { return pred_nodes[id]; }
+    std::vector<NodeType> topologicalSort() {
+        std::vector<NodeType> topo;
+        std::unordered_map<NodeType, int> in_degree;
+        for (auto it = Graph<NodeType, EdgeAttrType>::graph_nodes.begin();
+             it != Graph<NodeType, EdgeAttrType>::graph_nodes.end(); ++it) {
+            in_degree[it->first] = it->second->in_degree;
+            if (!it->second->in_degree) {
+                topo.emplace_back(it->first);
+            }
+        }
+        int start = 0;
+        if (!topo.size()) {
+            std::cout << "graph has loop" << std::endl;
+            return std::vector<NodeType>();
+        }
+        recursiveTopoSort(topo, in_degree, start);
+        return std::move(topo);
+    }
     void clear() {
         Graph<NodeType, EdgeAttrType>::clear();
         succ_nodes.clear();
@@ -237,6 +261,27 @@ public:
     ~DirectedGraph() {
         std::cout << "directed graph clear" << std::endl;
         clear();
+    }
+
+private:
+    void recursiveTopoSort(std::vector<NodeType> &topo, std::unordered_map<NodeType, int> &in_degree, int start) {
+        if (topo.size() == Graph<NodeType, EdgeAttrType>::size())
+            return;
+        int pre_start = topo.size();
+        for (int i = start; i < topo.size(); ++i) {
+            std::unordered_map<NodeType, GraphNode<NodeType> *> &s_nodes = succ(topo[i]);
+            for (auto it = s_nodes.begin(); it != s_nodes.end(); ++it) {
+                --in_degree[it->first];
+                if (!in_degree[it->first]) {
+                    topo.emplace_back(it->first);
+                }
+            }
+        }
+        if (topo.size() == pre_start && topo.size() < Graph<NodeType, EdgeAttrType>::size()) {
+            std::cout << "graph has loop" << std::endl;
+            return;
+        }
+        recursiveTopoSort(topo, in_degree, pre_start);
     }
 
 protected:

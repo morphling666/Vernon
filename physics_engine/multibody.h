@@ -36,26 +36,14 @@ public:
 
 protected:
     JointParam calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot);
-    Eigen::MatrixXf calcH();
+    Eigen::MatrixXf calcH(Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
     Kinematics::Skeleton *_skeleton;
     std::vector<int> joint_start_index;
     Eigen::VectorXf joint_position;
     Eigen::VectorXf joint_velocity;
     Eigen::VectorXf joint_accelerate;
     Eigen::VectorXf joint_force;
-
-    std::vector<Eigen::Vector<float, 6>> v;
-    std::vector<Eigen::Vector<float, 6>> a;
-    std::vector<Eigen::Vector<float, 6>> f;
     std::vector<Eigen::Matrix<float, 6, 6>> I;
-    std::vector<Eigen::Matrix<float, 6, 6>> Ic;
-    // extern force
-    std::vector<Eigen::Vector<float, 6>> fx;
-    std::vector<Eigen::Matrix<float, 6, 6>> XT;
-    // X[i][j] indicate motion vector sptial transform i to j
-    std::vector<std::vector<Eigen::Matrix<float, 6, 6>>> X;
-    // X*[i][j] indicate force vector sptial transform i to j
-    // std::vector<std::vector<Eigen::Matrix<float, 6, 6>>> X_star;
 };
 
 } // namespace PhysicsEngine

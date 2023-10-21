@@ -45,5 +45,9 @@ int main() {
     Eigen::Vector<float, 6> res = Si * qdd.block(0, 0, 1, 1);
     cout << "6x1 x 1 x 1" << endl;
     cout << res << endl;
+    std::string_view str = "a very long string";
+    std::string_view sub_str = str.substr(0, 4);
+    std::string wrapper(sub_str);
+    std::cout << "sub str=" << wrapper.c_str() << std::endl;
     return 0;
 }
