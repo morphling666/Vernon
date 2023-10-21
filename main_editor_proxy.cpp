@@ -3,6 +3,7 @@
 #include "backends/vernon_impl_qt.h"
 #include "editor/main_editor_window.h"
 #include "logger/logger.h"
+#include "physics_engine/simulator.h"
 #include "render/render_pass.h"
 #include "utils/gltf.h"
 
@@ -111,6 +112,11 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                     [this]() -> bool {
                         // scale object and display coordinator
                         return switchToPerspCamera();
+                    })
+        .transition(ObjectEditMode, VernonKeyboardEvent(Qt::NoModifier, Qt::Key_Y, KeyPress), ObjectEditMode,
+                    [this]() -> bool {
+                        // robot sim
+                        return robotSim();
                     })
         .transition(ObjectEditMode, VernonKeyboardEvent(Qt::ControlModifier, Qt::Key_G, KeyPress), ObjectEditMode,
                     [this]() -> bool {
@@ -231,12 +237,12 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                                                  // highlight hit vertex
                                                  return highlightHitFace(screen_pos);
                                              })
-        .transition<const Eigen::Vector2f &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress),
-                                             FaceEditMode,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 std::cout << "face press" << std::endl;
-                                                 return tryToSelectFace(screen_pos);
-                                             })
+        .transition<const Eigen::Vector2f &>(
+            FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), FaceEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                std::cout << "face press" << std::endl;
+                return tryToSelectFace(screen_pos);
+            })
         .transition<const Eigen::Vector2f &>(
             FaceEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), FaceEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool { return tryToSelectFace(screen_pos, true); })
@@ -2082,6 +2088,12 @@ void MainEditorProxy::rollBack() {
     // deserializer >> selected_face_group;
     // deserializer >> selected_edge_group;
     // deserializer >> selected_vertex_group;
+}
+
+bool MainEditorProxy::robotSim() {
+    PhysicsEngine::PhysicsSimulator sim;
+    sim.advance(10);
+    return true;
 }
 
 MainEditorProxy::~MainEditorProxy() { Render::MaterialLibrary::instance().clearMaterialLibrary(); }
