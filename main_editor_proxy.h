@@ -225,7 +225,7 @@ private:
     void updateSceneHierarchy();
     int width();
     int height();
-
+    bool robotSim();
     MainEditorViewer *window;
     QWidget *property_widget;
     PrimitiveHierarchy *hierarchy_widget;
