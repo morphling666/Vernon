@@ -15,9 +15,14 @@ namespace Robotics {
 class Robot {
 public:
     Robot(const std::string &filename);
+    void setStateVector(const Eigen::VectorXf &x);
+    void setJointForce(const Eigen::VectorXf &tau);
+    // [q, q_dot]
     Eigen::VectorXd &stateVector() { return state_vector; }
+    // [tau]
     Eigen::VectorXd &inputVector() { return input_vector; }
     PhysicsEngine::Kinematics::Skeleton &skeleton() { return _skeleton; }
+    PhysicsEngine::MultiBody *getMulltibody() { return multibody.get(); }
     void render(Scene *scene);
     void step(float delta_t);
 

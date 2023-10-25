@@ -5,6 +5,11 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
+void PhysicsSimulator::setScene(Scene *sc) {
+    scene = sc;
+    multibody = scene->robot->getMulltibody();
+}
+
 void PhysicsSimulator::advance(float total_time) {
     float ts = 0;
     while (ts < total_time) {
@@ -21,10 +26,7 @@ void PhysicsSimulator::advance(float total_time) {
     }
 }
 
-void PhysicsSimulator::update() {
-    multibody->step(_time_step);
-    scene->render();
-}
+void PhysicsSimulator::update() { multibody->step(_time_step / 1000.0); }
 
 } // namespace PhysicsEngine
 } // namespace Vernon

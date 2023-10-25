@@ -182,6 +182,8 @@ public:
     std::unique_ptr<SkinAnimation> animation;
     Render::RenderGraph render_graph;
     Utils::TransformTreeSystem<Primitive> system;
+    // robot
+    std::unique_ptr<Robotics::Robot> robot;
 
 private:
     int renderMode;
@@ -206,8 +208,6 @@ private:
     std::unique_ptr<Terrain> terrain;
     // tetra
     std::unique_ptr<Geometry::Delaunay::Delaunay3D> tetra;
-    // robot
-    std::unique_ptr<Robotics::Robot> robot;
     std::string scene_name;
     // <id, camera>
     std::unordered_map<int, std::unique_ptr<Camera>> cameras;

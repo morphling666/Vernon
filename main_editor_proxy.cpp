@@ -2092,7 +2092,23 @@ void MainEditorProxy::rollBack() {
 
 bool MainEditorProxy::robotSim() {
     PhysicsEngine::PhysicsSimulator sim;
-    sim.advance(10);
+    sim.setScene(scene.get());
+    float _time_step = 20.0f;
+    float ts = 0;
+    while (ts < 10000.0) {
+        auto prev = std::chrono::steady_clock::now();
+        sim.update();
+        window->repaint();
+        auto after = std::chrono::steady_clock::now();
+        auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
+        auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+        while (ms_after.count() - ms_prev.count() < _time_step) {
+            after = std::chrono::steady_clock::now();
+            ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+        }
+        ts += _time_step;
+    }
+    // sim.advance(10);
     return true;
 }
 

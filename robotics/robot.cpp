@@ -30,6 +30,22 @@ Robot::Robot(const std::string &filename) {
     //         std::cout << "unknow" << std::endl;
     //     }
     // }
+    Eigen::VectorXf x(2 * _skeleton.degreeOfFreedom());
+    x.setZero();
+    x(1) = PI / 3;
+    setStateVector(x);
+}
+
+void Robot::setStateVector(const Eigen::VectorXf &x) {
+    int dof = _skeleton.degreeOfFreedom();
+    multibody->jointPosition() = x.block(0, 0, dof, 1);
+    multibody->jointVelocity() = x.block(dof, 0, dof, 1);
+    multibody->updateConfiguration(x.block(0, 0, dof, 1));
+}
+
+void Robot::setJointForce(const Eigen::VectorXf &tau) {
+    int dof = _skeleton.degreeOfFreedom();
+    multibody->jointForce() = tau;
 }
 
 void Robot::render(Scene *scene) { _skeleton.render(scene); }
