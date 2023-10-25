@@ -27,12 +27,14 @@ struct JointParam {
 class MultiBody {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
+    Eigen::VectorXf &jointPosition() { return joint_position; }
+    Eigen::VectorXf &jointVelocity() { return joint_velocity; }
+    Eigen::VectorXf &jointForce() { return joint_force; }
     Eigen::VectorXf inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
-    Eigen::VectorXf forwardKinematics(Eigen::VectorXf &tau, Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot,
-                                      Eigen::VectorXf &q);
-    void setForce(const std::string &joint_name, const Eigen::Vector3f &force);
-    void setTorque(const std::string &joint_name, const Eigen::Vector3f &torque);
+    Eigen::VectorXf forwardKinematics(Eigen::VectorXf &tau, Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
+    void setForce(const std::string &joint_name, const Eigen::VectorXf &force);
     void step(float delta_t);
+    void updateConfiguration(const Eigen::VectorXf &q);
 
 protected:
     JointParam calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot);
@@ -44,6 +46,9 @@ protected:
     Eigen::VectorXf joint_accelerate;
     Eigen::VectorXf joint_force;
     std::vector<Eigen::Matrix<float, 6, 6>> I;
+    std::vector<Eigen::Matrix<float, 6, 6>> XT;
+    // X[i][j] indicate motion vector sptial transform i to j
+    std::vector<std::vector<Eigen::Matrix<float, 6, 6>>> X;
 };
 
 } // namespace PhysicsEngine
