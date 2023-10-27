@@ -277,6 +277,7 @@ void Scene::initScene() {
     robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
     // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
     // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/double_pendulum.urdf");
+    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/compass_gait_limit_cycle.urdf");
     // test tetrahedron
     // tetrahedronTest(tetra);
     // terrain generating
