@@ -40,6 +40,8 @@ protected:
     JointParam calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot);
     Eigen::MatrixXf calcH(Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
     Kinematics::Skeleton *_skeleton;
+    std::unordered_map<int, Utils::Transform> origin_joint_transform;
+    std::unordered_map<int, Utils::Transform> origin_link_transform;
     std::vector<int> joint_start_index;
     Eigen::VectorXf joint_position;
     Eigen::VectorXf joint_velocity;
