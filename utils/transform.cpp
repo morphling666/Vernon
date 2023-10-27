@@ -41,5 +41,17 @@ Eigen::Matrix3f Transform::getLocalRotation() const {
     return rotation;
 }
 
+std::ostream &operator<<(std::ostream &o, const Transform &trans) {
+    o << "origin:\n" << trans.origin << "\n";
+    o << "axis_x:\n" << trans.axis_x << "\n";
+    o << "axis_y:\n" << trans.axis_y << "\n";
+    o << "axis_z:\n" << trans.axis_z << "\n";
+    o << "local origin:\n" << trans.local_origin << "\n";
+    o << "local axis_x:\n" << trans.local_axis_x << "\n";
+    o << "local axis_y:\n" << trans.local_axis_y << "\n";
+    o << "local axis_z:\n" << trans.local_axis_z << "\n";
+    return o;
+}
+
 } // namespace Utils
 } // namespace Vernon

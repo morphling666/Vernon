@@ -58,6 +58,7 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialCrossStar(const Eigen::Vecto
     tmp.block(3, 3, 3, 3) = wx;
     return std::move(tmp);
 }
+
 template <typename T> struct SpatialTransformHelper {
     SpatialTransformHelper(const Utils::Transform &A, const Utils::Transform &B) : _A(A), _B(B) {
         // r: origin of B in coordinate A
@@ -133,7 +134,7 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformStar(const Eigen::M
 template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformReverse(const Eigen::Matrix<T, 6, 6> &X) {
     Eigen::Matrix<T, 6, 6> X_reverse;
     X_reverse.block(0, 0, 3, 3) = X.block(0, 0, 3, 3).transpose();
-    X_reverse.block(0, 3, 3, 3) = X.block(0, 3, 3, 3);
+    X_reverse.block(0, 3, 3, 3) = X.block(0, 3, 3, 3).transpose();
     X_reverse.block(3, 0, 3, 3) = X.block(3, 0, 3, 3).transpose();
     X_reverse.block(3, 3, 3, 3) = X.block(3, 3, 3, 3).transpose();
     return std::move(X_reverse);
@@ -165,6 +166,7 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
         I[i] = spatialInertia<float>(links[link_name]->inertia(), com, links[link_name]->mass());
         std::cout << "link:" << i << ", intertia=" << I[i] << std::endl;
         X[i].resize(link_num);
+        origin_link_transform[i] = _skeleton->getLink(i)->transform;
     }
     int idx = 0;
     joint_start_index.resize(joints.size() + 1);
@@ -172,6 +174,7 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
     for (int i = 1; i <= joints.size(); ++i) {
         joint_start_index[i] = idx;
         idx += _skeleton->getJoint(i)->degreeOfFreedom();
+        origin_joint_transform[i] = _skeleton->getJoint(i)->transform;
     }
     // joint_position(1) = M_PI / 3;
     // std::cout << "inverse kinematic" << std::endl;
@@ -342,13 +345,13 @@ JointParam MultiBody::calcJointParam(int joint_id, const Eigen::VectorXf &q, con
     std::shared_ptr<Kinematics::VernonJoint> &joint = _skeleton->getJoint(joint_id);
     int start_idx = joint_start_index[joint_id];
     JointParam param(joint->degreeOfFreedom());
-    if (auto jo = std::dynamic_pointer_cast<Kinematics::RevolauteJoint>(joint)) {
+    if (auto jo = std::dynamic_pointer_cast<Kinematics::ContinousJoint>(joint)) {
         param.Si.block(0, 0, 3, 1) = jo->axis();
         Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix();
         param.Xj.block(0, 0, 3, 3) = E;
         param.Xj.block(3, 3, 3, 3) = E;
         param.vj = param.Si * q_dot(start_idx);
-    } else if (auto jo = std::dynamic_pointer_cast<Kinematics::ContinousJoint>(joint)) {
+    } else if (auto jo = std::dynamic_pointer_cast<Kinematics::RevolauteJoint>(joint)) {
         param.Si.block(0, 0, 3, 1) = jo->axis();
         Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix();
         param.Xj.block(0, 0, 3, 3) = E;
@@ -398,10 +401,9 @@ Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::
         int dof = joints[joint_name]->degreeOfFreedom();
         Utils::Transform prev_joint_coord;
         if (parent_idx) {
-            prev_joint_coord = _skeleton->getJoint(parent_idx)->transform;
+            prev_joint_coord = origin_joint_transform[parent_idx];
         }
-        // SpatialTransformHelper<float> helper(joints[joint_name]->transform, prev_joint_coord);
-        SpatialTransformHelper<float> helper(prev_joint_coord, joints[joint_name]->transform);
+        SpatialTransformHelper<float> helper(prev_joint_coord, origin_joint_transform[i]);
         XT[i] = helper.motionSpatialTransformAtoB();
         X[parent_idx][i] = param.Xj * XT[i];
         X[i][parent_idx] = spatialTransformReverse<float>(X[parent_idx][i]);
@@ -541,6 +543,7 @@ void MultiBody::step(float delta_t) {
     std::cout << "q_dot_dot=" << joint_accelerate << std::endl;
     float acc_dampling = 0.8;
     float v_dampling = 0.8;
+    // Eigen::VectorXf delta_q = joint_velocity * delta_t;
     joint_velocity += joint_accelerate * delta_t;
     Eigen::VectorXf delta_q = joint_velocity * delta_t;
     updateConfiguration(delta_q);

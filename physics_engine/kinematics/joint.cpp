@@ -26,7 +26,7 @@ void VernonJoint::setChildParentLink(const std::string &child_name, const std::s
     parent_link_name = parent_name;
 }
 
-VernonLink::VernonLink(const std::string &name) : Primitive(name) {}
+VernonLink::VernonLink(const std::string &name) : Primitive(name), _mass(0) { _inertia.setZero(); }
 
 void VernonLink::addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh) { geometry.emplace_back(mesh); }
 
@@ -72,6 +72,7 @@ void Skeleton::finalize() {
     // fixed link as base, always number 0
     if (links.find("world") == links.end())
         links["world"] = std::make_shared<VernonLink>("world");
+    connect_graph.printGraph();
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         std::string parent_name = it->second->parentLinkName();
         std::string child_name = it->second->childLinkName();
@@ -99,6 +100,7 @@ void Skeleton::finalize() {
                 joints[base_joint]->setChildParentLink(root_name, base_link);
                 connect_graph.addNode(base_link);
                 connect_graph.addEdge(base_link, root_name, base_joint);
+                system.setParentChild(joints[base_joint], links[root_name]);
             }
             break;
         }
