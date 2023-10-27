@@ -174,6 +174,8 @@ struct Transform {
     Eigen::Vector3f local_axis_z;
 };
 
+std::ostream &operator<<(std::ostream &o, const Transform &trans);
+
 enum TransformCoordinate { WorldCoordinate, CameraCoordinate, ParentCoordinate, LocalCoordinate };
 enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2 };
 template <typename T> class TransformTreeSystem {
