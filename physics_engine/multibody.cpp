@@ -347,13 +347,13 @@ JointParam MultiBody::calcJointParam(int joint_id, const Eigen::VectorXf &q, con
     JointParam param(joint->degreeOfFreedom());
     if (auto jo = std::dynamic_pointer_cast<Kinematics::ContinousJoint>(joint)) {
         param.Si.block(0, 0, 3, 1) = jo->axis();
-        Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix();
+        Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix().transpose();
         param.Xj.block(0, 0, 3, 3) = E;
         param.Xj.block(3, 3, 3, 3) = E;
         param.vj = param.Si * q_dot(start_idx);
     } else if (auto jo = std::dynamic_pointer_cast<Kinematics::RevolauteJoint>(joint)) {
         param.Si.block(0, 0, 3, 1) = jo->axis();
-        Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix();
+        Eigen::Matrix3f E = Eigen::AngleAxisf(q(start_idx), jo->axis()).toRotationMatrix().transpose();
         param.Xj.block(0, 0, 3, 3) = E;
         param.Xj.block(3, 3, 3, 3) = E;
         param.vj = param.Si * q_dot(start_idx);
@@ -380,14 +380,13 @@ Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::
     std::vector<Eigen::Vector<float, 6>> f(link_num);
     // extern force
     std::vector<Eigen::Vector<float, 6>> fx(link_num);
-
+    float g = 9.8;
     for (int i = 0; i < link_num; ++i) {
         fx[i].setZero();
     }
     v[0].setZero();
-    float g = 9.8;
     a[0].setZero();
-    a[0](5) = -g;
+    a[0](5) = g;
     std::unordered_map<int, JointParam> joint_param;
     auto &links = _skeleton->getLinks();
     auto &joints = _skeleton->getJoints();
@@ -414,7 +413,12 @@ Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::
         v[i] = X[parent_idx][i] * v[parent_idx] + param.vj;
         a[i] = X[parent_idx][i] * a[parent_idx] + param.Si * q_dot_dot.block(start_idx, 0, dof, 1) + param.cj +
                spatialCross<float>(v[i]) * param.vj;
+        // std::cout<<"X_p_i="<<X[parent_idx][i]<<std::endl;
+        // std::cout<<"cross="<<spatialCross<float>(v[i])<<std::endl;
+        // std::cout<<"vi="<<v[i]<<std::endl;
+        // std::cout<<"ai="<<a[i]<<std::endl;
         f[i] = I[i] * a[i] + spatialCrossStar<float>(v[i]) * I[i] * v[i] - spatialTransformStar<float>(X[0][i]) * fx[i];
+        // std::cout<<"fi="<<f[i]<<std::endl;
     }
     Eigen::VectorXf tau(DoF);
     for (int i = link_num - 1; i >= 1; --i) {
@@ -427,6 +431,8 @@ Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::
         int parent_idx = _skeleton->parent_link[i];
         if (parent_idx) {
             f[parent_idx] += spatialTransformStar<float>(X[i][parent_idx]) * f[i];
+            // std::cout<<"Xi_to_p="<<spatialTransformStar<float>(X[i][parent_idx])<<std::endl;
+            // std::cout<<"add="<<spatialTransformStar<float>(X[i][parent_idx]) * f[i]<<std::endl;
         }
     }
     return std::move(tau);
@@ -498,12 +504,13 @@ Eigen::VectorXf MultiBody::forwardKinematics(Eigen::VectorXf &tau, Eigen::Vector
     Eigen::MatrixXf real_H = H;
     cartPoleCH(real_C, real_H, q_dot, q);
     // doublePendulumCH(real_C, real_H, q_dot, q);
-    std::cout << "gap C=" << real_C - C << std::endl;
-    std::cout << "gap H=" << real_H - H << std::endl;
-    std::cout << "C=" << C << std::endl;
-    std::cout << "H=" << H << std::endl;
+    // std::cout << "gap C=" << real_C - C << std::endl;
+    // std::cout << "gap H=" << real_H - H << std::endl;
+    // std::cout << "real_C=" << real_C << std::endl;
+    // std::cout << "real_H=" << real_H << std::endl;
+    // std::cout << "C=" << C << std::endl;
+    // std::cout << "H=" << H << std::endl;
     return H.inverse() * (tau - C);
-    // return real_H.inverse() * (tau - real_C);
 }
 
 void MultiBody::setForce(const std::string &joint_name, const Eigen::VectorXf &force) {
@@ -540,10 +547,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXf &q) {
 
 void MultiBody::step(float delta_t) {
     joint_accelerate = forwardKinematics(joint_force, joint_velocity, joint_position);
-    std::cout << "q_dot_dot=" << joint_accelerate << std::endl;
-    float acc_dampling = 0.8;
-    float v_dampling = 0.8;
-    // Eigen::VectorXf delta_q = joint_velocity * delta_t;
+    // std::cout << "q_dot_dot=" << joint_accelerate << std::endl;
     joint_velocity += joint_accelerate * delta_t;
     Eigen::VectorXf delta_q = joint_velocity * delta_t;
     updateConfiguration(delta_q);
