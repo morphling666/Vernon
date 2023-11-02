@@ -101,6 +101,13 @@ void Skeleton::finalize() {
                 connect_graph.addNode(base_link);
                 connect_graph.addEdge(base_link, root_name, base_joint);
                 system.setParentChild(joints[base_joint], links[root_name]);
+                for (auto &geo : links[root_name]->getGeometry()) {
+                    system.setParentChild(joints[base_joint], geo);
+                }
+                for (auto &suc : joint_link_graph.succ(root_name)) {
+                    system.setParentChild(joints[base_joint], joints[suc.first]);
+                }
+                DOF += 6;
             }
             break;
         }
