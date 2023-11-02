@@ -667,7 +667,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXf &q) {
 
 void MultiBody::step(float delta_t) {
     // joint_accelerate = forwardKinematics(joint_force, joint_velocity, joint_position);
-    joint_accelerate = articulatedBodyorwardKinematics(joint_force, joint_velocity, joint_position);
+    joint_accelerate = articulatedBodyForwardKinematics(joint_force, joint_velocity, joint_position);
     // std::cout << "q_dot_dot=" << joint_accelerate << std::endl;
     joint_velocity += joint_accelerate * delta_t;
     Eigen::VectorXf delta_q = joint_velocity * delta_t;
