@@ -30,15 +30,19 @@ public:
     Eigen::VectorXf &jointPosition() { return joint_position; }
     Eigen::VectorXf &jointVelocity() { return joint_velocity; }
     Eigen::VectorXf &jointForce() { return joint_force; }
-    Eigen::VectorXf inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
-    Eigen::VectorXf forwardKinematics(Eigen::VectorXf &tau, Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
+    Eigen::VectorXf inverseKinematics(const Eigen::VectorXf &q_dot_dot, const Eigen::VectorXf &q_dot,
+                                      const Eigen::VectorXf &q);
+    Eigen::VectorXf forwardKinematics(const Eigen::VectorXf &tau, const Eigen::VectorXf &q_dot,
+                                      const Eigen::VectorXf &q);
+    Eigen::VectorXf articulatedBodyForwardKinematics(const Eigen::VectorXf &tau, const Eigen::VectorXf &q_dot,
+                                                     const Eigen::VectorXf &q);
     void setForce(const std::string &joint_name, const Eigen::VectorXf &force);
     void step(float delta_t);
     void updateConfiguration(const Eigen::VectorXf &q);
 
 protected:
     JointParam calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot);
-    Eigen::MatrixXf calcH(Eigen::VectorXf &q_dot, Eigen::VectorXf &q);
+    Eigen::MatrixXf calcH(const Eigen::VectorXf &q_dot, const Eigen::VectorXf &q);
     Kinematics::Skeleton *_skeleton;
     std::unordered_map<int, Utils::Transform> origin_joint_transform;
     std::unordered_map<int, Utils::Transform> origin_link_transform;
