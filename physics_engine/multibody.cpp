@@ -171,8 +171,11 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
     int idx = 0;
     joint_start_index.resize(joints.size() + 1);
     joint_start_index[0] = 0;
+    std::cout << "DOF=" << DoF << std::endl;
     for (int i = 1; i <= joints.size(); ++i) {
         joint_start_index[i] = idx;
+        std::cout << "jid=" << i << ",name=" << _skeleton->getJoint(i)->name() << std::endl;
+        std::cout << "dof=" << _skeleton->getJoint(i)->degreeOfFreedom() << std::endl;
         idx += _skeleton->getJoint(i)->degreeOfFreedom();
         origin_joint_transform[i] = _skeleton->getJoint(i)->transform;
     }
@@ -367,12 +370,15 @@ JointParam MultiBody::calcJointParam(int joint_id, const Eigen::VectorXf &q, con
         param.Xj.setIdentity();
         param.Ti.setIdentity();
     } else if (auto jo = std::dynamic_pointer_cast<Kinematics::FloatingJoint>(joint)) {
-        std::cout << "not suppport floating" << std::endl;
+        param.Si.setIdentity();
+        param.vj = q_dot.block(start_idx, 0, 6, 1);
+        // std::cout << "not suppport floating" << std::endl;
     }
     return param;
 }
 
-Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
+Eigen::VectorXf MultiBody::inverseKinematics(const Eigen::VectorXf &q_dot_dot, const Eigen::VectorXf &q_dot,
+                                             const Eigen::VectorXf &q) {
     int DoF = _skeleton->degreeOfFreedom();
     int link_num = _skeleton->getLinks().size();
     std::vector<Eigen::Vector<float, 6>> v(link_num);
@@ -438,7 +444,7 @@ Eigen::VectorXf MultiBody::inverseKinematics(Eigen::VectorXf &q_dot_dot, Eigen::
     return std::move(tau);
 }
 
-Eigen::MatrixXf MultiBody::calcH(Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
+Eigen::MatrixXf MultiBody::calcH(const Eigen::VectorXf &q_dot, const Eigen::VectorXf &q) {
     int DoF = _skeleton->degreeOfFreedom();
     Eigen::MatrixXf H(DoF, DoF);
     H.setZero();
@@ -474,7 +480,8 @@ Eigen::MatrixXf MultiBody::calcH(Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
     }
     return std::move(H);
 }
-void cartPoleCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
+void cartPoleCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, const Eigen::VectorXf &q_dot,
+                const Eigen::VectorXf &q) {
     real_H(0, 0) = 11;
     real_H(1, 1) = 0.25;
     real_H(0, 1) = 0.5 * std::cos(q(1));
@@ -483,7 +490,8 @@ void cartPoleCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, Eigen::VectorX
     real_C(1) = 0.5 * 9.8 * std::sin(q(1));
 }
 
-void doublePendulumCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
+void doublePendulumCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, const Eigen::VectorXf &q_dot,
+                      const Eigen::VectorXf &q) {
     real_H(0, 0) = 1 + 2 * std::cos(q(1));
     real_H(1, 1) = 0;
     real_H(0, 1) = std::cos(q(1));
@@ -494,7 +502,8 @@ void doublePendulumCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, Eigen::V
     real_C(1) = std::sin(q(1)) * q_dot(0) * q_dot(0) - tg_1;
 }
 
-Eigen::VectorXf MultiBody::forwardKinematics(Eigen::VectorXf &tau, Eigen::VectorXf &q_dot, Eigen::VectorXf &q) {
+Eigen::VectorXf MultiBody::forwardKinematics(const Eigen::VectorXf &tau, const Eigen::VectorXf &q_dot,
+                                             const Eigen::VectorXf &q) {
     int DoF = _skeleton->degreeOfFreedom();
     Eigen::VectorXf zero_q_dot_dot(DoF);
     zero_q_dot_dot.setZero();
@@ -513,6 +522,112 @@ Eigen::VectorXf MultiBody::forwardKinematics(Eigen::VectorXf &tau, Eigen::Vector
     return H.inverse() * (tau - C);
 }
 
+Eigen::VectorXf MultiBody::articulatedBodyForwardKinematics(const Eigen::VectorXf &tau, const Eigen::VectorXf &q_dot,
+                                                            const Eigen::VectorXf &q) {
+    int DoF = _skeleton->degreeOfFreedom();
+    int link_num = _skeleton->getLinks().size();
+    bool floating_base = false;
+    std::vector<Eigen::Vector<float, 6>> v(link_num);
+    std::vector<Eigen::Vector<float, 6>> c(link_num);
+    std::vector<Eigen::Vector<float, 6>> a(link_num);
+    // force offset
+    std::vector<Eigen::Vector<float, 6>> pA(link_num);
+    // extern force
+    std::vector<Eigen::Vector<float, 6>> fx(link_num);
+    // ariculated body inertia
+    std::vector<Eigen::Matrix<float, 6, 6>> IA(link_num);
+    std::vector<Eigen::MatrixXf> U(link_num);
+    std::vector<Eigen::MatrixXf> D(link_num);
+    float g = 9.8;
+    for (int i = 0; i < link_num; ++i) {
+        fx[i].setZero();
+    }
+    v[0].setZero();
+    a[0].setZero();
+    a[0](5) = g;
+    std::unordered_map<int, JointParam> joint_param;
+    auto &links = _skeleton->getLinks();
+    auto &joints = _skeleton->getJoints();
+    for (int i = 1; i < link_num; ++i) {
+        std::string &link_name = _skeleton->link_index[i];
+        std::string &joint_name = _skeleton->joint_index[i];
+        int start_idx = joint_start_index[i];
+        JointParam param = calcJointParam(i, q, q_dot);
+        joint_param[i] = param;
+        int parent_idx = _skeleton->parent_link[i];
+        int dof = joints[joint_name]->degreeOfFreedom();
+        if (i == 1 && dof == 6) {
+            floating_base = true;
+            continue;
+        }
+        Utils::Transform prev_joint_coord;
+        if (parent_idx) {
+            prev_joint_coord = origin_joint_transform[parent_idx];
+        }
+        SpatialTransformHelper<float> helper(prev_joint_coord, origin_joint_transform[i]);
+        XT[i] = helper.motionSpatialTransformAtoB();
+        X[parent_idx][i] = param.Xj * XT[i];
+        X[i][parent_idx] = spatialTransformReverse<float>(X[parent_idx][i]);
+        if (parent_idx) {
+            X[0][i] = X[parent_idx][i] * X[0][parent_idx];
+            X[i][0] = spatialTransformReverse<float>(X[0][i]);
+        }
+        v[i] = X[parent_idx][i] * v[parent_idx] + param.vj;
+        U[i].resize(6, dof);
+        D[i].resize(dof, dof);
+        c[i] = param.cj + spatialCross<float>(v[i]) * param.vj;
+        IA[i] = I[i];
+        pA[i] = spatialCrossStar<float>(v[i]) * I[i] * v[i] - spatialTransformStar<float>(X[0][i]) * fx[i];
+    }
+    if (floating_base) {
+        IA[1] = I[1];
+        pA[1] = spatialCrossStar<float>(v[1]) * I[1] * v[1] - fx[1];
+    }
+    Eigen::VectorXf miu(DoF);
+    for (int i = link_num - 1; i >= 1; --i) {
+        std::string &link_name = _skeleton->link_index[i];
+        std::string &joint_name = _skeleton->joint_index[i];
+        int start_idx = joint_start_index[i];
+        int dof = joints[joint_name]->degreeOfFreedom();
+        if (i == 1 && dof == 6) {
+            break;
+        }
+        JointParam param = joint_param[i];
+        U[i] = IA[i] * param.Si;
+        D[i] = param.Si.transpose() * U[i];
+        miu.block(start_idx, 0, dof, 1) = tau.block(start_idx, 0, dof, 1) - param.Si.transpose() * pA[i];
+        int parent_idx = _skeleton->parent_link[i];
+        if (parent_idx) {
+            Eigen::Matrix<float, 6, 6> Ia = IA[i] - U[i] * D[i].inverse() * U[i].transpose();
+            Eigen::Vector<float, 6> pa = pA[i] + Ia * c[i] + U[i] * D[i].inverse() * miu.block(start_idx, 0, dof, 1);
+            IA[parent_idx] += spatialTransformStar<float>(X[i][parent_idx]) * Ia * X[parent_idx][i];
+            pA[parent_idx] += spatialTransformStar<float>(X[i][parent_idx]) * pa;
+        }
+    }
+    if (floating_base) {
+        a[1] = -IA[1].inverse() * pA[1];
+    }
+    Eigen::VectorXf q_dot_dot(DoF);
+    for (int i = 1; i < link_num; ++i) {
+        int start_idx = joint_start_index[i];
+        int dof = _skeleton->getJoint(i)->degreeOfFreedom();
+        int parent_idx = _skeleton->parent_link[i];
+        if (i == 1 && dof == 6) {
+            continue;
+        }
+        Eigen::Vector<float, 6> a_skim = X[parent_idx][i] * a[parent_idx] + c[i];
+        q_dot_dot.block(start_idx, 0, dof, 1) =
+            D[i].inverse() * (miu.block(start_idx, 0, dof, 1) - U[i].transpose() * a_skim);
+        a[i] = a_skim + joint_param[i].Si * q_dot_dot.block(start_idx, 0, dof, 1);
+    }
+    if (floating_base) {
+        Eigen::Vector<float, 6> ag(0, 0, 0, 0, 0, -g);
+        a[1] += ag;
+        q_dot_dot.block(0, 0, 6, 1) = a[1];
+    }
+    return std::move(q_dot_dot);
+}
+
 void MultiBody::setForce(const std::string &joint_name, const Eigen::VectorXf &force) {
     auto &joint = _skeleton->getJoints()[joint_name];
     int j_id = joint->joint_id;
@@ -526,27 +641,33 @@ void MultiBody::updateConfiguration(const Eigen::VectorXf &q) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
-            std::cout << "cotinuous" << std::endl;
+            // std::cout << "cotinuous" << std::endl;
             _skeleton->getTransformSystem().rotateWithRefCoord(joint->_name, q(start_idx), joint->axis(),
-                                                               joint->transform, Utils::UpdateOrigin);
+                                                               joint->transform);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
-            std::cout << "revolute" << std::endl;
+            // std::cout << "revolute" << std::endl;
             _skeleton->getTransformSystem().rotateWithRefCoord(joint->_name, q(start_idx), joint->axis(),
-                                                               joint->transform, Utils::UpdateOrigin);
+                                                               joint->transform);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
-            std::cout << "prismatic" << std::endl;
+            // std::cout << "prismatic" << std::endl;
             _skeleton->getTransformSystem().translateWithRefCoord(joint->_name, q(start_idx) * joint->axis(),
-                                                                  joint->transform, Utils::UpdateOrigin);
+                                                                  joint->transform);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PlanarJoint>(it->second)) {
-            std::cout << "planar" << std::endl;
-        } else {
-            std::cout << "unknow" << std::endl;
+            // std::cout << "planar" << std::endl;
+        } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::FloatingJoint>(it->second)) {
+            // std::cout << "floating" << std::endl;
+            Eigen::Matrix4f general_trans = Eigen::Matrix4f::Identity();
+            Eigen::Matrix3f rot = Utils::getRotation<float>(q.block(start_idx, 0, 3, 1));
+            general_trans.block(0, 0, 3, 3) = rot;
+            general_trans.block(0, 3, 3, 1) = q.block(start_idx + 3, 0, 3, 1);
+            _skeleton->getTransformSystem().generalTransformWithRefCoord(joint->_name, general_trans, joint->transform);
         }
     }
 }
 
 void MultiBody::step(float delta_t) {
-    joint_accelerate = forwardKinematics(joint_force, joint_velocity, joint_position);
+    // joint_accelerate = forwardKinematics(joint_force, joint_velocity, joint_position);
+    joint_accelerate = articulatedBodyorwardKinematics(joint_force, joint_velocity, joint_position);
     // std::cout << "q_dot_dot=" << joint_accelerate << std::endl;
     joint_velocity += joint_accelerate * delta_t;
     Eigen::VectorXf delta_q = joint_velocity * delta_t;
