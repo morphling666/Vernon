@@ -70,6 +70,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../utils/thread_pool.cpp
 - /Users/yuanxinyu/Vernon/scripts/../utils/perlin.cpp
 - /Users/yuanxinyu/Vernon/scripts/../utils/kdtree.cpp
+- /Users/yuanxinyu/Vernon/scripts/../utils/tests/spatial_hashing_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../utils/tests/thread_pool_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../utils/tests/boundbox_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../utils/tests/eigen_test.cpp
@@ -100,6 +101,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/common/base.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h

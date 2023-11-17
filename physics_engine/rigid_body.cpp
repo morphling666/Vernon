@@ -197,7 +197,7 @@ void RigidBody::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delt
         Eigen::Vector3f tmp_v = v + omega.cross(tmp);
         Eigen::Vector3f v_N = (tmp_v.dot(Normal)) * Normal;
         Eigen::Vector3f v_T = tmp_v - v_N;
-        float a = std::max(0.0f, 1 - u_T * (1 + u_N) * v_N.lpNorm<1>() / v_T.lpNorm<1>());
+        float a = std::max(0.0f, 1 - u_T * (1 + u_N) * v_N.norm() / v_T.norm());
         Eigen::Vector3f v_N_new = -u_N * v_N;
         Eigen::Vector3f v_T_new = a * v_T;
         Eigen::Vector3f v_new = v_N_new + v_T_new;
