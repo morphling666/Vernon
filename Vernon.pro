@@ -112,6 +112,15 @@ unix:!macx {
 
 win32 {
 # windows compile param
+QMAKE_CXXFLAGS += -fpermissive
+INCLUDEPATH += C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Tools\MSVC\14.27.29110\include
+INCLUDEPATH += C:\Users\12825\vcpkg\installed\x64-windows\include
+
+LIBS+= -L C:\Users\12825\vcpkg\installed\x64-windows\lib -ltinyxml2
+LIBS+= -L C:\Users\12825\vcpkg\installed\x64-windows\lib -ljsoncpp
+LIBS+=-L C:\Users\12825\vcpkg\installed\x64-windows\lib -lopencv_calib3d4 -lopencv_core4 -lopencv_features2d4 \
+    -lopencv_flann4 -lopencv_highgui4 -lopencv_imgcodecs4 -lopencv_imgproc4 -lopencv_ml4 \
+    -lopencv_objdetect4 -lopencv_photo4 -lopencv_stitching4 -lopencv_video4 -lopencv_videoio4
 }
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin

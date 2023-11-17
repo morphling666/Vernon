@@ -1,6 +1,8 @@
 #ifndef BASE64_H
 #define BASE64_H
 
+#include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>

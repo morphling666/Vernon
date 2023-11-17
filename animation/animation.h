@@ -2,6 +2,7 @@
 #define ANIMATION_H
 
 #include "geometry/mesh/skin.h"
+#include <memory>
 #include <unordered_map>
 
 namespace Vernon {
