@@ -743,9 +743,9 @@ void Delaunay3D::updateBoundry() {
     }
 }
 
-int Delaunay3D::adjacentVertex(int facet_id) {}
+int Delaunay3D::adjacentVertex(int facet_id) { return 0; }
 
-int Delaunay3D::adjacentFacet(int vertex_id) {}
+int Delaunay3D::adjacentFacet(int vertex_id) { return 0; }
 
 } // namespace Delaunay
 } // namespace Geometry
