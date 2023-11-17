@@ -2,6 +2,7 @@
 #define PRT_H
 
 #include "geometry/mesh/HalfEdge.h"
+#include "macro.h"
 #include <eigen3/Eigen/Eigen>
 #include <unordered_map>
 

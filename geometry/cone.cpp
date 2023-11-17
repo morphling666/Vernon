@@ -1,5 +1,5 @@
 #include "cone.h"
-
+#include "macro.h"
 namespace Vernon {
 namespace Geometry {
 

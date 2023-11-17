@@ -1,6 +1,9 @@
 #include "editor/main_editor_window.h"
 #include "env.h"
 #include "logger/logger.h"
+#include <QApplication>
+#include <QFile>
+#include <filesystem>
 
 #include <QApplication>
 #include <QFile>

@@ -4,10 +4,11 @@
 namespace Vernon {
 
 std::string vernon_base_dir = "/Users/yuanxinyu/Vernon/";
-
+// std::string vernon_base_dir = "C:/Users/12825/Vernon/";
 void getVernonBaseAddressFromExecutionPath(const std::string &path) {
     // vernon_base_dir = path + "/";
     vernon_base_dir = "/Users/yuanxinyu/Vernon/";
+    // vernon_base_dir = "C:/Users/12825/Vernon/";
 }
 
 double VernonTimer::scene_current_time = 0.0;

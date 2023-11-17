@@ -388,11 +388,11 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         if (materials[i].isMember("alphaMode")) {
             string mode = materials[i]["alphaMode"].asString();
             if (mode == "OPAQUE")
-                gm.alphaMode = OPAQUE;
+                gm.alphaMode = OPAQUE_MODE;
             else if (mode == "MASK")
-                gm.alphaMode = MASK;
+                gm.alphaMode = MASK_MODE;
             else if (mode == "BLEND")
-                gm.alphaMode = BLEND;
+                gm.alphaMode = BLEND_MODE;
         }
         if (materials[i].isMember("alphaCutoff"))
             gm.alphaCutoff = stof(materials[i]["alphaCutoff"].asString());
