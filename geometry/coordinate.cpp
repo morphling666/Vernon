@@ -1,6 +1,6 @@
 #include "coordinate.h"
-#include "scene.h"
 #include "backends/vernon_impl_qt.h"
+#include "scene.h"
 using namespace std;
 using namespace Eigen;
 
