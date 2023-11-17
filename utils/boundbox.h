@@ -1,10 +1,10 @@
 #ifndef BOUNDBOX_H
 #define BOUNDBOX_H
 
+#include "macro.h"
 #include <eigen3/Eigen/Eigen>
 #include <limits>
 #include <unordered_map>
-
 namespace Vernon {
 namespace Utils {
 

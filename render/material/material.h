@@ -1,11 +1,11 @@
 #ifndef MATERIAL_H
 #define MATERIAL_H
 
+#include "macro.h"
 #include "reflection/reflection.h"
 #include "render/render_pass.h"
 #include "render/texture.h"
 #include "utils/sample_algorithm.h"
-
 namespace Vernon {
 namespace Render {
 

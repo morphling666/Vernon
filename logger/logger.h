@@ -5,12 +5,13 @@
 
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <unordered_map>
 
 namespace Vernon {
 
-enum LoggerLevel { DEBUG, INFO, WARNING, ERROR, FATAL };
+enum LoggerLevel { VERNON_DEBUG, VERNON_INFO, VERNON_WARNING, VERNON_ERROR, VERNON_FATAL };
 enum LoggerStreamType { STANDARD_OUT, STANDARD_ERR, USER_FILE };
 
 #define LOGGING_MESSAGE 0x1
@@ -25,31 +26,31 @@ public:
     void setFormat(int format) { message_format = format; }
     template <typename... Args>
     void debug(const std::string &message, const std::string &function, int line, const Args &...args) {
-        if (level <= DEBUG) {
+        if (level <= VERNON_DEBUG) {
             print(message, function, line, args...);
         }
     }
     template <typename... Args>
     void info(const std::string &message, const std::string &function, int line, const Args &...args) {
-        if (level <= INFO) {
+        if (level <= VERNON_INFO) {
             print(message, function, line, args...);
         }
     }
     template <typename... Args>
     void warning(const std::string &message, const std::string &function, int line, const Args &...args) {
-        if (level <= WARNING) {
+        if (level <= VERNON_WARNING) {
             print(message, function, line, args...);
         }
     }
     template <typename... Args>
     void error(const std::string &message, const std::string &function, int line, const Args &...args) {
-        if (level <= ERROR) {
+        if (level <= VERNON_ERROR) {
             print(message, function, line, args...);
         }
     }
     template <typename... Args>
     void fatal(const std::string &message, const std::string &function, int line, const Args &...args) {
-        if (level <= FATAL) {
+        if (level <= VERNON_FATAL) {
             print(message, function, line, args...);
         }
     }
@@ -91,7 +92,7 @@ private:
             getStream() << "in " << function << ", line: " << line << ", ";
         }
         if (message_format & LOGGING_MESSAGE) {
-            std::vector<std::string> list = Utils::splitString(message, "{}");
+            std::vector<std::string> list = Vernon::Utils::splitString(message, "{}");
             int index = 0;
             print(list, index, args...);
         }

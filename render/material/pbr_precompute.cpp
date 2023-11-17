@@ -1,5 +1,5 @@
 #include "pbr_precompute.h"
-
+#include "macro.h"
 namespace Vernon {
 namespace Render {
 

@@ -1,6 +1,8 @@
 #include "polygon_mesh.h"
+#include "macro.h"
 #include "render/mesh_render_pass.h"
 #include "scene.h"
+
 #include <fstream>
 using namespace std;
 using namespace Eigen;
@@ -3525,7 +3527,7 @@ void PolygonMesh::getUVMap(int mode) {
         } else if (length[i] * scale_value <= 2.0f) {
             uv_map.position[idx] = {length[i] * scale_value - 1.0f, 1.0f, 0.0f};
         } else if (length[i] * scale_value <= 3.0f) {
-            uv_map.position[idx] = {1.0f, 3.0 - length[i] * scale_value, 0.0f};
+            uv_map.position[idx] = {1.0f, 3.0f - length[i] * scale_value, 0.0f};
         } else {
             uv_map.position[idx] = {4.0f - length[i] * scale_value, 0.0f, 0.0f};
         }
