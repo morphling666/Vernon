@@ -3,41 +3,51 @@
 
 #include "cube.h"
 #include "mesh/polygon_mesh.h"
+#include "object.h"
 
 namespace Vernon {
+namespace Geometry {
 
-class Coordinator : public PolygonMesh {
+struct CoordinateTrait {
 public:
-    Coordinator(Primitive *parent_ = nullptr);
+    CoordinateTrait();
     void setColor(const Eigen::Vector3f &rgb);
-    void renderFace() override;
 
-private:
+protected:
+    void customedRenderFace(Scene *scene, PolygonMesh *mesh);
     Eigen::Vector3f color;
-    Shader coord_shader;
+    Render::Shader coord_shader;
+};
+class CoordinateMover : public PolygonMesh, public CoordinateTrait {
+public:
+    CoordinateMover();
 };
 
-class Rotator : public PolygonMesh {
+class CoordinateRotator : public PolygonMesh, public CoordinateTrait {
 public:
-    Rotator(Primitive *parent_ = nullptr);
-    void setColor(const Eigen::Vector3f &rgb);
-    void renderFace() override;
-
-private:
-    Eigen::Vector3f color;
-    Shader coord_shader;
+    CoordinateRotator();
 };
+
+class CoordinateScaler : public Cube, public CoordinateTrait {
+public:
+    CoordinateScaler();
+    CoordinateScaler(float w, float h, float d);
+    CoordinateScaler(const Eigen::Vector3f &size, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero());
+};
+
+} // namespace Geometry
 
 enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER };
 
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
-    void setTransform(Transform *transform);
+    void setTransform(const Utils::Transform &transform, bool fixed);
+    Utils::Transform getTransform();
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
-    void highlightHitComponent(Ray3f &ray);
+    void highlightHitComponent(Utils::Ray3f &ray);
     void resetStatus();
     // reset to origin = (0,0,0), coord_x=(1,0,0), coord_y=(0,1,0), coord_z=(0,0,1)
     void resetCoordinate();
@@ -55,25 +65,26 @@ public:
     Eigen::Matrix4f updateScale(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updateRotate(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updatePosition(const Eigen::Vector2f &screen_offset);
-    void updateActiveComponent(Ray3f &ray);
-    Cube cube_center;
+    void updateActiveComponent(Utils::Ray3f &ray);
+    Geometry::CoordinateScaler cube_center;
     // scale_coord object
-    Cube cube_x;
-    Cube cube_y;
-    Cube cube_z;
-    Cube scale_x;
-    Cube scale_y;
-    Cube scale_z;
+    Geometry::CoordinateScaler cube_x;
+    Geometry::CoordinateScaler cube_y;
+    Geometry::CoordinateScaler cube_z;
+    Geometry::CoordinateScaler scale_x;
+    Geometry::CoordinateScaler scale_y;
+    Geometry::CoordinateScaler scale_z;
     // move_coord object
-    Coordinator move_x;
-    Coordinator move_y;
-    Coordinator move_z;
+    Geometry::CoordinateMover move_x;
+    Geometry::CoordinateMover move_y;
+    Geometry::CoordinateMover move_z;
     // rotate_coord object
-    Rotator rotate_x;
-    Rotator rotate_y;
-    Rotator rotate_z;
+    Geometry::CoordinateRotator rotate_x;
+    Geometry::CoordinateRotator rotate_y;
+    Geometry::CoordinateRotator rotate_z;
     CoordinateMode mode;
     // world coordinate
+    Utils::Transform ref_coord;
     Eigen::Vector3f origin;
     Eigen::Vector3f coord_x;
     Eigen::Vector3f coord_y;
@@ -83,11 +94,6 @@ public:
     Scene *scene = NULL;
     CoordinateActiveComponent active_component = COMPONENT_NONE;
     CoordinateActiveComponent hit_component = COMPONENT_NONE;
-
-    Eigen::Matrix4f translate_mat;
-    Eigen::Matrix4f scale_mat;
-    Eigen::Matrix4f rotate_mat;
-    Eigen::Matrix4f transform_mat;
 
     Eigen::Vector3f coord_scale_vec;
 };

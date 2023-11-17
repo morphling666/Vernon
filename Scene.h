@@ -6,25 +6,23 @@
 #include "geometry/coordinate.h"
 #include "geometry/cube.h"
 #include "geometry/plane.h"
+#include "geometry/primitive.h"
 #include "geometry/sphere.h"
 #include "geometry/voronoi/delaunay3D.h"
-#include "physical_engine/motion.h"
+#include "physics_engine/motion.h"
 #include "procedual_generator/terrain.h"
 #include "render/Shader.h"
 #include "render/camera.h"
 #include "render/light/light.h"
 #include "render/material/pbr_precompute.h"
 #include "render/prt.h"
-#include "render/render.h"
+#include "render/render_graph.h"
 #include "render/texture.h"
 #include "robotics/robot.h"
 #include "stroke/stroke.h"
 
 #include "reflection/serialization.h"
 #include "utils/vernon_test.h"
-#include <QMatrix4x4>
-#include <QVector3D>
-#include <vector>
 
 class MainEditorViewer;
 
@@ -52,31 +50,38 @@ public:
     void deserialize(BinaryDeserializer &s);
     // object related functions
     int allocateObjectID();
-    void AddObject(const std::shared_ptr<Object> &obj);
-    void deleteObject(std::shared_ptr<Object> &obj);
+    void AddObject(const std::shared_ptr<Geometry::Object> &obj);
+    void deleteObject(std::shared_ptr<Geometry::Object> &obj);
     // group related functions
     int allocateGroupID();
     int packToGroup(std::unordered_set<int> &obj_ids);
     void unpackGroup(int group_id);
     void deleteGroup(int group_id);
+    void packIntoGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj);
+    void unPackFromGroup(std::shared_ptr<PrimitiveGroup> &group, std::shared_ptr<Geometry::Object> &obj);
+    std::pair<Utils::Transform, bool> getObjectGroupTransform(int group_id);
+    std::pair<Utils::Transform, bool> getObjectTransform(int obj_id);
 
     void objectUpdate();
-    VernonResult loadObject(const std::string &objPath, objectType type = POLY_MESH);
+    int loadObject(const std::string &objPath, objectType type = POLY_MESH);
     void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     void animationStart() { animation_init = true; }
     void animationPlay(float ts);
     // std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> getObjectInGroup(int group_id) {
         std::unordered_set<int> obj_ids;
-        for (auto &child : object_group[group_id]->children) {
+        for (auto &child : object_group[group_id]->children()) {
             obj_ids.insert(obj_name_to_index[child.first]);
         }
         return obj_ids;
     }
-    std::shared_ptr<Object> &getObject(int obj_id) { return objects[obj_id]; }
-    std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return objects; }
-    std::unordered_map<int, PrimitiveGroup<Object> *> &getObjectGroup() { return object_group; }
-    BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
+    std::shared_ptr<Geometry::Object> &getObject(int obj_id) { return objects[obj_id]; }
+    std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjects() { return objects; }
+    std::unordered_map<int, std::shared_ptr<Render::ObjectRenderPass>> &getObjectsRenderPass() {
+        return objects_render_pass;
+    }
+    std::unordered_map<int, std::shared_ptr<PrimitiveGroup>> &getObjectGroup() { return object_group; }
+    Utils::BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
     // light related functions
     void AddLight(std::unique_ptr<Light> &&l, const std::string &name = "") {
         int light_num = lights.size();
@@ -131,7 +136,7 @@ public:
     Camera *getCamera() { return active_camera; }
     Camera *getCamera(const std::string &name) { return cameras[camera_name_to_id[name]].get(); }
     Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
-    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
+    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Geometry::Object *obj) {
         return light_transport_coeff[obj];
     }
     std::vector<float> &getLightCoeff() { return light_coeff; }
@@ -140,8 +145,8 @@ public:
     void initMotion(float fps);
     void resetMotion();
     void updateMotion();
-    template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
-        static_assert(std::is_base_of_v<Intersection, IntersectionType>,
+    template <typename IntersectionType> void rayIntersect(const Utils::Ray3f &ray, IntersectionType &intersection) {
+        static_assert(std::is_base_of_v<Utils::Intersection, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         bvh.rayIntersect(ray, intersection);
     }
@@ -175,7 +180,10 @@ public:
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
-    RenderGraph render_graph;
+    Render::RenderGraph render_graph;
+    Utils::TransformTreeSystem<Primitive> system;
+    // robot
+    std::unique_ptr<Robotics::Robot> robot;
 
 private:
     int renderMode;
@@ -185,21 +193,21 @@ private:
     QOpenGLWidget *current_window;
     // objects
     std::unordered_map<std::string, int> obj_name_to_index;
-    std::unordered_map<int, std::shared_ptr<Object>> objects;
-    std::unordered_map<std::shared_ptr<Object>, int> object_to_index;
+    std::unordered_map<int, std::shared_ptr<Geometry::Object>> objects;
+    std::unordered_map<int, std::shared_ptr<Render::ObjectRenderPass>> objects_render_pass;
+    std::unordered_map<std::shared_ptr<Geometry::Object>, int> object_to_index;
     std::unordered_set<int> current_object_ids;
     // objects group
     std::unordered_map<std::string, int> group_name_to_index;
-    std::unordered_map<int, PrimitiveGroup<Object> *> object_group;
+    // std::unordered_map<int, PrimitiveGroup *> object_group;
+    std::unordered_map<int, std::shared_ptr<PrimitiveGroup>> object_group;
     std::unordered_map<int, int> object_to_group;
     // selected objects set
     std::unordered_set<int> current_group_ids;
     // terrain
     std::unique_ptr<Terrain> terrain;
     // tetra
-    std::unique_ptr<Delaunay::Delaunay3D> tetra;
-    // robot
-    std::unique_ptr<Robotics::Robot> robot;
+    std::unique_ptr<Geometry::Delaunay::Delaunay3D> tetra;
     std::string scene_name;
     // <id, camera>
     std::unordered_map<int, std::unique_ptr<Camera>> cameras;
@@ -211,22 +219,20 @@ private:
     // <name, id>
     std::unordered_map<std::string, int> light_name_to_id;
 
-    Motion motion;
-    // std::unique_ptr<SkinAnimation> animation;
+    PhysicsEngine::Motion motion;
     bool animation_init = false;
 
     // BVHTree<Object> bvh;
-    BVHTree bvh;
-    // SpatialHashing3D obj_hash;
+    Utils::BVHTree bvh;
 
     std::vector<float> light_coeff;
-    std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
+    std::unordered_map<Geometry::Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
 };
 
 struct BRDF {
     void setScene(Scene *s);
-    float computeDiffuse(Eigen::Vector3f &normal, Ray3f &ray);
-    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ray3f &ray);
+    float computeDiffuse(Eigen::Vector3f &normal, Utils::Ray3f &ray);
+    float computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Utils::Ray3f &ray);
     Scene *scene;
 };
 

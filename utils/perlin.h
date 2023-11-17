@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 namespace Vernon {
+namespace Utils {
 
 class Perlin {
 public:
@@ -67,6 +68,7 @@ public:
     int repeat;
 };
 
+} // namespace Utils
 } // namespace Vernon
 
 #endif // PERLIN_H

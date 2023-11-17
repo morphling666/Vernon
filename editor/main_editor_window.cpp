@@ -227,15 +227,14 @@ void MainEditorWindow::resizeEvent(QResizeEvent *event) {
 }
 
 void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim) {
-    if (!prim->children.size())
-        return;
-    for (auto &child : prim->children) {
-        QTreeWidgetItem *node_item = new QTreeWidgetItem();
-        // node_item->setText(colume, QString(child.second->name.data()));
-        node_item->setText(0, QString(child.second->name.data()));
-        parent->addChild(node_item);
-        addChildNode(node_item, child.second);
-    }
+    // if (!prim->children.size())
+    //     return;
+    // for (auto &child : prim->children) {
+    //     QTreeWidgetItem *node_item = new QTreeWidgetItem();
+    //     node_item->setText(0, QString(child.second->name.data()));
+    //     parent->addChild(node_item);
+    //     addChildNode(node_item, child.second);
+    // }
 }
 
 void MainEditorWindow::clearHierarchy() { hierarchy->clear(); }
@@ -243,11 +242,10 @@ void MainEditorWindow::clearHierarchy() { hierarchy->clear(); }
 void MainEditorWindow::updateHierarchy() {
     clearHierarchy();
 
-    std::unordered_map<int, std::shared_ptr<Vernon::Object>> &objs = proxy.getObjects();
+    std::unordered_map<int, std::shared_ptr<Vernon::Geometry::Object>> &objs = proxy.getObjects();
     for (auto &obj : objs) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);
-        // tree_item->setText(colume, QString(obj.second->name.data()));
-        tree_item->setText(0, QString(obj.second->name.data()));
+        tree_item->setText(0, QString(obj.second->name().data()));
         addChildNode(tree_item, obj.second.get());
     }
     hierarchy->update();
@@ -255,14 +253,14 @@ void MainEditorWindow::updateHierarchy() {
 
 void MainEditorWindow::loadObject() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Object File", ".", "*.obj");
-    string filename = objFilename.toStdString();
+    std::string filename = objFilename.toStdString();
     proxy.loadObject(filename);
     updateHierarchy();
 }
 
 void MainEditorWindow::saveObject() {
     QString objFilename = QFileDialog::getSaveFileName();
-    string filename = objFilename.toStdString();
+    std::string filename = objFilename.toStdString();
     proxy.saveObject(filename);
 }
 
@@ -282,14 +280,14 @@ void MainEditorWindow::set_display_mode() {
 
 void MainEditorWindow::reconstruct_mesh() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open Points Cloud File", ".", "*.obj");
-    string filename = objFilename.toStdString();
+    std::string filename = objFilename.toStdString();
     proxy.reconstructObject(filename);
     updateHierarchy();
 }
 
 void MainEditorWindow::loadGLTF() {
     QString objFilename = QFileDialog::getOpenFileName(NULL, "Open GLTF File", ".", "*.gltf");
-    string filename = objFilename.toStdString();
+    std::string filename = objFilename.toStdString();
     proxy.loadGLTF(filename);
     updateHierarchy();
 }
@@ -340,13 +338,13 @@ void MainEditorWindow::set_level_of_detail() {
 }
 
 void MainEditorWindow::createSphere() {
-    proxy.createBasicObject(Vernon::MeshSphere);
+    proxy.createBasicObject(Vernon::Geometry::MeshSphere);
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }
 
 void MainEditorWindow::createCube() {
-    proxy.createBasicObject(Vernon::MeshCube);
+    proxy.createBasicObject(Vernon::Geometry::MeshCube);
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }
@@ -354,7 +352,7 @@ void MainEditorWindow::createCube() {
 void MainEditorWindow::createCurve() {}
 
 void MainEditorWindow::createPlane() {
-    proxy.createBasicObject(Vernon::MeshPlane);
+    proxy.createBasicObject(Vernon::Geometry::MeshPlane);
     updateHierarchy();
     perspective_widget->display_window->repaint();
 }

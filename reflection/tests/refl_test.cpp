@@ -5,7 +5,7 @@
 #include <vector>
 //#include "types/types.h"
 using namespace std;
-using namespace Vernon::reflection;
+using namespace Vernon;
 
 class Point {
 public:
@@ -67,7 +67,7 @@ struct D : B, C {
 #define STATIC_FUNC 13
 
 CLASS_REFLECTION(Point)
-FIELD_BEGIN(Point, "Point")
+FIELD_BEGIN(Point)
 FIELD(x, Point, PROPERTY("Hint", "rouphness"))
 FIELD(y, Point, PROPERTY("Hint", "metallic"))
 FIELD(printPoint, Point, PROPERTY("Hint", "base color factor"))
@@ -77,10 +77,12 @@ CLASS_REFLECTION_END
 
 CLASS_REFLECTION(NewPoint)
 INHERIT(BASE_CLASS(Point))
-FIELD_BEGIN(NewPoint, "NewPoint")
-FIELD(z, NewPoint, PROPERTY("Hint", "rouphness")) FIELD_END CLASS_REFLECTION_END
+FIELD_BEGIN(NewPoint)
+FIELD(z, NewPoint, PROPERTY("Hint", "rouphness"))
+FIELD_END CLASS_REFLECTION_END
 
-    int main() {
+    int
+    main() {
     /*Point p{10,20};
     TypeInfo<Point>::fields.forEach([&p](auto field) {
         cout << "variable: "<<field.name<< ",is_static: "<<field.is_static<< endl;

@@ -7,11 +7,14 @@
 
 namespace Vernon {
 
-enum TransformCoordinate { WorldCoordinate, ParentCoordinate, LocalCoordinate };
 struct Primitive {
-    Primitive(Primitive *parent_ = nullptr) : coord_mode(LocalCoordinate), parent(parent_) {}
-    template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
-        static_assert(std::is_base_of_v<Intersection, IntersectionType>,
+    Primitive(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : coord_mode(Utils::WorldCoordinate), system(sys) {}
+    Primitive(const std::string &name, Utils::TransformTreeSystem<Primitive> *sys = nullptr)
+        : _name(name), coord_mode(Utils::WorldCoordinate), system(sys) {}
+    void setTransformTreeSystem(Utils::TransformTreeSystem<Primitive> *sys) { system = sys; }
+    Utils::TransformTreeSystem<Primitive> *transformTreeSystem() { return system; }
+    template <typename IntersectionType> void rayIntersect(const Utils::Ray3f &ray, IntersectionType &intersection) {
+        static_assert(std::is_base_of_v<Utils::Intersection, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         rayIntersection(ray, intersection);
     }
@@ -21,94 +24,93 @@ struct Primitive {
                       "IntersectionType should be derived from SurfaceRelation");
         regionSelection(region, relation, filter);
     }
-    virtual void setParent(Primitive *parent_);
-    virtual void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
-    void addChild(Primitive *p);
-    void removeChild(Primitive *p);
-    inline void setName(const std::string &name_) { name = name_; }
-    inline void setCoordMode(TransformCoordinate mode) {
-        coord_mode = mode;
-        if (coord_mode == WorldCoordinate)
-            transform.enableWorldProxy(&world_transform);
-        else if (coord_mode == ParentCoordinate)
-            transform.enableParentProxy(&parent_transform);
-        else
-            transform.disableProxy();
+    void setName(const std::string &name) {
+        if (system) {
+            system->updateNodeName(_name, name);
+        }
+        _name = name;
     }
-    Transform *getCurrenTransform() {
-        if (coord_mode == LocalCoordinate)
-            return &transform;
-        else if (coord_mode == WorldCoordinate)
-            return &world_transform;
-        else
-            return &parent_transform;
-    }
+    std::string name() const { return _name; }
+    inline void setCoordMode(Utils::TransformCoordinate mode) { coord_mode = mode; }
+    Utils::Transform getWorldTransform() const { return Utils::Transform(centroid); }
+    Utils::Transform getLocalTransform() const { return transform; }
     inline Eigen::Vector3f &getCentriod() { return centroid; }
-    inline BoundBox3f &getBoundBox() { return aabb; }
-    virtual void primitiveTranslate(const Eigen::Vector3f &offset);
-    virtual void primitiveScale(const Eigen::Vector3f &sc);
-    virtual void primitiveRotate(float angle, const Eigen::Vector3f &axis);
-    virtual void primitiveTransform(const Eigen::Matrix4f &trans);
+    inline Utils::BoundBox3f &getBoundBox() { return aabb; }
+    void translate(const Eigen::Vector3f &offset);
+    void rotate(float angle, const Eigen::Vector3f &axis);
+    void rotate(const Eigen::Matrix3f &rotation);
+    void scale(const Eigen::Vector3f &scale_factor);
+    void generalTransform(const Eigen::Matrix4f &trans);
+    virtual void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {}
+    virtual void rotateWithRefCoord(float angle, const Eigen::Vector3f &axis, const Utils::Transform &ref_coord) {
+        rotateWithRefCoord(Eigen::AngleAxisf(angle, axis.normalized()).toRotationMatrix(), ref_coord);
+    }
+    virtual void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {}
+    virtual void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transform &ref_coord) {}
+    virtual void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {}
     virtual ~Primitive();
-    BoundBox3f aabb;
-    VernonVector3 centroid;
-    Transform transform;
-    Transform world_transform;
-    Transform parent_transform;
-    TransformCoordinate coord_mode;
-    std::string name;
-    Primitive *parent;
-    std::unordered_map<std::string, Primitive *> children;
+    std::string _name;
+    Utils::TransformCoordinate coord_mode;
+    Utils::BoundBox3f aabb;
+    Eigen::Vector3f centroid;
+    Utils::Transform transform;
 
 protected:
-    virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
+    Utils::TransformTreeSystem<Primitive> *system;
+    virtual void rayIntersection(const Utils::Ray3f &ray, Utils::Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
                                  std::function<bool(SurfaceRelationType)> filter) {}
 };
 
 CLASS_REFLECTION(Primitive)
-FIELD_BEGIN(Primitive, "Primitive")
-FIELD(name, Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
+FIELD_BEGIN(Primitive)
+FIELD(_name, Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
 FIELD(transform, Primitive, PROPERTY("Hint", "coordinator transform"))
 FIELD(coord_mode, Primitive,
-      PROPERTY("Selection Option", reflection::ElemList(TO_STRING(WorldCoordinate), TO_STRING(ParentCoordinate),
-                                                        TO_STRING(LocalCoordinate))),
+      PROPERTY("Selection Option",
+               reflection::ElemList(STR(WorldCoordinate), STR(ParentCoordinate), STR(LocalCoordinate))),
       PROPERTY("Hint", "coordinator mode"))
 FIELD_END
 CLASS_REFLECTION_END
 
-template <typename T> class PrimitiveGroup : public Primitive {
+class PrimitiveGroup : public Primitive {
 public:
-    PrimitiveGroup(Primitive *parent_ = nullptr) : Primitive(parent_) {}
-    inline T *getPrimitive(const std::string &name_) { return dynamic_cast<T *>(children[name_]); }
-    inline void packIntoGroup(T *p) {
-        p->setParent(this);
+    PrimitiveGroup(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : Primitive(sys) {}
+    PrimitiveGroup(const std::string &name, Utils::TransformTreeSystem<Primitive> *sys = nullptr)
+        : Primitive(name, sys) {}
+    inline Primitive *getPrimitive(const std::string &name_) { return _children[name_]; }
+    inline void packIntoGroup(Primitive *p) {
         centroid.setZero();
         aabb.minVertex.setZero();
         aabb.maxVertex.setZero();
-        for (auto &child : children) {
+        _children[p->name()] = p;
+        for (auto &child : _children) {
             centroid += child.second->centroid;
             aabb.Union(child.second->aabb);
         }
-        centroid /= children.size();
-        transform.setOrigin(centroid);
+        centroid /= _children.size();
+        transform.origin = centroid;
     }
     inline void unpackFromGroup(const std::string &name_) {
-        children[name_]->setParent(parent);
         centroid.setZero();
         aabb.minVertex.setZero();
         aabb.maxVertex.setZero();
-        for (auto &child : children) {
+        _children.erase(name_);
+        for (auto &child : _children) {
             centroid += child.second->centroid;
             aabb.Union(child.second->aabb);
         }
-        centroid /= children.size();
-        transform.setOrigin(centroid);
+        centroid /= _children.size();
+        transform.origin = centroid;
     }
     inline void unpackGroup() {
-        for (auto &child : children)
+        for (auto &child : _children)
             unpackFromGroup(child.first);
     }
+    std::unordered_map<std::string, Primitive *> &children() { return _children; }
+
+protected:
+    std::unordered_map<std::string, Primitive *> _children;
 };
 
 } // namespace Vernon

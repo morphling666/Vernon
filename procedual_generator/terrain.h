@@ -27,8 +27,8 @@ protected:
     int width;
     int height;
     int depth;
-    std::unique_ptr<Voronoi> voro;
-    std::shared_ptr<PolygonMesh> terrain;
+    std::unique_ptr<Geometry::Voronoi> voro;
+    std::shared_ptr<Geometry::PolygonMesh> terrain;
     std::vector<GLfloat> render_buffer;
     std::vector<int> ridge_edges;
     std::vector<int> river_edges;
@@ -42,8 +42,8 @@ protected:
     std::vector<int> sample_index;
 
     std::vector<EdgePair> constrained_edges;
-    Shader river_shader;
-    Shader ridge_shader;
+    Render::Shader river_shader;
+    Render::Shader ridge_shader;
 
     Scene *scene;
 };

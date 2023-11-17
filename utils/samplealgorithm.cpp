@@ -3,6 +3,7 @@ using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
+namespace Utils {
 
 SampleAlgorithm::SampleAlgorithm() {}
 
@@ -151,4 +152,5 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
     return samplePoints;
 }
 
+} // namespace Utils
 } // namespace Vernon

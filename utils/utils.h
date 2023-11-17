@@ -2,15 +2,12 @@
 #define UTILS_H
 
 #include <eigen3/Eigen/Eigen>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 #include <unordered_set>
 
 namespace Vernon {
-
+namespace Utils {
 /// \brief get the pesedu inverse matrix
 /// \param A: m x n dimesion matrix
 /// \return pesedu inverse matrix of A
@@ -26,24 +23,6 @@ void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixX
 /// \param x: input
 /// \return result of sign on x
 float sign(float x);
-
-/// \brief print helper function for gml::mat
-/// \param mat: glm matrix to be printed
-template <int row, int col> void printMatrix(const glm::mat<row, col, float> &mat) {
-    for (int i = 0; i < row; ++i) {
-        for (int j = 0; j < col; ++j) {
-            printf("%f ", mat[i][j]);
-        }
-        printf("\n");
-    }
-}
-
-template <int row> void printVector(const glm::vec<row, float> &vec) {
-    for (int i = 0; i < row; ++i) {
-        printf("%f ", vec[i]);
-    }
-    printf("\n");
-}
 
 /// \brief dowmsamoling helper function
 /// \param data: full data to be down sampled
@@ -144,6 +123,7 @@ template <typename T> void radixSort(std::vector<T> &numbers, uint32_t total_bit
 
 std::vector<int> canonPermutation(std::vector<int> v);
 
+} // namespace Utils
 } // namespace Vernon
 
 #endif

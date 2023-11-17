@@ -1,4 +1,5 @@
 #include "animation.h"
+#include "utils/transform.h"
 #include <algorithm>
 #include <iostream>
 using namespace std;
@@ -25,9 +26,9 @@ void SkinAnimation::loadSkinAnimation(vector<KeyFrame> &keyFrame, vector<unorder
     joints = joint;
 }
 
-glm::mat4 interpolationTransform(InterpolationType i_type, TransformType t_type, float cur_fs, float prev_fs,
-                                 float next_fs, VectorXf &prev_trans, VectorXf &next_trans) {
-    glm::mat4 transform(1.0);
+Eigen::Matrix4f interpolationTransform(InterpolationType i_type, TransformType t_type, float cur_fs, float prev_fs,
+                                       float next_fs, VectorXf &prev_trans, VectorXf &next_trans) {
+    Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
     switch (i_type) {
     case LINEAR: {
         float interpolationValue = 0;
@@ -43,18 +44,16 @@ glm::mat4 interpolationTransform(InterpolationType i_type, TransformType t_type,
             Matrix3f trans = res.toRotationMatrix();
             for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j)
-                    transform[j][i] = trans(i, j);
+                    transform(i, j) = trans(i, j);
             }
             // printMatrix(transform);
         } else {
             Vector3f res = prev_trans + interpolationValue * (next_trans - prev_trans);
             if (t_type == SCALE) {
-                transform = glm::scale(transform, glm::vec3(res.x(), res.y(), res.z()));
+                transform = Utils::scale(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
             } else {
-                transform = glm::translate(transform, glm::vec3(res.x(), res.y(), res.z()));
+                transform = Utils::translate(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
             }
-            //            cout<<"interpolation="<<res<<endl;
-            //            printMatrix(transform);
         }
         break;
     }
@@ -86,8 +85,8 @@ void SkinAnimation::update(float time_stamp) {
             next_trans = keyFrames[i].transform[pos + 1];
             // cout<<"next ts="<<next_ts<<",next trans="<<next_trans<<endl;
         }
-        glm::mat4 transform = interpolationTransform(keyFrames[i].interpolation, keyFrames[i].type, time_stamp, prev_ts,
-                                                     next_ts, prev_trans, next_trans);
+        Eigen::Matrix4f transform = interpolationTransform(keyFrames[i].interpolation, keyFrames[i].type, time_stamp,
+                                                           prev_ts, next_ts, prev_trans, next_trans);
 
         for (int j = 0; j < skin_size; ++j) {
             joints[j][keyFrames[i].node]->setTransform(transform, keyFrames[i].type);

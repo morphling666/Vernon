@@ -5,6 +5,7 @@
 #include <vector>
 
 namespace Vernon {
+namespace Utils {
 
 struct KdTreeNode {
     KdTreeNode(Eigen::Vector3f &v, int idx, int sp) {
@@ -34,6 +35,7 @@ private:
     size_t size;
 };
 
+} // namespace Utils
 } // namespace Vernon
 
 #endif // KDTREE_H

@@ -1,7 +1,8 @@
 #ifndef OPERATION_PROXY_H
 #define OPERATION_PROXY_H
 
-#include "Scene.h"
+#include "editor/widget_creator.h"
+#include "scene.h"
 #include "utils/memento.h"
 #include <functional>
 #include <thread>
@@ -134,7 +135,8 @@ public:
         layout->setSpacing(10);
         layout->setContentsMargins(10, 10, 10, 10);
         int row = 0;
-        std::forward<ReflType>(obj).createWidget(property_widget, layout, row);
+        // std::forward<ReflType>(obj).createWidget(property_widget, layout, row);
+        createWidget(std::forward<ReflType>(obj), property_widget, layout, row);
         layout->setRowStretch(row, 1);
         // layout->setColumnStretch(5, 1);
         property_widget->setLayout(layout);
@@ -142,20 +144,20 @@ public:
     void render();
     void resize(int w, int h);
     void switchEditMode(MainEditorState mode);
-    inline std::unordered_map<int, std::shared_ptr<Object>> &getObjects() { return scene->getObjects(); }
-    int checkObjectHit(const VernonVector2 &screen_pos);
-    std::pair<int, int> checkVertexHit(const VernonVector2 &screen_pos);
-    std::pair<int, uint64_t> checkEdgeHit(const VernonVector2 &screen_pos);
-    std::pair<int, int> checkFaceHit(const VernonVector2 &screen_pos);
-    void checkCoordinatorHit(const VernonVector2 &screen_pos);
-    void updateObject(const VernonMatrix4 &trans);
-    void updateVertex(const VernonMatrix4 &trans);
-    void updateEdge(const VernonMatrix4 &trans);
-    void updateFace(const VernonMatrix4 &trans);
+    inline std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjects() { return scene->getObjects(); }
+    int checkObjectHit(const Eigen::Vector2f &screen_pos);
+    std::pair<int, int> checkVertexHit(const Eigen::Vector2f &screen_pos);
+    std::pair<int, uint64_t> checkEdgeHit(const Eigen::Vector2f &screen_pos);
+    std::pair<int, int> checkFaceHit(const Eigen::Vector2f &screen_pos);
+    void checkCoordinatorHit(const Eigen::Vector2f &screen_pos);
+    void updateObject(const Eigen::Matrix4f &trans);
+    void updateVertex(const Eigen::Matrix4f &trans);
+    void updateEdge(const Eigen::Matrix4f &trans);
+    void updateFace(const Eigen::Matrix4f &trans);
 
     void loadObject(const std::string &filename);
     void saveObject(const std::string &filename);
-    void createBasicObject(BasicObjectType type);
+    void createBasicObject(Geometry::BasicObjectType type);
     void setRenderMode(int mode);
     void setEditMode(MainEditorState state);
     void reconstructObject(const std::string &filename);
@@ -185,13 +187,13 @@ public:
     ~MainEditorProxy();
 
 private:
-    bool rayIntersection(const Ray3f &ray);
-    VernonVector3 screenSpaceToGlobal(const VernonVector3 &screen_pos);
-    VernonVector2 globalSpaceToScreen(const VernonVector3 &position);
-    bool tryToSelectObject(const VernonVector2 &screen_pos, bool increment = false);
-    bool tryToSelectVertex(const VernonVector2 &screen_pos, bool increment = false);
-    bool tryToSelectEdge(const VernonVector2 &screen_pos, bool increment = false);
-    bool tryToSelectFace(const VernonVector2 &screen_pos, bool increment = false);
+    bool rayIntersection(const Utils::Ray3f &ray);
+    Eigen::Vector3f screenSpaceToGlobal(const Eigen::Vector3f &screen_pos);
+    Eigen::Vector2f globalSpaceToScreen(const Eigen::Vector3f &position);
+    bool tryToSelectObject(const Eigen::Vector2f &screen_pos, bool increment = false);
+    bool tryToSelectVertex(const Eigen::Vector2f &screen_pos, bool increment = false);
+    bool tryToSelectEdge(const Eigen::Vector2f &screen_pos, bool increment = false);
+    bool tryToSelectFace(const Eigen::Vector2f &screen_pos, bool increment = false);
 
     bool packSelectedObject();
     bool unpackSelectedObject();
@@ -200,30 +202,30 @@ private:
     bool deleteSelectedEdge();
     bool deleteSelectedFace();
 
-    bool processMultiCut(const VernonVector2 &screen_pos);
+    bool processMultiCut(const Eigen::Vector2f &screen_pos);
 
     bool setupObjectCoordinate(CoordinateMode mode);
     bool setupVertexCoordinate(CoordinateMode mode);
     bool setupEdgeCoordinate(CoordinateMode mode);
     bool setupFaceCoordinate(CoordinateMode mode);
-    bool coordinateHighlight(const VernonVector2 &screen_pos);
+    bool coordinateHighlight(const Eigen::Vector2f &screen_pos);
     bool switchToOrthoCamera(Direction dir);
     bool switchToPerspCamera();
     bool cameraPositionMove(Direction dir);
-    bool cameraRotateOrMove(const VernonVector2 &screen_pos);
-    bool cameraFocusMove(const VernonVector2 &screen_pos);
-    bool cameraViewScale(const VernonVector2 &delta);
-    bool highlightHitVertex(const VernonVector2 &screen_pos);
-    bool highlightHitEdge(const VernonVector2 &screen_pos);
-    bool highlightHitFace(const VernonVector2 &screen_pos);
-    bool highlightHitPrimitive(const VernonVector2 &screen_pos);
-    bool checkSelectedFaceRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
-    bool checkSelectedEdgeRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
-    bool checkSelectedVertexRegion(const VernonVector2 &start_pos, const VernonVector2 &end_pos);
+    bool cameraRotateOrMove(const Eigen::Vector2f &screen_pos);
+    bool cameraFocusMove(const Eigen::Vector2f &screen_pos);
+    bool cameraViewScale(const Eigen::Vector2f &delta);
+    bool highlightHitVertex(const Eigen::Vector2f &screen_pos);
+    bool highlightHitEdge(const Eigen::Vector2f &screen_pos);
+    bool highlightHitFace(const Eigen::Vector2f &screen_pos);
+    bool highlightHitPrimitive(const Eigen::Vector2f &screen_pos);
+    bool checkSelectedFaceRegion(const Eigen::Vector2f &start_pos, const Eigen::Vector2f &end_pos);
+    bool checkSelectedEdgeRegion(const Eigen::Vector2f &start_pos, const Eigen::Vector2f &end_pos);
+    bool checkSelectedVertexRegion(const Eigen::Vector2f &start_pos, const Eigen::Vector2f &end_pos);
     void updateSceneHierarchy();
     int width();
     int height();
-
+    bool robotSim();
     MainEditorViewer *window;
     QWidget *property_widget;
     PrimitiveHierarchy *hierarchy_widget;
@@ -231,15 +233,15 @@ private:
     std::unordered_map<std::string, MainEditorViewer *> bind_windows;
     bool is_inited;
 
-    VernonVector2 prev_cursor_pos;
-    VernonVector2 cur_cursor_pos;
+    Eigen::Vector2f prev_cursor_pos;
+    Eigen::Vector2f cur_cursor_pos;
 
     CareTaker memo;
 
     MainEditorState cur_state;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<CoordinateComponentor> coordinator;
-    std::unique_ptr<PrimitiveGroup<Primitive>> tmp_primitive_group;
+    std::unique_ptr<PrimitiveGroup> tmp_primitive_group;
 
     std::unique_ptr<Stroke> active_stroke;
 

@@ -1,12 +1,11 @@
 #include "plane.h"
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
+namespace Geometry {
 
 Plane::Plane() : M_level(2), N_level(2), M(1.0), N(1.0) {
     trait = TRIANGLE_MESH;
-    height_map.resize(M_level + 1, vector<float>(N_level + 1, 0.0f));
+    height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
 }
 
@@ -16,24 +15,21 @@ Plane::Plane(const std::string &filename, int m_level, int n_level) : M_level(m_
     M = 1.0;
     N = aspect;
     trait = TRIANGLE_MESH;
-    height_map.resize(M_level + 1, vector<float>(N_level + 1, 0.0f));
+    height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
-    std::shared_ptr<BlinnPhongMaterial> material = std::make_shared<BlinnPhongMaterial>();
+    std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
     material->setDiffuseMap(filename);
     applyMaterial(material);
-    /*for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        it->second.material->diffuseTexture.createTexture(filename, GL_RGB, GL_UNSIGNED_BYTE);
-    }*/
 }
 
-Plane::Plane(float m, float n, int m_level, int n_level, const vector<vector<float>> &heights)
+Plane::Plane(float m, float n, int m_level, int n_level, const std::vector<std::vector<float>> &heights)
     : M_level(m_level), N_level(n_level), M(m), N(n), height_map(heights) {
     constructPlane();
 }
 
 Plane::Plane(float m, float n, int m_level, int n_level) : M_level(m_level), N_level(n_level), M(m), N(n) {
     trait = TRIANGLE_MESH;
-    height_map.resize(M_level + 1, vector<float>(N_level + 1, 0.0f));
+    height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
 }
 
@@ -48,7 +44,7 @@ void Plane::constructPlane() {
     float z_min = -M / 2.0f;
     for (int i = 0; i <= M_level; ++i) {
         for (int j = 0; j <= N_level; ++j) {
-            Vector3f point(x_min + j * n_stride, height_map[i][j], z_min + i * m_stride);
+            Eigen::Vector3f point(x_min + j * n_stride, height_map[i][j], z_min + i * m_stride);
             // cout<<"p="<<point<<endl;
             addVertex(vertex_index++, point);
             vertex_map[vertex_index - 1]->tex.x() = j * n_stride / N;
@@ -58,7 +54,7 @@ void Plane::constructPlane() {
     // cout<<"vertex idx="<<vertex_index<<endl;
     for (int i = 0; i < M_level; ++i) {
         for (int j = 0; j < N_level; ++j) {
-            vector<int> vert_idx(3, 0);
+            std::vector<int> vert_idx(3, 0);
             vert_idx[0] = i * (N_level + 1) + j;
             vert_idx[1] = (i + 1) * (N_level + 1) + j;
             vert_idx[2] = i * (N_level + 1) + j + 1;
@@ -78,5 +74,5 @@ void Plane::resize(float m, float n) {
     N = n;
     constructPlane();
 }
-
+} // namespace Geometry
 } // namespace Vernon

@@ -1,4 +1,5 @@
 .DS_Store
+bin
 *.o
 *.app
 .qmake*
@@ -6,6 +7,7 @@
 *log
 *.vscode
 .qtc_clangd
+.cache
 *build
 debug
 release

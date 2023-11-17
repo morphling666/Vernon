@@ -1,10 +1,8 @@
-#include "Scene.h"
-#include "iostream"
+#include "scene.h"
 #include <random>
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
+namespace Render {
 
 PrecomputedRadianceTransfer::PrecomputedRadianceTransfer() {}
 
@@ -27,8 +25,8 @@ void PrecomputedRadianceTransfer::init(int &width, int &height, int order) {
     SHOrder = order;
 }
 
-vector<float> &PrecomputedRadianceTransfer::PrecomputeCubemapSH(const int &width, const int &height,
-                                                                vector<Vector3f> &pixels) {
+std::vector<float> &PrecomputedRadianceTransfer::PrecomputeCubemapSH(const int &width, const int &height,
+                                                                     std::vector<Eigen::Vector3f> &pixels) {
     light_coeff.resize(3 * SHOrder * SHOrder, 0.0f);
     for (int i = 0; i < 6; i++) {
         for (int y = 0; y < height; y++) {
@@ -39,7 +37,7 @@ vector<float> &PrecomputedRadianceTransfer::PrecomputeCubemapSH(const int &width
                 for (int l = 0; l < SHOrder; ++l) {
                     for (int m = -l; m <= l; ++m) {
                         // cout<<"idx="<<index<<endl;
-                        Vector3d dir(cubemapDirs[index].x(), cubemapDirs[index].y(), cubemapDirs[index].z());
+                        Eigen::Vector3d dir(cubemapDirs[index].x(), cubemapDirs[index].y(), cubemapDirs[index].z());
                         double coeff = sh.EvalSH(l, m, dir) * dw;
                         // cout<<"sh="<<sh.EvalSH(l, m,
                         // dir)<<",area="<<dw<<endl;
@@ -55,15 +53,16 @@ vector<float> &PrecomputedRadianceTransfer::PrecomputeCubemapSH(const int &width
     return light_coeff;
 }
 
-void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex,
-                                                                   BRDF &brdf) {
+void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex, BRDF &brdf) {
     const int sample_side = static_cast<int>(floor(sqrt(envSamples)));
     const int view_sample = static_cast<int>(floor(sqrt(viewSamples)));
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         int i = it->first;
-        vector<vector<float>> mat_coeff(view_sample * view_sample, vector<float>(SHOrder * SHOrder, 0.0));
-        vector<Vector3d> dir_vec(view_sample * view_sample, Vector3d::Zero());
-        vector<vector<float>> mat_coeff_res(SHOrder * SHOrder, vector<float>(SHOrder * SHOrder, 0.0));
+        std::vector<std::vector<float>> mat_coeff(view_sample * view_sample,
+                                                  std::vector<float>(SHOrder * SHOrder, 0.0));
+        std::vector<Eigen::Vector3d> dir_vec(view_sample * view_sample, Eigen::Vector3d::Zero());
+        std::vector<std::vector<float>> mat_coeff_res(SHOrder * SHOrder, std::vector<float>(SHOrder * SHOrder, 0.0));
         // generate sample_side^2 uniformly and stratified samples over the
         // sphere
         std::random_device rd;
@@ -73,10 +72,10 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(std::unordere
             for (int k = 0; k < view_sample; k++) {
                 double a = (j + rng(gen)) / view_sample;
                 double b = (k + rng(gen)) / view_sample;
-                Vector3d out_dir_d = sh.ToVector(2.0 * M_PI * b, acos(2.0 * a - 1.0));
-                Vector3f out_dir(out_dir_d.x(), out_dir_d.y(), out_dir_d.z());
+                Eigen::Vector3d out_dir_d = sh.ToVector(2.0 * M_PI * b, acos(2.0 * a - 1.0));
+                Eigen::Vector3f out_dir(out_dir_d.x(), out_dir_d.y(), out_dir_d.z());
                 out_dir = out_dir.normalized();
-                vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
+                std::vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
                 for (int t = 0; t < sample_side; t++) {
                     for (int p = 0; p < sample_side; p++) {
                         double alpha = (t + rng(gen)) / sample_side;
@@ -89,11 +88,11 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(std::unordere
                         // evaluate the analytic function for the current
                         // spherical coords
                         // double func_value = compute(phi, theta, normals[i]);
-                        Vector3d dir_d = sh.ToVector(phi, theta);
-                        Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
+                        Eigen::Vector3d dir_d = sh.ToVector(phi, theta);
+                        Eigen::Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
                         dir = dir.normalized();
-                        Ray ray(vertex[i]->position, dir);
-                        Vector3f middle = (out_dir + dir).normalized();
+                        Utils::Ray3f ray(vertex[i]->position, dir);
+                        Eigen::Vector3f middle = (out_dir + dir).normalized();
                         float specular = brdf.computeSpecular(vertex[i]->normal, middle, ray);
                         // evaluate the SH basis functions up to band O, scale
                         // them by the function's value and accumulate them over
@@ -120,7 +119,7 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(std::unordere
             }
         }
         for (int j = 0; j < SHOrder * SHOrder; j++) {
-            vector<float> l_coeff(SHOrder * SHOrder, 0.0);
+            std::vector<float> l_coeff(SHOrder * SHOrder, 0.0);
             for (int k = 0; k < view_sample * view_sample; k++) {
                 int index = 0;
                 for (int l = 0; l < SHOrder; l++) {
@@ -140,14 +139,15 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(std::unordere
     }
 }
 
-unordered_map<int, vector<float>> &
-PrecomputedRadianceTransfer::evalLightTransport(std::unordered_map<int, HalfEdgeVertex *> &vertex, Vector3f &view) {
+std::unordered_map<int, std::vector<float>> &
+PrecomputedRadianceTransfer::evalLightTransport(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex,
+                                                Eigen::Vector3f &view) {
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         int i = it->first;
-        transport_coeff[i] = vector<float>(SHOrder * SHOrder, 0.0);
-        vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
-        Vector3f dir = (view - vertex[i]->position).normalized();
-        Vector3d dir_d(dir.x(), dir.y(), dir.z());
+        transport_coeff[i] = std::vector<float>(SHOrder * SHOrder, 0.0);
+        std::vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
+        Eigen::Vector3f dir = (view - vertex[i]->position).normalized();
+        Eigen::Vector3d dir_d(dir.x(), dir.y(), dir.z());
         int index = 0;
         for (int l = 0; l < SHOrder; l++) {
             for (int m = -l; m <= l; m++) {
@@ -166,12 +166,13 @@ PrecomputedRadianceTransfer::evalLightTransport(std::unordered_map<int, HalfEdge
     return transport_coeff;
 }
 
-unordered_map<int, vector<float>> &
-PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex, BRDF &brdf) {
+std::unordered_map<int, std::vector<float>> &
+PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex,
+                                                        BRDF &brdf) {
     const int sample_side = static_cast<int>(floor(sqrt(envSamples)));
     for (auto it = vertex.begin(); it != vertex.end(); ++it) {
         int i = it->first;
-        vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
+        std::vector<float> tmp_coeff(SHOrder * SHOrder, 0.0);
         // generate sample_side^2 uniformly and stratified samples over the
         // sphere
         std::random_device rd;
@@ -188,10 +189,10 @@ PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, 
 
                 // evaluate the analytic function for the current spherical
                 // coords
-                Vector3d dir_d = sh.ToVector(phi, theta);
-                Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
+                Eigen::Vector3d dir_d = sh.ToVector(phi, theta);
+                Eigen::Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
                 dir = dir.normalized();
-                Ray ray(vertex[i]->position, dir);
+                Utils::Ray3f ray(vertex[i]->position, dir);
                 float light_trans = brdf.computeDiffuse(vertex[i]->normal, ray);
                 light_trans /= M_PI;
                 // evaluate the SH basis functions up to band O, scale them by
@@ -218,4 +219,5 @@ PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, 
     return transport_coeff;
 }
 
+} // namespace Render
 } // namespace Vernon

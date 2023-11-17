@@ -5,25 +5,21 @@
 #include "geometry/sphere.h"
 #include "ui_material_editor.h"
 #include <chrono>
-using namespace glm;
 using namespace Vernon;
 
 void MaterialWidget::initializeGL() {
 
     initializeOpenGLFunctions();
-    glPointSize(5.0);
+    // glPointSize(5.0);
     glEnable(GL_DEPTH_TEST);
-    glEnable(GL_LINE_SMOOTH);
-    //    glEnable(GL_CULL_FACE);
-    //    glCullFace(GL_BACK);
-
-    glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
+    // glEnable(GL_LINE_SMOOTH);
+    // glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     QSurfaceFormat::setDefaultFormat(sf);
     if (scene) {
         scene->initScene();
 
-        unique_ptr<PointLight> default_light(
+        std::unique_ptr<PointLight> default_light(
             new PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, 300, 300)));
         scene->AddLight(std::move(default_light));
 
@@ -38,18 +34,19 @@ void MaterialWidget::initializeGL() {
         scene->setActiveCamera("Default Viewer");
 
         // shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
-        shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/capsule/capsule.obj");
+        std::shared_ptr<Geometry::PolygonMesh> sphere =
+            std::make_shared<Geometry::PolygonMesh>("models/capsule/capsule.obj");
         sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
-        sphere->sizeScale(Eigen::Vector3f(0.4, 0.4, 0.4));
+        sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
         // shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f::Zero(), 0.4);
 
         scene->AddObject(sphere);
     }
 }
 
-void MaterialWidget::setMaterial(const std::shared_ptr<Vernon::Material> &material) {
+void MaterialWidget::setMaterial(const std::shared_ptr<Render::Material> &material) {
     std::cout << "set material" << material << std::endl;
-    dynamic_pointer_cast<PolygonMesh>(scene->getObject(0))->applyMaterial(material);
+    std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(0))->applyMaterial(material);
     std::cout << "set material end" << std::endl;
     //    float fps = 30;
     //    double interval = 1000.0 / fps;

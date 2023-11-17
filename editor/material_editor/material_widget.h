@@ -1,7 +1,7 @@
 #ifndef MATERIAL_WIDGET
 #define MATERIAL_WIDGET
 
-#include "Scene.h"
+#include "scene.h"
 
 #include <QFileDialog>
 #include <QKeyEvent>
@@ -9,9 +9,6 @@
 #include <QOpenGLShader>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -22,10 +19,10 @@ QT_END_NAMESPACE
 class MaterialWidget : public QOpenGLWidget, protected QOpenGLFunctions {
 public:
     explicit MaterialWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
-        scene = make_unique<Vernon::Scene>(this);
+        scene = std::make_unique<Vernon::Scene>(this);
         setFocusPolicy(Qt::StrongFocus);
     }
-    void setMaterial(const std::shared_ptr<Vernon::Material> &material);
+    void setMaterial(const std::shared_ptr<Vernon::Render::Material> &material);
     void initializeGL() override;
     void paintGL() override;
     void mousePressEvent(QMouseEvent *event) override;

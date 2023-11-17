@@ -2,30 +2,35 @@
 #ifndef ROBOT_H
 #define ROBOT_H
 
-#include "physical_engine/kinematic/joint.h"
-#include "urdf_loader.h"
+// #include "physics_engine/kinematics/joint.h"
 
-#include <string>
+#include "physics_engine/multibody.h"
 
 namespace Vernon {
+
 class Scene;
+
 namespace Robotics {
 
 class Robot {
 public:
     Robot(const std::string &filename);
-    void addToScene(Scene *scene_);
+    void setStateVector(const Eigen::VectorXf &x);
+    void setJointForce(const Eigen::VectorXf &tau);
+    // [q, q_dot]
     Eigen::VectorXd &stateVector() { return state_vector; }
+    // [tau]
     Eigen::VectorXd &inputVector() { return input_vector; }
-    Vernon::Kinematic::Skeleton &skeleton() { return _skeleton; }
-    void render();
+    PhysicsEngine::Kinematics::Skeleton &skeleton() { return _skeleton; }
+    PhysicsEngine::MultiBody *getMulltibody() { return multibody.get(); }
+    void render(Scene *scene);
     void step(float delta_t);
 
 protected:
-    Scene *scene;
     Eigen::VectorXd state_vector;
     Eigen::VectorXd input_vector;
-    Vernon::Kinematic::Skeleton _skeleton;
+    PhysicsEngine::Kinematics::Skeleton _skeleton;
+    std::unique_ptr<PhysicsEngine::MultiBody> multibody;
 };
 
 } // namespace Robotics

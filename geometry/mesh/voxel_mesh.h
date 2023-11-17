@@ -4,7 +4,7 @@
 #include "triangle_mesh.h"
 
 namespace Vernon {
-
+namespace Geometry {
 class VoxelMesh : public Object {
 public:
     VoxelMesh();
@@ -13,7 +13,7 @@ public:
 protected:
     TriangleMesh triangular_mesh;
 };
-
+} // namespace Geometry
 } // namespace Vernon
 
 #endif // VOXEL_MESH_H

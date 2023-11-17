@@ -2,92 +2,20 @@
 
 namespace Vernon {
 
-void Primitive::primitiveTranslate(const Eigen::Vector3f &offset) { transform.translate(offset); }
+void Primitive::translate(const Eigen::Vector3f &offset) { translateWithRefCoord(offset, Utils::Transform()); }
 
-void Primitive::primitiveScale(const Eigen::Vector3f &sc) { transform.scale(sc); }
+void Primitive::scale(const Eigen::Vector3f &sc) { scaleWithRefCoord(sc, Utils::Transform()); }
 
-void Primitive::primitiveRotate(float angle, const Eigen::Vector3f &axis) { transform.rotate(angle, axis); }
-
-void Primitive::primitiveTransform(const Eigen::Matrix4f &trans) { transform.transform(trans); }
-
-void Primitive::addChild(Primitive *p) { children[p->name] = p; }
-
-void Primitive::removeChild(Primitive *p) { children.erase(p->name); }
-
-void Primitive::setParent(Primitive *parent_) {
-    if (parent == parent_)
-        return;
-    if (parent) {
-        parent->removeChild(this);
-    }
-    if (parent_) {
-        transform.setParent(&parent_->transform);
-        parent_->addChild(this);
-    } else {
-        transform.setParent(nullptr);
-    }
-    parent = parent_;
+void Primitive::rotate(float angle, const Eigen::Vector3f &axis) {
+    rotateWithRefCoord(angle, axis, Utils::Transform());
 }
 
-void Primitive::createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    VernonLocker *identifier = new VernonLocker("Identifier", widget);
-    identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(identifier, row, 0, 1, 4);
-    ++row;
-    if (reflection::TypeInfo<Primitive>::isMember("name")) {
-        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        createWidgets(widget, "name", *this, widgets);
-        QLabel *label = createLabel(widget, "Name");
-        identifier->addItem(label);
-        layout->addWidget(label, row, 0, 1, 1);
-        int i = 1;
-        for (auto &w : widgets) {
-            if (w.first == Vernon_LineEdit) {
-                static_cast<VernonLineEdit *>(w.second)->setText(QString(name.data()));
-                layout->addWidget(w.second, row, i, 1, 3);
-            }
-            identifier->addItem(w.second);
-            ++i;
-        }
-    }
-    ++row;
-    VernonLocker *trans = new VernonLocker("Transform", widget);
-    identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    layout->addWidget(trans, row, 0, 1, 4);
-    ++row;
-    if (reflection::TypeInfo<Primitive>::isMember("coord_mode")) {
-        std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
-        createWidgets(widget, "coord_mode", *this, widgets);
-        QLabel *label = createLabel(widget, "Coordinate");
-        trans->addItem(label);
-        layout->addWidget(label, row, 0, 1, 1);
-        int i = 1;
-        for (auto &w : widgets) {
-            if (w.first == Vernon_ComboBox) {
-                QStringList mode;
-                mode << "World Coord"
-                     << "Parent Coord"
-                     << "Local Coord";
-                static_cast<VernonComboBox *>(w.second)->addItems(mode);
-                layout->addWidget(w.second, row, i, 1, 3);
-            }
-            trans->addItem(w.second);
-            ++i;
-        }
-    }
-    ++row;
-    if (reflection::TypeInfo<Primitive>::isMember("transform")) {
-        transform.createWidget(widget, layout, row, trans);
-    }
+void Primitive::rotate(const Eigen::Matrix3f &rotation) { rotateWithRefCoord(rotation, Utils::Transform()); }
+
+void Primitive::generalTransform(const Eigen::Matrix4f &trans) {
+    generalTransformWithRefCoord(trans, Utils::Transform());
 }
 
-Primitive::~Primitive() {
-    for (auto it = children.begin(); it != children.end();) {
-        (it++)->second->setParent(parent);
-    }
-    if (parent) {
-        setParent(nullptr);
-    }
-}
+Primitive::~Primitive() {}
 
 } // namespace Vernon

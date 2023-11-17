@@ -7,6 +7,10 @@
 
 namespace Vernon {
 
+struct BRDF;
+
+namespace Render {
+
 const int kHardCodedOrderLimit = 4;
 const int kCacheSize = 16;
 
@@ -365,8 +369,6 @@ public:
     }
 };
 
-struct BRDF;
-
 enum AmbientType { DIFFUSE, GLOSSY };
 
 class PrecomputedRadianceTransfer {
@@ -377,10 +379,10 @@ public:
     std::vector<float> &PrecomputeCubemapSH(const int &width, const int &height, std::vector<Eigen::Vector3f> &pixels);
 
     std::unordered_map<int, std::vector<float>> &
-    PrecomputeLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex, BRDF &brdf);
-    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, HalfEdgeVertex *> &vertex, BRDF &brdf);
-    std::unordered_map<int, std::vector<float>> &evalLightTransport(std::unordered_map<int, HalfEdgeVertex *> &vertex,
-                                                                    Eigen::Vector3f &view);
+    PrecomputeLightTransportSH(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex, BRDF &brdf);
+    void PrecomputeGlossyLightTransportSH(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex, BRDF &brdf);
+    std::unordered_map<int, std::vector<float>> &
+    evalLightTransport(std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex, Eigen::Vector3f &view);
     float CalcPreArea(const float &x, const float &y) { return std::atan2(x * y, std::sqrt(x * x + y * y + 1.0)); }
 
     float CalcArea(const float &u_, const float &v_, const int &width, const int &height) {
@@ -422,6 +424,7 @@ public:
     int viewSamples = 64;
 };
 
+} // namespace Render
 } // namespace Vernon
 
 #endif
