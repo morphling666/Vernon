@@ -3,6 +3,7 @@
 
 #include "graph.h"
 #include "reflection/reflection.h"
+#include "macro.h"
 
 namespace Vernon {
 namespace Utils {

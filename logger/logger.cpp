@@ -5,7 +5,7 @@
 namespace Vernon {
 
 Logger::Logger(const std::string_view &name)
-    : logger_name(name), level(WARNING), message_format(LOGGING_MESSAGE), stream_type(STANDARD_OUT) {}
+    : logger_name(name), level(VERNON_WARNING), message_format(LOGGING_MESSAGE), stream_type(STANDARD_OUT) {}
 
 void Logger::setStream(LoggerStreamType type, const std::string &filename) {
     stream_type = type;
@@ -34,31 +34,32 @@ std::ostream &Logger::getStream() {
 }
 
 std::string Logger::getCurrentTimeString() {
-    time_t tm;
-    time(&tm);
-    char time_str[128];
-    ctime_r(&tm, time_str);
-    std::string time_string(time_str);
-    time_string[time_string.length() - 1] = ' ';
-    return time_string;
+    // time_t tm;
+    // time(&tm);
+    // char time_str[128];
+    // ctime_r(&tm, time_str);
+    // std::string time_string(time_str);
+    // time_string[time_string.length() - 1] = ' ';
+    // return time_string;
+    return "";
 }
 
 std::string Logger::getLoggingLevelString() {
     std::string level_str = " [UNKNOW]: ";
     switch (level) {
-    case DEBUG:
+    case VERNON_DEBUG:
         level_str = " [DEBUG]: ";
         break;
-    case INFO:
+    case VERNON_INFO:
         level_str = " [INFO]: ";
         break;
-    case WARNING:
+    case VERNON_WARNING:
         level_str = " [WARNING]: ";
         break;
-    case ERROR:
+    case VERNON_ERROR:
         level_str = " [ERROR]: ";
         break;
-    case FATAL:
+    case VERNON_FATAL:
         level_str = " [FATAL]: ";
         break;
     }

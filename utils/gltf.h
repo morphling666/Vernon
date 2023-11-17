@@ -55,7 +55,7 @@ struct OcclusionTextureInfo : public TextureInfo {
     float strength = 1.0;
 };
 
-enum AlphaModeType { OPAQUE, MASK, BLEND };
+enum AlphaModeType { OPAQUE_MODE, MASK_MODE, BLEND_MODE };
 
 struct GLTFMaterial {
     GLTFMaterial();
@@ -67,7 +67,7 @@ struct GLTFMaterial {
     OcclusionTextureInfo occlusionTexture;
     TextureInfo emissiveTexture;
     Eigen::Vector3f emissiveFactor;
-    AlphaModeType alphaMode = OPAQUE;
+    AlphaModeType alphaMode = OPAQUE_MODE;
     float alphaCutoff = 0.5;
     bool doubleSided = false;
 };
