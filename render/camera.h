@@ -24,7 +24,7 @@ public:
     void updateViewMatrix();
     virtual void setScaleFactor(float scale);
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top);
-    virtual ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {}
+    virtual ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) { return ViewField{}; }
     inline ViewField &getViewField() { return view_field; }
     virtual ~Camera() {}
     int type;

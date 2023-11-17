@@ -3,6 +3,7 @@
 
 #include <eigen3/Eigen/Eigen>
 #include <iostream>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 

@@ -1,4 +1,6 @@
 #include "scene.h"
+#include "macro.h"
+
 using namespace Eigen;
 using namespace std;
 
