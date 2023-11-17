@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace Vernon {
+namespace Utils {
 
 class Base64 {
 public:
@@ -23,6 +24,7 @@ private:
     std::unordered_map<uint8_t, uint8_t> decode_map;
 };
 
+} // namespace Utils
 } // namespace Vernon
 
 #endif

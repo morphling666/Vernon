@@ -1,4 +1,4 @@
-#include "Scene.h"
+#include "scene.h"
 using namespace Eigen;
 using namespace std;
 

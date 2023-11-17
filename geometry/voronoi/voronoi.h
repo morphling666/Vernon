@@ -7,35 +7,34 @@
 #include <queue>
 #include <vector>
 
-using namespace std;
-using namespace Eigen;
+namespace Vernon {
+namespace Geometry {
 
 #define DELAUNAY 1
 #define VORONOI 2
-namespace Vernon {
 
 struct Triangle {
     std::unordered_map<int, Eigen::Vector3f> vertex;
     std::vector<std::pair<int, int>> edge;
-    std::vector<vector<int>> face;
+    std::vector<std::vector<int>> face;
 };
 
 // divide-and-conquer implementation
 class DelaunayVoronoi2D {
 public:
     DelaunayVoronoi2D();
-    DelaunayVoronoi2D(std::vector<Vector3f> &points);
+    DelaunayVoronoi2D(std::vector<Eigen::Vector3f> &points);
     std::shared_ptr<PolygonMesh> &getDelanuaryMesh();
     std::shared_ptr<PolygonMesh> &getVoronoiMesh();
 
 protected:
-    void generateDefault(std::vector<Vector3f> &points);
-    void generateFast(std::vector<Vector3f> &points);
+    void generateDefault(std::vector<Eigen::Vector3f> &points);
+    void generateFast(std::vector<Eigen::Vector3f> &points);
     std::shared_ptr<PolygonMesh> DelaunayMesh;
     std::shared_ptr<PolygonMesh> VoronoiMesh;
 
 private:
-    Triangle *generateDelaunay(int left, int right, std::vector<Vector3f> &points);
+    Triangle *generateDelaunay(int left, int right, std::vector<Eigen::Vector3f> &points);
     Triangle *mergeDelaunay(Triangle *left, Triangle *right);
 };
 
@@ -108,7 +107,7 @@ public:
 private:
     void resetRuntimeResource();
     void addCircleEvent(AVLNode *node);
-    void processVertex(Vector3f &v, int i);
+    void processVertex(Eigen::Vector3f &v, int i);
     void processVertex(Eigen::Vector3f &v);
     void processEvent(int idx);
     void deleteEvents(AVLNode *node);
@@ -125,6 +124,7 @@ private:
     int display_mode;
 };
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

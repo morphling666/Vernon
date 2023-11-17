@@ -1,18 +1,16 @@
 #include "sphere.h"
 #include <fstream>
 #include <iostream>
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
-
-Sphere::Sphere(Primitive *parent_) : PolygonMesh(parent_), latitude_level(24), longitude_level(12), radius(0.6) {
+namespace Geometry {
+Sphere::Sphere() : PolygonMesh(), latitude_level(24), longitude_level(12), radius(0.6) {
     centroid.setZero();
     generateShpere();
 }
 
-Sphere::Sphere(float r, const Eigen::Vector3f &origin, Primitive *parent_)
-    : PolygonMesh(parent_), latitude_level(24), longitude_level(12), radius(r) {
+Sphere::Sphere(float r, const Eigen::Vector3f &origin)
+    : PolygonMesh(), latitude_level(24), longitude_level(12), radius(r) {
     centroid = origin;
     generateShpere();
 }
@@ -83,4 +81,5 @@ void Sphere::generateShpere() {
     meshFinalized();
 }
 
+} // namespace Geometry
 } // namespace Vernon

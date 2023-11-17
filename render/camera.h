@@ -1,15 +1,15 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
-#include "geometry/primitive.h"
 #include "utils/view_field.h"
 
 namespace Vernon {
 
 enum CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
 
-struct Camera : public Primitive {
-    Camera(Primitive *parent_ = nullptr) : Primitive(parent_) {}
+class Camera {
+public:
+    Camera() {}
     void updateRotateMatrix();
     void updateTranslationMatrix();
     void rotateView(const Eigen::Vector2f &screen_offset);
@@ -18,9 +18,9 @@ struct Camera : public Primitive {
     void moveOnPlane(const Eigen::Vector2f &screen_offset);
     void moveOnDirection(const Eigen::Vector2f &screen_offset);
     virtual void updateViewField() {}
-    VernonMatrix4 &getView() { return view; }
-    VernonVector3 NDCSpaceToWorldSpace(const VernonVector3 &ndc_pos);
-    VernonVector3 worldSpaceToNDCSpace(const VernonVector3 &world_pos);
+    Eigen::Matrix4f &getView() { return view; }
+    Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos);
+    Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos);
     void updateViewMatrix();
     virtual void setScaleFactor(float scale);
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top);
@@ -30,7 +30,7 @@ struct Camera : public Primitive {
     int type;
     float z_near;
     float z_far;
-
+    std::string name;
     Eigen::Vector3f position;
     Eigen::Vector3f focus;
     Eigen::Vector3f direction;
@@ -40,17 +40,18 @@ struct Camera : public Primitive {
 
     ViewField view_field;
 
-    VernonMatrix4 projection;
-    VernonMatrix4 model;
-    VernonMatrix4 view;
+    Eigen::Matrix4f projection;
+    Eigen::Matrix4f model;
+    Eigen::Matrix4f view;
 
-    VernonMatrix4 translation;
-    VernonMatrix4 rotation;
+    Eigen::Matrix4f translation;
+    Eigen::Matrix4f rotation;
 };
 
-struct OrthographicCamera : public Camera {
+class OrthographicCamera : public Camera {
+public:
     OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                       const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0), Primitive *parent_ = nullptr);
+                       const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0));
     void setOrth(float left, float right, float bottom, float top, float near, float far);
     void setScaleFactor(float scale) override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
@@ -65,10 +66,10 @@ private:
     float top_;
 };
 
-struct PerspectiveCamera : public Camera {
+class PerspectiveCamera : public Camera {
 public:
     PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
-                      const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0), Primitive *parent_ = nullptr);
+                      const Eigen::Vector3f &up_vec = Eigen::Vector3f(0.0, 1.0, 0.0));
     void setPerspective(float angle, float width, float height, float near, float far);
     void setScaleFactor(float scale) override;
     void updateViewField() override;

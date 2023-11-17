@@ -1,11 +1,10 @@
 #ifndef MESH_H
 #define MESH_H
 
-// #include "HalfEdge.h"
 #include "geometry/primitive.h"
-#include "physical_engine/physical_element.h"
+#include "physics_engine/physical_element.h"
 #include "render/material/material.h"
-//#include "utils/BVH.h"
+
 #include <iostream>
 #include <map>
 #include <memory>
@@ -219,7 +218,7 @@ struct MaterialGroup : public MeshGroup {
     MaterialGroup(const MaterialGroup &mg);
     MaterialGroup &operator=(const MaterialGroup &mg);
 
-    std::shared_ptr<Material> material;
+    std::shared_ptr<Render::Material> material;
 };
 
 struct PhysicalGroup : public MeshGroup {
@@ -227,7 +226,7 @@ struct PhysicalGroup : public MeshGroup {
     PhysicalGroup(const PhysicalGroup &mg);
     PhysicalGroup &operator=(const PhysicalGroup &mg);
 
-    std::shared_ptr<PhysicalElement> sim_elem;
+    std::shared_ptr<PhysicsEngine::PhysicalElement> sim_elem;
 };
 
 struct HeatFlowBasedMethod {

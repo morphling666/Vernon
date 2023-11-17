@@ -8,6 +8,7 @@ using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
+namespace Geometry {
 
 DelaunayVoronoi2D::DelaunayVoronoi2D() {}
 DelaunayVoronoi2D::DelaunayVoronoi2D(std::vector<Vector3f> &points) { generateDefault(points); }
@@ -107,17 +108,17 @@ void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
         ++i;
     }
     unsigned int VBO, VAO;
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point, GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glDrawArrays(GL_POINTS, 0, n); // draw point
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, 3 * n * sizeof(GLfloat), point, GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glDrawArrays(GL_POINTS, 0, n); // draw point
     // shader.release();
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     delete[] point;
 }
 
@@ -126,10 +127,10 @@ void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     int height = window->height();
     DelaunayMesh->scalePoints(width, height);
     VoronoiMesh->scalePoints(width, height);
-    if (display_mode & DELAUNAY)
-        DelaunayMesh->renderEdge();
-    if (display_mode & VORONOI)
-        VoronoiMesh->renderEdge();
+    // if (display_mode & DELAUNAY)
+    //     DelaunayMesh->renderEdge();
+    // if (display_mode & VORONOI)
+    //     VoronoiMesh->renderEdge();
 }
 
 void Voronoi::setDisplay(bool is_displayed, int mode) {
@@ -156,17 +157,17 @@ void Voronoi::drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader)
     shader.bind();
     int sz = lines.size();
     unsigned int VBO, VAO;
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-    glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
+    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glGenBuffers(1, &VBO);
+    VernonOpenGLBackend.glBindVertexArray(VAO);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, sz * sizeof(GLfloat), lines.data(), GL_STATIC_DRAW);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     shader.release();
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
 }
 
 bool circle(Vector3f &a, Vector3f &b, Vector3f &c, float &y, Vector3f &o) {
@@ -585,8 +586,8 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
                 Vector3f v0 = DelaunayMesh->getVertices()[faces_index[i][0]]->position;
                 Vector3f v1 = DelaunayMesh->getVertices()[faces_index[i][j]]->position;
                 Vector3f v2 = DelaunayMesh->getVertices()[faces_index[i][j + 1]]->position;
-                if (lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
-                                                       v_v.head<2>())) {
+                if (Utils::lineSegmentIntersectWithTriangle2D(v0.head<2>(), v1.head<2>(), v2.head<2>(), v_u.head<2>(),
+                                                              v_v.head<2>())) {
                     need_deleted_faces.insert(i);
                     break;
                 }
@@ -625,4 +626,5 @@ void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
     }
 }
 
+} // namespace Geometry
 } // namespace Vernon

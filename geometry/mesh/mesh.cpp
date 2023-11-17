@@ -17,7 +17,7 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
     //    A(2, 1) = -A(1, 2);
     //    A(2, 0) = -A(0, 2);
     //    Eigen::Matrix3f rotation = Eigen::Matrix3f::Identity() + A * sin_theta + A * A * (1 - cos_theta);
-    res.e1 = rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
+    res.e1 = Utils::rotateWithAxis(coord.e1, axis, sin_theta, cos_theta).normalized();
     // res.e1 = (rotation * coord.e1).normalized();
     res.n = target_normal.normalized();
     res.e2 = res.n.cross(res.e1);
@@ -55,7 +55,7 @@ MeshGroup &MeshGroup::operator=(const MeshGroup &mg) {
 
 MaterialGroup::MaterialGroup() {
     // material = MaterialFactory::material_library["VernonDefaultMaterial"];
-    material = MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
+    material = Render::MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
 }
 
 MaterialGroup::MaterialGroup(const MaterialGroup &mg) {

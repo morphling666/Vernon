@@ -5,7 +5,7 @@
 #include "mesh/triangle_mesh.h"
 
 namespace Vernon {
-
+namespace Geometry {
 class Plane : public PolygonMesh {
 public:
     Plane();
@@ -25,7 +25,7 @@ protected:
     float N;
     std::vector<std::vector<float>> height_map;
 };
-
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

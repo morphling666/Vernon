@@ -1,33 +1,37 @@
-//#include "robot.h"
-#include "Scene.h"
+#include "physics_engine/kinematics/joint.h"
+#include "scene.h"
+#include "urdf_loader.h"
+
 namespace Vernon {
 namespace Robotics {
 
 Robot::Robot(const std::string &filename) {
     URDFLoader loader(filename);
     loader >> *this;
-    //    for (auto it = _skeleton.getJoints().begin(); it != _skeleton.getJoints().end(); ++it) {
-    //        if (std::dynamic_pointer_cast<Kinematic::RevolauteJoint>(it->second)) {
-
-    //        } else if (std::dynamic_pointer_cast<Kinematic::ContinousJoint>(it->second)) {
-
-    //        } else if (std::dynamic_pointer_cast<Kinematic::PrismaticJoint>(it->second)) {
-
-    //        } else if (std::dynamic_pointer_cast<Kinematic::PlanarJoint>(it->second)) {
-
-    //        }
-    //    }
+    multibody = std::make_unique<PhysicsEngine::MultiBody>(&_skeleton);
+    state_vector.resize(_skeleton.degreeOfFreedom());
+    state_vector.setZero();
+    Eigen::VectorXf x(2 * _skeleton.degreeOfFreedom());
+    x.setZero();
+    // x(2) = -PI / 12;
+    // x(3) = PI / 6;
+    x(1) = PI / 3;
+    setStateVector(x);
 }
 
-void Robot::addToScene(Scene *scene_) {
-    for (auto it = _skeleton.getLinks().begin(); it != _skeleton.getLinks().end(); ++it) {
-        for (auto &geo : it->second->getGeometry()) {
-            geo->addToScene(scene_);
-        }
-    }
+void Robot::setStateVector(const Eigen::VectorXf &x) {
+    int dof = _skeleton.degreeOfFreedom();
+    multibody->jointPosition() = x.block(0, 0, dof, 1);
+    multibody->jointVelocity() = x.block(dof, 0, dof, 1);
+    multibody->updateConfiguration(x.block(0, 0, dof, 1));
 }
 
-void Robot::render() { _skeleton.render(); }
+void Robot::setJointForce(const Eigen::VectorXf &tau) {
+    int dof = _skeleton.degreeOfFreedom();
+    multibody->jointForce() = tau;
+}
+
+void Robot::render(Scene *scene) { _skeleton.render(scene); }
 
 void step(float delta_t) {}
 

@@ -4,6 +4,7 @@ using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
+namespace Utils {
 
 MatrixXf pinv(MatrixXf &A) {
     /*
@@ -143,7 +144,8 @@ std::vector<int> canonPermutation(std::vector<int> v) {
         if (v < min_v)
             min_v = v;
     }
-    return min_v;
+    return std::move(min_v);
 }
 
+} // namespace Utils
 } // namespace Vernon
