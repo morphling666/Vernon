@@ -2,8 +2,8 @@
 #define TRANSFORM_H
 
 #include "graph.h"
-#include "reflection/reflection.h"
 #include "macro.h"
+#include "reflection/reflection.h"
 
 namespace Vernon {
 namespace Utils {

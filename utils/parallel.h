@@ -2,8 +2,8 @@
 #define PARALLEL_H
 
 #include <functional>
-#include <thread>
 #include <mutex>
+#include <thread>
 
 namespace Vernon {
 
