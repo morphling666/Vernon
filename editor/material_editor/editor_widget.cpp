@@ -554,7 +554,7 @@ void EditorWidget::paintEvent(QPaintEvent *event) {
     }
 }
 
-int EditorWidget::allocateNodeID() { return firstMissingNonNegative(nodes_index); }
+int EditorWidget::allocateNodeID() { return Utils::firstMissingNonNegative(nodes_index); }
 
 void EditorWidget::createNode(const QString &name, const QPoint &rel_pos) {
     int box_id = allocateNodeID();
@@ -684,7 +684,7 @@ bool EditorWidget::compile(const std::string &mat_name) {
     }
     std::list<int> topo = material_graph.topologicalSort();
     std::string frag_shader;
-    std::shared_ptr<Material> material = std::make_shared<Material>();
+    std::shared_ptr<Render::Material> material = std::make_shared<Render::Material>();
     material->material_name = mat_name;
     std::cout << "topological sort: ";
     for (auto &node_id : topo) {
@@ -756,7 +756,7 @@ bool EditorWidget::compile(const std::string &mat_name) {
     // std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
     // MaterialFactory::registerMaterial(mat_name, material);
-    MaterialLibrary::instance().registerMaterial(mat_name, material);
+    Render::MaterialLibrary::instance().registerMaterial(mat_name, material);
     return true;
 }
 

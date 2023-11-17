@@ -36,13 +36,13 @@ enum VernonWidgetType {
 class VernonWidget : public QWidget {
 public:
     VernonWidget(QWidget *parent = nullptr);
-    std::function<void(VernonWidget *, QMouseEvent *)> mouse_press_handler;
-    std::function<void(VernonWidget *, QMouseEvent *)> mouse_release_handler;
-    std::function<void(VernonWidget *, QMouseEvent *)> mouse_move_handler;
-    std::function<void(VernonWidget *, QKeyEvent *)> key_press_handler;
-    std::function<void(VernonWidget *, QKeyEvent *)> key_release_handler;
-    std::function<void(VernonWidget *, QWheelEvent *)> wheel_handler;
-    std::function<void(VernonWidget *, QPaintEvent *)> paint_handler;
+    std::function<void(QMouseEvent *)> mouse_press_handler;
+    std::function<void(QMouseEvent *)> mouse_release_handler;
+    std::function<void(QMouseEvent *)> mouse_move_handler;
+    std::function<void(QKeyEvent *)> key_press_handler;
+    std::function<void(QKeyEvent *)> key_release_handler;
+    std::function<void(QWheelEvent *)> wheel_handler;
+    std::function<void(QPaintEvent *)> paint_handler;
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
@@ -208,33 +208,33 @@ template <typename ObjType>
 void createWidgets(QWidget *parent, std::string_view &&vname, ObjType &&obj,
                    std::vector<std::pair<VernonWidgetType, QWidget *>> &widgets) {
     using T = std::decay_t<ObjType>;
-    if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Text")) {
+    if (TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Text")) {
         int max_len = 0;
-        reflection::TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Text", max_len);
+        TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Text", max_len);
         VernonLineEdit *edit = new VernonLineEdit(parent);
         edit->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         widgets.emplace_back(std::pair<VernonWidgetType, QWidget *>{Vernon_LineEdit, edit});
     }
-    if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Selection Option")) {
+    if (TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Selection Option")) {
         reflection::ElemList<const char *> list{""};
-        reflection::TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Selection Option", list);
+        TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Selection Option", list);
         VernonComboBox *box = new VernonComboBox(parent);
         std::cout << "list size=" << list.size << std::endl;
         box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         widgets.emplace_back(std::pair<VernonWidgetType, QWidget *>{Vernon_ComboBox, box});
     }
-    if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Check Box")) {
+    if (TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Check Box")) {
         bool status = false;
-        reflection::TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Check Box", status);
+        TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Check Box", status);
         std::cout << "status=" << status << std::endl;
         VernonCheckBox *box = new VernonCheckBox(parent);
         box->setChecked(status);
         box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         widgets.emplace_back(std::pair<VernonWidgetType, QWidget *>{Vernon_CheckBox, box});
     }
-    if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Horizontal Slider")) {
+    if (TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Horizontal Slider")) {
         Range value_range;
-        reflection::TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Horizontal Slider", value_range);
+        TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Horizontal Slider", value_range);
         std::cout << "slider=" << value_range.left << ", " << value_range.right << std::endl;
         VernonSlider *box = new VernonSlider(parent);
         box->setOrientation(Qt::Horizontal);
@@ -242,9 +242,9 @@ void createWidgets(QWidget *parent, std::string_view &&vname, ObjType &&obj,
         box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         widgets.emplace_back(std::pair<VernonWidgetType, QWidget *>{Vernon_HorizontalSlider, box});
     }
-    if (reflection::TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Vectorf")) {
+    if (TypeInfo<T>::hasProperty(std::forward<std::string_view>(vname), "Vectorf")) {
         int len = 0;
-        reflection::TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Vectorf", len);
+        TypeInfo<T>::getProperty(std::forward<std::string_view>(vname), "Vectorf", len);
         std::cout << "vec len=" << len << std::endl;
         for (int i = 0; i < len; ++i) {
             VernonDoubleSpinBox *box = new VernonDoubleSpinBox(parent);

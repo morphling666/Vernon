@@ -3,6 +3,7 @@
 using namespace std;
 
 namespace Vernon {
+namespace Utils {
 
 Base64::Base64() {
     decode_map['='] = 0;
@@ -135,4 +136,5 @@ unique_ptr<vector<uint8_t>> Base64::decode(string &base64_str) {
     return p;
 }
 
+} // namespace Utils
 } // namespace Vernon

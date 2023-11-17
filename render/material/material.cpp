@@ -1,39 +1,44 @@
 #include "material.h"
 #include "env.h"
-
-using namespace std;
-using namespace Eigen;
+#include "logger/logger.h"
+#include <fstream>
 
 namespace Vernon {
 
+CLASS_REGISTER(Render::BlinnPhongMaterial)
+CLASS_REGISTER(Render::PBRMaterial)
+
+namespace Render {
+
 MicrofacetBRDF::MicrofacetBRDF() {
-    F0 = Vector3f(0.04, 0.04, 0.04);
+    F0 = Eigen::Vector3f(0.04, 0.04, 0.04);
     NDF = NULL;
 }
 
 MicrofacetBRDF::MicrofacetBRDF(double rough, double metal, NormalDistributionFunction *f) {
-    F0 = Vector3f(0.04, 0.04, 0.04);
+    F0 = Eigen::Vector3f(0.04, 0.04, 0.04);
     metallic = metal;
     // F0 = mix(F0, albedo, metallic);
     roughness = rough;
     NDF = f;
 }
 
-Vector3f MicrofacetBRDF::computeBRDF(Vector3f &incident, Vector3f &outgoing, Vector3f &normal) {
-    Vector3f n = normal.normalized();
-    Vector3f light_dir = incident.normalized();
-    Vector3f view_dir = outgoing.normalized();
-    Vector3f h = (light_dir + view_dir).normalized();
-    double h_dot_n = max(h.dot(n), 0.0f);
-    double n_dot_v = max(n.dot(view_dir), 0.0f);
-    double n_dot_l = max(n.dot(light_dir), 0.0f);
+Eigen::Vector3f MicrofacetBRDF::computeBRDF(Eigen::Vector3f &incident, Eigen::Vector3f &outgoing,
+                                            Eigen::Vector3f &normal) {
+    Eigen::Vector3f n = normal.normalized();
+    Eigen::Vector3f light_dir = incident.normalized();
+    Eigen::Vector3f view_dir = outgoing.normalized();
+    Eigen::Vector3f h = (light_dir + view_dir).normalized();
+    double h_dot_n = std::max(h.dot(n), 0.0f);
+    double n_dot_v = std::max(n.dot(view_dir), 0.0f);
+    double n_dot_l = std::max(n.dot(light_dir), 0.0f);
 
     return computeFresnelTerm(h_dot_n) * computeShadowMaskingTerm(n_dot_l, n_dot_v) * computeNormalDistribution(n, h) /
-           max(4 * n_dot_v * n_dot_l, 0.001);
+           std::max(4 * n_dot_v * n_dot_l, 0.001);
 }
 
-Vector3f MicrofacetBRDF::computeFresnelTerm(double h_dot_n) {
-    Vector3f one(1.0, 1.0, 1.0);
+Eigen::Vector3f MicrofacetBRDF::computeFresnelTerm(double h_dot_n) {
+    Eigen::Vector3f one(1.0, 1.0, 1.0);
     return F0 + (one - F0) * pow(1.0 - h_dot_n, 5);
 }
 
@@ -45,10 +50,9 @@ double MicrofacetBRDF::computeShadowMaskingTerm(double l_dot_n, double v_dot_n) 
     return G_lh * G_vh;
 }
 
-double MicrofacetBRDF::computeNormalDistribution(Vector3f &n, Vector3f &h) { return NDF->compute(n, h, roughness); }
-
-CLASS_REGISTER(BlinnPhongMaterial)
-CLASS_REGISTER(PBRMaterial)
+double MicrofacetBRDF::computeNormalDistribution(Eigen::Vector3f &n, Eigen::Vector3f &h) {
+    return NDF->compute(n, h, roughness);
+}
 
 Material::Material() {
     type = GENERIC_MATERIAL;
@@ -103,7 +107,7 @@ void Material::setShader(const std::string &mat_shader) {
     std::string line;
     std::string target_frag = vernon_base_dir + "shaders/" + material_name + ".frag";
     std::fstream template_file("shaders/material_template.frag");
-    std::fstream target_file(target_frag, ios::out);
+    std::fstream target_file(target_frag, std::ios::out);
     if (!template_file.is_open() || !target_file.is_open()) {
         std::cout << "set shader error" << std::endl;
         return;
@@ -116,7 +120,7 @@ void Material::setShader(const std::string &mat_shader) {
     target_file.close();
     shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert",
                       vernon_base_dir + "shaders/customed_material.frag");
-    string name = vernon_base_dir + "models/pbr/Eu.png";
+    std::string name = vernon_base_dir + "models/pbr/Eu.png";
     // string name = vernon_base_dir + "models/pbr/GGX_E_LUT.png";
     basicEmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     name = vernon_base_dir + "models/pbr/Eavg.png";
@@ -141,20 +145,14 @@ void Material::loadUniformData() {
             shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             sampler.texture.bindTexture(GL_TEXTURE0 + sampler_id);
         } else {
-            if (attr.type == SCALE_INT) {
+            if (attr.type == SCALAR_INT) {
                 int val = std::any_cast<int>(attr.value);
                 attr.ptr = &val;
-                //                int *val_ = new int;
-                //                *val_ = std::any_cast<int>(attr.value);
-                //                attr.ptr = val_;
                 // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
-            } else if (attr.type == SCALE_FLOAT) {
+            } else if (attr.type == SCALAR_FLOAT) {
                 float val = std::any_cast<float>(attr.value);
                 attr.ptr = &val;
-                //                float *val_ = new float;
-                //                *val_ = std::any_cast<float>(attr.value);
-                //                attr.ptr = val_;
                 // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
                 shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
             } else if (attr.type == VECTOR2) {
@@ -292,9 +290,9 @@ void BlinnPhongMaterial::loadUniformData() {
     shader.SetUniformLocation(ambient_color.data(), VECTOR3, 1, "ka");
     shader.SetUniformLocation(diffuse_color.data(), VECTOR3, 1, "kd");
     shader.SetUniformLocation(specular_color.data(), VECTOR3, 1, "ks");
-    shader.SetUniformLocation(&shininess, SCALE_FLOAT, 1, "shininess");
+    shader.SetUniformLocation(&shininess, SCALAR_FLOAT, 1, "shininess");
 
-    shader.SetUniformLocation(&strength, SCALE_FLOAT, 1, "strength");
+    shader.SetUniformLocation(&strength, SCALAR_FLOAT, 1, "strength");
     shader.SetUniformLocation(emissive_factor.data(), VECTOR3, 1, "emissive_factor");
     shader.SetUniformLocation(base_color_factor.data(), VECTOR4, 1, "base_color_factor");
     // std::cout << "render material=" << material_name << std::endl;
@@ -311,7 +309,7 @@ PBRMaterial::PBRMaterial() {
     metallic = 0.9;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    string name = vernon_base_dir + "models/pbr/Eu.png";
+    std::string name = vernon_base_dir + "models/pbr/Eu.png";
     EmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     name = vernon_base_dir + "models/pbr/Eavg.png";
     EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
@@ -326,7 +324,7 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     metallic = metallic_;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    string name = vernon_base_dir + "models/pbr/Eu.png";
+    std::string name = vernon_base_dir + "models/pbr/Eu.png";
     name = vernon_base_dir + "models/pbr/Eavg.png";
     EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
@@ -382,8 +380,8 @@ void PBRMaterial::loadUniformData() {
     shader.SetUniformLocation(&EmuMap, SAMPLER2D, 1, "EmuMap");
     int EavgMap = shader.allocateSamplerID();
     shader.SetUniformLocation(&EavgMap, SAMPLER2D, 1, "EavgMap");
-    shader.SetUniformLocation(&metallic, SCALE_FLOAT, 1, "metallic");
-    shader.SetUniformLocation(&roughness, SCALE_FLOAT, 1, "roughness");
+    shader.SetUniformLocation(&metallic, SCALAR_FLOAT, 1, "metallic");
+    shader.SetUniformLocation(&roughness, SCALAR_FLOAT, 1, "roughness");
 
     diffuseTexture.bindTexture(GL_TEXTURE0 + albedoMap);
     normalTexture.bindTexture(GL_TEXTURE0 + normalMap);
@@ -394,50 +392,14 @@ void PBRMaterial::loadUniformData() {
     EavgTexture.bindTexture(GL_TEXTURE0 + EavgMap);
 }
 
-/* std::unordered_map<std::string, std::shared_ptr<Material>> MaterialFactory::material_library;
-
-void MaterialFactory::initMaterialFactory() {
-    material_library["VernonDefaultMaterial"] = make_shared<BlinnPhongMaterial>();
-    material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
-}
-
-void MaterialFactory::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
-    material_library[name] = material;
-}
-
-Material *MaterialFactory::makeInstance(const std::string &name) {
-    if (material_library.find(name) != material_library.end()) {
-        return makeInstance(material_library[name].get());
-    }
-    return NULL;
-}
-
-Material *MaterialFactory::makeInstance(Material *material) {
-    if (!material)
-        return NULL;
-    if (material->type == GENERIC_MATERIAL) {
-        return new Material(*material);
-    } else if (material->type == BLINPHONG_MATERIAL) {
-        return new BlinnPhongMaterial(*(dynamic_cast<BlinnPhongMaterial *>(material)));
-    } else if (material->type == PBR_MATERIAL) {
-        return new PBRMaterial(*(dynamic_cast<PBRMaterial *>(material)));
-    }
-    return NULL;
-}
-
-void MaterialFactory::printMaterials() {
-    for (auto it = material_library.begin(); it != material_library.end(); ++it) {
-        cout << "material name: " << it->first << ", material type: " << it->second->type << endl;
-    }
-}*/
-
 void MaterialLibrary::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
     material_library[name] = material;
 }
 
 void MaterialLibrary::printMaterials() {
     for (auto it = material_library.begin(); it != material_library.end(); ++it) {
-        cout << "material name: " << it->first << ", material type: " << it->second->type << endl;
+        VernonLogging.getLogger("MaterialLib")
+            .VDebug("material name: {}, material type: {}", it->first, it->second->type);
     }
 }
 
@@ -456,14 +418,15 @@ std::shared_ptr<Material> MaterialLibrary::getMaterial(const std::string &name) 
 }
 
 void MaterialLibrary::initMaterialLibrary() {
-    material_library["VernonDefaultMaterial"] = make_shared<BlinnPhongMaterial>();
-    material_library["VernonDefaultPBRMaterial"] = make_shared<PBRMaterial>();
+    material_library["VernonDefaultMaterial"] = std::make_shared<BlinnPhongMaterial>();
+    material_library["VernonDefaultPBRMaterial"] = std::make_shared<PBRMaterial>();
 }
 
-MaterialLibrary::~MaterialLibrary() { std::cout << "material deconstruct" << std::endl; }
+MaterialLibrary::~MaterialLibrary() { VernonLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
 
 void MaterialLibrary::clearMaterialLibrary() { material_library.clear(); }
 
-MaterialLibrary::MaterialLibrary() { std::cout << "material construct" << std::endl; }
+MaterialLibrary::MaterialLibrary() { VernonLogging.getLogger("MaterialLib").VDebug("material construct"); }
 
+} // namespace Render
 } // namespace Vernon

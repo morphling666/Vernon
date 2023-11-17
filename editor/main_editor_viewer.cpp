@@ -7,7 +7,6 @@
 #include <QThread>
 #include <QTimer>
 #include <chrono>
-using namespace glm;
 using namespace Vernon;
 
 RenderThread::RenderThread(MainEditorViewer *w) : QThread(), widget(w) {
@@ -48,32 +47,6 @@ MainEditorViewer::MainEditorViewer(MainEditorProxy &proxy_, QWidget *parent)
     timer = new QTimer(this);
     render_thread = new RenderThread(this);
     connect(timer, SIGNAL(timeout()), this, SLOT(repaint()));
-    uint32_t id = 0;
-    cmd_map[SLOT(loadObject())] = id++;
-    cmd_map[SLOT(setRenderMode)] = id++;
-    cmd_map[SLOT(reconstruct_mesh)] = id++;
-    cmd_map[SLOT(load_gltf)] = id++;
-    cmd_map[SLOT(get_uvmap)] = id++;
-    cmd_map[SLOT(set_delaunay)] = id++;
-    cmd_map[SLOT(set_voronoi)] = id++;
-    cmd_map[SLOT(set_points_count)] = id++;
-    cmd_map[SLOT(set_smooth_level)] = id++;
-    cmd_map[SLOT(set_subdivision_level)] = id++;
-
-    cmd_map[SLOT(set_level_of_detail)] = id++;
-    cmd_map[SLOT(generate_sphere)] = id++;
-    cmd_map[SLOT(generate_cube)] = id++;
-    cmd_map[SLOT(generate_plane)] = id++;
-    cmd_map[SLOT(status_update)] = id++;
-    cmd_map[SLOT(simulation_start)] = id++;
-
-    cmd_map[SLOT(simulation_reset)] = id++;
-    cmd_map[SLOT(material_apply)] = id++;
-    cmd_map[SLOT(material_reset)] = id++;
-    cmd_map[SLOT(property_apply)] = id++;
-    cmd_map[SLOT(property_reset)] = id++;
-    cmd_map[SLOT(set_render_option)] = id++;
-    cmd_map[SLOT(active_stroke)] = id++;
     menu.addAction(QString("ObjectMode"));
     menu.addAction(QString("VertexMode"));
     menu.addAction(QString("EdgeMode"));
@@ -87,12 +60,12 @@ void MainEditorViewer::initializeGL() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     // glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
-    glEnable(GL_LINE_SMOOTH);
+    // glEnable(GL_LINE_SMOOTH);
     glEnable(GL_CULL_FACE);
     // glCullFace(GL_BACK);
-    glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
-    //    QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
-    //    QSurfaceFormat::setDefaultFormat(sf);
+    // glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
+    // QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
+    // QSurfaceFormat::setDefaultFormat(sf);
     proxy.initScene();
 }
 
@@ -105,7 +78,7 @@ void MainEditorViewer::resizeGL(int w, int h) {
 
 void MainEditorViewer::paintEvent(QPaintEvent *event) { QOpenGLWidget::paintEvent(event); }
 
-void MainEditorViewer::loadObject(string &filename) {
+void MainEditorViewer::loadObject(std::string &filename) {
     proxy.loadObject(filename);
     update();
 }
@@ -116,22 +89,17 @@ void MainEditorViewer::setRenderMode(int mode) {
 }
 
 void MainEditorViewer::reconstruct_mesh(std::string &points_cloud_file) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(loadObject)]), points_cloud_file, POINTS_CLOUD);
-    // scene->loadObject(points_cloud_file, POINTS_CLOUD);
+    proxy.reconstructObject(points_cloud_file);
     update();
 }
 
 void MainEditorViewer::load_gltf(std::string &gltf_file) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(load_gltf)]), gltf_file);
-    // GLTF gltf;
-    // gltf.loadGLTF(gltf_file);
-    // gltf.addToScene(scene.get());
+    proxy.loadGLTF(gltf_file);
     update();
 }
 
 void MainEditorViewer::get_uvmap() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(get_uvmap)]));
-    // scene->get_uv();
+    // proxy.step(VernonCommandEvent(cmd_map[SLOT(get_uvmap)]));
     update();
 }
 
@@ -151,8 +119,7 @@ void MainEditorViewer::set_points_count(int count) {
 }
 
 void MainEditorViewer::set_smooth_level(int level, bool is_global) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(set_smooth_level)]), level, is_global);
-    // scene->smooth(level, is_global);
+    proxy.smooth(level, is_global);
     update();
 }
 
@@ -162,13 +129,11 @@ void MainEditorViewer::set_subdivision_level(int level) {
 }
 
 void MainEditorViewer::set_level_of_detail(int level) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(set_level_of_detail)]), level);
     // scene->genLOD(level);
     update();
 }
 
 void MainEditorViewer::status_update() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(objectUpdate)]));
     // scene->objectUpdate();
     update();
 }
@@ -191,22 +156,22 @@ void MainEditorViewer::contextMenuEvent(QContextMenuEvent *event) {
 }
 
 void MainEditorViewer::mousePressEvent(QMouseEvent *event) {
-    const VernonVector2 pos(event->position().x(), event->position().y());
-    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MousePress), pos);
+    const Eigen::Vector2f pos(event->position().x(), event->position().y());
+    proxy.step<const Eigen::Vector2f &>(VernonMouseEvent(event->modifiers(), event->buttons(), MousePress), pos);
     update();
     // repaint();
 }
 
 void MainEditorViewer::mouseReleaseEvent(QMouseEvent *event) {
-    const VernonVector2 pos(event->position().x(), event->position().y());
-    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseRelease), pos);
+    const Eigen::Vector2f pos(event->position().x(), event->position().y());
+    proxy.step<const Eigen::Vector2f &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseRelease), pos);
     update();
     // repaint();
 }
 
 void MainEditorViewer::mouseMoveEvent(QMouseEvent *event) {
-    const VernonVector2 pos(event->position().x(), event->position().y());
-    proxy.step<const VernonVector2 &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseMove), pos);
+    const Eigen::Vector2f pos(event->position().x(), event->position().y());
+    proxy.step<const Eigen::Vector2f &>(VernonMouseEvent(event->modifiers(), event->buttons(), MouseMove), pos);
     update();
     // repaint();
 }
@@ -357,8 +322,6 @@ void animitionPlay(MainEditorViewer *window) {
 }
 
 void MainEditorViewer::simulation_start() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(simulation_start)]));
-
     //    double sim_time = ui->sim_time->value();
     //    float fps = ui->fps->value();
     //    double interval = 1000.0 / fps;
@@ -378,35 +341,32 @@ void MainEditorViewer::simulation_start() {
 }
 
 void MainEditorViewer::simulation_reset() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(simulation_reset)]));
-    // scene->resetMotion();
+    // proxy.step(VernonCommandEvent(cmd_map[SLOT(simulation_reset)]));
     update();
 }
 
 void MainEditorViewer::material_apply() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(material_apply)]));
+    proxy.applyMaterial();
     // scene->applyMaterial();
     // scene->applyPhysicalTrait();
     update();
 }
 
 void MainEditorViewer::material_reset() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(material_reset)]));
+    proxy.resetMaterial();
     // scene->resetMaterial();
     // scene->resetPhysicalTrait();
     update();
 }
 
 void MainEditorViewer::property_apply() {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(status_update)]));
     // status_update();
 }
 
 void MainEditorViewer::property_reset() { update(); }
 
 void MainEditorViewer::set_render_option(bool enable_GI) {
-    proxy.step(VernonCommandEvent(cmd_map[SLOT(set_render_option)]), enable_GI);
-    // scene->setRenderOption(enable_GI);
+    proxy.setRenderOption(enable_GI);
     update();
 }
 
@@ -416,23 +376,23 @@ void MainEditorViewer::keyReleaseEvent(QKeyEvent *event) {
 }
 
 void MainEditorViewer::wheelEvent(QWheelEvent *event) {
-    const VernonVector2 delta(event->angleDelta().x(), event->angleDelta().y());
-    proxy.step<const VernonVector2 &>(VernonWheelEvent(), delta);
+    const Eigen::Vector2f delta(event->angleDelta().x(), event->angleDelta().y());
+    proxy.step<const Eigen::Vector2f &>(VernonWheelEvent(), delta);
     repaint();
 }
 
 void MainEditorViewer::generate_sphere() {
-    proxy.createBasicObject(Vernon::MeshSphere);
+    proxy.createBasicObject(Vernon::Geometry::MeshSphere);
     repaint();
 }
 
 void MainEditorViewer::generate_cube() {
-    proxy.createBasicObject(Vernon::MeshCube);
+    proxy.createBasicObject(Vernon::Geometry::MeshCube);
     repaint();
 }
 
 void MainEditorViewer::generate_plane() {
-    proxy.createBasicObject(Vernon::MeshPlane);
+    proxy.createBasicObject(Vernon::Geometry::MeshPlane);
     repaint();
 }
 
