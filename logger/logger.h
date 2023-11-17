@@ -5,8 +5,8 @@
 
 #include <fstream>
 #include <iostream>
-#include <optional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 namespace Vernon {

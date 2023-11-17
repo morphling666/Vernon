@@ -1,10 +1,10 @@
 #ifndef BASE64_H
 #define BASE64_H
 
-#include <string>
 #include <cstdint>
-#include <unordered_map>
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace Vernon {

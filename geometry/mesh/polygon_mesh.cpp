@@ -1,7 +1,7 @@
 #include "polygon_mesh.h"
+#include "macro.h"
 #include "render/mesh_render_pass.h"
 #include "scene.h"
-#include "macro.h"
 
 #include <fstream>
 using namespace std;

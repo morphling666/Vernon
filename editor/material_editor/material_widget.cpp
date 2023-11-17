@@ -1,10 +1,10 @@
 #include "material_widget.h"
+#include "backends/vernon_impl_qt.h"
 #include "geometry/cube.h"
 #include "geometry/mesh/triangle_mesh.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
 #include "ui_material_editor.h"
-#include "backends/vernon_impl_qt.h"
 #include <chrono>
 using namespace Vernon;
 
