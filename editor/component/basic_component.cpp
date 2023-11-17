@@ -4,49 +4,26 @@
 namespace Vernon {
 
 VernonWidget::VernonWidget(QWidget *parent) : QWidget(parent) {
-    mouse_press_handler = [&](VernonWidget *widget, QMouseEvent *event) {};
-    mouse_release_handler = [&](VernonWidget *widget, QMouseEvent *event) {};
-    mouse_move_handler = [&](VernonWidget *widget, QMouseEvent *event) {};
-    key_press_handler = [&](VernonWidget *widget, QKeyEvent *event) {};
-    key_release_handler = [&](VernonWidget *widget, QKeyEvent *event) {};
-    wheel_handler = [&](VernonWidget *widget, QWheelEvent *event) {};
-    paint_handler = [&](VernonWidget *widget, QPaintEvent *event) {};
+    mouse_press_handler = [&](QMouseEvent *event) { QWidget::mousePressEvent(event); };
+    mouse_release_handler = [&](QMouseEvent *event) { QWidget::mouseReleaseEvent(event); };
+    mouse_move_handler = [&](QMouseEvent *event) { QWidget::mouseMoveEvent(event); };
+    key_press_handler = [&](QKeyEvent *event) { QWidget::keyPressEvent(event); };
+    key_release_handler = [&](QKeyEvent *event) { QWidget::keyReleaseEvent(event); };
+    wheel_handler = [&](QWheelEvent *event) { QWidget::wheelEvent(event); };
+    paint_handler = [&](QPaintEvent *event) { QWidget::paintEvent(event); };
 }
 
-void VernonWidget::mousePressEvent(QMouseEvent *event) {
-    QWidget::mousePressEvent(event);
-    mouse_press_handler(this, event);
-}
+void VernonWidget::mousePressEvent(QMouseEvent *event) { mouse_press_handler(event); }
+void VernonWidget::mouseReleaseEvent(QMouseEvent *event) { mouse_release_handler(event); }
 
-void VernonWidget::mouseReleaseEvent(QMouseEvent *event) {
-    QWidget::mouseReleaseEvent(event);
-    mouse_release_handler(this, event);
-}
+void VernonWidget::mouseMoveEvent(QMouseEvent *event) { mouse_move_handler(event); }
 
-void VernonWidget::mouseMoveEvent(QMouseEvent *event) {
-    QWidget::mouseMoveEvent(event);
-    mouse_move_handler(this, event);
-}
+void VernonWidget::wheelEvent(QWheelEvent *event) { wheel_handler(event); }
+void VernonWidget::keyPressEvent(QKeyEvent *event) { key_press_handler(event); }
 
-void VernonWidget::wheelEvent(QWheelEvent *event) {
-    QWidget::wheelEvent(event);
-    wheel_handler(this, event);
-}
+void VernonWidget::keyReleaseEvent(QKeyEvent *event) { key_release_handler(event); }
 
-void VernonWidget::keyPressEvent(QKeyEvent *event) {
-    QWidget::keyPressEvent(event);
-    key_press_handler(this, event);
-}
-
-void VernonWidget::keyReleaseEvent(QKeyEvent *event) {
-    QWidget::keyReleaseEvent(event);
-    key_release_handler(this, event);
-}
-
-void VernonWidget::paintEvent(QPaintEvent *event) {
-    QWidget::paintEvent(event);
-    paint_handler(this, event);
-}
+void VernonWidget::paintEvent(QPaintEvent *event) { paint_handler(event); }
 
 VernonSpinBox::VernonSpinBox(QWidget *parent) : QSpinBox(parent) {
     mouse_press_handler = [&](VernonSpinBox *widget, QMouseEvent *event) {};

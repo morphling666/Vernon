@@ -6,7 +6,7 @@
 
 namespace Vernon {
 
-namespace parallel {
+namespace Parallel {
 
 extern std::vector<std::thread> loop_threads;
 
@@ -29,7 +29,7 @@ inline int getCoreNum() { return std::thread::hardware_concurrency(); }
 
 void parallelFor(int begin, int end, std::function<void(int)> &&iter_func);
 
-} // namespace parallel
+} // namespace Parallel
 
 } // namespace Vernon
 

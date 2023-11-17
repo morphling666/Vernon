@@ -1,7 +1,7 @@
 #ifndef VIEW_FIELD_H
 #define VIEW_FIELD_H
 
-#include "boundbox_new.h"
+#include "boundbox.h"
 #include "implicit_surface.h"
 #include <iostream>
 namespace Vernon {
@@ -31,7 +31,7 @@ public:
         distance = normal.dot(point);
     }
     float compute(const Eigen::Vector3f &v) override { return normal.dot(v) - distance; }
-    template <typename T> SurfaceRelationType checkCollision(const BoundBox3<T> &box) {
+    template <typename T> SurfaceRelationType checkCollision(const Utils::BoundBox3<T> &box) {
         Eigen::Vector3<T> center = box.centroid;
         Eigen::Vector3<T> extents = box.maxVertex - box.centroid;
         const float r = extents.x() * std::abs(normal.x()) + extents.y() * std::abs(normal.y()) +
@@ -62,7 +62,7 @@ public:
 };
 
 struct ViewField {
-    template <typename T> SurfaceRelationType checkCollision(const BoundBox3<T> &box) {
+    template <typename T> SurfaceRelationType checkCollision(const Utils::BoundBox3<T> &box) {
         if (near_plane.checkCollision(box) == ABOVE || far_plane.checkCollision(box) == ABOVE ||
             left_plane.checkCollision(box) == ABOVE || right_plane.checkCollision(box) == ABOVE ||
             top_plane.checkCollision(box) == ABOVE || bottom_plane.checkCollision(box) == ABOVE)

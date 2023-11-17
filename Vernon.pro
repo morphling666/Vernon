@@ -16,7 +16,8 @@ SOURCES += \
     editor/*.cpp \
     editor/component/*.cpp \
     editor/material_editor/*.cpp \
-    Scene.cpp \
+    scene.cpp \
+    backends/*.cpp \
     main_editor_proxy.cpp \
     animation/animation.cpp \
     stroke/stroke.cpp \
@@ -28,18 +29,20 @@ SOURCES += \
     render/*.cpp \
     render/material/*.cpp \
     render/light/*.cpp \
-    physical_engine/*.cpp \
-    physical_engine/kinematic/*.cpp \
+    physics_engine/*.cpp \
+    physics_engine/kinematics/*.cpp \
     robotics/*.cpp \
     procedual_generator/*.cpp \
     reflection/*.cpp \
-    utils/*.cpp
+    utils/*.cpp \
+    math/symbolic/*.cpp
 
 HEADERS += \
     editor/*.h \
     editor/component/*.h \
     editor/material_editor/*.h \
-    Scene.h \
+    backends/*.h \
+    scene.h \
     main_editor_proxy.h \
     types/types.h \
     animation/animation.h \
@@ -52,12 +55,13 @@ HEADERS += \
     render/*.h \
     render/material/*.h \
     render/light/*.h \
-    physical_engine/*.h \
-    physical_engine/kinematic/*.h \
+    physics_engine/*.h \
+    physics_engine/kinematics/*.h \
     robotics/*.h \
     procedual_generator/*.h \
     reflection/*.h \
-    utils/*.h
+    utils/*.h \
+    math/symbolic/*.h
 
 FORMS += \
     editor/main_editor.ui \
@@ -72,17 +76,36 @@ OBJECTS_DIR += ./qmake_build
 # QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
 macx {
 # macx compile param
+QMAKE_CXXFLAGS += -O3
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
 INCLUDEPATH += /usr/local/Cellar/tinyxml2/9.0.0/include
+INCLUDEPATH += /usr/local/Cellar/python@3.11/3.11.4_1/Frameworks/Python.framework/Versions/3.11/include/python3.11
+INCLUDEPATH += /usr/local/lib/python3.11/site-packages/pybind11/include
+
+LIBS+= -L/usr/local/Cellar/python@3.11/3.11.4_1/Frameworks/Python.framework/Versions/3.11/lib -lpython3.11
 LIBS+= -L/usr/local/Cellar/tinyxml2/9.0.0/lib -ltinyxml2
 LIBS+= -L/usr/local/Cellar/jsoncpp/1.9.5/lib -ljsoncpp
 LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
     -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
     -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 }
+wasm {
+# QMAKE_LFLAGS += -s USE_WEBGL2=1 -s FULL_ES3=1
+QMAKE_LFLAGS += -s USE_WEBGL2=1 -s FULL_ES3=1
+INCLUDEPATH += /usr/local/include
+INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
+INCLUDEPATH += /Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/include
+INCLUDEPATH += /Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/include
 
+LIBS+= -L/Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/lib -ltinyxml2
+LIBS+= -L/Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/lib -ljsoncpp
+LIBS+=-L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d \
+    -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml \
+    -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab \
+    -lopencv_ximgproc
+}
 unix:!macx {
 # linux compile param
 }

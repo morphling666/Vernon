@@ -5,6 +5,7 @@ using namespace Eigen;
 using namespace std;
 
 namespace Vernon {
+namespace Utils {
 
 Octree::Octree() {
     std::pair<float, float> x_range(-1.0f, 1.0f);
@@ -225,4 +226,5 @@ void Octree::deleteNode(OctreeNode *node) {
 
 Octree::~Octree() { deleteNode(root); }
 
+} // namespace Utils
 } // namespace Vernon

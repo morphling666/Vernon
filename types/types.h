@@ -1,12 +1,8 @@
 #ifndef TYPES_H
 #define TYPES_H
 
-#include "editor/component/basic_component.h"
 #include "reflection/reflection.h"
 #include <eigen3/Eigen/Eigen>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_ptr.hpp>
 #include <memory>
 
 namespace Vernon {
@@ -15,7 +11,7 @@ enum VernonResult { VERNON_SUCCESS, VERNON_ERROR };
 
 #define TO_STRING(name) #name
 
-template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
+template <typename T> struct TypeInfo<Eigen::Vector<T, 2>> : reflection::TypeInfoBase<Eigen::Vector<T, 2>> {
     static constexpr std::string_view name = "Eigen::Vector2";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
@@ -24,7 +20,7 @@ template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 2>> : reflect
     };
 };
 
-template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 3>> : reflection::TypeInfoBase<Eigen::Vector<T, 3>> {
+template <typename T> struct TypeInfo<Eigen::Vector<T, 3>> : reflection::TypeInfoBase<Eigen::Vector<T, 3>> {
     static constexpr std::string_view name = "Eigen::Vector3";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
@@ -34,7 +30,7 @@ template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 3>> : reflect
     };
 };
 
-template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 4>> : reflection::TypeInfoBase<Eigen::Vector<T, 4>> {
+template <typename T> struct TypeInfo<Eigen::Vector<T, 4>> : reflection::TypeInfoBase<Eigen::Vector<T, 4>> {
     static constexpr std::string_view name = "Eigen::Vector4";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
@@ -45,8 +41,7 @@ template <typename T> struct reflection::TypeInfo<Eigen::Vector<T, 4>> : reflect
     };
 };
 
-template <typename T>
-struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eigen::Quaternion<T>> {
+template <typename T> struct TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eigen::Quaternion<T>> {
     static constexpr std::string_view name = "Eigen::Quaternion";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {
@@ -57,7 +52,7 @@ struct reflection::TypeInfo<Eigen::Quaternion<T>> : reflection::TypeInfoBase<Eig
     };
 };
 
-template <> struct reflection::TypeInfo<std::string> : reflection::TypeInfoBase<std::string> {
+template <> struct TypeInfo<std::string> : reflection::TypeInfoBase<std::string> {
     static constexpr std::string_view name = "std::string";
     static constexpr reflection::PropertyList attr{};
     static constexpr reflection::FieldList fields = {

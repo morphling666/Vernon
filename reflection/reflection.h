@@ -24,29 +24,35 @@ struct Range {
 //};
 
 enum ItemProperty { SERIALIZABLE };
+template <typename T> struct TypeInfo;
 
 namespace reflection {
 
 #define STR(s) #s
 
-#define ENABLE_ALL_REFLECTION(c) friend struct Vernon::reflection::TypeInfo<c>;
+#define ENABLE_ALL_REFLECTION(c) friend struct Vernon::TypeInfo<c>;
 
 #define BASE_CLASS(c) Vernon::reflection::Base<c>
 
 #define VIRTUAL_BASE(c) Vernon::reflection::Base<c, true>
 
-#define CLASS_REFLECTION(st) template <> struct Vernon::reflection::TypeInfo<st> : Vernon::reflection::TypeInfoBase < st
+#define CLASS_REFLECTION(st) template <> struct Vernon::TypeInfo<st> : Vernon::reflection::TypeInfoBase < st
 
 #define INHERIT(...) , __VA_ARGS__
 
-#define FIELD_BEGIN(st, cls_name)                                                                                      \
+#define FIELD_BEGIN(st)                                                                                                \
     > {                                                                                                                \
-        static constexpr std::string_view name = cls_name;                                                             \
+        static constexpr std::string_view name = #st;                                                                  \
+        static constexpr Vernon::reflection::FieldList fields = {
+
+#define FIELD_BEGIN_AND_SET_NAME(st, cls_name)                                                                         \
+    > {                                                                                                                \
+        static constexpr std::string_view name = #cls_name;                                                            \
         static constexpr Vernon::reflection::FieldList fields = {
 
 #define PROPERTY(name, value) Vernon::reflection::Property(name, value)
 
-#define FIELD(x, c, ...) Field{#x, &c::x, Vernon::reflection::PropertyList{__VA_ARGS__}},
+#define FIELD(x, c, ...) Vernon::reflection::Field{#x, &c::x, Vernon::reflection::PropertyList{__VA_ARGS__}},
 
 #define FIELD_END                                                                                                      \
     }                                                                                                                  \
@@ -71,8 +77,7 @@ namespace reflection {
     }                                                                                                                  \
     ;
 
-#define CLASS_REGISTER(c)                                                                                              \
-    Vernon::reflection::TypeInfo<c>::RegisterHelper Vernon::reflection::TypeInfo<c>::type_register;
+#define CLASS_REGISTER(c) Vernon::TypeInfo<c>::RegisterHelper Vernon::TypeInfo<c>::type_register;
 
 template <typename L, typename Func, typename R> constexpr auto Acc(const L &, Func &&, R r, std::index_sequence<>) {
     return r;
@@ -174,8 +179,6 @@ template <typename... Bs> struct BaseList : ElemList<Bs...> {
 template <typename... Fs> struct FieldList : ElemList<Fs...> {
     constexpr FieldList(Fs... f) : ElemList<Fs...>{f...} {}
 };
-
-template <typename T> struct TypeInfo;
 
 template <typename T, bool virtual_inheritance = false> struct Base {
     static constexpr bool is_virtual_inheritance = virtual_inheritance;
