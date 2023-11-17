@@ -14,7 +14,7 @@ add_compile_options(-O3)
 # add_compile_options(-arch x86_64)
 
 if (WIN32)
-    set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64")
+    set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64;venv\\Scripts")
     include_directories(.)
     include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
     link_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\lib)
