@@ -300,6 +300,7 @@ public:
         return Intersection{false, 0};
     }
     T radius() const { return radius_; }
+    T &radius() { return radius_; }
 
 private:
     T radius_;

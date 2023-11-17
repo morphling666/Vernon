@@ -8,6 +8,10 @@ namespace PhysicsEngine {
 void PhysicsSimulator::setScene(Scene *sc) {
     scene = sc;
     multibody = scene->robot->getMulltibody();
+    // sph.buildSptialHashing(multibody->skeleton()->getLinks().begin(),
+    //     multibody->skeleton()->getLinks().end(),[](auto iter) {
+    //     return iter->second;
+    // });
 }
 
 void PhysicsSimulator::advance(float total_time) {
@@ -25,6 +29,8 @@ void PhysicsSimulator::advance(float total_time) {
         ts += _time_step;
     }
 }
+
+void PhysicsSimulator::handleCollision() {}
 
 void PhysicsSimulator::update() { multibody->step(_time_step / 1000.0); }
 
