@@ -27,6 +27,7 @@ struct JointParam {
 class MultiBody {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
+    Kinematics::Skeleton *skeleton() { return _skeleton; }
     Eigen::VectorXf &jointPosition() { return joint_position; }
     Eigen::VectorXf &jointVelocity() { return joint_velocity; }
     Eigen::VectorXf &jointForce() { return joint_force; }
