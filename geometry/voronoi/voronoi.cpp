@@ -89,9 +89,12 @@ Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<V
     //    Triangle *DT_left = generateDelaunay(left, mid, points);
     //    Triangle *DT_right = generateDelaunay(mid, right, points);
     //    return mergeDelaunay(DT_left, DT_right);
+    return nullptr;
 }
 
-Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) {}
+Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) {
+    return nullptr;
+}
 
 void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     size_t n = points_map.size();

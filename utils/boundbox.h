@@ -4,7 +4,7 @@
 #include <eigen3/Eigen/Eigen>
 #include <limits>
 #include <unordered_map>
-
+#include "macro.h"
 namespace Vernon {
 namespace Utils {
 

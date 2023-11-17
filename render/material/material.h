@@ -5,7 +5,7 @@
 #include "render/render_pass.h"
 #include "render/texture.h"
 #include "utils/sample_algorithm.h"
-
+#include "macro.h"
 namespace Vernon {
 namespace Render {
 
