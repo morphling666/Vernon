@@ -4,6 +4,7 @@
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
 #include "ui_material_editor.h"
+#include "backends/vernon_impl_qt.h"
 #include <chrono>
 using namespace Vernon;
 
@@ -11,9 +12,12 @@ void MaterialWidget::initializeGL() {
 
     initializeOpenGLFunctions();
     // glPointSize(5.0);
-    glEnable(GL_DEPTH_TEST);
-    // glEnable(GL_LINE_SMOOTH);
-    // glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
+    VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+    VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
+    // glEnable(GL_CULL_FACE);
+    // glCullFace(GL_BACK);
+
+    glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
     QSurfaceFormat::setDefaultFormat(sf);
     if (scene) {
@@ -23,12 +27,12 @@ void MaterialWidget::initializeGL() {
             new PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, 300, 300)));
         scene->AddLight(std::move(default_light));
 
-        float near = 0.1;
-        float far = 1000.0f;
+        float z_near = 0.1f;
+        float z_far = 1000.0f;
         // default camera
         std::unique_ptr<PerspectiveCamera> default_camera =
             std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
-        default_camera->setPerspective(45.0, width(), height(), near, far);
+        default_camera->setPerspective(45.0, width(), height(), z_near, z_far);
         scene->addCamera(std::move(default_camera), "Default Viewer");
 
         scene->setActiveCamera("Default Viewer");
@@ -68,8 +72,8 @@ void MaterialWidget::setMaterial(const std::shared_ptr<Render::Material> &materi
 
 void MaterialWidget::paintGL() {
 
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    VernonOpenGLBackend.glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     if (scene) {
         scene->render();

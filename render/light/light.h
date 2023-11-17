@@ -2,7 +2,7 @@
 #define LIGHT_H
 
 #include "geometry/primitive.h"
-
+#include "macro.h"
 namespace Vernon {
 
 enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
