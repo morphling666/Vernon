@@ -102,7 +102,9 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/mesh_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.h
-- /Users/yuanxinyu/Vernon/scripts/../geometry/common/base.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/algorithm/quick_hull.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/algorithm/GJK.h
+- /Users/yuanxinyu/Vernon/scripts/../geometry/algorithm/base.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.h
@@ -124,6 +126,8 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/HalfEdge.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/tetrahedral_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/tests/gjk_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/tests/quick_hull_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.cpp
