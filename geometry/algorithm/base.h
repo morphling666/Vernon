@@ -40,6 +40,32 @@ bool isInPolygon(const std::vector<Eigen::Vector3<T>> &polygon_vertex, const Eig
     return true;
 }
 
+template <typename T, int DIM> T orientND(const std::array<Eigen::Vector<T, DIM>, DIM + 1> &vertex) {
+    Eigen::Matrix<T, DIM, DIM> A;
+    for (int i = 0; i < DIM; ++i) {
+        for (int j = 0; j < DIM; ++j) {
+            A(i, j) = vertex[i](j) - vertex[DIM](j);
+        }
+    }
+    return A.determinant();
+}
+
+template <typename T, int DIM>
+T inHyperSphereND(const std::array<Eigen::Vector<T, DIM>, DIM + 1> &vertex, const Eigen::Vector<T, DIM> &test_vertex) {
+    Eigen::Matrix<T, DIM + 1, DIM + 1> A;
+    for (int i = 0; i < DIM + 1; ++i) {
+        T square_sum = 0;
+        for (int j = 0; j < DIM + 1; ++j) {
+            if (j < DIM) {
+                A(i, j) = vertex[i](j) - test_vertex(j);
+                square_sum += A(i, j) * A(i, j);
+            } else
+                A(i, j) = square_sum;
+        }
+    }
+    return A.determinant();
+}
+
 } // namespace Geometry
 } // namespace Vernon
 #endif
