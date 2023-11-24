@@ -1816,6 +1816,9 @@ int PolygonMesh::addFace(int idx, const vector<int> &vert_idx, const string &mes
     if (idx >= static_cast<int>(faces_index.size()))
         faces_index.resize(idx + 1);
     face->centroid = face_center / size;
+    Eigen::Vector3f e1 = vertex_map[vert_idx[1]]->position - vertex_map[vert_idx[0]]->position;
+    Eigen::Vector3f e2 = vertex_map[vert_idx[2]]->position - vertex_map[vert_idx[0]]->position;
+    face->normal = e1.cross(e2).normalized();
     faces_index[idx] = vert_idx;
     max_face_idx = faces_index.size();
     material_group[mesh_group_name].face_index.insert(idx);
