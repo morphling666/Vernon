@@ -128,6 +128,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../geometry/mesh/triangle_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/tests/gjk_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/tests/quick_hull_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../geometry/algorithm/quick_hull.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/AVL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../geometry/voronoi/delaunay3D.cpp
