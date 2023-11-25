@@ -2,6 +2,7 @@
 
 #include "backends/vernon_impl_qt.h"
 #include "editor/main_editor_window.h"
+#include "geometry/algorithm/quick_hull.h"
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
 #include "render/render_pass.h"
@@ -2091,25 +2092,50 @@ void MainEditorProxy::rollBack() {
 }
 
 bool MainEditorProxy::robotSim() {
-    PhysicsEngine::PhysicsSimulator sim;
-    sim.setScene(scene.get());
-    float _time_step = 20.0f;
-    float ts = 0;
-    while (ts < 10000.0) {
-        auto prev = std::chrono::steady_clock::now();
-        sim.update();
-        window->repaint();
-        auto after = std::chrono::steady_clock::now();
-        auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
-        auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-        while (ms_after.count() - ms_prev.count() < _time_step) {
-            after = std::chrono::steady_clock::now();
-            ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-        }
-        ts += _time_step;
-    }
-    // sim.advance(10);
-    return true;
+    // test convex
+    std::shared_ptr<Geometry::PolygonMesh> bunny =
+        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "models/bunny.obj");
+    Geometry::QuickHull algo(bunny.get());
+    // std::random_device rd;
+    // std::mt19937 gen(rd());
+    // std::uniform_real_distribution<> dist1(0, 2);
+    // std::uniform_real_distribution<> dist2(-1, 1);
+    // const int point_size = 100;
+    // std::vector<Eigen::Vector3f> points;
+    // for (int i = 0; i < point_size; i++) {
+    //     // float x = dist2(gen);
+    //     // float y = dist1(gen);
+    //     // float z = dist2(gen);
+    //     float y = rand() % 256 / 128.0;
+    //     float x = 2 * (rand() % 256 / 256.0) - 1;
+    //     float z = 2 * (rand() % 256 / 256.0) - 1;
+    //     points.emplace_back(Eigen::Vector3f(x, y, z));
+    // }
+    // Geometry::QuickHull algo(points.begin(), points.end(), [](auto it) {
+    //     return *it;
+    // });
+    std::shared_ptr<Geometry::PolygonMesh> mesh(algo.generate());
+
+    scene->AddObject(mesh);
+
+    // PhysicsEngine::PhysicsSimulator sim;
+    // sim.setScene(scene.get());
+    // float _time_step = 20.0f;
+    // float ts = 0;
+    // while (ts < 10000.0) {
+    //     auto prev = std::chrono::steady_clock::now();
+    //     sim.update();
+    //     window->repaint();
+    //     auto after = std::chrono::steady_clock::now();
+    //     auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
+    //     auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+    //     while (ms_after.count() - ms_prev.count() < _time_step) {
+    //         after = std::chrono::steady_clock::now();
+    //         ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+    //     }
+    //     ts += _time_step;
+    // }
+    // return true;
 }
 
 MainEditorProxy::~MainEditorProxy() { Render::MaterialLibrary::instance().clearMaterialLibrary(); }
