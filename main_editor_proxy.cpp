@@ -1,12 +1,13 @@
-#include <QGridLayout>
-
 #include "backends/vernon_impl_qt.h"
 #include "editor/main_editor_window.h"
+#include "geometry/algorithm/GJK.h"
 #include "geometry/algorithm/quick_hull.h"
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
 #include "render/render_pass.h"
 #include "utils/gltf.h"
+#include <QGridLayout>
+#include <QPainter>
 
 namespace Vernon {
 
@@ -16,15 +17,17 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
         ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
         [this](const Eigen::Vector2f &screen_pos) -> bool { return tryToSelectObject(screen_pos); })
         .transition<const Eigen::Vector2f &>(
-            ObjectEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), ObjectEditMode,
-            [this](const Eigen::Vector2f &screen_pos) -> bool { return tryToSelectObject(screen_pos, true); })
-        .transition<const Eigen::Vector2f &>(
             ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseRelease), ObjectEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                // std::cout << "sel mouse left release=" << screen_pos << std::endl;
                 cur_cursor_pos = screen_pos;
                 return true;
             })
+        .transition<const Eigen::Vector2f &>(
+            ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MouseMove), ObjectEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool { return translateSelectObjectOnView(screen_pos); })
+        .transition<const Eigen::Vector2f &>(
+            ObjectEditMode, VernonMouseEvent(Qt::ShiftModifier, Qt::LeftButton, MousePress), ObjectEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool { return tryToSelectObject(screen_pos, true); })
         .transition<const Eigen::Vector2f &>(
             ObjectEditMode, VernonMouseEvent(Qt::AltModifier, Qt::LeftButton, MousePress), ObjectEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -232,12 +235,12 @@ MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(Objec
                 cur_cursor_pos = screen_pos;
                 return true;
             })
-        .transition<const Eigen::Vector2f &>(FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove),
-                                             FaceEditMode,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 // highlight hit vertex
-                                                 return highlightHitFace(screen_pos);
-                                             })
+        .transition<const Eigen::Vector2f &>(
+            FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseMove), FaceEditMode,
+            [this](const Eigen::Vector2f &screen_pos) -> bool {
+                // highlight hit vertex
+                return highlightHitFace(screen_pos);
+            })
         .transition<const Eigen::Vector2f &>(
             FaceEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), FaceEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -888,6 +891,63 @@ bool MainEditorProxy::tryToSelectFace(const Eigen::Vector2f &screen_pos, bool in
     return true;
 }
 
+bool MainEditorProxy::translateSelectObjectOnView(const Eigen::Vector2f &screen_pos) {
+    prev_cursor_pos = cur_cursor_pos;
+    cur_cursor_pos = screen_pos;
+    Camera *camera = scene->getCamera();
+    Eigen::Vector2f prev_cursor_win, cur_cursor_win;
+    prev_cursor_win.x() = prev_cursor_pos.x() / (window->width() >> 1);
+    prev_cursor_win.y() = -prev_cursor_pos.y() / (window->height() >> 1);
+
+    cur_cursor_win.x() = cur_cursor_pos.x() / (window->width() >> 1);
+    cur_cursor_win.y() = -cur_cursor_pos.y() / (window->height() >> 1);
+    for (auto &obj_id : selected_obj_group) {
+        std::shared_ptr<Geometry::Object> &obj = scene->getObject(obj_id);
+        Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(obj->centroid);
+        Eigen::Vector3f prev =
+            camera->NDCSpaceToWorldSpace(Eigen::Vector3f(prev_cursor_win(0), prev_cursor_win(1), ndc_pos.z()));
+        Eigen::Vector3f cur =
+            camera->NDCSpaceToWorldSpace(Eigen::Vector3f(cur_cursor_win(0), cur_cursor_win(1), ndc_pos.z()));
+        Eigen::Vector3f offset = cur - prev;
+        obj->translate(offset);
+    }
+    // test collision
+    if (scene->getObjects().size() > 1) {
+        Geometry::Convex shape[2];
+        int i = 0;
+        for (auto &obj : scene->getObjects()) {
+            for (auto &vert : std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->getVertices()) {
+                shape[i].points.emplace_back(vert.second->position);
+            }
+            ++i;
+        }
+        Geometry::GJK gjk(shape[0], shape[1]);
+        Geometry::GJKResult result = gjk.convexDistance();
+        std::stringstream ss1;
+        text_on_window.clear();
+        std::string true_str("true");
+        std::string false_str("false");
+        if (result.collide) {
+            ss1 << "Collide = True"
+                << ", Distance = " << result.distance << std::endl;
+        } else {
+            ss1 << "Collide = False"
+                << ", Distance = " << result.distance << std::endl;
+        }
+        text_on_window.emplace_back(ss1.str());
+        std::stringstream ss2;
+        ss2 << "Witness a = " << result.witness_a(0) << ", " << result.witness_a(1) << ", " << result.witness_a(2)
+            << std::endl;
+        text_on_window.emplace_back(ss2.str());
+        std::stringstream ss3;
+        ss3 << "witness b = " << result.witness_b(0) << ", " << result.witness_b(1) << ", " << result.witness_b(2)
+            << std::endl;
+        text_on_window.emplace_back(ss3.str());
+    }
+    scene->bvhRebuild();
+    return true;
+}
+
 bool MainEditorProxy::packSelectedObject() {
     scene->packToGroup(selected_obj_group);
     return true;
@@ -1526,7 +1586,17 @@ void MainEditorProxy::render() {
     if (coordinator && transform_mode) {
         coordinator->render();
     }
-
+    QPainter painter(window);
+    painter.beginNativePainting();
+    QFont font;
+    font.setPointSize(16);
+    painter.setFont(font);
+    painter.setPen(Qt::white);
+    for (int i = 0; i < text_on_window.size(); ++i) {
+        QPointF textPosition(10, height() - 20 * (text_on_window.size() - i));
+        painter.drawText(textPosition, QString(text_on_window[i].data()));
+    }
+    painter.endNativePainting();
     auto end = std::chrono::steady_clock::now();
     auto end_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end.time_since_epoch());
     // printf("fps=%f\n", 1000.0 / (end_ms.count() - begin_ms.count()));
@@ -2096,26 +2166,8 @@ bool MainEditorProxy::robotSim() {
     std::shared_ptr<Geometry::PolygonMesh> bunny =
         std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "models/bunny.obj");
     Geometry::QuickHull algo(bunny.get());
-    // std::random_device rd;
-    // std::mt19937 gen(rd());
-    // std::uniform_real_distribution<> dist1(0, 2);
-    // std::uniform_real_distribution<> dist2(-1, 1);
-    // const int point_size = 100;
-    // std::vector<Eigen::Vector3f> points;
-    // for (int i = 0; i < point_size; i++) {
-    //     // float x = dist2(gen);
-    //     // float y = dist1(gen);
-    //     // float z = dist2(gen);
-    //     float y = rand() % 256 / 128.0;
-    //     float x = 2 * (rand() % 256 / 256.0) - 1;
-    //     float z = 2 * (rand() % 256 / 256.0) - 1;
-    //     points.emplace_back(Eigen::Vector3f(x, y, z));
-    // }
-    // Geometry::QuickHull algo(points.begin(), points.end(), [](auto it) {
-    //     return *it;
-    // });
     std::shared_ptr<Geometry::PolygonMesh> mesh(algo.generate());
-
+    scene->AddObject(std::make_shared<Geometry::Sphere>());
     scene->AddObject(mesh);
 
     // PhysicsEngine::PhysicsSimulator sim;
@@ -2135,7 +2187,7 @@ bool MainEditorProxy::robotSim() {
     //     }
     //     ts += _time_step;
     // }
-    // return true;
+    return true;
 }
 
 MainEditorProxy::~MainEditorProxy() { Render::MaterialLibrary::instance().clearMaterialLibrary(); }

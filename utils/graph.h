@@ -203,7 +203,27 @@ public:
         }
     }
     void deleteNode(const NodeType &id) {
-        Graph<NodeType, EdgeAttrType>::deleteNode(id);
+        // Graph<NodeType, EdgeAttrType>::deleteNode(id);
+        for (auto it = pred_nodes[id].begin(); it != pred_nodes[id].end();) {
+            NodeType a = it->first;
+            NodeType b = id;
+            --Graph<NodeType, EdgeAttrType>::graph_nodes[a]->out_degree;
+            --Graph<NodeType, EdgeAttrType>::graph_nodes[b]->in_degree;
+            succ_nodes[a].erase(b);
+            it = pred_nodes[b].erase(it);
+            delete Graph<NodeType, EdgeAttrType>::adjacent_table[a][b];
+            Graph<NodeType, EdgeAttrType>::adjacent_table[a].erase(b);
+        }
+        for (auto it = succ_nodes[id].begin(); it != succ_nodes[id].end();) {
+            NodeType a = id;
+            NodeType b = it->first;
+            --Graph<NodeType, EdgeAttrType>::graph_nodes[a]->out_degree;
+            --Graph<NodeType, EdgeAttrType>::graph_nodes[b]->in_degree;
+            it = succ_nodes[a].erase(it);
+            pred_nodes[b].erase(a);
+            delete Graph<NodeType, EdgeAttrType>::adjacent_table[a][b];
+            Graph<NodeType, EdgeAttrType>::adjacent_table[a].erase(b);
+        }
         succ_nodes.erase(id);
         pred_nodes.erase(id);
     }
@@ -225,6 +245,8 @@ public:
             Graph<NodeType, EdgeAttrType>::adjacent_table.end()) {
             if (Graph<NodeType, EdgeAttrType>::adjacent_table[a].find(b) !=
                 Graph<NodeType, EdgeAttrType>::adjacent_table[a].end()) {
+                --Graph<NodeType, EdgeAttrType>::graph_nodes[a]->out_degree;
+                --Graph<NodeType, EdgeAttrType>::graph_nodes[b]->in_degree;
                 succ_nodes[a].erase(b);
                 pred_nodes[b].erase(a);
                 delete Graph<NodeType, EdgeAttrType>::adjacent_table[a][b];
