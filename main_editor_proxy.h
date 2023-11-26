@@ -195,6 +195,8 @@ private:
     bool tryToSelectEdge(const Eigen::Vector2f &screen_pos, bool increment = false);
     bool tryToSelectFace(const Eigen::Vector2f &screen_pos, bool increment = false);
 
+    bool translateSelectObjectOnView(const Eigen::Vector2f &screen_pos);
+
     bool packSelectedObject();
     bool unpackSelectedObject();
     bool deleteSelectedObject();
@@ -227,6 +229,7 @@ private:
     int height();
     bool robotSim();
     MainEditorViewer *window;
+    std::vector<std::string> text_on_window;
     QWidget *property_widget;
     PrimitiveHierarchy *hierarchy_widget;
 
