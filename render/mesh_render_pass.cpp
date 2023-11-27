@@ -417,8 +417,8 @@ void MeshRenderPass::renderFace(Scene *scene) {
             shader.SetUniformLocation(light->position.data(), VECTOR3, 1, "lightPos");
             if (light->type == DIRECTIONAL_LIGHT) {
                 DirectionalLight *dl = dynamic_cast<DirectionalLight *>(light.get());
-                shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
-                // shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
+                // shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
+                shader.SetUniformLocation(dl->direction.data(), VECTOR3, 1, "lightDir");
                 shader.SetUniformLocation(dl->radiance.data(), VECTOR3, 1, "lightRadiance");
             } else if (light->type == POINT_LIGHT) {
                 PointLight *pl = dynamic_cast<PointLight *>(light.get());

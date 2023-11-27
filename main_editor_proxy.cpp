@@ -11,8 +11,10 @@
 
 namespace Vernon {
 
-MainEditorProxy::MainEditorProxy() : is_inited(false), memo(10), cur_state(ObjectEditMode) {
+MainEditorProxy::MainEditorProxy()
+    : is_inited(false), current_editor_mode(ModelingMode), memo(10), cur_state(ObjectEditMode) {
     scene.reset(new Scene());
+    registerEditorModeConfig();
     transition<const Eigen::Vector2f &>(
         ObjectEditMode, VernonMouseEvent(Qt::NoModifier, Qt::LeftButton, MousePress), ObjectEditMode,
         [this](const Eigen::Vector2f &screen_pos) -> bool { return tryToSelectObject(screen_pos); })
@@ -823,13 +825,354 @@ void MainEditorProxy::resize(int w, int h) {
     dynamic_cast<OrthographicCamera *>(bottom_camera)->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
 }
 
+void MainEditorProxy::registerEditorModeConfig() {
+    editor_mode_config[ModelingMode] = [this]() { modelingModeConfig(); };
+    editor_mode_config[SimulationMode] = [this]() { simulationModeConfig(); };
+}
+
+void MainEditorProxy::modelingModeConfig() {
+    Render::RenderPassHandle shadow_pass =
+        scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
+    // GBufferPass *gbuffer_pass = scene->render_graph.buildPass<GBufferPass, GLuint, Scene
+    // *>(shadow_pass->getShadowTexture(0), scene.get());
+    Render::RenderPassHandle background_pass =
+        scene->render_graph.buildPass<Render::EnvironmentPass>("scene_background_pass");
+    Render::RenderPassHandle customed_pass =
+        scene->render_graph.buildPass<Render::CustomedRenderPass>("model_editor_pass");
+    scene->render_graph.getPass<Render::CustomedRenderPass>(customed_pass)->render_func = [this]() {
+        for (auto &obj_id : selected_obj_group) {
+            scene->getObjects()[obj_id]->renderSilhouette(scene.get());
+        }
+        for (auto &v_group : selected_vertex_group) {
+            int obj_id = v_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f), scene.get());
+        }
+        for (auto &e_group : selected_edge_group) {
+            int obj_id = e_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
+        }
+        for (auto &f_group : selected_face_group) {
+            int obj_id = f_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
+        }
+        for (auto &v_group : highlight_vertex_group) {
+            int obj_id = v_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
+        }
+        for (auto &e_group : highlight_edge_group) {
+            int obj_id = e_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
+        }
+        for (auto &f_group : highlight_face_group) {
+            int obj_id = f_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
+        }
+    };
+    Render::RenderPassHandle forward_pass =
+        scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+    scene->render_graph.addDependency(shadow_pass, background_pass);
+    scene->render_graph.addDependency(background_pass, customed_pass);
+    scene->render_graph.addDependency(customed_pass, forward_pass);
+    scene->render_graph.finalize();
+    // default light
+    //    Eigen::Vector3f pos(0, 80, 80);
+    //    Eigen::Vector3f intensity(5000, 5000, 5000);
+    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
+    // cave light
+    // Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    // Eigen::Vector3f radiance(20, 20, 20);
+    // Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    // std::unique_ptr<DirectionalLight> default_light(
+    //         new DirectionalLight(radiance, lightDir, pos));
+
+    // pbr light
+    Eigen::Vector3f pos(30, 30, 30);
+    Eigen::Vector3f radiance(0.8, 0.8, 0.8);
+    Eigen::Vector3f lightDir(-1, -1, -1);
+    std::unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+
+    // Eigen::Vector3f pos(0, 300, 300);
+    // Eigen::Vector3f intensity(10000, 10000, 10000);
+    // Eigen::Vector3f radiance(2, 2, 2);
+    // Eigen::Vector3f lightDir(0, -1, -1);
+    // unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    // spolt light
+    // unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
+    //                                                     Eigen::Vector3f(0, -1, -1),
+    //                                                     Eigen::Vector3f(9000, 9000, 9000),
+    //                                                     glm::cos(glm::radians(12.5f)),
+    //                                                     glm::cos(glm::radians(17.5f))));
+    // terrain light
+    // Eigen::Vector3f pos(0, 300, 300);
+    // Eigen::Vector3f radiance(5, 5, 5);
+    // Eigen::Vector3f lightDir(0, -1, -1);
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    scene->AddLight(std::move(default_light));
+    float z_near = 0.1f;
+    float z_far = 1000.0f;
+    float aspect = static_cast<float>(width()) / height();
+    // default camera
+    std::unique_ptr<PerspectiveCamera> default_camera =
+        std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
+    default_camera->setPerspective(45.0f, width(), height(), z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> front_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 500.0f), Eigen::Vector3f::Zero());
+    front_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> back_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -500.0f), Eigen::Vector3f::Zero());
+    back_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> left_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(-500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+    left_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> right_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+    right_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> top_viewer = std::make_unique<OrthographicCamera>(
+        Eigen::Vector3f(0.0f, 500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
+    top_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> bottom_viewer = std::make_unique<OrthographicCamera>(
+        Eigen::Vector3f(0.0f, -500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
+    bottom_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    scene->addCamera(std::move(default_camera), "Default Viewer");
+    scene->addCamera(std::move(front_viewer), "Front Viewer");
+    scene->addCamera(std::move(back_viewer), "Back Viewer");
+    scene->addCamera(std::move(left_viewer), "Left Viewer");
+    scene->addCamera(std::move(right_viewer), "Right Viewer");
+    scene->addCamera(std::move(top_viewer), "Top Viewer");
+    scene->addCamera(std::move(bottom_viewer), "Bottom Viewer");
+
+    scene->setActiveCamera("Default Viewer");
+    // cave camera
+    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(4.18927, 1.0313, 2.07331),
+    //                                                               Eigen::Vector3f(2.92191, 0.98, 1.55037));
+    //     camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    //     Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    //     camera.direction = (target - camera.position).normalized();
+
+    // pbr camera
+    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(0.0f, 80, 300),
+    //                                                               Eigen::Vector3f(0.0f, 0.0f, -1.0f));
+    // camera.position = Eigen::Vector3f(0.0f, 80, 300);
+    // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    coordinator = std::make_unique<CoordinateComponentor>(scene.get());
+}
+
+void MainEditorProxy::simulationModeConfig() {
+    std::vector<std::string> faces{
+        vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
+        vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
+    };
+    // vector<std::string> faces{
+    //     "models/cubemap/Skybox/posx.jpg",
+    //     "models/cubemap/Skybox/negx.jpg",
+    //     "models/cubemap/Skybox/posy.jpg",
+    //     "models/cubemap/Skybox/negy.jpg",
+    //     "models/cubemap/Skybox/posz.jpg",
+    //     "models/cubemap/Skybox/negz.jpg",
+    // };
+    // vector<std::string> faces{
+    //     "models/cubemap/Indoor/posx.jpg",
+    //     "models/cubemap/Indoor/negx.jpg",
+    //     "models/cubemap/Indoor/posy.jpg",
+    //     "models/cubemap/Indoor/negy.jpg",
+    //     "models/cubemap/Indoor/posz.jpg",
+    //     "models/cubemap/Indoor/negz.jpg",
+    // };
+    // vector<std::string> faces{
+    //     "models/cubemap/GraceCathedral/posx.jpg",
+    //     "models/cubemap/GraceCathedral/negx.jpg",
+    //     "models/cubemap/GraceCathedral/posy.jpg",
+    //     "models/cubemap/GraceCathedral/negy.jpg",
+    //     "models/cubemap/GraceCathedral/posz.jpg",
+    //     "models/cubemap/GraceCathedral/negz.jpg",
+    // };
+    // vector<std::string> faces{
+    //     "models/cubemap/CornellBox/posx.jpg",
+    //     "models/cubemap/CornellBox/negx.jpg",
+    //     "models/cubemap/CornellBox/posy.jpg",
+    //     "models/cubemap/CornellBox/negy.jpg",
+    //     "models/cubemap/CornellBox/posz.jpg",
+    //     "models/cubemap/CornellBox/negz.jpg",
+    // };
+
+    Render::RenderPassHandle shadow_pass =
+        scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
+    // GBufferPass *gbuffer_pass = scene->render_graph.buildPass<GBufferPass, GLuint, Scene
+    // *>(shadow_pass->getShadowTexture(0), scene.get());
+    Render::RenderPassHandle customed_pass =
+        scene->render_graph.buildPass<Render::CustomedRenderPass>("model_editor_pass");
+    scene->render_graph.getPass<Render::CustomedRenderPass>(customed_pass)->render_func = [this]() {
+        for (auto &obj_id : selected_obj_group) {
+            scene->getObjects()[obj_id]->renderSilhouette(scene.get());
+        }
+        for (auto &v_group : selected_vertex_group) {
+            int obj_id = v_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f), scene.get());
+        }
+        for (auto &e_group : selected_edge_group) {
+            int obj_id = e_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
+        }
+        for (auto &f_group : selected_face_group) {
+            int obj_id = f_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
+        }
+        for (auto &v_group : highlight_vertex_group) {
+            int obj_id = v_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
+        }
+        for (auto &e_group : highlight_edge_group) {
+            int obj_id = e_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
+        }
+        for (auto &f_group : highlight_face_group) {
+            int obj_id = f_group.first;
+            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
+                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
+        }
+    };
+    Render::RenderPassHandle cubemap_pass =
+        scene->render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    Render::RenderPassHandle forward_pass = scene->render_graph.buildPass<Render::ForwardRenderPass>("forward_pass");
+    // Render::RenderPassHandle post_pass =
+    //     scene->render_graph.buildPass<Render::CustomedRenderPass>("post_pass");
+    // scene->render_graph.getPass<Render::CustomedRenderPass>(customed_pass)->render_func = [this]() {
+    // }
+    scene->render_graph.addDependency(shadow_pass, customed_pass);
+    scene->render_graph.addDependency(customed_pass, cubemap_pass);
+    scene->render_graph.addDependency(cubemap_pass, forward_pass);
+    // scene->render_graph.addDependency(forward_pass, post_pass);
+    scene->render_graph.finalize();
+    // default light
+    //    Eigen::Vector3f pos(0, 80, 80);
+    //    Eigen::Vector3f intensity(5000, 5000, 5000);
+    //    Eigen::Vector3f lightDir(0, -1, -1);
+    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
+    // cave light
+    // Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
+    // Eigen::Vector3f radiance(20, 20, 20);
+    // Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
+    // std::unique_ptr<DirectionalLight> default_light(
+    //         new DirectionalLight(radiance, lightDir, pos));
+
+    // pbr light
+    Eigen::Vector3f pos(30, 30, 30);
+    Eigen::Vector3f radiance(0.8, 0.8, 0.8);
+    Eigen::Vector3f lightDir(-1, -1, -1);
+    std::unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+
+    // Eigen::Vector3f pos(0, 300, 300);
+    // Eigen::Vector3f intensity(10000, 10000, 10000);
+    // Eigen::Vector3f radiance(2, 2, 2);
+    // Eigen::Vector3f lightDir(0, -1, -1);
+    // unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    // spolt light
+    // unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
+    //                                                     Eigen::Vector3f(0, -1, -1),
+    //                                                     Eigen::Vector3f(9000, 9000, 9000),
+    //                                                     glm::cos(glm::radians(12.5f)),
+    //                                                     glm::cos(glm::radians(17.5f))));
+    // terrain light
+    // Eigen::Vector3f pos(0, 300, 300);
+    // Eigen::Vector3f radiance(5, 5, 5);
+    // Eigen::Vector3f lightDir(0, -1, -1);
+    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
+    scene->AddLight(std::move(default_light));
+    float z_near = 0.1f;
+    float z_far = 1000.0f;
+    float aspect = static_cast<float>(width()) / height();
+    // default camera
+    std::unique_ptr<PerspectiveCamera> default_camera =
+        std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
+    default_camera->setPerspective(45.0f, width(), height(), z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> front_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 500.0f), Eigen::Vector3f::Zero());
+    front_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> back_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -500.0f), Eigen::Vector3f::Zero());
+    back_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> left_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(-500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+    left_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> right_viewer =
+        std::make_unique<OrthographicCamera>(Eigen::Vector3f(500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
+    right_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> top_viewer = std::make_unique<OrthographicCamera>(
+        Eigen::Vector3f(0.0f, 500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
+    top_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    std::unique_ptr<OrthographicCamera> bottom_viewer = std::make_unique<OrthographicCamera>(
+        Eigen::Vector3f(0.0f, -500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
+    bottom_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
+
+    scene->addCamera(std::move(default_camera), "Default Viewer");
+    scene->addCamera(std::move(front_viewer), "Front Viewer");
+    scene->addCamera(std::move(back_viewer), "Back Viewer");
+    scene->addCamera(std::move(left_viewer), "Left Viewer");
+    scene->addCamera(std::move(right_viewer), "Right Viewer");
+    scene->addCamera(std::move(top_viewer), "Top Viewer");
+    scene->addCamera(std::move(bottom_viewer), "Bottom Viewer");
+
+    scene->setActiveCamera("Default Viewer");
+    // cave camera
+    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(4.18927, 1.0313, 2.07331),
+    //                                                               Eigen::Vector3f(2.92191, 0.98, 1.55037));
+    //     camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
+    //     Eigen::Vector3f target(2.92191, 0.98, 1.55037);
+    //     camera.direction = (target - camera.position).normalized();
+
+    // pbr camera
+    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(0.0f, 80, 300),
+    //                                                               Eigen::Vector3f(0.0f, 0.0f, -1.0f));
+    // camera.position = Eigen::Vector3f(0.0f, 80, 300);
+    // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    coordinator = std::make_unique<CoordinateComponentor>(scene.get());
+}
+
+void MainEditorProxy::editorConfigClear() {
+    scene->removeAllCamera();
+    scene->removeAllLight();
+    scene->clearRenderGraph();
+}
+
 void MainEditorProxy::switchEditMode(MainEditorState mode) { cur_state = mode; }
 
 int MainEditorProxy::width() { return window->width(); }
 int MainEditorProxy::height() { return window->height(); }
 
 bool MainEditorProxy::tryToSelectObject(const Eigen::Vector2f &screen_pos, bool increment) {
-    std::cout << "mouse left press=" << screen_pos << std::endl;
     cur_cursor_pos = screen_pos;
     if (!increment)
         selected_obj_group.clear();
@@ -1382,198 +1725,28 @@ void MainEditorProxy::setPropertyWidget(QWidget *widget) { property_widget = wid
 
 void MainEditorProxy::setHierarchyWidget(PrimitiveHierarchy *widget) { hierarchy_widget = widget; }
 
+void MainEditorProxy::switchEditorFunction(EditorFunctionMode mode) {
+    if (current_editor_mode == mode)
+        return;
+    current_editor_mode = mode;
+    editorConfigClear();
+    editor_mode_config[mode]();
+}
+
 void MainEditorProxy::initScene() {
     if (is_inited)
         return;
     scene->initScene();
     // initilized default materials
     Render::MaterialLibrary::instance().initMaterialLibrary();
-    // config render Pass
-    std::vector<std::string> faces{
-        vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
-    };
-    // vector<std::string> faces{
-    //     "models/cubemap/Skybox/posx.jpg",
-    //     "models/cubemap/Skybox/negx.jpg",
-    //     "models/cubemap/Skybox/posy.jpg",
-    //     "models/cubemap/Skybox/negy.jpg",
-    //     "models/cubemap/Skybox/posz.jpg",
-    //     "models/cubemap/Skybox/negz.jpg",
-    // };
-    // vector<std::string> faces{
-    //     "models/cubemap/Indoor/posx.jpg",
-    //     "models/cubemap/Indoor/negx.jpg",
-    //     "models/cubemap/Indoor/posy.jpg",
-    //     "models/cubemap/Indoor/negy.jpg",
-    //     "models/cubemap/Indoor/posz.jpg",
-    //     "models/cubemap/Indoor/negz.jpg",
-    // };
-    // vector<std::string> faces{
-    //     "models/cubemap/GraceCathedral/posx.jpg",
-    //     "models/cubemap/GraceCathedral/negx.jpg",
-    //     "models/cubemap/GraceCathedral/posy.jpg",
-    //     "models/cubemap/GraceCathedral/negy.jpg",
-    //     "models/cubemap/GraceCathedral/posz.jpg",
-    //     "models/cubemap/GraceCathedral/negz.jpg",
-    // };
-    // vector<std::string> faces{
-    //     "models/cubemap/CornellBox/posx.jpg",
-    //     "models/cubemap/CornellBox/negx.jpg",
-    //     "models/cubemap/CornellBox/posy.jpg",
-    //     "models/cubemap/CornellBox/negy.jpg",
-    //     "models/cubemap/CornellBox/posz.jpg",
-    //     "models/cubemap/CornellBox/negz.jpg",
-    // };
-
-    Render::CascadedShadowMapPass *shadow_pass =
-        scene->render_graph.buildPass<Render::CascadedShadowMapPass, const std::string_view &, int, int, int>(
-            "shadow_pass", 2048, 2048, 1);
-    // GBufferPass *gbuffer_pass = scene->render_graph.buildPass<GBufferPass, GLuint, Scene
-    // *>(shadow_pass->getShadowTexture(0), scene.get());
-    scene->render_graph.buildPass<Render::EnvironmentPass, const std::string_view &>("scene_background_pass");
-    Render::CustomedRenderPass *customed_pass =
-        scene->render_graph.buildPass<Render::CustomedRenderPass, const std::string_view &>("model_editor_pass");
-    customed_pass->render_func = [this]() {
-        for (auto &obj_id : selected_obj_group) {
-            scene->getObjects()[obj_id]->renderSilhouette(scene.get());
-        }
-        for (auto &v_group : selected_vertex_group) {
-            int obj_id = v_group.first;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 1.0f, 0.0f), scene.get());
-        }
-        for (auto &e_group : selected_edge_group) {
-            int obj_id = e_group.first;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
-        }
-        for (auto &f_group : selected_face_group) {
-            int obj_id = f_group.first;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
-        }
-        for (auto &v_group : highlight_vertex_group) {
-            int obj_id = v_group.first;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightVertices(v_group.second, Eigen::Vector3f(1.0f, 0.56f, 0.0f), scene.get());
-        }
-        for (auto &e_group : highlight_edge_group) {
-            int obj_id = e_group.first;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightEdges(e_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
-        }
-        for (auto &f_group : highlight_face_group) {
-            int obj_id = f_group.first;
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
-                ->hightlightFaces(f_group.second, Eigen::Vector3f(1.0, 0.0, 0.0), scene.get());
-        }
-    };
-    // scene->render_graph.buildPass<CubeMapEnvironmentPass, const std::vector<std::string> &, Scene *>(faces,
-    // scene.get());
-    scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
-    // default light
-    //    Eigen::Vector3f pos(0, 80, 80);
-    //    Eigen::Vector3f intensity(5000, 5000, 5000);
-    //    Eigen::Vector3f lightDir(0, -1, -1);
-    //    unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
-    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(intensity, lightDir, pos));
-    // cave light
-    //     Eigen::Vector3f pos(-0.45, 5.40507, 0.637043);
-    //     Eigen::Vector3f radiance(20, 20, 20);
-    //     Eigen::Vector3f lightDir(0.39048811, -0.89896828, 0.19843153);
-    //     unique_ptr<DirectionalLight> default_light(
-    //            new DirectionalLight(radiance, lightDir, pos));
-
-    // pbr light
-    Eigen::Vector3f pos(30, 30, 30);
-    Eigen::Vector3f radiance(0.8, 0.8, 0.8);
-    Eigen::Vector3f lightDir(-1, -1, -1);
-    std::unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
-
-    // Eigen::Vector3f pos(0, 300, 300);
-    // Eigen::Vector3f intensity(10000, 10000, 10000);
-    // Eigen::Vector3f radiance(2, 2, 2);
-    // Eigen::Vector3f lightDir(0, -1, -1);
-    // unique_ptr<PointLight> default_light(new PointLight(intensity, pos));
-    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
-    // spolt light
-    // unique_ptr<SpotLight> default_light(new SpotLight(Eigen::Vector3f(0, 300, 300),
-    //                                                     Eigen::Vector3f(0, -1, -1),
-    //                                                     Eigen::Vector3f(9000, 9000, 9000),
-    //                                                     glm::cos(glm::radians(12.5f)),
-    //                                                     glm::cos(glm::radians(17.5f))));
-    // terrain light
-    // Eigen::Vector3f pos(0, 300, 300);
-    // Eigen::Vector3f radiance(5, 5, 5);
-    // Eigen::Vector3f lightDir(0, -1, -1);
-    // unique_ptr<DirectionalLight> default_light(new DirectionalLight(radiance, lightDir, pos));
-    scene->AddLight(std::move(default_light));
-    float z_near = 0.1f;
-    float z_far = 1000.0f;
-    float aspect = static_cast<float>(width()) / height();
-    // default camera
-    std::unique_ptr<PerspectiveCamera> default_camera =
-        std::make_unique<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
-    default_camera->setPerspective(45.0f, width(), height(), z_near, z_far);
-
-    std::unique_ptr<OrthographicCamera> front_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, 500.0f), Eigen::Vector3f::Zero());
-    front_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
-
-    std::unique_ptr<OrthographicCamera> back_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(0.0f, 0.0f, -500.0f), Eigen::Vector3f::Zero());
-    back_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
-
-    std::unique_ptr<OrthographicCamera> left_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(-500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
-    left_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
-
-    std::unique_ptr<OrthographicCamera> right_viewer =
-        std::make_unique<OrthographicCamera>(Eigen::Vector3f(500.0f, 0.0f, 0.0f), Eigen::Vector3f::Zero());
-    right_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
-
-    std::unique_ptr<OrthographicCamera> top_viewer = std::make_unique<OrthographicCamera>(
-        Eigen::Vector3f(0.0f, 500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, -1.0));
-    top_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
-
-    std::unique_ptr<OrthographicCamera> bottom_viewer = std::make_unique<OrthographicCamera>(
-        Eigen::Vector3f(0.0f, -500.0f, 0.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0, 0.0, 1.0));
-    bottom_viewer->setOrth(-2.0 * aspect, 2.0 * aspect, -2.0, 2.0, z_near, z_far);
-
-    scene->addCamera(std::move(default_camera), "Default Viewer");
-    scene->addCamera(std::move(front_viewer), "Front Viewer");
-    scene->addCamera(std::move(back_viewer), "Back Viewer");
-    scene->addCamera(std::move(left_viewer), "Left Viewer");
-    scene->addCamera(std::move(right_viewer), "Right Viewer");
-    scene->addCamera(std::move(top_viewer), "Top Viewer");
-    scene->addCamera(std::move(bottom_viewer), "Bottom Viewer");
-
-    scene->setActiveCamera("Default Viewer");
-    // cave camera
-    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(4.18927, 1.0313, 2.07331),
-    //                                                               Eigen::Vector3f(2.92191, 0.98, 1.55037));
-    //     camera.position = Eigen::Vector3f(4.18927, 1.0313, 2.07331);
-    //     Eigen::Vector3f target(2.92191, 0.98, 1.55037);
-    //     camera.direction = (target - camera.position).normalized();
-
-    // pbr camera
-    // std::unique_ptr<Camera> cave_camera = std::make_unique<Camera>(Eigen::Vector3f(0.0f, 80, 300),
-    //                                                               Eigen::Vector3f(0.0f, 0.0f, -1.0f));
-    // camera.position = Eigen::Vector3f(0.0f, 80, 300);
-    // camera.direction = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
-    coordinator = std::make_unique<CoordinateComponentor>(scene.get());
+    editor_mode_config[current_editor_mode]();
     VernonTimer::sceneStartup();
     is_inited = true;
 }
 
 void MainEditorProxy::render() {
-    auto begin = std::chrono::steady_clock::now();
-    auto begin_ms = std::chrono::duration_cast<std::chrono::milliseconds>(begin.time_since_epoch());
+    auto begin = std::chrono::high_resolution_clock::now();
+    auto begin_ms = std::chrono::duration_cast<std::chrono::microseconds>(begin.time_since_epoch());
     VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     VernonOpenGLBackend.glEnable(GL_PROGRAM_POINT_SIZE);
@@ -1586,20 +1759,23 @@ void MainEditorProxy::render() {
     if (coordinator && transform_mode) {
         coordinator->render();
     }
-    QPainter painter(window);
-    painter.beginNativePainting();
-    QFont font;
-    font.setPointSize(16);
-    painter.setFont(font);
-    painter.setPen(Qt::white);
-    for (int i = 0; i < text_on_window.size(); ++i) {
-        QPointF textPosition(10, height() - 20 * (text_on_window.size() - i));
-        painter.drawText(textPosition, QString(text_on_window[i].data()));
-    }
-    painter.endNativePainting();
-    auto end = std::chrono::steady_clock::now();
-    auto end_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end.time_since_epoch());
-    // printf("fps=%f\n", 1000.0 / (end_ms.count() - begin_ms.count()));
+    // font render will lead to artifact, disable it now
+    // QPainter painter;
+    // painter.begin(window);
+    // QFont font;
+    // font.setPointSize(12);
+    // painter.setFont(font);
+    // painter.setPen(Qt::white);
+    // for (int i = 0; i < text_on_window.size(); ++i) {
+    //     QPointF textPosition(10, height() - 20 * (text_on_window.size() - i));
+    //     painter.drawText(textPosition, QString(text_on_window[i].data()));
+    // }
+    // auto end = std::chrono::high_resolution_clock::now();
+    // auto end_ms = std::chrono::duration_cast<std::chrono::microseconds>(end.time_since_epoch());
+    // std::string tmp_str = "FPS:" + std::to_string(1000000.0 / (end_ms.count() - begin_ms.count()));
+    // QPointF textPosition(10, 20);
+    // painter.drawText(textPosition, QString(tmp_str.data()));
+    // painter.end();
 }
 
 // FSM
