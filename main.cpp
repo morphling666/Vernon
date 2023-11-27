@@ -35,9 +35,6 @@ int main(int argc, char *argv[]) {
         qApp->setStyleSheet(ts.readAll());
     }
 
-    //    MainEditor w;
-    //    // maximized window
-    //    w.showMaximized();
     MainEditorWindow w;
     w.showMaximized();
     return a.exec();

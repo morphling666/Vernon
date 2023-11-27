@@ -9,60 +9,33 @@
 namespace Vernon {
 namespace Render {
 
-template <typename... Args> class RenderPassFactory {
-public:
-    static RenderPassFactory &instance() {
-        static RenderPassFactory factory;
-        return factory;
-    }
-    void *getObject(const std::string &cls_name, Args &&...args) {
-        if (construct_func_map.find(cls_name) == construct_func_map.end())
-            return nullptr;
-        return construct_func_map[cls_name](std::forward<Args>(args)...);
-    }
-    void registerClass(const std::string &cls_name, std::function<void *(Args &&...)> func) {
-        construct_func_map[cls_name] = func;
-    }
-
-private:
-    RenderPassFactory() {}
-    std::unordered_map<std::string, std::function<void *(Args &&...)>> construct_func_map;
-};
-
-template <typename T, typename... Args> class RenderPassCreator {
-public:
-    struct RegisterHelper {
-        RegisterHelper() { RenderPassFactory<Args...>::instance().registerClass(typeid(T).name(), constructObject); }
-    };
-    static T *constructObject(Args &&...args) { return new T(std::forward<Args>(args)...); }
-
-private:
-    RegisterHelper cls_register;
-};
-
-void registerRenderPasses();
-
 class RenderGraph {
 public:
     RenderGraph();
     void setFixedThreadNumber(int thread_num);
-    template <typename T, typename... Args> T *buildPass(Args &&...args) {
-        T *pass = (T *)RenderPassFactory<Args...>::instance().getObject(typeid(T).name(), std::forward<Args>(args)...);
-        if (pass == nullptr) {
+    inline RenderPassHandle allocateHandle() { return Utils::firstMissingNonNegative(used_handles); }
+    template <typename T, typename... Args> RenderPassHandle buildPass(Args &&...args) {
+        RenderPassHandle handle = allocateHandle();
+        render_pass_map[handle] = std::make_shared<T>(std::forward<Args>(args)...);
+        render_graph.addNode(handle);
+        used_handles.insert(handle);
+        return handle;
+    }
+    template <typename T> std::shared_ptr<T> getPass(const std::string_view &name) {
+        if (!name_to_handle.count(name)) {
             printf("not find render pass\n");
             return nullptr;
         }
-        render_sequence.emplace_back(pass->name());
-        render_pass_map[pass->name()] = pass;
-        return pass;
+        return std::dynamic_pointer_cast<T>(render_pass_map[name_to_handle[name]]);
     }
-    template <typename T> T *getPass(const std::string_view &name) {
-        if (render_pass_map.find(name) == render_pass_map.end()) {
+    template <typename T> std::shared_ptr<T> getPass(RenderPassHandle handle) {
+        if (!render_pass_map.count(handle)) {
             printf("not find render pass\n");
             return nullptr;
         }
-        return (T *)render_pass_map[name];
+        return std::dynamic_pointer_cast<T>(render_pass_map[handle]);
     }
+    void addDependency(RenderPassHandle depender, RenderPassHandle dependee);
     void clear();
     void finalize();
     void render(Scene *scene);
@@ -70,9 +43,11 @@ public:
 
 protected:
     int thread_num;
-    std::list<std::string_view> render_sequence;
-    std::unordered_map<std::string_view, RenderPass *> render_pass_map;
-    Utils::Graph<std::string_view> render_graph;
+    std::vector<RenderPassHandle> render_sequence;
+    std::unordered_map<std::string_view, RenderPassHandle> name_to_handle;
+    std::unordered_set<RenderPassHandle> used_handles;
+    std::unordered_map<RenderPassHandle, std::shared_ptr<RenderPass>> render_pass_map;
+    Utils::DirectedGraph<RenderPassHandle> render_graph;
 };
 
 } // namespace Render

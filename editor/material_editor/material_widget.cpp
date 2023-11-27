@@ -36,7 +36,9 @@ void MaterialWidget::initializeGL() {
         scene->addCamera(std::move(default_camera), "Default Viewer");
 
         scene->setActiveCamera("Default Viewer");
-
+        Render::RenderPassHandle forward_pass =
+            scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+        scene->render_graph.finalize();
         // shared_ptr<PolygonMesh> sphere = make_shared<PolygonMesh>("models/sphere/sphere.obj");
         std::shared_ptr<Geometry::PolygonMesh> sphere =
             std::make_shared<Geometry::PolygonMesh>("models/capsule/capsule.obj");
@@ -49,24 +51,7 @@ void MaterialWidget::initializeGL() {
 }
 
 void MaterialWidget::setMaterial(const std::shared_ptr<Render::Material> &material) {
-    std::cout << "set material" << material << std::endl;
     std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(0))->applyMaterial(material);
-    std::cout << "set material end" << std::endl;
-    //    float fps = 30;
-    //    double interval = 1000.0 / fps;
-    //    double timestamp = 0;
-    //    double prev_timpstamp = 0;
-    //    while (true) {
-    //        auto now = chrono::system_clock::now();
-    //        auto ms =
-    //            chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
-    //        timestamp = ms.count();
-    //        if (timestamp - prev_timpstamp >
-    //            static_cast<unsigned long long>(interval)) {
-    //            repaint();
-    //            prev_timpstamp = timestamp;
-    //        }
-    //    }
     repaint();
 }
 
