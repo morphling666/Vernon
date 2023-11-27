@@ -48,8 +48,9 @@ void MaterialEditor::addChildNode(QTreeWidgetItem *parent, const QString &name) 
 
 void MaterialEditor::compileMaterial() {
     material_name = "customed_material";
-    if (ui->edit_panel->compile(material_name))
-        ui->dispaly_panel->setMaterial(Vernon::Render::MaterialLibrary::instance().getMaterial(material_name));
+    std::shared_ptr<Vernon::Render::Material> material = ui->edit_panel->compile(material_name);
+    if (material)
+        ui->dispaly_panel->setMaterial(material);
 }
 
 void MaterialEditor::moveNodeToEditPanel(const QString &name, const QPoint &pos) {

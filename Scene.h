@@ -113,17 +113,22 @@ public:
             throw std::string("Camera name is not found");
         }
     }
+    void removeAllCamera() {
+        cameras.clear();
+        camera_name_to_id.clear();
+        active_camera = nullptr;
+    }
+    void removeAllLight() {
+        lights.clear();
+        light_name_to_id.clear();
+    }
+    void clearRenderGraph() { render_graph.clear(); }
     void setCurrentWindow(QOpenGLWidget *widget);
     void render();
     void setRenderMode(int mode);
     inline int getRenderMode() { return renderMode; }
     void setRenderOption(bool enable_GI) { enableGlobalIllumination = enable_GI; }
-    void renderEditView();
-    void renderGameView();
-    void enterEditMode() { render_view = EDIT_VIEW; }
-    void enterGameMode() { render_view = GAME_VIEW; }
     void initScene();
-    void initEditView();
 
     inline Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &proj_vec) {
         return active_camera->NDCSpaceToWorldSpace(proj_vec);
@@ -187,7 +192,6 @@ public:
 
 private:
     int renderMode;
-    RenderView render_view = GAME_VIEW;
     bool enableGlobalIllumination;
 
     QOpenGLWidget *current_window;
