@@ -3,8 +3,31 @@ Vernon
 ===
 # Powerful Graphics Engine
 It is a supler powerful engine which supports 3D modeling, material creation, physics simulation and Robotics control.
+Below is some examples of current functionality like generating UV, modeling Pikchu, terrian generation and material Editor.
 
-![image](./backup/modeling.png)
+<img src="./screenshot/pikachu_half.png" width="300">
+<img src="./screenshot/marry_glossy.png" width="300">
+<img src="./screenshot/ssr.png" width="300">
+<img src="./screenshot/terrian.png" width="300">
+<img src="./screenshot/sphere_uv.png" width="300">
+<img src="./screenshot/material_editor_pbr.png" width="300">
+
+## Windows Build
+### Install the tools
+first make sure you have install qt6 opensource version. Use vcpkg to install package
+```
+$ vcpkg install eigen opencv jsoncpp tinyxml2
+```
+cmake:
+```
+$ mkdir build && cd build
+$ cmake ..
+$ make -j4
+```
+if you have installed visual studio. you can directly try:
+```
+$ ./setup.bat build
+```
 ## MACOS Build
 ### Install the tools
 first make sure you have install qt6 opensource version.
