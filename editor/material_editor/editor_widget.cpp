@@ -678,7 +678,7 @@ void EditorWidget::updateConnection(Connector *src, Connector *dst) {
     std::cout << "update connection end" << std::endl;
 }
 
-bool EditorWidget::compile(const std::string &mat_name) {
+std::shared_ptr<Render::Material> EditorWidget::compile(const std::string &mat_name) {
     for (auto &node : nodes) {
         node.second->material_node->codeClear();
     }
@@ -724,7 +724,7 @@ bool EditorWidget::compile(const std::string &mat_name) {
         if (!nodes[node_id]->material_node->connectionCheck(connection_vector)) {
             std::cout << "compile failed, " << nodes[node_id]->name << " input type not consistent with connection"
                       << std::endl;
-            return false;
+            return nullptr;
         }
         nodes[node_id]->material_node->dumpUniformParameters(material->uniform_attrs);
     }
@@ -756,8 +756,8 @@ bool EditorWidget::compile(const std::string &mat_name) {
     // std::cout<<frag_shader<<std::endl;
     material->setShader(frag_shader);
     // MaterialFactory::registerMaterial(mat_name, material);
-    Render::MaterialLibrary::instance().registerMaterial(mat_name, material);
-    return true;
+    // Render::MaterialLibrary::instance().registerMaterial(mat_name, material);
+    return material;
 }
 
 EditorWidget::~EditorWidget() {
