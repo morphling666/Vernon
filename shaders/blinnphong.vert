@@ -38,7 +38,7 @@ void main()
 //    skinMatrix = jointSize * skinMatrix;
 //    skinMatrix = mat4(1.0);
     gl_Position = projection * view * model * skinMatrix * vec4(aPos, 1.0);
-    //outNormal = vec4(model * skinMatrix * vec4(inNormal, 0.0)).xyz;
+    // outNormal = vec4(model * skinMatrix * vec4(inNormal, 0.0)).xyz;
     outNormal = mat3(transpose(inverse(model))) * inNormal;
     outPos = vec4(model * skinMatrix * vec4(aPos, 1.0)).xyz;
     texCoord = inTex;

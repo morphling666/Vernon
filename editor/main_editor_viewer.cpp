@@ -1,8 +1,5 @@
 #include "main_editor_viewer.h"
-#include "geometry/cube.h"
-#include "geometry/plane.h"
-#include "geometry/sphere.h"
-// #include "ui_main_editor.h"
+#include "backends/vernon_impl_qt.h"
 #include <QContextMenuEvent>
 #include <QThread>
 #include <QTimer>
@@ -56,12 +53,12 @@ MainEditorViewer::MainEditorViewer(MainEditorProxy &proxy_, QWidget *parent)
 void MainEditorViewer::initializeGL() {
     initializeOpenGLFunctions();
     // glPointSize(5.0);
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+    VernonOpenGLBackend.glEnable(GL_BLEND);
+    VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     // glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
     // glEnable(GL_LINE_SMOOTH);
-    glEnable(GL_CULL_FACE);
+    VernonOpenGLBackend.glEnable(GL_CULL_FACE);
     // glCullFace(GL_BACK);
     // glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     // QSurfaceFormat sf = QOpenGLContext::currentContext()->format();
