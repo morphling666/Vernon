@@ -31,8 +31,7 @@ void MainEditorWindow::setupToolBars() {
     // mode_box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     QStringList modes;
     modes << "modeling"
-          << "animation"
-          << "gaming";
+          << "simulation";
     mode_box->addItems(modes);
 
     open_tool = new QToolButton;
@@ -197,13 +196,17 @@ void MainEditorWindow::setupPropertyWidget() {
 }
 
 void MainEditorWindow::setupSignalSlot() {
+    // action signal
     connect(ui->actionLoad_Object, SIGNAL(triggered()), this, SLOT(loadObject()));
     connect(ui->actionLoad_Points_Cloud, SIGNAL(triggered()), this, SLOT(loadObject()));
     connect(ui->actionLoad_GLTF, SIGNAL(triggered()), this, SLOT(loadGLTF()));
     connect(ui->actionImport_Image, SIGNAL(triggered()), this, SLOT(importImagePlane()));
     connect(ui->actionGlobal_Illumin, SIGNAL(triggered()), this, SLOT(setRenderOption()));
     connect(ui->actionsubdivision, SIGNAL(triggered()), this, SLOT(meshSubdivision()));
-
+    connect(ui->actionCreate_Material, SIGNAL(triggered()), this, SLOT(createMaterial()));
+    // mode box signal
+    connect(mode_box, SIGNAL(currentIndexChanged(int)), this, SLOT(switchFunctionMode()));
+    // tool bar signal
     connect(open_tool, SIGNAL(clicked()), this, SLOT(loadObject()));
     connect(save_tool, SIGNAL(clicked()), this, SLOT(saveObject()));
 
@@ -405,10 +408,22 @@ void MainEditorWindow::setRenderOption() {
     perspective_widget->display_window->repaint();
 }
 
-void MainEditorWindow::create_material() {
+void MainEditorWindow::createMaterial() {
     if (!material_editor)
         material_editor = new MaterialEditor(this);
     material_editor->showMaximized();
+}
+
+void MainEditorWindow::switchFunctionMode() {
+    QString mode_str = mode_box->currentText();
+    std::unordered_map<QString, Vernon::EditorFunctionMode> function_mode;
+    function_mode["modeling"] = Vernon::ModelingMode;
+    function_mode["simulation"] = Vernon::SimulationMode;
+    if (function_mode.count(mode_str)) {
+        std::cout << "mode_str=" << mode_str.toStdString() << std::endl;
+        proxy.switchEditorFunction(function_mode[mode_str]);
+    }
+    perspective_widget->display_window->repaint();
 }
 
 void MainEditorWindow::active_view_stroke() { proxy.activeStroke(Vernon::VIEW_STROKE); }

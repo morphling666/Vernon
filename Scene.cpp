@@ -1,5 +1,6 @@
 #include "editor/main_editor_viewer.h"
 #include "utils/parallel.h"
+
 #include <fstream>
 #include <iostream>
 
@@ -273,8 +274,9 @@ void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
 }
 
 void Scene::initScene() {
-    Render::registerRenderPasses();
-    robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
+    // Render::registerRenderPasses();
+    // robot sim
+    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
     // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
     // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/double_pendulum.urdf");
     // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/compass_gait_limit_cycle.urdf");
@@ -307,8 +309,6 @@ void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name)
     }
 }
 
-void Scene::initEditView() {}
-
 void Scene::setRenderMode(int mode) {
     renderMode = mode;
     // cout<<renderMode<<endl;
@@ -333,27 +333,6 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
-    if (render_view == GAME_VIEW)
-        renderGameView();
-    else if (render_view == EDIT_VIEW)
-        renderEditView();
-}
-
-void Scene::renderEditView() {
-    for (auto &obj : objects) {
-        if (obj.second->trait != Geometry::VOXEL_MESH) {
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->render(this);
-        }
-    }
-}
-
-int render_num = 0;
-
-void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
-    Utils::dumpPixelToFile("runtime_frames/screen" + std::to_string(render_num) + ".jpg", width, height, pixels);
-}
-
-void Scene::renderGameView() {
     faceCulling(active_camera->getViewField());
     render_graph.render(this);
     if (terrain)
@@ -364,13 +343,19 @@ void Scene::renderGameView() {
     }
     if (robot)
         robot->render(this);
-    //    int width = 2 * current_window->width();
-    //    int height = 2 * current_window->height();
-    //    void *pixels = malloc(width * height * 4);
-    //    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-    //    dumpScreenPixels(width, height, GL_BGRA, pixels);
-    //    free(pixels);
-    //    ++render_num;
+    // int width = 2 * current_window->width();
+    // int height = 2 * current_window->height();
+    // void *pixels = malloc(width * height * 4);
+    // glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+    // dumpScreenPixels(width, height, GL_BGRA, pixels);
+    // free(pixels);
+    // ++render_num;
+}
+
+int render_num = 0;
+
+void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels) {
+    Utils::dumpPixelToFile("runtime_frames/screen" + std::to_string(render_num) + ".jpg", width, height, pixels);
 }
 
 void Scene::animationPlay(float ts) {

@@ -27,7 +27,7 @@ public:
     void updateHierarchy();
     ~MainEditorWindow();
     Vernon::MainEditorProxy proxy;
-    MaterialEditor *material_editor;
+    MaterialEditor *material_editor = nullptr;
     QFileSystemModel *dir_model;
 
 private:
@@ -100,7 +100,8 @@ public slots:
     void property_apply();
     void property_reset();
     void setRenderOption();
-    void create_material();
+    void createMaterial();
+    void switchFunctionMode();
     void active_view_stroke();
     void active_engrave_stroke();
     void active_relief_stroke();

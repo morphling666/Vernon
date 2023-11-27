@@ -196,7 +196,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
             } else if (value == "o") {
                 ss >> value;
                 cur_mesh_group_name = value;
-                obj.setMaterialGroup(value, current_mesh_group);
+                // obj.setMaterialGroup(value, current_mesh_group);
             } else {
                 VernonLogging.getLogger("Geometry").VWarning("keyword {} do not support yet", value);
                 continue;
