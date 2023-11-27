@@ -211,6 +211,9 @@ vec3 calcProgCoord() {
     return progCoord;
 }
 
+
+uniform sampler2D TextureSampler2_Sampler;
+
 uniform vec3 BlinnPhongMaterial0_emissive_factor;
 uniform int BlinnPhongMaterial0_illum;
 uniform float BlinnPhongMaterial0_shininess;
@@ -222,9 +225,8 @@ uniform vec3 BlinnPhongMaterial0_specular_color;
 uniform vec3 BlinnPhongMaterial0_occlusion_color;
 uniform vec3 BlinnPhongMaterial0_ambient_color;
 uniform vec4 BlinnPhongMaterial0_base_color_factor;
-uniform vec3 BlinnPhongMaterial0_normal;
 
-vec3 blinnPhong0(vec3 diffuse_color) {
+vec3 blinnPhong0(vec3 normal, vec3 diffuse_color) {
          vec3 light_dir_norm = vec3(0, 0, -1);
          vec3 radiance = vec3(1.0);
          if(lightType == POINT_LIGHT) {
@@ -251,9 +253,9 @@ vec3 blinnPhong0(vec3 diffuse_color) {
          }
 	vec3 kd = diffuse_color;
 	vec3 t, b;
-                 LocalBasis(outNormal, t, b);
-                 vec3 nt = vec3(0, 0, 1);
-                 vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
+             LocalBasis(outNormal, t, b);
+             vec3 nt = normal * 2.0 - 1.0;
+             vec3 pos_normal = normalize(nt.x * t + nt.y * b + nt.z * outNormal);
 	float diff = max(dot(light_dir_norm, pos_normal), 0);
 	vec3 Ld = kd * radiance * diff;
          vec3 view_norm = normalize(cameraPos - outPos);
@@ -268,9 +270,14 @@ vec3 blinnPhong0(vec3 diffuse_color) {
 }
 
 vec3 material_func() {
-	vec3 ConstantVector31_output_RGB = vec3(0.333333, 1.000000, 0.411765);
+	vec3 ConstantVector31_output_RGB = vec3(0.333333, 0.666667, 0.000000);
 	vec3 BlinnPhongMaterial0_input_diffuse_color = ConstantVector31_output_RGB;
-	vec3 BlinnPhongMaterial0_output_RGB = blinnPhong0(BlinnPhongMaterial0_input_diffuse_color);
+	vec2 TextureCoord3_output_out = texCoord;
+	vec2 TextureSampler2_input_UVs = TextureCoord3_output_out;
+	vec4 TextureSampler2_output_RGBA = texture(TextureSampler2_Sampler, TextureSampler2_input_UVs);
+	vec3 TextureSampler2_output_RGB = TextureSampler2_output_RGBA.rgb;
+	vec3 BlinnPhongMaterial0_input_normal = TextureSampler2_output_RGB;
+	vec3 BlinnPhongMaterial0_output_RGB = blinnPhong0(BlinnPhongMaterial0_input_normal, BlinnPhongMaterial0_input_diffuse_color);
 	return BlinnPhongMaterial0_output_RGB;
 }
 void main()

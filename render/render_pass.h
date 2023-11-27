@@ -53,6 +53,7 @@ struct VertexAttribute {
 };
 
 enum RenderStatus { RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND };
+typedef int RenderPassHandle;
 
 class RenderPass {
 public:

@@ -3,6 +3,7 @@ QT       += core gui opengl openglwidgets
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++17
+# CONFIG += debug
 # CONFIG += debug_and_release
 ICON = vernon.icns
 
@@ -24,6 +25,7 @@ SOURCES += \
     env.cpp \
     logger/logger.cpp \
     geometry/*.cpp \
+    geometry/algorithm/*.cpp \
     geometry/mesh/*.cpp \
     geometry/voronoi/*.cpp \
     render/*.cpp \
@@ -50,6 +52,7 @@ HEADERS += \
     env.h \
     logger/logger.h \
     geometry/*.h \
+    geometry/algorithm/*.h \
     geometry/mesh/*.h \
     geometry/voronoi/*.h \
     render/*.h \

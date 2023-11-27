@@ -122,7 +122,7 @@ public:
     void deleteNode(const QString &name);
     bool searchConnectorHitPos(const QPoint &pos, Connector *&ret);
     void updateConnection(Connector *src, Connector *dst);
-    bool compile(const std::string &mat_name);
+    std::shared_ptr<Vernon::Render::Material> compile(const std::string &mat_name);
     ~EditorWidget();
 
     QMenu menu;

@@ -47,7 +47,7 @@ namespace reflection {
 
 #define FIELD_BEGIN_AND_SET_NAME(st, cls_name)                                                                         \
     > {                                                                                                                \
-        static constexpr std::string_view name = #cls_name;                                                            \
+        static constexpr std::string_view name = cls_name;                                                             \
         static constexpr Vernon::reflection::FieldList fields = {
 
 #define PROPERTY(name, value) Vernon::reflection::Property(name, value)

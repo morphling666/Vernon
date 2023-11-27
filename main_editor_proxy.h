@@ -27,6 +27,7 @@ enum MainEditorState : int {
     MultiCutMode,
 };
 
+enum EditorFunctionMode { ModelingMode, SimulationMode };
 enum MainEditorAction { SelectVertex, SelectEdge, SelectFace, SelectStroke };
 
 enum DeviceAction : uint32_t { MousePress, MouseMove, MouseRelease, KeyPress, KeyRelease, WheelMove, ActionTrigger };
@@ -111,6 +112,7 @@ private:
 class MainEditorProxy {
 public:
     MainEditorProxy();
+    void registerEditorModeConfig();
     void initScene();
     void bindWindw(const std::string &name, MainEditorViewer *window_);
     void setPropertyWidget(QWidget *widget);
@@ -174,6 +176,7 @@ public:
     void resetPhysicalTrait();
     void subdivision(int level);
     void activeStroke(StrokeType type);
+    void switchEditorFunction(EditorFunctionMode mode);
     void rollBack();
     template <typename... Args> void step(const InputEvent &event, Args... args) {
         cur_state = MainEditorFSM<Args...>::instance().step(cur_state, event, args...);
@@ -187,6 +190,9 @@ public:
     ~MainEditorProxy();
 
 private:
+    void editorConfigClear();
+    void modelingModeConfig();
+    void simulationModeConfig();
     bool rayIntersection(const Utils::Ray3f &ray);
     Eigen::Vector3f screenSpaceToGlobal(const Eigen::Vector3f &screen_pos);
     Eigen::Vector2f globalSpaceToScreen(const Eigen::Vector3f &position);
@@ -194,6 +200,8 @@ private:
     bool tryToSelectVertex(const Eigen::Vector2f &screen_pos, bool increment = false);
     bool tryToSelectEdge(const Eigen::Vector2f &screen_pos, bool increment = false);
     bool tryToSelectFace(const Eigen::Vector2f &screen_pos, bool increment = false);
+
+    bool translateSelectObjectOnView(const Eigen::Vector2f &screen_pos);
 
     bool packSelectedObject();
     bool unpackSelectedObject();
@@ -227,11 +235,14 @@ private:
     int height();
     bool robotSim();
     MainEditorViewer *window;
+    std::vector<std::string> text_on_window;
     QWidget *property_widget;
     PrimitiveHierarchy *hierarchy_widget;
 
     std::unordered_map<std::string, MainEditorViewer *> bind_windows;
     bool is_inited;
+    EditorFunctionMode current_editor_mode;
+    std::unordered_map<EditorFunctionMode, std::function<void()>> editor_mode_config;
 
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
