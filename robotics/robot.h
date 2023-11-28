@@ -12,11 +12,13 @@ class Scene;
 
 namespace Robotics {
 
+class Controller;
 class Robot {
 public:
     Robot(const std::string &filename);
     void setStateVector(const Eigen::VectorXf &x);
     void setJointForce(const Eigen::VectorXf &tau);
+    void attachController(const std::shared_ptr<Controller> &controller);
     // [q, q_dot]
     Eigen::VectorXd &stateVector() { return state_vector; }
     // [tau]
@@ -31,6 +33,7 @@ protected:
     Eigen::VectorXd input_vector;
     PhysicsEngine::Kinematics::Skeleton _skeleton;
     std::unique_ptr<PhysicsEngine::MultiBody> multibody;
+    std::shared_ptr<Controller> _controller;
 };
 
 } // namespace Robotics

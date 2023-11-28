@@ -206,6 +206,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../robotics/robot.h
 - /Users/yuanxinyu/Vernon/scripts/../robotics/sdf_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../robotics/urdf_loader.h
+- /Users/yuanxinyu/Vernon/scripts/../robotics/controller/controller.h
 - /Users/yuanxinyu/Vernon/scripts/../robotics/controller/linear_quadratic_regulator.h
 - /Users/yuanxinyu/Vernon/scripts/../robotics/sdf_loader.cpp
 - /Users/yuanxinyu/Vernon/scripts/../robotics/robot.cpp

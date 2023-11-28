@@ -1,3 +1,4 @@
+#include "controller/controller.h"
 #include "physics_engine/kinematics/joint.h"
 #include "scene.h"
 #include "urdf_loader.h"
@@ -19,6 +20,8 @@ Robot::Robot(const std::string &filename) {
     setStateVector(x);
 }
 
+void Robot::attachController(const std::shared_ptr<Controller> &controller) { _controller = controller; }
+
 void Robot::setStateVector(const Eigen::VectorXf &x) {
     int dof = _skeleton.degreeOfFreedom();
     multibody->jointPosition() = x.block(0, 0, dof, 1);
@@ -33,7 +36,9 @@ void Robot::setJointForce(const Eigen::VectorXf &tau) {
 
 void Robot::render(Scene *scene) { _skeleton.render(scene); }
 
-void step(float delta_t) {}
+void Robot::step(float delta_t) {
+    // setJointForce(_controller->calcJointForce());
+}
 
 } // namespace Robotics
 } // namespace Vernon
