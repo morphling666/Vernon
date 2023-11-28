@@ -4,21 +4,21 @@
 namespace Vernon {
 
 #if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__)
-   //define something for Windows (32-bit and 64-bit, this part is common)
-    std::string vernon_base_dir = "C:/Users/12825/Vernon/";
+// define something for Windows (32-bit and 64-bit, this part is common)
+std::string vernon_base_dir = "C:/Users/12825/Vernon/";
 #elif __APPLE__
-    std::string vernon_base_dir = "/Users/yuanxinyu/Vernon/";
+std::string vernon_base_dir = "/Users/yuanxinyu/Vernon/";
 #elif __ANDROID__
-    // Below __linux__ check should be enough to handle Android,
-    // but something may be unique to Android.
+// Below __linux__ check should be enough to handle Android,
+// but something may be unique to Android.
 #elif __linux__
-    // linux
+// linux
 #elif __unix__ // all unices not caught above
-    // Unix
+// Unix
 #elif defined(_POSIX_VERSION)
-    // POSIX
+// POSIX
 #else
-#   error "Unknown compiler"
+#error "Unknown compiler"
 #endif
 
 void getVernonBaseAddressFromExecutionPath(const std::string &path) {
