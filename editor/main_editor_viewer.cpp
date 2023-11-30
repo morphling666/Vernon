@@ -1,5 +1,5 @@
 #include "main_editor_viewer.h"
-#include "backends/vernon_impl_qt.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include <QContextMenuEvent>
 #include <QThread>
 #include <QTimer>

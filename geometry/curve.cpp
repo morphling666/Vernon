@@ -1,5 +1,5 @@
 #include "curve.h"
-#include "backends/vernon_impl_qt.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include <iostream>
 using namespace std;
 
