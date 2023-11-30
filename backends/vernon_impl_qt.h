@@ -16,14 +16,18 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
+#endif
+
+namespace Vernon {
 
 #if defined (VERNON_OPENGL_ES3)
 typedef QOpenGLExtraFunctions VernonOpenGLFunctions;
 #else
-typedef QOpenGLFunctions_3_3_Core VernonOpenGLFunctions;
+typedef QOpenGLFunctions_3_3_Core OpenGLFunctions;
 #endif
-typedef QOpenGLContext VernonOpenGLContext;
-typedef QOpenGLShaderProgram VernonOpenGLShaderProgram;
+
+typedef QOpenGLContext OpenGLContext;
+typedef QOpenGLShaderProgram OpenGLShaderProgram;
 
 class OpenGLBackend {
 public:
@@ -174,32 +178,23 @@ public:
         return gl_func->glEnable(cap);
     }
     void updateContext() {
-        ctx = VernonOpenGLContext::currentContext();
+        ctx = OpenGLContext::currentContext();
 #if defined (VERNON_OPENGL_ES3)
         gl_func = ctx->extraFunctions();
 #else
-        gl_func = QOpenGLVersionFunctionsFactory::get<VernonOpenGLFunctions>(ctx);
+        gl_func = QOpenGLVersionFunctionsFactory::get<OpenGLFunctions>(ctx);
         #endif
     }
 private:
     OpenGLBackend() {
         updateContext();
     }
-    VernonOpenGLContext *ctx;
-    VernonOpenGLFunctions *gl_func;
+    OpenGLContext *ctx;
+    OpenGLFunctions *gl_func;
 };
 
-#define VernonOpenGLBackend OpenGLBackend::instance()
-class VernonOpenGLWidget : public QOpenGLWidget, protected VernonOpenGLFunctions {
-public:
-    VernonOpenGLWidget(QWidget *parent = nullptr) : QOpenGLWidget(parent) {
-    }
-    void shareContextWith(VernonOpenGLWidget *widget) {
-        context()->setShareContext(widget->context());
-    }
-    ~VernonOpenGLWidget() { }
-};
+}
 
-#endif
+#define VernonOpenGLBackend Vernon::OpenGLBackend::instance()
 
 #endif
