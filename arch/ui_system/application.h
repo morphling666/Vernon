@@ -1,8 +1,8 @@
 #ifndef VERNON_APPLICATION_H
 #define VERNON_APPLICATION_H
 
-#include "window.h"
 #include "utils/graph.h"
+#include "window.h"
 #include <unordered_set>
 
 namespace Vernon {
@@ -10,8 +10,7 @@ namespace Vernon {
 class Application {
 public:
     Application();
-    template<typename T, typename...Args>
-    WindowHandle buildWindow(WindowHandle parent, Args&&... args) {
+    template <typename T, typename... Args> WindowHandle buildWindow(WindowHandle parent, Args &&...args) {
         WindowHandle handle = allocateHandle();
         window_map[handle] = std::make_shared<T>(std::forward<Args>(args)...);
         used_handle.insert(handle);
@@ -29,6 +28,7 @@ public:
     void finalize(WindowHandle gl_handle);
     void run();
     ~Application();
+
 protected:
     void update(WindowHandle cur_handle);
     void destory(WindowHandle cur_handle);
@@ -41,8 +41,6 @@ protected:
     Utils::DirectedGraph<WindowHandle> ui_graph;
 };
 
-
-}
-
+} // namespace Vernon
 
 #endif

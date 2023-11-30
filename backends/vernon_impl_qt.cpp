@@ -1,1 +1,0 @@
-#include "vernon_impl_qt.h"

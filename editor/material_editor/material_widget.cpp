@@ -1,5 +1,5 @@
 #include "material_widget.h"
-#include "backends/vernon_impl_qt.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include "geometry/cube.h"
 #include "geometry/mesh/triangle_mesh.h"
 #include "geometry/plane.h"
