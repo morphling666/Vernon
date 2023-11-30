@@ -1,3 +1,5 @@
+#include "stroke.h"
+#include "logger/logger.h"
 #include "macro.h"
 #include "scene.h"
 

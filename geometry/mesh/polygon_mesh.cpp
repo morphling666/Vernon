@@ -1,8 +1,11 @@
 #include "polygon_mesh.h"
+#include "logger/logger.h"
 #include "macro.h"
+#include "mesh_loader.h"
 #include "render/mesh_render_pass.h"
 #include "scene.h"
-
+#include "utils/kdtree.h"
+#include "utils/marching_cubes.h"
 #include <fstream>
 using namespace std;
 using namespace Eigen;
@@ -1140,7 +1143,7 @@ void PolygonMesh::localSubdivision(unordered_set<int> &face_index, unordered_map
         F /= degree;
         new_vertex_point[index] = (1.0 - an) * F + an * vertex_map[index]->position;
     }
-    TriangleMesh subdivision_mesh;
+    PolygonMesh subdivision_mesh;
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         int index = it->first;
         if (involved_vertex.find(index) != involved_vertex.end())

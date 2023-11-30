@@ -4,13 +4,9 @@
 #include "HalfEdge.h"
 #include "geometry/object.h"
 #include "mesh.h"
-#include "mesh_loader.h"
-#include "render/Shader.h"
 #include "render/gbuffer.h"
 #include "utils/bvh_new.h"
 #include "utils/graph.h"
-#include "utils/kdtree.h"
-#include "utils/marching_cubes.h"
 
 #include <iostream>
 #include <map>

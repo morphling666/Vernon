@@ -1,3 +1,4 @@
+#include "mesh_loader.h"
 #include "logger/logger.h"
 #include "polygon_mesh.h"
 
