@@ -1,10 +1,13 @@
-//#include <glad/glad.h>
-#include "imgui.h"
-#include "imgui_impl_glfw.h"
-#include "imgui_impl_opengl3.h"
+#include "arch/ui_system/application.h"
 
 #include <stdio.h>
 #include <iostream>
+#include <fstream>
+#include <sstream>
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
 #define GL_SILENCE_DEPRECATION
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <GLES2/gl2.h>
@@ -12,153 +15,293 @@
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
-static void glfw_error_callback(int error, const char* description)
-{
-    fprintf(stderr, "GLFW Error %d: %s\n", error, description);
-}
-
-const char *vertexShaderSource = "#version 330 core\n"
-    "layout (location = 0) in vec3 aPos;\n"
-    "void main()\n"
-    "{\n"
-    "   gl_Position = vec4(aPos.x, aPos.y, aPos.z, 1.0);\n"
-    "}\0";
-const char *fragmentShaderSource = "#version 330 core\n"
-    "out vec4 FragColor;\n"
-    "void main()\n"
-    "{\n"
-    "   FragColor = vec4(1.0f, 0.5f, 0.2f, 1.0f);\n"
-    "}\n\0";
-
 class Shader {
 public:
-    Shader(): shaderProgram(-1) {}
-    void generate() {
-        // build and compile our shader program
-        // ------------------------------------
+    Shader(): shader_program_id(-1) {}
+    void shaderInit(const std::string &vertexPath, const std::string &fragmentPath) {
+            // 1. retrieve the vertex/fragment source code from filePath
+        std::string vertexCode;
+        std::string fragmentCode;
+        std::ifstream vShaderFile;
+        std::ifstream fShaderFile;
+        // ensure ifstream objects can throw exceptions:
+        vShaderFile.exceptions (std::ifstream::failbit | std::ifstream::badbit);
+        fShaderFile.exceptions (std::ifstream::failbit | std::ifstream::badbit);
+        try 
+        {
+            // open files
+            vShaderFile.open(vertexPath);
+            fShaderFile.open(fragmentPath);
+            std::stringstream vShaderStream, fShaderStream;
+            // read file's buffer contents into streams
+            vShaderStream << vShaderFile.rdbuf();
+            fShaderStream << fShaderFile.rdbuf();
+            // close file handlers
+            vShaderFile.close();
+            fShaderFile.close();
+            // convert stream into string
+            vertexCode   = vShaderStream.str();
+            fragmentCode = fShaderStream.str();
+        }
+        catch (std::ifstream::failure& e)
+        {
+            std::cout << "ERROR::SHADER::FILE_NOT_SUCCESSFULLY_READ: " << e.what() << std::endl;
+        }
+        const char* vShaderCode = vertexCode.c_str();
+        const char * fShaderCode = fragmentCode.c_str();
+        // 2. compile shaders
+        unsigned int vertex, fragment;
         // vertex shader
-        unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
-        glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
-        glCompileShader(vertexShader);
-        // check for shader compile errors
+        vertex = glCreateShader(GL_VERTEX_SHADER);
+        glShaderSource(vertex, 1, &vShaderCode, NULL);
+        glCompileShader(vertex);
         int success;
-        char infoLog[512];
-        glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
+        char infoLog[1024];
+        glGetShaderiv(vertex, GL_COMPILE_STATUS, &success);
         if (!success)
         {
-            glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
+            glGetShaderInfoLog(vertex, 1024, NULL, infoLog);
             std::cout << "ERROR::SHADER::VERTEX::COMPILATION_FAILED\n" << infoLog << std::endl;
         }
-        // fragment shader
-        unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-        glShaderSource(fragmentShader, 1, &fragmentShaderSource, NULL);
-        glCompileShader(fragmentShader);
+        // checkCompileErrors(vertex, "VERTEX");
+        // fragment Shader
+        fragment = glCreateShader(GL_FRAGMENT_SHADER);
+        glShaderSource(fragment, 1, &fShaderCode, NULL);
+        glCompileShader(fragment);
         // check for shader compile errors
-        glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
+        glGetShaderiv(fragment, GL_COMPILE_STATUS, &success);
         if (!success)
         {
-            glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
+            glGetShaderInfoLog(fragment, 1024, NULL, infoLog);
             std::cout << "ERROR::SHADER::FRAGMENT::COMPILATION_FAILED\n" << infoLog << std::endl;
         }
-        // link shaders
-        shaderProgram = glCreateProgram();
-        glAttachShader(shaderProgram, vertexShader);
-        glAttachShader(shaderProgram, fragmentShader);
-        glLinkProgram(shaderProgram);
+        // checkCompileErrors(fragment, "FRAGMENT");
+        // shader Program
+        shader_program_id = glCreateProgram();
+        glAttachShader(shader_program_id, vertex);
+        glAttachShader(shader_program_id, fragment);
+        glLinkProgram(shader_program_id);
         // check for linking errors
-        glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
+        glGetProgramiv(shader_program_id, GL_LINK_STATUS, &success);
         if (!success) {
-            glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
+            glGetProgramInfoLog(shader_program_id, 1024, NULL, infoLog);
             std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
         }
-        glDeleteShader(vertexShader);
-        glDeleteShader(fragmentShader);
+        // checkCompileErrors(ID, "PROGRAM");
+        // delete the shaders as they're linked into our program now and no longer necessary
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
     }
-    inline void bind() {
-        glUseProgram(shaderProgram);
+    inline void shaderBind() {
+        glUseProgram(shader_program_id);
     }
-    inline void release() {
-        glDeleteProgram(shaderProgram);
+    inline void shaderRelease() {}
+    inline void shaderDelete() {
+        glDeleteProgram(shader_program_id);
     }
-    inline GLuint getShaderProgram() {
-        return shaderProgram;
+    inline GLuint getProgramID() {
+        return shader_program_id;
     }
+    ~Shader() { shaderDelete(); }
 protected:
-    unsigned int shaderProgram;
+    unsigned int shader_program_id;
 };
 
-int main() {
-    glfwSetErrorCallback(glfw_error_callback);
-    if (!glfwInit())
-        return 1;
-    const char* glsl_version = "#version 150";
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);  // 3.2+ only
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-    // Create window with graphics context
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "Robot Simulator", nullptr, nullptr);
-    if (window == nullptr)
-        return 1;
-    glfwMakeContextCurrent(window);
-    glfwSwapInterval(1); // Enable vsync
-    // Setup Dear ImGui context
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
-    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
-    io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
-    // Setup Dear ImGui style
-    ImGui::StyleColorsDark();
-    //ImGui::StyleColorsLight();
-    // When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
-    ImGuiStyle& style = ImGui::GetStyle();
-    if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-    {
-        style.WindowRounding = 0.0f;
-        style.Colors[ImGuiCol_WindowBg].w = 1.0f;
+class OpenGLFunction {
+public:
+    OpenGLFunction() {}
+    void glGenBuffers(GLsizei n, GLuint *buffers) {
+        return ::glGenBuffers(n, buffers);
     }
-    // Setup Platform/Renderer backends
-    ImGui_ImplGlfw_InitForOpenGL(window, true);
-    ImGui_ImplOpenGL3_Init(glsl_version);
+    void glBufferData(GLenum target, GLsizeiptr size, void *data, GLenum usage) {
+        return ::glBufferData(target, size, data, usage);
+    }
+    void glBindBuffer(GLenum target, GLuint buffer) {
+        return ::glBindBuffer(target, buffer);
+    }
+    void glDeleteBuffers(GLsizei n, const GLuint *buffers) {
+        return ::glDeleteBuffers(n, buffers);
+    }
+    void glGenVertexArrays(GLsizei n, GLuint *arrays) {
+        return ::glGenVertexArrays(n, arrays);
+    }
+    void glBindVertexArray(GLuint array) {
+        return ::glBindVertexArray(array);
+    }
+    void glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const GLvoid *pointer) {
+        return ::glVertexAttribPointer(index, size, type, normalized, stride, pointer);
+    }
+    void glEnableVertexAttribArray(GLuint index) {
+        return ::glEnableVertexAttribArray(index);
+    }
+    void glDeleteVertexArrays(GLsizei n, const GLuint *arrays) {
+        return ::glDeleteVertexArrays(n, arrays);
+    }
+    void glDrawBuffers(GLsizei n, const GLenum *bufs) {
+        return ::glDrawBuffers(n, bufs); 
+    }
+    void glDrawArrays(GLenum mode, GLint first, GLsizei count) {
+        return ::glDrawArrays(mode, first, count);
+    }
+    void glDrawElements(GLenum mode, GLsizei count, GLenum type, const GLvoid *indices) {
+        return ::glDrawElements(mode, count, type, indices);
+    }
+    void glGenFramebuffers(GLsizei n, GLuint *framebuffers) {
+        return ::glGenFramebuffers(n, framebuffers);
+    }
+    void glBindFramebuffer(GLenum target, GLuint framebuffer) {
+        return ::glBindFramebuffer(target, framebuffer);
+    }
+    void glFramebufferTexture(GLenum target, GLenum attachment, GLuint texture, GLint level) {
+        return ::glFramebufferTexture(target, attachment, texture, level);
+    }
+    GLenum glCheckFramebufferStatus(GLenum target) {
+        return ::glCheckFramebufferStatus(target);
+    }
+    void glDeleteFramebuffers(GLsizei n, const GLuint *framebuffers) {
+        return ::glDeleteFramebuffers(n, framebuffers);
+    }
+    void glGenRenderbuffers(GLsizei n, GLuint *renderbuffers) {
+        return ::glGenRenderbuffers(n, renderbuffers);
+    }
+    void glBindRenderbuffer(GLenum target, GLuint renderbuffer) {
+        return ::glBindRenderbuffer(target, renderbuffer);
+    }
+    void glRenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height) {
+        return ::glRenderbufferStorage(target, internalformat, width, height);
+    }
+    void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer) {
+        return ::glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
+    }
+    void glDeleteRenderbuffers(GLsizei n, const GLuint *renderbuffers) {
+        return ::glDeleteRenderbuffers(n, renderbuffers);
+    }
+    void glGenerateMipmap(GLenum target) {
+        return ::glGenerateMipmap(target);
+    }
+    void glGenTextures(GLsizei n, GLuint *textures) {
+        return ::glGenTextures(n ,textures);
+    }
+    void glDeleteTextures(GLsizei n, const GLuint *textures) {
+        return ::glDeleteTextures(n ,textures);
+    }
+    void glActiveTexture(GLenum texture) {
+        return ::glActiveTexture(texture);
+    }
+    void glBindTexture(GLenum target, GLuint texture) {
+        return ::glBindTexture(target, texture);
+    }
+    void glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+#if defined (VERNON_OPENGL_ES3)
+        return ::glTexImage2D(target, level, internalformat, width, 1, border, format, type, pixels);
+#else
+        return ::glTexImage1D(target, level, internalformat, width, border, format, type, pixels);
+#endif
+    }
+    void glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+        return ::glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+    }
+    void glTexImage3D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLenum format, GLenum type, const GLvoid *pixels) {
+        return ::glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels);
+    }
+    void glTexParameteri(GLenum target, GLenum pname, GLint param) {
+        return ::glTexParameteri(target, pname, param);
+    }
+    void glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
+        return ::glViewport(x, y, width, height);
+    }
+    GLint glGetUniformLocation(GLuint program, const GLchar *name) {
+        return ::glGetUniformLocation(program, name);
+    }
+    void glUniformMatrix4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
+        return ::glUniformMatrix4fv(location, count, transpose, value);
+    }
+    GLuint glGetUniformBlockIndex(GLuint program, const GLchar *uniformBlockName) {
+        return ::glGetUniformBlockIndex(program, uniformBlockName);
+    }
+    void glUniformBlockBinding(GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) {
+        return ::glUniformBlockBinding(program, uniformBlockIndex, uniformBlockBinding);
+    }
+    void glUniform4fv(GLint location, GLsizei count, const GLfloat *value) {
+        return ::glUniform4fv(location, count, value);
+    }
+    void glUniform3fv(GLint location, GLsizei count, const GLfloat *value) {
+        return ::glUniform3fv(location, count, value);
+    }
+    void glUniform2fv(GLint location, GLsizei count, const GLfloat *value) {
+        return ::glUniform2fv(location, count, value);
+    }
+    void glUniform1fv(GLint location, GLsizei count, const GLfloat *value) {
+        return ::glUniform1fv(location, count, value);
+    }
+    void glUniform1iv(GLint location, GLsizei count, const GLint *value) {
+        return ::glUniform1iv(location, count, value);
+    }
+    void glBlendFunc(GLenum sfactor, GLenum dfactor) {
+        return ::glBlendFunc(sfactor, dfactor);
+    }
+    void glDepthFunc(GLenum func) {
+        return ::glDepthFunc(func);
+    }
+    void glClearColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) {
+        return ::glClearColor(red, green, blue, alpha);
+    }
+    void glClear(GLbitfield mask) {
+        return ::glClear(mask);
+    }
+    void glEnable(GLenum cap) {
+        return ::glEnable(cap);
+    }
+};
 
-    // Load Fonts
-    // - If no fonts are loaded, dear imgui will use the default font. You can also load multiple fonts and use ImGui::PushFont()/PopFont() to select them.
-    // - AddFontFromFileTTF() will return the ImFont* so you can store it if you need to select the font among multiple.
-    // - If the file cannot be loaded, the function will return a nullptr. Please handle those errors in your application (e.g. use an assertion, or display an error and quit).
-    // - The fonts will be rasterized at a given size (w/ oversampling) and stored into a texture when calling ImFontAtlas::Build()/GetTexDataAsXXXX(), which ImGui_ImplXXXX_NewFrame below will call.
-    // - Use '#define IMGUI_ENABLE_FREETYPE' in your imconfig file to use Freetype for higher quality font rendering.
-    // - Read 'docs/FONTS.md' for more instructions and details.
-    // - Remember that in C/C++ if you want to include a backslash \ in a string literal you need to write a double backslash \\ !
-    // - Our Emscripten build process allows embedding fonts to be accessible at runtime from the "fonts/" folder. See Makefile.emscripten for details.
-    //io.Fonts->AddFontDefault();
-    //io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf", 18.0f);
-    io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/DroidSans.ttf", 16.0f);
-    //io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Roboto-Medium.ttf", 16.0f);
-    //io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Cousine-Regular.ttf", 15.0f);
-    //io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Karla-Regular.ttf", 16.0f);
-    //io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/ProggyClean.ttf", 16.0f);
-    //io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/ProggyTiny.ttf", 16.0f);
-    //ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf", 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
-    //IM_ASSERT(font != nullptr);
+void exampleWindow() {
+    // ImGui::Begin("Hello, world!");
+    // ImGui::ColorEdit3("clear color", (float*)&clear_color);
+    // ImGui::PushStyleColor(0, clear_color);
+    // if (ImGui::Button("Button")) {
+    //     // Buttons return true when clicked (most widgets return true when edited/activated)
+    //     counter++;
+    // }
+    // ImGui::PopStyleColor();
+    // ImGui::SameLine();
+    // ImGui::Text("counter = %d", counter);
+    // ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
+    // ImGui::End();
+}
+
+int main() {
+    Vernon::Application app;
+    Vernon::WindowHandle glw = app.buildWindow<Vernon::OpenGLWindow>(-1, "Robot Simulator", 1280, 720);
+    Vernon::WindowHandle dock = app.buildWindow<Vernon::DockWindow>(glw);
+    // first window
+    Vernon::WindowHandle wd = app.buildWindow<Vernon::Window>(dock, "Hello World");
+    Vernon::WindowHandle btn = app.buildWindow<Vernon::Button>(wd, "Test Button");
+    // second window
+    Vernon::WindowHandle wd2 = app.buildWindow<Vernon::Window>(dock, "Window2");
+    Vernon::WindowHandle text2 = app.buildWindow<Vernon::Text>(wd2, "Window2 content");
+    // third window
+    Vernon::WindowHandle wd3 = app.buildWindow<Vernon::Window>(dock, "Window3");
+    Vernon::WindowHandle text3 = app.buildWindow<Vernon::Text>(wd3, "Window3 content");
+    // fourth window
+    Vernon::WindowHandle wd4 = app.buildWindow<Vernon::Window>(dock, "Window4");
+    Vernon::WindowHandle text4 = app.buildWindow<Vernon::Text>(wd4, "Window4 content");
+    app.finalize(glw);
     // Our state
     Shader shader;
-    shader.generate();
+    shader.shaderInit("vert.glsl", "frag.glsl");
     float vertices[] = {
         -0.5f, -0.5f, 0.0f, // left  
          0.5f, -0.5f, 0.0f, // right 
          0.0f,  0.5f, 0.0f  // top   
     }; 
-
+    OpenGLFunction func;
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
     // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
     glBindVertexArray(VAO);
 
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    func.glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
@@ -170,69 +313,31 @@ int main() {
     // You can unbind the VAO afterwards so other VAO calls won't accidentally modify this VAO, but this rarely happens. Modifying other
     // VAOs requires a call to glBindVertexArray anyways so we generally don't unbind VAOs (nor VBOs) when it's not directly necessary.
     glBindVertexArray(0);
+    std::shared_ptr<Vernon::OpenGLWindow> gl_win = std::dynamic_pointer_cast<Vernon::OpenGLWindow>(app.getWindow(glw));
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-
-    while (!glfwWindowShouldClose(window))
-    {
-        // Poll and handle events (inputs, window resize, etc.)
-        // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your inputs.
-        // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or clear/overwrite your copy of the mouse data.
-        // - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application, or clear/overwrite your copy of the keyboard data.
-        // Generally you may always pass all inputs to dear imgui, and hide them from your application based on those two flags.
-        glfwPollEvents();
-
-        // Start the Dear ImGui frame
-        ImGui_ImplOpenGL3_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
-        
-        static int counter = 0;
-        ImGui::Begin("Hello, world!");
-        ImGui::ColorEdit3("clear color", (float*)&clear_color);
-        ImGui::PushStyleColor(0, clear_color);
-        if (ImGui::Button("Button"))                            // Buttons return true when clicked (most widgets return true when edited/activated)
-            counter++;
-        ImGui::PopStyleColor();
-        ImGui::SameLine();
-        ImGui::Text("counter = %d", counter);
-        ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
-        ImGui::End();
-        // Rendering
-        ImGui::Render();
+    gl_win->render_pass = [&]() {
+        ImVec2 currentCurPos = ImGui::GetMousePos();
+        std::dynamic_pointer_cast<Vernon::Text>(app.getWindow(text2))->content() = 
+            "pos x=" + std::to_string(currentCurPos.x) + ",pos y=" + std::to_string(currentCurPos.y);
+        // std::cout<<"pos x="<<currentCurPos.x<<",pos y="<<currentCurPos.y<<std::endl;
         int display_w, display_h;
-        glfwGetFramebufferSize(window, &display_w, &display_h);
-        glViewport(0, 0, display_w, display_h);
+        glfwGetFramebufferSize(gl_win->window(), &display_w, &display_h);
+        std::shared_ptr<Vernon::DockWindow> dock_win = std::dynamic_pointer_cast<Vernon::DockWindow>(app.getWindow(dock));
+        ImVec2 size = ImGui::GetMainViewport()->Size;
+        ImVec2 pos = ImGui::GetMainViewport()->Pos;
+        ImGuiDockNode* node = dock_win->getCentralNode();
+        // glViewport(0, 0, display_w, display_h);
+        glViewport(2 * node->Pos.x - 2 * pos.x, display_h - 2 * node->Pos.y + 2 * pos.y - 2 * node->Size.y, 2 * node->Size.x, 2 * node->Size.y);
+        // printf("pos x=%f,y=%f, size x=%f, y=%f\n", node->Pos.x, node->Pos.y, node->Size.x, node->Size.y);
         glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w, clear_color.w);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         // draw our first triangle
-        shader.bind();
+        shader.shaderBind();
         glBindVertexArray(VAO); // seeing as we only have a single VAO there's no need to bind it every time, but we'll do so to keep things a bit more organized
         glDrawArrays(GL_TRIANGLES, 0, 3);
-
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        
-        // Update and Render additional Platform Windows
-        // (Platform functions may change the current OpenGL context, so we save/restore it to make it easier to paste this code elsewhere.
-        //  For this specific demo app we could also call glfwMakeContextCurrent(window) directly)
-        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-        {
-            GLFWwindow* backup_current_context = glfwGetCurrentContext();
-            ImGui::UpdatePlatformWindows();
-            ImGui::RenderPlatformWindowsDefault();
-            glfwMakeContextCurrent(backup_current_context);
-        }
-
-        glfwSwapBuffers(window);
-    }
+    };
+    app.run();
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
-    shader.release();
-    // Cleanup
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-
-    glfwDestroyWindow(window);
-    glfwTerminate();
     return 0;
 }
