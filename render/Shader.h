@@ -1,7 +1,7 @@
 #ifndef SHADER_H
 #define SHADER_H
 
-#include "backends/vernon_impl_qt.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include <unordered_set>
 
 namespace Vernon {
@@ -23,7 +23,11 @@ public:
     ~Shader();
 
 private:
+#ifdef USE_QT_BACKEDN
     OpenGLShaderProgram shader;
+#else
+    GLuint shader_program_id;
+#endif
     std::unordered_set<int> sampler_id;
 };
 

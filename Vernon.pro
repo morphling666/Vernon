@@ -11,6 +11,7 @@ QMAKE_MACOSX_DEPLOYMENT_TARGET = 13.0
 # You can make your code fail to compile if it uses deprecated APIs.
 # In order to do so, uncomment the following line.
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
+DEFINES += USE_QT_BACKEDN
 
 SOURCES += \
     main.cpp \
@@ -18,7 +19,6 @@ SOURCES += \
     editor/component/*.cpp \
     editor/material_editor/*.cpp \
     scene.cpp \
-    backends/*.cpp \
     main_editor_proxy.cpp \
     animation/animation.cpp \
     stroke/stroke.cpp \
@@ -43,7 +43,7 @@ HEADERS += \
     editor/*.h \
     editor/component/*.h \
     editor/material_editor/*.h \
-    backends/*.h \
+    backends/OpenGL/*.h \
     scene.h \
     main_editor_proxy.h \
     types/types.h \

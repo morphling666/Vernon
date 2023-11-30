@@ -1,11 +1,10 @@
 #ifndef VERNON_WINDOW_H
 #define VERNON_WINDOW_H
 
-
-#include <vector>
-#include <string>
-#include <functional>
 #include <eigen3/Eigen/Eigen>
+#include <functional>
+#include <string>
+#include <vector>
 
 struct GLFWwindow;
 struct ImGuiDockNode;
@@ -17,8 +16,8 @@ typedef int WindowHandle;
 
 class Window {
 public:
-    Window(): handle(-1) {}
-    Window(const std::string &name):_name(name), handle(-1) {}
+    Window() : handle(-1) {}
+    Window(const std::string &name) : _name(name), handle(-1) {}
     float width() const;
     float height() const;
     virtual void update();
@@ -26,6 +25,7 @@ public:
     virtual void destroy() {}
     std::string name() const { return _name; }
     virtual ~Window() {}
+
 protected:
     std::string _name;
     WindowHandle handle;
@@ -34,10 +34,10 @@ protected:
     Eigen::Vector2f local_pos;
 };
 
-class WindowNoEnd: public Window {
+class WindowNoEnd : public Window {
 public:
-    WindowNoEnd(): Window() {}
-    WindowNoEnd(const std::string &name): Window(name) {}
+    WindowNoEnd() : Window() {}
+    WindowNoEnd(const std::string &name) : Window(name) {}
     void end() override {}
 };
 
@@ -51,10 +51,11 @@ public:
     void destroy() override;
     bool shouldClose();
     std::function<void()> render_pass;
+
 protected:
     void defaultRender();
     std::shared_ptr<OpenGLContext> _context;
-    GLFWwindow* _window;
+    GLFWwindow *_window;
     std::string glsl_version;
 };
 
@@ -64,6 +65,7 @@ public:
     void update() override;
     std::function<void()> on_click;
     std::function<void()> on_hover;
+
 protected:
     bool is_clicked;
     bool is_hover;
@@ -75,6 +77,7 @@ public:
     std::string &content() { return _content; }
     std::string content() const { return _content; }
     void update() override;
+
 protected:
     std::string _content;
 };
@@ -83,12 +86,12 @@ class DockWindow : public WindowNoEnd {
 public:
     DockWindow();
     void update() override;
-    ImGuiDockNode* getCentralNode();
+    ImGuiDockNode *getCentralNode();
+
 protected:
-    unsigned int dock_id; 
+    unsigned int dock_id;
 };
 
-}
-
+} // namespace Vernon
 
 #endif
