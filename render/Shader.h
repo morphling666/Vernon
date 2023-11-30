@@ -23,7 +23,7 @@ public:
     ~Shader();
 
 private:
-    VernonOpenGLShaderProgram shader;
+    OpenGLShaderProgram shader;
     std::unordered_set<int> sampler_id;
 };
 
