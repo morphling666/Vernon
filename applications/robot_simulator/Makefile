@@ -21,7 +21,7 @@ GLAD_DIR = ../../external/glad
 SOURCES = main.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_glfw.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
-SOURCES += $(PROJECT_DIR)/arch/ui_system/window.cpp $(PROJECT_DIR)/arch/ui_system/application.cpp $(PROJECT_DIR)/utils/utils.cpp
+SOURCES += $(PROJECT_DIR)/arch/ui_system/window.cpp $(PROJECT_DIR)/arch/ui_system/application.cpp $(PROJECT_DIR)/render/Shader.cpp $(PROJECT_DIR)/logger/logger.cpp $(PROJECT_DIR)/utils/utils.cpp $(PROJECT_DIR)/utils/string_utils.cpp
 OBJS = $(addsuffix .o, $(basename $(notdir $(SOURCES))))
 UNAME_S := $(shell uname -s)
 LINUX_GL_LIBS = -lGL
@@ -87,6 +87,12 @@ endif
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 %.o:$(PROJECT_DIR)/utils/%.cpp
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+%.o:$(PROJECT_DIR)/logger/%.cpp
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+%.o:$(PROJECT_DIR)/render/%.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 all: $(EXE)
