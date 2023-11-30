@@ -94,7 +94,7 @@ Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<V
 
 Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) { return nullptr; }
 
-void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
+void Voronoi::drawPoints(VisualWindow *window, Render::Shader &shader) {
     size_t n = points_map.size();
     GLfloat *point = new GLfloat[3 * n];
     int i = 0;
@@ -123,7 +123,7 @@ void Voronoi::drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
     delete[] point;
 }
 
-void Voronoi::draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
+void Voronoi::draw(VisualWindow *window, Render::Shader &shader) {
     int width = window->width();
     int height = window->height();
     DelaunayMesh->scalePoints(width, height);
@@ -138,7 +138,7 @@ void Voronoi::setDisplay(bool is_displayed, int mode) {
     display_mode = is_displayed ? (display_mode | mode) : (~mode & display_mode);
 }
 
-void Voronoi::drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader) {
+void Voronoi::drawBeachLine(VisualWindow *window, Render::Shader &shader) {
     size_t n = node_list.size();
     int width = window->width();
     int height = window->height();
@@ -155,7 +155,7 @@ void Voronoi::drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader)
             lines.emplace_back(0.0f);
         }
     }
-    shader.bind();
+    shader.shaderBind();
     int sz = lines.size();
     unsigned int VBO, VAO;
     VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
@@ -168,7 +168,7 @@ void Voronoi::drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader)
     VernonOpenGLBackend.glDrawArrays(GL_LINE_STRIP, 0, sz / 3); // draw point
     VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
     VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
-    shader.release();
+    shader.shaderRelease();
 }
 
 bool circle(Vector3f &a, Vector3f &b, Vector3f &c, float &y, Vector3f &o) {
@@ -610,7 +610,7 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
     DelaunayMesh->meshFinalized();
 }
 
-void Voronoi::genRandomPoint(QOpenGLWidget *window, size_t number) {
+void Voronoi::genRandomPoint(VisualWindow *window, size_t number) {
     points_map.clear();
     int screenWidth = window->width();
     int screenHeight = window->height();

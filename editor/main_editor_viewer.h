@@ -3,12 +3,6 @@
 
 #include "geometry/voronoi/voronoi.h"
 #include "main_editor_proxy.h"
-#include "scene.h"
-#include "utils/gltf.h"
-#include "utils/graph.h"
-#include "utils/kdtree.h"
-#include "utils/marching_cubes.h"
-#include "utils/thread_pool.h"
 
 #include <QFileDialog>
 #include <QKeyEvent>
