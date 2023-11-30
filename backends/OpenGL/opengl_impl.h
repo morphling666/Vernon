@@ -1,7 +1,7 @@
 #ifndef VERNON_OPENGL_IMPL_H
 #define VERNON_OPENGL_IMPL_H
 
-//#define USE_QT_BACKEDN
+// #define USE_QT_BACKEDN
 #ifdef USE_QT_BACKEDN
 
 #include <QOpenGLFunctions>
@@ -19,6 +19,7 @@
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <GLES2/gl2.h>
 #endif
+#include "arch/ui_system/window.h"
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 #endif
@@ -34,9 +35,11 @@ typedef QOpenGLFunctions_3_3_Core OpenGLFunction;
 
 typedef QOpenGLContext OpenGLContext;
 typedef QOpenGLShaderProgram OpenGLShaderProgram;
+typedef QOpenGLWidget VisualWindow;
 
 #else
 
+typedef OpenGLWindow VisualWindow;
 class OpenGLFunction {
 public:
     OpenGLFunction() {}
