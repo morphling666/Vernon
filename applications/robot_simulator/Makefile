@@ -15,19 +15,21 @@
 #CXX = clang++
 
 EXE = robot_simulator
+PROJECT_DIR = ../..
 IMGUI_DIR = ../../external/imgui
 GLAD_DIR = ../../external/glad
 SOURCES = main.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_glfw.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
-#SOURCES += $(GLAD_DIR)/src/glad.c
+SOURCES += $(PROJECT_DIR)/arch/ui_system/window.cpp $(PROJECT_DIR)/arch/ui_system/application.cpp $(PROJECT_DIR)/utils/utils.cpp
 OBJS = $(addsuffix .o, $(basename $(notdir $(SOURCES))))
 UNAME_S := $(shell uname -s)
 LINUX_GL_LIBS = -lGL
 
-CXXFLAGS = -std=c++17 -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends
+CXXFLAGS = -std=c++17 -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -I$(PROJECT_DIR) -I/usr/local/Cellar/opencv/4.8.0_1/include/opencv4
 CXXFLAGS += -g -Wall -Wformat
-LIBS =
+#CXXFLAGS += -O3 -Wall -Wformat
+LIBS = -L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml  -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 
 ##---------------------------------------------------------------------
 ## OPENGL ES
@@ -81,7 +83,10 @@ endif
 %.o:$(IMGUI_DIR)/backends/%.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-%.o:$(GLAD_DIR)/src/%.c
+%.o:$(PROJECT_DIR)/arch/ui_system/%.cpp
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+%.o:$(PROJECT_DIR)/utils/%.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 all: $(EXE)
