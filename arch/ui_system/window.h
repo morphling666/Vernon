@@ -46,6 +46,7 @@ public:
     OpenGLWindow(const std::string &name, int width, int height);
     GLFWwindow *window() { return _window; }
     std::string glslVersion() const { return glsl_version; }
+    unsigned defaultFramebufferObject() const { return 0; }
     void update() override;
     void render();
     void destroy() override;
