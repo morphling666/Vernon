@@ -1,4 +1,4 @@
-#include "scene.h"
+#include "cube.h"
 #include <iostream>
 using namespace std;
 

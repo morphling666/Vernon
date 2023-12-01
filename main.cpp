@@ -20,8 +20,6 @@ int main(int argc, char *argv[]) {
     QSurfaceFormat::setDefaultFormat(format);
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication a(argc, argv);
-    // get Vernon base address
-    Vernon::getVernonBaseAddressFromExecutionPath(filesystem::current_path().string());
     // dark style sheet
     QString dir(Vernon::vernon_base_dir.c_str());
     QFile style_sheet(dir + "theme/dark/darkstyle.qss");
