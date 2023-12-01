@@ -3,6 +3,7 @@
 
 #include "editor/widget_creator.h"
 #include "scene.h"
+#include "stroke/stroke.h"
 #include "utils/memento.h"
 #include <functional>
 #include <thread>
@@ -12,6 +13,8 @@ class MainEditorViewer;
 class PrimitiveHierarchy;
 
 namespace Vernon {
+
+class CoordinateComponentor;
 
 enum MainEditorState : int {
     // NormalEditMode,

@@ -86,7 +86,7 @@ public:
         display_mode = 0;
     }
     void randomMovePoints();
-    void genRandomPoint(QOpenGLWidget *window, size_t number);
+    void genRandomPoint(VisualWindow *window, size_t number);
     void genDelaunay(std::unordered_map<int, Eigen::Vector3f> &points);
     void genDVPair();
     void genDVPair(std::vector<Eigen::Vector3f> &points);
@@ -96,10 +96,10 @@ public:
     std::shared_ptr<PolygonMesh> &getVoronoi() { return VoronoiMesh; }
     void improveMesh();
     void generate(float guideline);
-    void drawPoints(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
+    void drawPoints(VisualWindow *window, Render::Shader &shader);
     void setDisplay(bool is_displayed, int mode);
-    void draw(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
-    void drawBeachLine(QOpenGLWidget *window, QOpenGLShaderProgram &shader);
+    void draw(VisualWindow *window, Render::Shader &shader);
+    void drawBeachLine(VisualWindow *window, Render::Shader &shader);
     // void getPoints(GLFWwindow *window, int button, int action, int mods);
     // void getBeachLine(GLFWwindow *window, double x, double y);
     ~Voronoi() {}

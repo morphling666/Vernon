@@ -2,29 +2,27 @@
 #define SCENE_H
 
 #include "animation/animation.h"
-#include "env.h"
-#include "geometry/coordinate.h"
-#include "geometry/cube.h"
-#include "geometry/plane.h"
+// #include "env.h"
+// #include "geometry/coordinate.h"
+// #include "geometry/cube.h"
+// #include "geometry/plane.h"
 #include "geometry/primitive.h"
-#include "geometry/sphere.h"
+// #include "geometry/sphere.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "physics_engine/motion.h"
 #include "procedual_generator/terrain.h"
-#include "render/Shader.h"
 #include "render/camera.h"
 #include "render/light/light.h"
-#include "render/material/pbr_precompute.h"
-#include "render/prt.h"
+// #include "render/material/pbr_precompute.h"
+// #include "render/prt.h"
 #include "render/render_graph.h"
-#include "render/texture.h"
 #include "robotics/robot.h"
-#include "stroke/stroke.h"
+// #include "stroke/stroke.h"
 
 #include "reflection/serialization.h"
-#include "utils/vernon_test.h"
+//#include "utils/vernon_test.h"
 
-class MainEditorViewer;
+// class MainEditorViewer;
 
 namespace Vernon {
 
@@ -34,16 +32,17 @@ enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 class Scene {
 public:
-    Scene(QOpenGLWidget *window = nullptr) {
+    Scene(VisualWindow *window = nullptr) {
         current_window = window;
         renderMode = ENABLE_FACE;
         enableGlobalIllumination = false;
         active_camera = nullptr;
     }
     void setName(std::string name) { scene_name = name; }
-    inline int width() { return current_window->width(); }
-    inline int height() { return current_window->height(); }
-    QOpenGLWidget *getWindow() { return current_window; }
+    int width() const;
+    int height() const;
+    VisualWindow *getWindow() { return current_window; }
+    void setCurrentWindow(VisualWindow *window) { current_window = window; }
     // save scene
     void serialize(BinarySerializer &s);
     // restore scene
@@ -123,7 +122,7 @@ public:
         light_name_to_id.clear();
     }
     void clearRenderGraph() { render_graph.clear(); }
-    void setCurrentWindow(QOpenGLWidget *widget);
+
     void render();
     void setRenderMode(int mode);
     inline int getRenderMode() { return renderMode; }
@@ -194,7 +193,7 @@ private:
     int renderMode;
     bool enableGlobalIllumination;
 
-    QOpenGLWidget *current_window;
+    VisualWindow *current_window;
     // objects
     std::unordered_map<std::string, int> obj_name_to_index;
     std::unordered_map<int, std::shared_ptr<Geometry::Object>> objects;
