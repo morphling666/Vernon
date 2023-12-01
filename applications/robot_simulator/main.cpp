@@ -48,11 +48,12 @@ int main() {
     Vernon::WindowHandle wd4 = app.buildWindow<Vernon::Window>(dock, "Window4");
     Vernon::WindowHandle text4 = app.buildWindow<Vernon::Text>(wd4, "Window4 content");
     app.finalize(glw);
+    // init material lib
+    Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
     // init scene
     std::shared_ptr<Vernon::OpenGLWindow> gl_win = std::dynamic_pointer_cast<Vernon::OpenGLWindow>(app.getWindow(glw));
     std::unique_ptr<Vernon::Scene> scene = std::make_unique<Vernon::Scene>(gl_win.get());
     scene->initScene();
-    Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
     std::unique_ptr<Vernon::PointLight> default_light(
         new Vernon::PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, 300, 300)));
     scene->AddLight(std::move(default_light));
@@ -110,5 +111,7 @@ int main() {
         scene->render();
     };
     app.run();
+    // clear material lib
+    Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
     return 0;
 }

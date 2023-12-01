@@ -250,7 +250,6 @@ BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
     emissiveTexture = material.emissiveTexture;
     occlusionTexture = material.occlusionTexture;
     specularTexture = material.specularTexture;
-    std::cout << "blinnphong copy" << std::endl;
 }
 
 BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &material) {
@@ -271,7 +270,6 @@ BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &mate
     emissiveTexture = material.emissiveTexture;
     occlusionTexture = material.occlusionTexture;
     specularTexture = material.specularTexture;
-    std::cout << "blinnphong assign" << std::endl;
     return *this;
 }
 
