@@ -1,6 +1,7 @@
-#include "editor/main_editor_viewer.h"
-#include "utils/parallel.h"
-
+// #include "editor/main_editor_viewer.h"
+// #include "utils/parallel.h"
+#include "scene.h"
+#include "logger/logger.h"
 #include <fstream>
 #include <iostream>
 
@@ -30,7 +31,9 @@ float BRDF::computeDiffuse(Eigen::Vector3f &normal, Utils::Ray3f &ray) {
     return diffuse;
 }
 
-void Scene::setCurrentWindow(QOpenGLWidget *widget) { current_window = widget; }
+int Scene::width() const { return current_window->width(); }
+
+int Scene::height() const { return current_window->height(); }
 
 void Scene::serialize(BinarySerializer &s) {
     s << scene_name << renderMode;

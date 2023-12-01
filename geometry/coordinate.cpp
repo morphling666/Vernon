@@ -1,5 +1,5 @@
 #include "coordinate.h"
-#include "backends/vernon_impl_qt.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include "scene.h"
 using namespace std;
 using namespace Eigen;
