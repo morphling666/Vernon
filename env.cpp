@@ -1,31 +1,16 @@
 #include "env.h"
 #include <chrono>
-
+#include <iostream>
 namespace Vernon {
 
-#if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__)
-// define something for Windows (32-bit and 64-bit, this part is common)
-std::string vernon_base_dir = "C:/Users/12825/Vernon/";
-#elif __APPLE__
-std::string vernon_base_dir = "/Users/yuanxinyu/Vernon/";
-#elif __ANDROID__
-// Below __linux__ check should be enough to handle Android,
-// but something may be unique to Android.
-#elif __linux__
-// linux
-#elif __unix__ // all unices not caught above
-// Unix
-#elif defined(_POSIX_VERSION)
-// POSIX
-#else
-#error "Unknown compiler"
-#endif
+#define _STR(x) #x
+#define STRINGIFY(x) _STR(x)
 
-void getVernonBaseAddressFromExecutionPath(const std::string &path) {
-    // vernon_base_dir = path + "/";
-    // vernon_base_dir = "/Users/yuanxinyu/Vernon/";
-    // vernon_base_dir = "C:/Users/12825/Vernon/";
-}
+#ifndef PROJECT_DIR
+std::string vernon_base_dir = "";
+#else
+std::string vernon_base_dir = STRINGIFY(PROJECT_DIR /);
+#endif
 
 double VernonTimer::scene_current_time = 0.0;
 double VernonTimer::scene_startup_time = 0.0;
