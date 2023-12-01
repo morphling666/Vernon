@@ -71,11 +71,10 @@ void OpenGLWindow::defaultRender() {
 }
 
 void OpenGLWindow::update() {
-    // int display_w, display_h;
-    // glfwGetFramebufferSize(_window, &display_w, &display_h);
-    // size.x() = display_w;
-    // size.y() = display_h;
-    // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
+    int display_w, display_h;
+    glfwGetFramebufferSize(_window, &display_w, &display_h);
+    size.x() = display_w;
+    size.y() = display_h;
 }
 
 void OpenGLWindow::destroy() {
