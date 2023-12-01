@@ -20,7 +20,6 @@ MaterialEditor::MaterialEditor(QWidget *parent) : QMainWindow(parent), ui(new Ui
     connect(ui->actioncompile, SIGNAL(triggered()), this, SLOT(compileMaterial()));
     addCategory();
     setAttribute(Qt::WA_DeleteOnClose);
-    std::cout << "init_window=" << this << std::endl;
 }
 
 void MaterialEditor::addCategory() {

@@ -12,7 +12,8 @@
 #endif
 #define GLFW_INCLUDE_GLCOREARB
 #include "arch/ui_system/application.h"
-#include "render/Shader.h"
+#include "scene.h"
+#include "geometry/sphere.h"
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
 void exampleWindow() {
@@ -47,41 +48,41 @@ int main() {
     Vernon::WindowHandle wd4 = app.buildWindow<Vernon::Window>(dock, "Window4");
     Vernon::WindowHandle text4 = app.buildWindow<Vernon::Text>(wd4, "Window4 content");
     app.finalize(glw);
-    // Our state
-    Vernon::Render::Shader shader;
-    shader.shaderInit("vert.glsl", "frag.glsl");
-    float vertices[] = {
-        -0.5f, -0.5f, 0.0f, // left
-        0.5f,  -0.5f, 0.0f, // right
-        0.0f,  0.5f,  0.0f  // top
-    };
-    unsigned int VBO, VAO;
-    VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glGenBuffers(1, &VBO);
-    // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
-    VernonOpenGLBackend.glBindVertexArray(VAO);
-
-    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-
-    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    VernonOpenGLBackend.glEnableVertexAttribArray(0);
-
-    // note that this is allowed, the call to glVertexAttribPointer registered VBO as the vertex attribute's bound
-    // vertex buffer object so afterwards we can safely unbind
-    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-    // You can unbind the VAO afterwards so other VAO calls won't accidentally modify this VAO, but this rarely happens.
-    // Modifying other VAOs requires a call to glBindVertexArray anyways so we generally don't unbind VAOs (nor VBOs)
-    // when it's not directly necessary.
-    VernonOpenGLBackend.glBindVertexArray(0);
+    // init scene
     std::shared_ptr<Vernon::OpenGLWindow> gl_win = std::dynamic_pointer_cast<Vernon::OpenGLWindow>(app.getWindow(glw));
+    std::unique_ptr<Vernon::Scene> scene = std::make_unique<Vernon::Scene>(gl_win.get());
+    scene->initScene();
+    Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
+    std::unique_ptr<Vernon::PointLight> default_light(
+        new Vernon::PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, 300, 300)));
+    scene->AddLight(std::move(default_light));
+
+    float z_near = 0.1f;
+    float z_far = 1000.0f;
+    // default camera
+    std::unique_ptr<Vernon::PerspectiveCamera> default_camera =
+        std::make_unique<Vernon::PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
+    default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
+    scene->addCamera(std::move(default_camera), "Default Viewer");
+
+    scene->setActiveCamera("Default Viewer");
+    // setup render pass
+    Vernon::Render::RenderPassHandle forward_pass =
+        scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+    scene->render_graph.finalize();
+    // add model to scene
+    // std::shared_ptr<Vernon::Geometry::PolygonMesh> sphere =
+    //     std::make_shared<Vernon::Geometry::PolygonMesh>(Vernon::vernon_base_dir + "models/capsule/capsule.obj");
+    // sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
+    // sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
+    std::shared_ptr<Vernon::Geometry::Sphere> sphere = std::make_shared<Vernon::Geometry::Sphere>();
+    scene->AddObject(sphere);
+
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
     gl_win->render_pass = [&]() {
         ImVec2 currentCurPos = ImGui::GetMousePos();
         std::dynamic_pointer_cast<Vernon::Text>(app.getWindow(text2))->content() =
             "pos x=" + std::to_string(currentCurPos.x) + ",pos y=" + std::to_string(currentCurPos.y);
-        // std::cout<<"pos x="<<currentCurPos.x<<",pos y="<<currentCurPos.y<<std::endl;
         int display_w, display_h;
         glfwGetFramebufferSize(gl_win->window(), &display_w, &display_h);
         std::shared_ptr<Vernon::DockWindow> dock_win =
@@ -89,22 +90,25 @@ int main() {
         ImVec2 size = ImGui::GetMainViewport()->Size;
         ImVec2 pos = ImGui::GetMainViewport()->Pos;
         ImGuiDockNode *node = dock_win->getCentralNode();
-        // glViewport(0, 0, display_w, display_h);
+        // opengl setup
+        VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+        VernonOpenGLBackend.glEnable(GL_BLEND);
+        VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
+        VernonOpenGLBackend.glEnable(GL_CULL_FACE);
+        // scale for mac, framebuffer size is two times window size
         VernonOpenGLBackend.glViewport(2 * node->Pos.x - 2 * pos.x,
                                        display_h - 2 * node->Pos.y + 2 * pos.y - 2 * node->Size.y, 2 * node->Size.x,
                                        2 * node->Size.y);
-        // printf("pos x=%f,y=%f, size x=%f, y=%f\n", node->Pos.x, node->Pos.y, node->Size.x, node->Size.y);
         VernonOpenGLBackend.glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w,
                                          clear_color.z * clear_color.w, clear_color.w);
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        // draw our first triangle
-        shader.shaderBind();
-        VernonOpenGLBackend.glBindVertexArray(VAO); // seeing as we only have a single VAO there's no need to bind it
-                                                    // every time, but we'll do so to keep things a bit more organized
-        VernonOpenGLBackend.glDrawArrays(GL_TRIANGLES, 0, 3);
+        // render scene
+        Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
+        dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)
+            ->setPerspective(45.0f, 2 * node->Size.x, 2 * node->Size.y, z_near, z_far);
+        scene->render();
     };
     app.run();
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
-    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
     return 0;
 }
