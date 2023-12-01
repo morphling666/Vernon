@@ -5,8 +5,6 @@
 
 namespace Vernon {
 
-void getVernonBaseAddressFromExecutionPath(const std::string &path);
-
 extern std::string vernon_base_dir;
 
 struct VernonTimer {
