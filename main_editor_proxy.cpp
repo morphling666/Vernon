@@ -15,7 +15,8 @@
 namespace Vernon {
 
 MainEditorProxy::MainEditorProxy()
-    : is_inited(false), current_editor_mode(ModelingMode), memo(10), cur_state(ObjectEditMode) {
+    : FiniteStateMachine<MainEditorState>(ObjectEditMode), is_inited(false), current_editor_mode(ModelingMode),
+      memo(10) {
     scene.reset(new Scene());
     registerEditorModeConfig();
     transition<const Eigen::Vector2f &>(
@@ -2097,29 +2098,30 @@ bool MainEditorProxy::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
         Eigen::Vector2f move(offset.x() / window->width(), -offset.y() / window->height());
         if (move.norm() < 1e-6)
             return true;
-        // rotate camera focus and also up vector to cross PI / 2 boundry
-        Eigen::Vector3f move_vec = (-move.x() * camera->u + move.y() * camera->v).normalized();
-        Eigen::Vector3f prev_dir = camera->direction;
+
+        Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus);
+        Eigen::Vector3f prev_ndc_pos;
+        prev_ndc_pos.x() = (prev_cursor_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+        prev_ndc_pos.y() = -(prev_cursor_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+        prev_ndc_pos.z() = focus_ndc.z();
+        Eigen::Vector3f cur_ndc_pos;
+        cur_ndc_pos.x() = (cur_cursor_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
+        cur_ndc_pos.y() = -(cur_cursor_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+        cur_ndc_pos.z() = focus_ndc.z();
+        // prev current offset as focus offset
+        Eigen::Vector3f focus_offset =
+            camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
+        Eigen::Vector3f cur_focus = camera->focus + focus_offset;
+        camera->direction = (cur_focus - camera->position).normalized();
         float radius = (camera->focus - camera->position).norm();
-        Eigen::Vector3f focus_offset = radius * (-move.x() * camera->u + move.y() * camera->v);
-        Eigen::Vector3f axis = prev_dir.cross(move_vec);
-        float cos_theta = std::cos(move.norm());
-        float sin_theta = std::sin(move.norm());
-        // camera->up = rotateWithAxis(camera->up, axis, sin_theta, cos_theta);
-        camera->direction = Utils::rotateWithAxis(camera->direction, axis, sin_theta, cos_theta);
-        camera->focus = camera->position + camera->direction * radius;
-        camera->rotation.setIdentity();
+        camera->focus = camera->position + radius * camera->direction;
+        float arc_y = focus_offset.dot(camera->v.normalized());
+        float arc_x = focus_offset.dot(camera->u.normalized());
+        float angle_y = arc_y / radius;
+        float angle_x = arc_x / radius;
         camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
         camera->u = camera->v.cross(camera->direction);
         camera->updateViewMatrix();
-        /*Vector3f axis = camera->u;
-        camera->up = rotateWithAxis(camera->up, axis, std::sin(move.y()), std::cos(move.y()));
-        camera->direction = (camera->focus + focus_offset - camera->position).normalized();
-        camera->focus = camera->position + camera->direction * radius;
-        camera->rotation.setIdentity();
-        camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
-        camera->u = camera->v.cross(camera->direction);
-        camera->updateViewMatrix();*/
     }
     return true;
 }
