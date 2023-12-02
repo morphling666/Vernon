@@ -82,10 +82,10 @@ public:
     void loadUniformData() override;
     void setShininess(float ns) { shininess = ns; }
     void setNi(float ni) { Ni = ni; }
-    void setAmbientColor(const Eigen::Vector3f &Ka) { ambient_color = Ka; }
-    void setDiffuseColor(const Eigen::Vector3f &Kd) { diffuse_color = Kd; }
-    void setSpecularColor(const Eigen::Vector3f &Ks) { specular_color = Ks; }
-    void setEmissiveColor(const Eigen::Vector3f &Ke) { emissive_color = Ke; }
+    void setAmbientColor(const Eigen::Vector3f &Ka);
+    void setDiffuseColor(const Eigen::Vector3f &Kd);
+    void setSpecularColor(const Eigen::Vector3f &Ks);
+    void setEmissiveColor(const Eigen::Vector3f &Ke);
     void setTransparency(float alpha) { d = alpha; }
     void setIllumModel(int illumin) { illum = illumin; }
     void setDiffuseMap(const std::string &filename) {
@@ -136,6 +136,7 @@ public:
     std::string map_Ks; // color texture file to be applied to the specular
                         // reflectivity of the material
     Texture2D specularTexture;
+    Texture2D ambientTexture;
 };
 
 class PBRMaterial : public Material {

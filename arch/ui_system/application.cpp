@@ -66,6 +66,7 @@ Application::Application() {
 }
 
 WindowHandle Application::allocateHandle() { return Utils::firstMissingNonNegative(used_handle); }
+
 void Application::finalize(WindowHandle gl_handle) {
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
@@ -115,6 +116,28 @@ void Application::finalize(WindowHandle gl_handle) {
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOpenGL(ogl_window->window(), true);
     ImGui_ImplOpenGL3_Init(ogl_window->glslVersion().c_str());
+
+    glfwSetWindowUserPointer(ogl_window->window(), ogl_window);
+    glfwSetMouseButtonCallback(ogl_window->window(), [](GLFWwindow *window, int button, int action, int mods) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        if (gl_win->mouse_callback)
+            gl_win->mouse_callback(button, action, mods);
+    });
+    glfwSetKeyCallback(ogl_window->window(), [](GLFWwindow *window, int key, int scancode, int action, int mode) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        if (gl_win->key_callback)
+            gl_win->key_callback(key, scancode, action, mode);
+    });
+    // glfwSetCursorPosCallback(ogl_window->window(), [](GLFWwindow* window, double xpos, double ypos) {
+    //     OpenGLWindow* gl_win = (OpenGLWindow*)glfwGetWindowUserPointer(window);
+    //     if (gl_win->cursor_callback)
+    //         gl_win->cursor_callback(xpos, ypos);
+    // });
+    glfwSetScrollCallback(ogl_window->window(), [](GLFWwindow *window, double xoffset, double yoffset) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        if (gl_win->scroll_callback)
+            gl_win->scroll_callback(xoffset, yoffset);
+    });
 }
 void Application::run() {
     while (!ogl_window->shouldClose()) {
