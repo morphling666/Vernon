@@ -12,8 +12,8 @@
 #endif
 #define GLFW_INCLUDE_GLCOREARB
 #include "arch/ui_system/application.h"
-#include "scene.h"
 #include "geometry/sphere.h"
+#include "scene.h"
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
 void exampleWindow() {
@@ -55,29 +55,48 @@ int main() {
     std::unique_ptr<Vernon::Scene> scene = std::make_unique<Vernon::Scene>(gl_win.get());
     scene->initScene();
     std::unique_ptr<Vernon::PointLight> default_light(
-        new Vernon::PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, 300, 300)));
+        new Vernon::PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, -300, 300)));
     scene->AddLight(std::move(default_light));
 
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    std::unique_ptr<Vernon::PerspectiveCamera> default_camera =
-        std::make_unique<Vernon::PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero());
+    std::unique_ptr<Vernon::PerspectiveCamera> default_camera = std::make_unique<Vernon::PerspectiveCamera>(
+        Eigen::Vector3f(0.0f, -2.0f, 0.2f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     scene->addCamera(std::move(default_camera), "Default Viewer");
 
     scene->setActiveCamera("Default Viewer");
     // setup render pass
+    // std::vector<std::string> faces{
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
+    // };
+    std::vector<std::string> faces{
+        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
+        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
+        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
+        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
+        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
+        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
+    };
+    Vernon::Render::RenderPassHandle cubemap_pass =
+        scene->render_graph.buildPass<Vernon::Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     Vernon::Render::RenderPassHandle forward_pass =
         scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+    scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
     // add model to scene
     // std::shared_ptr<Vernon::Geometry::PolygonMesh> sphere =
     //     std::make_shared<Vernon::Geometry::PolygonMesh>(Vernon::vernon_base_dir + "models/capsule/capsule.obj");
     // sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
     // sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
-    std::shared_ptr<Vernon::Geometry::Sphere> sphere = std::make_shared<Vernon::Geometry::Sphere>();
-    scene->AddObject(sphere);
+    // std::shared_ptr<Vernon::Geometry::Sphere> sphere = std::make_shared<Vernon::Geometry::Sphere>();
+    // scene->AddObject(sphere);
 
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
     gl_win->render_pass = [&]() {
@@ -110,6 +129,18 @@ int main() {
             ->setPerspective(45.0f, 2 * node->Size.x, 2 * node->Size.y, z_near, z_far);
         scene->render();
     };
+    gl_win->mouse_callback = [](int button, int action, int mods) {
+        std::cout << "mouse button=" << button << ",action=" << action << ",mods=" << mods << std::endl;
+    };
+    gl_win->key_callback = [](int key, int scancode, int action, int mode) {
+        std::cout << "key=" << key << ",scancode=" << scancode << ",action=" << action << "mode=" << mode << std::endl;
+    };
+    gl_win->scroll_callback = [](double xoffset, double yoffset) {
+        // std::cout<<""<<std::endl;
+    };
+    // gl_win->cursor_callback = [](double xpos, double ypos) {
+    //     //std::cout<<""<<std::endl;
+    // };
     app.run();
     // clear material lib
     Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();

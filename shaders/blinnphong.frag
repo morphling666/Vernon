@@ -1,8 +1,5 @@
 #version 330 core
 
-uniform vec3 ka;
-uniform vec3 kd;
-uniform vec3 ks;
 uniform float shininess;
 uniform float transparency;
 uniform vec3 cameraPos;
@@ -31,6 +28,8 @@ out vec4 FragColor;
 in vec3 outLa;
 
 uniform sampler2D diffuseMap;
+uniform sampler2D specularMap;
+uniform sampler2D ambientMap;
 uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
 uniform sampler2D emissiveMap;
@@ -244,9 +243,11 @@ vec3 blinnPhong() {
         float distance = length(light_dir);
         radiance = (intens * intensity) / (constant + linear * distance + quadratic * r_square);
     }
-    vec3 color = kd;
     // diffuse color
-    color = pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
+    vec3 ka = pow(texture(ambientMap, texCoord).rgb, vec3(2.2));
+    vec3 kd = pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
+    vec3 ks = pow(texture(specularMap, texCoord).rgb, vec3(2.2));
+    vec3 color = kd;
     vec3 pos_normal = ApplyTangentNormalMap();
     // vec3 pos_normal = outNormal;
     float diff = max(dot(light_dir_norm, pos_normal), 0);

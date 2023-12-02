@@ -10,38 +10,65 @@ struct EnumClassHash {
     template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
 };
 
-struct InputEvent {
-    int encoding;
+struct Event {
+    uint64_t encoding;
 };
 
 template <typename StateType, typename... Args> struct Transition {
     Transition() {}
-    void insertTransition(const InputEvent &event, StateType next_state, std::function<bool(Args...)> guard) {
+    void insertTransition(const Event &event, StateType next_state, std::function<bool(Args...)> guard) {
         transition_action[event.encoding] = guard;
         transition_state[event.encoding] = next_state;
     }
-    std::unordered_map<int, std::function<bool(Args...)>> transition_action;
-    std::unordered_map<int, StateType> transition_state;
+    std::unordered_map<uint64_t, std::function<bool(Args...)>> transition_action;
+    std::unordered_map<uint64_t, StateType> transition_state;
 };
 
-template <typename StateType, typename... Args> class FiniteStateMachine {
+template <typename StateType, typename... Args> class TransitionTableStorage {
     using TransitionTable = std::unordered_map<StateType, Transition<StateType, Args...>, EnumClassHash>;
 
 public:
-    static FiniteStateMachine &instance() {
-        static FiniteStateMachine fsm;
-        return fsm;
+    static TransitionTableStorage &instance() {
+        static TransitionTableStorage stg;
+        return stg;
     }
-    void transition(StateType current_state, const InputEvent &event, StateType next_state,
+    void transition(StateType current_state, const Event &event, StateType next_state,
                     std::function<bool(Args...)> guard) {
         transition_table[current_state].insertTransition(event, next_state, guard);
     }
-    void step(const InputEvent &event, Args... args) {
-        if (transition_table[fsm_state].transition_action[event.encoding](args...))
-            fsm_state = transition_table[fsm_state].transition_state[event.encoding];
+    StateType step(StateType fsm_state, const Event &event, Args &&...args) {
+        if (transition_table[fsm_state].transition_action.find(event.encoding) ==
+            transition_table[fsm_state].transition_action.end()) {
+            return fsm_state;
+        }
+        if (transition_table[fsm_state].transition_action[event.encoding](std::forward<Args>(args)...))
+            return transition_table[fsm_state].transition_state[event.encoding];
+        else
+            return fsm_state;
     }
+
+private:
+    TransitionTableStorage() {}
     TransitionTable transition_table;
-    StateType fsm_state;
+};
+
+template <typename StateType> class FiniteStateMachine {
+public:
+    FiniteStateMachine() {}
+    FiniteStateMachine(StateType init_state) : cur_state(init_state) {}
+    template <typename... Args, typename T>
+    FiniteStateMachine &transition(StateType current_state, const Event &event, StateType next_state, T &&guard) {
+        TransitionTableStorage<StateType, Args...>::instance().transition(current_state, event, next_state,
+                                                                          std::forward<T>(guard));
+        return *this;
+    }
+    template <typename... Args> void step(const Event &event, Args &&...args) {
+        cur_state =
+            TransitionTableStorage<StateType, Args...>::instance().step(cur_state, event, std::forward<Args>(args)...);
+    }
+
+protected:
+    StateType cur_state;
 };
 
 } // namespace Vernon

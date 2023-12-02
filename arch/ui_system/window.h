@@ -52,7 +52,14 @@ public:
     void destroy() override;
     bool shouldClose();
     std::function<void()> render_pass;
-
+    // int key, int scancode, int action, int mode
+    std::function<void(int, int, int, int)> key_callback;
+    // int button, int action, int mods
+    std::function<void(int, int, int)> mouse_callback;
+    // double xoffset, double yoffset
+    std::function<void(double, double)> scroll_callback;
+    // double xpos, double ypos
+    // std::function<void(double, double)> cursor_callback;
 protected:
     void defaultRender();
     std::shared_ptr<OpenGLContext> _context;

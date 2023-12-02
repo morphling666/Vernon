@@ -201,7 +201,8 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     type = BLINPHONG_MATERIAL;
     ambient_color = Eigen::Vector3f(0.005, 0.005, 0.005);
     diffuse_color = Eigen::Vector3f(0.5, 0.5, 0.5);
-    specular_color = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
+    // specular_color = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
+    specular_color = Eigen::Vector3f(0.4, 0.4, 0.4);
     emissive_color.setZero();
     Ni = 1.0;
     shininess = 32.0;
@@ -211,6 +212,9 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
     diffuseTexture.createTexture(diffuse_color);
+    specularTexture.createTexture(specular_color);
+    ambientTexture.createTexture(ambient_color);
+    emissiveTexture.createTexture(emissive_color);
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
@@ -229,6 +233,9 @@ BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eig
     emissive_factor.setZero();
     shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
     diffuseTexture.createTexture(diffuse_color);
+    specularTexture.createTexture(specular_color);
+    ambientTexture.createTexture(ambient_color);
+    emissiveTexture.createTexture(emissive_color);
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
@@ -250,6 +257,7 @@ BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
     emissiveTexture = material.emissiveTexture;
     occlusionTexture = material.occlusionTexture;
     specularTexture = material.specularTexture;
+    ambientTexture = material.ambientTexture;
 }
 
 BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &material) {
@@ -270,12 +278,39 @@ BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &mate
     emissiveTexture = material.emissiveTexture;
     occlusionTexture = material.occlusionTexture;
     specularTexture = material.specularTexture;
+    ambientTexture = material.ambientTexture;
     return *this;
+}
+
+void BlinnPhongMaterial::setAmbientColor(const Eigen::Vector3f &Ka) {
+    ambient_color = Ka;
+    ambientTexture.createTexture(Ka);
+}
+
+void BlinnPhongMaterial::setDiffuseColor(const Eigen::Vector3f &Kd) {
+    diffuse_color = Kd;
+    diffuseTexture.createTexture(Kd);
+}
+
+void BlinnPhongMaterial::setSpecularColor(const Eigen::Vector3f &Ks) {
+    specular_color = Ks;
+    specularTexture.createTexture(Ks);
+}
+
+void BlinnPhongMaterial::setEmissiveColor(const Eigen::Vector3f &Ke) {
+    emissive_color = Ke;
+    emissiveTexture.createTexture(Ke);
 }
 
 void BlinnPhongMaterial::loadUniformData() {
     int diffuseMap = shader.allocateSamplerID();
     shader.SetUniformLocation(&diffuseMap, SAMPLER2D, 1, "diffuseMap");
+
+    int specularMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&specularMap, SAMPLER2D, 1, "specularMap");
+
+    int ambientMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&ambientMap, SAMPLER2D, 1, "ambientMap");
 
     int normalMap = shader.allocateSamplerID();
     shader.SetUniformLocation(&normalMap, SAMPLER2D, 1, "normalMap");
@@ -285,9 +320,9 @@ void BlinnPhongMaterial::loadUniformData() {
     int occlusionMap = shader.allocateSamplerID();
     shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1, "occlusionMap");
 
-    shader.SetUniformLocation(ambient_color.data(), VECTOR3, 1, "ka");
-    shader.SetUniformLocation(diffuse_color.data(), VECTOR3, 1, "kd");
-    shader.SetUniformLocation(specular_color.data(), VECTOR3, 1, "ks");
+    // shader.SetUniformLocation(ambient_color.data(), VECTOR3, 1, "ka");
+    // shader.SetUniformLocation(diffuse_color.data(), VECTOR3, 1, "kd");
+    // shader.SetUniformLocation(specular_color.data(), VECTOR3, 1, "ks");
     shader.SetUniformLocation(&shininess, SCALAR_FLOAT, 1, "shininess");
 
     shader.SetUniformLocation(&strength, SCALAR_FLOAT, 1, "strength");
@@ -296,6 +331,8 @@ void BlinnPhongMaterial::loadUniformData() {
     // std::cout << "render material=" << material_name << std::endl;
     // std::cout << "diffuse id=" << diffuseTexture.texture_id << std::endl;
     diffuseTexture.bindTexture(GL_TEXTURE0 + diffuseMap);
+    specularTexture.bindTexture(GL_TEXTURE0 + specularMap);
+    ambientTexture.bindTexture(GL_TEXTURE0 + ambientMap);
     normalTexture.bindTexture(GL_TEXTURE0 + normalMap);
     emissiveTexture.bindTexture(GL_TEXTURE0 + emissiveMap);
     occlusionTexture.bindTexture(GL_TEXTURE0 + occlusionMap);
