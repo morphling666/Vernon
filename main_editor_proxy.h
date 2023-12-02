@@ -4,7 +4,9 @@
 #include "editor/widget_creator.h"
 #include "scene.h"
 #include "stroke/stroke.h"
+#include "utils/finite_state_machine.h"
 #include "utils/memento.h"
+
 #include <functional>
 #include <thread>
 #include <unordered_map>
@@ -35,15 +37,7 @@ enum MainEditorAction { SelectVertex, SelectEdge, SelectFace, SelectStroke };
 
 enum DeviceAction : uint32_t { MousePress, MouseMove, MouseRelease, KeyPress, KeyRelease, WheelMove, ActionTrigger };
 
-struct EnumClassHash {
-    template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
-};
-
-struct InputEvent {
-    uint64_t encoding;
-};
-
-struct VernonMouseEvent : public InputEvent {
+struct VernonMouseEvent : public Event {
     VernonMouseEvent(Qt::KeyboardModifiers modifiers_, Qt::MouseButtons buttons_, DeviceAction action_)
         : modifiers(modifiers_), buttons(buttons_), action(action_) {
         encoding = (static_cast<uint64_t>(modifiers) << 32) | static_cast<uint64_t>(action) << 32 | buttons_;
@@ -53,7 +47,7 @@ struct VernonMouseEvent : public InputEvent {
     DeviceAction action;
 };
 
-struct VernonKeyboardEvent : public InputEvent {
+struct VernonKeyboardEvent : public Event {
     VernonKeyboardEvent(Qt::KeyboardModifiers modifiers_, int key_, DeviceAction action_)
         : modifiers(modifiers_), key(key_), action(action_) {
         encoding = (static_cast<uint64_t>(modifiers) << 32) | static_cast<uint64_t>(action_) << 32 | key;
@@ -63,56 +57,17 @@ struct VernonKeyboardEvent : public InputEvent {
     DeviceAction action;
 };
 
-struct VernonWheelEvent : public InputEvent {
+struct VernonWheelEvent : public Event {
     VernonWheelEvent() { encoding = static_cast<uint64_t>(WheelMove) << 32; }
 };
 
-struct VernonCommandEvent : public InputEvent {
+struct VernonCommandEvent : public Event {
     VernonCommandEvent(uint32_t cmd_offset) : cmd_id(cmd_offset) {
         encoding = static_cast<uint64_t>(ActionTrigger + cmd_offset) << 32;
     }
     uint32_t cmd_id;
 };
-
-template <typename... Args> struct Transition {
-    Transition() {}
-    void insertTransition(const InputEvent &event, MainEditorState next_state, std::function<bool(Args...)> guard) {
-        transition_action[event.encoding] = guard;
-        transition_state[event.encoding] = next_state;
-    }
-    std::unordered_map<uint64_t, std::function<bool(Args...)>> transition_action;
-    std::unordered_map<uint64_t, MainEditorState> transition_state;
-};
-
-template <typename... Args> class MainEditorFSM {
-    using TransitionTable = std::unordered_map<MainEditorState, Transition<Args...>, EnumClassHash>;
-
-public:
-    static MainEditorFSM &instance() {
-        static MainEditorFSM fsm;
-        return fsm;
-    }
-    void transition(MainEditorState current_state, const InputEvent &event, MainEditorState next_state,
-                    std::function<bool(Args...)> guard) {
-        transition_table[current_state].insertTransition(event, next_state, guard);
-    }
-    MainEditorState step(MainEditorState fsm_state, const InputEvent &event, Args... args) {
-        if (transition_table[fsm_state].transition_action.find(event.encoding) ==
-            transition_table[fsm_state].transition_action.end()) {
-            return fsm_state;
-        }
-        if (transition_table[fsm_state].transition_action[event.encoding](args...))
-            return transition_table[fsm_state].transition_state[event.encoding];
-        else
-            return fsm_state;
-    }
-
-private:
-    MainEditorFSM() {}
-    TransitionTable transition_table;
-};
-
-class MainEditorProxy {
+class MainEditorProxy : public FiniteStateMachine<MainEditorState> {
 public:
     MainEditorProxy();
     void registerEditorModeConfig();
@@ -181,15 +136,15 @@ public:
     void activeStroke(StrokeType type);
     void switchEditorFunction(EditorFunctionMode mode);
     void rollBack();
-    template <typename... Args> void step(const InputEvent &event, Args... args) {
-        cur_state = MainEditorFSM<Args...>::instance().step(cur_state, event, args...);
-    }
-    template <typename... Args, typename T>
-    MainEditorProxy &transition(MainEditorState current_state, const InputEvent &event, MainEditorState next_state,
-                                T &&guard) {
-        MainEditorFSM<Args...>::instance().transition(current_state, event, next_state, std::forward<T>(guard));
-        return *this;
-    }
+    // template <typename... Args> void step(const InputEvent &event, Args... args) {
+    //     cur_state = MainEditorFSM<Args...>::instance().step(cur_state, event, args...);
+    // }
+    // template <typename... Args, typename T>
+    // MainEditorProxy &transition(MainEditorState current_state, const InputEvent &event, MainEditorState next_state,
+    //                             T &&guard) {
+    //     MainEditorFSM<Args...>::instance().transition(current_state, event, next_state, std::forward<T>(guard));
+    //     return *this;
+    // }
     ~MainEditorProxy();
 
 private:
@@ -252,7 +207,7 @@ private:
 
     CareTaker memo;
 
-    MainEditorState cur_state;
+    // MainEditorState cur_state;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<CoordinateComponentor> coordinator;
     std::unique_ptr<PrimitiveGroup> tmp_primitive_group;
