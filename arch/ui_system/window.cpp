@@ -1,3 +1,5 @@
+#include "application.h"
+#include "backends/OpenGL/opengl_impl.h"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -7,31 +9,32 @@
 #include <iostream>
 #include <sstream>
 #include <stdio.h>
-#define GL_SILENCE_DEPRECATION
-#if defined(IMGUI_IMPL_OPENGL_ES2)
-#include <GLES2/gl2.h>
-#endif
-#define GLFW_INCLUDE_GLCOREARB
-#include "backends/OpenGL/opengl_impl.h"
-#include <GLFW/glfw3.h> // Will drag system OpenGL headers
 namespace Vernon {
 
 void Window::update() {
     ImGui::Begin(_name.c_str());
+    updateWindowPos();
+    updateWindowSize();
+    if (ImGui::IsWindowHovered()) {
+        // std::cout<<"hover window:"<<_name<<std::endl;
+    }
+    // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
+}
+
+void Window::updateWindowPos() {
+    global_pos.x() = ImGui::GetWindowPos().x;
+    global_pos.y() = ImGui::GetWindowPos().y;
+}
+
+void Window::updateWindowSize() {
     size.x() = ImGui::GetWindowWidth();
     size.y() = ImGui::GetWindowHeight();
-    // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
 }
 
 void Window::end() { ImGui::End(); }
 
-static void glfw_error_callback(int error, const char *description) {
-    fprintf(stderr, "GLFW Error %d: %s\n", error, description);
-}
-
 OpenGLWindow::OpenGLWindow(const std::string &name, int width, int height)
     : WindowNoEnd(name), glsl_version("#version 150") {
-    glfwSetErrorCallback(glfw_error_callback);
     if (!glfwInit())
         return;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -46,9 +49,85 @@ OpenGLWindow::OpenGLWindow(const std::string &name, int width, int height)
     glfwSwapInterval(1); // Enable vsync
     _context = std::make_shared<OpenGLContext>();
     OpenGLContext::makeContextCurrent(_context.get());
+    initCallback();
+    update();
+    _view_port.frame_pos.setZero();
+    _view_port.frame_size.x() = size.x();
+    _view_port.frame_size.y() = size.y();
+}
+
+void OpenGLWindow::initCallback() {
+    glfwSetWindowUserPointer(_window, this);
+    glfwSetMouseButtonCallback(_window, [](GLFWwindow *window, int button, int action, int mods) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        ImGuiIO &io = ImGui::GetIO();
+        // io.AddMouseButtonEvent(button, action == GLFW_PRESS);
+        std::cout << "imgui want capture mouse:" << io.WantCaptureMouse << std::endl;
+        if (gl_win->mouse_callback && !io.WantCaptureMouse) {
+            double x, y;
+            glfwGetCursorPos(window, &x, &y);
+            gl_win->mouse_callback(MouseEvent(glfw_modifier_map[mods], glfw_button_map[button], glfw_action_map[action],
+                                              Eigen::Vector2f(x, y)));
+        }
+    });
+    glfwSetKeyCallback(_window, [](GLFWwindow *window, int key, int scancode, int action, int mods) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        ImGuiIO &io = ImGui::GetIO();
+        // io.AddKeyEvent(ImGuiKey_A, action == GLFW_PRESS);
+        std::cout << "imgui want capture key:" << io.WantCaptureKeyboard << std::endl;
+        if (gl_win->key_callback && !io.WantCaptureKeyboard)
+            gl_win->key_callback(KeyboardEvent(glfw_modifier_map[mods], glfw_key_map[key], glfw_action_map[action]));
+    });
+    glfwSetCursorPosCallback(_window, [](GLFWwindow *window, double xpos, double ypos) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        ImGuiIO &io = ImGui::GetIO();
+        bool imgui_want_control = io.WantCaptureKeyboard || io.WantCaptureMouse;
+        if (gl_win->mouse_callback && !imgui_want_control) {
+            int mouse_left_status = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
+            int mouse_right_status = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT);
+            int shift_modifier = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT);
+            int alt_modfier = glfwGetKey(window, GLFW_KEY_LEFT_ALT);
+            int control_modfier = glfwGetKey(window, GLFW_KEY_LEFT_CONTROL);
+            int super_modfier = glfwGetKey(window, GLFW_KEY_LEFT_SUPER);
+            int modifiers = 0;
+            if (shift_modifier == GLFW_PRESS) {
+                modifiers |= GLFW_MOD_SHIFT;
+            }
+            if (alt_modfier == GLFW_PRESS) {
+                modifiers |= GLFW_MOD_ALT;
+            }
+            if (control_modfier == GLFW_PRESS) {
+                modifiers |= GLFW_MOD_CONTROL;
+            }
+            if (super_modfier == GLFW_PRESS) {
+                modifiers |= GLFW_MOD_SUPER;
+            }
+            Eigen::Vector2f pos(xpos, ypos);
+            if (mouse_left_status == GLFW_PRESS) {
+                // left mouse move
+                gl_win->mouse_callback(MouseEvent(glfw_modifier_map[modifiers], LeftButton, MouseMove, pos));
+            } else if (mouse_right_status == GLFW_PRESS) {
+                // right mouse move
+                gl_win->mouse_callback(MouseEvent(glfw_modifier_map[modifiers], RightButton, MouseMove, pos));
+            } else {
+                // no button move
+                gl_win->mouse_callback(MouseEvent(glfw_modifier_map[modifiers], NoButton, MouseMove, pos));
+            }
+        }
+    });
+    glfwSetScrollCallback(_window, [](GLFWwindow *window, double xoffset, double yoffset) {
+        OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
+        if (gl_win->scroll_callback)
+            gl_win->scroll_callback(xoffset, yoffset);
+    });
 }
 
 bool OpenGLWindow::shouldClose() { return glfwWindowShouldClose(_window); }
+
+void OpenGLWindow::drawOnViewPort() {
+    VernonOpenGLBackend.glViewport(_view_port.frame_pos.x(), _view_port.frame_pos.y(), _view_port.frame_size.x(),
+                                   _view_port.frame_size.y());
+}
 
 void OpenGLWindow::render() {
     defaultRender();
@@ -56,25 +135,35 @@ void OpenGLWindow::render() {
         render_pass();
 }
 
-float Window::width() const { return size.x(); }
+int Window::width() const { return (int)size.x(); }
 
-float Window::height() const { return size.y(); }
+int Window::height() const { return (int)size.y(); }
 
 void OpenGLWindow::defaultRender() {
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-    int display_w, display_h;
-    glfwGetFramebufferSize(_window, &display_w, &display_h);
-    glViewport(0, 0, display_w, display_h);
+    drawOnViewPort();
     glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w,
                  clear_color.w);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-void OpenGLWindow::update() {
+void OpenGLWindow::updateWindowPos() {
+    int xpos, ypos;
+    glfwGetWindowPos(_window, &xpos, &ypos);
+    global_pos.x() = xpos;
+    global_pos.y() = ypos;
+}
+
+void OpenGLWindow::updateWindowSize() {
     int display_w, display_h;
     glfwGetFramebufferSize(_window, &display_w, &display_h);
     size.x() = display_w;
     size.y() = display_h;
+}
+
+void OpenGLWindow::update() {
+    updateWindowPos();
+    updateWindowSize();
 }
 
 void OpenGLWindow::destroy() {
@@ -98,8 +187,8 @@ void Button::update() {
         on_hover();
         // std::cout << "button hover" << std::endl;
     }
-    size.x() = ImGui::GetWindowWidth();
-    size.y() = ImGui::GetWindowHeight();
+    updateWindowPos();
+    updateWindowSize();
     // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
 }
 
@@ -107,14 +196,29 @@ Text::Text(const std::string &content) : _content(content) {}
 
 void Text::update() {
     ImGui::Text("%s", _content.c_str());
-    size.x() = ImGui::GetWindowWidth();
-    size.y() = ImGui::GetWindowHeight();
+    updateWindowPos();
+    updateWindowSize();
     // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
 }
 
 DockWindow::DockWindow() {}
+
 void DockWindow::update() {
     dock_id = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+    Window *parent_window = _app->parent(_handle);
+    if (parent_window && dynamic_cast<OpenGLWindow *>(parent_window)) {
+        OpenGLWindow *gl_win = dynamic_cast<OpenGLWindow *>(parent_window);
+        Eigen::Vector2f &scale = gl_win->getViewPort().frame_scale;
+        int display_w, display_h;
+        glfwGetFramebufferSize(gl_win->window(), &display_w, &display_h);
+        ImVec2 size = ImGui::GetMainViewport()->Size;
+        ImVec2 pos = ImGui::GetMainViewport()->Pos;
+        ImGuiDockNode *node = getCentralNode();
+        gl_win->getViewPort().frame_pos =
+            Eigen::Vector2i(scale.x() * (node->Pos.x - pos.x),
+                            display_h - scale.y() * node->Pos.y + scale.y() * pos.y - scale.y() * node->Size.y);
+        gl_win->getViewPort().frame_size = Eigen::Vector2i(scale.x() * node->Size.x, scale.y() * node->Size.y);
+    }
 }
 
 ImGuiDockNode *DockWindow::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }
