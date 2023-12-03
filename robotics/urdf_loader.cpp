@@ -16,7 +16,8 @@ void URDFLoader::urdfParser(const std::string &filename) {
     doc.LoadFile(filename.c_str());
     tinyxml2::XMLElement *root_elem = doc.RootElement();
     if (root_elem) {
-        std::cout << "robot name=" << root_elem->Name() << std::endl;
+        robot_name = root_elem->Attribute("name");
+        std::cout << "robot name=" << robot_name << std::endl;
         // parser robot
         tinyxml2::XMLNode *inertial_node = root_elem->FirstChild();
         while (inertial_node) {
@@ -43,6 +44,7 @@ void URDFLoader::urdfParser(const std::string &filename) {
 }
 
 void URDFLoader::operator>>(Robot &robot) {
+    robot._name = robot_name;
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
         std::shared_ptr<PhysicsEngine::Kinematics::VernonLink> link =

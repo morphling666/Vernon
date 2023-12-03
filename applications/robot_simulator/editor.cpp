@@ -3,7 +3,9 @@
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_internal.h"
+#include "physics_engine/simulator.h"
 #include "scene.h"
+
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 
@@ -31,13 +33,22 @@ RobotSim::RobotSim() : fsm(BaseState) {
                                              [this](const Eigen::Vector2f &screen_pos) -> bool {
                                                  // std::cout<<"mouse move="<<screen_pos<<std::endl;
                                                  return true;
-                                             });
-
+                                             })
+        .transition(BaseState, KeyboardEvent(NoModifier, Key_Y, MousePress), BaseState,
+                    [this]() -> bool {
+                        // std::cout<<"key y press"<<std::endl;
+                        return sim_begin();
+                    })
+        .transition(BaseState, KeyboardEvent(NoModifier, Key_U, MousePress), BaseState, [this]() -> bool {
+            // std::cout<<"key y press"<<std::endl;
+            return sim_end();
+        });
     WindowHandle glw = buildWindow<Vernon::OpenGLWindow>(-1, "Robot Simulator", 1280, 720);
     Vernon::WindowHandle dock = buildWindow<Vernon::DockWindow>(glw);
     // first window
-    Vernon::WindowHandle wd = buildWindow<Vernon::Window>(dock, "Hello World");
-    Vernon::WindowHandle btn = buildWindow<Vernon::Button>(wd, "Test Button");
+    Vernon::WindowHandle wd = buildWindow<Vernon::Window>(dock, "Robot Component");
+    treeview_handle = buildWindow<TreeView>(wd, "robot");
+    // Vernon::WindowHandle btn = buildWindow<Vernon::Button>(wd, "Test Button");
     // second window
     Vernon::WindowHandle wd2 = buildWindow<Vernon::Window>(dock, "Window2");
     Vernon::WindowHandle text2 = buildWindow<Vernon::Text>(wd2, "Window2 content");
@@ -48,11 +59,11 @@ RobotSim::RobotSim() : fsm(BaseState) {
     Vernon::WindowHandle wd4 = buildWindow<Vernon::Window>(dock, "Window4");
     Vernon::WindowHandle text4 = buildWindow<Vernon::Text>(wd4, "Window4 content");
     finalize(glw);
-    ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+
     float z_near = 0.01;
     float z_far = 1000;
     window = getWindow<OpenGLWindow>(glw).get();
-    window->render_pass = [this, text2, z_near, z_far, clear_color]() {
+    window->render_pass = [this, text2, z_near, z_far]() {
         ImVec2 currentCurPos = ImGui::GetMousePos();
         getWindow<Text>(text2)->setContent("pos x=" + std::to_string(currentCurPos.x) +
                                            ",pos y=" + std::to_string(currentCurPos.y));
@@ -124,6 +135,8 @@ void RobotSim::sceneSetup() {
         scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass, const std::string_view &>("forward_pass");
     // scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
+    // add robot
+    scene->robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
     // add model to scene
     // std::shared_ptr<Vernon::Geometry::PolygonMesh> sphere =
     //     std::make_shared<Vernon::Geometry::PolygonMesh>(Vernon::vernon_base_dir + "models/capsule/capsule.obj");
@@ -131,6 +144,31 @@ void RobotSim::sceneSetup() {
     // sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
     // std::shared_ptr<Vernon::Geometry::Sphere> sphere = std::make_shared<Vernon::Geometry::Sphere>();
     // scene->AddObject(sphere);
+    loadRobot();
+}
+
+void recursiveBuildHierarchy(Utils::DirectedGraph<std::string, std::string> &graph, const std::string &link) {
+    if (ImGui::TreeNode(("Link: " + link).c_str())) {
+        ImGui::TreePop();
+    }
+    for (auto &node : graph.succ(link)) {
+        if (ImGui::TreeNode(("Joint:" + graph.edge(link, node.first)->attr).c_str())) {
+            recursiveBuildHierarchy(graph, node.first);
+            ImGui::TreePop();
+        }
+    }
+}
+
+void RobotSim::loadRobot() {
+    PhysicsEngine::Kinematics::Skeleton &skeleton = scene->robot->skeleton();
+    std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
+    Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
+    tree->update_tree = [this, &graph]() {
+        if (ImGui::TreeNode(scene->robot->_name.c_str())) {
+            recursiveBuildHierarchy(graph, "world");
+            ImGui::TreePop();
+        }
+    };
 }
 
 bool RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
@@ -170,6 +208,36 @@ bool RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
         camera->u = camera->v.cross(camera->direction);
         camera->updateViewMatrix();
     }
+    return true;
+}
+
+bool RobotSim::sim_begin() {
+    sim.reset(new PhysicsEngine::PhysicsSimulator());
+    sim->setScene(scene.get());
+    default_render = window->render_pass;
+    in_sim = true;
+    window->render_pass = [this]() {
+        if (in_sim) {
+            auto prev = std::chrono::steady_clock::now();
+            sim->update();
+            default_render();
+            auto after = std::chrono::steady_clock::now();
+            auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
+            auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+            while (ms_after.count() - ms_prev.count() < _time_step) {
+                after = std::chrono::steady_clock::now();
+                ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+            }
+            timestamp += _time_step;
+        }
+    };
+    return true;
+}
+
+bool RobotSim::sim_end() {
+    timestamp = 0;
+    in_sim = false;
+    window->render_pass = default_render;
     return true;
 }
 
