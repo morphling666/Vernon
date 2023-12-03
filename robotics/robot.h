@@ -27,6 +27,7 @@ public:
     PhysicsEngine::MultiBody *getMulltibody() { return multibody.get(); }
     void render(Scene *scene);
     void step(float delta_t);
+    std::string _name;
 
 protected:
     Eigen::VectorXd state_vector;

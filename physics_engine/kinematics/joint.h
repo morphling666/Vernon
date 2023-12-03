@@ -135,6 +135,7 @@ public:
     std::shared_ptr<VernonLink> &getLink(int link_id) { return links[link_index[link_id]]; }
     Utils::TransformTreeSystem<Primitive> &getTransformSystem() { return system; }
     Utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
+    Utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph; }
     // 1 to NJ
     std::unordered_map<int, std::string> joint_index;
     // 0 to NB

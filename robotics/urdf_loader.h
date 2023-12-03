@@ -122,6 +122,7 @@ protected:
     TransmissionJoint transmissionJointParser(tinyxml2::XMLElement *joint_elem);
     TransmissionActuator actuatorParser(tinyxml2::XMLElement *actuator_elem);
     std::string urdf_path;
+    std::string robot_name;
     std::unordered_map<std::string, URDFMaterial> materials;
     std::unordered_map<std::string, URDFLink> links;
     std::unordered_map<std::string, URDFJoint> joints;

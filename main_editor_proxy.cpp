@@ -2344,30 +2344,30 @@ void MainEditorProxy::rollBack() {
 
 bool MainEditorProxy::robotSim() {
     // test convex
-    std::shared_ptr<Geometry::PolygonMesh> bunny =
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "models/bunny.obj");
-    Geometry::QuickHull algo(bunny.get());
-    std::shared_ptr<Geometry::PolygonMesh> mesh(algo.generate());
-    scene->AddObject(std::make_shared<Geometry::Sphere>());
-    scene->AddObject(mesh);
+    // std::shared_ptr<Geometry::PolygonMesh> bunny =
+    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "models/bunny.obj");
+    // Geometry::QuickHull algo(bunny.get());
+    // std::shared_ptr<Geometry::PolygonMesh> mesh(algo.generate());
+    // scene->AddObject(std::make_shared<Geometry::Sphere>());
+    // scene->AddObject(mesh);
 
-    // PhysicsEngine::PhysicsSimulator sim;
-    // sim.setScene(scene.get());
-    // float _time_step = 20.0f;
-    // float ts = 0;
-    // while (ts < 10000.0) {
-    //     auto prev = std::chrono::steady_clock::now();
-    //     sim.update();
-    //     window->repaint();
-    //     auto after = std::chrono::steady_clock::now();
-    //     auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
-    //     auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-    //     while (ms_after.count() - ms_prev.count() < _time_step) {
-    //         after = std::chrono::steady_clock::now();
-    //         ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-    //     }
-    //     ts += _time_step;
-    // }
+    PhysicsEngine::PhysicsSimulator sim;
+    sim.setScene(scene.get());
+    float _time_step = 20.0f;
+    float ts = 0;
+    while (ts < 10000.0) {
+        auto prev = std::chrono::steady_clock::now();
+        sim.update();
+        window->repaint();
+        auto after = std::chrono::steady_clock::now();
+        auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
+        auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+        while (ms_after.count() - ms_prev.count() < _time_step) {
+            after = std::chrono::steady_clock::now();
+            ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+        }
+        ts += _time_step;
+    }
     return true;
 }
 

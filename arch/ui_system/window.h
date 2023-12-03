@@ -121,6 +121,13 @@ protected:
     unsigned int dock_id;
 };
 
+class TreeView : public WindowNoEnd {
+public:
+    TreeView(const std::string &name) : WindowNoEnd(name) {}
+    void update() override;
+    std::function<void()> update_tree;
+};
+
 } // namespace Vernon
 
 #endif
