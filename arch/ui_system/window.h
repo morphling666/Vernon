@@ -1,6 +1,8 @@
 #ifndef VERNON_WINDOW_H
 #define VERNON_WINDOW_H
 
+#include "device_input.h"
+
 #include <eigen3/Eigen/Eigen>
 #include <functional>
 #include <string>
@@ -12,15 +14,22 @@ struct ImGuiDockNode;
 namespace Vernon {
 
 class OpenGLContext;
+class Application;
 typedef int WindowHandle;
 
 class Window {
 public:
-    Window() : handle(-1) {}
-    Window(const std::string &name) : _name(name), handle(-1) {}
-    float width() const;
-    float height() const;
+    Window() : _app(nullptr), _handle(-1) {}
+    Window(const std::string &name) : _name(name), _app(nullptr), _handle(-1) {}
+    int width() const;
+    int height() const;
+    inline void setTopApplication(Application *app) { _app = app; }
+    inline Application *getTopApplication() { return _app; }
+    inline void setHanlde(WindowHandle handle) { _handle = handle; }
+    inline WindowHandle getHanlde() const { return _handle; }
     virtual void update();
+    virtual void updateWindowPos();
+    virtual void updateWindowSize();
     virtual void end();
     virtual void destroy() {}
     std::string name() const { return _name; }
@@ -28,7 +37,8 @@ public:
 
 protected:
     std::string _name;
-    WindowHandle handle;
+    Application *_app;
+    WindowHandle _handle;
     Eigen::Vector2f size;
     Eigen::Vector2f global_pos;
     Eigen::Vector2f local_pos;
@@ -41,27 +51,38 @@ public:
     void end() override {}
 };
 
+struct ViewPort {
+    Eigen::Vector2i frame_pos;
+    Eigen::Vector2i frame_size;
+    Eigen::Vector2f frame_scale;
+};
 class OpenGLWindow : public WindowNoEnd {
 public:
     OpenGLWindow(const std::string &name, int width, int height);
     GLFWwindow *window() { return _window; }
     std::string glslVersion() const { return glsl_version; }
+    void initCallback();
     unsigned defaultFramebufferObject() const { return 0; }
     void update() override;
+    void updateWindowPos() override;
+    void updateWindowSize() override;
+    void setViewPort(const ViewPort &view_port) { _view_port = view_port; }
+    ViewPort &getViewPort() { return _view_port; }
+    void drawOnViewPort();
     void render();
     void destroy() override;
     bool shouldClose();
     std::function<void()> render_pass;
     // int key, int scancode, int action, int mode
-    std::function<void(int, int, int, int)> key_callback;
+    std::function<void(const KeyboardEvent &)> key_callback;
     // int button, int action, int mods
-    std::function<void(int, int, int)> mouse_callback;
+    std::function<void(const MouseEvent &)> mouse_callback;
     // double xoffset, double yoffset
     std::function<void(double, double)> scroll_callback;
-    // double xpos, double ypos
-    // std::function<void(double, double)> cursor_callback;
+
 protected:
     void defaultRender();
+    ViewPort _view_port;
     std::shared_ptr<OpenGLContext> _context;
     GLFWwindow *_window;
     std::string glsl_version;
@@ -82,7 +103,7 @@ protected:
 class Text : public WindowNoEnd {
 public:
     Text(const std::string &content);
-    std::string &content() { return _content; }
+    void setContent(const std::string &content) { _content = content; }
     std::string content() const { return _content; }
     void update() override;
 
