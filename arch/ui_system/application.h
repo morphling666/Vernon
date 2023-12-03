@@ -13,6 +13,8 @@ public:
     template <typename T, typename... Args> WindowHandle buildWindow(WindowHandle parent, Args &&...args) {
         WindowHandle handle = allocateHandle();
         window_map[handle] = std::make_shared<T>(std::forward<Args>(args)...);
+        window_map[handle]->setTopApplication(this);
+        window_map[handle]->setHanlde(handle);
         used_handle.insert(handle);
         ui_graph.addNode(handle);
         if (parent != -1) {
@@ -20,10 +22,22 @@ public:
         }
         return handle;
     }
-    std::shared_ptr<Window> getWindow(WindowHandle handle) {
+    template <typename T> std::shared_ptr<T> getWindow(WindowHandle handle) {
         if (window_map.count(handle))
-            return window_map[handle];
+            return std::dynamic_pointer_cast<T>(window_map[handle]);
         return nullptr;
+    }
+    Window *parent(WindowHandle handle) {
+        if (!ui_graph.pred(handle).size())
+            return nullptr;
+        return window_map[ui_graph.pred(handle).begin()->first].get();
+    }
+    std::vector<Window *> chilren(WindowHandle handle) {
+        std::vector<Window *> child;
+        for (auto &node : ui_graph.succ(handle)) {
+            child.emplace_back(window_map[node.first].get());
+        }
+        return child;
     }
     void finalize(WindowHandle gl_handle);
     void run();

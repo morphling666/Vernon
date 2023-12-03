@@ -1,12 +1,23 @@
 #ifndef FSM_H
 #define FSM_H
 
+#include "utils/finite_state_machine.h"
+
+#include <eigen3/Eigen/Eigen>
 #include <functional>
 #include <unordered_map>
 
 namespace Vernon {
 
-enum KeyboardModifier { ShiftModifier, ControlModifier, AltModifier, SuperModifier, CapsLockModifier, NumLockModifier };
+enum KeyboardModifier {
+    NoModifier,
+    ShiftModifier,
+    ControlModifier,
+    AltModifier,
+    SuperModifier,
+    CapsLockModifier,
+    NumLockModifier
+};
 
 enum Key {
     Key_Unknown,
@@ -60,33 +71,41 @@ enum MouseButton { NoButton, LeftButton, RightButton, MiddleButton };
 
 enum DeviceAction : uint32_t { MousePress, MouseMove, MouseRelease, KeyPress, KeyRelease, WheelMove, ActionTrigger };
 
-struct EnumClassHash {
-    template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
-};
-
-struct Event {
-    uint64_t encoding;
-};
-
 struct MouseEvent : public Event {
-    MouseEvent(KeyboardModifier modifiers_, MouseButton buttons_, DeviceAction action_)
-        : modifiers(modifiers_), buttons(buttons_), action(action_) {
-        encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 | buttons_;
+public:
+    MouseEvent(KeyboardModifier modifiers, MouseButton buttons, DeviceAction action,
+               const Eigen::Vector2f pos = Eigen::Vector2f::Zero())
+        : _modifiers(modifiers), _buttons(buttons), _action(action), _position(pos) {
+        encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
+                   static_cast<uint64_t>(buttons);
     }
-    KeyboardModifier modifiers;
-    MouseButton buttons;
-    DeviceAction action;
+    inline KeyboardModifier modifiers() const { return _modifiers; }
+    inline MouseButton buttons() const { return _buttons; }
+    inline DeviceAction action() const { return _action; }
+    Eigen::Vector2f position() const { return _position; }
+
+private:
+    KeyboardModifier _modifiers;
+    MouseButton _buttons;
+    DeviceAction _action;
+    Eigen::Vector2f _position;
 };
 
 struct KeyboardEvent : public Event {
-    KeyboardEvent(KeyboardModifier modifiers_, Key key_, DeviceAction action_)
-        : modifiers(modifiers_), key(key_), action(action_) {
-        encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action_) << 32 |
-                   static_cast<uint64_t>(key);
+public:
+    KeyboardEvent(KeyboardModifier modifiers, Key key, DeviceAction action)
+        : _modifiers(modifiers), _key(key), _action(action) {
+        encoding =
+            (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 | static_cast<uint64_t>(key);
     }
-    KeyboardModifier modifiers;
-    Key key;
-    DeviceAction action;
+    inline KeyboardModifier modifiers() const { return _modifiers; }
+    inline Key key() const { return _key; }
+    inline DeviceAction action() const { return _action; }
+
+private:
+    KeyboardModifier _modifiers;
+    Key _key;
+    DeviceAction _action;
 };
 
 struct WheelEvent : public Event {
@@ -99,6 +118,11 @@ struct CommandEvent : public Event {
     }
     uint32_t cmd_id;
 };
+
+extern std::unordered_map<int, KeyboardModifier> glfw_modifier_map;
+extern std::unordered_map<int, MouseButton> glfw_button_map;
+extern std::unordered_map<int, DeviceAction> glfw_action_map;
+extern std::unordered_map<int, Key> glfw_key_map;
 
 } // namespace Vernon
 
