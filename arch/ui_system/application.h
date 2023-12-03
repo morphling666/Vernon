@@ -3,8 +3,8 @@
 
 #include "utils/graph.h"
 #include "window.h"
+#include <thread>
 #include <unordered_set>
-
 namespace Vernon {
 
 class Application {

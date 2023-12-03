@@ -223,4 +223,16 @@ void DockWindow::update() {
 
 ImGuiDockNode *DockWindow::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }
 
+void TreeView::update() {
+    if (update_tree)
+        update_tree();
+    // if (ImGui::TreeNode(_name.c_str())) {
+    //     if (ImGui::TreeNode("test node1"))
+    //         ImGui::TreePop();
+    //     if (ImGui::TreeNode("test node2"))
+    //         ImGui::TreePop();
+    //     ImGui::TreePop();
+    // }
+}
+
 } // namespace Vernon
