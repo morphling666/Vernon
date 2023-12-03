@@ -187,11 +187,14 @@
 - /Users/yuanxinyu/Vernon/scripts/../arch/ecs/system.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/job_system/job.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/window.cpp
+- /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/device_input.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/application.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/tests/ecs_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/tests/job_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/job_system/job.cpp
+- /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/editor.h
 - /Users/yuanxinyu/Vernon/scripts/../applications/psim/psim.cpp
+- /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/editor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/main.cpp
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/elastic_body.h
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/physical_element.h
