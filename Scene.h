@@ -2,12 +2,6 @@
 #define SCENE_H
 
 #include "animation/animation.h"
-// #include "env.h"
-// #include "geometry/coordinate.h"
-// #include "geometry/cube.h"
-// #include "geometry/plane.h"
-#include "geometry/primitive.h"
-// #include "geometry/sphere.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "physics_engine/motion.h"
 #include "procedual_generator/terrain.h"
@@ -20,9 +14,6 @@
 // #include "stroke/stroke.h"
 
 #include "reflection/serialization.h"
-//#include "utils/vernon_test.h"
-
-// class MainEditorViewer;
 
 namespace Vernon {
 

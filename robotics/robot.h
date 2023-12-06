@@ -12,6 +12,12 @@ class Scene;
 
 namespace Robotics {
 
+struct Configuration {
+    // [q, q_dot]
+    Eigen::VectorXd state_vector;
+    // [tau] general force
+    Eigen::VectorXd input_vector;
+};
 class Controller;
 class Robot {
 public:

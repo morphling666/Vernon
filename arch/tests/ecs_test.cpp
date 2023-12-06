@@ -71,19 +71,16 @@ int main() {
     // memcopy_test();
     Vernon::ECS::EntityManager manager;
     std::cout << "create entity" << std::endl;
-    std::cout << "A type id=" << Vernon::ECS::getTypeID<A>() << std::endl;
-    std::cout << "B type id=" << Vernon::ECS::getTypeID<B>() << std::endl;
-    std::cout << "C type id=" << Vernon::ECS::getTypeID<C>() << std::endl;
+    std::cout << "component A id=" << Vernon::ECS::getComponentID<A>() << std::endl;
+    std::cout << "component B id=" << Vernon::ECS::getComponentID<B>() << std::endl;
+    std::cout << "component C id=" << Vernon::ECS::getComponentID<C>() << std::endl;
     Vernon::ECS::Entity p1 = manager.createEntity<ArcheTypeOne>();
     Vernon::ECS::Entity p2 = manager.createEntity<ArcheTypeTwo>();
     std::cout << "component test" << std::endl;
     manager.getComponent<A>(p1).a = 1;
     manager.getComponent<B>(p1).b = 2;
+    // std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1) << std::endl;
     manager.addComponent<C>(p1);
-    // manager.forEach(manager.withAny<B, C>(), [](B &comp1, C &comp2) {
-    //     comp1.b = 4;
-    //     comp2.c = 10;
-    // });
     manager.getComponent<C>(p1).c = 10;
     std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1)
               << ",p1 C=" << manager.getComponent<C>(p1) << std::endl;
