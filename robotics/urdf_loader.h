@@ -11,6 +11,12 @@
 #include <vector>
 
 namespace Vernon {
+
+namespace PhysicsEngine {
+namespace Kinematics {
+class Skeleton;
+}
+} // namespace PhysicsEngine
 namespace Robotics {
 
 class Robot;
@@ -92,7 +98,7 @@ class URDFLoader {
 public:
     URDFLoader(const std::string &filename);
     void operator>>(Robot &robot);
-    void operator<<(Robot &robot);
+    void operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton);
 
 protected:
     void urdfParser(const std::string &filename);

@@ -23,6 +23,8 @@ public:
     Window(const std::string &name) : _name(name), _app(nullptr), _handle(-1) {}
     int width() const;
     int height() const;
+    Eigen::Vector2f globalPosition() const { return global_pos; }
+    Eigen::Vector2f localPosition() const { return local_pos; }
     inline void setTopApplication(Application *app) { _app = app; }
     inline Application *getTopApplication() { return _app; }
     inline void setHanlde(WindowHandle handle) { _handle = handle; }

@@ -45,6 +45,11 @@ void URDFLoader::urdfParser(const std::string &filename) {
 
 void URDFLoader::operator>>(Robot &robot) {
     robot._name = robot_name;
+    *this >> robot.skeleton();
+}
+
+void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
+    skeleton.setName(robot_name);
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
         std::shared_ptr<PhysicsEngine::Kinematics::VernonLink> link =
@@ -110,7 +115,7 @@ void URDFLoader::operator>>(Robot &robot) {
             }
             index++;
         }
-        robot.skeleton().addLink(link);
+        skeleton.addLink(link);
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         if (it->second.type == "fixed") {
@@ -118,47 +123,45 @@ void URDFLoader::operator>>(Robot &robot) {
                 std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            robot.skeleton().addJoint(joint);
+            skeleton.addJoint(joint);
         } else if (it->second.type == "continuous") {
             std::shared_ptr<PhysicsEngine::Kinematics::ContinousJoint> joint =
                 std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
                                                                             it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            robot.skeleton().addJoint(joint);
+            skeleton.addJoint(joint);
         } else if (it->second.type == "revolute") {
             std::shared_ptr<PhysicsEngine::Kinematics::RevolauteJoint> joint =
                 std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
                                                                             it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            robot.skeleton().addJoint(joint);
+            skeleton.addJoint(joint);
         } else if (it->second.type == "prismatic") {
             std::shared_ptr<PhysicsEngine::Kinematics::PrismaticJoint> joint =
                 std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
                                                                             it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            robot.skeleton().addJoint(joint);
+            skeleton.addJoint(joint);
         } else if (it->second.type == "floating") {
             std::shared_ptr<PhysicsEngine::Kinematics::FloatingJoint> joint =
                 std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            robot.skeleton().addJoint(joint);
+            skeleton.addJoint(joint);
         } else if (it->second.type == "planar") {
             std::shared_ptr<PhysicsEngine::Kinematics::PlanarJoint> joint =
                 std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value(),
                                                                          it->second.origin.xyz);
             joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
             joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            robot.skeleton().addJoint(joint);
+            skeleton.addJoint(joint);
         }
     }
-    robot.skeleton().finalize();
+    skeleton.finalize();
 }
-
-void URDFLoader::operator<<(Robot &robot) {}
 
 URDFLink URDFLoader::linkParser(tinyxml2::XMLElement *link_elem) {
     URDFLink link;

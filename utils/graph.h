@@ -64,8 +64,6 @@ namespace Utils {
 template <typename NodeType> struct GraphNode {
     GraphNode() {}
     GraphNode(const NodeType &id) : identifier(id), out_degree(0), in_degree(0) {}
-    GraphNode(const GraphNode &node) = default;
-    GraphNode &operator=(const GraphNode &node) = default;
     NodeType identifier;
     int out_degree;
     int in_degree;
@@ -75,8 +73,6 @@ template <typename NodeType, typename EdgeAttrType> struct GraphEdge {
     GraphEdge() {}
     GraphEdge(const NodeType &o, const NodeType &i) : out_node(o), in_node(i) {}
     GraphEdge(const NodeType &o, const NodeType &i, const EdgeAttrType &a) : out_node(o), in_node(i), attr(a) {}
-    GraphEdge(const GraphEdge &edge) = default;
-    GraphEdge &operator=(const GraphEdge &edge) = default;
     void setAttribute(const EdgeAttrType &a) { attr = a; }
     bool operator>(const GraphEdge &e) const { return attr > e.attr; }
     bool operator<(const GraphEdge &e) const { return attr < e.attr; }
@@ -157,7 +153,7 @@ public:
         }
         DFSRecursive(start_node, visited, std::forward<Func>(func));
     }
-    ~Graph() {
+    virtual ~Graph() {
         std::cout << "graph clear" << std::endl;
         clear();
     }

@@ -111,16 +111,20 @@ void Application::run() {
 
 void Application::update(WindowHandle cur_handle) {
     window_map[cur_handle]->update();
-    for (auto &handle : ui_graph.succ(cur_handle)) {
-        update(handle.first);
+    if (window_sequence.count(cur_handle)) {
+        for (auto &handle : window_sequence[cur_handle]) {
+            update(handle);
+        }
     }
     window_map[cur_handle]->end();
 }
 
 void Application::destory(WindowHandle cur_handle) {
     window_map[cur_handle]->destroy();
-    for (auto &handle : ui_graph.succ(cur_handle)) {
-        destory(handle.first);
+    if (window_sequence.count(cur_handle)) {
+        for (auto &handle : window_sequence[cur_handle]) {
+            destory(handle);
+        }
     }
 }
 

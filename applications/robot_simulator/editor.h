@@ -1,11 +1,14 @@
 #ifndef EDITOR_H
 #define EDITOR_H
 
+#include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
-
 namespace Vernon {
 namespace PhysicsEngine {
 class PhysicsSimulator;
+}
+namespace Robotics {
+class Robot;
 }
 enum RobotSimState { BaseState };
 class Scene;
@@ -32,6 +35,8 @@ private:
     bool in_sim = false;
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
+    std::list<std::shared_ptr<Robotics::Robot>> robots;
+    ECS::Entity robot;
 };
 
 } // namespace Vernon

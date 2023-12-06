@@ -24,6 +24,12 @@ void Window::update() {
 void Window::updateWindowPos() {
     global_pos.x() = ImGui::GetWindowPos().x;
     global_pos.y() = ImGui::GetWindowPos().y;
+    if (_app) {
+        Window *pwin = _app->parent(_handle);
+        if (pwin)
+            local_pos = global_pos - pwin->globalPosition();
+    }
+    local_pos = global_pos;
 }
 
 void Window::updateWindowSize() {
@@ -152,13 +158,19 @@ void OpenGLWindow::updateWindowPos() {
     glfwGetWindowPos(_window, &xpos, &ypos);
     global_pos.x() = xpos;
     global_pos.y() = ypos;
+    if (_app) {
+        Window *pwin = _app->parent(_handle);
+        if (pwin)
+            local_pos = global_pos - pwin->globalPosition();
+    }
+    local_pos = global_pos;
 }
 
 void OpenGLWindow::updateWindowSize() {
-    int display_w, display_h;
-    glfwGetFramebufferSize(_window, &display_w, &display_h);
-    size.x() = display_w;
-    size.y() = display_h;
+    int width, height;
+    glfwGetWindowSize(_window, &width, &height);
+    size.x() = width;
+    size.y() = height;
 }
 
 void OpenGLWindow::update() {

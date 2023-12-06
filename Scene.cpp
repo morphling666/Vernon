@@ -1,5 +1,3 @@
-// #include "editor/main_editor_viewer.h"
-// #include "utils/parallel.h"
 #include "scene.h"
 #include "logger/logger.h"
 #include <fstream>
