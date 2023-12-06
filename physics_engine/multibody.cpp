@@ -140,7 +140,10 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformReverse(const Eigen
     return std::move(X_reverse);
 }
 
-MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
+void MultiBody::setSkeleton(Kinematics::Skeleton *skeleton) {
+    _skeleton = skeleton;
+    if (!_skeleton)
+        return;
     int DoF = _skeleton->degreeOfFreedom();
     joint_position.resize(DoF);
     joint_velocity.resize(DoF);
@@ -343,6 +346,8 @@ MultiBody::MultiBody(Kinematics::Skeleton *skeleton) : _skeleton(skeleton) {
     std::cout << "C=" << Symbolic::simplify(C) << std::endl;*/
     // Symbolic::Latex latex("multibody.tex");
 }
+
+MultiBody::MultiBody(Kinematics::Skeleton *skeleton) { setSkeleton(skeleton); }
 
 JointParam MultiBody::calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot) {
     std::shared_ptr<Kinematics::VernonJoint> &joint = _skeleton->getJoint(joint_id);

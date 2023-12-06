@@ -122,10 +122,10 @@ protected:
 class Skeleton {
 public:
     Skeleton();
-    Skeleton(const std::string &path);
+    Skeleton(const std::string &name);
+    inline void setName(const std::string &name) { _name = name; }
     int degreeOfFreedom() { return DOF; }
     void render(Scene *scene);
-    void buildSkeleton();
     void addLink(const std::shared_ptr<VernonLink> &link);
     void addJoint(const std::shared_ptr<VernonJoint> &joint);
     void finalize();
@@ -164,6 +164,7 @@ protected:
     // v(i) links starting at link i
     // std::unordered_map<int, std::vector<int>> path_links;
     int DOF;
+    std::string _name;
 };
 
 } // namespace Kinematics
