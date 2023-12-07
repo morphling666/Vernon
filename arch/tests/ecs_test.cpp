@@ -43,15 +43,6 @@ struct C : public Vernon::ECS::Component {
 
 using ArcheTypeOne = Vernon::ECS::ArcheType<A, B>;
 using ArcheTypeTwo = Vernon::ECS::ArcheType<B, C>;
-// class PrintSystem {
-// public:
-//     PrintSystem() {}
-//     void update(Vernon::ECS::EntityManager &manager) {
-//         manager.forEach<ArcheTypeOne>([&](A& l, B& r) {
-
-//         });
-//     }
-// };
 
 void memcopy_test() {
     std::vector<char> data1;
@@ -67,19 +58,29 @@ void memcopy_test() {
     moved_a->~A();
 }
 
+class MyClass {
+public:
+    MyClass(int value) : data(value) {}
+    int getData() const { return data; }
+    ~MyClass() {}
+
+private:
+    int data;
+};
+
 int main() {
     // memcopy_test();
     Vernon::ECS::EntityManager manager;
     std::cout << "create entity" << std::endl;
-    std::cout << "component A id=" << Vernon::ECS::getComponentID<A>() << std::endl;
-    std::cout << "component B id=" << Vernon::ECS::getComponentID<B>() << std::endl;
-    std::cout << "component C id=" << Vernon::ECS::getComponentID<C>() << std::endl;
+    // std::cout << "component A id=" << Vernon::ECS::getComponentID<A>() << std::endl;
+    // std::cout << "component B id=" << Vernon::ECS::getComponentID<B>() << std::endl;
+    // std::cout << "component C id=" << Vernon::ECS::getComponentID<C>() << std::endl;
     Vernon::ECS::Entity p1 = manager.createEntity<ArcheTypeOne>();
     Vernon::ECS::Entity p2 = manager.createEntity<ArcheTypeTwo>();
     std::cout << "component test" << std::endl;
     manager.getComponent<A>(p1).a = 1;
     manager.getComponent<B>(p1).b = 2;
-    // std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1) << std::endl;
+    std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1) << std::endl;
     manager.addComponent<C>(p1);
     manager.getComponent<C>(p1).c = 10;
     std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1)
@@ -91,5 +92,13 @@ int main() {
     std::cout << "p2 B=" << manager.getComponent<B>(p2) << ",p2 C=" << manager.getComponent<C>(p2) << std::endl;
     manager.deleteEntity(p1);
     manager.deleteEntity(p2);
+    void *raw = malloc(sizeof(MyClass));
+    MyClass *obj = new (raw) MyClass(42);
+    MyClass &ref_obj = *reinterpret_cast<MyClass *>(raw);
+    int data = ref_obj.getData();
+    std::cout << "ref addr=" << &ref_obj << std::endl;
+    std::cout << "obj addr=" << obj << std::endl;
+    obj->~MyClass();
+    free(raw);
     return 0;
 }

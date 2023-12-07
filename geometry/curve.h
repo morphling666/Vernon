@@ -1,9 +1,8 @@
 #ifndef CURVE_H
 #define CURVE_H
 
+#include "backends/OpenGL/opengl_impl.h"
 #include "object.h"
-
-#include <QOpenGLFunctions>
 #include <eigen3/Eigen/Eigen>
 #include <vector>
 

@@ -1,5 +1,4 @@
 #include "curve.h"
-#include "backends/OpenGL/opengl_impl.h"
 #include <iostream>
 using namespace std;
 

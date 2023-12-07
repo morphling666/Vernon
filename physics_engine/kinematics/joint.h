@@ -19,7 +19,6 @@ public:
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
     std::string &childLinkName() { return child_link_name; }
     std::string &parentLinkName() { return parent_link_name; }
-    virtual ~VernonJoint() {}
     int joint_id;
 
 protected:
