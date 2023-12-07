@@ -12,4 +12,5 @@ file(GLOB KINEMATIC_SOURCE kinematics/*.cpp)
 add_library(physics_engine STATIC ${BASE_SOURCE} ${KINEMATIC_SOURCE})
 #add_library(physics_engine SHARED ${BASE_SOURCE} ${KINEMATIC_SOURCE})
 
-target_link_libraries(physics_engine PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+#target_link_libraries(physics_engine PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+target_link_libraries(physics_engine PRIVATE)

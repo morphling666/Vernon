@@ -63,14 +63,14 @@ public:
         }
         // construct new component on chunk of new arche
         int new_offset = arche_id_to_arche[new_arche_id]->getChunkOffset(entity);
-        arche_id_to_arche[new_arche_id]->constructComponent(comp_id, entity, new_offset);
+        arche_id_to_arche[new_arche_id]->constructComponent(comp_id, new_offset);
         // copy prev arche compoent to new arche component
         for (auto it = prev_arche->chunk.begin(); it != prev_arche->chunk.end(); ++it) {
             int elem_size = it->second.elem_size;
             arche_id_to_arche[new_arche_id]->chunk[it->first].setElementSize(elem_size);
             arche_id_to_arche[new_arche_id]->chunk[it->first].enlargeTo(new_offset);
             void *new_data = arche_id_to_arche[new_arche_id]->chunk[it->first].getAddress(new_offset);
-            memmove(new_data, it->second.data.data() + elem_size * prev_offset, elem_size);
+            memmove(new_data, it->second.data + elem_size * prev_offset, elem_size);
         }
     }
     template <typename T> T &getComponent(Entity entity) {
@@ -106,10 +106,11 @@ public:
             new_type->addEntity(entity, false);
             // allocate new arche type id
             new_arche_id = new_type->allocateArcheID();
+            // remove entity from prev arche
+            arche_id_to_arche[arche_id]->removeEntity(entity, false);
             // add entity to new arhce
             arche_id_to_arche[new_arche_id] = new_type;
             entity_to_arche_id[entity] = new_arche_id;
-            arche_id_to_arche[new_arche_id]->addEntity(entity, false);
         }
         // construct new component on chunk of new arche
         int new_offset = arche_id_to_arche[new_arche_id]->getChunkOffset(entity);
@@ -119,7 +120,9 @@ public:
                 arche_id_to_arche[new_arche_id]->chunk[it->first].setElementSize(elem_size);
                 arche_id_to_arche[new_arche_id]->chunk[it->first].enlargeTo(new_offset);
                 void *new_data = arche_id_to_arche[new_arche_id]->chunk[it->first].getAddress(new_offset);
-                memmove(new_data, it->second.data.data() + elem_size * prev_offset, elem_size);
+                memmove(new_data, it->second.data + elem_size * prev_offset, elem_size);
+            } else {
+                it->second.deallocate(arche_id_to_arche[arche_id]->dtors[comp_id], prev_offset);
             }
         }
     }

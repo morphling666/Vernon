@@ -1,4 +1,5 @@
 #include "editor.h"
+#include "env.h"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -31,6 +32,7 @@ void exampleWindow() {
 }
 
 int main() {
+    Vernon::World::createWorld("robot");
     Vernon::RobotSim simulator;
     simulator.run();
     Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
