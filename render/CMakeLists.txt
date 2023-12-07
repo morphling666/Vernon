@@ -13,4 +13,5 @@ file(GLOB MATERIAL_SOURCE material/*.cpp)
 add_library(render STATIC ${BASE_SOURCE} ${LIGHT_SOURCE} ${MATERIAL_SOURCE})
 #add_library(render SHARED ${BASE_SOURCE} ${LIGHT_SOURCE} ${MATERIAL_SOURCE})
 
-target_link_libraries(render PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+#target_link_libraries(render PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+target_link_libraries(render PRIVATE)

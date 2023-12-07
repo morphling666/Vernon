@@ -2,10 +2,8 @@
 #ifndef ROBOT_H
 #define ROBOT_H
 
-// #include "physics_engine/kinematics/joint.h"
-
+#include "arch/ecs/system.h"
 #include "physics_engine/multibody.h"
-
 namespace Vernon {
 
 class Scene;
@@ -41,6 +39,14 @@ protected:
     PhysicsEngine::Kinematics::Skeleton _skeleton;
     std::unique_ptr<PhysicsEngine::MultiBody> multibody;
     std::shared_ptr<Controller> _controller;
+};
+
+class RobotSystem : public ECS::System {
+public:
+    RobotSystem(ECS::EntityManager *manager = nullptr) : ECS::System(manager) {}
+    ECS::Entity addRobot(const std::string &filename);
+    void setStateVector(ECS::Entity robot, const Eigen::VectorXf &x);
+    void setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau);
 };
 
 } // namespace Robotics

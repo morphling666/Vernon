@@ -17,6 +17,7 @@ namespace Vernon {
 MainEditorProxy::MainEditorProxy()
     : FiniteStateMachine<MainEditorState>(ObjectEditMode), is_inited(false), current_editor_mode(ModelingMode),
       memo(10) {
+    World::createWorld("Vernon");
     scene.reset(new Scene());
     registerEditorModeConfig();
     transition<const Eigen::Vector2f &>(

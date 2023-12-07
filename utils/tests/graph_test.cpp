@@ -9,6 +9,7 @@ int main() {
     // di_graph.addEdge("d", "b", 2.f);
     di_graph.addEdge("b", "e", 2.f);
     di_graph.addEdge("e", "d", 2.f);
+    di_graph.deleteNode("b");
     di_graph.printGraph();
     std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &succ_nodes = di_graph.succ("a");
     for (auto &node : succ_nodes) {

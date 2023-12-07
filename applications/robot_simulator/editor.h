@@ -35,8 +35,6 @@ private:
     bool in_sim = false;
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
-    std::list<std::shared_ptr<Robotics::Robot>> robots;
-    ECS::Entity robot;
 };
 
 } // namespace Vernon

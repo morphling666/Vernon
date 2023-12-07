@@ -38,7 +38,8 @@ SOURCES += \
     procedual_generator/*.cpp \
     reflection/*.cpp \
     utils/*.cpp \
-    math/symbolic/*.cpp
+    math/symbolic/*.cpp \
+    arch/ecs/*.cpp
 
 HEADERS += \
     editor/*.h \
@@ -65,7 +66,8 @@ HEADERS += \
     procedual_generator/*.h \
     reflection/*.h \
     utils/*.h \
-    math/symbolic/*.h
+    math/symbolic/*.h \
+    arch/ecs/*.h
 
 FORMS += \
     editor/main_editor.ui \
@@ -80,7 +82,7 @@ OBJECTS_DIR += ./qmake_build
 # QMAKE_CXXFLAGS += -fsanitize=address -fno-omit-frame-pointer -g -O1
 macx {
 # macx compile param
-QMAKE_CXXFLAGS += -O3
+QMAKE_CXXFLAGS += -O3 -g
 INCLUDEPATH += /usr/local/include
 INCLUDEPATH += /usr/local/Cellar/opencv/4.8.0_1/include/opencv4/
 INCLUDEPATH += /usr/local/Cellar/jsoncpp/1.9.5/include
