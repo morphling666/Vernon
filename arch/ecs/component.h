@@ -9,8 +9,9 @@
 namespace Vernon {
 namespace ECS {
 
-static uint32_t comp_id = 0;
-static std::unordered_map<std::type_index, uint32_t> component_type_id;
+extern uint32_t current_comp_id;
+extern std::unordered_map<std::type_index, uint32_t> component_type_id;
+
 using ComponentID = uint32_t;
 using ArhceTypeID = uint32_t;
 using Entity = uint64_t;
@@ -18,34 +19,42 @@ using Entity = uint64_t;
 class Component {
 public:
     Component() {}
+    virtual ~Component() { std::cout << "component dtor" << std::endl; }
 };
 
-template <typename T> static inline ComponentID getComponentID() {
+template <typename T> inline ComponentID getComponentID() {
     if (component_type_id.find(std::type_index(typeid(T))) == component_type_id.end())
-        component_type_id[std::type_index(typeid(T))] = comp_id++;
+        component_type_id[std::type_index(typeid(T))] = current_comp_id++;
     return component_type_id[std::type_index(typeid(T))];
 }
 
 struct Chunk {
-    Chunk() : elem_size(0) { data.resize(1 << 12); }
+    Chunk() : elem_size(0) {
+        buffer_size = 1 << 12;
+        data = (char *)std::malloc(buffer_size);
+    }
     inline void setElementSize(size_t size) { elem_size = size; }
     inline void enlargeTo(int offset) {
-        if (offset > data.size() / elem_size) {
-            data.resize(data.size() * 2);
+        if (offset >= buffer_size / elem_size) {
+            data = (char *)realloc(data, (offset + 4) * elem_size);
+            if (!data)
+                std::runtime_error("can not reallocate memory");
+            buffer_size = (offset + 4) * elem_size;
         }
     }
-    inline void *getAddress(int offset) { return data.data() + elem_size * offset; }
-    template <typename T> T &get(Entity entity, int offset) {
-        return *reinterpret_cast<T *>(data.data() + offset * elem_size);
-    }
-    void *allocate(const std::function<void *(void *)> &ctor, Entity entity, int offset) {
+    inline void *getAddress(int offset) { return data + elem_size * offset; }
+    template <typename T> T &get(int offset) { return *reinterpret_cast<T *>(data + offset * elem_size); }
+    void *allocate(std::function<void *(void *)> &ctor, int offset) {
         enlargeTo(offset);
-        return ctor(reinterpret_cast<void *>(data.data() + offset * elem_size));
+        void *addr = ctor(reinterpret_cast<void *>(data + offset * elem_size));
+        return addr;
     }
-    void deallocate(const std::function<void(void *)> &dtor, Entity entity, int offset) {
-        dtor(reinterpret_cast<void *>(data.data() + offset * elem_size));
+    void deallocate(std::function<void(void *)> &dtor, int offset) {
+        dtor(reinterpret_cast<void *>(data + offset * elem_size));
     }
-    std::vector<char> data;
+    ~Chunk() { std::free(data); }
+    char *data;
+    size_t buffer_size;
     int elem_size;
 };
 
@@ -72,8 +81,8 @@ template <typename T> struct SetHash {
     // }
 };
 
-static ArhceTypeID arche_type_id = 0;
-static std::unordered_map<std::set<ComponentID>, ArhceTypeID, SetHash<uint32_t>> arche_type_to_id;
+extern ArhceTypeID arche_type_id;
+extern std::unordered_map<std::set<ComponentID>, ArhceTypeID, SetHash<uint32_t>> arche_type_to_id;
 
 class ArcheTypeBase {
 public:
@@ -83,56 +92,36 @@ public:
             using T = std::decay_t<decltype(val)>;
             // register ctor and dtor of component T
             ComponentID hash = getComponentID<T>();
-            ctors[hash] = [](void *addr) { return new (addr) T; };
+            ctors[hash] = [](void *addr) { return new (addr) T(); };
             dtors[hash] = [](void *addr) { reinterpret_cast<T *>(addr)->~T(); };
             chunk[hash].setElementSize(sizeof(T));
             component_set.insert(hash);
         });
         arche_id = allocateArcheID();
     }
-    inline void constructComponent(ComponentID comp_id, Entity entity, int offset) {
-        chunk[comp_id].allocate(ctors[comp_id], entity, offset);
+    inline void constructComponent(ComponentID comp_id, int offset) {
+        void *addr = chunk[comp_id].allocate(ctors[comp_id], offset);
     }
-    inline void constructEntity(Entity entity, int offset) {
+    inline void constructEntity(int offset) {
         for (auto it = ctors.begin(); it != ctors.end(); ++it) {
-            constructComponent(it->first, entity, offset);
+            constructComponent(it->first, offset);
         }
     }
-    inline void deconstructComponent(ComponentID comp_id, Entity entity, int offset) {
-        chunk[comp_id].deallocate(dtors[comp_id], entity, offset);
+    inline void deconstructComponent(ComponentID comp_id, int offset) {
+        chunk[comp_id].deallocate(dtors[comp_id], offset);
     }
-    inline void deconstructEntity(Entity entity, int offset) {
+    inline void deconstructEntity(int offset) {
         for (auto it = dtors.begin(); it != dtors.end(); ++it) {
-            deconstructComponent(it->first, entity, offset);
+            deconstructComponent(it->first, offset);
         }
     }
-    void addEntity(Entity entity, bool call_ctor = true) {
-        if (entity_set.find(entity) == entity_set.end()) {
-            entity_set.insert(entity);
-            int offset = allocateChunkOffset();
-            usage_status.insert(offset);
-            chunk_offset[entity] = offset;
-            if (call_ctor) {
-                constructEntity(entity, offset);
-            }
-        }
-    }
-    void removeEntity(Entity entity, bool call_dtor = true) {
-        if (entity_set.find(entity) != entity_set.end()) {
-            entity_set.erase(entity);
-            int offset = chunk_offset[entity];
-            usage_status.erase(offset);
-            chunk_offset.erase(entity);
-            if (call_dtor) {
-                deconstructEntity(entity, offset);
-            }
-        }
-    }
+    void addEntity(Entity entity, bool call_ctor = true);
+    void removeEntity(Entity entity, bool call_dtor = true);
     template <typename T> bool hasComponent() {
         return (component_set.find(getComponentID<T>()) != component_set.end());
     }
     template <typename T> T &getComponent(Entity entity) {
-        return chunk[getComponentID<T>()].template get<T>(entity, chunk_offset[entity]);
+        return chunk[getComponentID<T>()].template get<T>(chunk_offset[entity]);
     }
     inline int allocateChunkOffset() { return Utils::firstMissingNonNegative(usage_status); }
     inline int getChunkOffset(Entity entity) { return chunk_offset[entity]; }
@@ -152,7 +141,7 @@ public:
     virtual ~ArcheTypeBase() {
         for (auto &entity : entity_set) {
             for (auto &comp_id : component_set) {
-                chunk[comp_id].deallocate(dtors[comp_id], entity, chunk_offset[entity]);
+                chunk[comp_id].deallocate(dtors[comp_id], chunk_offset[entity]);
             }
         }
     }

@@ -191,11 +191,13 @@
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/application.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/tests/ecs_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/tests/job_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../arch/ecs/component.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/job_system/job.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/editor.h
 - /Users/yuanxinyu/Vernon/scripts/../applications/psim/psim.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/editor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/main.cpp
+- /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/build/CMakeFiles/3.27.2/CompilerIdCXX/CMakeCXXCompilerId.cpp
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/elastic_body.h
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/physical_element.h
 - /Users/yuanxinyu/Vernon/scripts/../physics_engine/multibody.h

@@ -12,8 +12,6 @@
 
 namespace Vernon {
 
-ECS::EntityManager manager;
-
 RobotSim::RobotSim() : fsm(BaseState) {
     fsm.transition<const Eigen::Vector2f &>(BaseState, MouseEvent(SuperModifier, LeftButton, MousePress), BaseState,
                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
@@ -81,7 +79,6 @@ RobotSim::RobotSim() : fsm(BaseState) {
         dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)
             ->setPerspective(45.0f, window->width(), window->height(), z_near, z_far);
         scene->render();
-        manager.getComponent<PhysicsEngine::Kinematics::Skeleton>(robot).render(scene.get());
     };
     window->mouse_callback = [this](const Vernon::MouseEvent &event) {
         // std::cout<<"mouse position"<<event.position()<<std::endl;
@@ -144,7 +141,8 @@ void RobotSim::sceneSetup() {
     // robots.emplace_back(std::make_shared<Robotics::Robot>(vernon_base_dir +
     // "robotics/models/littledog/LittleDog.urdf"));
     // robots.emplace_back(std::make_shared<Robotics::Robot>(vernon_base_dir +
-    // "robotics/models/littledog/ground.urdf")); add model to scene std::shared_ptr<Vernon::Geometry::PolygonMesh>
+    // "robotics/models/littledog/ground.urdf"));
+    // add model to scene std::shared_ptr<Vernon::Geometry::PolygonMesh>
     // sphere =
     //     std::make_shared<Vernon::Geometry::PolygonMesh>(Vernon::vernon_base_dir + "models/capsule/capsule.obj");
     // sphere->moveCentroid(Eigen::Vector3f(0, 0, 0));
@@ -152,22 +150,6 @@ void RobotSim::sceneSetup() {
     // std::shared_ptr<Vernon::Geometry::Sphere> sphere = std::make_shared<Vernon::Geometry::Sphere>();
     // scene->AddObject(sphere);
     // loadRobot();
-    using Robot =
-        ECS::ArcheType<Robotics::Configuration, PhysicsEngine::Kinematics::Skeleton, PhysicsEngine::MultiBody>;
-    Robotics::URDFLoader loader(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
-    robot = manager.createEntity<Robot>();
-    PhysicsEngine::Kinematics::Skeleton &skeleton = manager.getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
-    loader >> skeleton;
-    int dof = skeleton.degreeOfFreedom();
-    PhysicsEngine::MultiBody &multibody = manager.getComponent<PhysicsEngine::MultiBody>(robot);
-    multibody.setSkeleton(&skeleton);
-    manager.getComponent<Robotics::Configuration>(robot).state_vector.resize(dof);
-    manager.getComponent<Robotics::Configuration>(robot).state_vector.setZero();
-    Eigen::VectorXf x(2 * dof);
-    x.setZero();
-    multibody.jointPosition() = x.block(0, 0, dof, 1);
-    multibody.jointVelocity() = x.block(dof, 0, dof, 1);
-    multibody.updateConfiguration(x.block(0, 0, dof, 1));
 }
 
 void recursiveBuildHierarchy(Utils::DirectedGraph<std::string, std::string> &graph, const std::string &link) {
