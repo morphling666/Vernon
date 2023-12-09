@@ -13,21 +13,35 @@ class EntityManager {
 public:
     EntityManager() : current_idx(0) {}
     template <typename AType> Entity createEntity() {
-        std::shared_ptr<AType> arche = std::make_shared<AType>();
-        ArhceTypeID arche_id = arche->arche_id;
-        Entity entity = getEntityID();
+        ArhceTypeID arche_id = AType::archeTypeID();
         if (arche_id_to_arche.find(arche_id) == arche_id_to_arche.end()) {
-            arche_id_to_arche[arche_id] = arche;
+            arche_id_to_arche[arche_id] = std::make_shared<AType>();
         }
+        Entity entity = getEntityID();
         entity_to_arche_id[entity] = arche_id;
         arche_id_to_arche[arche_id]->addEntity(entity);
         return entity;
+    }
+    // batch create
+    template <typename AType> std::vector<Entity> createEntity(size_t num) {
+        ArhceTypeID arche_id = AType::archeTypeID();
+        if (arche_id_to_arche.find(arche_id) == arche_id_to_arche.end()) {
+            arche_id_to_arche[arche_id] = std::make_shared<AType>();
+        }
+        std::vector<Entity> entity_vec(num);
+        for (int i = 0; i < num; ++i) {
+            Entity entity = getEntityID();
+            entity_vec[i] = entity;
+            entity_to_arche_id[entity] = arche_id;
+            arche_id_to_arche[arche_id]->addEntity(entity);
+        }
+        return std::move(entity_vec);
     }
     template <typename T> void addComponent(Entity entity) {
         ArhceTypeID arche_id = entity_to_arche_id[entity];
         if (arche_id_to_arche[arche_id]->hasComponent<T>())
             return;
-        std::set<ComponentID> comp_set = arche_id_to_arche[entity]->component_set;
+        std::unordered_set<ComponentID> comp_set = arche_id_to_arche[entity]->component_set;
         ComponentID comp_id = getComponentID<T>();
         comp_set.insert(comp_id);
         std::shared_ptr<ArcheTypeBase> &prev_arche = arche_id_to_arche[entity];
@@ -47,12 +61,16 @@ public:
             std::shared_ptr<ArcheTypeBase> new_type = std::make_shared<ArcheTypeBase>();
             // init new arche tye
             new_type->component_set = comp_set;
+            // copy ctors,copy_ctors and dtors
             new_type->ctors = arche_id_to_arche[arche_id]->ctors;
+            new_type->copy_ctors = arche_id_to_arche[arche_id]->copy_ctors;
             new_type->dtors = arche_id_to_arche[arche_id]->dtors;
+            // assign new compoent ctors,copy_ctors and dtors
             new_type->ctors[comp_id] = [](void *addr) { return new (addr) T; };
+            new_type->copy_ctors[comp_id] = [](void *dst, void *src) { new (dst) T(*reinterpret_cast<T *>(src)); };
             new_type->dtors[comp_id] = [](void *addr) { reinterpret_cast<T *>(addr)->~T(); };
             new_type->addEntity(entity, false);
-            new_arche_id = new_type->allocateArcheID();
+            new_arche_id = allocateArcheID(comp_set);
             // remove entity from prev arche
             arche_id_to_arche[arche_id]->removeEntity(entity, false);
             // assign entity to new arche type
@@ -68,9 +86,11 @@ public:
         for (auto it = prev_arche->chunk.begin(); it != prev_arche->chunk.end(); ++it) {
             int elem_size = it->second.elem_size;
             arche_id_to_arche[new_arche_id]->chunk[it->first].setElementSize(elem_size);
-            arche_id_to_arche[new_arche_id]->chunk[it->first].enlargeTo(new_offset);
+            arche_id_to_arche[new_arche_id]->chunk[it->first].enlargeTo(
+                new_offset, arche_id_to_arche[new_arche_id]->copy_ctors[it->first]);
             void *new_data = arche_id_to_arche[new_arche_id]->chunk[it->first].getAddress(new_offset);
-            memmove(new_data, it->second.data + elem_size * prev_offset, elem_size);
+            arche_id_to_arche[new_arche_id]->copy_ctors[it->first](new_data, it->second.data + elem_size * prev_offset);
+            arche_id_to_arche[new_arche_id]->dtors[it->first](it->second.data + elem_size * prev_offset);
         }
     }
     template <typename T> T &getComponent(Entity entity) {
@@ -79,7 +99,7 @@ public:
     }
     template <typename T> void removeComponent(Entity entity) {
         ArhceTypeID arche_id = entity_to_arche_id[entity];
-        std::set<ComponentID> comp_set = arche_id_to_arche[arche_id]->component_set;
+        std::unordered_set<ComponentID> comp_set = arche_id_to_arche[arche_id]->component_set;
         ComponentID comp_id = getComponentID<T>();
         // component T is not in entity's compoent set
         if (!comp_set.count(comp_id))
@@ -100,12 +120,14 @@ public:
             std::shared_ptr<ArcheTypeBase> new_type = std::make_shared<ArcheTypeBase>();
             new_type->component_set = comp_set;
             new_type->ctors = arche_id_to_arche[arche_id]->ctors;
+            new_type->copy_ctors = arche_id_to_arche[arche_id]->copy_ctors;
             new_type->dtors = arche_id_to_arche[arche_id]->dtors;
             new_type->ctors.erase(comp_id);
+            new_type->copy_ctors.erase(comp_id);
             new_type->dtors.erase(comp_id);
             new_type->addEntity(entity, false);
             // allocate new arche type id
-            new_arche_id = new_type->allocateArcheID();
+            new_arche_id = allocateArcheID(comp_set);
             // remove entity from prev arche
             arche_id_to_arche[arche_id]->removeEntity(entity, false);
             // add entity to new arhce
@@ -118,9 +140,12 @@ public:
             if (it->first != comp_id) {
                 int elem_size = it->second.elem_size;
                 arche_id_to_arche[new_arche_id]->chunk[it->first].setElementSize(elem_size);
-                arche_id_to_arche[new_arche_id]->chunk[it->first].enlargeTo(new_offset);
+                arche_id_to_arche[new_arche_id]->chunk[it->first].enlargeTo(
+                    new_offset, arche_id_to_arche[new_arche_id]->copy_ctors[it->first]);
                 void *new_data = arche_id_to_arche[new_arche_id]->chunk[it->first].getAddress(new_offset);
-                memmove(new_data, it->second.data + elem_size * prev_offset, elem_size);
+                arche_id_to_arche[new_arche_id]->copy_ctors[it->first](new_data,
+                                                                       it->second.data + elem_size * prev_offset);
+                arche_id_to_arche[new_arche_id]->dtors[it->first](it->second.data + elem_size * prev_offset);
             } else {
                 it->second.deallocate(arche_id_to_arche[arche_id]->dtors[comp_id], prev_offset);
             }

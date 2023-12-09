@@ -5,7 +5,7 @@ CXX_FLAGS:=-std=c++17 -O2 -I. -I../.. -g -I/usr/local/Cellar/opencv/4.8.0_1/incl
 TARGET:=ecs_test job_test
 
 PHONG: $(TARGET)
-ecs_test: ecs_test.cpp ../../utils/utils.cpp
+ecs_test: ecs_test.cpp ../../utils/utils.cpp ../ecs/component.cpp
 	$(CXX) -o $@ $(CXX_FLAGS) $^
 
 job_test: job_test.cpp ../job_system/job.cpp ../../utils/utils.cpp
