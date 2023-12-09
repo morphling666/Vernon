@@ -1,16 +1,19 @@
 #include "arch/ecs/entity_manager.h"
 #include <iostream>
 
+void testf(int a) { std::cout << "val=" << a << std::endl; }
 struct A : public Vernon::ECS::Component {
     A() {
         a = 5;
         k = new int(2);
-        // std::cout << "ctor A" << std::endl;
+        // test_func = testf;
+        std::cout << "ctor A" << std::endl;
     }
     A(const A &obj) { *this = obj; }
     A &operator=(const A &obj) {
         a = obj.a;
         k = new int(*obj.k);
+        // test_func = obj.test_func;
         return *this;
     }
     friend std::ostream &operator<<(std::ostream &o, const A &obj) {
@@ -23,8 +26,10 @@ struct A : public Vernon::ECS::Component {
     }
     int a = 0;
     int *k = NULL;
+    // std::function<void(int)> test_func;
 };
 struct B : public Vernon::ECS::Component {
+    B() { std::cout << "ctor B" << std::endl; }
     friend std::ostream &operator<<(std::ostream &o, const B &obj) {
         o << "B: " << obj.b;
         return o;
@@ -33,6 +38,7 @@ struct B : public Vernon::ECS::Component {
     int b = 0;
 };
 struct C : public Vernon::ECS::Component {
+    C() { std::cout << "ctor C" << std::endl; }
     friend std::ostream &operator<<(std::ostream &o, const C &obj) {
         o << "C: " << obj.c;
         return o;
@@ -55,6 +61,7 @@ void memcopy_test() {
     memmove(data2.data(), data1.data(), size * num);
     A *moved_a = reinterpret_cast<A *>(data2.data());
     std::cout << *moved_a << std::endl;
+    // moved_a->test_func(10);
     moved_a->~A();
 }
 
@@ -92,13 +99,5 @@ int main() {
     std::cout << "p2 B=" << manager.getComponent<B>(p2) << ",p2 C=" << manager.getComponent<C>(p2) << std::endl;
     manager.deleteEntity(p1);
     manager.deleteEntity(p2);
-    void *raw = malloc(sizeof(MyClass));
-    MyClass *obj = new (raw) MyClass(42);
-    MyClass &ref_obj = *reinterpret_cast<MyClass *>(raw);
-    int data = ref_obj.getData();
-    std::cout << "ref addr=" << &ref_obj << std::endl;
-    std::cout << "obj addr=" << obj << std::endl;
-    obj->~MyClass();
-    free(raw);
     return 0;
 }
