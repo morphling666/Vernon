@@ -43,6 +43,7 @@ struct Intersection {
     IntersectionType type;
 };
 
+using RayIntersectFunction = std::function<void(const Utils::Ray3f &, Utils::Intersection &)>;
 template <typename T, int DIM = 2> class BoundBox {
 public:
     BoundBox() {

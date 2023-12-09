@@ -94,6 +94,9 @@ struct ViewField {
     PlaneSurface far_plane;
 };
 
+using RegionSelectFunction =
+    std::function<void(ViewField &, SurfaceRelation &, std::function<bool(SurfaceRelationType)>)>;
+
 } // namespace Vernon
 
 #endif

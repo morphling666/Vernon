@@ -28,24 +28,32 @@ template <typename T> inline ComponentID getComponentID() {
     return component_type_id[std::type_index(typeid(T))];
 }
 
+ArhceTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set);
+
 struct Chunk {
     Chunk() : elem_size(0) {
         buffer_size = 1 << 12;
         data = (char *)std::malloc(buffer_size);
     }
     inline void setElementSize(size_t size) { elem_size = size; }
-    inline void enlargeTo(int offset) {
+    inline void enlargeTo(int offset, std::function<void(void *, void *)> &copy_ctor) {
         if (offset >= buffer_size / elem_size) {
-            data = (char *)realloc(data, (offset + 4) * elem_size);
-            if (!data)
+            void *new_data = std::malloc(buffer_size * 2);
+            if (!new_data)
                 std::runtime_error("can not reallocate memory");
-            buffer_size = (offset + 4) * elem_size;
+            // std::cout<<"realloc"<<std::endl;
+            for (int i = 0; i < offset; ++i) {
+                copy_ctor((char *)new_data + i * elem_size, data + i * elem_size);
+            }
+            std::free(data);
+            data = (char *)new_data;
+            buffer_size = buffer_size * 2;
         }
     }
     inline void *getAddress(int offset) { return data + elem_size * offset; }
     template <typename T> T &get(int offset) { return *reinterpret_cast<T *>(data + offset * elem_size); }
-    void *allocate(std::function<void *(void *)> &ctor, int offset) {
-        enlargeTo(offset);
+    void *allocate(std::function<void *(void *)> &ctor, std::function<void(void *, void *)> &copy_ctor, int offset) {
+        enlargeTo(offset, copy_ctor);
         void *addr = ctor(reinterpret_cast<void *>(data + offset * elem_size));
         return addr;
     }
@@ -69,7 +77,7 @@ template <typename Tuple, typename Func> constexpr void forEachTuple(Tuple &&t, 
 }
 
 template <typename T> struct SetHash {
-    size_t operator()(const std::set<T> &s) const {
+    size_t operator()(const std::unordered_set<T> &s) const {
         size_t hs = 0;
         for (auto &e : s) {
             hs ^= std::hash<T>()(e);
@@ -82,25 +90,13 @@ template <typename T> struct SetHash {
 };
 
 extern ArhceTypeID arche_type_id;
-extern std::unordered_map<std::set<ComponentID>, ArhceTypeID, SetHash<uint32_t>> arche_type_to_id;
+extern std::unordered_map<std::unordered_set<ComponentID>, ArhceTypeID, SetHash<uint32_t>> arche_type_to_id;
 
 class ArcheTypeBase {
 public:
-    ArcheTypeBase() : arche_id(0) {}
-    template <typename Tuple> ArcheTypeBase(Tuple &&type_list) : arche_id(0) {
-        forEachTuple(std::forward<Tuple>(type_list), [this](auto val) {
-            using T = std::decay_t<decltype(val)>;
-            // register ctor and dtor of component T
-            ComponentID hash = getComponentID<T>();
-            ctors[hash] = [](void *addr) { return new (addr) T(); };
-            dtors[hash] = [](void *addr) { reinterpret_cast<T *>(addr)->~T(); };
-            chunk[hash].setElementSize(sizeof(T));
-            component_set.insert(hash);
-        });
-        arche_id = allocateArcheID();
-    }
+    ArcheTypeBase() {}
     inline void constructComponent(ComponentID comp_id, int offset) {
-        void *addr = chunk[comp_id].allocate(ctors[comp_id], offset);
+        void *addr = chunk[comp_id].allocate(ctors[comp_id], copy_ctors[comp_id], offset);
     }
     inline void constructEntity(int offset) {
         for (auto it = ctors.begin(); it != ctors.end(); ++it) {
@@ -133,11 +129,6 @@ public:
     void forEachImpl(Tuple &&type_list, Func &&func, std::index_sequence<Size...>) {
         func(std::get<Size>(type_list)...);
     }
-    inline ArhceTypeID allocateArcheID() {
-        if (arche_type_to_id.find(component_set) == arche_type_to_id.end())
-            arche_type_to_id[component_set] = arche_type_id++;
-        return arche_type_to_id[component_set];
-    }
     virtual ~ArcheTypeBase() {
         for (auto &entity : entity_set) {
             for (auto &comp_id : component_set) {
@@ -147,8 +138,9 @@ public:
     }
     ArhceTypeID arche_id;
     std::unordered_set<Entity> entity_set;
-    std::set<ComponentID> component_set;
+    std::unordered_set<ComponentID> component_set;
     std::unordered_map<ComponentID, std::function<void *(void *)>> ctors;
+    std::unordered_map<ComponentID, std::function<void(void *, void *)>> copy_ctors;
     std::unordered_map<ComponentID, std::function<void(void *)>> dtors;
     std::unordered_map<ComponentID, Chunk> chunk;
     // entity compoents offset in chunk
@@ -159,7 +151,28 @@ public:
 
 template <typename... Args> class ArcheType : public ArcheTypeBase {
 public:
-    ArcheType() : ArcheTypeBase(std::tuple<Args...>{Args{}...}) {}
+    ArcheType() {
+        (initComponent<Args>(), ...);
+        arche_id = allocateArcheID(component_set);
+    }
+    template <typename CompType> void initComponent() {
+        using T = std::decay_t<CompType>;
+        ComponentID hash = getComponentID<T>();
+        ctors[hash] = [](void *addr) { return new (addr) T(); };
+        copy_ctors[hash] = [](void *dst, void *src) { new (dst) T(*reinterpret_cast<T *>(src)); };
+        dtors[hash] = [](void *addr) { reinterpret_cast<T *>(addr)->~T(); };
+        chunk[hash].setElementSize(sizeof(T));
+        component_set.insert(hash);
+    }
+    static ArhceTypeID archeTypeID() {
+        std::unordered_set<ComponentID> comp_set;
+        (collectComponent<Args>(comp_set), ...);
+        return allocateArcheID(comp_set);
+    }
+    template <typename CompType> static void collectComponent(std::unordered_set<ComponentID> &comp_set) {
+        using T = std::decay_t<CompType>;
+        comp_set.insert(getComponentID<T>());
+    }
 };
 
 } // namespace ECS
