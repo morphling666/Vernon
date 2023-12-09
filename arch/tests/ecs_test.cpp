@@ -1,19 +1,21 @@
 #include "arch/ecs/entity_manager.h"
 #include <iostream>
 
-void testf(int a) { std::cout << "val=" << a << std::endl; }
 struct A : public Vernon::ECS::Component {
     A() {
         a = 5;
         k = new int(2);
-        // test_func = testf;
         std::cout << "ctor A" << std::endl;
     }
     A(const A &obj) { *this = obj; }
     A &operator=(const A &obj) {
         a = obj.a;
-        k = new int(*obj.k);
-        // test_func = obj.test_func;
+        if (k)
+            free(k);
+        k = NULL;
+        if (obj.k) {
+            k = new int(*obj.k);
+        }
         return *this;
     }
     friend std::ostream &operator<<(std::ostream &o, const A &obj) {
@@ -26,7 +28,6 @@ struct A : public Vernon::ECS::Component {
     }
     int a = 0;
     int *k = NULL;
-    // std::function<void(int)> test_func;
 };
 struct B : public Vernon::ECS::Component {
     B() { std::cout << "ctor B" << std::endl; }
@@ -50,21 +51,6 @@ struct C : public Vernon::ECS::Component {
 using ArcheTypeOne = Vernon::ECS::ArcheType<A, B>;
 using ArcheTypeTwo = Vernon::ECS::ArcheType<B, C>;
 
-void memcopy_test() {
-    std::vector<char> data1;
-    std::vector<char> data2;
-    int num = 1;
-    int size = sizeof(A);
-    data1.resize(num * size);
-    data2.resize(num * size);
-    A *a = new (data1.data()) A;
-    memmove(data2.data(), data1.data(), size * num);
-    A *moved_a = reinterpret_cast<A *>(data2.data());
-    std::cout << *moved_a << std::endl;
-    // moved_a->test_func(10);
-    moved_a->~A();
-}
-
 class MyClass {
 public:
     MyClass(int value) : data(value) {}
@@ -75,13 +61,49 @@ private:
     int data;
 };
 
-int main() {
-    // memcopy_test();
+void traverseTest() {
+    Vernon::ECS::EntityManager manager;
+    std::vector<Vernon::ECS::Entity> entities = manager.createEntity<ArcheTypeOne>(10);
+    manager.forEach(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+        manager.getComponent<A>(entity).a = 2 * entity;
+        manager.getComponent<B>(entity).b = 3 * entity;
+    });
+    for (auto &entity : entities) {
+        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
+    }
+    manager.hasAllComponent<A, B>(entities.begin(), entities.end(), [](A &a, B &b) {
+        a = A();
+        b = B();
+    });
+    for (auto &entity : entities) {
+        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
+    }
+    manager.hasAnyComponent<B, C>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+        manager.getComponent<A>(entity).a = 3 * entity;
+        manager.getComponent<B>(entity).b = 4 * entity;
+    });
+    for (auto &entity : entities) {
+        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
+    }
+    manager.hasNoneComponent<C, MyClass>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+        manager.getComponent<A>(entity).a = 4 * entity;
+        manager.getComponent<B>(entity).b = 5 * entity;
+    });
+    for (auto &entity : entities) {
+        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
+    }
+    manager.hasNoneComponent<A, B>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
+        manager.getComponent<A>(entity).a = 10 * entity;
+        manager.getComponent<B>(entity).b = 12 * entity;
+    });
+    for (auto &entity : entities) {
+        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
+    }
+}
+
+void basicTest() {
     Vernon::ECS::EntityManager manager;
     std::cout << "create entity" << std::endl;
-    // std::cout << "component A id=" << Vernon::ECS::getComponentID<A>() << std::endl;
-    // std::cout << "component B id=" << Vernon::ECS::getComponentID<B>() << std::endl;
-    // std::cout << "component C id=" << Vernon::ECS::getComponentID<C>() << std::endl;
     Vernon::ECS::Entity p1 = manager.createEntity<ArcheTypeOne>();
     Vernon::ECS::Entity p2 = manager.createEntity<ArcheTypeTwo>();
     std::cout << "component test" << std::endl;
@@ -99,5 +121,10 @@ int main() {
     std::cout << "p2 B=" << manager.getComponent<B>(p2) << ",p2 C=" << manager.getComponent<C>(p2) << std::endl;
     manager.deleteEntity(p1);
     manager.deleteEntity(p2);
+}
+
+int main() {
+    basicTest();
+    traverseTest();
     return 0;
 }
