@@ -93,7 +93,7 @@ int main() {
     // for (int i = 0; i < size; ++i)
     //     delete primitives[i];
     TestSytem system(&manager);
-    const int test_num = 100000;
+    const int test_num = 1000000;
     std::random_device r;
     std::default_random_engine e{r()};
     std::uniform_real_distribution<float> u(-100.0f, 100.0f);

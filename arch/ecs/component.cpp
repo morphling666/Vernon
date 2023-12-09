@@ -19,7 +19,6 @@ void ArcheTypeBase::addEntity(Entity entity, bool call_ctor) {
     if (entity_set.find(entity) == entity_set.end()) {
         entity_set.insert(entity);
         int offset = allocateChunkOffset();
-        usage_status.insert(offset);
         chunk_offset[entity] = offset;
         if (call_ctor) {
             constructEntity(offset);
@@ -30,7 +29,7 @@ void ArcheTypeBase::removeEntity(Entity entity, bool call_dtor) {
     if (entity_set.find(entity) != entity_set.end()) {
         entity_set.erase(entity);
         int offset = chunk_offset[entity];
-        usage_status.erase(offset);
+        free_slots.push_back(offset);
         chunk_offset.erase(entity);
         if (call_dtor) {
             deconstructEntity(offset);
