@@ -1,5 +1,5 @@
 #pragma once
-#include "utils/utils.h"
+
 #include <iostream>
 #include <string>
 #include <type_traits>
@@ -32,7 +32,7 @@ ArhceTypeID allocateArcheID(const std::unordered_set<ComponentID> &comp_set);
 
 struct Chunk {
     Chunk() : elem_size(0) {
-        buffer_size = 1 << 12;
+        buffer_size = 1 << 22;
         data = (char *)std::malloc(buffer_size);
     }
     inline void setElementSize(size_t size) { elem_size = size; }
@@ -41,7 +41,7 @@ struct Chunk {
             void *new_data = std::malloc(buffer_size * 2);
             if (!new_data)
                 std::runtime_error("can not reallocate memory");
-            // std::cout<<"realloc"<<std::endl;
+            // reallocate and copy object to new memory
             for (int i = 0; i < offset; ++i) {
                 copy_ctor((char *)new_data + i * elem_size, data + i * elem_size);
             }
@@ -94,7 +94,7 @@ extern std::unordered_map<std::unordered_set<ComponentID>, ArhceTypeID, SetHash<
 
 class ArcheTypeBase {
 public:
-    ArcheTypeBase() {}
+    ArcheTypeBase() : max_offset(0) {}
     inline void constructComponent(ComponentID comp_id, int offset) {
         void *addr = chunk[comp_id].allocate(ctors[comp_id], copy_ctors[comp_id], offset);
     }
@@ -119,7 +119,14 @@ public:
     template <typename T> T &getComponent(Entity entity) {
         return chunk[getComponentID<T>()].template get<T>(chunk_offset[entity]);
     }
-    inline int allocateChunkOffset() { return Utils::firstMissingNonNegative(usage_status); }
+    inline int allocateChunkOffset() {
+        if (!free_slots.size()) {
+            return max_offset++;
+        }
+        int offset = free_slots.back();
+        free_slots.pop_back();
+        return offset;
+    }
     inline int getChunkOffset(Entity entity) { return chunk_offset[entity]; }
     template <typename Tuple, typename Func> void forEach(Tuple &&type_list, Func &&func) {
         forEachImpl(std::forward<Tuple>(type_list), std::forward<Func>(func),
@@ -146,12 +153,13 @@ public:
     // entity compoents offset in chunk
     std::unordered_map<Entity, int> chunk_offset;
     // used offset in chunk
-    std::unordered_set<int> usage_status;
+    std::vector<int> free_slots;
+    int max_offset;
 };
 
 template <typename... Args> class ArcheType : public ArcheTypeBase {
 public:
-    ArcheType() {
+    ArcheType() : ArcheTypeBase() {
         (initComponent<Args>(), ...);
         arche_id = allocateArcheID(component_set);
     }

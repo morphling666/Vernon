@@ -151,58 +151,48 @@ public:
             }
         }
     }
-    // template <typename... Args, typename Func> void forEach(Func &&func) {
-    //     std::tuple<Args...> type_list{Args{}...};
-    //     std::unordered_set<Entity> entities = withAll<Args...>();
-    //     for (auto it = entities.begin(); it != entities.end(); ++it) {
-    //         entity_to_arche[*it]->forEach(type_list, std::forward<Func>(func));
-    //     }
-    // }
-    // template <typename... Args> std::unordered_set<Entity> withAll() {
-    //     std::tuple<Args...> type_list{Args{}...};
-    //     std::unordered_set<Entity> entities;
-    //     for (auto it = entity_to_arche.begin(); it != entity_to_arche.end(); ++it) {
-    //         bool all_have = true;
-    //         forEachTuple(type_list, [&](auto val) {
-    //             using T = std::decay_t<decltype(val)>;
-    //             if (!it->second->hasComponent<T>())
-    //                 all_have = false;
-    //         });
-    //         if (all_have)
-    //             entities.insert(it->first);
-    //     }
-    //     return entities;
-    // }
-    // template <typename... Args> std::unordered_set<Entity> withAny() {
-    //     std::tuple<Args...> type_list{Args{}...};
-    //     std::unordered_set<Entity> entities;
-    //     for (auto it = entity_to_arche.begin(); it != entity_to_arche.end(); ++it) {
-    //         bool have_any = false;
-    //         forEachTuple(type_list, [&](auto val) {
-    //             using T = std::decay_t<decltype(val)>;
-    //             if (it->second->hasComponent<T>())
-    //                 have_any = true;
-    //         });
-    //         if (have_any)
-    //             entities.insert(it->first);
-    //     }
-    //     return entities;
-    // }
-    // template <typename... Args> std::unordered_set<Entity> withNone() {
-    //     std::tuple<Args...> type_list{Args{}...};
-    //     std::unordered_set<Entity> entities;
-    //     for (auto it = entity_to_arche.begin(); it != entity_to_arche.end(); ++it) {
-    //         bool have_none = true;
-    //         forEachTuple(type_list, [&](auto val) {
-    //             using T = std::decay_t<decltype(val)>;
-    //             if (it->second->hasComponent<T>())
-    //                 have_none = false;
-    //         });
-    //         if (have_none)
-    //             entities.insert(it->first);
-    //     }
-    //     return entities;
-    // }
+    template <typename IterType, typename Func> void forEach(IterType begin, IterType end, Func &&func) {
+        forEach(begin, end, std::forward<Func>(func), [](Entity entity) -> bool { return true; });
+    }
+    template <typename IterType, typename Func, typename Filter>
+    void forEach(IterType begin, IterType end, Func &&func, Filter &&filter) {
+        for (auto it = begin; it != end; ++it) {
+            Entity entity = *it;
+            if (filter(entity)) {
+                std::forward<Func>(func)(entity);
+            }
+        }
+    }
+    template <typename... Args, typename IterType, typename Func>
+    void hasAllComponent(IterType begin, IterType end, Func &&func) {
+        auto filter = [this](Entity entity) -> bool {
+            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            return (arche_id_to_arche[arche_id]->hasComponent<Args>() && ...);
+        };
+        for (auto it = begin; it != end; ++it) {
+            Entity entity = *it;
+            if (filter(entity)) {
+                std::forward<Func>(func)(getComponent<Args>(entity)...);
+            }
+        }
+    }
+    template <typename... Args, typename IterType, typename Func>
+    void hasAnyComponent(IterType begin, IterType end, Func &&func) {
+        auto filter = [this](Entity entity) -> bool {
+            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            return (arche_id_to_arche[arche_id]->hasComponent<Args>() || ...);
+        };
+        forEach(begin, end, std::forward<Func>(func), filter);
+    }
+    template <typename... Args, typename IterType, typename Func>
+    void hasNoneComponent(IterType begin, IterType end, Func &&func) {
+        auto filter = [this](Entity entity) -> bool {
+            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            return !(arche_id_to_arche[arche_id]->hasComponent<Args>() || ...);
+        };
+        forEach(begin, end, std::forward<Func>(func), filter);
+    }
+
     inline Entity getEntityID() { return current_idx++; }
     void deleteEntity(Entity entity) {
         ArhceTypeID arche_id = entity_to_arche_id[entity];
