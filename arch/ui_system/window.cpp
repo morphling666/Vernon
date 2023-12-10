@@ -12,7 +12,7 @@
 namespace Vernon {
 
 void Window::update() {
-    ImGui::Begin(_name.c_str());
+    ImGui::Begin(_name.c_str(), NULL, window_flag);
     updateWindowPos();
     updateWindowSize();
     if (ImGui::IsWindowHovered()) {
@@ -238,13 +238,24 @@ ImGuiDockNode *DockWindow::getCentralNode() { return ImGui::DockBuilderGetCentra
 void TreeView::update() {
     if (update_tree)
         update_tree();
-    // if (ImGui::TreeNode(_name.c_str())) {
-    //     if (ImGui::TreeNode("test node1"))
-    //         ImGui::TreePop();
-    //     if (ImGui::TreeNode("test node2"))
-    //         ImGui::TreePop();
-    //     ImGui::TreePop();
-    // }
+}
+
+void MenuBar::update() {
+    if (ImGui::BeginMenuBar()) {
+        if (ImGui::BeginMenu("File")) {
+            if (ImGui::MenuItem("Open", "Ctrl+O")) {
+                // open urdf file
+            }
+            if (ImGui::MenuItem("Save", "Ctrl+S")) {
+                // save urdf file
+            }
+            if (ImGui::MenuItem("Save as")) {
+                // save as urdf/sdf file
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::EndMenuBar();
+    }
 }
 
 } // namespace Vernon

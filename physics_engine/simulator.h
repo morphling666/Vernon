@@ -17,6 +17,7 @@ class PhysicsSimulator {
 public:
     PhysicsSimulator(float time_step = 20.0) : _time_step(time_step) {}
     void setScene(Scene *sc);
+    void addMultibody(MultiBody *multibody);
     void advance(float total_time = -1);
     void update();
     void handleCollision();
@@ -24,7 +25,7 @@ public:
 protected:
     std::queue<CollisionEvent> collision_events;
     SpatialHashing<float, Kinematics::VernonLink, 3> sph;
-    MultiBody *multibody;
+    std::vector<MultiBody *> multibodys;
     Scene *scene;
     float _time_step;
 };
