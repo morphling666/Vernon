@@ -285,8 +285,8 @@ void Scene::initScene() {
     // tetrahedronTest(tetra);
     // terrain generating
     // terrainTest(terrain, this);
-    Robotics::RobotSystem system(World::currentWorld()->manager());
-    robot_entity = system.addRobot(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
+    // Robotics::RobotSystem system(World::currentWorld()->manager());
+    // robot_entity = system.addRobot(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
 }
 
 void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name) {
@@ -346,7 +346,7 @@ void Scene::render() {
     }
     if (robot)
         robot->render(this);
-    World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot_entity).render(this);
+    // World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot_entity).render(this);
     // int width = 2 * current_window->width();
     // int height = 2 * current_window->height();
     // void *pixels = malloc(width * height * 4);

@@ -5,14 +5,9 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-void PhysicsSimulator::setScene(Scene *sc) {
-    scene = sc;
-    multibody = scene->robot->getMulltibody();
-    // sph.buildSptialHashing(multibody->skeleton()->getLinks().begin(),
-    //     multibody->skeleton()->getLinks().end(),[](auto iter) {
-    //     return iter->second;
-    // });
-}
+void PhysicsSimulator::setScene(Scene *sc) { scene = sc; }
+
+void PhysicsSimulator::addMultibody(MultiBody *multibody) { multibodys.emplace_back(multibody); }
 
 void PhysicsSimulator::advance(float total_time) {
     float ts = 0;
@@ -32,7 +27,10 @@ void PhysicsSimulator::advance(float total_time) {
 
 void PhysicsSimulator::handleCollision() {}
 
-void PhysicsSimulator::update() { multibody->step(_time_step / 1000.0); }
+void PhysicsSimulator::update() {
+    for (auto &multibody : multibodys)
+        multibody->step(_time_step / 1000.0);
+}
 
 } // namespace PhysicsEngine
 } // namespace Vernon

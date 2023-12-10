@@ -123,6 +123,7 @@ public:
     Skeleton();
     Skeleton(const std::string &name);
     inline void setName(const std::string &name) { _name = name; }
+    std::string name() const { return _name; }
     int degreeOfFreedom() { return DOF; }
     void render(Scene *scene);
     void addLink(const std::shared_ptr<VernonLink> &link);

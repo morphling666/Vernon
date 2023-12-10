@@ -19,10 +19,11 @@ typedef int WindowHandle;
 
 class Window {
 public:
-    Window() : _app(nullptr), _handle(-1) {}
-    Window(const std::string &name) : _name(name), _app(nullptr), _handle(-1) {}
+    Window() : _app(nullptr), _handle(-1), window_flag(0) {}
+    Window(const std::string &name) : _name(name), _app(nullptr), _handle(-1), window_flag(0) {}
     int width() const;
     int height() const;
+    void setWindowFlag(int flags) { window_flag = flags; }
     Eigen::Vector2f globalPosition() const { return global_pos; }
     Eigen::Vector2f localPosition() const { return local_pos; }
     inline void setTopApplication(Application *app) { _app = app; }
@@ -41,6 +42,7 @@ protected:
     std::string _name;
     Application *_app;
     WindowHandle _handle;
+    int window_flag;
     Eigen::Vector2f size;
     Eigen::Vector2f global_pos;
     Eigen::Vector2f local_pos;
@@ -128,6 +130,12 @@ public:
     TreeView(const std::string &name) : WindowNoEnd(name) {}
     void update() override;
     std::function<void()> update_tree;
+};
+
+class MenuBar : public WindowNoEnd {
+public:
+    MenuBar() {}
+    void update() override;
 };
 
 } // namespace Vernon
