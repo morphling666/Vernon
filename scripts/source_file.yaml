@@ -178,6 +178,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../math/tests/friend_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../math/symbolic/expression.cpp
 - /Users/yuanxinyu/Vernon/scripts/../math/symbolic/symbolic.cpp
+- /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/dialog.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/widget.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/application.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/window.h
@@ -187,6 +188,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../arch/ecs/system.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/job_system/job.h
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/window.cpp
+- /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/dialog.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/device_input.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/ui_system/application.cpp
 - /Users/yuanxinyu/Vernon/scripts/../arch/tests/ecs_test.cpp

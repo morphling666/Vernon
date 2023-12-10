@@ -17,10 +17,11 @@ class RobotSim : public Application {
 public:
     RobotSim();
     void sceneSetup();
+    void loadRobotDescriptionFile(const std::string &path);
     ~RobotSim();
 
 private:
-    void loadRobot();
+    void updateHierarchy();
     bool cameraFocusMove(const Eigen::Vector2f &screen_pos);
     bool sim_begin();
     bool sim_end();
@@ -30,6 +31,7 @@ private:
     FiniteStateMachine<RobotSimState> fsm;
     std::function<void()> default_render;
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
+    std::vector<ECS::Entity> robots;
     float _time_step = 20.0f;
     float timestamp = 0;
     bool in_sim = false;
