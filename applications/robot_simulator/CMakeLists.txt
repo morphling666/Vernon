@@ -51,7 +51,7 @@ add_subdirectory(../../render render_dir)
 # set(CMAKE_AUTOMOC ON)
 # set(CMAKE_AUTORCC ON)
 
-file(GLOB BASE_SOURCES main.cpp editor.cpp ../../scene.cpp ../../arch/ui_system/application.cpp ../../arch/ui_system/window.cpp 
+file(GLOB BASE_SOURCES main.cpp editor.cpp ../../scene.cpp ../../arch/ui_system/application.cpp ../../arch/ui_system/window.cpp ../../arch/ui_system/dialog.cpp
     ../../arch/ui_system/device_input.cpp ../../arch/ecs/component.cpp ../../external/imgui/backends/imgui_impl_glfw.cpp
     ../../external/imgui/backends/imgui_impl_opengl3.cpp ../../external/imgui/imgui.cpp ../../external/imgui/imgui_demo.cpp
     ../../external/imgui/imgui_draw.cpp ../../external/imgui/imgui_tables.cpp ../../external/imgui/imgui_widgets.cpp
