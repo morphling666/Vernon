@@ -1,7 +1,6 @@
 #ifndef VERNON_APPLICATION_H
 #define VERNON_APPLICATION_H
 
-#include "utils/graph.h"
 #include "window.h"
 #include <thread>
 #include <unordered_set>
@@ -16,10 +15,10 @@ public:
         window_map[handle]->setTopApplication(this);
         window_map[handle]->setHanlde(handle);
         used_handle.insert(handle);
-        ui_graph.addNode(handle);
         if (parent_handle != -1) {
-            ui_graph.addEdge(parent_handle, handle);
-            window_sequence[parent_handle].emplace_back(handle);
+            children_window[parent_handle].emplace_back(handle);
+            parent_window[handle] = parent_handle;
+            // window_sequence[parent_handle].emplace_back(handle);
         }
         return handle;
     }
@@ -29,32 +28,34 @@ public:
         return nullptr;
     }
     Window *parent(WindowHandle handle) {
-        if (!ui_graph.pred(handle).size())
+        if (!parent_window.count(handle))
             return nullptr;
-        return window_map[ui_graph.pred(handle).begin()->first].get();
+        return window_map[parent_window[handle]].get();
     }
     std::vector<Window *> chilren(WindowHandle handle) {
         std::vector<Window *> child;
-        for (auto &node : ui_graph.succ(handle)) {
-            child.emplace_back(window_map[node.first].get());
+        for (auto &node : children_window[handle]) {
+            child.emplace_back(window_map[node].get());
         }
-        return child;
+        return std::move(child);
     }
+    void destroy(WindowHandle cur_handle, bool detroy_self = true);
     void finalize(WindowHandle gl_handle);
     void run();
     ~Application();
 
 protected:
     void update(WindowHandle cur_handle);
-    void destory(WindowHandle cur_handle);
-    void destory();
+    void destroy();
     WindowHandle allocateHandle();
     std::unordered_set<WindowHandle> used_handle;
-    std::unordered_map<WindowHandle, std::list<WindowHandle>> window_sequence;
+    // children window of one window
+    std::unordered_map<WindowHandle, std::list<WindowHandle>> children_window;
+    // parent window of one window
+    std::unordered_map<WindowHandle, WindowHandle> parent_window;
     std::unordered_map<WindowHandle, std::shared_ptr<Window>> window_map;
     Vernon::OpenGLWindow *ogl_window;
     WindowHandle ogl_handle;
-    Utils::DirectedGraph<WindowHandle> ui_graph;
 };
 
 } // namespace Vernon

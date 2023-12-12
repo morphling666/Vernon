@@ -35,6 +35,5 @@ int main() {
     Vernon::World::createWorld("robot");
     Vernon::RobotSim simulator;
     simulator.run();
-    Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
     return 0;
 }
