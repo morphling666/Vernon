@@ -124,7 +124,7 @@ void OpenGLWindow::initCallback() {
     glfwSetScrollCallback(_window, [](GLFWwindow *window, double xoffset, double yoffset) {
         OpenGLWindow *gl_win = (OpenGLWindow *)glfwGetWindowUserPointer(window);
         if (gl_win->scroll_callback)
-            gl_win->scroll_callback(xoffset, yoffset);
+            gl_win->scroll_callback(WheelEvent(Eigen::Vector2f(xoffset, yoffset)));
     });
 }
 
@@ -148,8 +148,7 @@ int Window::height() const { return (int)size.y(); }
 void OpenGLWindow::defaultRender() {
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
     drawOnViewPort();
-    glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w,
-                 clear_color.w);
+    glClearColor(0.3, 0.3, 0.3, 1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -240,6 +239,61 @@ void TreeView::update() {
         update_tree();
 }
 
+WindowHandle TreeView::addTreeNode(WindowHandle parent_handle, const std::string &name, bool open) {
+    WindowHandle hd = _app->buildWindow<TreeNode>(parent_handle, name);
+    _app->getWindow<TreeNode>(hd)->setDefaultOpen(open);
+    return hd; // _app->buildWindow<TreeNode>(parent_handle, name);
+}
+
+std::shared_ptr<TreeNode> TreeView::getTreeNode(WindowHandle handle) { return _app->getWindow<TreeNode>(handle); }
+
+TreeNode::TreeNode(const std::string &name) : Window(name), is_open(false) {
+    // on_click = [this]() {
+    //     is_open = !is_open;
+    // };
+}
+
+void TreeNode::update() {
+    Window *window = _app->parent(_handle);
+    if (dynamic_cast<TreeNode *>(window)) {
+        TreeNode *node = dynamic_cast<TreeNode *>(window);
+        if (node->is_open) {
+            ImGui::SetNextItemOpen(is_open);
+            is_open = ImGui::TreeNode(_name.c_str());
+            if (ImGui::IsItemClicked() && on_click) {
+                on_click();
+            }
+        } else {
+            is_open = false;
+        }
+    } else {
+        ImGui::SetNextItemOpen(is_open);
+        is_open = ImGui::TreeNode(_name.c_str());
+        if (ImGui::IsItemClicked() && on_click) {
+            on_click();
+        }
+    }
+}
+
+void TreeNode::end() {
+    Window *window = _app->parent(_handle);
+    if (dynamic_cast<TreeNode *>(window)) {
+        TreeNode *node = dynamic_cast<TreeNode *>(window);
+        if (node->is_open) {
+            if (is_open)
+                ImGui::TreePop();
+        }
+    } else {
+        if (is_open)
+            ImGui::TreePop();
+    }
+}
+
+SliderFloat::SliderFloat(const std::string &name, float val, float v_min, float v_max)
+    : WindowNoEnd(name), min_value(v_min), max_value(v_max), _value(val) {}
+
+void SliderFloat::update() { ImGui::InputFloat(_name.c_str(), &_value, min_value, max_value); }
+
 void MenuBar::update() {
     if (ImGui::BeginMenuBar()) {
         if (ImGui::BeginMenu("File")) {
@@ -251,6 +305,18 @@ void MenuBar::update() {
             }
             if (ImGui::MenuItem("Save as")) {
                 // save as urdf/sdf file
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Edit")) {
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("View")) {
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Help")) {
+            if (ImGui::MenuItem("Version")) {
+                // open urdf file
             }
             ImGui::EndMenu();
         }
