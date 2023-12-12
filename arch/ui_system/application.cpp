@@ -111,30 +111,40 @@ void Application::run() {
 
 void Application::update(WindowHandle cur_handle) {
     window_map[cur_handle]->update();
-    if (window_sequence.count(cur_handle)) {
-        for (auto &handle : window_sequence[cur_handle]) {
+    if (children_window.count(cur_handle)) {
+        for (auto &handle : children_window[cur_handle]) {
             update(handle);
         }
     }
     window_map[cur_handle]->end();
 }
 
-void Application::destory(WindowHandle cur_handle) {
-    window_map[cur_handle]->destroy();
-    if (window_sequence.count(cur_handle)) {
-        for (auto &handle : window_sequence[cur_handle]) {
-            destory(handle);
+void Application::destroy(WindowHandle cur_handle, bool detroy_self) {
+    if (children_window.count(cur_handle)) {
+        for (auto &handle : children_window[cur_handle]) {
+            destroy(handle);
+        }
+        children_window[cur_handle].clear();
+    }
+    if (detroy_self) {
+        window_map[cur_handle]->destroy();
+        window_map.erase(cur_handle);
+        used_handle.erase(cur_handle);
+        children_window.erase(cur_handle);
+        if (parent_window.count(cur_handle)) {
+            WindowHandle hd = parent_window[cur_handle];
+            parent_window.erase(cur_handle);
         }
     }
 }
 
-Application::~Application() { destory(); }
+Application::~Application() { destroy(); }
 
-void Application::destory() {
+void Application::destroy() {
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
-    destory(ogl_handle);
+    destroy(ogl_handle);
 }
 
 } // namespace Vernon

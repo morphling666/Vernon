@@ -3,31 +3,41 @@
 
 #include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
+#include "scene.h"
+
 namespace Vernon {
 namespace PhysicsEngine {
 class PhysicsSimulator;
+namespace Kinematics {
+class Skeleton;
 }
+} // namespace PhysicsEngine
 namespace Robotics {
 class Robot;
 }
 enum RobotSimState { BaseState };
-class Scene;
 
 class RobotSim : public Application {
 public:
     RobotSim();
     void sceneSetup();
     void loadRobotDescriptionFile(const std::string &path);
+    void clearResource();
     ~RobotSim();
 
 private:
+    void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, WindowHandle parent_node,
+                                 const std::string &link);
     void updateHierarchy();
+    bool cameraPositionMove(Direction dir);
     bool cameraFocusMove(const Eigen::Vector2f &screen_pos);
+    bool cameraViewScale(const Eigen::Vector2f &delta);
     bool sim_begin();
     bool sim_end();
     std::unique_ptr<Scene> scene;
     OpenGLWindow *window;
     WindowHandle treeview_handle;
+    WindowHandle property_wd;
     FiniteStateMachine<RobotSimState> fsm;
     std::function<void()> default_render;
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
