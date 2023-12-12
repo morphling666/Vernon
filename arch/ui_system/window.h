@@ -82,7 +82,7 @@ public:
     // int button, int action, int mods
     std::function<void(const MouseEvent &)> mouse_callback;
     // double xoffset, double yoffset
-    std::function<void(double, double)> scroll_callback;
+    std::function<void(const WheelEvent &)> scroll_callback;
 
 protected:
     void defaultRender();
@@ -125,11 +125,37 @@ protected:
     unsigned int dock_id;
 };
 
+class TreeNode : public Window {
+public:
+    TreeNode(const std::string &name);
+    void setNodeName(const std::string &name) { _name = name; }
+    void setDefaultOpen(bool open) { is_open = open; }
+    void update() override;
+    void end() override;
+    std::function<void()> on_click;
+
+protected:
+    bool is_open;
+};
 class TreeView : public WindowNoEnd {
 public:
     TreeView(const std::string &name) : WindowNoEnd(name) {}
     void update() override;
+    WindowHandle addTreeNode(WindowHandle parent_handle, const std::string &name, bool open = true);
+    std::shared_ptr<TreeNode> getTreeNode(WindowHandle handle);
     std::function<void()> update_tree;
+};
+
+class SliderFloat : public WindowNoEnd {
+public:
+    SliderFloat(const std::string &name, float val, float v_min, float v_max);
+    void update() override;
+    float value() { return _value; }
+
+protected:
+    float min_value;
+    float max_value;
+    float _value;
 };
 
 class MenuBar : public WindowNoEnd {

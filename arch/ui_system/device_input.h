@@ -74,7 +74,7 @@ enum DeviceAction : uint32_t { MousePress, MouseMove, MouseRelease, KeyPress, Ke
 struct MouseEvent : public Event {
 public:
     MouseEvent(KeyboardModifier modifiers, MouseButton buttons, DeviceAction action,
-               const Eigen::Vector2f pos = Eigen::Vector2f::Zero())
+               const Eigen::Vector2f &pos = Eigen::Vector2f::Zero())
         : _modifiers(modifiers), _buttons(buttons), _action(action), _position(pos) {
         encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
                    static_cast<uint64_t>(buttons);
@@ -109,7 +109,13 @@ private:
 };
 
 struct WheelEvent : public Event {
-    WheelEvent() { encoding = static_cast<uint64_t>(WheelMove) << 32; }
+    WheelEvent(const Eigen::Vector2f &offset = Eigen::Vector2f::Zero()) : _offset(offset) {
+        encoding = static_cast<uint64_t>(WheelMove) << 32;
+    }
+    inline Eigen::Vector2f offset() const { return _offset; }
+
+private:
+    Eigen::Vector2f _offset;
 };
 
 struct CommandEvent : public Event {
