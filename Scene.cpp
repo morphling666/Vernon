@@ -285,8 +285,6 @@ void Scene::initScene() {
     // tetrahedronTest(tetra);
     // terrain generating
     // terrainTest(terrain, this);
-    // Robotics::RobotSystem system(World::currentWorld()->manager());
-    // robot_entity = system.addRobot(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
 }
 
 void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name) {
@@ -381,6 +379,6 @@ void Scene::updateMotion() { motion.update(); }
 
 void Scene::faceCulling(const ViewField &region) {}
 
-Scene::~Scene() { World::currentWorld()->manager()->deleteEntity(robot_entity); }
+Scene::~Scene() {}
 
 } // namespace Vernon

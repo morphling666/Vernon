@@ -33,32 +33,15 @@ struct UVInfo {
 
 struct EdgePair {
     EdgePair(int vert_u, int vert_v) : u(vert_u), v(vert_v) {}
-    EdgePair(const EdgePair &ep) {
-        u = ep.u;
-        v = ep.v;
-        newPos = ep.newPos;
-        error = ep.error;
-        valid = ep.valid;
-        length = ep.length;
-    }
-    EdgePair &operator=(const EdgePair &ep) {
-        u = ep.u;
-        v = ep.v;
-        newPos = ep.newPos;
-        error = ep.error;
-        valid = ep.valid;
-        length = ep.length;
-        return *this;
-    }
     bool operator==(const EdgePair &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
     bool operator<(const EdgePair &ep) const {
-        //        if(abs(error - ep.error) < 1e-6){
-        //            if(u == ep.u)
-        //                return v < ep.v;
-        //            else
-        //                return u < ep.u;
-        //        }
-        //        else
+        // if(abs(error - ep.error) < 1e-6){
+        //     if(u == ep.u)
+        //         return v < ep.v;
+        //     else
+        //         return u < ep.u;
+        // }
+        // else
         return error < ep.error;
     }
     int u;

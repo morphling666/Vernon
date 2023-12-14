@@ -1,4 +1,5 @@
 #include "joint.h"
+#include "geometry/algorithm/quick_hull.h"
 #include "logger/logger.h"
 
 namespace Vernon {
@@ -16,21 +17,18 @@ public:
     Eigen::Vector3f direction;
 };
 
-int commonPerpendicular(const StraightLine &line1, const StraightLine &line2, Eigen::Vector3f &start,
-                        Eigen::Vector3f &end) {
-    return 0;
-}
-
-void VernonJoint::setChildParentLink(const std::string &child_name, const std::string &parent_name) {
+void Joint::setChildParentLink(const std::string &child_name, const std::string &parent_name) {
     child_link_name = child_name;
     parent_link_name = parent_name;
 }
 
-VernonLink::VernonLink(const std::string &name) : Primitive(name), _mass(0) { _inertia.setZero(); }
+Link::Link(const std::string &name) : Primitive(name), _mass(0) { _inertia.setZero(); }
 
-void VernonLink::addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh) { geometry.emplace_back(mesh); }
+void Link::addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh) { geometry.emplace_back(mesh); }
 
-void VernonLink::render(Scene *scene) {
+void Link::addCollider(const std::shared_ptr<Geometry::PolygonMesh> &cld) { collider.emplace_back(cld); }
+
+void Link::render(Scene *scene) {
     for (auto &geo : geometry) {
         geo->renderFace(scene);
     }
@@ -40,7 +38,7 @@ Skeleton::Skeleton() : DOF(0) {}
 
 Skeleton::Skeleton(const std::string &name) : DOF(0), _name(name) {}
 
-void Skeleton::addLink(const std::shared_ptr<VernonLink> &link) {
+void Skeleton::addLink(const std::shared_ptr<Link> &link) {
     joint_link_graph.addNode(link->name());
     // new connect graph
     connect_graph.addNode(link->name());
@@ -50,9 +48,22 @@ void Skeleton::addLink(const std::shared_ptr<VernonLink> &link) {
     for (auto &geo : link->getGeometry()) {
         system.addNode(geo);
     }
+    if (!link->getCollider().size()) {
+        // generate a convex collider
+        for (auto &geo : link->getGeometry()) {
+            std::cout << "geo name=" << geo->name() << std::endl;
+            try {
+                Geometry::QuickHull quick_hull(geo.get());
+                std::shared_ptr<Geometry::PolygonMesh> poly;
+                poly.reset(quick_hull.generate());
+                link->addCollider(poly);
+            } catch (const std::runtime_error &e) {
+            }
+        }
+    }
 }
 
-void Skeleton::addJoint(const std::shared_ptr<VernonJoint> &joint) {
+void Skeleton::addJoint(const std::shared_ptr<Joint> &joint) {
     joint_link_graph.addNode(joint->name());
     joint_link_graph.addEdge(joint->name(), joint->childLinkName());
     joint_link_graph.addEdge(joint->parentLinkName(), joint->name());
@@ -71,7 +82,7 @@ void Skeleton::addJoint(const std::shared_ptr<VernonJoint> &joint) {
 void Skeleton::finalize() {
     // fixed link as base, always number 0
     if (links.find("world") == links.end())
-        links["world"] = std::make_shared<VernonLink>("world");
+        links["world"] = std::make_shared<Link>("world");
     connect_graph.printGraph();
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         std::string parent_name = it->second->parentLinkName();
@@ -82,6 +93,10 @@ void Skeleton::finalize() {
             std::cout << "parent=" << it->second->name() << ",child=" << geo->name() << std::endl;
             system.setParentChild(it->second, geo);
         }
+        for (auto &cld : links[child_name]->getCollider()) {
+            std::cout << "parent=" << it->second->name() << ",child=" << cld->name() << std::endl;
+            system.setParentChild(it->second, cld);
+        }
         if (joint_link_graph.pred(parent_name).size()) {
             auto parent_it = joint_link_graph.pred(parent_name).begin();
             std::cout << "parent=" << parent_it->first << ",child=" << it->second->name() << std::endl;
@@ -91,11 +106,12 @@ void Skeleton::finalize() {
     }
     std::cout << "1" << std::endl;
     std::string base_link = "world";
+    int idx = 0;
     for (auto &node : connect_graph.nodes()) {
         if (!node.second->in_degree) {
             std::string root_name = node.second->identifier;
             if (root_name != base_link) {
-                std::string base_joint = "vernon_base_joint";
+                std::string base_joint = "world_base_joint_" + std::to_string(idx);
                 joints[base_joint] = std::make_shared<FloatingJoint>(base_joint);
                 joints[base_joint]->setChildParentLink(root_name, base_link);
                 connect_graph.addNode(base_link);
@@ -104,12 +120,15 @@ void Skeleton::finalize() {
                 for (auto &geo : links[root_name]->getGeometry()) {
                     system.setParentChild(joints[base_joint], geo);
                 }
+                for (auto &cld : links[root_name]->getCollider()) {
+                    system.setParentChild(joints[base_joint], cld);
+                }
                 for (auto &suc : joint_link_graph.succ(root_name)) {
                     system.setParentChild(joints[base_joint], joints[suc.first]);
                 }
                 DOF += 6;
+                ++idx;
             }
-            break;
         }
     }
     std::cout << "2" << std::endl;
@@ -186,6 +205,13 @@ void Skeleton::finalize() {
                                                      geo->transform.axis_y, geo->transform.axis_z);
             geo->rotate(geo->transform.getWorldRotation());
             geo->translate(geo->transform.origin);
+        }
+        for (auto &cld : it->second->getCollider()) {
+            VernonLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}",
+                                                     cld->name(), cld->transform.origin, cld->transform.axis_x,
+                                                     cld->transform.axis_y, cld->transform.axis_z);
+            cld->rotate(cld->transform.getWorldRotation());
+            cld->translate(cld->transform.origin);
         }
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {

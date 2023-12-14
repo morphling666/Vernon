@@ -52,8 +52,8 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
     skeleton.setName(robot_name);
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
-        std::shared_ptr<PhysicsEngine::Kinematics::VernonLink> link =
-            std::make_shared<PhysicsEngine::Kinematics::VernonLink>(it->first);
+        std::shared_ptr<PhysicsEngine::Kinematics::Link> link =
+            std::make_shared<PhysicsEngine::Kinematics::Link>(it->first);
         link->setMass(it->second.inertial.mass);
         link->setInertia(it->second.inertial.inertia);
         link->transform.setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
@@ -112,53 +112,97 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                 mesh->_name = geo_name;
                 mesh->applyMaterial(material);
                 link->addGeometry(mesh);
+            } else if (geo_type == "capsule") {
+                // TODO: use true capsule below, teperal use cylinder
+                Eigen::Vector2f size = visual.geometry.capsule_size.value();
+                std::shared_ptr<Geometry::Cylinder> capsule = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
+                capsule->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                capsule->_name = geo_name;
+                capsule->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
+                capsule->applyMaterial(material);
+                link->addGeometry(capsule);
+            }
+            index++;
+        }
+        index = 0;
+        std::cout << "collider size=" << it->second.collision.size() << std::endl;
+        for (auto &collider : it->second.collision) {
+            std::string &geo_type = collider.geometry.geo_type;
+            std::string geo_name;
+            if (!collider.name.has_value()) {
+                geo_name = link->_name + "_collider_" + std::to_string(index);
+            } else {
+                geo_name = collider.name.value();
+            }
+            std::cout << "collider name=" << geo_name << std::endl;
+            std::cout << "geo type=" << geo_type << std::endl;
+            if (geo_type == "box") {
+                std::shared_ptr<Geometry::Cube> cube =
+                    std::make_shared<Geometry::Cube>(collider.geometry.box_size.value());
+                cube->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                cube->_name = geo_name;
+                link->addCollider(cube);
+            } else if (geo_type == "cylinder") {
+                Eigen::Vector2f size = collider.geometry.cylinder_size.value();
+                std::shared_ptr<Geometry::Cylinder> cylinder = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
+                cylinder->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                cylinder->_name = geo_name;
+                cylinder->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
+                link->addCollider(cylinder);
+            } else if (geo_type == "sphere") {
+                std::shared_ptr<Geometry::Sphere> sphere =
+                    std::make_shared<Geometry::Sphere>(collider.geometry.sphere_radius.value());
+                sphere->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                sphere->_name = geo_name;
+                link->addCollider(sphere);
+            } else if (geo_type == "mesh") {
+                int pos;
+                std::string path = collider.geometry.mesh_info.value().first;
+                if ((pos = urdf_path.find_last_of('/')) != std::string::npos) {
+                    path = urdf_path.substr(0, pos) + '/' + path;
+                }
+                std::cout << "path=" << path << std::endl;
+                std::shared_ptr<Geometry::PolygonMesh> mesh = std::make_shared<Geometry::PolygonMesh>(path);
+                mesh->scale(collider.geometry.mesh_info.value().second);
+                mesh->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                mesh->_name = geo_name;
+                link->addCollider(mesh);
+            } else if (geo_type == "capsule") {
+                // TODO: use true capsule below, teperal use cylinder
+                Eigen::Vector2f size = collider.geometry.capsule_size.value();
+                std::shared_ptr<Geometry::Cylinder> capsule = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
+                capsule->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                capsule->_name = geo_name;
+                capsule->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
+                link->addCollider(capsule);
             }
             index++;
         }
         skeleton.addLink(link);
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
+        std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint =
+            std::make_shared<PhysicsEngine::Kinematics::Joint>(it->first);
         if (it->second.type == "fixed") {
-            std::shared_ptr<PhysicsEngine::Kinematics::FixedJoint> joint =
-                std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
-            joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
-            joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            skeleton.addJoint(joint);
+            joint = std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
         } else if (it->second.type == "continuous") {
-            std::shared_ptr<PhysicsEngine::Kinematics::ContinousJoint> joint =
-                std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
-                                                                            it->second.origin.xyz);
-            joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
-            joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            skeleton.addJoint(joint);
+            joint = std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
+                                                                                it->second.origin.xyz);
         } else if (it->second.type == "revolute") {
-            std::shared_ptr<PhysicsEngine::Kinematics::RevolauteJoint> joint =
-                std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
-                                                                            it->second.origin.xyz);
-            joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
-            joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            skeleton.addJoint(joint);
+            joint = std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
+                                                                                it->second.origin.xyz);
         } else if (it->second.type == "prismatic") {
-            std::shared_ptr<PhysicsEngine::Kinematics::PrismaticJoint> joint =
-                std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
-                                                                            it->second.origin.xyz);
-            joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
-            joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            skeleton.addJoint(joint);
+            joint = std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
+                                                                                it->second.origin.xyz);
         } else if (it->second.type == "floating") {
-            std::shared_ptr<PhysicsEngine::Kinematics::FloatingJoint> joint =
-                std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
-            joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
-            joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            skeleton.addJoint(joint);
+            joint = std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
         } else if (it->second.type == "planar") {
-            std::shared_ptr<PhysicsEngine::Kinematics::PlanarJoint> joint =
-                std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value(),
-                                                                         it->second.origin.xyz);
-            joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
-            joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-            skeleton.addJoint(joint);
+            joint = std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value(),
+                                                                             it->second.origin.xyz);
         }
+        joint->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
+        joint->setChildParentLink(it->second.child_name, it->second.parent_name);
+        skeleton.addJoint(joint);
     }
     skeleton.finalize();
 }
@@ -334,6 +378,12 @@ URDFGeometry URDFLoader::geometryParser(tinyxml2::XMLElement *geometry_elem) {
         } else if (geo_type == "sphere") {
             geometry.sphere_radius = std::stof(geo->ToElement()->Attribute("radius"));
             std::cout << "sphere radius=" << geometry.sphere_radius.value() << std::endl;
+        } else if (geo_type == "capsule") {
+            double length = std::stof(geo->ToElement()->Attribute("length"));
+            double radius = std::stof(geo->ToElement()->Attribute("radius"));
+            geometry.capsule_size = Eigen::Vector2f(length, radius);
+            std::cout << "capsule length=" << length << std::endl;
+            std::cout << "capsule radius=" << radius << std::endl;
         } else if (geo_type == "mesh") {
             Eigen::Vector3f scale(1.0, 1.0, 1.0);
             if (geo->ToElement()->Attribute("scale")) {

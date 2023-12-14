@@ -36,6 +36,7 @@ struct URDFGeometry {
     std::string geo_type;
     std::optional<Eigen::Vector3f> box_size;
     std::optional<Eigen::Vector2f> cylinder_size;
+    std::optional<Eigen::Vector2f> capsule_size;
     std::optional<double> sphere_radius;
     std::optional<std::pair<std::string, Eigen::Vector3f>> mesh_info;
 };
