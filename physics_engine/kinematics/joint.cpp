@@ -50,15 +50,14 @@ void Skeleton::addLink(const std::shared_ptr<Link> &link) {
     }
     if (!link->getCollider().size()) {
         // generate a convex collider
+        int index = 0;
         for (auto &geo : link->getGeometry()) {
-            std::cout << "geo name=" << geo->name() << std::endl;
-            try {
-                Geometry::QuickHull quick_hull(geo.get());
-                std::shared_ptr<Geometry::PolygonMesh> poly;
-                poly.reset(quick_hull.generate());
-                link->addCollider(poly);
-            } catch (const std::runtime_error &e) {
-            }
+            Geometry::QuickHull quick_hull(geo.get());
+            std::shared_ptr<Geometry::PolygonMesh> poly(quick_hull.generate());
+            poly->_name = link->_name + "_collider_" + std::to_string(index);
+            poly->transform = geo->transform;
+            link->addCollider(poly);
+            ++index;
         }
     }
 }

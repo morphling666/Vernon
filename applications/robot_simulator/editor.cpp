@@ -157,12 +157,12 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     PhysicsEngine::Kinematics::Skeleton &skeleton =
         World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
     for (auto &link : skeleton.getLinks()) {
-        for (auto &geo: link.second->getGeometry()) {
-            scene->AddObject(geo);
-        }
-        // for (auto &cld : link.second->getCollider()) {
-        //     scene->AddObject(cld);
+        // for (auto &geo: link.second->getGeometry()) {
+        //     scene->AddObject(geo);
         // }
+        for (auto &cld : link.second->getCollider()) {
+            scene->AddObject(cld);
+        }
     }
     updateHierarchy();
 }

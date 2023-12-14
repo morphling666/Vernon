@@ -85,9 +85,9 @@ PolygonMesh *QuickHull::generate() {
         tetra.emplace_back(it->second);
         index.emplace_back(it->first);
         if (tetra.size() == 3) {
-            Eigen::Vector3d e1 = tetra[1] - tetra[0];
-            Eigen::Vector3d e2 = tetra[2] - tetra[0];
-            if (e1.cross(e2).norm() < 1e-6) {
+            Eigen::Vector3d e1 = (tetra[1] - tetra[0]).normalized();
+            Eigen::Vector3d e2 = (tetra[2] - tetra[0]).normalized();
+            if (e1.cross(e2).norm() < 1e-10) {
                 // degenrate case
                 tetra.pop_back();
                 index.pop_back();
@@ -95,7 +95,7 @@ PolygonMesh *QuickHull::generate() {
         }
         if (tetra.size() == 4) {
             double orient = orientND(std::array<Eigen::Vector3d, 4>{tetra[0], tetra[1], tetra[2], tetra[3]});
-            if (std::abs(orient) < 1e-6) {
+            if (std::abs(orient) < 1e-10) {
                 // degenrate case
                 tetra.pop_back();
                 index.pop_back();
