@@ -117,6 +117,10 @@ public:
         return std::pair<int, int>{a, b};
     }
     GJKResult convexDistance();
+    // EPA algorithm
+    // https://graphics.stanford.edu/courses/cs468-01-fall/Papers/van-den-bergen.pdf
+    GJKResult minPenetrationDepth(const std::unordered_map<int, float> &lambda,
+                                  std::unordered_map<int, Eigen::Vector3f> &V);
     bool containOrigin(std::unordered_map<int, Eigen::Vector3f> &V) {
         int size = V.size();
         Eigen::MatrixXf A(4, size);
