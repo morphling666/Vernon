@@ -92,10 +92,6 @@ RobotSim::RobotSim() : fsm(BaseState) {
         int height = window->getViewPort().frame_size.y();
         dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near, z_far);
         scene->render();
-        for (auto &robot : robots) {
-            World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot).render(
-                scene.get());
-        }
     };
     window->mouse_callback = [this](const MouseEvent &event) {
         fsm.step<const Eigen::Vector2f &>(event, event.position());
@@ -143,17 +139,31 @@ void RobotSim::sceneSetup() {
         Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
         Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
     };
-    // Vernon::Render::RenderPassHandle cubemap_pass =
-    //     scene->render_graph.buildPass<Vernon::Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    // Render::RenderPassHandle shadow_pass =
+    //     scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
+    Vernon::Render::RenderPassHandle cubemap_pass =
+        scene->render_graph.buildPass<Vernon::Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     Vernon::Render::RenderPassHandle forward_pass =
         scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass, const std::string_view &>("forward_pass");
-    // scene->render_graph.addDependency(cubemap_pass, forward_pass);
+    // scene->render_graph.addDependency(shadow_pass, cubemap_pass);
+    scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     Robotics::RobotSystem system(World::currentWorld()->manager());
-    robots.emplace_back(system.addRobot(path));
+    ECS::Entity robot = system.addRobot(path);
+    robots.emplace_back(robot);
+    PhysicsEngine::Kinematics::Skeleton &skeleton =
+        World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
+    for (auto &link : skeleton.getLinks()) {
+        for (auto &geo: link.second->getGeometry()) {
+            scene->AddObject(geo);
+        }
+        // for (auto &cld : link.second->getCollider()) {
+        //     scene->AddObject(cld);
+        // }
+    }
     updateHierarchy();
 }
 

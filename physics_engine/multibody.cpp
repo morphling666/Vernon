@@ -350,7 +350,7 @@ void MultiBody::setSkeleton(Kinematics::Skeleton *skeleton) {
 MultiBody::MultiBody(Kinematics::Skeleton *skeleton) { setSkeleton(skeleton); }
 
 JointParam MultiBody::calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot) {
-    std::shared_ptr<Kinematics::VernonJoint> &joint = _skeleton->getJoint(joint_id);
+    std::shared_ptr<Kinematics::Joint> &joint = _skeleton->getJoint(joint_id);
     int start_idx = joint_start_index[joint_id];
     JointParam param(joint->degreeOfFreedom());
     if (auto jo = std::dynamic_pointer_cast<Kinematics::ContinousJoint>(joint)) {

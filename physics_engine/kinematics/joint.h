@@ -11,9 +11,9 @@ enum JointType { REVOLUTE_JOINT, CONTINUIOUS_JOINT, PRISMATRIC_JOINT, FIXED_JOIN
 
 class VernonLink;
 
-class VernonJoint : public Primitive {
+class Joint : public Primitive {
 public:
-    VernonJoint(const std::string &name) : Primitive(name), DOF(0) {}
+    Joint(const std::string &name) : Primitive(name), DOF(0) {}
     int degreeOfFreedom() { return DOF; }
     void render() {}
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
@@ -28,21 +28,21 @@ protected:
     int DOF;
 };
 
-class FixedJoint : public VernonJoint {
+class FixedJoint : public Joint {
 public:
-    FixedJoint(const std::string &name) : VernonJoint(name) {}
+    FixedJoint(const std::string &name) : Joint(name) {}
 };
 
-class FloatingJoint : public VernonJoint {
+class FloatingJoint : public Joint {
 public:
-    FloatingJoint(const std::string &name) : VernonJoint(name) { DOF = 6; }
+    FloatingJoint(const std::string &name) : Joint(name) { DOF = 6; }
 };
 
-class PrismaticJoint : public VernonJoint {
+class PrismaticJoint : public Joint {
 public:
     PrismaticJoint(const std::string &name, const Eigen::Vector3f &dir,
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : VernonJoint(name), direction(dir), origin(pos) {
+        : Joint(name), direction(dir), origin(pos) {
         DOF = 1;
     }
     void setAxis(const Eigen::Vector3f &axis) { direction = axis; }
@@ -53,11 +53,11 @@ protected:
     Eigen::Vector3f origin;
 };
 
-class RevolauteJoint : public VernonJoint {
+class RevolauteJoint : public Joint {
 public:
     RevolauteJoint(const std::string &name, const Eigen::Vector3f &axis,
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : VernonJoint(name), _axis(axis), origin(pos) {
+        : Joint(name), _axis(axis), origin(pos) {
         DOF = 1;
     }
     void setAxis(const Eigen::Vector3f &axis) { _axis = axis; }
@@ -79,11 +79,11 @@ public:
         : RevolauteJoint(name, axis_, pos) {}
 };
 
-class PlanarJoint : public VernonJoint {
+class PlanarJoint : public Joint {
 public:
     PlanarJoint(const std::string &name, const Eigen::Vector3f &normal_,
                 const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : VernonJoint(name), normal(normal_), origin(pos) {
+        : Joint(name), normal(normal_), origin(pos) {
         DOF = 2;
     }
 
@@ -92,22 +92,25 @@ protected:
     Eigen::Vector3f origin;
 };
 
-class VernonLink : public Primitive {
+class Link : public Primitive {
 public:
-    VernonLink(const std::string &name);
+    Link(const std::string &name);
     void render(Scene *scene);
     void addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &mesh);
+    void addCollider(const std::shared_ptr<Geometry::PolygonMesh> &cld);
     void setMass(double mass) { _mass = mass; }
     double mass() const { return _mass; }
     Eigen::Matrix3f inertia() const { return _inertia; }
     void setInertia(const Eigen::Matrix3f &inertia) { _inertia = inertia; }
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> &getGeometry() { return geometry; }
+    std::vector<std::shared_ptr<Geometry::PolygonMesh>> &getCollider() { return collider; }
     int link_id;
 
 protected:
     double _mass;
     Eigen::Matrix3f _inertia;
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> geometry;
+    std::vector<std::shared_ptr<Geometry::PolygonMesh>> collider;
 };
 
 class Actuator {
@@ -126,13 +129,13 @@ public:
     std::string name() const { return _name; }
     int degreeOfFreedom() { return DOF; }
     void render(Scene *scene);
-    void addLink(const std::shared_ptr<VernonLink> &link);
-    void addJoint(const std::shared_ptr<VernonJoint> &joint);
+    void addLink(const std::shared_ptr<Link> &link);
+    void addJoint(const std::shared_ptr<Joint> &joint);
     void finalize();
-    std::unordered_map<std::string, std::shared_ptr<VernonJoint>> &getJoints() { return joints; }
-    std::unordered_map<std::string, std::shared_ptr<VernonLink>> &getLinks() { return links; }
-    std::shared_ptr<VernonJoint> &getJoint(int joint_id) { return joints[joint_index[joint_id]]; }
-    std::shared_ptr<VernonLink> &getLink(int link_id) { return links[link_index[link_id]]; }
+    std::unordered_map<std::string, std::shared_ptr<Joint>> &getJoints() { return joints; }
+    std::unordered_map<std::string, std::shared_ptr<Link>> &getLinks() { return links; }
+    std::shared_ptr<Joint> &getJoint(int joint_id) { return joints[joint_index[joint_id]]; }
+    std::shared_ptr<Link> &getLink(int link_id) { return links[link_index[link_id]]; }
     Utils::TransformTreeSystem<Primitive> &getTransformSystem() { return system; }
     Utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
     Utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph; }
@@ -155,8 +158,8 @@ protected:
     void updateTransform(const std::string &node_name, bool is_link);
     Utils::DirectedGraph<std::string> joint_link_graph;
     Utils::TransformTreeSystem<Primitive> system;
-    std::unordered_map<std::string, std::shared_ptr<VernonJoint>> joints;
-    std::unordered_map<std::string, std::shared_ptr<VernonLink>> links;
+    std::unordered_map<std::string, std::shared_ptr<Joint>> joints;
+    std::unordered_map<std::string, std::shared_ptr<Link>> links;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators;
 
     Utils::DirectedGraph<std::string, std::string> connect_graph;
