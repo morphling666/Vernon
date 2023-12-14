@@ -3,17 +3,90 @@
 namespace Vernon {
 namespace Geometry {
 
+std::unordered_set<EdgePair, EdgePairHash> findBoundry(std::unordered_map<int, std::vector<int>> &convex_faces,
+                                                       const std::unordered_set<int> &face_index) {
+    std::unordered_set<EdgePair, EdgePairHash> edges;
+    for (auto &f : face_index) {
+        std::vector<int> &face_idx = convex_faces[f];
+        EdgePair e1(face_idx[0], face_idx[1]);
+        EdgePair e2(face_idx[1], face_idx[2]);
+        EdgePair e3(face_idx[2], face_idx[0]);
+        if (edges.count(e1)) {
+            edges.erase(e1);
+        } else {
+            edges.insert(e1);
+        }
+        if (edges.count(e2)) {
+            edges.erase(e2);
+        } else {
+            edges.insert(e2);
+        }
+        if (edges.count(e3)) {
+            edges.erase(e3);
+        } else {
+            edges.insert(e3);
+        }
+    }
+    return std::move(edges);
+}
+
+std::vector<HalfEdgeEdge *> findBoundry(PolygonMesh *convex, const std::unordered_set<int> &face_index) {
+    std::vector<HalfEdgeEdge *> boundry;
+    for (auto &f : face_index) {
+        for (auto &edge : convex->getFaces()[f]->getEdges()) {
+            // if (edge->pair->face == nullptr) {
+            //     boundry.emplace_back(edge->pair);
+            //     std::cout<<"oppo no face"<<std::endl;
+            // } else if (!face_index.count(edge->pair->face->face_id)) {
+            //     boundry.emplace_back(edge->pair);
+            // }
+            if (edge->pair->face && !face_index.count(edge->pair->face->face_id)) {
+                boundry.emplace_back(edge->pair);
+            }
+        }
+    }
+    return std::move(boundry);
+}
+
+bool QuickHull::aboveFace(int v_id, const std::vector<int> &face) {
+    Eigen::Vector3d e1 = vertices[face[1]] - vertices[face[0]];
+    Eigen::Vector3d e2 = vertices[face[2]] - vertices[face[1]];
+    Eigen::Vector3d normal = e1.cross(e2).normalized();
+    double dist = normal.dot(vertices[v_id] - vertices[face[0]]);
+    return dist > 1e-10;
+}
+
+int QuickHull::furthestPoint(std::unordered_map<int, std::vector<int>> &convex_faces, int face_id) {
+    double furthest = 0;
+    int id = -1;
+    std::vector<int> &face_idx = convex_faces[face_id];
+    Eigen::Vector3d e1 = vertices[face_idx[1]] - vertices[face_idx[0]];
+    Eigen::Vector3d e2 = vertices[face_idx[2]] - vertices[face_idx[1]];
+    Eigen::Vector3d normal = e1.cross(e2).normalized();
+    Eigen::Vector3d &pos = vertices[face_idx[0]];
+    for (auto &p : outside_set[face_id]) {
+        double dist = normal.dot(vertices[p] - pos);
+        if (dist > furthest) {
+            furthest = dist;
+            id = p;
+        }
+    }
+    return id;
+}
+
 PolygonMesh *QuickHull::generate() {
     PolygonMesh *convex = new PolygonMesh();
-    std::vector<Eigen::Vector3f> tetra;
+    std::vector<Eigen::Vector3d> tetra;
     std::vector<int> index;
+    std::unordered_map<int, std::vector<int>> convex_faces;
+    std::unordered_map<int, Eigen::Vector3d> convex_vertex;
     // create tedrahedron
     for (auto it = vertices.begin(); it != vertices.end(); ++it) {
         tetra.emplace_back(it->second);
         index.emplace_back(it->first);
         if (tetra.size() == 3) {
-            Eigen::Vector3f e1 = tetra[1] - tetra[0];
-            Eigen::Vector3f e2 = tetra[2] - tetra[0];
+            Eigen::Vector3d e1 = tetra[1] - tetra[0];
+            Eigen::Vector3d e2 = tetra[2] - tetra[0];
             if (e1.cross(e2).norm() < 1e-6) {
                 // degenrate case
                 tetra.pop_back();
@@ -21,7 +94,7 @@ PolygonMesh *QuickHull::generate() {
             }
         }
         if (tetra.size() == 4) {
-            float orient = orientND(std::array<Eigen::Vector3f, 4>{tetra[0], tetra[1], tetra[2], tetra[3]});
+            double orient = orientND(std::array<Eigen::Vector3d, 4>{tetra[0], tetra[1], tetra[2], tetra[3]});
             if (std::abs(orient) < 1e-6) {
                 // degenrate case
                 tetra.pop_back();
@@ -29,23 +102,25 @@ PolygonMesh *QuickHull::generate() {
                 continue;
             }
             if (orient > 0) {
-                convex->addVertex(index[0], tetra[0]);
-                convex->addVertex(index[1], tetra[1]);
-                convex->addVertex(index[2], tetra[2]);
-                convex->addVertex(index[3], tetra[3]);
-                convex->addFace(0, std::vector<int>{index[0], index[1], index[2]});
-                convex->addFace(1, std::vector<int>{index[1], index[0], index[3]});
-                convex->addFace(2, std::vector<int>{index[2], index[1], index[3]});
-                convex->addFace(3, std::vector<int>{index[0], index[2], index[3]});
+                convex_vertex[index[0]] = tetra[0];
+                convex_vertex[index[1]] = tetra[1];
+                convex_vertex[index[2]] = tetra[2];
+                convex_vertex[index[3]] = tetra[3];
+
+                convex_faces[0] = std::vector<int>{index[0], index[1], index[2]};
+                convex_faces[1] = std::vector<int>{index[1], index[0], index[3]};
+                convex_faces[2] = std::vector<int>{index[2], index[1], index[3]};
+                convex_faces[3] = std::vector<int>{index[0], index[2], index[3]};
             } else {
-                convex->addVertex(index[0], tetra[0]);
-                convex->addVertex(index[1], tetra[1]);
-                convex->addVertex(index[2], tetra[2]);
-                convex->addVertex(index[3], tetra[3]);
-                convex->addFace(0, std::vector<int>{index[0], index[2], index[1]});
-                convex->addFace(1, std::vector<int>{index[0], index[1], index[3]});
-                convex->addFace(2, std::vector<int>{index[1], index[2], index[3]});
-                convex->addFace(3, std::vector<int>{index[2], index[0], index[3]});
+                convex_vertex[index[0]] = tetra[0];
+                convex_vertex[index[1]] = tetra[1];
+                convex_vertex[index[2]] = tetra[2];
+                convex_vertex[index[3]] = tetra[3];
+
+                convex_faces[0] = std::vector<int>{index[0], index[2], index[1]};
+                convex_faces[1] = std::vector<int>{index[0], index[1], index[3]};
+                convex_faces[2] = std::vector<int>{index[1], index[2], index[3]};
+                convex_faces[3] = std::vector<int>{index[2], index[0], index[3]};
             }
             break;
         }
@@ -54,9 +129,9 @@ PolygonMesh *QuickHull::generate() {
         unassigned_points.erase(idx);
     }
     int convex_face_id = 4;
-    for (auto it = convex->getFaces().begin(); it != convex->getFaces().end(); ++it) {
+    for (auto it = convex_faces.begin(); it != convex_faces.end(); ++it) {
         for (auto v_it = unassigned_points.begin(); v_it != unassigned_points.end();) {
-            if (aboveFace(vertices[*v_it], it->second)) {
+            if (aboveFace(*v_it, it->second)) {
                 outside_set[it->first].insert(*v_it);
                 v_it = unassigned_points.erase(v_it);
             } else {
@@ -68,31 +143,17 @@ PolygonMesh *QuickHull::generate() {
         auto it = outside_set.begin();
         if (it->second.size()) {
             int face_id = it->first;
-            int v_id = furthestPoint(convex, face_id);
-            convex->addVertex(v_id, vertices[v_id]);
+            int v_id = furthestPoint(convex_faces, face_id);
+            convex_vertex[v_id] = vertices[v_id];
             std::unordered_set<int> visible_set;
-            visible_set.insert(face_id);
-            std::unordered_set<int> neighbour_face = visible_set;
-            while (!neighbour_face.empty()) {
-                std::unordered_set<int> tmp_set;
-                for (auto vis_face_it = neighbour_face.begin(); vis_face_it != neighbour_face.end(); ++vis_face_it) {
-                    HalfEdgeFace *tmp_face = convex->getFaces()[*vis_face_it];
-                    for (auto &face_vert : tmp_face->getVertices()) {
-                        std::unique_ptr<std::vector<HalfEdgeFace *>> fs = convex->getAdjacentFace(face_vert->vertex_id);
-                        for (auto &f : *fs) {
-                            if (!visible_set.count(f->face_id) && aboveFace(vertices[v_id], f)) {
-                                visible_set.insert(f->face_id);
-                                tmp_set.insert(f->face_id);
-                            }
-                        }
-                    }
-                }
-                neighbour_face = tmp_set;
+            for (auto &face : convex_faces) {
+                if (aboveFace(v_id, face.second))
+                    visible_set.insert(face.first);
             }
-            std::vector<HalfEdgeEdge *> horizon_ridge = findBoundry(convex, visible_set);
+            std::unordered_set<EdgePair, EdgePairHash> horizon_ridge = findBoundry(convex_faces, visible_set);
             unassigned_points.clear();
             for (auto f_it = visible_set.begin(); f_it != visible_set.end(); ++f_it) {
-                convex->deleteFace(*f_it);
+                convex_faces.erase(*f_it);
                 for (auto &out_v : outside_set[*f_it]) {
                     unassigned_points.insert(out_v);
                 }
@@ -101,20 +162,13 @@ PolygonMesh *QuickHull::generate() {
             unassigned_points.erase(v_id);
             std::vector<int> new_face;
             for (auto &edge : horizon_ridge) {
-                std::vector<int> vert_ids;
-                vert_ids.emplace_back(edge->vertex->vertex_id);
-                vert_ids.emplace_back(edge->pair->vertex->vertex_id);
-                vert_ids.emplace_back(v_id);
-                if (convex->addFace(convex_face_id, vert_ids) == 0) {
-                    new_face.emplace_back(convex_face_id);
-                    ++convex_face_id;
-                } else {
-                    throw std::runtime_error("quick hull failed. Lead to non-manifold");
-                }
+                convex_faces[convex_face_id] = std::vector<int>{edge.u, edge.v, v_id};
+                new_face.emplace_back(convex_face_id);
+                ++convex_face_id;
             }
             for (auto &f_id : new_face) {
                 for (auto v_it = unassigned_points.begin(); v_it != unassigned_points.end();) {
-                    if (aboveFace(vertices[*v_it], convex->getFaces()[f_id])) {
+                    if (aboveFace(*v_it, convex_faces[f_id])) {
                         outside_set[f_id].insert(*v_it);
                         v_it = unassigned_points.erase(v_it);
                     } else {
@@ -123,6 +177,20 @@ PolygonMesh *QuickHull::generate() {
                 }
             }
         }
+    }
+    for (auto it = convex_faces.begin(); it != convex_faces.end(); ++it) {
+        std::vector<int> &face_idx = it->second;
+        Eigen::Vector3f v1 = Eigen::Vector3f(convex_vertex[face_idx[0]].x(), convex_vertex[face_idx[0]].y(),
+                                             convex_vertex[face_idx[0]].z());
+        Eigen::Vector3f v2 = Eigen::Vector3f(convex_vertex[face_idx[1]].x(), convex_vertex[face_idx[1]].y(),
+                                             convex_vertex[face_idx[1]].z());
+        Eigen::Vector3f v3 = Eigen::Vector3f(convex_vertex[face_idx[2]].x(), convex_vertex[face_idx[2]].y(),
+                                             convex_vertex[face_idx[2]].z());
+        convex->addVertex(face_idx[0], v1);
+        convex->addVertex(face_idx[1], v2);
+        convex->addVertex(face_idx[2], v3);
+
+        convex->addFace(it->first, it->second);
     }
     convex->meshFinalized();
     return convex;

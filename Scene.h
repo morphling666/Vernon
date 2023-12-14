@@ -179,7 +179,6 @@ public:
     Utils::TransformTreeSystem<Primitive> system;
     // robot
     std::unique_ptr<Robotics::Robot> robot;
-    ECS::Entity robot_entity;
 
 private:
     int renderMode;

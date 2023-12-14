@@ -1,5 +1,6 @@
 #include "GJK.h"
-
+#include "base.h"
+#include "geometry/mesh/mesh.h"
 namespace Vernon {
 namespace Geometry {
 
@@ -111,10 +112,91 @@ GJKResult GJK::convexDistance() {
     }
     if (result.collide && lambda.size() > 1) {
         // calculate penetration depth
-        int simplex_size = lambda.size();
-        if (simplex_size < 5) {
-            // segment
-            std::cout << "on segment" << std::endl;
+        result = minPenetrationDepth(lambda, V);
+    }
+    return result;
+}
+
+GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
+                                   std::unordered_map<int, Eigen::Vector3f> &V) {
+    GJKResult result;
+    result.collide = true;
+    std::list<std::array<int, 3>> simplexes;
+    std::unordered_map<int, Eigen::Vector3f> simplex_vertex;
+    for (auto it = lambda.begin(); it != lambda.end(); ++it) {
+        simplex_vertex[it->first] = V[it->first];
+    }
+    int simplex_size = lambda.size();
+    if (simplex_size == 2) {
+        // segment
+        std::cout << "on segment" << std::endl;
+        float dist = std::numeric_limits<float>::max();
+        int vid = -1;
+        for (auto it = lambda.begin(); it != lambda.end(); ++it) {
+            if (V[it->first].norm() < dist) {
+                dist = V[it->first].norm();
+                vid = it->first;
+            }
+        }
+        int a = minkov_to_shape[vid].first;
+        int b = minkov_to_shape[vid].second;
+        result.distance = -dist;
+        result.witness_a = shape_a.points[a];
+        result.witness_b = shape_b.points[b];
+    } else if (simplex_size == 3) {
+        // triangle
+        std::cout << "on triangle" << std::endl;
+        int v_size = 3;
+        Eigen::Vector3f vert[3];
+        int vert_idx[3];
+        int i = 0;
+        for (auto it = lambda.begin(); it != lambda.end(); ++it, ++i) {
+            vert[i] = V[it->first];
+            vert_idx[i] = it->first;
+        }
+        Eigen::Vector3f e1 = vert[1] - vert[0];
+        Eigen::Vector3f e2 = vert[2] - vert[0];
+        Eigen::Vector3f dir = e1.cross(e2);
+        // try to expand to a tetrahedron
+        std::pair<int, int> witness = supportVertexIndex(dir);
+        int expand_idx = 0;
+        if (!vertex_index.count(witness)) {
+            vertex_index[witness] = minkov_idx++;
+            minkov_to_shape[minkov_idx - 1] = witness;
+            expand_idx = minkov_idx - 1;
+        } else {
+            expand_idx = vertex_index[witness];
+        }
+        if (!simplex_vertex.count(expand_idx)) {
+            // expand vertex is not in current triangle
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[2], vert_idx[1]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[1], expand_idx});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[2], vert_idx[0], expand_idx});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[1], vert_idx[2], expand_idx});
+            simplex_vertex[expand_idx] = shape_a.points[witness.first] - shape_b.points[witness.second];
+            ++v_size;
+        }
+        if (v_size == 3) {
+            witness = supportVertexIndex(-dir);
+            if (!vertex_index.count(witness)) {
+                vertex_index[witness] = minkov_idx++;
+                minkov_to_shape[minkov_idx - 1] = witness;
+                expand_idx = minkov_idx - 1;
+            } else {
+                expand_idx = vertex_index[witness];
+            }
+            if (!simplex_vertex.count(expand_idx)) {
+                // expand vertex is not in current triangle
+                simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[1], vert_idx[2]});
+                simplexes.emplace_back(std::array<int, 3>{vert_idx[1], vert_idx[0], expand_idx});
+                simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[2], expand_idx});
+                simplexes.emplace_back(std::array<int, 3>{vert_idx[2], vert_idx[1], expand_idx});
+                simplex_vertex[expand_idx] = shape_a.points[witness.first] - shape_b.points[witness.second];
+                ++v_size;
+            }
+        }
+        // can not expand any more, use mindist as penetration depth
+        if (v_size == 3) {
             float dist = std::numeric_limits<float>::max();
             int vid = -1;
             for (auto it = lambda.begin(); it != lambda.end(); ++it) {
@@ -128,161 +210,134 @@ GJKResult GJK::convexDistance() {
             result.distance = -dist;
             result.witness_a = shape_a.points[a];
             result.witness_b = shape_b.points[b];
-        } else if (simplex_size == 3) {
-            // triangle
-            std::cout << "on triangle" << std::endl;
-            int v_size = 3;
-            Eigen::MatrixXf vert(3, v_size);
-            std::vector<int> global_id_vector;
-            int idx = 0;
-            for (auto it = lambda.begin(); it != lambda.end(); ++it) {
-                vert.block(0, idx++, 3, 1) = V[it->first];
-                global_id_vector.emplace_back(it->first);
-            }
-            Eigen::Vector3f e1 = vert.block(0, 1, 3, 1) - vert.block(0, 0, 3, 1);
-            Eigen::Vector3f e2 = vert.block(0, 2, 3, 1) - vert.block(0, 0, 3, 1);
-            Eigen::Vector3f dir = e1.cross(e2);
-            std::pair<int, int> witness = supportVertexIndex(dir);
-            if (!vertex_index.count(witness)) {
-                vertex_index[witness] = minkov_idx++;
-                minkov_to_shape[minkov_idx - 1] = witness;
-                global_id_vector.emplace_back(minkov_idx - 1);
-                ++v_size;
-                vert.resize(3, v_size);
-                vert.block(0, idx++, 3, 1) = shape_a.points[witness.first] - shape_b.points[witness.second];
-            }
-            witness = supportVertexIndex(-dir);
-            if (!vertex_index.count(witness)) {
-                vertex_index[witness] = minkov_idx++;
-                minkov_to_shape[minkov_idx - 1] = witness;
-                global_id_vector.emplace_back(minkov_idx - 1);
-                ++v_size;
-                vert.resize(3, v_size);
-                vert.block(0, idx++, 3, 1) = shape_a.points[witness.first] - shape_b.points[witness.second];
-            }
-            if (v_size == 3) {
-                float dist = std::numeric_limits<float>::max();
-                int vid = -1;
-                for (auto it = lambda.begin(); it != lambda.end(); ++it) {
-                    if (V[it->first].norm() < dist) {
-                        dist = V[it->first].norm();
-                        vid = it->first;
-                    }
-                }
-                int a = minkov_to_shape[vid].first;
-                int b = minkov_to_shape[vid].second;
-                result.distance = -dist;
-                result.witness_a = shape_a.points[a];
-                result.witness_b = shape_b.points[b];
-            } else {
-                Eigen::Vector3f prev_closest(0, 0, 0);
-                while (1) {
-                    Eigen::MatrixXf A(v_size, v_size);
-                    Eigen::VectorXf b(v_size);
-                    b.setZero();
-                    b(0) = 1;
-                    A.block(0, 0, 1, v_size).setOnes();
-                    for (int i = 1; i < v_size; ++i) {
-                        Eigen::Vector3f wi_minus_w0 = vert.block(0, i, 3, 1) - vert.block(0, 0, 3, 1);
-                        for (int j = 0; j < v_size; ++j) {
-                            Eigen::Vector3f wj = vert.block(0, j, 3, 1);
-                            A(i, j) = wj.dot(wi_minus_w0);
-                        }
-                    }
-                    Eigen::VectorXf lam = A.inverse() * b;
-                    Eigen::Vector3f closest = vert * lam;
-                    if ((closest - prev_closest).norm() < 1e-6 || closest.norm() < 1e-6) {
-                        result.distance = -closest.norm();
-                        result.witness_a.setZero();
-                        result.witness_b.setZero();
-                        for (int i = 0; i < lam.size(); ++i) {
-                            std::pair<int, int> tmp = minkov_to_shape[global_id_vector[i]];
-                            result.witness_a += lam(i) * shape_a.points[tmp.first];
-                            result.witness_b += lam(i) * shape_b.points[tmp.second];
-                        }
-                        break;
-                    }
-                    prev_closest = closest;
-                    std::pair<int, int> witness = supportVertexIndex(closest);
-                    if (!vertex_index.count(witness)) {
-                        vertex_index[witness] = minkov_idx++;
-                        minkov_to_shape[minkov_idx - 1] = witness;
-                        global_id_vector.emplace_back(minkov_idx - 1);
-                        ++v_size;
-                        vert.resize(3, v_size);
-                        vert.block(0, idx++, 3, 1) = shape_a.points[witness.first] - shape_b.points[witness.second];
-                    } else {
-                        result.distance = -closest.norm();
-                        result.witness_a.setZero();
-                        result.witness_b.setZero();
-                        for (int i = 0; i < lam.size(); ++i) {
-                            std::pair<int, int> tmp = minkov_to_shape[global_id_vector[i]];
-                            result.witness_a += lam(i) * shape_a.points[tmp.first];
-                            result.witness_b += lam(i) * shape_b.points[tmp.second];
-                        }
-                        break;
-                    }
+        }
+    } else if (simplex_size == 4) {
+        // tetra
+        std::cout << "on tetrahedron" << std::endl;
+        int v_size = 4;
+        Eigen::Vector3f vert[4];
+        int vert_idx[4];
+        int i = 0;
+        for (auto it = lambda.begin(); it != lambda.end(); ++it, ++i) {
+            vert[i] = V[it->first];
+            vert_idx[i] = it->first;
+        }
+        float orient = orientND(std::array<Eigen::Vector3f, 4>{vert[0], vert[1], vert[2], vert[3]});
+        if (orient > 0) {
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[1], vert_idx[2]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[1], vert_idx[0], vert_idx[3]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[2], vert_idx[1], vert_idx[3]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[2], vert_idx[3]});
+        } else {
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[2], vert_idx[1]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[1], vert_idx[3]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[1], vert_idx[2], vert_idx[3]});
+            simplexes.emplace_back(std::array<int, 3>{vert_idx[2], vert_idx[0], vert_idx[3]});
+        }
+    }
+    // start loop
+    Eigen::Vector3f prev_expand(0, 0, 0);
+    while (1) {
+        float min_dist = std::numeric_limits<float>::max();
+        Eigen::Vector3f lam;
+        Eigen::Matrix3f A;
+        Eigen::Vector3f b;
+        Eigen::Vector3f expand_dir;
+        b << 1, 0, 0;
+        A.setOnes();
+        auto res_simplex = simplexes.begin();
+        for (auto it = simplexes.begin(); it != simplexes.end(); ++it) {
+            std::array<int, 3> &tri = *it;
+            for (int i = 1; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    A(i, j) = simplex_vertex[tri[j]].dot(simplex_vertex[tri[i]] - simplex_vertex[tri[0]]);
                 }
             }
-        } else if (simplex_size == 4) {
-            // triangle
-            std::cout << "on tetrahedron" << std::endl;
-            int v_size = 4;
-            Eigen::MatrixXf vert(3, v_size);
-            std::vector<int> global_id_vector;
-            int idx = 0;
-            for (auto it = lambda.begin(); it != lambda.end(); ++it) {
-                vert.block(0, idx++, 3, 1) = V[it->first];
-                global_id_vector.emplace_back(it->first);
+            lam = A.inverse() * b;
+            Eigen::Vector3f pos =
+                lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
+            if (pos.norm() < min_dist) {
+                expand_dir = pos;
+                min_dist = pos.norm();
+                res_simplex = it;
             }
-            Eigen::Vector3f prev_closest(0, 0, 0);
-            while (1) {
-                Eigen::MatrixXf A(v_size, v_size);
-                Eigen::VectorXf b(v_size);
-                b.setZero();
-                b(0) = 1;
-                A.block(0, 0, 1, v_size).setOnes();
-                for (int i = 1; i < v_size; ++i) {
-                    Eigen::Vector3f wi_minus_w0 = vert.block(0, i, 3, 1) - vert.block(0, 0, 3, 1);
-                    for (int j = 0; j < v_size; ++j) {
-                        Eigen::Vector3f wj = vert.block(0, j, 3, 1);
-                        A(i, j) = wj.dot(wi_minus_w0);
-                    }
-                }
-                Eigen::VectorXf lam = A.inverse() * b;
-                Eigen::Vector3f closest = vert * lam;
-                if ((closest - prev_closest).norm() < 1e-6 || closest.norm() < 1e-6) {
-                    result.distance = -closest.norm();
-                    result.witness_a.setZero();
-                    result.witness_b.setZero();
-                    for (int i = 0; i < lam.size(); ++i) {
-                        std::pair<int, int> tmp = minkov_to_shape[global_id_vector[i]];
-                        result.witness_a += lam(i) * shape_a.points[tmp.first];
-                        result.witness_b += lam(i) * shape_b.points[tmp.second];
-                    }
-                    break;
-                }
-                prev_closest = closest;
-                std::pair<int, int> witness = supportVertexIndex(closest);
-                if (!vertex_index.count(witness)) {
-                    vertex_index[witness] = minkov_idx++;
-                    minkov_to_shape[minkov_idx - 1] = witness;
-                    global_id_vector.emplace_back(minkov_idx - 1);
-                    ++v_size;
-                    vert.resize(3, v_size);
-                    vert.block(0, idx++, 3, 1) = shape_a.points[witness.first] - shape_b.points[witness.second];
+        }
+        if (std::abs(expand_dir.norm() - prev_expand.norm()) < 1e-4 &&
+            std::abs(expand_dir.normalized().dot(prev_expand.normalized()) - 1) < 1e-4) {
+            // dir error is under tolerance
+            std::array<int, 3> &tri = *res_simplex;
+            Eigen::Vector3f pos =
+                lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
+            int a1 = minkov_to_shape[tri[0]].first;
+            int b1 = minkov_to_shape[tri[0]].second;
+            int a2 = minkov_to_shape[tri[1]].first;
+            int b2 = minkov_to_shape[tri[1]].second;
+            int a3 = minkov_to_shape[tri[2]].first;
+            int b3 = minkov_to_shape[tri[2]].second;
+            result.distance = -min_dist;
+            result.witness_a = lam(0) * shape_a.points[a1] + lam(1) * shape_a.points[a2] + lam(2) * shape_a.points[a3];
+            result.witness_b = lam(0) * shape_b.points[b1] + lam(1) * shape_b.points[b2] + lam(2) * shape_b.points[b3];
+            break;
+        }
+        prev_expand = expand_dir;
+        std::pair<int, int> witness = supportVertexIndex(expand_dir);
+        int expand_idx = 0;
+        if (!vertex_index.count(witness)) {
+            vertex_index[witness] = minkov_idx++;
+            minkov_to_shape[minkov_idx - 1] = witness;
+            expand_idx = minkov_idx - 1;
+        } else {
+            expand_idx = vertex_index[witness];
+        }
+        if (!simplex_vertex.count(expand_idx)) {
+            simplex_vertex[expand_idx] = shape_a.points[witness.first] - shape_b.points[witness.second];
+            // simplex add face
+            std::unordered_set<EdgePair, EdgePairHash> edges;
+            for (auto it = simplexes.begin(); it != simplexes.end();) {
+                auto s = *it;
+                // visible to expand vertex
+                Eigen::Vector3f normal = (simplex_vertex[s[1]] - simplex_vertex[s[0]])
+                                             .cross(simplex_vertex[s[2]] - simplex_vertex[s[0]])
+                                             .normalized();
+                if (normal.dot(simplex_vertex[expand_idx] - simplex_vertex[s[0]]) > 0) {
+                    EdgePair e1(s[0], s[1]);
+                    if (edges.count(e1))
+                        edges.erase(e1);
+                    else
+                        edges.insert(e1);
+                    EdgePair e2(s[1], s[2]);
+                    if (edges.count(e2))
+                        edges.erase(e2);
+                    else
+                        edges.insert(e2);
+                    EdgePair e3(s[2], s[0]);
+                    if (edges.count(e3))
+                        edges.erase(e3);
+                    else
+                        edges.insert(e3);
+                    it = simplexes.erase(it);
                 } else {
-                    result.distance = -closest.norm();
-                    result.witness_a.setZero();
-                    result.witness_b.setZero();
-                    for (int i = 0; i < lam.size(); ++i) {
-                        std::pair<int, int> tmp = minkov_to_shape[global_id_vector[i]];
-                        result.witness_a += lam(i) * shape_a.points[tmp.first];
-                        result.witness_b += lam(i) * shape_b.points[tmp.second];
-                    }
-                    break;
+                    ++it;
                 }
             }
+            for (auto &edge : edges) {
+                simplexes.emplace_back(std::array<int, 3>{edge.u, edge.v, expand_idx});
+            }
+        } else {
+            // can not expand, already on boundry and get dist
+            std::array<int, 3> &tri = *res_simplex;
+            Eigen::Vector3f pos =
+                lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
+            int a1 = minkov_to_shape[tri[0]].first;
+            int b1 = minkov_to_shape[tri[0]].second;
+            int a2 = minkov_to_shape[tri[1]].first;
+            int b2 = minkov_to_shape[tri[1]].second;
+            int a3 = minkov_to_shape[tri[2]].first;
+            int b3 = minkov_to_shape[tri[2]].second;
+            result.distance = -min_dist;
+            result.witness_a = lam(0) * shape_a.points[a1] + lam(1) * shape_a.points[a2] + lam(2) * shape_a.points[a3];
+            result.witness_b = lam(0) * shape_b.points[b1] + lam(1) * shape_b.points[b2] + lam(2) * shape_b.points[b3];
+            break;
         }
     }
     return result;
