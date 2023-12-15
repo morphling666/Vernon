@@ -8,12 +8,12 @@
 namespace Vernon {
 namespace Geometry {
 
-struct Convex {
-    int supportVertexIndex(const Eigen::Vector3f &v) {
-        float max_support = -std::numeric_limits<float>::max();
+struct ConvexPoints {
+    int supportVertexIndex(const Eigen::Vector3d &v) {
+        double max_support = std::numeric_limits<double>::lowest();
         int idx = -1;
         for (int i = 0; i < points.size(); ++i) {
-            float dot_val = points[i].dot(v);
+            double dot_val = points[i].dot(v);
             if (dot_val > max_support) {
                 max_support = dot_val;
                 idx = i;
@@ -21,14 +21,14 @@ struct Convex {
         }
         return idx;
     }
-    std::vector<Eigen::Vector3f> points;
+    std::vector<Eigen::Vector3d> points;
 };
 
-struct GJKResult {
+struct CollsionResult {
     bool collide = false;
-    float distance = 0;
-    Eigen::Vector3f witness_a = Eigen::Vector3f::Zero();
-    Eigen::Vector3f witness_b = Eigen::Vector3f::Zero();
+    double distance = 0;
+    Eigen::Vector3d witness_a = Eigen::Vector3d::Zero();
+    Eigen::Vector3d witness_b = Eigen::Vector3d::Zero();
 };
 
 // https://graphics.stanford.edu/courses/cs448b-00-winter/papers/gilbert.pdf
@@ -48,7 +48,18 @@ public:
             return val;
         }
     };
-    GJK(const Convex &a, const Convex &b) : shape_a(a), shape_b(b) {}
+    template <typename IteratorType, typename VertexFetchFunc>
+    GJK(IteratorType convex_a_begin, IteratorType convex_a_end, IteratorType convex_b_begin, IteratorType convex_b_end,
+        VertexFetchFunc &&vertex_fetch_func) {
+        // fill shape a
+        for (auto it = convex_a_begin; it != convex_a_end; ++it) {
+            shape_a.points.emplace_back(std::forward<VertexFetchFunc>(vertex_fetch_func)(it));
+        }
+        // fill shape b
+        for (auto it = convex_b_begin; it != convex_b_end; ++it) {
+            shape_b.points.emplace_back(std::forward<VertexFetchFunc>(vertex_fetch_func)(it));
+        }
+    }
     std::vector<std::unordered_set<int>> allSubSet(int left, int right) {
         std::vector<std::unordered_set<int>> res;
         std::vector<int> A;
@@ -103,40 +114,40 @@ public:
         }
         return std::move(res);
     }
-    Eigen::Vector3f minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3f> &V,
-                                        std::unordered_map<int, float> &lambda);
+    Eigen::Vector3d minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3d> &V,
+                                        std::unordered_map<int, double> &lambda);
 
-    inline float gk(const Eigen::Vector3f &x) { return x.squaredNorm() + supportFunction(-x); }
-    inline float supportFunction(const Eigen::Vector3f &v) {
+    inline double gk(const Eigen::Vector3d &x) { return x.squaredNorm() + supportFunction(-x); }
+    inline double supportFunction(const Eigen::Vector3d &v) {
         std::pair<int, int> vert_pair = supportVertexIndex(v);
         return (shape_a.points[vert_pair.first] - shape_b.points[vert_pair.second]).dot(v);
     }
-    inline std::pair<int, int> supportVertexIndex(const Eigen::Vector3f &v) {
+    inline std::pair<int, int> supportVertexIndex(const Eigen::Vector3d &v) {
         int a = shape_a.supportVertexIndex(v);
         int b = shape_b.supportVertexIndex(-v);
         return std::pair<int, int>{a, b};
     }
-    GJKResult convexDistance();
+    CollsionResult convexDistance();
     // EPA algorithm
     // https://graphics.stanford.edu/courses/cs468-01-fall/Papers/van-den-bergen.pdf
-    GJKResult minPenetrationDepth(const std::unordered_map<int, float> &lambda,
-                                  std::unordered_map<int, Eigen::Vector3f> &V);
-    bool containOrigin(std::unordered_map<int, Eigen::Vector3f> &V) {
+    CollsionResult minPenetrationDepth(const std::unordered_map<int, double> &lambda,
+                                       std::unordered_map<int, Eigen::Vector3d> &V);
+    bool containOrigin(std::unordered_map<int, Eigen::Vector3d> &V) {
         int size = V.size();
-        Eigen::MatrixXf A(4, size);
-        Eigen::VectorXf b(4);
+        Eigen::MatrixXd A(4, size);
+        Eigen::VectorXd b(4);
         b << 1, 0, 0, 0;
         int idx = 0;
         for (auto it = V.begin(); it != V.end(); ++it, ++idx) {
             A(0, idx) = 1;
             A.block(1, idx, 3, 1) = it->second;
         }
-        Eigen::JacobiSVD<Eigen::MatrixXf> jaco = A.jacobiSvd(Eigen::ComputeThinU | Eigen::ComputeThinV);
+        Eigen::JacobiSVD<Eigen::MatrixXd> jaco = A.jacobiSvd(Eigen::ComputeThinU | Eigen::ComputeThinV);
         if (jaco.rank() == std::min(A.rows(), A.cols())) {
-            Eigen::VectorXf lambda = jaco.solve(b);
-            Eigen::VectorXf error = A * lambda - b;
+            Eigen::VectorXd lambda = jaco.solve(b);
+            Eigen::VectorXd error = A * lambda - b;
             for (int i = 0; i < size; ++i) {
-                if (lambda(i) < -1e-6)
+                if (lambda(i) < 0)
                     return false;
             }
             for (int i = 0; i < 4; ++i) {
@@ -154,8 +165,8 @@ private:
     std::unordered_map<std::pair<int, int>, int, PairHash> vertex_index;
     std::unordered_map<int, std::pair<int, int>> minkov_to_shape;
     int minkov_idx = 0;
-    Convex shape_a;
-    Convex shape_b;
+    ConvexPoints shape_a;
+    ConvexPoints shape_b;
 };
 
 } // namespace Geometry
