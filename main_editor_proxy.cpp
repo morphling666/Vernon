@@ -1261,16 +1261,18 @@ bool MainEditorProxy::translateSelectObjectOnView(const Eigen::Vector2f &screen_
     }
     // test collision
     if (scene->getObjects().size() > 1) {
-        Geometry::Convex shape[2];
         int i = 0;
+        Geometry::PolygonMesh *poly[2];
         for (auto &obj : scene->getObjects()) {
-            for (auto &vert : std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->getVertices()) {
-                shape[i].points.emplace_back(vert.second->position);
-            }
-            ++i;
+            poly[i++] = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second).get();
         }
-        Geometry::GJK gjk(shape[0], shape[1]);
-        Geometry::GJKResult result = gjk.convexDistance();
+        std::unordered_map<int, Geometry::HalfEdgeVertex *> &a = poly[0]->getVertices();
+        std::unordered_map<int, Geometry::HalfEdgeVertex *> &b = poly[1]->getVertices();
+        Geometry::GJK gjk(a.begin(), a.end(), b.begin(), b.end(), [](auto vert) {
+            Eigen::Vector3f &pos = vert->second->position;
+            return Eigen::Vector3d(pos.x(), pos.y(), pos.z());
+        });
+        Geometry::CollsionResult result = gjk.convexDistance();
         std::stringstream ss1;
         text_on_window.clear();
         std::string true_str("true");
@@ -1765,22 +1767,22 @@ void MainEditorProxy::render() {
         coordinator->render();
     }
     // font render will lead to artifact, disable it now
-    // QPainter painter;
-    // painter.begin(window);
-    // QFont font;
-    // font.setPointSize(12);
-    // painter.setFont(font);
-    // painter.setPen(Qt::white);
-    // for (int i = 0; i < text_on_window.size(); ++i) {
-    //     QPointF textPosition(10, height() - 20 * (text_on_window.size() - i));
-    //     painter.drawText(textPosition, QString(text_on_window[i].data()));
-    // }
-    // auto end = std::chrono::high_resolution_clock::now();
-    // auto end_ms = std::chrono::duration_cast<std::chrono::microseconds>(end.time_since_epoch());
-    // std::string tmp_str = "FPS:" + std::to_string(1000000.0 / (end_ms.count() - begin_ms.count()));
-    // QPointF textPosition(10, 20);
-    // painter.drawText(textPosition, QString(tmp_str.data()));
-    // painter.end();
+    QPainter painter;
+    painter.begin(window);
+    QFont font;
+    font.setPointSize(12);
+    painter.setFont(font);
+    painter.setPen(Qt::white);
+    for (int i = 0; i < text_on_window.size(); ++i) {
+        QPointF textPosition(10, height() - 20 * (text_on_window.size() - i));
+        painter.drawText(textPosition, QString(text_on_window[i].data()));
+    }
+    auto end = std::chrono::high_resolution_clock::now();
+    auto end_ms = std::chrono::duration_cast<std::chrono::microseconds>(end.time_since_epoch());
+    std::string tmp_str = "FPS:" + std::to_string(1000000.0 / (end_ms.count() - begin_ms.count()));
+    QPointF textPosition(10, 20);
+    painter.drawText(textPosition, QString(tmp_str.data()));
+    painter.end();
 }
 
 // FSM
@@ -2352,7 +2354,7 @@ bool MainEditorProxy::robotSim() {
     Geometry::QuickHull algo(bunny.get());
     std::shared_ptr<Geometry::PolygonMesh> mesh(algo.generate());
     // scene->AddObject(std::make_shared<Geometry::Sphere>());
-    // scene->AddObject(std::make_shared<Geometry::Cube>());
+    scene->AddObject(std::make_shared<Geometry::Cube>());
     scene->AddObject(mesh);
 
     // PhysicsEngine::PhysicsSimulator sim;
