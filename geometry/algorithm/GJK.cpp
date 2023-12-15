@@ -4,13 +4,13 @@
 namespace Vernon {
 namespace Geometry {
 
-Eigen::Vector3f GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3f> &V,
-                                         std::unordered_map<int, float> &lambda) {
+Eigen::Vector3d GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3d> &V,
+                                         std::unordered_map<int, double> &lambda) {
     std::vector<int> Y;
     for (auto it = V.begin(); it != V.end(); ++it) {
         Y.emplace_back(it->first);
     }
-    std::unordered_map<int, std::unordered_map<std::unordered_set<int>, float, SetHash>> delta;
+    std::unordered_map<int, std::unordered_map<std::unordered_set<int>, double, SetHash>> delta;
     std::vector<std::unordered_set<int>> sub_sets = allSubSet(0, Y.size());
 
     for (int i = 0; i < Y.size(); ++i) {
@@ -46,10 +46,10 @@ Eigen::Vector3f GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3f
             std::unordered_set<int> new_Ys(Ys);
             new_Ys.insert(*it);
             std::cout << "i=" << *it << ",delta_i_(new_Ys)=" << delta[*it][new_Ys] << std::endl;
-            affine_independent &= (delta[*it][new_Ys] <= 1e-6);
+            affine_independent &= (delta[*it][new_Ys] <= 0);
         }
         if (affine_independent) {
-            Eigen::Vector3f tmp(0, 0, 0);
+            Eigen::Vector3d tmp(0, 0, 0);
             for (auto it = Ys.begin(); it != Ys.end(); ++it) {
                 lambda[Y[*it]] = delta[*it][Ys] / delta[-1][Ys];
                 tmp += lambda[Y[*it]] * V[Y[*it]];
@@ -59,49 +59,45 @@ Eigen::Vector3f GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3f
         }
     }
     throw std::runtime_error("not find convex");
-    return Eigen::Vector3f::Zero();
+    return Eigen::Vector3d::Zero();
 }
 
-GJKResult GJK::convexDistance() {
-    GJKResult result;
-    std::pair<int, int> witness = supportVertexIndex(Eigen::Vector3f(1, 0, 0));
+CollsionResult GJK::convexDistance() {
+    CollsionResult result;
+    std::pair<int, int> witness = supportVertexIndex(Eigen::Vector3d(1, 0, 0));
     vertex_index[witness] = minkov_idx++;
     minkov_to_shape[minkov_idx - 1] = witness;
-    std::unordered_map<int, Eigen::Vector3f> V;
+    std::unordered_map<int, Eigen::Vector3d> V;
     V[0] = shape_a.points[witness.first] - shape_b.points[witness.second];
     int k = 0;
     if (V[0].norm() < 1e-6)
         result.collide = true;
-    std::unordered_map<int, float> lambda;
-    Eigen::Vector3f vk = minDistanceOfOrigin(V, lambda);
-    float gk_val = std::abs(gk(vk));
-    while (std::abs(gk_val) > 1e-4) {
-        std::cout << "vk=" << vk << ",gk=" << std::abs(gk(vk)) << std::endl;
+    std::unordered_map<int, double> lambda;
+    Eigen::Vector3d vk = minDistanceOfOrigin(V, lambda);
+    double gk_val = std::abs(gk(vk));
+    while (std::abs(gk_val) > 1e-10) {
+        // std::cout << "vk=" << vk << ",gk=" << std::abs(gk(vk)) << std::endl;
         std::pair<int, int> tmp = supportVertexIndex(-vk);
         if (!vertex_index.count(tmp)) {
             vertex_index[tmp] = minkov_idx++;
             minkov_to_shape[minkov_idx - 1] = tmp;
         }
         int cur_idx = vertex_index[tmp];
-        std::unordered_map<int, Eigen::Vector3f> V_hat;
+        std::unordered_map<int, Eigen::Vector3d> V_hat;
         for (auto it = lambda.begin(); it != lambda.end(); ++it) {
             V_hat[it->first] = V[it->first];
         }
         V = V_hat;
         if (!V.count(cur_idx)) {
-            Eigen::Vector3f new_point = shape_a.points[tmp.first] - shape_b.points[tmp.second];
-            V.insert(std::pair<int, Eigen::Vector3f>{cur_idx, new_point});
+            Eigen::Vector3d new_point = shape_a.points[tmp.first] - shape_b.points[tmp.second];
+            V.insert(std::pair<int, Eigen::Vector3d>{cur_idx, new_point});
         }
         if (containOrigin(V)) {
             result.collide = true;
         }
         lambda.clear();
         vk = minDistanceOfOrigin(V, lambda);
-        float tmp_gk = std::abs(gk(vk));
-        if (std::abs(tmp_gk - gk_val) < 1e-4) {
-            break;
-        }
-        gk_val = tmp_gk;
+        gk_val = std::abs(gk(vk));
     }
     result.distance = vk.norm();
     for (auto it = lambda.begin(); it != lambda.end(); ++it) {
@@ -117,12 +113,12 @@ GJKResult GJK::convexDistance() {
     return result;
 }
 
-GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
-                                   std::unordered_map<int, Eigen::Vector3f> &V) {
-    GJKResult result;
+CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &lambda,
+                                        std::unordered_map<int, Eigen::Vector3d> &V) {
+    CollsionResult result;
     result.collide = true;
     std::list<std::array<int, 3>> simplexes;
-    std::unordered_map<int, Eigen::Vector3f> simplex_vertex;
+    std::unordered_map<int, Eigen::Vector3d> simplex_vertex;
     for (auto it = lambda.begin(); it != lambda.end(); ++it) {
         simplex_vertex[it->first] = V[it->first];
     }
@@ -130,7 +126,7 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
     if (simplex_size == 2) {
         // segment
         std::cout << "on segment" << std::endl;
-        float dist = std::numeric_limits<float>::max();
+        double dist = std::numeric_limits<double>::max();
         int vid = -1;
         for (auto it = lambda.begin(); it != lambda.end(); ++it) {
             if (V[it->first].norm() < dist) {
@@ -147,16 +143,16 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
         // triangle
         std::cout << "on triangle" << std::endl;
         int v_size = 3;
-        Eigen::Vector3f vert[3];
+        Eigen::Vector3d vert[3];
         int vert_idx[3];
         int i = 0;
         for (auto it = lambda.begin(); it != lambda.end(); ++it, ++i) {
             vert[i] = V[it->first];
             vert_idx[i] = it->first;
         }
-        Eigen::Vector3f e1 = vert[1] - vert[0];
-        Eigen::Vector3f e2 = vert[2] - vert[0];
-        Eigen::Vector3f dir = e1.cross(e2);
+        Eigen::Vector3d e1 = vert[1] - vert[0];
+        Eigen::Vector3d e2 = vert[2] - vert[0];
+        Eigen::Vector3d dir = e1.cross(e2).normalized();
         // try to expand to a tetrahedron
         std::pair<int, int> witness = supportVertexIndex(dir);
         int expand_idx = 0;
@@ -197,7 +193,7 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
         }
         // can not expand any more, use mindist as penetration depth
         if (v_size == 3) {
-            float dist = std::numeric_limits<float>::max();
+            double dist = std::numeric_limits<double>::max();
             int vid = -1;
             for (auto it = lambda.begin(); it != lambda.end(); ++it) {
                 if (V[it->first].norm() < dist) {
@@ -215,14 +211,14 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
         // tetra
         std::cout << "on tetrahedron" << std::endl;
         int v_size = 4;
-        Eigen::Vector3f vert[4];
+        Eigen::Vector3d vert[4];
         int vert_idx[4];
         int i = 0;
         for (auto it = lambda.begin(); it != lambda.end(); ++it, ++i) {
             vert[i] = V[it->first];
             vert_idx[i] = it->first;
         }
-        float orient = orientND(std::array<Eigen::Vector3f, 4>{vert[0], vert[1], vert[2], vert[3]});
+        double orient = orientND(std::array<Eigen::Vector3d, 4>{vert[0], vert[1], vert[2], vert[3]});
         if (orient > 0) {
             simplexes.emplace_back(std::array<int, 3>{vert_idx[0], vert_idx[1], vert_idx[2]});
             simplexes.emplace_back(std::array<int, 3>{vert_idx[1], vert_idx[0], vert_idx[3]});
@@ -236,13 +232,13 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
         }
     }
     // start loop
-    Eigen::Vector3f prev_expand(0, 0, 0);
+    Eigen::Vector3d prev_expand(0, 0, 0);
     while (1) {
-        float min_dist = std::numeric_limits<float>::max();
-        Eigen::Vector3f lam;
-        Eigen::Matrix3f A;
-        Eigen::Vector3f b;
-        Eigen::Vector3f expand_dir;
+        double min_dist = std::numeric_limits<double>::max();
+        Eigen::Vector3d lam;
+        Eigen::Matrix3d A;
+        Eigen::Vector3d b;
+        Eigen::Vector3d expand_dir;
         b << 1, 0, 0;
         A.setOnes();
         auto res_simplex = simplexes.begin();
@@ -254,7 +250,7 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
                 }
             }
             lam = A.inverse() * b;
-            Eigen::Vector3f pos =
+            Eigen::Vector3d pos =
                 lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
             if (pos.norm() < min_dist) {
                 expand_dir = pos;
@@ -266,7 +262,7 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
             std::abs(expand_dir.normalized().dot(prev_expand.normalized()) - 1) < 1e-4) {
             // dir error is under tolerance
             std::array<int, 3> &tri = *res_simplex;
-            Eigen::Vector3f pos =
+            Eigen::Vector3d pos =
                 lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
             int a1 = minkov_to_shape[tri[0]].first;
             int b1 = minkov_to_shape[tri[0]].second;
@@ -296,7 +292,7 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
             for (auto it = simplexes.begin(); it != simplexes.end();) {
                 auto s = *it;
                 // visible to expand vertex
-                Eigen::Vector3f normal = (simplex_vertex[s[1]] - simplex_vertex[s[0]])
+                Eigen::Vector3d normal = (simplex_vertex[s[1]] - simplex_vertex[s[0]])
                                              .cross(simplex_vertex[s[2]] - simplex_vertex[s[0]])
                                              .normalized();
                 if (normal.dot(simplex_vertex[expand_idx] - simplex_vertex[s[0]]) > 0) {
@@ -326,7 +322,7 @@ GJKResult GJK::minPenetrationDepth(const std::unordered_map<int, float> &lambda,
         } else {
             // can not expand, already on boundry and get dist
             std::array<int, 3> &tri = *res_simplex;
-            Eigen::Vector3f pos =
+            Eigen::Vector3d pos =
                 lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
             int a1 = minkov_to_shape[tri[0]].first;
             int b1 = minkov_to_shape[tri[0]].second;
