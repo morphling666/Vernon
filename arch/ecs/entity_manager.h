@@ -151,6 +151,14 @@ public:
             }
         }
     }
+    template <typename T> 
+    bool hasComponent(Entity entity) {
+        if (entity_to_arche_id.count(entity)) {
+            ArhceTypeID arche_id = entity_to_arche_id[entity];
+            return arche_id_to_arche[arche_id]->hasComponent<T>();
+        }
+        return false;
+    }
     template <typename IterType, typename Func> void forEach(IterType begin, IterType end, Func &&func) {
         forEach(begin, end, std::forward<Func>(func), [](Entity entity) -> bool { return true; });
     }
