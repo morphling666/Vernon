@@ -60,28 +60,6 @@ public:
     ~Logger();
 
 private:
-    void print(std::vector<std::string> &list, int &index) { getStream() << list[index] << std::endl; }
-    template <typename T> void print(std::vector<std::string> &list, int &index, const T &t) {
-        if (index >= list.size()) {
-            getStream() << t;
-        } else {
-            getStream() << list[index] << t;
-        }
-        if (index < list.size() - 1) {
-            getStream() << list[index + 1];
-        }
-        getStream() << std::endl;
-    }
-    template <typename T, typename... Args>
-    void print(std::vector<std::string> &list, int &index, const T &t, const Args &...rest) {
-        if (index >= list.size()) {
-            getStream() << t;
-        } else {
-            getStream() << list[index] << t;
-        }
-        ++index;
-        print(list, index, rest...);
-    }
     template <typename... Args>
     void print(const std::string &message, const std::string &function, int line, const Args &...args) {
         getStream() << getLoggingLevelString();
@@ -92,9 +70,8 @@ private:
             getStream() << "in " << function << ", line: " << line << ", ";
         }
         if (message_format & LOGGING_MESSAGE) {
-            std::vector<std::string> list = Vernon::Utils::splitString(message, "{}");
-            int index = 0;
-            print(list, index, args...);
+            Utils::format(getStream(), message, args...);
+            getStream() << std::endl;
         }
     }
     std::string_view logger_name;
@@ -118,13 +95,12 @@ public:
         loggers[name] = std::make_unique<Logger>(name);
         return *loggers[name];
     }
-
 private:
     Logging() {}
     std::unordered_map<std::string_view, std::unique_ptr<Logger>> loggers;
 };
 
-#define VernonLogging Vernon::Logging::instance()
+#define VLogging Vernon::Logging::instance()
 
 #define VDebug(message, ...) debug(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 #define VInfo(message, ...) info(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
