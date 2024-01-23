@@ -13,25 +13,18 @@ RobotSim::RobotSim() : fsm(BaseState) {
     fsm.transition<const Eigen::Vector2f &>(BaseState, MouseEvent(SuperModifier, LeftButton, MousePress), BaseState,
                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
                                                 cur_cursor_pos = screen_pos;
-                                                // std::cout<<"cmd left mouse press="<<screen_pos<<std::endl;
                                                 return true;
                                             })
-        .transition<const Eigen::Vector2f &>(BaseState, MouseEvent(SuperModifier, LeftButton, MouseMove), BaseState,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 // std::cout<<"cmd left mouse move="<<screen_pos<<std::endl;
-                                                 return cameraFocusMove(screen_pos);
-                                             })
+        .transition<const Eigen::Vector2f &>(
+            BaseState, MouseEvent(SuperModifier, LeftButton, MouseMove), BaseState,
+            [this](const Eigen::Vector2f &screen_pos) -> bool { return cameraFocusMove(screen_pos); })
         .transition<const Eigen::Vector2f &>(BaseState, MouseEvent(SuperModifier, LeftButton, MouseRelease), BaseState,
                                              [this](const Eigen::Vector2f &screen_pos) -> bool {
                                                  cur_cursor_pos = screen_pos;
-                                                 // std::cout<<"cmd left mouse release="<<screen_pos<<std::endl;
                                                  return true;
                                              })
         .transition<const Eigen::Vector2f &>(BaseState, MouseEvent(NoModifier, NoButton, MouseMove), BaseState,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 // std::cout<<"mouse move="<<screen_pos<<std::endl;
-                                                 return true;
-                                             })
+                                             [this](const Eigen::Vector2f &screen_pos) -> bool { return true; })
         .transition<const Eigen::Vector2f &>(
             BaseState, WheelEvent(), BaseState,
             [this](const Eigen::Vector2f &delta) -> bool { return cameraViewScale(delta); })
@@ -94,10 +87,10 @@ RobotSim::RobotSim() : fsm(BaseState) {
         int height = window->getViewPort().frame_size.y();
         dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near, z_far);
         scene->render();
-        for (auto &robot : robots) {
-            World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot).render_pass.render(
-                scene.get());
-        }
+        // for (auto &robot : robots) {
+        //     World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot).render_pass.render(
+        //         scene.get());
+        // }
     };
     window->mouse_callback = [this](const MouseEvent &event) {
         fsm.step<const Eigen::Vector2f &>(event, event.position());
@@ -169,12 +162,7 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     PhysicsEngine::Kinematics::Skeleton &skeleton =
         World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
     for (auto &link : skeleton.getLinks()) {
-        for (auto &geo : link.second->getGeometry()) {
-            scene->AddObject(geo);
-        }
-        // for (auto &cld : link.second->getCollider()) {
-        //     scene->AddObject(cld);
-        // }
+        scene->addObject(link.second);
     }
     updateHierarchy();
 }
