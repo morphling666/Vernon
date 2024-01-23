@@ -6,6 +6,7 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <queue>
 
 namespace Vernon {
 
@@ -222,6 +223,8 @@ public:
         }
         succ_nodes.erase(id);
         pred_nodes.erase(id);
+        delete Graph<NodeType, EdgeAttrType>::graph_nodes[id];
+        Graph<NodeType, EdgeAttrType>::graph_nodes.erase(id);
     }
     void addEdge(const NodeType &a, const NodeType &b) { addEdge(a, b, EdgeAttrType()); }
     void addEdge(const NodeType &a, const NodeType &b, const EdgeAttrType &attr) {
@@ -272,6 +275,37 @@ public:
         recursiveTopoSort(topo, in_degree, start);
         return std::move(topo);
     }
+    template<typename KeyType>
+    std::vector<NodeType> determinateTopologicalSort(std::function<KeyType(const NodeType&)> key_func) {
+        struct KeyValue {
+            bool operator<(const KeyValue &kv) const {
+                return key < kv.key;
+            }
+            KeyType key;
+            NodeType value;
+        };
+        std::vector<NodeType> topo;
+        std::unordered_map<NodeType, int> in_degree;
+        std::priority_queue<KeyValue, std::vector<KeyValue>> heap;
+        for (auto it = Graph<NodeType, EdgeAttrType>::graph_nodes.begin();
+             it != Graph<NodeType, EdgeAttrType>::graph_nodes.end(); ++it) {
+            in_degree[it->first] = it->second->in_degree;
+            if (!it->second->in_degree) {
+                heap.push(KeyValue{key_func(it->first), it->first});
+            }
+        }
+        int start = 0;
+        while (!heap.empty()) {
+            topo.emplace_back(heap.top().value);
+            heap.pop();
+        }
+        if (!topo.size()) {
+            std::cout << "graph has loop" << std::endl;
+            return std::vector<NodeType>();
+        }
+        recursiveDeterminateTopoSort<KeyType>(topo, in_degree, start, key_func);
+        return std::move(topo);
+    }
     void clear() {
         Graph<NodeType, EdgeAttrType>::clear();
         succ_nodes.clear();
@@ -302,7 +336,39 @@ private:
         }
         recursiveTopoSort(topo, in_degree, pre_start);
     }
-
+    template<typename KeyType>
+    void recursiveDeterminateTopoSort(std::vector<NodeType> &topo, std::unordered_map<NodeType, int> &in_degree,
+            int start, std::function<KeyType(const NodeType&)> key_func) {
+        struct KeyValue {
+            bool operator<(const KeyValue &kv) const {
+                return key < kv.key;
+            }
+            KeyType key;
+            NodeType value;
+        };
+        if (topo.size() == Graph<NodeType, EdgeAttrType>::size())
+            return;
+        int pre_start = topo.size();
+        std::priority_queue<KeyValue, std::vector<KeyValue>> heap;
+        for (int i = start; i < topo.size(); ++i) {
+            std::unordered_map<NodeType, GraphNode<NodeType> *> &s_nodes = succ(topo[i]);
+            for (auto it = s_nodes.begin(); it != s_nodes.end(); ++it) {
+                --in_degree[it->first];
+                if (!in_degree[it->first]) {
+                    heap.push(KeyValue{key_func(it->first), it->first});
+                }
+            }
+        }
+        while (!heap.empty()) {
+            topo.emplace_back(heap.top().value);
+            heap.pop();
+        }
+        if (topo.size() == pre_start && topo.size() < Graph<NodeType, EdgeAttrType>::size()) {
+            std::cout << "graph has loop" << std::endl;
+            return;
+        }
+        recursiveDeterminateTopoSort<KeyType>(topo, in_degree, pre_start, key_func);
+    }
 protected:
     std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> succ_nodes;
     std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> pred_nodes;
