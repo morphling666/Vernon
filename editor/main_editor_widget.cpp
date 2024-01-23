@@ -7,13 +7,13 @@ MainEditorWidget::MainEditorWidget(Vernon::MainEditorProxy &proxy_, QWidget *par
     quick_tools = new QToolButton(this);
     quick_tools->setText("line");
     quick_tools->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    quick_tools->setIcon(QIcon("./icons/mesh.png"));
+    quick_tools->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/mesh.png").c_str()));
     quick_tools->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     smooth_tools = new QToolButton(this);
     smooth_tools->setText("smooth");
     smooth_tools->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    smooth_tools->setIcon(QIcon("./icons/eye.png"));
+    smooth_tools->setIcon(QIcon((Vernon::vernon_base_dir + "assets/icons/eye.png").c_str()));
     smooth_tools->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
     QGridLayout *grid_layout = new QGridLayout;

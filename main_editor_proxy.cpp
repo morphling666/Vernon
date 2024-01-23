@@ -155,7 +155,6 @@ MainEditorProxy::MainEditorProxy()
             VertexEditMode, VernonMouseEvent(Qt::NoModifier, Qt::NoButton, MouseRelease), VertexEditMode,
             [this](const Eigen::Vector2f &screen_pos) -> bool {
                 // scale object and display coordinator
-                std::cout << "vertex release" << std::endl;
                 prev_cursor_pos = cur_cursor_pos;
                 cur_cursor_pos = screen_pos;
                 return checkSelectedVertexRegion(prev_cursor_pos, cur_cursor_pos);

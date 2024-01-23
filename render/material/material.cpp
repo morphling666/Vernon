@@ -120,10 +120,10 @@ void Material::setShader(const std::string &mat_shader) {
     target_file.close();
     shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert",
                       vernon_base_dir + "shaders/customed_material.frag");
-    std::string name = vernon_base_dir + "models/pbr/Eu.png";
+    std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
     // string name = vernon_base_dir + "models/pbr/GGX_E_LUT.png";
     basicEmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
-    name = vernon_base_dir + "models/pbr/Eavg.png";
+    name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     // name = vernon_base_dir + "models/pbr/GGX_Eavg_LUT.png";
     basicEavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
 }
@@ -344,9 +344,9 @@ PBRMaterial::PBRMaterial() {
     metallic = 0.9;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    std::string name = vernon_base_dir + "models/pbr/Eu.png";
+    std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
     EmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
-    name = vernon_base_dir + "models/pbr/Eavg.png";
+    name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
     diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
@@ -359,8 +359,8 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     metallic = metallic_;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    std::string name = vernon_base_dir + "models/pbr/Eu.png";
-    name = vernon_base_dir + "models/pbr/Eavg.png";
+    std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
+    name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
     diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));

@@ -68,20 +68,7 @@ protected:
 };
 
 struct HalfEdgeVertex : public Primitive {
-    HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMesh *parent_ = nullptr)
-        : Primitive(), parent(parent_) {
-        position = pos;
-        vertex_id = index;
-        edge = NULL;
-        isBoundary = false;
-        tex.setZero();
-        normal.setZero();
-        // color.setZero();
-        _centroid = position;
-        transform.origin() = pos;
-        _name = "vertex_" + std::to_string(index);
-        primitive_type = POINT;
-    }
+    HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMesh *parent_ = nullptr);
     void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
     void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) override;
     void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
@@ -92,7 +79,6 @@ struct HalfEdgeVertex : public Primitive {
     Eigen::Vector3f curvate_direction;
     Eigen::Vector2f tex;
     std::vector<Eigen::VectorXd> tex_coords;
-    // Eigen::Vector3f color;
     Skin skin;
     HalfEdgeEdge *edge;
     PolygonMesh *parent;
