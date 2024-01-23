@@ -42,12 +42,12 @@ enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPO
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
-    void setTransform(const Utils::Transform &transform, bool fixed);
-    Utils::Transform getTransform();
+    void setTransform(const Utils::Transformf &transform, bool fixed);
+    Utils::Transformf getTransform();
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
-    void highlightHitComponent(Utils::Ray3f &ray);
+    void highlightHitComponent(Geometry::Ray3f &ray);
     void resetStatus();
     // reset to origin = (0,0,0), coord_x=(1,0,0), coord_y=(0,1,0), coord_z=(0,0,1)
     void resetCoordinate();
@@ -65,7 +65,7 @@ public:
     Eigen::Matrix4f updateScale(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updateRotate(const Eigen::Vector2f &screen_offset);
     Eigen::Matrix4f updatePosition(const Eigen::Vector2f &screen_offset);
-    void updateActiveComponent(Utils::Ray3f &ray);
+    void updateActiveComponent(Geometry::Ray3f &ray);
     Geometry::CoordinateScaler cube_center;
     // scale_coord object
     Geometry::CoordinateScaler cube_x;
@@ -84,7 +84,7 @@ public:
     Geometry::CoordinateRotator rotate_z;
     CoordinateMode mode;
     // world coordinate
-    Utils::Transform ref_coord;
+    Utils::Transformf ref_coord;
     Eigen::Vector3f origin;
     Eigen::Vector3f coord_x;
     Eigen::Vector3f coord_y;

@@ -11,7 +11,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
     std::string mtlFilePath = mtl_dir + mtl_filename;
     std::fstream mtl_stream(mtlFilePath);
     if (!mtl_stream.is_open()) {
-        VernonLogging.getLogger("Render").VWarning("material file {} open failed", mtlFilePath);
+        VLogging.getLogger("Render").VWarning("material file {} open failed", mtlFilePath);
         return;
     }
     std::string line;
@@ -95,7 +95,7 @@ ObjLoader::ObjLoader(const std::string &filename_) : filename(filename_) {}
 void ObjLoader::operator>>(PolygonMesh &obj) {
     std::ifstream file(filename);
     if (!file.is_open()) {
-        VernonLogging.getLogger("Geometry").VWarning("object file {} open failed", filename);
+        VLogging.getLogger("Geometry").VWarning("object file {} open failed", filename);
         return;
     }
 
@@ -199,7 +199,7 @@ void ObjLoader::operator>>(PolygonMesh &obj) {
                 cur_mesh_group_name = value;
                 // obj.setMaterialGroup(value, current_mesh_group);
             } else {
-                VernonLogging.getLogger("Geometry").VWarning("keyword {} do not support yet", value);
+                VLogging.getLogger("Geometry").VWarning("keyword {} do not support yet", value);
                 continue;
             }
         }

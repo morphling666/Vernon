@@ -28,6 +28,12 @@ int main() {
     for (auto &node : topo) {
         std::cout << "topo node: " << node << std::endl;
     }
+    std::unordered_map<std::string, int> key_map = {{"a", 10}, {"b", 3}, {"c", 4}, {"d", 3}, {"e", 5}};
+    std::vector<std::string> deter_topo =
+        di_graph.determinateTopologicalSort<int>([&key_map](const std::string &node) { return key_map[node]; });
+    for (auto &node : deter_topo) {
+        std::cout << "deter topo node: " << node << std::endl;
+    }
     std::cout << "undirected graph test start" << std::endl;
     Vernon::Utils::UndirectedGraph<std::string> und_graph;
     und_graph.addEdge("a", "b");

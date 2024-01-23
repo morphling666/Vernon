@@ -98,7 +98,7 @@ void Joint::setTransform(const Eigen::Matrix4f &trans, TransformType type) {
         translation = trans;
         break;
     default:
-        VernonLogging.getLogger("SkinMesh").VWarning("Unknown transform type");
+        VLogging.getLogger("SkinMesh").VWarning("Unknown transform type");
         break;
     }
 }

@@ -1,13 +1,13 @@
 #ifndef SPHERE_H
 #define SPHERE_H
 
-#include "mesh/triangle_mesh.h"
-#include "utils/marching_cubes.h"
 #include <string>
 #include <vector>
 
+#include "common/implicit_surface.h"
+#include "mesh/polygon_mesh.h"
 namespace Vernon {
-
+namespace Geometry {
 class SphereSurface : public ImplicitSurface {
 public:
     SphereSurface() { radius = 0.5f; }
@@ -21,8 +21,6 @@ public:
 private:
     float radius;
 };
-
-namespace Geometry {
 
 class Sphere : public PolygonMesh {
 public:

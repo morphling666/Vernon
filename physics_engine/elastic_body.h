@@ -3,26 +3,30 @@
 
 #include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
-#include "physical_element.h"
+#include "physics_material.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
 
 enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL };
 
-class ElasticBody : public PhysicalElement {
+class ElasticBody : public PhysicsMaterial {
 public:
-    ElasticBody(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
-    ElasticBody(Geometry::Object *o, float m = 1.0f);
-    void initStatus();
-    void resetStatus();
-    void preprocessStatus(float delta_t);
+    ElasticBody();
+    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<ElasticBody>(*this); }
     void postprocessStatus();
-    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
-    void StVKSolver(float delta_t);
+    void prepare() override;
+    void update(float delta_t) override;
+    void reset() override;
+    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
+    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
+    void collide(const CollisionEvent &event, Cloth &cloth) override;
     ~ElasticBody() {}
-    float mass;
-    float gravity = 9.8f;
+
+protected:
+    void StVKSolver(float delta_t);
+    float _mass;
+    float _gravity = 9.8f;
     FEMBasicElement basic_elem;
     std::vector<std::vector<int>> faces_index;
     std::vector<float> A_ref;

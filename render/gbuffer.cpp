@@ -96,7 +96,7 @@ GBufferStatus GBuffer::prepareGBufferTexture(GLuint &frameBufferID, int width, i
     VernonOpenGLBackend.glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
     VernonOpenGLBackend.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rboDepth);
     if (VernonOpenGLBackend.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        VernonLogging.getLogger("GBuffer").VWarning("framebuffer not complete");
+        VLogging.getLogger("GBuffer").VWarning("framebuffer not complete");
         release();
         return GBufferFail;
     }

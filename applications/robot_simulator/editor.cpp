@@ -2,6 +2,7 @@
 #include "arch/ui_system/dialog.h"
 #include "imgui.h"
 #include "physics_engine/simulator.h"
+#include "render/draw.h"
 
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
@@ -54,6 +55,7 @@ RobotSim::RobotSim() : fsm(BaseState) {
         });
     WindowHandle glw = buildWindow<OpenGLWindow>(-1, "Robot Simulator", 1280, 720);
     WindowHandle dock = buildWindow<DockWindow>(glw);
+    // WindowHandle text = buildWindow<Text>(glw, "Hello world");
     // first window
     WindowHandle hierarchy_wd = buildWindow<Window>(dock, "Robot Component");
     treeview_handle = buildWindow<TreeView>(hierarchy_wd, "robot");
@@ -92,6 +94,10 @@ RobotSim::RobotSim() : fsm(BaseState) {
         int height = window->getViewPort().frame_size.y();
         dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near, z_far);
         scene->render();
+        for (auto &robot : robots) {
+            World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot).render_pass.render(
+                scene.get());
+        }
     };
     window->mouse_callback = [this](const MouseEvent &event) {
         fsm.step<const Eigen::Vector2f &>(event, event.position());
@@ -148,6 +154,12 @@ void RobotSim::sceneSetup() {
     // scene->render_graph.addDependency(shadow_pass, cubemap_pass);
     scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
+
+    // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
+    // scene->AddObject(arrow);
+    // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
+    // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
+    // scene->AddObject(double_arrow);
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
@@ -157,12 +169,12 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     PhysicsEngine::Kinematics::Skeleton &skeleton =
         World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
     for (auto &link : skeleton.getLinks()) {
-        // for (auto &geo: link.second->getGeometry()) {
-        //     scene->AddObject(geo);
-        // }
-        for (auto &cld : link.second->getCollider()) {
-            scene->AddObject(cld);
+        for (auto &geo : link.second->getGeometry()) {
+            scene->AddObject(geo);
         }
+        // for (auto &cld : link.second->getCollider()) {
+        //     scene->AddObject(cld);
+        // }
     }
     updateHierarchy();
 }

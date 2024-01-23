@@ -27,6 +27,7 @@ SOURCES += \
     logger/logger.cpp \
     geometry/*.cpp \
     geometry/algorithm/*.cpp \
+    geometry/common/*.cpp \
     geometry/mesh/*.cpp \
     geometry/voronoi/*.cpp \
     render/*.cpp \
@@ -55,6 +56,7 @@ HEADERS += \
     logger/logger.h \
     geometry/*.h \
     geometry/algorithm/*.h \
+    geometry/common/*.h \
     geometry/mesh/*.h \
     geometry/voronoi/*.h \
     render/*.h \

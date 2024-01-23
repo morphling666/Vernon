@@ -2,41 +2,25 @@
 
 namespace Vernon {
 namespace Geometry {
-Object::Object(Utils::TransformTreeSystem<Primitive> *sys)
-    : Primitive(sys), _colidable(false), _freeze(false), _transparency(0.0) {}
 
-Object::Object(const Object &obj) {
-    _name = obj._name;
-    trait = obj.trait;
-    aabb = obj.aabb;
-    centroid = obj.centroid;
-    transform = obj.transform;
-    _colidable = obj._colidable;
-    _freeze = obj._freeze;
-    _transparency = obj._transparency;
-    system = obj.system;
-}
+Object::Object(const std::shared_ptr<Primitive> &shape) : _shape(shape), _colidable(false), _freeze(false) {}
+
+Object::Object(const std::string &name, const std::shared_ptr<Primitive> &shape)
+    : _name(name), _shape(shape), _colidable(false), _freeze(false) {}
+
+Object::Object(const Object &obj) { *this = obj; }
 
 Object &Object::operator=(const Object &obj) {
     _name = obj._name;
-    trait = obj.trait;
-    aabb = obj.aabb;
-    centroid = obj.centroid;
-    transform = obj.transform;
+    _shape = obj._shape->clone();
+    physics_material = obj.physics_material->clone();
+    _collider = obj._collider->clone();
     _colidable = obj._colidable;
     _freeze = obj._freeze;
-    system = obj.system;
-    _transparency = obj._transparency;
     return *this;
 }
 
-void Object::generateUV() {}
-
-void Object::smooth(int level, bool is_global) {}
-
-void Object::subdivision(SubdivisionType type, int level) {}
-
-void Object::generateLOD(int level) {}
+void Object::render(Scene *scene) {}
 
 } // namespace Geometry
 } // namespace Vernon

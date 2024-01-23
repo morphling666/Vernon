@@ -2,7 +2,6 @@
 #define PLANE_H
 
 #include "mesh/polygon_mesh.h"
-#include "mesh/triangle_mesh.h"
 
 namespace Vernon {
 namespace Geometry {

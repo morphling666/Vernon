@@ -2,7 +2,7 @@
 #define STROKE_H
 
 #include "geometry/curve.h"
-#include "geometry/mesh/voxel_mesh.h"
+#include "geometry/mesh/polygon_mesh.h"
 #include "render/Shader.h"
 
 namespace Vernon {

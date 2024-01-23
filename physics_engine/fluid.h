@@ -3,25 +3,29 @@
 
 #include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
-#include "physical_element.h"
+#include "physics_material.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
 
 enum FluidSolver { SHALLOW_WAVE, SPH };
 
-class Fluid : public PhysicalElement {
+class Fluid : public PhysicsMaterial {
 public:
-    Fluid(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
-    Fluid(Geometry::Object *o, FluidSolver st = SHALLOW_WAVE);
-    void initStatus();
-    void resetStatus();
-    void preprocessStatus(float delta_t);
-    void ShallowWaveSolver(float delta_t);
-    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
+    Fluid();
+    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Fluid>(*this); }
+    void prepare() override;
+    void reset() override;
+    void update(float delta_t) override;
     void postprocessStatus();
-    void PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags);
+    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
+    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
+    void collide(const CollisionEvent &event, Cloth &cloth) override;
     ~Fluid() {}
+
+protected:
+    void ShallowWaveSolver(float delta_t);
+    void PCGSolver(Eigen::MatrixXf &b, std::vector<std::vector<bool>> &tags);
     FluidSolver solver_type;
     std::vector<std::vector<float>> height;
     std::vector<std::vector<float>> old_height;

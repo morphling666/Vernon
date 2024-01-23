@@ -2,47 +2,58 @@
 #define RIGID_BODY_H
 
 #include "geometry/mesh/polygon_mesh.h"
-#include "physical_element.h"
+#include "physics_material.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
 
-struct RigidBody : public PhysicalElement {
-    RigidBody(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
-    RigidBody(Geometry::Object *o, float m = 10.0f);
-    void recordInitState();
-    void basicInit();
-    void initStatus();
-    void setCentriod(Eigen::Vector3f &r);
-    void addForce(Eigen::Vector3f &f, int index);
-    void addGraviton(float g, Eigen::Vector3f &dir);
-    Eigen::Matrix3f Star(Eigen::Vector3f &a);
-    void resetStatus();
-    void preprocessStatus(float delta_t);
-    void postprocessStatus();
-    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
-    ~RigidBody() {}
-    float mass;
-    Eigen::Matrix3f Ibody;
-    Eigen::Matrix3f IbodyInverse;
-    Eigen::Vector3f x;
-    Eigen::Quaternionf q;
-    Eigen::Matrix3f R;
-    Eigen::Vector3f P;
-    Eigen::Vector3f L;
+using UpdateObjectFunction = std::function<void(const Eigen::Vector3f &, Eigen::Quaternionf &)>;
+struct RigidBodyStatus {
+    // default 6 dof, 3 translate and 3 rotate
+    Eigen::Vector3f translation = Eigen::Vector3f::Zero();
+    Eigen::Quaternionf q = Eigen::Quaternionf::Identity();
+    // init vertex set
+    std::unordered_map<int, Eigen::Vector3f> points;
     Eigen::Vector3f centroid;
-    Eigen::Matrix3f Iinv;
-    Eigen::Vector3f v;
-    Eigen::Vector3f omega;
+    Geometry::Collider3f *collder;
+};
 
-    Eigen::Vector3f force;
-    Eigen::Vector3f torque;
-    std::vector<int> F_index;
-    std::vector<Eigen::Vector3f> F;
-    std::unordered_map<int, Eigen::Vector3f> particle;
-    std::unordered_map<int, Eigen::Vector3f> init_particle;
-    Utils::BoundBox3f aabb;
-    Utils::SphereBoundBox3f sbb;
+class RigidBody : public PhysicsMaterial {
+public:
+    RigidBody();
+    RigidBody(const RigidBodyStatus &status);
+    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<RigidBody>(*this); }
+    float &mass() { return _mass; }
+    const float &mass() const { return _mass; }
+    Eigen::Matrix3f &inertia() { return _inertia.value(); }
+    const Eigen::Matrix3f &inertia() const { return _inertia.value(); }
+    void prepare() override;
+    void addForce(const Eigen::Vector3f &f, const Eigen::Vector3f &position);
+    void addGraviton(const Eigen::Vector3f &dir, float g = 9.8);
+    void update(float delta_t) override;
+    void reset() override;
+    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
+    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
+    void collide(const CollisionEvent &event, Cloth &cloth) override;
+    ~RigidBody() {}
+
+protected:
+    float _mass;
+    RigidBodyStatus init_status;
+    RigidBodyStatus runtime_status;
+
+    std::optional<Eigen::Matrix3f> _inertia;
+    // [w, v]
+    Eigen::Vector3f angular_velocity;
+    Eigen::Vector3f linear_velocity;
+    // default 6 dof, 3 translate and 3 rotate
+    // Eigen::Vector3f translation;
+    // Eigen::Quaternionf q;
+
+    Eigen::Vector3f gravity;
+    // external force
+    Eigen::Vector3f externel_torque;
+    Eigen::Vector3f externel_force;
 };
 
 } // namespace PhysicsEngine

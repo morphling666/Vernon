@@ -2,7 +2,7 @@
 #define CURVE_H
 
 #include "backends/OpenGL/opengl_impl.h"
-#include "object.h"
+#include "primitive.h"
 #include <eigen3/Eigen/Eigen>
 #include <vector>
 
@@ -25,7 +25,7 @@
 
 namespace Vernon {
 namespace Geometry {
-class Curve : public Object {
+class Curve : public Primitive {
 public:
     Curve();
     Curve(std::vector<Eigen::Vector2f> &points);

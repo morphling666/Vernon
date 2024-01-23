@@ -5,26 +5,13 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-Cloth::Cloth(Utils::BoundBoxType type) {
-    trait = CLOTH;
-    box_type = type;
-}
+Cloth::Cloth() : _elasticity(24.f), _mass(0.1), solver_type(IMPLICIT) { _type = CLOTH; }
 
-Cloth::Cloth(Geometry::Object *o, SolverType st) {
-    obj = o;
-    solver_type = st;
-    trait = CLOTH;
-}
-
-void Cloth::initStatus() {
-    if (!obj) {
-        VernonLogging.getLogger("Cloth").VWarning("object has not been initialized");
-        return;
-    }
-    Geometry::PolygonMesh *mesh = dynamic_cast<Geometry::PolygonMesh *>(obj);
-    mesh->getVertices(points);
+void Cloth::prepare() {
+    // Geometry::PolygonMesh *mesh = dynamic_cast<Geometry::PolygonMesh *>(obj);
+    // mesh->getVertices(points);
     init_points = points;
-    mesh->getNeighbourEdges(edges);
+    // mesh->getNeighbourEdges(edges);
     for (auto it = points.begin(); it != points.end(); ++it) {
         velocity[it->first] = Eigen::Vector3f::Zero();
     }
@@ -32,7 +19,7 @@ void Cloth::initStatus() {
     fixed_points.insert(2);
 }
 
-void Cloth::preprocessStatus(float delta_t) {
+void Cloth::update(float delta_t) {
     solver_type = PBD;
     switch (solver_type) {
     case IMPLICIT:
@@ -46,32 +33,37 @@ void Cloth::preprocessStatus(float delta_t) {
     }
 }
 
-void Cloth::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {
-    float dampling = 0.5;
-    if (pe->trait == RIGID_BODY) {
-        std::shared_ptr<RigidBody> rigid = std::dynamic_pointer_cast<RigidBody>(pe);
-        if (rigid->box_type == Utils::SPHERE_BOX) {
-            Eigen::Vector3f centroid = rigid->sbb.getCenter();
-            float r = rigid->sbb.radius();
-            for (auto it = points.begin(); it != points.end(); ++it) {
-                int i = it->first;
-                if (fixed_points.find(i) == fixed_points.end() && rigid->sbb.isInBox(points[i])) {
-                    Eigen::Vector3f delta_v =
-                        (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
-                    delta_v *= dampling;
-                    velocity[i] += delta_v;
-                    points[i] = centroid + r * (points[i] - centroid).normalized();
-                }
-            }
-        }
-    }
+void Cloth::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
+    physics_material.collide(event, *this);
 }
 
-void Cloth::postprocessStatus() { dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(points); }
+void Cloth::collide(const CollisionEvent &event, RigidBody &rigid_body) {
+    float dampling = 0.5;
+    // if (rigid->box_type == Utils::SPHERE_BOX) {
+    //     Eigen::Vector3f centroid = rigid_body->sbb.getCenter();
+    //     float r = rigid_body->sbb.radius();
+    //     for (auto it = points.begin(); it != points.end(); ++it) {
+    //         int i = it->first;
+    //         if (fixed_points.find(i) == fixed_points.end() && rigid_body->sbb.isInBox(points[i])) {
+    //             Eigen::Vector3f delta_v =
+    //                 (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
+    //             delta_v *= dampling;
+    //             velocity[i] += delta_v;
+    //             points[i] = centroid + r * (points[i] - centroid).normalized();
+    //         }
+    //     }
+    // }
+}
 
-void Cloth::resetStatus() {
+void Cloth::collide(const CollisionEvent &event, Cloth &cloth) {}
+
+void Cloth::postprocessStatus() {
+    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(points);
+}
+
+void Cloth::reset() {
     points = init_points;
-    dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_points);
+    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_points);
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         velocity[i].setZero();
@@ -96,26 +88,26 @@ void Cloth::implicitClothSolver(float delta_t) {
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
-                gradient[i] = mass * (points[i] - points_bar[i]) / pow(delta_t, 2.0f);
+                gradient[i] = _mass * (points[i] - points_bar[i]) / pow(delta_t, 2.0f);
             }
         }
         for (auto &edge : edges) {
             int u = edge.u;
             int v = edge.v;
             Eigen::Vector3f tmp = points[u] - points[v];
-            float cur_len = tmp.lpNorm<1>();
+            float cur_len = tmp.norm();
             if (fixed_points.find(u) == fixed_points.end()) {
-                gradient[u] += elasticity * (1.0f - edge.length / cur_len) * tmp;
+                gradient[u] += _elasticity * (1.0f - edge.length / cur_len) * tmp;
             }
             if (fixed_points.find(v) == fixed_points.end()) {
-                gradient[v] -= elasticity * (1.0f - edge.length / cur_len) * tmp;
+                gradient[v] -= _elasticity * (1.0f - edge.length / cur_len) * tmp;
             }
         }
         for (auto it = points.begin(); it != points.end(); ++it) {
             int i = it->first;
             if (fixed_points.find(i) == fixed_points.end()) {
-                gradient[i] -= Eigen::Vector3f(0.0f, -mass * g, 0.0f);
-                points[i] -= 1.0f / (mass / pow(delta_t, 2.0) + 4 * elasticity) * gradient[i];
+                gradient[i] -= Eigen::Vector3f(0.0f, -_mass * g, 0.0f);
+                points[i] -= 1.0f / (_mass / pow(delta_t, 2.0) + 4 * _elasticity) * gradient[i];
             }
         }
     }
@@ -132,7 +124,7 @@ void Cloth::PBDSolver(float delta_t) {
     float dampling = 0.97f;
     float g = 9.8;
     float a = 0.2;
-    std::vector<Eigen::Vector3f> forces(points.size(), Eigen::Vector3f(0.0f, -mass * g, 0.0f));
+    std::vector<Eigen::Vector3f> forces(points.size(), Eigen::Vector3f(0.0f, -_mass * g, 0.0f));
     for (auto it = points.begin(); it != points.end(); ++it) {
         int i = it->first;
         if (fixed_points.find(i) == fixed_points.end()) {

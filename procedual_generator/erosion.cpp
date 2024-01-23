@@ -47,11 +47,11 @@ void Erosion::run() {
 
 void Erosion::thermalErosion(int node_index) {
     float talus_angle = 10.0;
-    std::unique_ptr<std::vector<Geometry::HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
-    int adj_edge_size = adj_edges->size();
+    std::vector<Geometry::HalfEdgeEdge *> adj_edges = mesh->getAdjacentEdge(node_index);
+    int adj_edge_size = adj_edges.size();
     float ct = 0.1;
     for (int i = 0; i < adj_edge_size; ++i) {
-        int vert_idx = adj_edges->at(i)->vertex->vertex_id;
+        int vert_idx = adj_edges.at(i)->vertex->vertex_id;
         float delta = (nodes_position[node_index] - nodes_position[vert_idx]).z();
         if (delta > talus_angle) {
             /*float after_erosion = nodes_position[vert_idx].z() + ct * (delta - talus_angle);
@@ -66,14 +66,14 @@ void Erosion::hydraulicErosion(int node_index) {
     float Kd = 0.1;
     float Kc = 5.0;
     float Ks = 0.3;
-    std::unique_ptr<std::vector<Geometry::HalfEdgeEdge *>> adj_edges = mesh->getAdjacentEdge(node_index);
-    int adj_edge_size = adj_edges->size();
+    std::vector<Geometry::HalfEdgeEdge *> adj_edges = mesh->getAdjacentEdge(node_index);
+    int adj_edge_size = adj_edges.size();
     if (!adj_edge_size)
         return;
     std::vector<int> candidate_vert;
     Eigen::Vector2f cur_pos(nodes_position[node_index].x(), nodes_position[node_index].y());
     for (int i = 0; i < adj_edge_size; ++i) {
-        int vert_idx = adj_edges->at(i)->vertex->vertex_id;
+        int vert_idx = adj_edges.at(i)->vertex->vertex_id;
         Eigen::Vector2f adj_pos(nodes_position[vert_idx].x(), nodes_position[vert_idx].y());
         float slop = (nodes_position[node_index].z() - nodes_position[vert_idx].z()) / (cur_pos - adj_pos).norm();
         if (slop > 0.0)

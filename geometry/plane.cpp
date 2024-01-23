@@ -4,7 +4,6 @@ namespace Vernon {
 namespace Geometry {
 
 Plane::Plane() : M_level(2), N_level(2), M(1.0), N(1.0) {
-    trait = TRIANGLE_MESH;
     height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
 }
@@ -14,7 +13,6 @@ Plane::Plane(const std::string &filename, int m_level, int n_level) : M_level(m_
     float aspect = (float)img.cols / img.rows;
     M = 1.0;
     N = aspect;
-    trait = TRIANGLE_MESH;
     height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
     std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
@@ -28,7 +26,6 @@ Plane::Plane(float m, float n, int m_level, int n_level, const std::vector<std::
 }
 
 Plane::Plane(float m, float n, int m_level, int n_level) : M_level(m_level), N_level(n_level), M(m), N(n) {
-    trait = TRIANGLE_MESH;
     height_map.resize(M_level + 1, std::vector<float>(N_level + 1, 0.0f));
     constructPlane();
 }

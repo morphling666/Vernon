@@ -11,19 +11,19 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
 #ifdef USE_QT_BACKEDN
     bool success = shader.addShaderFromSourceFile(QOpenGLShader::Vertex, QString(vert.c_str()));
     if (!success) {
-        VernonLogging.getLogger("Shader").VError("Vertex Shader add failed!, {}", shader.log().toStdString());
+        VLogging.getLogger("Shader").VError("Vertex Shader add failed!, {}", shader.log().toStdString());
         return;
     }
 
     success = shader.addShaderFromSourceFile(QOpenGLShader::Fragment, QString(frag.c_str()));
     if (!success) {
-        VernonLogging.getLogger("Shader").VError("Fragment Shader add failed!, {}", shader.log().toStdString());
+        VLogging.getLogger("Shader").VError("Fragment Shader add failed!, {}", shader.log().toStdString());
         return;
     }
 
     success = shader.link();
     if (!success) {
-        VernonLogging.getLogger("Shader").VError("Shader link failed!, {}", shader.log().toStdString());
+        VLogging.getLogger("Shader").VError("Shader link failed!, {}", shader.log().toStdString());
     }
 #else
     std::string vertexCode;
@@ -48,7 +48,7 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
         vertexCode = vShaderStream.str();
         fragmentCode = fShaderStream.str();
     } catch (std::ifstream::failure &e) {
-        VernonLogging.getLogger("Shader").VError("SHADER::FILE_NOT_SUCCESSFULLY_READ: {}", e.what());
+        VLogging.getLogger("Shader").VError("SHADER::FILE_NOT_SUCCESSFULLY_READ: {}", e.what());
     }
     const char *vShaderCode = vertexCode.c_str();
     const char *fShaderCode = fragmentCode.c_str();
@@ -63,7 +63,7 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
     VernonOpenGLBackend.glGetShaderiv(vertex, GL_COMPILE_STATUS, &success);
     if (!success) {
         VernonOpenGLBackend.glGetShaderInfoLog(vertex, 1024, NULL, infoLog);
-        VernonLogging.getLogger("Shader").VError("SHADER::VERTEX::COMPILATION_FAILED\n {}", infoLog);
+        VLogging.getLogger("Shader").VError("SHADER::VERTEX::COMPILATION_FAILED\n {}", infoLog);
     }
     // checkCompileErrors(vertex, "VERTEX");
     // fragment Shader
@@ -74,7 +74,7 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
     VernonOpenGLBackend.glGetShaderiv(fragment, GL_COMPILE_STATUS, &success);
     if (!success) {
         VernonOpenGLBackend.glGetShaderInfoLog(fragment, 1024, NULL, infoLog);
-        VernonLogging.getLogger("Shader").VError("SHADER::FRAGMENT::COMPILATION_FAILED\n {}", infoLog);
+        VLogging.getLogger("Shader").VError("SHADER::FRAGMENT::COMPILATION_FAILED\n {}", infoLog);
     }
     // checkCompileErrors(fragment, "FRAGMENT");
     // shader Program
