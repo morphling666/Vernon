@@ -1,7 +1,22 @@
+#include "logger/logger.h"
 #include "polygon_mesh.h"
 
 namespace Vernon {
 namespace Geometry {
+
+HalfEdgeVertex::HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMesh *parent_)
+    : Primitive(), parent(parent_) {
+    position = pos;
+    vertex_id = index;
+    edge = NULL;
+    isBoundary = false;
+    tex.setZero();
+    normal.setZero();
+    _centroid = position;
+    transform.origin() = pos;
+    _name = Utils::format("vertex_{}", index);
+    primitive_type = POINT;
+}
 
 void HalfEdgeVertex::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord,
                                            int mask) {
@@ -61,7 +76,7 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive() {
     _centroid += e2->vertex->position;
     _centroid /= 2.0;
     transform.origin() = _centroid;
-    _name = "edge_" + std::to_string(u) + "_" + std::to_string(v);
+    _name = Utils::format("edge_{}_{}", u, v);
     primitive_type = EDGE;
 }
 
@@ -111,7 +126,7 @@ void MeshEdge::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
 
 HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(), edge(e), face_id(index) {
-    _name = "face_" + std::to_string(index);
+    _name = Utils::format("face_{}", index);
     primitive_type = FACE;
 }
 
@@ -247,7 +262,7 @@ void HalfEdgeFace::regionSelection(ViewField &region, SurfaceRelation &relation,
             static_cast<SurfaceObjectRelation &>(relation).relation.emplace_back(face_rel);
         }
     } else if (relation.type == MESHFACE_RELATION) {
-        std::cout << "face_id=" << face_id << "relation=" << face_rel << std::endl;
+        VLogging.getLogger("geometry").VWarning("face_id={}, relation={}", face_id, face_rel);
         if (filter(face_rel)) {
             static_cast<SurfaceFaceRelation &>(relation).relation.emplace_back(face_rel);
             static_cast<SurfaceFaceRelation &>(relation).face_id.emplace_back(face_id);

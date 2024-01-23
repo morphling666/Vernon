@@ -5,7 +5,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 CONFIG += c++17
 # CONFIG += debug
 # CONFIG += debug_and_release
-ICON = vernon.icns
+ICON = assets/vernon.icns
 
 QMAKE_MACOSX_DEPLOYMENT_TARGET = 13.0
 # You can make your code fail to compile if it uses deprecated APIs.
@@ -76,8 +76,8 @@ FORMS += \
     editor/main_editor_window.ui \
     editor/material_editor/material_editor.ui
 
-RESOURCES += theme/dark/darkstyle.qrc \
-        theme/light/lightstyle.qrc
+RESOURCES += assets/theme/dark/darkstyle.qrc \
+        assets/theme/light/lightstyle.qrc
 
 DESTDIR += ./bin
 OBJECTS_DIR += ./qmake_build
