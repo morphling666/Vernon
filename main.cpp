@@ -26,7 +26,7 @@ int main(int argc, char *argv[]) {
     // light style sheet
     // QFile style_sheet("./theme/light/lightstyle.qss");
     if (!style_sheet.exists()) {
-        VernonLogging.getLogger("Main").VWarning("Unable to set stylesheet, file not found");
+        VLogging.getLogger("Main").VWarning("Unable to set stylesheet, file not found");
     } else {
         style_sheet.open(QFile::ReadOnly | QFile::Text);
         QTextStream ts(&style_sheet);

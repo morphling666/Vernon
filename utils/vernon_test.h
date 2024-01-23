@@ -17,11 +17,11 @@ public:
 
 #define VERNON_CHECK(expression)                                                                                       \
     if (!(expression))                                                                                                 \
-        VernonLogging.getLogger("Check").VError("expression false");
+        VLogging.getLogger("Check").VError("expression false");
 
 #define VERNON_ASSERT(expression, message)                                                                             \
     if (!(expression))                                                                                                 \
-        VernonLogging.getLogger("Check").VError("message");
+        VLogging.getLogger("Check").VError("message");
 
 } // namespace Vernon
 

@@ -73,7 +73,7 @@ void UnifiedMeshRenderPass::renderFace(Scene *scene) {
 }
 
 MeshRenderPass::MeshRenderPass(Geometry::PolygonMesh *mesh, int mode)
-    : ObjectRenderPass(mesh->_name + "_pass"), mesh(mesh), render_mode(mode) {
+    : ObjectRenderPass(mesh->name() + "_pass"), mesh(mesh), render_mode(mode) {
     initShader();
     updateWholeMeshRenderInfo();
     render_face_func = [&](Scene *scene) { renderFace(scene); };
@@ -649,11 +649,12 @@ void MeshRenderPass::renderSilhouette(Scene *scene) {
 
 void MeshRenderPass::findSilhouette(Scene *scene) {
     silhouette.clear();
-    std::map<std::pair<int, int>, Geometry::HalfEdgeEdge *> &edge_map = mesh->getEdges();
-    std::unordered_map<uint64_t, Geometry::MeshEdge *> unique_edge_map = mesh->getUniqueEdges();
-    for (auto it = unique_edge_map.begin(); it != unique_edge_map.end(); ++it) {
+    std::unordered_map<DirectedEdge, Geometry::HalfEdgeEdge *, DirectedEdge::Hash> &half_edge_map =
+        mesh->getHalfEdges();
+    std::unordered_map<uint64_t, Geometry::MeshEdge *> &undirected_edge_map = mesh->getUndirectedEdges();
+    for (auto it = undirected_edge_map.begin(); it != undirected_edge_map.end(); ++it) {
         std::pair<int, int> tmp_edge = Geometry::MeshEdge::getEdgeEndPoint(it->first);
-        Geometry::HalfEdgeEdge *edge = edge_map[tmp_edge];
+        Geometry::HalfEdgeEdge *edge = half_edge_map[DirectedEdge(tmp_edge.first, tmp_edge.second)];
         Geometry::HalfEdgeFace *face1 = edge->face;
         Geometry::HalfEdgeFace *face2 = edge->pair->face;
         float sillhouette_val = 1.0;

@@ -1,11 +1,12 @@
 #ifndef MARCHING_CUBES_H
 #define MARCHING_CUBES_H
 
-#include "implicit_surface.h"
-#include "octree.h"
+#include "geometry/common/boundbox.h"
+#include "utils/octree.h"
 #include <unordered_map>
 
 namespace Vernon {
+namespace Geometry {
 
 struct Vector3fCmp {
     bool operator()(const Eigen::Vector3f &v1, const Eigen::Vector3f &v2) const {
@@ -22,7 +23,7 @@ struct Vector3fCmp {
 class MarchingCubes {
 public:
     MarchingCubes();
-    MarchingCubes(const Utils::BoundBox3f &box, int level);
+    MarchingCubes(const BoundBox3f &box, int level);
     MarchingCubes(int level);
     ~MarchingCubes() { octree.reset(); }
     std::unique_ptr<Utils::Octree> octree;
@@ -433,6 +434,7 @@ public:
                              {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
 };
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif // MARCHING_CUBES_H

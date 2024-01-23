@@ -39,13 +39,45 @@ bool containOrigin(std::unordered_map<int, Eigen::Vector3f> &V) {
     return false;
 }
 
-class Obj1 {
-public:
-    void render() { std::cout << "obj1: render" << std::endl; }
+struct BaseObj {
+    BaseObj() : _val(0) {}
+    BaseObj(int v) : _val(v) {}
+    bool operator==(const BaseObj &o) const { return _val == o._val; }
+    struct Hash {
+        size_t operator()(const BaseObj &o) const { return std::hash<int>()(o._val); }
+    };
+    int _val;
 };
-class Obj2 {
+class Obj1 : public BaseObj {
 public:
+    Obj1() : BaseObj(), f_val(0.f) {}
+    Obj1(int v, float f) : BaseObj(v), f_val(f) {}
+    void render() { std::cout << "obj1: render" << std::endl; }
+    const float &fVal() const { return f_val; }
+    float &fVal() { return f_val; }
+    bool operator==(const Obj1 &o) const { return _val == o._val && std::abs(f_val - o.f_val) < 1e-6; }
+    struct Hash {
+        size_t operator()(const Obj1 &o) const { return std::hash<int>()(o._val) ^ std::hash<float>()(o.f_val); }
+    };
+
+protected:
+    float f_val;
+};
+
+class Obj2 : public BaseObj {
+public:
+    Obj2() : BaseObj(), d_val(0.0) {}
+    Obj2(int v, double d) : BaseObj(v), d_val(d) {}
     void render() { std::cout << "obj2: render" << std::endl; }
+    bool operator==(const Obj2 &o) const { return _val == o._val && std::abs(d_val - o.d_val) < 1e-10; }
+    const double &dVal() const { return d_val; }
+    double &dVal() { return d_val; }
+    struct Hash {
+        size_t operator()(const Obj2 &o) const { return std::hash<int>()(o._val) ^ std::hash<double>()(o.d_val); }
+    };
+
+protected:
+    double d_val;
 };
 
 template <typename Tuple, typename Func, size_t... Size>
@@ -73,6 +105,17 @@ public:
     }
     std::tuple<std::unordered_map<int, std::shared_ptr<Args>>...> objects;
     int idx;
+};
+
+class A {
+public:
+    A() { x.setOnes(); }
+    const auto col(int i) const { return x.col(i); }
+    auto col(int i) { return x.col(i); }
+    void print() { std::cout << "x=" << x << std::endl; }
+
+protected:
+    Eigen::Matrix3f x;
 };
 
 int main() {
@@ -123,5 +166,25 @@ int main() {
     scene.addObject(std::make_shared<Obj1>());
     scene.addObject(std::make_shared<Obj2>());
     scene.update();
+    Obj1 obj1;
+    obj1.fVal() = 2;
+    const Obj1 &ref_obj = obj1;
+    std::cout << "val=" << ref_obj.fVal() << std::endl;
+    // test hash
+    std::unordered_map<Obj1, int, Obj1::Hash> obj1_map;
+    std::unordered_map<Obj2, int, Obj2::Hash> obj2_map;
+    obj1_map[Obj1(2, 3.1f)] = 2;
+    obj2_map[Obj2(3, 4.5)] = 23;
+    for (auto &o : obj1_map) {
+        std::cout << "o1=" << o.first.fVal() << std::endl;
+    }
+    for (auto &o : obj2_map) {
+        std::cout << "o2=" << o.first.dVal() << std::endl;
+    }
+    A mat_a;
+    mat_a.col(0) = Eigen::Vector3f(3, 2, 1);
+    mat_a.print();
+    const A &mm = mat_a;
+    std::cout << mm.col(2) << std::endl;
     return 0;
 }

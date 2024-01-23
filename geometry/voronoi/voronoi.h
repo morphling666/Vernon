@@ -91,7 +91,7 @@ public:
     void genDVPair();
     void genDVPair(std::vector<Eigen::Vector3f> &points);
     void reTriangularize(std::vector<int> &index);
-    void applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &constrains_edges);
+    void applyConstrainEdges(std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> &constrains_edges);
     std::shared_ptr<PolygonMesh> &getDelaunay() { return DelaunayMesh; }
     std::shared_ptr<PolygonMesh> &getVoronoi() { return VoronoiMesh; }
     void improveMesh();

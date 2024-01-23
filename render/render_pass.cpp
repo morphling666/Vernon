@@ -247,11 +247,11 @@ void CascadedShadowMapPass::render(Scene *scene) {
     VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, shadowmap_framebuffer);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     std::unordered_map<int, std::unique_ptr<Light>> &lights = scene->getLight();
-    Utils::BoundBox3f aabb_orig = scene->getBoundBox();
+    Geometry::BoundBox3f aabb_orig = scene->getBoundBox();
     for (auto it = lights.begin(); it != lights.end(); ++it) {
-        Eigen::Matrix4f &lightVP = it->second->calcLightVPMatrix(aabb_orig.minVertex, aabb_orig.maxVertex);
+        Eigen::Matrix4f &lightVP = it->second->calcLightVPMatrix(aabb_orig.minVertex(), aabb_orig.maxVertex());
         for (auto &obj : scene->getObjects()) {
-            if (obj.second->trait != Geometry::VOXEL_MESH) {
+            if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
                 Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
@@ -328,9 +328,9 @@ void GBufferPass::render(Scene *scene) {
     int normalmap_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&normalmap_sampler, SCALAR_INT, 1, "Nt");
     std::unordered_map<int, std::unique_ptr<Light>> &lights = scene->getLight();
-    Utils::BoundBox3f aabb_orig = scene->getBoundBox();
+    Geometry::BoundBox3f aabb_orig = scene->getBoundBox();
     for (auto it = lights.begin(); it != lights.end(); ++it) {
-        Eigen::Matrix4f &lightVP = it->second->calcLightVPMatrix(aabb_orig.minVertex, aabb_orig.maxVertex);
+        Eigen::Matrix4f &lightVP = it->second->calcLightVPMatrix(aabb_orig.minVertex(), aabb_orig.maxVertex());
         shader.SetUniformLocation(it->second->position.data(), VECTOR3, 1, "lightPos");
         if (it->second->type == DIRECTIONAL_LIGHT) {
             shader.SetUniformLocation(dynamic_cast<DirectionalLight *>(it->second.get())->direction.data(), VECTOR3, 1,
@@ -338,12 +338,12 @@ void GBufferPass::render(Scene *scene) {
         }
         shader.SetUniformLocation(&it->second->type, SCALAR_INT, 1, "lightType");
         for (auto &obj : scene->getObjects()) {
-            if (obj.second->trait != Geometry::VOXEL_MESH) {
+            if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
                 Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
                 shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderGBuffers();
+                mesh->renderGBuffers();
             }
         }
     }
@@ -375,28 +375,30 @@ void ForwardRenderPass::render(Scene *scene) {
     auto &objects = scene->getObjects();
     std::map<float, int> sorted_objects;
     for (auto &obj : scene->getObjects()) {
-        if (obj.second->isTransparent()) {
-            // make depthest transparetn object sort in the front
-            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(obj.second->centroid);
-            sorted_objects.insert({1.0 - ndc_pos.z(), obj.first});
-        } else {
-            // make opaque object sort in the front, index promise to less than -1
-            sorted_objects.insert({-(obj.first + 2), obj.first});
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
+            if (mesh->isTransparent()) {
+                // make depthest transparetn object sort in the front
+                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                sorted_objects.insert({1.0 - ndc_pos.z(), obj.first});
+            } else {
+                // make opaque object sort in the front, index promise to less than -1
+                sorted_objects.insert({-(obj.first + 2), obj.first});
+            }
         }
     }
     for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
-        if (std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])) {
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second]->shape())) {
             if (enableGlobalIllumination) {
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->setGBuffer(gbuffer);
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->enableGlobalIllumination();
+                mesh->setGBuffer(gbuffer);
+                mesh->enableGlobalIllumination();
             } else
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->disableGlobalIllumination();
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second])->render(scene);
+                mesh->disableGlobalIllumination();
+            mesh->render(scene);
         }
     }
 }
 
-void CustomedRenderPass::render(Scene *scene) { render_func(); }
+void CustomedRenderPass::render(Scene *scene) { render_func(scene); }
 
 DeferredRenderPass::DeferredRenderPass(const std::string_view &name) : RenderPass(name) {}
 

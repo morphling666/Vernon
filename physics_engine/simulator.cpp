@@ -1,4 +1,6 @@
 #include "simulator.h"
+#include "particle.h"
+#include "rigid_body.h"
 #include "scene.h"
 #include <chrono>
 
@@ -27,9 +29,33 @@ void PhysicsSimulator::advance(float total_time) {
 
 void PhysicsSimulator::handleCollision() {}
 
+void PhysicsSimulator::addEntity(ECS::Entity entity) { entities.insert(entity); }
+
+void PhysicsSimulator::removeEntity(ECS::Entity entity) { entities.erase(entity); }
+
+void PhysicsSimulator::collisionDetection() {}
+
+void PhysicsSimulator::collisionResponse(CollisionEvent &event) {}
+
 void PhysicsSimulator::update() {
+    _time_step = 10.0;
     for (auto &multibody : multibodys)
         multibody->step(_time_step / 1000.0);
+    // ECS::EntityManager *manager = World::currentWorld()->manager();
+    // collisionDetection();
+    // while (!collision_events.empty()) {
+    //     CollisionEvent &event = collision_events.front();
+    //     collisionResponse(event);
+    // }
+    // _time_stamp += _time_step;
+    // manager->hasAnyComponent<Particle, RigidBody>(entities.begin(), entities.end(), [this, manager](ECS::Entity
+    // entity) {
+    //     if (manager->hasComponent<Particle>(entity)) {
+    //         manager->getComponent<Particle>(entity).step(_time_step / 1000.0);
+    //     } else if (manager->hasComponent<RigidBody>(entity)) {
+    //         manager->getComponent<RigidBody>(entity).preprocessStatus(_time_step / 1000.0);
+    //     }
+    // });
 }
 
 } // namespace PhysicsEngine

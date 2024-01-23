@@ -1,12 +1,13 @@
 #ifndef POLYGON_MESH_H
 #define POLYGON_MESH_H
 
-#include "HalfEdge.h"
 #include "geometry/object.h"
+#include "half_edge.h"
 #include "mesh.h"
 #include "render/gbuffer.h"
-#include "utils/bvh_new.h"
+#include "utils/bvh.h"
 #include "utils/graph.h"
+#include "utils/identifier_manager.h"
 
 #include <iostream>
 #include <map>
@@ -30,63 +31,60 @@
 namespace Vernon {
 namespace Geometry {
 
-struct MeshFaceIntersection : public ObjectIntersection {
-    MeshFaceIntersection() : ObjectIntersection() { type = Utils::MESHFACE_INTERSECTION; }
-    MeshFaceIntersection(bool hit_, float step) : ObjectIntersection(hit_, step) {
-        type = Utils::MESHFACE_INTERSECTION;
-    }
+struct MeshFaceIntersection : public PrimitiveIntersection {
+    MeshFaceIntersection() : PrimitiveIntersection() { type = MESHFACE_INTERSECTION; }
+    MeshFaceIntersection(bool hit_, float step) : PrimitiveIntersection(hit_, step) { type = MESHFACE_INTERSECTION; }
     int face_id;
 };
 
-struct MeshEdgeIntersection : public ObjectIntersection {
-    MeshEdgeIntersection() : ObjectIntersection() { type = Utils::MESHEDGE_INTERSECTION; }
-    MeshEdgeIntersection(bool hit_, float step) : ObjectIntersection(hit_, step) {
-        type = Utils::MESHEDGE_INTERSECTION;
-    }
+struct MeshEdgeIntersection : public PrimitiveIntersection {
+    MeshEdgeIntersection() : PrimitiveIntersection() { type = MESHEDGE_INTERSECTION; }
+    MeshEdgeIntersection(bool hit_, float step) : PrimitiveIntersection(hit_, step) { type = MESHEDGE_INTERSECTION; }
     uint64_t edge_id;
 };
 
-struct MeshVertexIntersection : public ObjectIntersection {
-    MeshVertexIntersection() : ObjectIntersection() { type = Utils::MESHVERTEX_INTERSECTION; }
-    MeshVertexIntersection(bool hit_, float step) : ObjectIntersection(hit_, step) {
-        type = Utils::MESHVERTEX_INTERSECTION;
+struct MeshVertexIntersection : public PrimitiveIntersection {
+    MeshVertexIntersection() : PrimitiveIntersection() { type = MESHVERTEX_INTERSECTION; }
+    MeshVertexIntersection(bool hit_, float step) : PrimitiveIntersection(hit_, step) {
+        type = MESHVERTEX_INTERSECTION;
     }
     int vertex_id;
 };
 
-struct SurfaceFaceRelation : public SurfaceObjectRelation {
-    SurfaceFaceRelation() : SurfaceObjectRelation() { type = MESHFACE_RELATION; }
+struct SurfaceFaceRelation : public SurfacePrimitiveRelation {
+    SurfaceFaceRelation() : SurfacePrimitiveRelation() { type = MESHFACE_RELATION; }
     std::vector<int> face_id;
 };
 
-struct SurfaceEdgeRelation : public SurfaceObjectRelation {
-    SurfaceEdgeRelation() : SurfaceObjectRelation() { type = MESHEDGE_RELATION; }
+struct SurfaceEdgeRelation : public SurfacePrimitiveRelation {
+    SurfaceEdgeRelation() : SurfacePrimitiveRelation() { type = MESHEDGE_RELATION; }
     std::vector<uint64_t> edge_id;
 };
 
-struct SurfaceVertexRelation : public SurfaceObjectRelation {
-    SurfaceVertexRelation() : SurfaceObjectRelation() { type = MESHVERTEX_RELATION; }
+struct SurfaceVertexRelation : public SurfacePrimitiveRelation {
+    SurfaceVertexRelation() : SurfacePrimitiveRelation() { type = MESHVERTEX_RELATION; }
     std::vector<int> vertex_id;
 };
 
-class PolygonMesh : public Object {
+class PolygonMesh : public Primitive {
 public:
-    PolygonMesh(Utils::TransformTreeSystem<Primitive> *sys = nullptr);
-    PolygonMesh(const std::string &objFilePath, Utils::TransformTreeSystem<Primitive> *sys = nullptr);
+    PolygonMesh();
+    PolygonMesh(const std::string &objFilePath);
 
     PolygonMesh(const PolygonMesh &pm);
     PolygonMesh &operator=(const PolygonMesh &pm);
+    std::shared_ptr<Primitive> clone() const override { return std::make_shared<PolygonMesh>(*this); }
 
     void deepCopyWithMesh(const PolygonMesh &mesh);
     void saveToFile(const std::string &filename);
     void reconstructMesh(const std::string &pointsCloudFilePath);
     // subdivision
     void CatmullClarkSubdivision();
-    void subdivision(SubdivisionType type, int level) override;
-    void generateUV() override;
-    void smooth(int level, bool is_global) override;
+    virtual void subdivision(SubdivisionType type, int level);
+    void generateUV();
+    void smooth(int level, bool is_global);
     void localSubdivision(std::unordered_set<int> &face_index, std::unordered_map<int, bool> &boundry_vertex);
-    void generateLOD(int level) override;
+    void generateLOD(int level);
     // geodesic distance
     // refer to siggraph13 paper: A New Approach to Computing Distance Based on
     // estimate geodesic distance with Heat Flow method
@@ -100,7 +98,7 @@ public:
     /// \param define generated mesh region
     /// \param define resolution of mesh, cell width is about width / 2 ^ level
     /// \param surface to be generated
-    void generateImplicitSurface(const Utils::BoundBox3f &region, int level, std::unique_ptr<ImplicitSurface> &surface);
+    void generateImplicitSurface(const BoundBox3f &region, int level, std::unique_ptr<ImplicitSurface> &surface);
     void generateImplicitSurface(ImplicitSurface *surface, float iso, Grid &grid);
     int allocateFaceID();
     int allocateVertexID();
@@ -135,11 +133,10 @@ public:
     void meshFinalized();
     void faceTriangulation(int idx);
 
+    void paintColor(const Eigen::Vector3f &rgb);
     void applyMaterial(const std::shared_ptr<Render::Material> &material);
     void applyMaterial(const std::shared_ptr<Render::Material> &material, const std::string &mesh_group_name);
     void resetMaterial();
-    void applyPhysicalTrait(const std::shared_ptr<PhysicsEngine::PhysicalElement> &pe);
-    void resetPhysicalTrait();
 
     void setShadowMap(Eigen::Matrix4f &MVP, GLuint tex);
     void setGBuffer(Render::GBuffer &buffer);
@@ -150,28 +147,23 @@ public:
     }
     void setMaterialGroup(const std::string &name, MaterialGroup &group) { material_group[name] = group; }
     void setTransformOrigin(const Eigen::Vector3f &origin) {
-        transform.origin = origin;
-        transform.local_origin = origin;
+        transform.origin() = origin;
+        transform.localOrigin() = origin;
     }
     // return the clockwise boundry of mesh
-    std::unique_ptr<std::vector<HalfEdgeVertex *>> getMeshBoundry(int index);
+    std::vector<HalfEdgeVertex *> getMeshBoundry(int index);
     // render objects
-    void render(Scene *scene) override;
+    void render(Scene *scene);
     void renderVertex(Scene *scene);
     void renderEdge(Scene *scene);
     void renderFace(Scene *scene);
     void renderNormal(Scene *scene);
     void renderGeodesic(Scene *scene);
-    void renderSilhouette(Scene *scene) override;
+    void renderSilhouette(Scene *scene);
     void renderFlattenFace(Scene *scene);
     void hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     void hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
     void hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color, Scene *scene = nullptr);
-    // transform model
-    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) override;
-    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) override;
-    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) override;
-    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) override;
 
     void enableGlobalIllumination();
     void disableGlobalIllumination();
@@ -194,7 +186,7 @@ public:
     void meshImprove(std::map<Eigen::Vector3f, int, VectorCmp> &points_map);
     void scalePoints(int width, int height);
 
-    void getNeighbourEdges(std::vector<EdgePair> &edge_pair);
+    void getNeighbourEdges(std::vector<UndirectedEdge> &edge_pair);
 
     void buildHierachyBoundBox();
     void updateVertex(std::unordered_map<int, HalfEdgeVertex *> &vertex) {
@@ -204,12 +196,12 @@ public:
         buildHierachyBoundBox();
     }
     void updateVertex(std::unordered_map<int, Eigen::Vector3f> &vertex) {
-        centroid.setZero();
+        _centroid.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             it->second->position = vertex[it->first];
-            centroid += it->second->position;
+            _centroid += it->second->position;
         }
-        centroid /= vertex_map.size();
+        _centroid /= vertex_map.size();
         ComputeVertexNormal();
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
@@ -219,22 +211,22 @@ public:
         updateRenderBuffer(TEX_COORD_UPDATE);
     }
     void moveCentroid(const Eigen::Vector3f &c) {
-        Eigen::Vector3f dist = c - centroid;
+        Eigen::Vector3f dist = c - _centroid;
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
             it->second->position += dist;
         }
-        centroid = c;
+        _centroid = c;
         // ComputeVertexNormal();
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
     }
     void scaleFromCentroid(const Eigen::Vector3f &s) {
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-            Eigen::Vector3f dist = it->second->position - centroid;
+            Eigen::Vector3f dist = it->second->position - _centroid;
             dist.x() *= s.x();
             dist.y() *= s.y();
             dist.z() *= s.z();
-            it->second->position = centroid + dist;
+            it->second->position = _centroid + dist;
         }
         meshUpdate();
     }
@@ -246,17 +238,17 @@ public:
                 int u = v_ids[i];
                 int v = v_ids[(i + 1) % v_ids.size()];
                 uint64_t e_id = MeshEdge::getEdgeId(u, v);
-                unique_edge_map[e_id]->centroid = (vertex_map[u]->position + vertex_map[v]->position) / 2;
+                undirected_edge_map[e_id]->centroid() = (vertex_map[u]->position + vertex_map[v]->position) / 2;
                 center += vertex_map[u]->position;
             }
-            it->second->centroid = center / v_ids.size();
+            it->second->centroid() = center / v_ids.size();
         }
-        centroid.setZero();
+        _centroid.setZero();
         for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-            centroid += it->second->position;
-            it->second->centroid = it->second->position;
+            _centroid += it->second->position;
+            it->second->centroid() = it->second->position;
         }
-        centroid /= vertex_map.size();
+        _centroid /= vertex_map.size();
         ComputeVertexNormal();
         updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
         buildHierachyBoundBox();
@@ -265,16 +257,19 @@ public:
     size_t maxVertexIndex() { return max_vert_idx; }
     // fetch mesh primitives
     std::unordered_map<int, HalfEdgeVertex *> &getVertices();
-    std::map<std::pair<int, int>, HalfEdgeEdge *> &getEdges();
-    std::unordered_map<uint64_t, MeshEdge *> &getUniqueEdges();
+    std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> &getHalfEdges();
+    std::unordered_map<uint64_t, MeshEdge *> &getUndirectedEdges();
     std::unordered_map<int, HalfEdgeFace *> &getFaces();
     void getVertices(std::unordered_map<int, Eigen::Vector3f> &vertices);
     std::vector<std::vector<int>> &getFaceIndex() { return faces_index; }
     std::vector<int> &getFaceVertices(int i) { return faces_index[i]; }
     std::unordered_map<std::string, MaterialGroup> &getMaterialGroup() { return material_group; }
+    // 0 is opaque, 0~1 is transparency
+    bool isTransparent() { return _transparency > 1e-6; }
+    float &transparency() { return _transparency; }
     // new version with smart pointer
-    std::unique_ptr<std::vector<HalfEdgeEdge *>> getAdjacentEdge(int index);
-    std::unique_ptr<std::vector<HalfEdgeFace *>> getAdjacentFace(int index);
+    std::vector<HalfEdgeEdge *> getAdjacentEdge(int index);
+    std::vector<HalfEdgeFace *> getAdjacentFace(int index);
 
     // runtime modify vertex data
     void setVertexTextureCoord(int idx, Eigen::Vector2f &tex) { vertex_map[idx]->tex = tex; }
@@ -282,9 +277,7 @@ public:
     void setVertexWeight(int idx, std::vector<float> &weights) { vertex_map[idx]->skin.weights = weights; }
     void setVertexJoint(int idx, std::vector<Joint *> &joints) { vertex_map[idx]->skin.joints = joints; }
     std::unique_ptr<Graph> mapToGraph();
-    std::unique_ptr<std::vector<int>> findBoundryFromEndToEnd(int start, int end);
-    // transform on mesh
-    // void setTransform(glm::mat4 &transform) { model = transform * model; }
+    std::vector<int> findBoundryFromEndToEnd(int start, int end);
     // release mesh occupied memory
     void reset();
 
@@ -293,6 +286,12 @@ public:
     std::unique_ptr<Render::MeshRenderPass> render_pass;
 
 protected:
+    // transform model
+    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
+    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) override;
+    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
+                                      int mask) override;
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
     // obj format loader
@@ -304,7 +303,7 @@ protected:
     void globalSmooth(int mode = CotangentWeight);
 
     // calculate intersection between mesh and ray
-    void rayIntersection(const Utils::Ray3f &ray, Utils::Intersection &intersection) override;
+    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
     void regionSelection(ViewField &region, SurfaceRelation &relation,
                          std::function<bool(SurfaceRelationType)> filter) override;
     /// \brief update Hessian and gradient
@@ -318,41 +317,42 @@ protected:
     void LaplaceBeltramiCompute();
     void GaussBonnetCompute();
     void updateQuadricError(int idx);
-    void deleteQuadricError(int idx, std::unique_ptr<std::vector<HalfEdgeEdge *>> edge_set);
+    void deleteQuadricError(int idx, const std::vector<HalfEdgeEdge *> &edge_set);
     /// \brief get the vertex index surrounding with edge <u, v>
     /// \param one endpoint of edge
     /// \param another endpoint of edge
-    std::unique_ptr<std::vector<int>> getAdjacentVertexOfEdge(int u, int v);
-    void updateEdgePair(EdgePair &ep);
-    void updateErrorMap(int idx, std::unique_ptr<std::vector<HalfEdgeEdge *>> edge_set);
+    std::vector<int> getAdjacentVertexOfEdge(int u, int v);
+    void updateQEMEdgePair(QEMEdgePair &ep);
+    void updateErrorMap(int idx, const std::vector<HalfEdgeEdge *> &edge_set);
     std::unordered_map<int, HalfEdgeVertex *> vertex_map;
-    std::map<std::pair<int, int>, HalfEdgeEdge *> edge_map;
     std::unordered_map<int, HalfEdgeFace *> face_map;
-    std::unordered_map<uint64_t, MeshEdge *> unique_edge_map;
+
+    std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> half_edge_map;
+    std::unordered_map<uint64_t, MeshEdge *> undirected_edge_map;
     // mesh may have several boundries
     std::vector<Boundry> boundries;
+    // store each faces' vertex id
+    std::vector<std::vector<int>> faces_index;
+    std::unordered_map<std::string, MaterialGroup> material_group;
 
     UVInfo uv_map;
     PolygonMesh *uv_mapping = NULL;
 
-    std::unordered_map<int, Eigen::Matrix4f> error_map;
-    std::unordered_set<EdgePair, EdgePairHash> edge_pair;
-    std::map<EdgePair, std::vector<int>> quadric_error;
-    // store each faces' vertex id
-    std::vector<std::vector<int>> faces_index;
-
-    std::unordered_map<int, HeatFlowBasedMethod> heat;
-
-    std::unordered_map<std::string, MaterialGroup> material_group;
-    std::unordered_map<std::string, PhysicalGroup> physical_group;
-    // std::vector<std::shared_ptr<MeshGroup>> hierarchy_mesh;
     Utils::BVHTree bvh;
 
+    float _transparency;
     int max_vert_idx = 0;
     int max_face_idx = 0;
 
-    std::unordered_set<int> vertex_index_usage;
-    std::unordered_set<int> face_index_usage;
+    // qem mesh simplification method
+    std::unordered_map<int, Eigen::Matrix4f> error_map;
+    std::unordered_set<QEMEdgePair, QEMEdgePair::Hash> qem_edge_pairs;
+    // sort by quadric error
+    std::map<QEMEdgePair, std::vector<int>> quadric_error;
+    // heat method for geodisc distance
+    std::unordered_map<int, HeatFlowBasedMethod> heat;
+    // std::unordered_set<int> vertex_index_usage;
+    // std::unordered_set<int> face_index_usage;
 };
 
 } // namespace Geometry

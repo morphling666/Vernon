@@ -3,8 +3,7 @@
 namespace Vernon {
 namespace Geometry {
 
-Cone::Cone(Utils::TransformTreeSystem<Primitive> *sys)
-    : PolygonMesh(sys), length(2.0), radius(1.0), latitude_level(1), longitude_level(8) {
+Cone::Cone() : PolygonMesh(), length(2.0), radius(1.0), latitude_level(1), longitude_level(8) {
     constructMesh(Eigen::Vector3f::Zero());
 }
 

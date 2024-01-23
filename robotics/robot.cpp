@@ -27,6 +27,7 @@ void Robot::setStateVector(const Eigen::VectorXf &x) {
     multibody->jointPosition() = x.block(0, 0, dof, 1);
     multibody->jointVelocity() = x.block(dof, 0, dof, 1);
     multibody->updateConfiguration(x.block(0, 0, dof, 1));
+    multibody->initializeState();
 }
 
 void Robot::setJointForce(const Eigen::VectorXf &tau) {
@@ -54,9 +55,10 @@ ECS::Entity RobotSystem::addRobot(const std::string &filename) {
     _manager->getComponent<Robotics::Configuration>(robot).state_vector.setZero();
     Eigen::VectorXf x(2 * dof);
     x.setZero();
-    multibody.jointPosition() = x.block(0, 0, dof, 1);
-    multibody.jointVelocity() = x.block(dof, 0, dof, 1);
-    multibody.updateConfiguration(x.block(0, 0, dof, 1));
+    // x(1) = PI / 3;
+    x(2) = -PI / 24;
+    x(3) = PI / 12;
+    setStateVector(robot, x);
     return robot;
 }
 
@@ -66,6 +68,7 @@ void RobotSystem::setStateVector(ECS::Entity robot, const Eigen::VectorXf &x) {
     multibody.jointPosition() = x.block(0, 0, dof, 1);
     multibody.jointVelocity() = x.block(dof, 0, dof, 1);
     multibody.updateConfiguration(x.block(0, 0, dof, 1));
+    multibody.initializeState();
 }
 
 void RobotSystem::setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau) {

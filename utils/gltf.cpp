@@ -1282,7 +1282,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
                 it->second->position = tmp.head<3>();
             }
             obj->meshFinalized();
-            sc->AddObject(obj);
+            sc->addObject(std::make_shared<Geometry::Object>(obj));
         }
     } else {
         for (int i = 0; i < node_size; ++i) {

@@ -125,12 +125,12 @@ void OrthographicCamera::setOrth(float left, float right, float bottom, float to
     z_near = near;
     z_far = far;
     projection = Utils::ortho(left, right, bottom, top, near, far);
-    view_field.left_plane = PlaneSurface();
-    view_field.right_plane = PlaneSurface();
-    view_field.bottom_plane = PlaneSurface();
-    view_field.top_plane = PlaneSurface();
-    view_field.near_plane = PlaneSurface();
-    view_field.far_plane = PlaneSurface();
+    view_field.left_plane = Geometry::PlaneSurface();
+    view_field.right_plane = Geometry::PlaneSurface();
+    view_field.bottom_plane = Geometry::PlaneSurface();
+    view_field.top_plane = Geometry::PlaneSurface();
+    view_field.near_plane = Geometry::PlaneSurface();
+    view_field.far_plane = Geometry::PlaneSurface();
 }
 
 void OrthographicCamera::setScaleFactor(float scale) {
@@ -155,8 +155,9 @@ void OrthographicCamera::scaleViewRegion(const Eigen::Vector3f &left_bottom, con
     projection = Utils::ortho(left_, right_, bottom_, top_, z_near, z_far);
 }
 
-ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
-    ViewField region;
+Geometry::ViewField OrthographicCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom,
+                                                          const Eigen::Vector3f &right_top) {
+    Geometry::ViewField region;
     Eigen::Vector3f left = NDCSpaceToWorldSpace(left_bottom);
     Eigen::Vector3f right = NDCSpaceToWorldSpace(right_top);
 
@@ -215,12 +216,12 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     z_near = near;
     z_far = far;
     projection = Utils::perspective(Utils::radians(angle), aspect, near, far);
-    view_field.left_plane = PlaneSurface();
-    view_field.right_plane = PlaneSurface();
-    view_field.bottom_plane = PlaneSurface();
-    view_field.top_plane = PlaneSurface();
-    view_field.near_plane = PlaneSurface();
-    view_field.far_plane = PlaneSurface();
+    view_field.left_plane = Geometry::PlaneSurface();
+    view_field.right_plane = Geometry::PlaneSurface();
+    view_field.bottom_plane = Geometry::PlaneSurface();
+    view_field.top_plane = Geometry::PlaneSurface();
+    view_field.near_plane = Geometry::PlaneSurface();
+    view_field.far_plane = Geometry::PlaneSurface();
 }
 
 void PerspectiveCamera::updateViewField() {
@@ -236,8 +237,9 @@ void PerspectiveCamera::updateViewField() {
     view_field.bottom_plane = {position, u.cross(far_dist - half_h * v)};
 }
 
-ViewField PerspectiveCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
-    ViewField region;
+Geometry::ViewField PerspectiveCamera::getSelectedRegion(const Eigen::Vector3f &left_bottom,
+                                                         const Eigen::Vector3f &right_top) {
+    Geometry::ViewField region;
     Eigen::Vector3f left = NDCSpaceToWorldSpace(left_bottom);
     Eigen::Vector3f right = NDCSpaceToWorldSpace(right_top);
 

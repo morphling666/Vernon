@@ -26,10 +26,10 @@ public:
     void setWindowFlag(int flags) { window_flag = flags; }
     Eigen::Vector2f globalPosition() const { return global_pos; }
     Eigen::Vector2f localPosition() const { return local_pos; }
-    inline void setTopApplication(Application *app) { _app = app; }
-    inline Application *getTopApplication() { return _app; }
-    inline void setHanlde(WindowHandle handle) { _handle = handle; }
-    inline WindowHandle getHanlde() const { return _handle; }
+    void setTopApplication(Application *app) { _app = app; }
+    Application *getTopApplication() { return _app; }
+    void setHanlde(WindowHandle handle) { _handle = handle; }
+    WindowHandle getHanlde() const { return _handle; }
     virtual void update();
     virtual void updateWindowPos();
     virtual void updateWindowSize();

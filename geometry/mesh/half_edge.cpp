@@ -3,32 +3,30 @@
 namespace Vernon {
 namespace Geometry {
 
-void HalfEdgeVertex::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {
+void HalfEdgeVertex::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord,
+                                           int mask) {
     Eigen::Vector3f world_offset = ref_coord.mapFromLocalToWorldVector(offset);
     position += world_offset;
     parent->meshUpdate();
 }
 
-void HalfEdgeVertex::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) {
-    Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(position);
-    local_pos.x() *= sc.x();
-    local_pos.y() *= sc.y();
-    local_pos.z() *= sc.z();
+void HalfEdgeVertex::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) {
+    Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(position).cwiseProduct(sc);
     position = ref_coord.mapFromLocalToWorldPosition(local_pos);
     parent->meshUpdate();
 }
 
-void HalfEdgeVertex::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {
+void HalfEdgeVertex::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) {
     Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(position);
     local_pos = rotation * local_pos;
     position = ref_coord.mapFromLocalToWorldPosition(local_pos);
     parent->meshUpdate();
 }
 
-void HalfEdgeVertex::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {
+void HalfEdgeVertex::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
+                                                  int mask) {
     Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(position);
-    Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
-    tmp_pos = trans * tmp_pos;
+    Eigen::Vector4f tmp_pos = trans * Eigen::Vector4f(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
     position = ref_coord.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     parent->meshUpdate();
 }
@@ -49,7 +47,7 @@ std::vector<HalfEdgeVertex *> HalfEdgeEdge::getVertices() {
     return vertices;
 }
 
-MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive(nullptr) {
+MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive() {
     positive_edge = e1;
     negtive_edge = e2;
     int u = e1->vertex->vertex_id;
@@ -58,15 +56,16 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive(nullptr) {
         edge_id = static_cast<uint64_t>(u) << 32 | static_cast<uint64_t>(v);
     else
         edge_id = static_cast<uint64_t>(v) << 32 | static_cast<uint64_t>(u);
-    centroid.setZero();
-    centroid += e1->vertex->position;
-    centroid += e2->vertex->position;
-    centroid /= 2.0;
-    transform.origin = centroid;
+    _centroid.setZero();
+    _centroid += e1->vertex->position;
+    _centroid += e2->vertex->position;
+    _centroid /= 2.0;
+    transform.origin() = _centroid;
     _name = "edge_" + std::to_string(u) + "_" + std::to_string(v);
+    primitive_type = EDGE;
 }
 
-void MeshEdge::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {
+void MeshEdge::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {
     PolygonMesh *parent = positive_edge->vertex->parent;
     Eigen::Vector3f world_offset = ref_coord.mapFromLocalToWorldVector(offset);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
@@ -76,20 +75,17 @@ void MeshEdge::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils:
     parent->meshUpdate();
 }
 
-void MeshEdge::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) {
+void MeshEdge::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) {
     PolygonMesh *parent = positive_edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
-        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(v->position);
-        local_pos.x() *= sc.x();
-        local_pos.y() *= sc.y();
-        local_pos.z() *= sc.z();
+        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(v->position).cwiseProduct(sc);
         v->position = ref_coord.mapFromLocalToWorldPosition(local_pos);
     }
     parent->meshUpdate();
 }
 
-void MeshEdge::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {
+void MeshEdge::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) {
     PolygonMesh *parent = positive_edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
@@ -100,13 +96,13 @@ void MeshEdge::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::
     parent->meshUpdate();
 }
 
-void MeshEdge::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {
+void MeshEdge::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
+                                            int mask) {
     PolygonMesh *parent = positive_edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
         Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(v->position);
-        Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
-        tmp_pos = trans * tmp_pos;
+        Eigen::Vector4f tmp_pos = trans * Eigen::Vector4f(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
         v->position = ref_coord.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
     parent->meshUpdate();
@@ -114,8 +110,9 @@ void MeshEdge::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const 
 
 std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
 
-HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(nullptr), edge(e), face_id(index) {
+HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(), edge(e), face_id(index) {
     _name = "face_" + std::to_string(index);
+    primitive_type = FACE;
 }
 
 std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() {
@@ -138,7 +135,7 @@ std::vector<HalfEdgeEdge *> HalfEdgeFace::getEdges() {
     return edges;
 }
 
-void HalfEdgeFace::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transform &ref_coord) {
+void HalfEdgeFace::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {
     PolygonMesh *parent = edge->vertex->parent;
     Eigen::Vector3f world_offset = ref_coord.mapFromLocalToWorldVector(offset);
     std::vector<HalfEdgeVertex *> vertices = getVertices();
@@ -148,7 +145,7 @@ void HalfEdgeFace::translateWithRefCoord(const Eigen::Vector3f &offset, const Ut
     parent->meshUpdate();
 }
 
-void HalfEdgeFace::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transform &ref_coord) {
+void HalfEdgeFace::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) {
     PolygonMesh *parent = edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
@@ -161,7 +158,7 @@ void HalfEdgeFace::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Tra
     parent->meshUpdate();
 }
 
-void HalfEdgeFace::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transform &ref_coord) {
+void HalfEdgeFace::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) {
     PolygonMesh *parent = edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
@@ -172,19 +169,19 @@ void HalfEdgeFace::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Uti
     parent->meshUpdate();
 }
 
-void HalfEdgeFace::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transform &ref_coord) {
+void HalfEdgeFace::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
+                                                int mask) {
     PolygonMesh *parent = edge->vertex->parent;
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     for (auto &v : vertices) {
         Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(v->position);
-        Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
-        tmp_pos = trans * tmp_pos;
+        Eigen::Vector4f tmp_pos = trans * Eigen::Vector4f(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
         v->position = ref_coord.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
     parent->meshUpdate();
 }
 
-void HalfEdgeFace::rayIntersection(const Utils::Ray3f &ray, Utils::Intersection &intersection) {
+void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::Intersection &intersection) {
     MeshFaceIntersection mesh_inter;
     mesh_inter.t = std::numeric_limits<float>::max();
     std::vector<HalfEdgeVertex *> vertices = getVertices();

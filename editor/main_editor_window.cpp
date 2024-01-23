@@ -229,7 +229,7 @@ void MainEditorWindow::resizeEvent(QResizeEvent *event) {
     update();
 }
 
-void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim) {
+void MainEditorWindow::addChildNode(QTreeWidgetItem *parent, Vernon::Geometry::Primitive *prim) {
     // if (!prim->children.size())
     //     return;
     // for (auto &child : prim->children) {
@@ -249,7 +249,7 @@ void MainEditorWindow::updateHierarchy() {
     for (auto &obj : objs) {
         QTreeWidgetItem *tree_item = new QTreeWidgetItem(hierarchy);
         tree_item->setText(0, QString(obj.second->name().data()));
-        addChildNode(tree_item, obj.second.get());
+        addChildNode(tree_item, obj.second->shape().get());
     }
     hierarchy->update();
 }

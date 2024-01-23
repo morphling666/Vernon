@@ -564,15 +564,15 @@ void Voronoi::reTriangularize(std::vector<int> &index) {
     }
 }
 
-void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &constrains_edges) {
+void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> &constrains_edges) {
     vector<vector<int>> &faces_index = DelaunayMesh->getFaceIndex();
     int size = faces_index.size();
     int i = 0;
     for (auto it = constrains_edges.begin(); it != constrains_edges.end(); ++it) {
         int u = it->u;
         int v = it->v;
-        map<pair<int, int>, HalfEdgeEdge *> &edges = DelaunayMesh->getEdges();
-        if (edges.find(pair<int, int>(u, v)) != edges.end() || edges.find(pair<int, int>(v, u)) != edges.end()) {
+        std::unordered_map<DirectedEdge, HalfEdgeEdge *, DirectedEdge::Hash> &edges = DelaunayMesh->getHalfEdges();
+        if (edges.find(DirectedEdge(u, v)) != edges.end() || edges.find(DirectedEdge(v, u)) != edges.end()) {
             continue;
         }
         Vector3f v_u = DelaunayMesh->getVertices()[u]->position;
@@ -600,12 +600,12 @@ void Voronoi::applyConstrainEdges(std::unordered_set<EdgePair, EdgePairHash> &co
             DelaunayMesh->deleteFace(face_idx);
         }
         cout << "start find boundry" << endl;
-        unique_ptr<vector<int>> boundry_side1 = DelaunayMesh->findBoundryFromEndToEnd(u, v);
-        cout << "boundry_side1=" << boundry_side1->size() << endl;
-        reTriangularize(*boundry_side1);
-        unique_ptr<vector<int>> boundry_side2 = DelaunayMesh->findBoundryFromEndToEnd(v, u);
-        cout << "boundry_side2=" << boundry_side2->size() << endl;
-        reTriangularize(*boundry_side2);
+        std::vector<int> boundry_side1 = DelaunayMesh->findBoundryFromEndToEnd(u, v);
+        cout << "boundry_side1=" << boundry_side1.size() << endl;
+        reTriangularize(boundry_side1);
+        std::vector<int> boundry_side2 = DelaunayMesh->findBoundryFromEndToEnd(v, u);
+        cout << "boundry_side2=" << boundry_side2.size() << endl;
+        reTriangularize(boundry_side2);
     }
     DelaunayMesh->meshFinalized();
 }

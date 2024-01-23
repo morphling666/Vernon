@@ -208,13 +208,13 @@ void CoordinateComponentor::resetCoordinate() {
     rotate_z.generalTransform(trans);
 }
 
-void CoordinateComponentor::setTransform(const Utils::Transform &transform, bool fixed) {
+void CoordinateComponentor::setTransform(const Utils::Transformf &transform, bool fixed) {
     ref_coord = transform;
     is_fixed = fixed;
     resetCoordinate();
-    coord_x = transform.axis_x;
-    coord_y = transform.axis_y;
-    coord_z = transform.axis_z;
+    coord_x = transform.axis(Utils::AXIS_X);
+    coord_y = transform.axis(Utils::AXIS_Y);
+    coord_z = transform.axis(Utils::AXIS_Z);
     Eigen::Matrix3f rot = transform.getWorldRotation();
     cube_center.rotate(rot);
     cube_x.rotate(rot);
@@ -233,10 +233,10 @@ void CoordinateComponentor::setTransform(const Utils::Transform &transform, bool
     rotate_y.rotate(rot);
     rotate_z.rotate(rot);
 
-    updateOrigin(transform.origin);
+    updateOrigin(transform.origin());
 }
 
-Utils::Transform CoordinateComponentor::getTransform() {
+Utils::Transformf CoordinateComponentor::getTransform() {
     // return Utils::Transform(origin, coord_x, coord_y, coord_z);
     return ref_coord;
 }
@@ -449,40 +449,50 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         coord_y = (world_rot * tmp_coord).head<3>();
         tmp_coord = Eigen::Vector4f(coord_z.x(), coord_z.y(), coord_z.z(), 0.0);
         coord_z = (world_rot * tmp_coord).head<3>();
-        Utils::GramSchmidtProcess(coord_x, coord_y, coord_z);
-        // Eigen::Vector4f tmp_coord = Eigen::Vector4f(coord_x.x(), coord_x.y(), coord_x.z(), 1.0);
-        // tmp_coord = rot * tmp_coord;
-        // coord_x = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
-
-        // tmp_coord = Eigen::Vector4f(coord_y.x(), coord_y.y(), coord_y.z(), 1.0);
-        // tmp_coord = rot * tmp_coord;
-        // coord_y = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
-
-        // tmp_coord = Eigen::Vector4f(coord_z.x(), coord_z.y(), coord_z.z(), 1.0);
-        // tmp_coord = rot * tmp_coord;
-        // coord_z = Eigen::Vector3f(tmp_coord.x(), tmp_coord.y(), tmp_coord.z());
+        // fix accumulated error, reOrthogonal
+        Eigen::Matrix3f coord;
+        coord.col(0) = coord_x;
+        coord.col(1) = coord_y;
+        coord.col(2) = coord_z;
+        coord = Utils::GramSchmidtProcess(coord);
+        coord_x = coord.col(0);
+        coord_y = coord.col(1);
+        coord_z = coord.col(2);
         // std::cout<<"coord x="<<coord_x<<",coord y="<<coord_y<<",coord_z="<<coord_z<<std::endl;
-        cube_center.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        move_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        move_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        move_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        cube_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        cube_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        cube_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        scale_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        scale_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        scale_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        cube_center.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                                 getTransform());
+        move_x.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                            getTransform());
+        move_y.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                            getTransform());
+        move_z.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                            getTransform());
+        cube_x.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                            getTransform());
+        cube_y.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                            getTransform());
+        cube_z.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                            getTransform());
+        scale_x.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                             getTransform());
+        scale_y.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                             getTransform());
+        scale_z.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                             getTransform());
 
-        rotate_x.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        rotate_y.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
-        rotate_z.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(), getTransform());
+        rotate_x.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                              getTransform());
+        rotate_y.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                              getTransform());
+        rotate_z.transform.rotateWithRefCoord(Eigen::AngleAxisf(theta_stride, local_axis).toRotationMatrix(),
+                                              getTransform());
     }
 
     return local_rot;
 }
 
 Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &screen_offset) {
-    ref_coord = Utils::Transform(origin, coord_x, coord_y, coord_z);
+    ref_coord = Utils::Transformf(origin, coord_x, coord_y, coord_z);
     Eigen::Matrix4f trans = Eigen::Matrix4f::Identity();
     switch (mode) {
     case MOVE_MODE:
@@ -500,19 +510,19 @@ Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &scr
     return trans;
 }
 
-void CoordinateComponentor::updateActiveComponent(Utils::Ray3f &ray) {
-    Utils::Intersection intersect;
+void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
+    Geometry::Intersection intersect;
     intersect.t = std::numeric_limits<float>::max();
     switch (mode) {
     case MOVE_MODE: {
-        Utils::Intersection intersect_c;
-        cube_center.rayIntersect(ray, intersect_c);
-        Utils::Intersection intersect_x;
-        move_x.rayIntersect(ray, intersect_x);
-        Utils::Intersection intersect_y;
-        move_y.rayIntersect(ray, intersect_y);
-        Utils::Intersection intersect_z;
-        move_z.rayIntersect(ray, intersect_z);
+        Geometry::Intersection intersect_c;
+        cube_center.ray_intersection(ray, intersect_c);
+        Geometry::Intersection intersect_x;
+        move_x.ray_intersection(ray, intersect_x);
+        Geometry::Intersection intersect_y;
+        move_y.ray_intersection(ray, intersect_y);
+        Geometry::Intersection intersect_z;
+        move_z.ray_intersection(ray, intersect_z);
 
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit;
         if (intersect_c.is_hit && intersect_c.t < intersect.t) {
@@ -534,18 +544,18 @@ void CoordinateComponentor::updateActiveComponent(Utils::Ray3f &ray) {
         break;
     }
     case SCALE_MODE: {
-        Utils::Intersection intersect_x, intersect_y, intersect_z;
-        cube_x.rayIntersect(ray, intersect_x);
-        cube_y.rayIntersect(ray, intersect_y);
-        cube_z.rayIntersect(ray, intersect_z);
+        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        cube_x.ray_intersection(ray, intersect_x);
+        cube_y.ray_intersection(ray, intersect_y);
+        cube_z.ray_intersection(ray, intersect_z);
 
-        Utils::Intersection intersect_c;
-        cube_center.rayIntersect(ray, intersect_c);
+        Geometry::Intersection intersect_c;
+        cube_center.ray_intersection(ray, intersect_c);
 
-        Utils::Intersection intersect_sx, intersect_sy, intersect_sz;
-        scale_x.rayIntersect(ray, intersect_sx);
-        scale_y.rayIntersect(ray, intersect_sy);
-        scale_z.rayIntersect(ray, intersect_sz);
+        Geometry::Intersection intersect_sx, intersect_sy, intersect_sz;
+        scale_x.ray_intersection(ray, intersect_sx);
+        scale_y.ray_intersection(ray, intersect_sy);
+        scale_z.ray_intersection(ray, intersect_sz);
 
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit ||
                            intersect_sx.is_hit || intersect_sy.is_hit || intersect_sz.is_hit;
@@ -580,10 +590,10 @@ void CoordinateComponentor::updateActiveComponent(Utils::Ray3f &ray) {
         break;
     }
     case ROTATE_MODE:
-        Utils::Intersection intersect_x, intersect_y, intersect_z;
-        rotate_x.rayIntersect(ray, intersect_x);
-        rotate_y.rayIntersect(ray, intersect_y);
-        rotate_z.rayIntersect(ray, intersect_z);
+        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        rotate_x.ray_intersection(ray, intersect_x);
+        rotate_y.ray_intersection(ray, intersect_y);
+        rotate_z.ray_intersection(ray, intersect_z);
         intersect.is_hit = intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit;
 
         if (intersect_x.is_hit && intersect_x.t < intersect.t) {
@@ -604,17 +614,17 @@ void CoordinateComponentor::updateActiveComponent(Utils::Ray3f &ray) {
         active_component = COMPONENT_NONE;
 }
 
-void CoordinateComponentor::highlightHitComponent(Utils::Ray3f &ray) {
-    Utils::Intersection intersect;
+void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
+    Geometry::Intersection intersect;
     intersect.t = std::numeric_limits<float>::max();
     switch (mode) {
     case MOVE_MODE: {
-        Utils::Intersection intersect_c;
-        cube_center.rayIntersect(ray, intersect_c);
-        Utils::Intersection intersect_x, intersect_y, intersect_z;
-        move_x.rayIntersect(ray, intersect_x);
-        move_y.rayIntersect(ray, intersect_y);
-        move_z.rayIntersect(ray, intersect_z);
+        Geometry::Intersection intersect_c;
+        cube_center.ray_intersection(ray, intersect_c);
+        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        move_x.ray_intersection(ray, intersect_x);
+        move_y.ray_intersection(ray, intersect_y);
+        move_z.ray_intersection(ray, intersect_z);
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit;
         if (intersect_c.is_hit && intersect_c.t < intersect.t) {
             intersect.t = intersect_c.t;
@@ -635,18 +645,18 @@ void CoordinateComponentor::highlightHitComponent(Utils::Ray3f &ray) {
         break;
     }
     case SCALE_MODE: {
-        Utils::Intersection intersect_x, intersect_y, intersect_z;
-        cube_x.rayIntersect(ray, intersect_x);
-        cube_y.rayIntersect(ray, intersect_y);
-        cube_z.rayIntersect(ray, intersect_z);
+        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        cube_x.ray_intersection(ray, intersect_x);
+        cube_y.ray_intersection(ray, intersect_y);
+        cube_z.ray_intersection(ray, intersect_z);
 
-        Utils::Intersection intersect_c;
-        cube_center.rayIntersect(ray, intersect_c);
+        Geometry::Intersection intersect_c;
+        cube_center.ray_intersection(ray, intersect_c);
 
-        Utils::Intersection intersect_sx, intersect_sy, intersect_sz;
-        scale_x.rayIntersect(ray, intersect_sx);
-        scale_y.rayIntersect(ray, intersect_sy);
-        scale_z.rayIntersect(ray, intersect_sz);
+        Geometry::Intersection intersect_sx, intersect_sy, intersect_sz;
+        scale_x.ray_intersection(ray, intersect_sx);
+        scale_y.ray_intersection(ray, intersect_sy);
+        scale_z.ray_intersection(ray, intersect_sz);
 
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit ||
                            intersect_sx.is_hit || intersect_sy.is_hit || intersect_sz.is_hit;
@@ -681,10 +691,10 @@ void CoordinateComponentor::highlightHitComponent(Utils::Ray3f &ray) {
         break;
     }
     case ROTATE_MODE:
-        Utils::Intersection intersect_x, intersect_y, intersect_z;
-        rotate_x.rayIntersect(ray, intersect_x);
-        rotate_y.rayIntersect(ray, intersect_y);
-        rotate_z.rayIntersect(ray, intersect_z);
+        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        rotate_x.ray_intersection(ray, intersect_x);
+        rotate_y.ray_intersection(ray, intersect_y);
+        rotate_z.ray_intersection(ray, intersect_z);
         intersect.is_hit = intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit;
 
         if (intersect_x.is_hit && intersect_x.t < intersect.t) {
@@ -727,38 +737,24 @@ void CoordinateComponentor::render() {
     coord_scale_vec.x() = ratio;
     coord_scale_vec.y() = ratio;
     coord_scale_vec.z() = ratio;
-    // cube_center.scale(coord_scale_vec);
-    // move_x.scale(coord_scale_vec);
-    // move_y.scale(coord_scale_vec);
-    // move_z.scale(coord_scale_vec);
+    // transform convert to double
+    Utils::Transformf tmp_coord(origin, coord_x, coord_y, coord_z);
+    cube_center.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    move_x.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    move_y.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    move_z.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
 
-    // cube_x.scale(coord_scale_vec);
-    // cube_y.scale(coord_scale_vec);
-    // cube_z.scale(coord_scale_vec);
+    cube_x.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    cube_y.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    cube_z.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
 
-    // scale_x.scale(coord_scale_vec);
-    // scale_y.scale(coord_scale_vec);
-    // scale_z.scale(coord_scale_vec);
+    scale_x.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    scale_y.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    scale_z.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
 
-    // rotate_x.scale(coord_scale_vec);
-    // rotate_y.scale(coord_scale_vec);
-    // rotate_z.scale(coord_scale_vec);
-    cube_center.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    move_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    move_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    move_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-
-    cube_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    cube_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    cube_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-
-    scale_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    scale_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    scale_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-
-    rotate_x.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    rotate_y.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
-    rotate_z.scaleWithRefCoord(coord_scale_vec, Utils::Transform(origin, coord_x, coord_y, coord_z));
+    rotate_x.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    rotate_y.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
+    rotate_z.transform.scaleWithRefCoord(coord_scale_vec, tmp_coord);
     coord_scale_vec.x() = factor;
     coord_scale_vec.y() = factor;
     coord_scale_vec.z() = factor;

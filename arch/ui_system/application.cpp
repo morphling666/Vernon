@@ -68,6 +68,10 @@ Application::Application() {
 
 WindowHandle Application::allocateHandle() { return Utils::firstMissingNonNegative(used_handle); }
 
+void RenderText(const ImVec2 &pos, const char *text) {
+    ImGui::GetBackgroundDrawList()->AddText(pos, IM_COL32(255, 255, 255, 255), text);
+}
+
 void Application::finalize(WindowHandle gl_handle) {
     ogl_window = std::dynamic_pointer_cast<OpenGLWindow>(window_map[gl_handle]).get();
     ogl_handle = gl_handle;
@@ -93,6 +97,7 @@ void Application::run() {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
         update(ogl_handle);
+        RenderText(ImVec2(500, 500), "hello world");
         ImGui::Render();
         ogl_window->getViewPort().frame_scale.x() = ImGui::GetDrawData()->FramebufferScale.x;
         ogl_window->getViewPort().frame_scale.y() = ImGui::GetDrawData()->FramebufferScale.y;

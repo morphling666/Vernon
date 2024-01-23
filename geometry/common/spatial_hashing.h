@@ -12,7 +12,7 @@ namespace Vernon {
 class IntersectionHelper {
 public:
     template <typename T, int DIM>
-    static bool intersect(const Utils::SphereBoundBox<T, DIM> &sbb, const Utils::BoundBox<T, DIM> &aabb) {
+    static bool intersect(const Geometry::SphereBoundBox<T, DIM> &sbb, const Geometry::BoundBox<T, DIM> &aabb) {
         T sq_dist = 0.0;
         for (int i = 0; i < DIM; i++) {
             // for each axis count any excess distance outside box extents
@@ -27,7 +27,7 @@ public:
         return sq_dist <= sbb.radius() * sbb.radius();
     }
     template <typename T, int DIM>
-    static bool intersect(const Utils::BoundBox<T, DIM> &aabb1, const Utils::BoundBox<T, DIM> &aabb2) {
+    static bool intersect(const Geometry::BoundBox<T, DIM> &aabb1, const Geometry::BoundBox<T, DIM> &aabb2) {
         bool res = true;
         for (int i = 0; i < DIM; ++i) {
             res = res && (aabb1.minVertex(i) <= aabb2.maxVertex(i) && aabb1.maxVertex(i) >= aabb2.minVertex(i));
@@ -35,7 +35,7 @@ public:
         return res;
     }
     template <typename T, int DIM>
-    static bool intersect(const Utils::SphereBoundBox<T, DIM> &sbb1, const Utils::SphereBoundBox<T, DIM> &sbb2) {
+    static bool intersect(const Geometry::SphereBoundBox<T, DIM> &sbb1, const Geometry::SphereBoundBox<T, DIM> &sbb2) {
         return (sbb1.centroid - sbb2.centroid).norm() < (sbb1.radius() + sbb2.radius());
     }
 };
@@ -64,7 +64,7 @@ public:
         int idx = 0;
         for (auto it = begin; it != end; ++it, ++idx) {
             objects[idx] = std::forward<ObjFunc>(get_obj_func)(it);
-            Utils::SphereBoundBox<T, DIM> &sbb = objects[idx]->sbb;
+            Geometry::SphereBoundBox<T, DIM> &sbb = objects[idx]->sbb;
             max_radius = max_radius > sbb.radius() ? max_radius : sbb.radius();
         }
         // make sure grid size larger than largest object
@@ -73,14 +73,14 @@ public:
             updateObject(idx);
         }
     }
-    Utils::BoundBox<T, DIM> getBoundBox(const GridIndex &grid_idx) {
+    Geometry::BoundBox<T, DIM> getBoundBox(const GridIndex &grid_idx) {
         Eigen::Vector<T, DIM> min_vertex;
         Eigen::Vector<T, DIM> max_vertex;
         for (int i = 0; i < DIM; ++i) {
             min_vertex(i) = grid_idx(i) * grid_size(i);
             max_vertex(i) = (grid_idx(i) + 1) * grid_size(i);
         }
-        return Utils::BoundBox<T, DIM>(min_vertex, max_vertex);
+        return Geometry::BoundBox<T, DIM>(min_vertex, max_vertex);
     }
     void invalidateObject(int obj_id) {
         GridIndex g_id = object_array[obj_id];
@@ -115,13 +115,13 @@ public:
     }
 
 private:
-    void recursiveAddGrid(const GridIndex &grid_idx, const Utils::SphereBoundBox<T, DIM> &sbb, int obj_id, int dim) {
+    void recursiveAddGrid(const GridIndex &grid_idx, const Geometry::SphereBoundBox<T, DIM> &sbb, int obj_id, int dim) {
         if (dim == DIM)
             return;
         for (int i = -1; i <= 1; i += 2) {
             GridIndex g_idx = grid_idx;
             g_idx(dim) += i;
-            Utils::BoundBox<T, DIM> aabb = getBoundBox(g_idx);
+            Geometry::BoundBox<T, DIM> aabb = getBoundBox(g_idx);
             if (IntersectionHelper::intersect<T, DIM>(sbb, aabb)) {
                 object_array[obj_id].emplace_back(g_idx);
                 grid_array[g_idx].emplace_back(obj_id);

@@ -22,7 +22,7 @@ class MainEditorWindow : public QMainWindow {
 public:
     explicit MainEditorWindow(QWidget *parent = nullptr);
     void resizeEvent(QResizeEvent *event) override;
-    void addChildNode(QTreeWidgetItem *parent, Vernon::Primitive *prim);
+    void addChildNode(QTreeWidgetItem *parent, Vernon::Geometry::Primitive *prim);
     void clearHierarchy();
     void updateHierarchy();
     ~MainEditorWindow();

@@ -6,7 +6,6 @@ namespace Vernon {
 namespace Geometry {
 
 Cube::Cube() : PolygonMesh(), width(1.0), height(1.0), depth(1.0) {
-    trait = POLYGON_MESH;
     for (int i = 0; i < 8; ++i)
         addVertex(i, cube_vertex[i]);
     quadMesh();
@@ -14,7 +13,6 @@ Cube::Cube() : PolygonMesh(), width(1.0), height(1.0), depth(1.0) {
 }
 
 Cube::Cube(float w, float h, float d) : PolygonMesh(), width(w), height(h), depth(d) {
-    trait = POLYGON_MESH;
     cube_vertex[0] = Eigen::Vector3f(-width / 2.0, -height / 2.0, -depth / 2.0);
     cube_vertex[1] = Eigen::Vector3f(-width / 2.0, -height / 2.0, depth / 2.0);
     cube_vertex[2] = Eigen::Vector3f(width / 2.0, -height / 2.0, depth / 2.0);
@@ -31,7 +29,6 @@ Cube::Cube(float w, float h, float d) : PolygonMesh(), width(w), height(h), dept
 
 Cube::Cube(const Eigen::Vector3f &size, const Eigen::Vector3f &origin)
     : PolygonMesh(), width(size.x()), height(size.y()), depth(size.z()) {
-    trait = POLYGON_MESH;
     cube_vertex[0] =
         Eigen::Vector3f(origin.x() - size.x() / 2.0, origin.y() - size.y() / 2.0, origin.z() - size.z() / 2.0);
     cube_vertex[1] =

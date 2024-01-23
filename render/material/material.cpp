@@ -433,8 +433,7 @@ void MaterialLibrary::registerMaterial(const std::string &name, const std::share
 
 void MaterialLibrary::printMaterials() {
     for (auto it = material_library.begin(); it != material_library.end(); ++it) {
-        VernonLogging.getLogger("MaterialLib")
-            .VDebug("material name: {}, material type: {}", it->first, it->second->type);
+        VLogging.getLogger("MaterialLib").VDebug("material name: {}, material type: {}", it->first, it->second->type);
     }
 }
 
@@ -457,11 +456,11 @@ void MaterialLibrary::initMaterialLibrary() {
     material_library["VernonDefaultPBRMaterial"] = std::make_shared<PBRMaterial>();
 }
 
-MaterialLibrary::~MaterialLibrary() { VernonLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
+MaterialLibrary::~MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
 
 void MaterialLibrary::clearMaterialLibrary() { material_library.clear(); }
 
-MaterialLibrary::MaterialLibrary() { VernonLogging.getLogger("MaterialLib").VDebug("material construct"); }
+MaterialLibrary::MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material construct"); }
 
 } // namespace Render
 } // namespace Vernon

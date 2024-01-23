@@ -2,7 +2,6 @@
 #define MESH_H
 
 #include "geometry/primitive.h"
-#include "physics_engine/physical_element.h"
 #include "render/material/material.h"
 
 #include <iostream>
@@ -32,28 +31,52 @@ struct UVInfo {
 };
 
 struct EdgePair {
-    EdgePair(int vert_u, int vert_v) : u(vert_u), v(vert_v) {}
-    bool operator==(const EdgePair &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
-    bool operator<(const EdgePair &ep) const {
-        // if(abs(error - ep.error) < 1e-6){
-        //     if(u == ep.u)
-        //         return v < ep.v;
-        //     else
-        //         return u < ep.u;
-        // }
-        // else
-        return error < ep.error;
-    }
+    EdgePair() {}
+    EdgePair(int v1, int v2) : u(v1), v(v2) {}
     int u;
     int v;
     float length;
+};
+
+struct UndirectedEdge : public EdgePair {
+    UndirectedEdge() {}
+    UndirectedEdge(int v1, int v2) : EdgePair(v1, v2) {}
+    bool operator==(const UndirectedEdge &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
+    struct Hash {
+        size_t operator()(const UndirectedEdge &ue) const {
+            int v = ue.u > ue.v ? ue.v : ue.u;
+            int u = ue.u > ue.v ? ue.u : ue.v;
+            return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
+        }
+    };
+};
+
+struct DirectedEdge : public EdgePair {
+    DirectedEdge() {}
+    DirectedEdge(int v1, int v2) : EdgePair(v1, v2) {}
+    bool operator==(const DirectedEdge &ep) const { return (u == ep.u && v == ep.v); }
+    struct Hash {
+        size_t operator()(const DirectedEdge &de) const {
+            return static_cast<size_t>(de.u) << 32 | static_cast<size_t>(de.v);
+        }
+    };
+};
+
+struct QEMEdgePair : UndirectedEdge {
+    QEMEdgePair() {}
+    QEMEdgePair(int v1, int v2) : UndirectedEdge(v1, v2) {}
+    bool operator==(const QEMEdgePair &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
+    bool operator<(const QEMEdgePair &ep) const { return error < ep.error; }
+    struct Hash {
+        size_t operator()(const QEMEdgePair &qep) const {
+            int v = qep.u > qep.v ? qep.v : qep.u;
+            int u = qep.u > qep.v ? qep.u : qep.v;
+            return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
+        }
+    };
     Eigen::Vector3f newPos;
     float error;
     bool valid;
-};
-
-struct edgePairHash {
-    size_t operator()(const EdgePair &ep) const { return ep.u ^ ep.v; }
 };
 
 struct Grid {
@@ -66,9 +89,9 @@ struct VectorCmp {
     }
 };
 
-struct EdgePairHash {
-    size_t operator()(const EdgePair &ep) const { return std::hash<int>()(ep.u) ^ std::hash<int>()(ep.v); }
-};
+// struct EdgePairHash {
+//     size_t operator()(const EdgePair &ep) const { return std::hash<int>()(ep.u) ^ std::hash<int>()(ep.v); }
+// };
 
 struct Vector3iHash {
     size_t operator()(const Eigen::Vector3i &index) const {
@@ -202,14 +225,6 @@ struct MaterialGroup : public MeshGroup {
     MaterialGroup &operator=(const MaterialGroup &mg);
 
     std::shared_ptr<Render::Material> material;
-};
-
-struct PhysicalGroup : public MeshGroup {
-    PhysicalGroup();
-    PhysicalGroup(const PhysicalGroup &mg);
-    PhysicalGroup &operator=(const PhysicalGroup &mg);
-
-    std::shared_ptr<PhysicsEngine::PhysicalElement> sim_elem;
 };
 
 struct HeatFlowBasedMethod {

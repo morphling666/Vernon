@@ -6,32 +6,17 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-ElasticBody::ElasticBody(Utils::BoundBoxType type) {
-    trait = ELASTIC_BODY;
-    basic_elem = TRIANGULAR;
-    box_type = type;
-}
+ElasticBody::ElasticBody() : _mass(1.0f), _gravity(9.8f), basic_elem(TRIANGULAR) { _type = ELASTIC_BODY; }
 
-ElasticBody::ElasticBody(Geometry::Object *o, float m) {
-    obj = o;
-    mass = m;
-    trait = ELASTIC_BODY;
-    basic_elem = TRIANGULAR;
-}
-
-void ElasticBody::initStatus() {
-    if (!obj) {
-        VernonLogging.getLogger("ElasticBody").VWarning("object has not been initialized");
-        return;
-    }
-    dynamic_cast<Geometry::PolygonMesh *>(obj)->getVertices(particle);
+void ElasticBody::prepare() {
+    // dynamic_cast<Geometry::PolygonMesh *>(obj)->getVertices(particle);
     init_particle = particle;
     int size = particle.size();
     for (auto it = particle.begin(); it != particle.end(); ++it) {
-        force[it->first] = Eigen::Vector3f(0.0f, -mass * gravity, 0.0f);
+        force[it->first] = Eigen::Vector3f(0.0f, -_mass * _gravity, 0.0f);
         velocity[it->first] = Eigen::Vector3f::Zero();
     }
-    faces_index = dynamic_cast<Geometry::PolygonMesh *>(obj)->getFaceIndex();
+    // faces_index = dynamic_cast<Geometry::PolygonMesh *>(obj)->getFaceIndex();
     size_t faces = faces_index.size();
     for (size_t i = 0; i < faces; ++i) {
         size_t vert_size = faces_index[i].size();
@@ -52,17 +37,17 @@ void ElasticBody::initStatus() {
     }
 }
 
-void ElasticBody::resetStatus() {
+void ElasticBody::reset() {
     particle = init_particle;
-    dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_particle);
+    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(init_particle);
     for (auto it = init_particle.begin(); it != init_particle.end(); ++it) {
         int i = it->first;
         velocity[i].setZero();
-        force[i] = Eigen::Vector3f(0.0f, -mass * gravity, 0.0f);
+        force[i] = Eigen::Vector3f(0.0f, -_mass * _gravity, 0.0f);
     }
 }
 
-void ElasticBody::preprocessStatus(float delta_t) { StVKSolver(delta_t); }
+void ElasticBody::update(float delta_t) { StVKSolver(delta_t); }
 
 void ElasticBody::StVKSolver(float delta_t) {
     float lambda = 1000.0;
@@ -71,9 +56,9 @@ void ElasticBody::StVKSolver(float delta_t) {
     case TRIANGULAR: {
         for (auto it = particle.begin(); it != particle.end(); ++it) {
             int i = it->first;
-            velocity[i] += force[i] / mass * delta_t;
+            velocity[i] += force[i] / _mass * delta_t;
             particle[i] += velocity[i] * delta_t;
-            force[i] = Eigen::Vector3f(0.0f, -mass * gravity, 0.0f);
+            force[i] = Eigen::Vector3f(0.0f, -_mass * _gravity, 0.0f);
         }
         size_t face_size = faces_index.size();
         std::vector<Eigen::Matrix3f> F(face_size, Eigen::Matrix3f::Zero());
@@ -91,7 +76,7 @@ void ElasticBody::StVKSolver(float delta_t) {
             Eigen::Vector3f f1 = f.col(0);
             Eigen::Vector3f f2 = f.col(1);
             Eigen::Vector3f f0 = -f1 - f2;
-            VernonLogging.getLogger("ElasticBody").VDebug("f0={},f1={},f2={}", f0, f1, f2);
+            VLogging.getLogger("ElasticBody").VDebug("f0={},f1={},f2={}", f0, f1, f2);
             force[particle[i][0]] += f0;
             force[particle[i][1]] += f1;
             force[particle[i][2]] += f2;
@@ -101,41 +86,44 @@ void ElasticBody::StVKSolver(float delta_t) {
     case QUADRILATERAL:
     case TETRAHEDRAL:
     default:
-        VernonLogging.getLogger("ElasticBody").VWarning("Unknown FEM simulation elements");
+        VLogging.getLogger("ElasticBody").VWarning("Unknown FEM simulation elements");
     }
 }
 
-void ElasticBody::postprocessStatus() { dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(particle); }
+void ElasticBody::postprocessStatus() {
+    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(particle);
+}
 
-void ElasticBody::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {
-    if (pe->trait == CLOTH)
-        return;
+void ElasticBody::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
+    physics_material.collide(event, *this);
+}
+
+void ElasticBody::collide(const CollisionEvent &event, RigidBody &rigid_body) {
     float dampling = 1.0;
-    if (pe->trait == RIGID_BODY) {
-        std::shared_ptr<RigidBody> rigid = std::dynamic_pointer_cast<RigidBody>(pe);
-        Eigen::Vector3f centroid = rigid->sbb.getCenter();
-        float r = rigid->sbb.radius();
-        for (size_t i = 0; i < particle.size(); ++i) {
-            if (rigid->box_type == Utils::SPHERE_BOX) {
-                std::pair<Eigen::Vector3f, Eigen::Vector3f> collide; // = rigid->sbb.getNormal(particle[i]);
-                if (rigid->sbb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
-                    Eigen::Vector3f delta_v = collide.first / delta_t;
-                    delta_v *= dampling;
-                    velocity[i] += delta_v;
-                    particle[i] = centroid + r * collide.second;
-                }
-            } else if (rigid->box_type == Utils::AXIS_ALIGNED_BOX) {
-                std::pair<Eigen::Vector3f, Eigen::Vector3f> collide; // = rigid->aabb.getNormal(particle[i]);
-                if (rigid->aabb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
-                    Eigen::Vector3f delta_v = collide.first / delta_t;
-                    delta_v *= dampling;
-                    velocity[i] += delta_v;
-                    particle[i] += collide.first;
-                }
-            }
-        }
-    }
+    // Eigen::Vector3f centroid = rigid_body->sbb.getCenter();
+    // float r = rigid_body->sbb.radius();
+    // for (size_t i = 0; i < particle.size(); ++i) {
+    //     if (rigid_body->box_type == Utils::SPHERE_BOX) {
+    //         std::pair<Eigen::Vector3f, Eigen::Vector3f> collide; // = rigid->sbb.getNormal(particle[i]);
+    //         if (rigid_body->sbb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
+    //             Eigen::Vector3f delta_v = collide.first / delta_t;
+    //             delta_v *= dampling;
+    //             velocity[i] += delta_v;
+    //             particle[i] = centroid + r * collide.second;
+    //         }
+    //     } else if (rigid->box_type == Utils::AXIS_ALIGNED_BOX) {
+    //         std::pair<Eigen::Vector3f, Eigen::Vector3f> collide; // = rigid->aabb.getNormal(particle[i]);
+    //         if (rigid->aabb.isInBox(particle[i]) && velocity[i].dot(collide.second) < 0) {
+    //             Eigen::Vector3f delta_v = collide.first / delta_t;
+    //             delta_v *= dampling;
+    //             velocity[i] += delta_v;
+    //             particle[i] += collide.first;
+    //         }
+    //     }
+    // }
 }
+
+void ElasticBody::collide(const CollisionEvent &event, Cloth &cloth) {}
 
 } // namespace PhysicsEngine
 } // namespace Vernon
