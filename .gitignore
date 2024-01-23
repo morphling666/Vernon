@@ -1,6 +1,7 @@
 .DS_Store
 venv
 bin
+external/install
 *.o
 *.app
 .qmake*
