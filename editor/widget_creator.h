@@ -22,7 +22,8 @@ void createWidget(ReflectableType &&obj, QWidget *widget, QGridLayout *layout, i
 }
 
 // void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
-void createWidget(Primitive &primitive, QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr);
+void createWidget(Geometry::Primitive &primitive, QWidget *widget, QGridLayout *layout, int &row,
+                  VernonLocker *locker = nullptr);
 
 void createWidget(Geometry::Object &object, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker = nullptr);

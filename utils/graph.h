@@ -4,9 +4,9 @@
 #include <eigen3/Eigen/Eigen>
 #include <iostream>
 #include <memory>
+#include <queue>
 #include <unordered_map>
 #include <vector>
-#include <queue>
 
 namespace Vernon {
 
@@ -275,12 +275,10 @@ public:
         recursiveTopoSort(topo, in_degree, start);
         return std::move(topo);
     }
-    template<typename KeyType>
-    std::vector<NodeType> determinateTopologicalSort(std::function<KeyType(const NodeType&)> key_func) {
+    template <typename KeyType>
+    std::vector<NodeType> determinateTopologicalSort(std::function<KeyType(const NodeType &)> key_func) {
         struct KeyValue {
-            bool operator<(const KeyValue &kv) const {
-                return key < kv.key;
-            }
+            bool operator<(const KeyValue &kv) const { return key < kv.key; }
             KeyType key;
             NodeType value;
         };
@@ -336,13 +334,11 @@ private:
         }
         recursiveTopoSort(topo, in_degree, pre_start);
     }
-    template<typename KeyType>
+    template <typename KeyType>
     void recursiveDeterminateTopoSort(std::vector<NodeType> &topo, std::unordered_map<NodeType, int> &in_degree,
-            int start, std::function<KeyType(const NodeType&)> key_func) {
+                                      int start, std::function<KeyType(const NodeType &)> key_func) {
         struct KeyValue {
-            bool operator<(const KeyValue &kv) const {
-                return key < kv.key;
-            }
+            bool operator<(const KeyValue &kv) const { return key < kv.key; }
             KeyType key;
             NodeType value;
         };
@@ -369,6 +365,7 @@ private:
         }
         recursiveDeterminateTopoSort<KeyType>(topo, in_degree, pre_start, key_func);
     }
+
 protected:
     std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> succ_nodes;
     std::unordered_map<NodeType, std::unordered_map<NodeType, GraphNode<NodeType> *>> pred_nodes;

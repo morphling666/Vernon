@@ -5,13 +5,13 @@
 namespace Vernon {
 namespace Geometry {
 Sphere::Sphere() : PolygonMesh(), latitude_level(24), longitude_level(12), radius(0.6) {
-    centroid.setZero();
+    _centroid.setZero();
     generateShpere();
 }
 
 Sphere::Sphere(float r, const Eigen::Vector3f &origin)
     : PolygonMesh(), latitude_level(24), longitude_level(12), radius(r) {
-    centroid = origin;
+    _centroid = origin;
     generateShpere();
 }
 

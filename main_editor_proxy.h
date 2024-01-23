@@ -104,7 +104,7 @@ public:
     void render();
     void resize(int w, int h);
     void switchEditMode(MainEditorState mode);
-    inline std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjects() { return scene->getObjects(); }
+    std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjects() { return scene->getObjects(); }
     int checkObjectHit(const Eigen::Vector2f &screen_pos);
     std::pair<int, int> checkVertexHit(const Eigen::Vector2f &screen_pos);
     std::pair<int, uint64_t> checkEdgeHit(const Eigen::Vector2f &screen_pos);
@@ -151,7 +151,7 @@ private:
     void editorConfigClear();
     void modelingModeConfig();
     void simulationModeConfig();
-    bool rayIntersection(const Utils::Ray3f &ray);
+    bool rayIntersection(const Geometry::Ray3f &ray);
     Eigen::Vector3f screenSpaceToGlobal(const Eigen::Vector3f &screen_pos);
     Eigen::Vector2f globalSpaceToScreen(const Eigen::Vector3f &position);
     bool tryToSelectObject(const Eigen::Vector2f &screen_pos, bool increment = false);
@@ -210,7 +210,7 @@ private:
     // MainEditorState cur_state;
     std::unique_ptr<Scene> scene;
     std::unique_ptr<CoordinateComponentor> coordinator;
-    std::unique_ptr<PrimitiveGroup> tmp_primitive_group;
+    std::unique_ptr<Geometry::PrimitiveGroup> tmp_primitive_group;
 
     std::unique_ptr<Stroke> active_stroke;
 

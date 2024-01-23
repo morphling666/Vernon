@@ -4,6 +4,7 @@
 #include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
+namespace Geometry {
 
 class ImplicitSurface {
 public:
@@ -104,11 +105,11 @@ public:
             }
         }
         float distance = (v - centers[idx]).dot(normals[idx]);
-        //        Eigen::Vector3f z = v - distance * normals[idx];
-        //        if(HausdorffDistance(z) < 0.2){
-        //            return distance;
-        //        }else
-        //            return NAN;
+        // Eigen::Vector3f z = v - distance * normals[idx];
+        // if(HausdorffDistance(z) < 0.2){
+        //     return distance;
+        // }else
+        //     return NAN;
         if (minDist < 0.2) {
             return distance;
         } else
@@ -128,6 +129,7 @@ private:
     std::vector<Eigen::Vector3f> centers;
 };
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

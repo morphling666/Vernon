@@ -1,5 +1,5 @@
-#include "macro.h"
 #include "sample_algorithm.h"
+#include "macro.h"
 using namespace std;
 using namespace Eigen;
 

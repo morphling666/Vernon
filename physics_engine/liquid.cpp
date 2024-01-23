@@ -20,25 +20,6 @@ WaveRectangle::WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::V
     bottom_center = (bottom_left_ + bottom_right) / 2.0;
 }
 
-WaveRectangle::WaveRectangle(const WaveRectangle &rec) {
-    width = rec.width;
-    height = rec.height;
-    bottom_center = rec.bottom_center;
-    bottom_left = rec.bottom_left;
-    top_right = rec.top_right;
-    height_dir = rec.height_dir;
-}
-
-WaveRectangle &WaveRectangle::operator=(const WaveRectangle &rec) {
-    width = rec.width;
-    height = rec.height;
-    bottom_center = rec.bottom_center;
-    bottom_left = rec.bottom_left;
-    top_right = rec.top_right;
-    height_dir = rec.height_dir;
-    return *this;
-}
-
 WavePacket::WavePacket() {}
 
 WavePacket::WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, float a,
@@ -49,37 +30,6 @@ WavePacket::WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, cons
     Xpg = 0.0;
     Xg = 0.0;
     wave_length = 3.0 * lambda();
-}
-
-WavePacket::WavePacket(const WavePacket &wave) {
-    amplitude = wave.amplitude;
-    min_wavenumber = wave.min_wavenumber;
-    max_wavenumber = wave.max_wavenumber;
-    wavenumber = wave.wavenumber;
-    surface_tension = wave.surface_tension;
-    gravity = wave.gravity;
-    water_density = wave.water_density;
-    extent = wave.extent;
-    p1 = wave.p1;
-    p2 = wave.p2;
-    Xpg = wave.Xpg;
-    wave_length = wave.wave_length;
-}
-
-WavePacket &WavePacket::operator=(const WavePacket &wave) {
-    amplitude = wave.amplitude;
-    min_wavenumber = wave.min_wavenumber;
-    max_wavenumber = wave.max_wavenumber;
-    wavenumber = wave.wavenumber;
-    surface_tension = wave.surface_tension;
-    gravity = wave.gravity;
-    water_density = wave.water_density;
-    extent = wave.extent;
-    p1 = wave.p1;
-    p2 = wave.p2;
-    Xpg = wave.Xpg;
-    wave_length = wave.wave_length;
-    return *this;
 }
 
 float WavePacket::lambda() { return 2.0 * PI / wavenumber; }
@@ -198,19 +148,11 @@ void WavePacket::updatePacket(float delta_t, float new_height, int N, WavePacket
     }
 }
 
-Liquid::Liquid(Utils::BoundBoxType type) {
-    trait = FLUID;
-    box_type = type;
-}
+Liquid::Liquid() { _type = FLUID; }
 
-Liquid::Liquid(Geometry::Object *o) {
-    trait = FLUID;
-    obj = dynamic_cast<Geometry::Plane *>(o);
-}
-
-void Liquid::initStatus() {
-    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
-    plane->getVertices(particle);
+void Liquid::prepare() {
+    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // plane->getVertices(particle);
     init_particle = particle;
     int id = allocatePacketID();
     WaveRectangle rec(Eigen::Vector3f(-1, 0, -1), Eigen::Vector3f(1, 0, 1), Eigen::Vector3f(0, 0, 1));
@@ -221,11 +163,11 @@ void Liquid::initStatus() {
     //    packets[id] = WavePacket(rec1, Vector3f(-29.1, 0, 1), Vector3f(-28.9, 0, 1), 6.0, 0.02, 0.08, 0.072);
 }
 
-void Liquid::resetStatus() {
+void Liquid::reset() {
     particle = init_particle;
     packet_id_usage.clear();
     packets.clear();
-    dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(particle);
+    // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(particle);
 }
 
 float Liquid::evalPhi(float u, float v) {
@@ -300,7 +242,7 @@ void Liquid::emitWavePacket(int num, float v, float delta_t) {
     prev_x = prev_x + v * delta_t;
 }
 
-void Liquid::preprocessStatus(float delta_t) {
+void Liquid::update(float delta_t) {
     // cout<<"times="<<delta_t<<endl;
     emitWavePacket(1, 100.0, delta_t);
     int size = packets.size();
@@ -321,11 +263,17 @@ void Liquid::preprocessStatus(float delta_t) {
     subdividePacket(delta_t);
 }
 
-void Liquid::collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t) {}
+void Liquid::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
+    physics_material.collide(event, *this);
+}
+
+void Liquid::collide(const CollisionEvent &event, RigidBody &rigid_body) {}
+
+void Liquid::collide(const CollisionEvent &event, Cloth &cloth) {}
 
 void Liquid::postprocessStatus() {
-    Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
-    plane->updateVertex(particle);
+    // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
+    // plane->updateVertex(particle);
 }
 
 } // namespace PhysicsEngine

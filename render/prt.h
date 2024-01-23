@@ -1,7 +1,7 @@
 #ifndef PRT_H
 #define PRT_H
 
-#include "geometry/mesh/HalfEdge.h"
+#include "geometry/mesh/half_edge.h"
 #include "macro.h"
 #include <eigen3/Eigen/Eigen>
 #include <unordered_map>

@@ -1,8 +1,8 @@
 CC:=gcc
 CXX:=g++
-CXX_FLAGS:=-std=c++17 -O3 -I. -I../.. -I/usr/local/Cellar/opencv/4.8.0_1/include/opencv4/ -L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
+CXX_FLAGS:=-std=c++17 -O3 -g -I. -I../.. -I/usr/local/Cellar/opencv/4.8.0_1/include/opencv4/ -L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 
-TARGET:=eigen_test bvh_test graph_test base64_test boundbox_test string_utils_test transform_test view_field_test thread_pool_test spatial_hashing_test
+TARGET:=eigen_test bvh_test graph_test base64_test boundbox_test string_utils_test transform_test view_field_test thread_pool_test spatial_hashing_test memento_test tree_system_test
 
 PHONG: $(TARGET)
 eigen_test: eigen_test.cpp
@@ -33,6 +33,12 @@ thread_pool_test: thread_pool_test.cpp ../parallel.cpp
 	$(CXX) -o $@ $(CXX_FLAGS) $^
 
 spatial_hashing_test: spatial_hashing_test.cpp
+	$(CXX) -o $@ $(CXX_FLAGS) $^
+
+memento_test: memento_test.cpp
+	$(CXX) -o $@ $(CXX_FLAGS) $^
+
+tree_system_test: tree_system_test.cpp
 	$(CXX) -o $@ $(CXX_FLAGS) $^
 
 clean:

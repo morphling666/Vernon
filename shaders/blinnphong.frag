@@ -279,7 +279,7 @@ void main()
     vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
     //visibility = simpleShadowMap(progCoord);
     //visibility = PCF(progCoord, texelSize.x);
-    // visibility = PCSS(progCoord);
+    //visibility = PCSS(progCoord);
     vec3 color = blinnPhong();
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 

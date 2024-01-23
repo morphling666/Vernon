@@ -1,17 +1,14 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
+#include "physics_engine/physics_material.h"
 #include "primitive.h"
-
 namespace Vernon {
-
-class Scene;
 
 enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
 
 namespace Geometry {
 
-enum ObjectTrait { PARAMATIC_CURVE, PARAMATIC_SURFACE, TRIANGLE_MESH, POLYGON_MESH, VOXEL_MESH };
 enum BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
 enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
@@ -19,9 +16,9 @@ class Coordinator;
 class Cube;
 class Rotator;
 
-struct ObjectIntersection : public Utils::Intersection {
-    ObjectIntersection() : Intersection() { type = Utils::OBJECT_INTERSECTION; }
-    ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = Utils::OBJECT_INTERSECTION; }
+struct ObjectIntersection : public Intersection {
+    ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
+    ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
     std::string obj_name;
 };
 
@@ -30,45 +27,43 @@ struct SurfaceObjectRelation : public SurfaceRelation {
     std::vector<std::string> obj_name;
 };
 
-class Object : public Primitive {
+class Object {
 public:
     ENABLE_ALL_REFLECTION(Object)
-    Object(Utils::TransformTreeSystem<Primitive> *sys = nullptr);
+    Object(const std::shared_ptr<Primitive> &shape = nullptr);
+    Object(const std::string &name, const std::shared_ptr<Primitive> &shape = nullptr);
     Object(const Object &obj);
     Object &operator=(const Object &obj);
-    virtual void render(Scene *scene) {}
-    virtual void renderSilhouette(Scene *scene) {}
-    virtual void generateUV();
-    virtual void smooth(int level, bool is_global);
-    virtual void subdivision(SubdivisionType type, int level);
-    virtual void generateLOD(int level);
-    // 0 is opaque, 0~1 is transparency
-    bool isTransparent() { return _transparency > 1e-6; }
-    void change_status(bool colide, bool frez) {
-        _colidable = colide;
-        _freeze = frez;
-    }
+    virtual void render(Scene *scene);
+    std::string &name() { return _name; }
+    const std::string &name() const { return _name; }
     bool &colidable() { return _colidable; }
     bool &freeze() { return _freeze; }
-    float &transparency() { return _transparency; }
+    std::shared_ptr<Primitive> &shape() { return _shape; }
+    const std::shared_ptr<Primitive> &shape() const { return _shape; }
+    std::shared_ptr<Collider3f> &collider() { return _collider; }
+    const std::shared_ptr<Collider3f> &collider() const { return _collider; }
     virtual ~Object() {}
-    ObjectTrait trait;
 
 protected:
+    std::string _name;
+    std::shared_ptr<Primitive> _shape;
+    std::shared_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
+    std::shared_ptr<Collider3f> _collider;
     bool _colidable;
     bool _freeze;
-    float _transparency;
 };
 
 } // namespace Geometry
 
 CLASS_REFLECTION(Geometry::Object)
-INHERIT(BASE_CLASS(Primitive))
 FIELD_BEGIN(Object)
-FIELD(colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
-FIELD(freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
-FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
+FIELD(_name, Geometry::Object, PROPERTY("Hint", "Name"))
+FIELD(_colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
+FIELD(_freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
 FIELD_END CLASS_REFLECTION_END
+
+// FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))
 
 } // namespace Vernon
 #endif

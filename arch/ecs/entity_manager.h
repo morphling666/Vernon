@@ -151,8 +151,7 @@ public:
             }
         }
     }
-    template <typename T> 
-    bool hasComponent(Entity entity) {
+    template <typename T> bool hasComponent(Entity entity) {
         if (entity_to_arche_id.count(entity)) {
             ArhceTypeID arche_id = entity_to_arche_id[entity];
             return arche_id_to_arche[arche_id]->hasComponent<T>();

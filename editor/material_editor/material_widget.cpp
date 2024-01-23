@@ -46,7 +46,7 @@ void MaterialWidget::initializeGL() {
         sphere->scaleFromCentroid(Eigen::Vector3f(0.4, 0.4, 0.4));
         // shared_ptr<Sphere> sphere = make_shared<Sphere>(Eigen::Vector3f::Zero(), 0.4);
 
-        scene->AddObject(sphere);
+        scene->addObject(std::make_shared<Geometry::Object>(sphere));
     }
 }
 

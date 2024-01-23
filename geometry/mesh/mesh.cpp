@@ -1,6 +1,4 @@
 #include "polygon_mesh.h"
-using namespace std;
-using namespace Eigen;
 
 namespace Vernon {
 
@@ -28,17 +26,11 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
     return res;
 }
 
-MeshGroup::MeshGroup() {
-    // material.reset(MaterialFactory::makeInstance("VernonDefaultMaterial"));
-    // material = MaterialFactory::material_library["VernonDefaultMaterial"];
-    // sim_elem = make_unique<PhysicalElement>();
-}
+MeshGroup::MeshGroup() {}
 
 MeshGroup::MeshGroup(const MeshGroup &mg) {
     face_index = mg.face_index;
     vertex_index = mg.vertex_index;
-    // material = mg.material;
-    // sim_elem = mg.sim_elem;
     subdivision_level = mg.subdivision_level;
     smooth_level = mg.smooth_level;
 }
@@ -46,17 +38,12 @@ MeshGroup::MeshGroup(const MeshGroup &mg) {
 MeshGroup &MeshGroup::operator=(const MeshGroup &mg) {
     face_index = mg.face_index;
     vertex_index = mg.vertex_index;
-    // material = mg.material;
-    // sim_elem = mg.sim_elem;
     subdivision_level = mg.subdivision_level;
     smooth_level = mg.smooth_level;
     return *this;
 }
 
-MaterialGroup::MaterialGroup() {
-    // material = MaterialFactory::material_library["VernonDefaultMaterial"];
-    material = Render::MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
-}
+MaterialGroup::MaterialGroup() { material = Render::MaterialLibrary::instance().getMaterial("VernonDefaultMaterial"); }
 
 MaterialGroup::MaterialGroup(const MaterialGroup &mg) {
     face_index = mg.face_index;
@@ -72,25 +59,6 @@ MaterialGroup &MaterialGroup::operator=(const MaterialGroup &mg) {
     vertex_index = mg.vertex_index;
     material = mg.material;
     // sim_elem = mg.sim_elem;
-    subdivision_level = mg.subdivision_level;
-    smooth_level = mg.smooth_level;
-    return *this;
-}
-
-PhysicalGroup::PhysicalGroup() {}
-
-PhysicalGroup::PhysicalGroup(const PhysicalGroup &mg) {
-    face_index = mg.face_index;
-    vertex_index = mg.vertex_index;
-    sim_elem = mg.sim_elem;
-    subdivision_level = mg.subdivision_level;
-    smooth_level = mg.smooth_level;
-}
-
-PhysicalGroup &PhysicalGroup::operator=(const PhysicalGroup &mg) {
-    face_index = mg.face_index;
-    vertex_index = mg.vertex_index;
-    sim_elem = mg.sim_elem;
     subdivision_level = mg.subdivision_level;
     smooth_level = mg.smooth_level;
     return *this;

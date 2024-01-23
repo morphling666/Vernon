@@ -162,16 +162,16 @@ bool Delaunay3D::outsideTriangulation(int v_id) {
 }
 
 void Delaunay3D::giantTetrahedronImpl() {
-    Utils::BoundBox3f box(points.begin(), points.end());
+    Geometry::BoundBox3f box(points.begin(), points.end());
     // normal.x() * (x-box.maxVertex.x()) + normal.y() * (y-box.maxVertex.y()) + normal.z() * (z-box.maxVertex.z())=0;
     Eigen::Vector3f giant_tetra_vertex[4];
-    giant_tetra_vertex[0] = box.minVertex;
-    float z = box.length(0) + box.length(1) + box.maxVertex.z();
-    giant_tetra_vertex[1] = Eigen::Vector3f(box.minVertex.x(), box.minVertex.y(), z);
-    float x = box.length(1) + box.length(2) + box.maxVertex.x();
-    giant_tetra_vertex[2] = Eigen::Vector3f(x, box.minVertex.y(), box.minVertex.z());
-    float y = box.length(0) + box.length(2) + box.maxVertex.y();
-    giant_tetra_vertex[3] = Eigen::Vector3f(box.minVertex.x(), y, box.minVertex.z());
+    giant_tetra_vertex[0] = box.minVertex();
+    float z = box.length(0) + box.length(1) + box.maxVertex().z();
+    giant_tetra_vertex[1] = Eigen::Vector3f(box.minVertex().x(), box.minVertex().y(), z);
+    float x = box.length(1) + box.length(2) + box.maxVertex().x();
+    giant_tetra_vertex[2] = Eigen::Vector3f(x, box.minVertex().y(), box.minVertex().z());
+    float y = box.length(0) + box.length(2) + box.maxVertex().y();
+    giant_tetra_vertex[3] = Eigen::Vector3f(box.minVertex().x(), y, box.minVertex().z());
 
     Eigen::Vector3f center =
         (giant_tetra_vertex[0] + giant_tetra_vertex[1] + giant_tetra_vertex[2] + giant_tetra_vertex[3]) / 4;

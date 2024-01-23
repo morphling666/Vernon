@@ -4,7 +4,9 @@
 #include "boundbox.h"
 #include "implicit_surface.h"
 #include <iostream>
+
 namespace Vernon {
+namespace Geometry {
 
 enum SurfaceRelationType { ABOVE, INTERSECT, BELOW };
 
@@ -31,9 +33,9 @@ public:
         distance = normal.dot(point);
     }
     float compute(const Eigen::Vector3f &v) override { return normal.dot(v) - distance; }
-    template <typename T> SurfaceRelationType checkCollision(const Utils::BoundBox3<T> &box) {
-        Eigen::Vector3<T> center = box.centroid;
-        Eigen::Vector3<T> extents = box.maxVertex - box.centroid;
+    template <typename T> SurfaceRelationType checkCollision(const BoundBox3<T> &box) {
+        const Eigen::Vector3<T> &center = box.center();
+        Eigen::Vector3<T> extents = box.maxVertex() - box.center();
         const float r = extents.x() * std::abs(normal.x()) + extents.y() * std::abs(normal.y()) +
                         extents.z() * std::abs(normal.z());
         float dist = compute(center);
@@ -51,9 +53,10 @@ public:
             return ABOVE;
         return INTERSECT;
     }
-    void printPlaneSurface() {
-        std::cout << "normal=" << normal << std::endl;
-        std::cout << "dist=" << distance << std::endl;
+    friend std::ostream &operator<<(std::ostream &o, const PlaneSurface &surface) {
+        o << "normal=" << surface.normal << std::endl;
+        o << "distance=" << surface.distance << std::endl;
+        return o;
     }
     ~PlaneSurface() {}
     // distance to origin
@@ -62,7 +65,7 @@ public:
 };
 
 struct ViewField {
-    template <typename T> SurfaceRelationType checkCollision(const Utils::BoundBox3<T> &box) {
+    template <typename T> SurfaceRelationType checkCollision(const BoundBox3<T> &box) {
         if (near_plane.checkCollision(box) == ABOVE || far_plane.checkCollision(box) == ABOVE ||
             left_plane.checkCollision(box) == ABOVE || right_plane.checkCollision(box) == ABOVE ||
             top_plane.checkCollision(box) == ABOVE || bottom_plane.checkCollision(box) == ABOVE)
@@ -97,6 +100,7 @@ struct ViewField {
 using RegionSelectFunction =
     std::function<void(ViewField &, SurfaceRelation &, std::function<bool(SurfaceRelationType)>)>;
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

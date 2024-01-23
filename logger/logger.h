@@ -95,6 +95,7 @@ public:
         loggers[name] = std::make_unique<Logger>(name);
         return *loggers[name];
     }
+
 private:
     Logging() {}
     std::unordered_map<std::string_view, std::unique_ptr<Logger>> loggers;

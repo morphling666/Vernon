@@ -2,8 +2,7 @@
 #define CLOTH_H
 
 #include "geometry/mesh/mesh.h"
-#include "geometry/object.h"
-#include "physical_element.h"
+#include "physics_material.h"
 
 namespace Vernon {
 
@@ -11,24 +10,27 @@ namespace PhysicsEngine {
 
 enum SolverType { IMPLICIT, PBD };
 
-struct RigidBody;
-
-class Cloth : public PhysicalElement {
+class Cloth : public PhysicsMaterial {
 public:
-    Cloth(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
-    Cloth(Geometry::Object *o, SolverType st = IMPLICIT);
-    void initStatus();
-    void resetStatus();
-    void preprocessStatus(float delta_t);
-    void setElaticity(float k) { elasticity = k; }
-    void implicitClothSolver(float delta_t);
-    void PBDSolver(float delta_t);
-    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
+    Cloth();
+    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Cloth>(*this); }
+    void prepare() override;
+    void reset() override;
+    void update(float delta_t) override;
+    float &elasticity() { return _elasticity; }
+    float &mass() { return _mass; }
+    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
+    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
+    void collide(const CollisionEvent &event, Cloth &cloth) override;
     void postprocessStatus();
     ~Cloth() {}
-    float elasticity = 24.0f;
-    float mass = 0.1;
-    SolverType solver_type = IMPLICIT;
+
+protected:
+    void implicitClothSolver(float delta_t);
+    void PBDSolver(float delta_t);
+    float _elasticity;
+    float _mass;
+    SolverType solver_type;
     std::vector<EdgePair> edges;
     std::unordered_map<int, Eigen::Vector3f> points;
     std::unordered_map<int, Eigen::Vector3f> init_points;

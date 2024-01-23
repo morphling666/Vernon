@@ -44,27 +44,26 @@ std::ostream &Logger::getStream() {
 //                   "%FT%TZ", std::gmtime(&time));
 //     std::cout << timeString << '\n';
 // }
- 
+
 // int main()
 // {
 //     std::time_t t = std::time(nullptr);
 //     char mbstr[100];
- 
+
 //     if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&t)))
 //         std::cout << mbstr << '\n';
- 
+
 //     std::locale::global(std::locale("ja_JP.utf8"));
 //     if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&t)))
 //         std::cout << mbstr << '\n';
- 
+
 //     utcExample();
 // }
-
 
 std::string Logger::getCurrentTimeString() {
     std::time_t t = std::time(nullptr);
     char mbstr[100];
- 
+
     if (std::strftime(mbstr, sizeof(mbstr), "%A %c", std::localtime(&t)))
         return std::string(mbstr);
     return "";

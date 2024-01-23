@@ -2,12 +2,13 @@
 
 namespace Vernon {
 // void createWidget(QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker = nullptr) override;
-void createWidget(Primitive &primitive, QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
+void createWidget(Geometry::Primitive &primitive, QWidget *widget, QGridLayout *layout, int &row,
+                  VernonLocker *locker) {
     VernonLocker *identifier = new VernonLocker("Identifier", widget);
     identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     layout->addWidget(identifier, row, 0, 1, 4);
     ++row;
-    if (TypeInfo<Primitive>::isMember("name")) {
+    if (TypeInfo<Geometry::Primitive>::isMember("name")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "name", primitive, widgets);
         QLabel *label = createLabel(widget, "Name");
@@ -28,7 +29,7 @@ void createWidget(Primitive &primitive, QWidget *widget, QGridLayout *layout, in
     identifier->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     layout->addWidget(trans, row, 0, 1, 4);
     ++row;
-    if (TypeInfo<Primitive>::isMember("coord_mode")) {
+    if (TypeInfo<Geometry::Primitive>::isMember("coord_mode")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "coord_mode", primitive, widgets);
         QLabel *label = createLabel(widget, "Coordinate");
@@ -55,7 +56,7 @@ void createWidget(Primitive &primitive, QWidget *widget, QGridLayout *layout, in
 }
 
 void createWidget(Geometry::Object &object, QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    createWidget(dynamic_cast<Primitive &>(object), widget, layout, row, locker);
+    createWidget(dynamic_cast<Geometry::Primitive &>(object), widget, layout, row, locker);
     if (TypeInfo<Geometry::Object>::isMember("colidable")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         createWidgets(widget, "colidable", object, widgets);
@@ -91,24 +92,24 @@ void createWidget(Geometry::Object &object, QWidget *widget, QGridLayout *layout
         createWidgets(widget, "transparency", object, widgets);
         QLabel *label = createLabel(widget, "Transparency");
         layout->addWidget(label, row, 0, 1, 1);
-        int i = 1;
-        for (auto &w : widgets) {
-            if (w.first == Vernon_HorizontalSlider) {
-                static_cast<VernonSlider *>(w.second)->value_changed_handler = [&](int val) {
-                    object.transparency() = static_cast<float>(val) / 255.0f;
-                };
-                static_cast<VernonSlider *>(w.second)->setValue(object.transparency() * 255);
-                layout->addWidget(w.second, row, i, 1, 2);
-            }
-            ++i;
-        }
-        ++row;
+        // int i = 1;
+        // for (auto &w : widgets) {
+        //     if (w.first == Vernon_HorizontalSlider) {
+        //         static_cast<VernonSlider *>(w.second)->value_changed_handler = [&](int val) {
+        //             object.transparency() = static_cast<float>(val) / 255.0f;
+        //         };
+        //         static_cast<VernonSlider *>(w.second)->setValue(object.transparency() * 255);
+        //         layout->addWidget(w.second, row, i, 1, 2);
+        //     }
+        //     ++i;
+        // }
+        // ++row;
     }
 }
 
 void createWidget(Geometry::HalfEdgeVertex &vertex, QWidget *widget, QGridLayout *layout, int &row,
                   VernonLocker *locker) {
-    createWidget(dynamic_cast<Primitive &>(vertex), widget, layout, row, locker);
+    createWidget(dynamic_cast<Geometry::Primitive &>(vertex), widget, layout, row, locker);
     if (TypeInfo<Geometry::HalfEdgeVertex>::isMember("position")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         QLabel *label = createLabel(widget, "Position");
@@ -127,14 +128,14 @@ void createWidget(Geometry::HalfEdgeVertex &vertex, QWidget *widget, QGridLayout
 }
 
 void createWidget(Geometry::MeshEdge &edge, QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    createWidget(dynamic_cast<Primitive &>(edge), widget, layout, row, locker);
+    createWidget(dynamic_cast<Geometry::Primitive &>(edge), widget, layout, row, locker);
     QLabel *label = createLabel(widget, "Boundry: " + std::to_string(edge.isBoundary()));
     layout->addWidget(label, row, 0, 1, 1);
     ++row;
 }
 
 void createWidget(Geometry::HalfEdgeFace &face, QWidget *widget, QGridLayout *layout, int &row, VernonLocker *locker) {
-    createWidget(dynamic_cast<Primitive &>(face), widget, layout, row, locker);
+    createWidget(dynamic_cast<Geometry::Primitive &>(face), widget, layout, row, locker);
     if (TypeInfo<Geometry::HalfEdgeFace>::isMember("normal")) {
         std::vector<std::pair<VernonWidgetType, QWidget *>> widgets;
         QLabel *label = createLabel(widget, "Normal");
@@ -157,7 +158,7 @@ void createWidget(Geometry::PolygonMesh &mesh, QWidget *widget, QGridLayout *lay
     QLabel *vertex_label = createLabel(widget, "Vertex Number: " + std::to_string(mesh.getVertices().size()));
     layout->addWidget(vertex_label, row, 0, 1, 2);
     ++row;
-    QLabel *edge_label = createLabel(widget, "Edge Number: " + std::to_string(mesh.getUniqueEdges().size()));
+    QLabel *edge_label = createLabel(widget, "Edge Number: " + std::to_string(mesh.getUndirectedEdges().size()));
     layout->addWidget(edge_label, row, 0, 1, 2);
     ++row;
     QLabel *face_label = createLabel(widget, "Face Number: " + std::to_string(mesh.getFaces().size()));

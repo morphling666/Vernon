@@ -3,7 +3,7 @@
 using namespace Vernon;
 class A {
 public:
-    A(): val(10) {}
+    A() : val(10) {}
     friend std::ostream &operator<<(std::ostream &o, const A &a) {
         o << a.val;
         return o;
