@@ -2,6 +2,7 @@
 venv
 bin
 external/install
+Makefile
 *.o
 *.app
 .qmake*
