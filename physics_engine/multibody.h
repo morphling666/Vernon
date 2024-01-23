@@ -3,7 +3,7 @@
 #define MULTIBODY_H
 
 //#include "math/symbolic/symbolic.h"
-#include "kinematics/joint.h"
+#include "kinematics/skeleton.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
@@ -24,6 +24,7 @@ struct JointParam {
     Eigen::MatrixXf Si;
     Eigen::MatrixXf Ti;
 };
+
 class MultiBody {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
@@ -41,22 +42,42 @@ public:
     void setForce(const std::string &joint_name, const Eigen::VectorXf &force);
     void step(float delta_t);
     void updateConfiguration(const Eigen::VectorXf &q);
-
+    void collisionDetection();
+    void collisionResponse(const Eigen::VectorXf &q_dot_dot, const Eigen::VectorXf &q_dot, const Eigen::VectorXf &q);
+    void initializeState();
+    // Render::CustomedRenderPass render_pass;
 protected:
     JointParam calcJointParam(int joint_id, const Eigen::VectorXf &q, const Eigen::VectorXf &q_dot);
     Eigen::MatrixXf calcH(const Eigen::VectorXf &q_dot, const Eigen::VectorXf &q);
     Kinematics::Skeleton *_skeleton;
-    std::unordered_map<int, Utils::Transform> origin_joint_transform;
-    std::unordered_map<int, Utils::Transform> origin_link_transform;
+    std::unordered_map<int, Utils::Transformf> origin_joint_transform;
+    std::unordered_map<int, Utils::Transformf> origin_link_transform;
     std::vector<int> joint_start_index;
+    // configuration space
+    // q
     Eigen::VectorXf joint_position;
+    // q_dot
     Eigen::VectorXf joint_velocity;
+    // q_dot_dot
     Eigen::VectorXf joint_accelerate;
+    // tau
     Eigen::VectorXf joint_force;
+    // external force
+    std::vector<Eigen::Vector<float, 6>> external_force;
+    // motion vector
+    // accelerate
+    std::vector<Eigen::Vector<float, 6>> joint_acc;
+    // velocity
+    std::vector<Eigen::Vector<float, 6>> joint_vel;
+
     std::vector<Eigen::Matrix<float, 6, 6>> I;
     std::vector<Eigen::Matrix<float, 6, 6>> XT;
     // X[i][j] indicate motion vector sptial transform i to j
     std::vector<std::vector<Eigen::Matrix<float, 6, 6>>> X;
+    // 6 x dot matrix
+    std::vector<Eigen::MatrixXf> J;
+    // 6 x dot matrix
+    std::vector<Eigen::MatrixXf> J_dot;
 };
 
 } // namespace PhysicsEngine

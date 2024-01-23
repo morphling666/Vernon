@@ -8,10 +8,11 @@ set(CMAKE_AUTORCC OFF)
 
 file(GLOB BASE_SOURCE *.cpp)
 file(GLOB ALGORITHM_SOURCE algorithm/*.cpp)
+file(GLOB COMMON_SOURCE common/*.cpp)
 file(GLOB MESH_SOURCE mesh/*.cpp)
 file(GLOB VORONOI_SOURCE voronoi/*.cpp)
 
-add_library(geometry STATIC ${BASE_SOURCE} ${ALGORITHM_SOURCE} ${MESH_SOURCE} ${VORONOI_SOURCE})
+add_library(geometry STATIC ${BASE_SOURCE} ${ALGORITHM_SOURCE} ${COMMON_SOURCE} ${MESH_SOURCE} ${VORONOI_SOURCE})
 #add_library(geometry SHARED ${BASE_SOURCE} ${MESH_SOURCE} ${VORONOI_SOURCE})
 
 if (${USE_QT_UI})

@@ -3,7 +3,7 @@
 
 #include "geometry/mesh/mesh.h"
 #include "geometry/object.h"
-#include "physical_element.h"
+#include "physics_material.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
@@ -14,8 +14,6 @@ struct WaveRectangle {
     WaveRectangle();
     WaveRectangle(const Eigen::Vector3f &bottom_left_, const Eigen::Vector3f &top_right_,
                   const Eigen::Vector3f &ref_dir);
-    WaveRectangle(const WaveRectangle &rec);
-    WaveRectangle &operator=(const WaveRectangle &rec);
     float width;
     float height;
     Eigen::Vector3f bottom_center;
@@ -29,8 +27,6 @@ struct WavePacket {
     WavePacket();
     WavePacket(const WaveRectangle &rec, const Eigen::Vector3f &v1, const Eigen::Vector3f &v2, float a, float k_min,
                float k_max, float delta, float g = 9.8, float rou = 1.0);
-    WavePacket(const WavePacket &wave);
-    WavePacket &operator=(const WavePacket &wave);
     float angularFrequency(float h);
     float groupVelocity(float h);
     float phaseVelocity(float h);
@@ -61,21 +57,25 @@ struct WavePacket {
     float wave_length;
 };
 
-class Liquid : public PhysicalElement {
+class Liquid : public PhysicsMaterial {
 public:
-    Liquid(Utils::BoundBoxType type = Utils::AXIS_ALIGNED_BOX);
-    Liquid(Geometry::Object *o);
+    Liquid();
+    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Liquid>(*this); }
     float evalPhi(float u, float v);
     float evalPhi(Eigen::Vector3f &x);
     void subdividePacket(float delta_t);
     void emitWavePacket(int num, float v, float delta_t);
     int allocatePacketID();
-    void initStatus();
-    void resetStatus();
-    void preprocessStatus(float delta_t);
-    void collisionHandle(std::shared_ptr<PhysicalElement> &pe, float delta_t);
+    void prepare() override;
+    void reset() override;
+    void update(float delta_t) override;
+    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
+    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
+    void collide(const CollisionEvent &event, Cloth &cloth) override;
     void postprocessStatus();
     ~Liquid() {}
+
+protected:
     std::unordered_map<int, Eigen::Vector3f> particle;
     std::unordered_map<int, Eigen::Vector3f> init_particle;
     size_t M;

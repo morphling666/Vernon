@@ -160,8 +160,8 @@ void Stroke::strokeDisplay() {
     if (mesh) {
         Vector3f position = scene->NDCSpaceToWorldSpace(screen_pos);
         Vector3f dir = (position - scene->getCamera()->position).normalized();
-        Utils::Ray3f ray(scene->getCamera()->position, dir);
-        mesh->rayIntersect(ray, intersect);
+        Geometry::Ray3f ray(scene->getCamera()->position, dir);
+        mesh->ray_intersection(ray, intersect);
         if (intersect.is_hit) {
             radius = 0.1;
             centroid = ray.position + intersect.t * ray.direction;
@@ -322,9 +322,9 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f position = scene->NDCSpaceToWorldSpace(Vector3f(p.x(), p.y(), 1.0f));
             Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Utils::Ray3f ray(scene->getCamera()->position, dir);
+            Geometry::Ray3f ray(scene->getCamera()->position, dir);
             Geometry::MeshFaceIntersection intersect;
-            mesh->rayIntersect(ray, intersect);
+            mesh->ray_intersection(ray, intersect);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
                 mesh_faces.insert(intersect.face_id);
@@ -422,11 +422,11 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f position = scene->NDCSpaceToWorldSpace(Eigen::Vector3f(p.x(), p.y(), 1.0f));
             Vector3f dir = (position - scene->getCamera()->position).normalized();
 
-            Utils::Ray3f ray(scene->getCamera()->position, dir);
+            Geometry::Ray3f ray(scene->getCamera()->position, dir);
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
             Geometry::MeshFaceIntersection intersect;
-            mesh->rayIntersect(ray, intersect);
+            mesh->ray_intersection(ray, intersect);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
                 mesh_faces.insert(intersect.face_id);
@@ -446,10 +446,10 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
     for (auto it = boundry_vertex.begin(); it != boundry_vertex.end(); ++it) {
         if (it->second) {
             stop = false;
-            unique_ptr<vector<Geometry::HalfEdgeEdge *>> adj_edge = mesh->getAdjacentEdge(it->first);
-            int size = adj_edge->size();
+            std::vector<Geometry::HalfEdgeEdge *> adj_edge = mesh->getAdjacentEdge(it->first);
+            int size = adj_edge.size();
             for (int i = 0; i < size; ++i) {
-                int adj_vert = adj_edge->at(i)->vertex->vertex_id;
+                int adj_vert = adj_edge.at(i)->vertex->vertex_id;
                 if (mesh_vertices.find(adj_vert) == mesh_vertices.end()) {
                     vertex_boundry[adj_vert] = true;
                     counters[adj_vert] = 0;
@@ -461,14 +461,14 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
     if (stop)
         return;
     for (auto it = vertex_boundry.begin(); it != vertex_boundry.end(); ++it) {
-        unique_ptr<vector<Geometry::HalfEdgeEdge *>> adj_edge = mesh->getAdjacentEdge(it->first);
-        int size = adj_edge->size();
+        std::vector<Geometry::HalfEdgeEdge *> adj_edge = mesh->getAdjacentEdge(it->first);
+        int size = adj_edge.size();
         stroke_local_coord[it->first].local_coord.n = vertices[it->first]->normal;
         stroke_local_coord[it->first].local_coord.e1 = Vector3f::Zero();
         stroke_local_coord[it->first].uv = Vector2f::Zero();
         int count = counters[it->first];
         for (int i = 0; i < size; ++i) {
-            int adj_vert = adj_edge->at(i)->vertex->vertex_id;
+            int adj_vert = adj_edge.at(i)->vertex->vertex_id;
             if (mesh_vertices.find(adj_vert) != mesh_vertices.end()) {
                 ++count;
                 Vector3f dir = vertices[it->first]->position - vertices[adj_vert]->position;
@@ -604,7 +604,7 @@ void ShadingStroke::drawTexture() {
     if (mesh) {
         Geometry::PolygonMesh *uv_mapping = mesh->getUVMapping();
         if (!uv_mapping) {
-            VernonLogging.getLogger("ShadingStroke").VError("please first generate UV");
+            VLogging.getLogger("ShadingStroke").VError("please first generate UV");
             return;
         }
     }

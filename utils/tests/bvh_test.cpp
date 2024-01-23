@@ -1,5 +1,6 @@
 // #include "utils/bvh_new.h"
-#include "utils/BVH.h"
+#include "arch/ecs/entity_manager.h"
+#include "utils/bvh.h"
 #include <random>
 using namespace Vernon;
 
@@ -31,7 +32,7 @@ struct VertexTest {
     Eigen::Vector3f centroid;
 };
 
-using VertexTestArche = ECS::ArcheType<VertexTest, Vernon::Utils::BoundBox3f, Vernon::Utils::RayIntersectFunction>;
+using VertexTestArche = ECS::ArcheType<VertexTest, Geometry::BoundBox3f, Geometry::RayIntersectFunction>;
 class TestSytem {
 public:
     TestSytem(ECS::EntityManager *manager) : _manager(manager) {}
@@ -40,24 +41,24 @@ public:
         _manager->getComponent<VertexTest>(vertex).centroid = pos;
         Eigen::Vector3f min_v = pos - Eigen::Vector3f(0.1, 0.1, 0.1);
         Eigen::Vector3f max_v = pos + Eigen::Vector3f(0.1, 0.1, 0.1);
-        _manager->getComponent<Vernon::Utils::BoundBox3f>(vertex).buildBox(min_v, max_v);
+        _manager->getComponent<Geometry::BoundBox3f>(vertex).buildBox(min_v, max_v);
         // std::cout << "entity="<<vertex<<std::endl;
         // std::cout<<"before ptr="<<&_manager->getComponent<Vernon::Utils::RayIntersectFunction>(vertex)<<std::endl;
         // std::cout<<"vertex ptr="<<&_manager->getComponent<VertexTest>(vertex)<<std::endl;
         // std::cout<<"aabb ptr="<<&_manager->getComponent<Vernon::Utils::BoundBox3f>(vertex)<<std::endl;
-        _manager->getComponent<Vernon::Utils::RayIntersectFunction>(vertex) =
-            [this, vertex](const Utils::Ray3f &ray, Utils::Intersection &inter) {
-                // std::cout <<"inter vertex="<<vertex<<std::endl;
-                Eigen::Vector3f &position = _manager->getComponent<VertexTest>(vertex).position;
-                Eigen::Vector3f restrict_dir = position - ray.position;
-                float one_minus_costheta = 1.0 - restrict_dir.normalized().dot(ray.direction);
-                // std::cout<<"costheta pos="<<one_minus_costheta<<std::endl;
-                if (one_minus_costheta >= 0 && one_minus_costheta < 1e-6) {
-                    inter.is_hit = true;
-                    inter.t = restrict_dir.norm();
-                    // std::cout<<"hit pos="<<ray.position + inter.t * ray.direction <<std::endl;
-                }
-            };
+        _manager->getComponent<Geometry::RayIntersectFunction>(vertex) = [this, vertex](const Geometry::Ray3f &ray,
+                                                                                        Geometry::Intersection &inter) {
+            // std::cout <<"inter vertex="<<vertex<<std::endl;
+            Eigen::Vector3f &position = _manager->getComponent<VertexTest>(vertex).position;
+            Eigen::Vector3f restrict_dir = position - ray.position;
+            float one_minus_costheta = 1.0 - restrict_dir.normalized().dot(ray.direction);
+            // std::cout<<"costheta pos="<<one_minus_costheta<<std::endl;
+            if (one_minus_costheta >= 0 && one_minus_costheta < 1e-6) {
+                inter.is_hit = true;
+                inter.t = restrict_dir.norm();
+                // std::cout<<"hit pos="<<ray.position + inter.t * ray.direction <<std::endl;
+            }
+        };
     }
 
 protected:
@@ -108,13 +109,20 @@ int main() {
     }
     system.initEntity(primitives[test_num], Eigen::Vector3f(3, 3, 3));
     std::cout << "generate vertex end" << std::endl;
-    Utils::BVHTree bvh(&manager);
-    bvh.buildBVHTree(
-        primitives.begin(), primitives.end(), [](auto it) { return *it; }, Utils::BVHTree::HLBVH);
+    Utils::BVHTree bvh(
+        primitives.begin(), primitives.end(),
+        [](auto it) {
+            Utils::BVHPrimitive prim;
+            prim.centroid = &(manager.getComponent<VertexTest>(*it).centroid);
+            prim.aabb = &(manager.getComponent<Geometry::BoundBox3f>(*it));
+            prim.ray_intersection = manager.getComponent<Geometry::RayIntersectFunction>(*it);
+            return prim;
+        },
+        Utils::BVHTree::HLBVH);
     // BVHTree bvh(primitives.begin(), primitives.end());
     std::cout << "build bvh end" << std::endl;
-    Utils::Intersection intersect;
-    bvh.rayIntersect(Utils::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+    Geometry::Intersection intersect;
+    bvh.rayIntersect(Geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
     std::cout << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
     return 0;
 }

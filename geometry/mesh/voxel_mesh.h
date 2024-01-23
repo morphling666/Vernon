@@ -5,7 +5,7 @@
 
 namespace Vernon {
 namespace Geometry {
-class VoxelMesh : public Object {
+class VoxelMesh : public Primitive {
 public:
     VoxelMesh();
     ~VoxelMesh() {}

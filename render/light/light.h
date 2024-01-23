@@ -7,9 +7,9 @@ namespace Vernon {
 
 enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
-class Light : public Primitive {
+class Light : public Geometry::Primitive {
 public:
-    Light() : Primitive() {}
+    Light() : Geometry::Primitive() {}
     virtual Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top) {
         return lightVP;
     }

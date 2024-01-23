@@ -1,7 +1,7 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
-#include "utils/view_field.h"
+#include "geometry/common/view_field.h"
 
 namespace Vernon {
 
@@ -24,10 +24,11 @@ public:
     void updateViewMatrix();
     virtual void setScaleFactor(float scale);
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top);
-    virtual ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) {
-        return ViewField{};
+    virtual Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
+                                                  const Eigen::Vector3f &right_top) {
+        return Geometry::ViewField{};
     }
-    inline ViewField &getViewField() { return view_field; }
+    inline Geometry::ViewField &getViewField() { return view_field; }
     virtual ~Camera() {}
     int type;
     float z_near;
@@ -40,7 +41,7 @@ public:
     Eigen::Vector3f v;
     Eigen::Vector3f u;
 
-    ViewField view_field;
+    Geometry::ViewField view_field;
 
     Eigen::Matrix4f projection;
     Eigen::Matrix4f model;
@@ -58,7 +59,8 @@ public:
     void setScaleFactor(float scale) override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
     void updateViewField() override;
-    ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
+    Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
+                                          const Eigen::Vector3f &right_top) override;
     ~OrthographicCamera() {}
 
 private:
@@ -75,7 +77,8 @@ public:
     void setPerspective(float angle, float width, float height, float near, float far);
     void setScaleFactor(float scale) override;
     void updateViewField() override;
-    ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
+    Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
+                                          const Eigen::Vector3f &right_top) override;
     ~PerspectiveCamera() {}
 
 private:

@@ -165,7 +165,7 @@ class CustomedRenderPass : public RenderPass {
 public:
     CustomedRenderPass(const std::string_view &name) : RenderPass(name) {}
     void render(Scene *scene) override;
-    std::function<void()> render_func;
+    std::function<void(Scene *)> render_func;
 
 protected:
     GLuint VAO;

@@ -9,7 +9,7 @@ namespace Geometry {
 
 class Cone : public PolygonMesh {
 public:
-    Cone(Utils::TransformTreeSystem<Primitive> *sys = nullptr);
+    Cone();
     Cone(float length, float radius, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero());
     void constructMesh(const Eigen::Vector3f &origin);
 

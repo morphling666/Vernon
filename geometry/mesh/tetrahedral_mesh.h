@@ -1,7 +1,7 @@
 #ifndef TETRAHEDRAL_MESH_H
 #define TETRAHEDRAL_MESH_H
 
-#include "geometry/object.h"
+#include "geometry/primitive.h"
 #include "mesh.h"
 
 namespace Vernon {
@@ -111,14 +111,14 @@ struct Tetrahedral {
     OrientFacet *facet[4];
 };
 
-class PolyhedralMesh : public Object {
+class PolyhedralMesh : public Primitive {
 public:
-    PolyhedralMesh(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : Object(sys) {}
+    PolyhedralMesh() : Primitive() {}
 };
 
 class TetrahedralMesh : public PolyhedralMesh {
 public:
-    TetrahedralMesh(Utils::TransformTreeSystem<Primitive> *sys = nullptr) : PolyhedralMesh(sys) {}
+    TetrahedralMesh() : PolyhedralMesh() {}
 };
 } // namespace Geometry
 } // namespace Vernon

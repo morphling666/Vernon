@@ -54,7 +54,7 @@ void Terrain::perlinNoiseMathod(size_t sz) {
 }
 
 void Terrain::addToScene(Scene *sc) {
-    sc->AddObject(terrain);
+    sc->addObject(std::make_shared<Geometry::Object>(terrain));
     scene = sc;
 }
 
@@ -149,10 +149,11 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
     std::unique_ptr<Graph> graph = voro->getDelaunay()->mapToGraph();
     int rou = 1;
-    std::map<std::pair<int, int>, Geometry::HalfEdgeEdge *> &edge_map = voro->getDelaunay()->getEdges();
+    std::unordered_map<DirectedEdge, Geometry::HalfEdgeEdge *, DirectedEdge::Hash> &edge_map =
+        voro->getDelaunay()->getHalfEdges();
     for (auto it = edge_map.begin(); it != edge_map.end(); ++it) {
-        int u = it->first.first;
-        int v = it->first.second;
+        int u = it->first.u;
+        int v = it->first.v;
         float cost =
             (nodes_position[u] - nodes_position[v]).norm() / std::pow(std::min(height_map[u], height_map[v]), rou);
         graph->updateCost(u, v, cost);
@@ -161,13 +162,13 @@ void Terrain::generate() {
     int node_idx = graph->adjacent_table.begin()->first;
     ridge_graph = graph->MST(node_idx);
 
-    std::unordered_set<EdgePair, EdgePairHash> edge_pair;
-    std::unordered_set<EdgePair, EdgePairHash> new_edge;
+    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> edge_pair;
+    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> new_edge;
     for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
         int u = it->first;
         for (auto iter = ridge_graph->adjacent_table[u].begin(); iter != ridge_graph->adjacent_table[u].end(); ++iter) {
             int v = iter->first;
-            EdgePair e(u, v);
+            UndirectedEdge e(u, v);
             if (edge_pair.find(e) == edge_pair.end()) {
                 float t = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX)) * 0.4 + 0.3;
                 float t_z = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX)) * 0.4 + 0.1;
@@ -176,8 +177,8 @@ void Terrain::generate() {
                 float height = t_z * std::min(height_map[u], height_map[v]);
                 int new_node_index = nodes_position.size();
 
-                new_edge.insert(EdgePair(u, new_node_index));
-                new_edge.insert(EdgePair(new_node_index, v));
+                new_edge.insert(UndirectedEdge(u, new_node_index));
+                new_edge.insert(UndirectedEdge(new_node_index, v));
                 nodes_position.emplace_back(saddle);
                 height_map.emplace_back(height);
             }
@@ -195,12 +196,12 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
 
     river_graph = voro->getVoronoi()->mapToGraph();
-    std::unordered_set<EdgePair, EdgePairHash> river_edge_pair;
+    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> river_edge_pair;
     for (auto it = river_graph->adjacent_table.begin(); it != river_graph->adjacent_table.end(); ++it) {
         int u = it->first;
         for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
             int v = iter->first;
-            EdgePair e(u, v);
+            UndirectedEdge e(u, v);
             if (river_edge_pair.find(e) == river_edge_pair.end()) {
                 river_edge_pair.insert(e);
             }
@@ -211,7 +212,7 @@ void Terrain::generate() {
         int u = it->first;
         for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
             int v = iter->first;
-            EdgePair e(u, v);
+            UndirectedEdge e(u, v);
             if (edge_pair.find(e) == edge_pair.end()) {
                 edge_pair.insert(e);
                 double x1 = voro->getDelaunay()->getVertices()[u]->position.x();
@@ -267,14 +268,14 @@ void Terrain::generate() {
     voro->genDVPair(nodes_position);
 
     // make sure ridge node satisfy mesh distance lambda
-    std::unordered_set<EdgePair, EdgePairHash> constrained_edges;
+    std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> constrained_edges;
     edge_pair.clear();
     new_edge.clear();
     for (auto it = ridge_graph->adjacent_table.begin(); it != ridge_graph->adjacent_table.end(); ++it) {
         int u = it->first;
         for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
             int v = iter->first;
-            EdgePair e(u, v);
+            UndirectedEdge e(u, v);
             if (edge_pair.find(e) == edge_pair.end()) {
                 edge_pair.insert(e);
                 float dist = (nodes_position[u] - nodes_position[v]).norm();
@@ -288,14 +289,14 @@ void Terrain::generate() {
                     float disturb = 2.0 * static_cast<float>(rand()) / static_cast<float>(RAND_MAX) - 1.0;
                     inner_pos += disturb * orth_dir * lambda;
                     float height = (1.0 - scalar) * height_map[u] + scalar * height_map[v];
-                    constrained_edges.insert(EdgePair(prev_idx, nodes_position.size()));
-                    new_edge.insert(EdgePair(prev_idx, nodes_position.size()));
+                    constrained_edges.insert(UndirectedEdge(prev_idx, nodes_position.size()));
+                    new_edge.insert(UndirectedEdge(prev_idx, nodes_position.size()));
                     prev_idx = nodes_position.size();
                     nodes_position.emplace_back(inner_pos);
                     height_map.emplace_back(height);
                 }
-                constrained_edges.insert(EdgePair(prev_idx, v));
-                new_edge.insert(EdgePair(prev_idx, v));
+                constrained_edges.insert(UndirectedEdge(prev_idx, v));
+                new_edge.insert(UndirectedEdge(prev_idx, v));
             }
         }
     }
@@ -316,7 +317,7 @@ void Terrain::generate() {
         for (auto iter = it->second.begin(); iter != it->second.end(); ++iter) {
             int river_v = iter->first;
             int v = river_node_map[river_v];
-            EdgePair e(river_v, river_u);
+            UndirectedEdge e(river_v, river_u);
             if (edge_pair.find(e) == edge_pair.end()) {
                 edge_pair.insert(e);
                 float dist = (nodes_position[u] - nodes_position[v]).norm();
@@ -331,17 +332,17 @@ void Terrain::generate() {
                     float disturb = 2.0 * static_cast<float>(rand()) / static_cast<float>(RAND_MAX) - 1.0;
                     inner_pos += disturb * orth_dir * lambda / 5.0;
                     float height = (1.0 - scalar) * height_map[u] + scalar * height_map[v];
-                    constrained_edges.insert(EdgePair(prev_idx, nodes_position.size()));
+                    constrained_edges.insert(UndirectedEdge(prev_idx, nodes_position.size()));
                     int new_node = ++max_river_idx;
-                    new_edge.insert(EdgePair(prev_river_idx, new_node));
+                    new_edge.insert(UndirectedEdge(prev_river_idx, new_node));
                     river_node_map[new_node] = nodes_position.size();
                     prev_idx = nodes_position.size();
                     prev_river_idx = new_node;
                     nodes_position.emplace_back(inner_pos);
                     height_map.emplace_back(height);
                 }
-                constrained_edges.insert(EdgePair(prev_idx, v));
-                new_edge.insert(EdgePair(prev_river_idx, river_v));
+                constrained_edges.insert(UndirectedEdge(prev_idx, v));
+                new_edge.insert(UndirectedEdge(prev_river_idx, river_v));
             }
         }
     }

@@ -91,7 +91,7 @@ void PrecomputedRadianceTransfer::PrecomputeGlossyLightTransportSH(
                         Eigen::Vector3d dir_d = sh.ToVector(phi, theta);
                         Eigen::Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
                         dir = dir.normalized();
-                        Utils::Ray3f ray(vertex[i]->position, dir);
+                        Geometry::Ray3f ray(vertex[i]->position, dir);
                         Eigen::Vector3f middle = (out_dir + dir).normalized();
                         float specular = brdf.computeSpecular(vertex[i]->normal, middle, ray);
                         // evaluate the SH basis functions up to band O, scale
@@ -192,7 +192,7 @@ PrecomputedRadianceTransfer::PrecomputeLightTransportSH(std::unordered_map<int, 
                 Eigen::Vector3d dir_d = sh.ToVector(phi, theta);
                 Eigen::Vector3f dir(dir_d.x(), dir_d.y(), dir_d.z());
                 dir = dir.normalized();
-                Utils::Ray3f ray(vertex[i]->position, dir);
+                Geometry::Ray3f ray(vertex[i]->position, dir);
                 float light_trans = brdf.computeDiffuse(vertex[i]->normal, ray);
                 light_trans /= M_PI;
                 // evaluate the SH basis functions up to band O, scale them by

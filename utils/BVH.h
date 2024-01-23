@@ -2,18 +2,19 @@
 #ifndef BVH_H
 #define BVH_H
 
-#include "arch/ecs/entity_manager.h"
-#include "boundbox.h"
+#include "geometry/common/view_field.h"
 #include "parallel.h"
 #include "utils.h"
-#include "view_field.h"
-
-#include <unordered_map>
-#include <vector>
 
 namespace Vernon {
 namespace Utils {
 
+struct BVHPrimitive {
+    Eigen::Vector3f *centroid;
+    Geometry::BoundBox3f *aabb;
+    Geometry::RayIntersectFunction ray_intersection;
+    Geometry::RegionSelectFunction region_selection;
+};
 struct MortonCode {
     MortonCode() : morton_code(0) {}
     MortonCode(const Eigen::Vector3f &v) { EncodeMorton3(v); }
@@ -30,14 +31,14 @@ struct MortonCode {
         morton_code = (LeftShift3(v.z()) << 2) | (LeftShift3(v.y()) << 1) | LeftShift3(v.x());
     }
     uint32_t morton_code;
-    ECS::Entity prim;
+    BVHPrimitive prim;
 };
 
 enum BVHNodeType { LEAF_NODE, INTERIOR_NODE };
 
 struct BVHNode {
     BVHNode(BVHNodeType type = LEAF_NODE) : primitive_size(0), node_type(type), left(nullptr), right(nullptr) {}
-    BVHNode(int offset, const BoundBox3f &b, size_t n, BVHNodeType type = LEAF_NODE)
+    BVHNode(int offset, const Geometry::BoundBox3f &b, size_t n, BVHNodeType type = LEAF_NODE)
         : first_primitive_offset(offset), primitive_size(n), node_type(type), left(nullptr), right(nullptr), box(b) {}
     BVHNode(const BVHNode &bvh_node) {
         box = bvh_node.box;
@@ -60,7 +61,7 @@ struct BVHNode {
         std::cout << "bvhnode assign" << std::endl;
         return *this;
     }
-    void initLeaf(int offset, size_t prims, const BoundBox3f &b) {
+    void initLeaf(int offset, size_t prims, const Geometry::BoundBox3f &b) {
         first_primitive_offset = offset;
         primitive_size = prims;
         box = b;
@@ -91,11 +92,11 @@ struct BVHNode {
     BVHNodeType node_type;
     BVHNode *left;
     BVHNode *right;
-    BoundBox3f box;
+    Geometry::BoundBox3f box;
 };
 
 struct LinearBVHNode {
-    BoundBox3f bounds;
+    Geometry::BoundBox3f bounds;
     union {
         int primitive_offset;    // leaf
         int second_child_offset; // interior
@@ -115,39 +116,28 @@ struct BVHTreelet {
 class BVHTree {
 public:
     enum BVHSplitMethod { HLBVH, MIDDLE };
-    BVHTree(ECS::EntityManager *manager) : _manager(manager), root(nullptr), total_nodes(0) {}
-    BoundBox3f getRootBoundBox() {
+    BVHTree() : root(nullptr), total_nodes(0) {}
+    Geometry::BoundBox3f getRootBoundBox() {
         if (!root) {
             Eigen::Vector3f vert(0.0, 0.0, 0.0);
-            return BoundBox3f(vert, vert);
+            return Geometry::BoundBox3f(vert, vert);
         }
         return root->box;
     }
-    template <typename Iterator, typename GetValue>
-    BVHTree(Iterator begin, Iterator end, GetValue func, BVHSplitMethod method = MIDDLE) {
-        buildBVHTree(begin, end, func, method);
+    template <typename Iterator, typename GetBVHPrimitiveFunc>
+    BVHTree(Iterator begin, Iterator end, GetBVHPrimitiveFunc &&get_bvh_primitive, BVHSplitMethod method = MIDDLE) {
+        buildBVHTree(begin, end, std::forward<GetBVHPrimitiveFunc>(get_bvh_primitive), method);
     }
-    template <typename Iterator> BVHTree(Iterator begin, Iterator end, BVHSplitMethod method = MIDDLE) {
-        buildBVHTree(
-            begin, end, [](auto it) { return *it; }, method);
-    }
-    template <typename Iterator, typename GetValue>
-    void buildBVHTree(Iterator begin, Iterator end, GetValue func, BVHSplitMethod method = MIDDLE) {
-        int prim_size = end - begin;
-        buildBVHTree(begin, end, func, prim_size, method);
-    }
-    template <typename Iterator, typename GetValue>
-    void buildBVHTree(Iterator begin, Iterator end, GetValue func, int prim_size, BVHSplitMethod method = MIDDLE) {
+    template <typename Iterator, typename GetBVHPrimitiveFunc>
+    void buildBVHTree(Iterator begin, Iterator end, GetBVHPrimitiveFunc &&get_bvh_primitive,
+                      BVHSplitMethod method = MIDDLE) {
         split_method = method;
-        if (prim_size <= 0)
-            return;
-        // , "Iterator inner type should be Primitive *"
-        primitives.resize(prim_size);
-        int i = 0;
+        // "build BVHPrimtive from Iterator"
         for (auto it = begin; it != end; ++it) {
-            primitives[i++] = func(it);
+            primitives.emplace_back(std::forward<GetBVHPrimitiveFunc>(get_bvh_primitive)(it));
         }
-        std::vector<ECS::Entity> ordered_prim(prim_size);
+        int prim_size = primitives.size();
+        std::vector<BVHPrimitive> ordered_prim(prim_size);
         if (split_method == MIDDLE) {
             int ordered_prim_offset = 0;
             root = recursiveBuildBVHTree(0, prim_size, ordered_prim, ordered_prim_offset);
@@ -160,15 +150,15 @@ public:
         flattenBVHTree(root, offset);*/
     }
 
-    BVHNode *recursiveBuildBVHTree(int start, int end, std::vector<ECS::Entity> &ordered_prim,
+    BVHNode *recursiveBuildBVHTree(int start, int end, std::vector<BVHPrimitive> &ordered_prim,
                                    int &ordered_prim_offset) {
         int prim_size = end - start;
         if (prim_size < 1)
             return nullptr;
         ++total_nodes;
-        BoundBox3f bound;
+        Geometry::BoundBox3f bound;
         for (int i = start; i < end; ++i) {
-            BoundBox3f &box = _manager->getComponent<BoundBox3f>(primitives[i]);
+            Geometry::BoundBox3f &box = *primitives[i].aabb;
             bound.Union(box);
         }
         BVHNode *node = new BVHNode();
@@ -185,18 +175,16 @@ public:
             return node;
 
         } else {
-            BoundBox3f centroid_bound;
+            Geometry::BoundBox3f centroid_bound;
             for (int i = start; i < end; ++i) {
-                BoundBox3f &box = _manager->getComponent<BoundBox3f>(primitives[i]);
-                centroid_bound.Union(box.centroid);
+                centroid_bound.Union(*primitives[i].centroid);
             }
             int axis = centroid_bound.longestDim();
             int mid = (start + end) / 2;
             if (prim_size <= 4) {
                 std::nth_element(primitives.begin() + start, primitives.begin() + mid, primitives.begin() + end,
-                                 [this, axis](ECS::Entity a, ECS::Entity b) {
-                                     return _manager->getComponent<BoundBox3f>(a).centroid[axis] <
-                                            _manager->getComponent<BoundBox3f>(b).centroid[axis];
+                                 [axis](const BVHPrimitive &a, const BVHPrimitive &b) {
+                                     return a.aabb->center()[axis] < b.aabb->center()[axis];
                                  });
             } else {
                 mid = partitionWithSAH(start, end, centroid_bound, axis);
@@ -208,31 +196,30 @@ public:
         }
         return node;
     }
-    int partitionWithSAH(int start, int end, BoundBox3f &centroid_bound, int axis) {
+    int partitionWithSAH(int start, int end, Geometry::BoundBox3f &centroid_bound, int axis) {
         constexpr int bucket_num = 12;
         int bucket_count[bucket_num] = {0};
-        BoundBox3f bucket_bound[bucket_num];
+        Geometry::BoundBox3f bucket_bound[bucket_num];
         for (int i = start; i < end; ++i) {
-            BoundBox3f &box = _manager->getComponent<BoundBox3f>(primitives[i]);
-            int bucket_index = bucket_num * centroid_bound.normalization(box.centroid)[axis];
+            int bucket_index = bucket_num * centroid_bound.normalization(*primitives[i].centroid)[axis];
             if (bucket_index >= bucket_num)
                 bucket_index = bucket_num - 1;
             ++bucket_count[bucket_index];
-            bucket_bound[bucket_index].Union(box);
+            bucket_bound[bucket_index].Union(*primitives[i].aabb);
         }
         // Compute costs for splitting after each bucket
         constexpr int split_num = bucket_num - 1;
         float costs[split_num] = {0};
         // Partially initialize _costs_ using a forward scan over splits
         int count_below = 0;
-        BoundBox3f bound_below;
+        Geometry::BoundBox3f bound_below;
         for (int i = 0; i < split_num; ++i) {
             bound_below.Union(bucket_bound[i]);
             count_below += bucket_count[i];
             costs[i] += count_below * bound_below.surfaceArea();
         }
         int count_above = 0;
-        BoundBox3f bound_above;
+        Geometry::BoundBox3f bound_above;
         for (int i = split_num; i >= 1; --i) {
             bound_above.Union(bucket_bound[i]);
             count_above += bucket_count[i];
@@ -250,13 +237,13 @@ public:
                 min_bucket_index = i;
             }
         }
-        auto mid_iter = std::partition(primitives.begin() + start, primitives.begin() + end, [&](ECS::Entity bp) {
-            BoundBox3f &tmp = _manager->getComponent<BoundBox3f>(bp);
-            int bucket_index = bucket_num * centroid_bound.normalization(tmp.centroid)[axis];
-            if (bucket_index >= bucket_num)
-                bucket_index = bucket_num - 1;
-            return bucket_index <= min_bucket_index;
-        });
+        auto mid_iter =
+            std::partition(primitives.begin() + start, primitives.begin() + end, [&](const BVHPrimitive &bp) {
+                int bucket_index = bucket_num * centroid_bound.normalization(*bp.centroid)[axis];
+                if (bucket_index >= bucket_num)
+                    bucket_index = bucket_num - 1;
+                return bucket_index <= min_bucket_index;
+            });
         return mid_iter - primitives.begin();
     }
 
@@ -269,14 +256,14 @@ public:
         if (prim_size == 1)
             return treelets[start].nodes;
         ++total_nodes;
-        BoundBox3f bound;
+        Geometry::BoundBox3f bound;
         for (int i = start; i < end; ++i) {
             bound.Union(treelets[i].nodes->box);
         }
         BVHNode *node = new BVHNode();
-        BoundBox3f centroid_bound;
+        Geometry::BoundBox3f centroid_bound;
         for (int i = start; i < end; ++i) {
-            centroid_bound.Union(treelets[i].nodes->box.centroid);
+            centroid_bound.Union(treelets[i].nodes->box.center());
         }
         int axis = centroid_bound.longestDim();
         // printf("axis=%d\n", axis);
@@ -291,13 +278,13 @@ public:
         node->initInterior(axis, buildUpperOnSAH(treelets, start, mid), buildUpperOnSAH(treelets, mid, end));
         return node;
     }
-    int partitionTreeletWithSAH(std::vector<BVHTreelet> &treelets, int start, int end, BoundBox3f &centroid_bound,
-                                int axis) {
+    int partitionTreeletWithSAH(std::vector<BVHTreelet> &treelets, int start, int end,
+                                Geometry::BoundBox3f &centroid_bound, int axis) {
         constexpr int bucket_num = 12;
         int bucket_count[bucket_num] = {0};
-        BoundBox3f bucket_bound[bucket_num];
+        Geometry::BoundBox3f bucket_bound[bucket_num];
         for (int i = start; i < end; ++i) {
-            int bucket_index = bucket_num * centroid_bound.normalization(treelets[i].nodes->box.centroid)[axis];
+            int bucket_index = bucket_num * centroid_bound.normalization(treelets[i].nodes->box.center())[axis];
             if (bucket_index >= bucket_num)
                 bucket_index = bucket_num - 1;
             ++bucket_count[bucket_index];
@@ -308,14 +295,14 @@ public:
         float costs[split_num] = {0};
         // Partially initialize _costs_ using a forward scan over splits
         int count_below = 0;
-        BoundBox3f bound_below;
+        Geometry::BoundBox3f bound_below;
         for (int i = 0; i < split_num; ++i) {
             bound_below.Union(bucket_bound[i]);
             count_below += bucket_count[i];
             costs[i] += count_below * bound_below.surfaceArea();
         }
         int count_above = 0;
-        BoundBox3f bound_above;
+        Geometry::BoundBox3f bound_above;
         for (int i = split_num; i >= 1; --i) {
             bound_above.Union(bucket_bound[i]);
             count_above += bucket_count[i];
@@ -333,7 +320,7 @@ public:
             }
         }
         auto mid_iter = std::partition(treelets.begin() + start, treelets.begin() + end, [&](const BVHTreelet &tl) {
-            int bucket_index = bucket_num * centroid_bound.normalization(tl.nodes->box.centroid)[axis];
+            int bucket_index = bucket_num * centroid_bound.normalization(tl.nodes->box.center())[axis];
             // std::cout << "bucket index=" <<bucket_index << ",min_bucket_index="<<min_bucket_index<<std::endl;
             if (bucket_index >= bucket_num)
                 bucket_index = bucket_num - 1;
@@ -341,28 +328,27 @@ public:
         });
         return mid_iter - treelets.begin();
     }
-    BVHNode *buildHLBVHTree(std::vector<ECS::Entity> &ordered_prim) {
+    BVHNode *buildHLBVHTree(std::vector<BVHPrimitive> &ordered_prim) {
         int prim_size = primitives.size();
-        BoundBox3f res;
+        Geometry::BoundBox3f res;
         for (auto &primitive : primitives) {
-            res.Union(_manager->getComponent<BoundBox3f>(primitive));
+            res.Union(*primitive.aabb);
         }
         std::vector<MortonCode> mortons(prim_size);
         // multi-thread execute loop
         // #pragma omp parallel
         // for(int i = 0; i < prim_size; ++i) {
         //     float morton_scale = 1024;
-        //     Eigen::Vector3f offset = res.normalization(_manager->getComponent<BoundBox3f>(primitives[i]).centroid);
+        //     VernonVector3 offset = res.normalization(primitives[i]->centroid);
         //     mortons[i].EncodeMorton3(offset * morton_scale);
         //     mortons[i].prim = primitives[i];
         // }
         Parallel::parallelFor(0, prim_size, [&](int i) {
             float morton_scale = 1024;
-            Eigen::Vector3f offset = res.normalization(_manager->getComponent<BoundBox3f>(primitives[i]).centroid);
+            Eigen::Vector3f offset = res.normalization(*primitives[i].centroid);
             mortons[i].EncodeMorton3(offset * morton_scale);
             mortons[i].prim = primitives[i];
         });
-        std::cout << "morton code size = " << mortons.size() << std::endl;
         radixSort(mortons, 30, 6, [](auto it) { return it->morton_code; });
         std::vector<BVHTreelet> treelets;
         for (int start = 0, end = 1; end <= (int)mortons.size(); ++end) {
@@ -396,19 +382,18 @@ public:
             atomic_nodes += nodes_created;
         });
         total_nodes = atomic_nodes;
-        std::cout << "build treelet, size=" << treelets.size() << std::endl;
         return buildUpperOnSAH(treelets, 0, treelets.size());
     }
-    BVHNode *emitHLBVHTreeNodes(int node_idx, MortonCode *mortons, std::vector<ECS::Entity> &ordered_prims,
+    BVHNode *emitHLBVHTreeNodes(int node_idx, MortonCode *mortons, std::vector<BVHPrimitive> &ordered_prims,
                                 int primitive_size, int &total_nodes, std::atomic<int> &ordered_prim_offset) {
         if (node_idx == -1 || primitive_size <= max_prim_size) {
             total_nodes++;
             BVHNode *node = new BVHNode();
-            BoundBox3f box;
+            Geometry::BoundBox3f box;
             int first_prim_offset = ordered_prim_offset.fetch_add(primitive_size);
             for (int i = 0; i < primitive_size; ++i) {
                 ordered_prims[first_prim_offset + i] = mortons[i].prim;
-                box.Union(_manager->getComponent<BoundBox3f>(mortons[i].prim));
+                box.Union(*mortons[i].prim.aabb);
             }
             node->initLeaf(first_prim_offset, primitive_size, box);
             return node;
@@ -429,6 +414,11 @@ public:
         }
         int split_offset = right_idx;
         BVHNode *node = new BVHNode();
+        // BVHNode *child[2] = {
+        //     emitHLBVHTreeNodes(node_idx - 1, mortons, ordered_prims, split_offset, total_nodes,
+        //     ordered_prim_offset), emitHLBVHTreeNodes(node_idx - 1, &mortons[split_offset], ordered_prims,
+        //     primitive_size - split_offset,
+        //                         total_nodes, ordered_prim_offset)};
         node->initInterior(
             node_idx % 3,
             emitHLBVHTreeNodes(node_idx - 1, mortons, ordered_prims, split_offset, total_nodes, ordered_prim_offset),
@@ -453,13 +443,13 @@ public:
         return current_offset;
     }
     template <typename IntersectionType>
-    void rayIntersection(BVHNode *node, const Ray3f &ray, IntersectionType &intersection) {
+    void rayIntersection(BVHNode *node, const Geometry::Ray3f &ray, IntersectionType &intersection) {
         if (!node) {
             intersection.is_hit = false;
             return;
         }
         // cout << "before primtives=" << node->primtives << endl;
-        Intersection res = node->box.intersection(ray);
+        Geometry::Intersection res = node->box.intersection(ray);
         // cout << "atfer=" << res.first << ",t=" << res.second << endl;
         // node intersection
         if (!res.is_hit) {
@@ -470,11 +460,7 @@ public:
             // printf("primitive size=%d\n", node->primitive_size);
             for (size_t i = 0; i < node->primitive_size; ++i) {
                 IntersectionType tmp_inter;
-                // std::cout<<"entity="<<primitives[node->first_primitive_offset + i]<<std::endl;
-                // std::cout<<"ptr="<<&(_manager->getComponent<RayIntersectFunction>(primitives[node->first_primitive_offset
-                // + i]))<<std::endl;
-                _manager->getComponent<RayIntersectFunction>(primitives[node->first_primitive_offset + i])(ray,
-                                                                                                           tmp_inter);
+                primitives[node->first_primitive_offset + i].ray_intersection(ray, tmp_inter);
                 if (tmp_inter.is_hit) {
                     if (!intersection.is_hit) {
                         intersection = tmp_inter;
@@ -499,24 +485,23 @@ public:
         }
         intersection = left_intersection.t < right_intersection.t ? left_intersection : right_intersection;
     }
-    template <typename IntersectionType> void rayIntersect(const Ray3f &ray, IntersectionType &intersection) {
-        static_assert(std::is_base_of_v<Intersection, IntersectionType>,
+    template <typename IntersectionType> void rayIntersect(const Geometry::Ray3f &ray, IntersectionType &intersection) {
+        static_assert(std::is_base_of_v<Geometry::Intersection, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         rayIntersection(root, ray, intersection);
     }
     template <typename RelationType>
-    void regionSelection(BVHNode *node, ViewField &region, RelationType &relations,
-                         std::function<bool(SurfaceRelationType)> filter) {
+    void regionSelection(BVHNode *node, Geometry::ViewField &region, RelationType &relations,
+                         std::function<bool(Geometry::SurfaceRelationType)> filter) {
         if (!node)
             return;
-        SurfaceRelationType rel = region.checkCollision(node->box);
-        if (rel == ABOVE)
+        Geometry::SurfaceRelationType rel = region.checkCollision(node->box);
+        if (rel == Geometry::ABOVE)
             return;
         if (node->node_type == LEAF_NODE) {
             // printf("primitive size=%d\n", node->primitive_size);
             for (size_t i = 0; i < node->primitive_size; ++i) {
-                _manager->getComponent<RegionSelectFunction>(primitives[node->first_primitive_offset + i])(
-                    region, relations, filter);
+                primitives[node->first_primitive_offset + i].region_selection(region, relations, filter);
             }
             return;
         }
@@ -524,7 +509,8 @@ public:
         regionSelection(node->right, region, relations, filter);
     }
     template <typename RelationType>
-    void regionSelect(ViewField &region, RelationType &relations, std::function<bool(SurfaceRelationType)> filter) {
+    void regionSelect(Geometry::ViewField &region, RelationType &relations,
+                      std::function<bool(Geometry::SurfaceRelationType)> filter) {
         regionSelection(root, region, relations, filter);
     }
     void deleteNode(BVHNode *node) {
@@ -540,21 +526,21 @@ public:
         if (!node)
             return;
         traverse(node->left);
-        std::cout << "node type=" << node->node_type << "node aabb=" << node->box.minVertex << ", "
-                  << node->box.maxVertex << std::endl;
+        std::cout << "node type=" << node->node_type << "node aabb=" << node->box.minVertex() << ", "
+                  << node->box.maxVertex() << std::endl;
         traverse(node->right);
     }
     void printTree() { traverse(root); }
     void clear() { deleteNode(root); }
     ~BVHTree() { deleteNode(root); }
     BVHSplitMethod split_method;
-    std::vector<ECS::Entity> primitives;
-    ECS::EntityManager *_manager;
+    std::vector<BVHPrimitive> primitives;
     std::vector<LinearBVHNode> nodes;
     BVHNode *root;
     int max_prim_size = 1;
     int total_nodes;
 };
+
 } // namespace Utils
 
 } // namespace Vernon

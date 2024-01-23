@@ -1,9 +1,8 @@
-#include "utils/boundbox_new.h"
-#include "utils/view_field.h"
+#include "geometry/common/view_field.h"
 #include <iostream>
 
 using namespace Eigen;
-using namespace Vernon;
+using namespace Vernon::Geometry;
 
 int main() {
     ViewField region;
@@ -14,17 +13,17 @@ int main() {
     region.top_plane = {Vector3f(0.0, 10.0, 0.0), Vector3f(0.0, 1.0, 0.0)};
     region.bottom_plane = {Vector3f(0.0, -10.0, 0.0), Vector3f(0.0, -1.0, 0.0)};
 
-    region.near_plane.printPlaneSurface();
+    std::cout << region.near_plane << std::endl;
     std::cout << "=============" << std::endl;
-    region.far_plane.printPlaneSurface();
+    std::cout << region.far_plane << std::endl;
     std::cout << "=============" << std::endl;
-    region.left_plane.printPlaneSurface();
+    std::cout << region.left_plane << std::endl;
     std::cout << "=============" << std::endl;
-    region.right_plane.printPlaneSurface();
+    std::cout << region.right_plane << std::endl;
     std::cout << "=============" << std::endl;
-    region.top_plane.printPlaneSurface();
+    std::cout << region.top_plane << std::endl;
     std::cout << "=============" << std::endl;
-    region.bottom_plane.printPlaneSurface();
+    std::cout << region.bottom_plane << std::endl;
     std::cout << "=============" << std::endl;
 
     BoundBox3f box1(Vector3f(-5.0, 0.0, -5.0), Vector3f(5.0, 5.0, -3.0));

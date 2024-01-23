@@ -5,10 +5,11 @@
 #include <eigen3/Eigen/Eigen>
 #include <limits>
 #include <unordered_map>
-namespace Vernon {
-namespace Utils {
 
-enum BoundBoxType { AXIS_ALIGNED_BOX, SPHERE_BOX };
+namespace Vernon {
+namespace Geometry {
+
+enum ColliderType { AXIS_ALIGNED_BOX, SPHERE_BOX, OBB, CAPSULE, CONVEX_HULL, COLLIDER_GROUP };
 
 template <typename T, int DIM = 2> struct Ray {
     Ray() : position(Eigen::Vector<T, DIM>::Zero()), direction(Eigen::Vector<T, DIM>::Ones().normalized()) {}
@@ -36,38 +37,108 @@ enum IntersectionType {
     MESHVERTEX_INTERSECTION
 };
 struct Intersection {
-    Intersection() : is_hit(false), t(0), type(BASIC_INTERSECTION) {}
+    Intersection() : is_hit(false), t(std::numeric_limits<float>::max()), type(BASIC_INTERSECTION) {}
     Intersection(bool hit_, float step) : is_hit(hit_), t(step), type(BASIC_INTERSECTION) {}
     bool is_hit;
     float t;
     IntersectionType type;
 };
 
-using RayIntersectFunction = std::function<void(const Utils::Ray3f &, Utils::Intersection &)>;
-template <typename T, int DIM = 2> class BoundBox {
+template <typename T, int DIM> struct CollisionResult {
+    bool collide = false;
+    T distance = 0;
+    Eigen::Vector<T, DIM> witness_a = Eigen::Vector<T, DIM>::Zero();
+    Eigen::Vector<T, DIM> witness_b = Eigen::Vector<T, DIM>::Zero();
+};
+
+using CollisionResult2f = CollisionResult<float, 2>;
+using CollisionResult2d = CollisionResult<double, 2>;
+using CollisionResult3f = CollisionResult<float, 3>;
+using CollisionResult3d = CollisionResult<double, 3>;
+
+template <typename T, int DIM> class Collider {
+public:
+    virtual Intersection intersection(const Ray<T, DIM> &ray) {}
+    // virtual CollisionResult<T, DIM> collide(Collider &cld) = 0;
+    ColliderType colliderType() const { collider_type; }
+    const Eigen::Vector<T, DIM> &center() const { return _center; }
+    Eigen::Vector<T, DIM> &center() { return _center; }
+    virtual std::shared_ptr<Collider<T, DIM>> clone() const { return std::make_shared<Collider<T, DIM>>(*this); }
+    virtual ~Collider() {}
+
+protected:
+    ColliderType collider_type;
+    Eigen::Vector<T, DIM> _center;
+};
+
+using Collider2f = Collider<float, 2>;
+using Collider2d = Collider<double, 2>;
+
+using Collider3f = Collider<float, 3>;
+using Collider3d = Collider<double, 3>;
+
+template <typename T, int DIM> class ColliderGroup : public Collider<T, DIM> {
+public:
+    ColliderGroup() { Collider<T, DIM>::collider_type = COLLIDER_GROUP; }
+    void appendCollider(const std::shared_ptr<Collider<T, DIM>> &cld) {
+        _colliders.emplace_back(cld);
+        Collider<T, DIM>::_center.setZero();
+        for (auto &cld : _colliders) {
+            Collider<T, DIM>::_center += cld->center();
+        }
+        Collider<T, DIM>::_center /= _colliders.size();
+    }
+    Intersection intersection(const Ray<T, DIM> &ray) override {
+        Intersection res;
+        for (auto &cld : _colliders) {
+            Intersection tmp = cld->intersection(ray);
+            if (tmp.is_hit && tmp.t < res.t) {
+                res.is_hit = true;
+                res.t = tmp.t;
+            }
+        }
+        return res;
+    }
+    ColliderType colliderType() const { return Collider<T, DIM>::collider_type; }
+    std::vector<std::shared_ptr<Collider<T, DIM>>> &colliders() { return _colliders; }
+    std::shared_ptr<Collider<T, DIM>> clone() const override { return std::make_shared<ColliderGroup<T, DIM>>(*this); }
+    ~ColliderGroup() {}
+
+protected:
+    std::vector<std::shared_ptr<Collider<T, DIM>>> _colliders;
+};
+
+using ColliderGroup2f = ColliderGroup<float, 2>;
+using ColliderGroup2d = ColliderGroup<double, 2>;
+using ColliderGroup3f = ColliderGroup<float, 3>;
+using ColliderGroup3d = ColliderGroup<double, 3>;
+
+using RayIntersectFunction = std::function<void(const Ray3f &, Intersection &)>;
+
+template <typename T, int DIM> class BoundBox : public Collider<T, DIM> {
 public:
     BoundBox() {
-        box_type = AXIS_ALIGNED_BOX;
+        Collider<T, DIM>::collider_type = AXIS_ALIGNED_BOX;
         for (int i = 0; i < DIM; ++i) {
-            minVertex(i) = std::numeric_limits<T>::max();
-            maxVertex(i) = std::numeric_limits<T>::lowest();
+            min_vertex(i) = std::numeric_limits<T>::max();
+            max_vertex(i) = std::numeric_limits<T>::lowest();
         }
-        centroid.setZero();
+        Collider<T, DIM>::_center.setZero();
         is_init = false;
     }
     BoundBox(const Eigen::Vector<T, DIM> &min_v, const Eigen::Vector<T, DIM> &max_v) {
-        box_type = AXIS_ALIGNED_BOX;
-        minVertex = min_v;
-        maxVertex = max_v;
-        centroid = (minVertex + maxVertex) / 2;
+        Collider<T, DIM>::collider_type = AXIS_ALIGNED_BOX;
+        min_vertex = min_v;
+        max_vertex = max_v;
+        Collider<T, DIM>::_center = (min_vertex + max_vertex) / 2;
         is_init = true;
     }
     template <typename Iterator, typename ValueFunc> BoundBox(Iterator begin, Iterator end, ValueFunc func) {
-        box_type = AXIS_ALIGNED_BOX;
+        Collider<T, DIM>::collider_type = AXIS_ALIGNED_BOX;
         buildBox(begin, end, func);
     }
     template <typename Iterator> BoundBox(Iterator begin, Iterator end) {
-        box_type = AXIS_ALIGNED_BOX;
+        Collider<T, DIM>::collider_type = AXIS_ALIGNED_BOX;
         buildBox(begin, end);
     }
     template <typename Iterator, typename ValueFunc> void buildBox(Iterator begin, Iterator end, ValueFunc func) {
@@ -81,8 +152,8 @@ public:
             }
         }
         for (int i = 0; i < DIM; ++i) {
-            minVertex(i) = min_dim[i];
-            maxVertex(i) = max_dim[i];
+            min_vertex(i) = min_dim[i];
+            max_vertex(i) = max_dim[i];
         }
         is_init = true;
     }
@@ -97,18 +168,19 @@ public:
             }
         }
         for (int i = 0; i < DIM; ++i) {
-            minVertex(i) = min_dim[i];
-            maxVertex(i) = max_dim[i];
+            min_vertex(i) = min_dim[i];
+            max_vertex(i) = max_dim[i];
         }
         is_init = true;
     }
     void buildBox(const Eigen::Vector<T, DIM> &min_v, const Eigen::Vector<T, DIM> &max_v) {
-        minVertex = min_v;
-        maxVertex = max_v;
-        centroid = (minVertex + maxVertex) / 2;
+        min_vertex = min_v;
+        max_vertex = max_v;
+        Collider<T, DIM>::_center = (min_vertex + max_vertex) / 2;
         is_init = true;
     }
-    T length(int dim) { return maxVertex(dim) - minVertex(dim); }
+    std::shared_ptr<Collider<T, DIM>> clone() const override { return std::make_shared<BoundBox<T, DIM>>(*this); }
+    T length(int dim) { return max_vertex(dim) - min_vertex(dim); }
     int longestDim() {
         T tmp_len = 0;
         int index = 0;
@@ -122,31 +194,31 @@ public:
     }
     virtual void Union(BoundBox &box) {
         if (is_init == false) {
-            minVertex = box.minVertex;
-            maxVertex = box.maxVertex;
-            centroid = box.centroid;
+            min_vertex = box.min_vertex;
+            max_vertex = box.max_vertex;
+            Collider<T, DIM>::_center = box._center;
             is_init = true;
             return;
         }
         for (int i = 0; i < DIM; ++i) {
-            minVertex(i) = minVertex(i) < box.minVertex(i) ? minVertex(i) : box.minVertex(i);
-            maxVertex(i) = maxVertex(i) > box.maxVertex(i) ? maxVertex(i) : box.maxVertex(i);
+            min_vertex(i) = min_vertex(i) < box.min_vertex(i) ? min_vertex(i) : box.min_vertex(i);
+            max_vertex(i) = max_vertex(i) > box.max_vertex(i) ? max_vertex(i) : box.max_vertex(i);
         }
-        centroid = (minVertex + maxVertex) / 2.0f;
+        Collider<T, DIM>::_center = (min_vertex + max_vertex) / 2.0f;
     }
     virtual void Union(const Eigen::Vector<T, DIM> &point) {
         if (is_init == false) {
-            minVertex = point;
-            maxVertex = point;
-            centroid = point;
+            min_vertex = point;
+            max_vertex = point;
+            Collider<T, DIM>::_center = point;
             is_init = true;
             return;
         }
         for (int i = 0; i < DIM; ++i) {
-            minVertex(i) = minVertex(i) < point(i) ? minVertex(i) : point(i);
-            maxVertex(i) = maxVertex(i) > point(i) ? maxVertex(i) : point(i);
+            min_vertex(i) = min_vertex(i) < point(i) ? min_vertex(i) : point(i);
+            max_vertex(i) = max_vertex(i) > point(i) ? max_vertex(i) : point(i);
         }
-        centroid = (minVertex + maxVertex) / 2.0f;
+        Collider<T, DIM>::_center = (min_vertex + max_vertex) / 2.0f;
     }
     virtual T surfaceArea() {
         T area = 1;
@@ -161,22 +233,21 @@ public:
         return area;
     }
     Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
-        Eigen::Vector<T, DIM> offset = point - minVertex;
+        Eigen::Vector<T, DIM> offset = point - min_vertex;
         T epsilon = 1e-8;
         for (int i = 0; i < DIM; ++i)
-            offset(i) /= (maxVertex(i) - minVertex(i) + epsilon);
+            offset(i) /= (max_vertex(i) - min_vertex(i) + epsilon);
         return offset;
     }
-    Eigen::Vector<T, DIM> &getCenter() { return centroid; }
     virtual bool isInBox(const Eigen::Vector<T, DIM> &point) {
         T epsilon = 1e-4;
         for (int i = 0; i < DIM; ++i) {
-            if (point(i) - minVertex(i) > (length(i) + epsilon))
+            if (point(i) - min_vertex(i) > (length(i) + epsilon))
                 return false;
         }
         return true;
     }
-    virtual Intersection intersection(const Ray<T, DIM> &ray) {
+    Intersection intersection(const Ray<T, DIM> &ray) override {
         float lowt = 0.0f;
         float t;
         bool hit = false;
@@ -186,8 +257,8 @@ public:
             return Intersection{true, 0};
         }
         for (int i = 0; i < DIM; ++i) {
-            if (ray.position(i) <= minVertex(i) && ray.direction(i) > 0) {
-                t = (minVertex(i) - ray.position(i)) / ray.direction(i);
+            if (ray.position(i) <= min_vertex(i) && ray.direction(i) > 0) {
+                t = (min_vertex(i) - ray.position(i)) / ray.direction(i);
                 if (t >= 0) {
                     // Substitute t back into ray and check bounds and dist
                     hitpoint = ray.position + ray.direction * t;
@@ -197,8 +268,8 @@ public:
                     }
                 }
             }
-            if (ray.position(i) >= maxVertex(i) && ray.direction(i) < 0) {
-                t = (maxVertex(i) - ray.position(i)) / ray.direction(i);
+            if (ray.position(i) >= max_vertex(i) && ray.direction(i) < 0) {
+                t = (max_vertex(i) - ray.position(i)) / ray.direction(i);
                 if (t >= 0) {
                     // Substitute t back into ray and check bounds and dist
                     hitpoint = ray.position + ray.direction * t;
@@ -211,27 +282,30 @@ public:
         }
         return Intersection{hit, lowt};
     }
-    virtual ~BoundBox() {}
+    Eigen::Vector<T, DIM> minVertex() const { return min_vertex; }
+    Eigen::Vector<T, DIM> maxVertex() const { return max_vertex; }
+    Eigen::Vector<T, DIM> &minVertex() { return min_vertex; }
+    Eigen::Vector<T, DIM> &maxVertex() { return max_vertex; }
+    ~BoundBox() {}
 
-    BoundBoxType box_type;
+protected:
     bool is_init;
-    Eigen::Vector<T, DIM> centroid;
-    Eigen::Vector<T, DIM> minVertex;
-    Eigen::Vector<T, DIM> maxVertex;
+    Eigen::Vector<T, DIM> min_vertex;
+    Eigen::Vector<T, DIM> max_vertex;
 };
 
-template <typename T, int DIM = 2> class SphereBoundBox : public BoundBox<T, DIM> {
+template <typename T, int DIM> class SphereBoundBox : public BoundBox<T, DIM> {
 public:
     SphereBoundBox() {
-        BoundBox<T, DIM>::box_type = SPHERE_BOX;
+        BoundBox<T, DIM>::collider_type = SPHERE_BOX;
         BoundBox<T, DIM>::is_init = false;
     }
     template <typename Iterator> SphereBoundBox(Iterator begin, Iterator end) {
-        BoundBox<T, DIM>::box_type = SPHERE_BOX;
+        BoundBox<T, DIM>::collider_type = SPHERE_BOX;
         buildBox(begin, end);
     }
     template <typename Iterator, typename ValueFunc> SphereBoundBox(Iterator begin, Iterator end, ValueFunc func) {
-        BoundBox<T, DIM>::box_type = SPHERE_BOX;
+        BoundBox<T, DIM>::collider_type = SPHERE_BOX;
         buildBox(begin, end, func);
     }
     template <typename Iterator> void buildBox(Iterator begin, Iterator end) {
@@ -246,8 +320,8 @@ public:
         }
         radius_ = 0;
         for (int i = 0; i < DIM; ++i) {
-            BoundBox<T, DIM>::minVertex(i) = min_dim[i];
-            BoundBox<T, DIM>::maxVertex(i) = max_dim[i];
+            BoundBox<T, DIM>::min_vertex(i) = min_dim[i];
+            BoundBox<T, DIM>::max_vertex(i) = max_dim[i];
             radius_ = radius_ > BoundBox<T, DIM>::length(i) ? radius_ : BoundBox<T, DIM>::length(i);
         }
         BoundBox<T, DIM>::is_init = true;
@@ -264,12 +338,13 @@ public:
         }
         radius_ = 0;
         for (int i = 0; i < DIM; ++i) {
-            BoundBox<T, DIM>::minVertex(i) = min_dim[i];
-            BoundBox<T, DIM>::maxVertex(i) = max_dim[i];
+            BoundBox<T, DIM>::min_vertex(i) = min_dim[i];
+            BoundBox<T, DIM>::max_vertex(i) = max_dim[i];
             radius_ = radius_ > BoundBox<T, DIM>::length(i) ? radius_ : BoundBox<T, DIM>::length(i);
         }
         BoundBox<T, DIM>::is_init = true;
     }
+    std::shared_ptr<Collider<T, DIM>> clone() const override { return std::make_shared<SphereBoundBox<T, DIM>>(*this); }
     void Union(BoundBox<T, DIM> &box) override {
         BoundBox<T, DIM>::Union(box);
         T diameter = 0;
@@ -282,16 +357,15 @@ public:
     }
     float surfaceArea() override { return M_PI * radius_ * radius_; }
     bool isInBox(const Eigen::Vector<T, DIM> &point) override {
-        if ((point - BoundBox<T, DIM>::centroid).norm() > radius_)
+        if ((point - BoundBox<T, DIM>::_center).norm() > radius_)
             return false;
         return true;
     }
-    ~SphereBoundBox() {}
     Intersection intersection(const Ray<T, DIM> &ray) override {
         if (isInBox(ray.position)) {
             return Intersection{true, 0};
         }
-        Eigen::Vector<T, DIM> centroid_to_pos = BoundBox<T, DIM>::centroid - ray.position;
+        Eigen::Vector<T, DIM> centroid_to_pos = BoundBox<T, DIM>::_center - ray.position;
         T projection_len = centroid_to_pos.dot(ray.direction);
         T dist_square = centroid_to_pos.squaredNorm() - projection_len * projection_len;
         if (dist_square < radius_ * radius_) {
@@ -302,6 +376,7 @@ public:
     }
     T radius() const { return radius_; }
     T &radius() { return radius_; }
+    ~SphereBoundBox() {}
 
 private:
     T radius_;
@@ -325,7 +400,7 @@ using SphereBoundBox3i = SphereBoundBox<int, 3>;
 using SphereBoundBox3f = SphereBoundBox<float, 3>;
 using SphereBoundBox3d = SphereBoundBox<double, 3>;
 
-} // namespace Utils
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

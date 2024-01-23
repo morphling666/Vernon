@@ -36,8 +36,9 @@ Eigen::Vector3d GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3d
         bool affine_independent = true;
         delta[-1][Ys] = 0;
         for (auto it = Ys.begin(); it != Ys.end(); ++it) {
-            affine_independent &= (delta[*it][Ys] > 0);
+            affine_independent &= (delta[*it][Ys] > -1e-9);
             std::cout << "i=" << *it << ",delta_i_(Ys)=" << delta[*it][Ys] << std::endl;
+            // std::cout<<"affine_independent="<<affine_independent<<std::endl;
             delta[-1][Ys] += delta[*it][Ys];
         }
         affine_independent &= (delta[-1][Ys] > 0);
@@ -46,7 +47,7 @@ Eigen::Vector3d GJK::minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3d
             std::unordered_set<int> new_Ys(Ys);
             new_Ys.insert(*it);
             std::cout << "i=" << *it << ",delta_i_(new_Ys)=" << delta[*it][new_Ys] << std::endl;
-            affine_independent &= (delta[*it][new_Ys] <= 0);
+            affine_independent &= (delta[*it][new_Ys] <= 1e-10);
         }
         if (affine_independent) {
             Eigen::Vector3d tmp(0, 0, 0);
@@ -75,7 +76,7 @@ CollsionResult GJK::convexDistance() {
     std::unordered_map<int, double> lambda;
     Eigen::Vector3d vk = minDistanceOfOrigin(V, lambda);
     double gk_val = std::abs(gk(vk));
-    while (std::abs(gk_val) > 1e-10) {
+    while (std::abs(gk_val) > 1e-8) {
         // std::cout << "vk=" << vk << ",gk=" << std::abs(gk(vk)) << std::endl;
         std::pair<int, int> tmp = supportVertexIndex(-vk);
         if (!vertex_index.count(tmp)) {
@@ -97,8 +98,14 @@ CollsionResult GJK::convexDistance() {
         }
         lambda.clear();
         vk = minDistanceOfOrigin(V, lambda);
-        gk_val = std::abs(gk(vk));
+        double tmp_val = std::abs(gk(vk));
+        if (std::abs(tmp_val - gk_val) < 1e-10) {
+            // std::cout<<"tmp_val="<<tmp_val<<std::endl;
+            break;
+        }
+        gk_val = tmp_val;
     }
+    std::cout << "gk_val=" << gk_val << std::endl;
     result.distance = vk.norm();
     for (auto it = lambda.begin(); it != lambda.end(); ++it) {
         int a = minkov_to_shape[it->first].first;
@@ -139,6 +146,7 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
         result.distance = -dist;
         result.witness_a = shape_a.points[a];
         result.witness_b = shape_b.points[b];
+        return result;
     } else if (simplex_size == 3) {
         // triangle
         std::cout << "on triangle" << std::endl;
@@ -193,6 +201,7 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
         }
         // can not expand any more, use mindist as penetration depth
         if (v_size == 3) {
+            std::cout << "triangle can not expand" << std::endl;
             double dist = std::numeric_limits<double>::max();
             int vid = -1;
             for (auto it = lambda.begin(); it != lambda.end(); ++it) {
@@ -249,18 +258,24 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
                     A(i, j) = simplex_vertex[tri[j]].dot(simplex_vertex[tri[i]] - simplex_vertex[tri[0]]);
                 }
             }
-            lam = A.inverse() * b;
+            Eigen::Vector3d l = A.inverse() * b;
+            if (l(0) < 0 || l(1) < 0 || l(2) < 0)
+                continue;
             Eigen::Vector3d pos =
-                lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
+                l(0) * simplex_vertex[tri[0]] + l(1) * simplex_vertex[tri[1]] + l(2) * simplex_vertex[tri[2]];
+            std::cout << "lambda=" << l << std::endl;
+            std::cout << "pos=" << pos.norm() << std::endl;
             if (pos.norm() < min_dist) {
                 expand_dir = pos;
                 min_dist = pos.norm();
                 res_simplex = it;
+                lam = l;
             }
         }
-        if (std::abs(expand_dir.norm() - prev_expand.norm()) < 1e-4 &&
-            std::abs(expand_dir.normalized().dot(prev_expand.normalized()) - 1) < 1e-4) {
+        if (std::abs(expand_dir.norm() - prev_expand.norm()) < 1e-8 &&
+            std::abs(expand_dir.normalized().dot(prev_expand.normalized()) - 1) < 1e-8) {
             // dir error is under tolerance
+            std::cout << "under tolarence, lambda" << lam << std::endl;
             std::array<int, 3> &tri = *res_simplex;
             Eigen::Vector3d pos =
                 lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
@@ -288,25 +303,25 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
         if (!simplex_vertex.count(expand_idx)) {
             simplex_vertex[expand_idx] = shape_a.points[witness.first] - shape_b.points[witness.second];
             // simplex add face
-            std::unordered_set<EdgePair, EdgePairHash> edges;
+            std::unordered_set<UndirectedEdge, UndirectedEdge::Hash> edges;
             for (auto it = simplexes.begin(); it != simplexes.end();) {
                 auto s = *it;
                 // visible to expand vertex
                 Eigen::Vector3d normal = (simplex_vertex[s[1]] - simplex_vertex[s[0]])
                                              .cross(simplex_vertex[s[2]] - simplex_vertex[s[0]])
                                              .normalized();
-                if (normal.dot(simplex_vertex[expand_idx] - simplex_vertex[s[0]]) > 0) {
-                    EdgePair e1(s[0], s[1]);
+                if (normal.dot(simplex_vertex[expand_idx] - simplex_vertex[s[0]]) > 1e-10) {
+                    UndirectedEdge e1(s[0], s[1]);
                     if (edges.count(e1))
                         edges.erase(e1);
                     else
                         edges.insert(e1);
-                    EdgePair e2(s[1], s[2]);
+                    UndirectedEdge e2(s[1], s[2]);
                     if (edges.count(e2))
                         edges.erase(e2);
                     else
                         edges.insert(e2);
-                    EdgePair e3(s[2], s[0]);
+                    UndirectedEdge e3(s[2], s[0]);
                     if (edges.count(e3))
                         edges.erase(e3);
                     else
@@ -321,6 +336,7 @@ CollsionResult GJK::minPenetrationDepth(const std::unordered_map<int, double> &l
             }
         } else {
             // can not expand, already on boundry and get dist
+            std::cout << "can not expand, lambda=" << lam << std::endl;
             std::array<int, 3> &tri = *res_simplex;
             Eigen::Vector3d pos =
                 lam(0) * simplex_vertex[tri[0]] + lam(1) * simplex_vertex[tri[1]] + lam(2) * simplex_vertex[tri[2]];
