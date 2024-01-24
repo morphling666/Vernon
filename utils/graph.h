@@ -273,7 +273,7 @@ public:
             return std::vector<NodeType>();
         }
         recursiveTopoSort(topo, in_degree, start);
-        return std::move(topo);
+        return topo;
     }
     template <typename KeyType>
     std::vector<NodeType> determinateTopologicalSort(std::function<KeyType(const NodeType &)> key_func) {
@@ -302,7 +302,7 @@ public:
             return std::vector<NodeType>();
         }
         recursiveDeterminateTopoSort<KeyType>(topo, in_degree, start, key_func);
-        return std::move(topo);
+        return topo;
     }
     void clear() {
         Graph<NodeType, EdgeAttrType>::clear();

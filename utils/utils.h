@@ -126,7 +126,7 @@ std::vector<int> canonPermutation(std::vector<int> v);
 template <typename T> Eigen::Matrix3<T> euclideanCross(const Eigen::Vector3<T> &r) {
     Eigen::Matrix3<T> res;
     res << 0, -r[2], r[1], r[2], 0, -r[0], -r[1], r[0], 0;
-    return std::move(res);
+    return res;
 }
 
 } // namespace Utils

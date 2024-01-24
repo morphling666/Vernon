@@ -71,7 +71,7 @@ std::vector<Geometry::BoundBox3f> getChildrenNode(OctreeNode *node) {
     minVertex = Vector3f(mid_x, node->box.minVertex().y(), node->box.minVertex().z());
     maxVertex = Vector3f(node->box.maxVertex().x(), mid_y, mid_z);
     boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
-    return std::move(boxes);
+    return boxes;
 }
 
 void Octree::generateTree() {
@@ -141,7 +141,7 @@ vector<OctreeNode *> Octree::getLeefNode() {
         nodeList.emplace_back(q.front());
         q.pop();
     }
-    return std::move(nodeList);
+    return nodeList;
 }
 
 // 4 5

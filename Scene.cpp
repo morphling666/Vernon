@@ -128,7 +128,7 @@ std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
     for (auto &child : pg->children()) {
         obj_ids.insert(obj_name_to_index[child.first]);
     }
-    return std::move(obj_ids);
+    return obj_ids;
 }
 
 void Scene::packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {

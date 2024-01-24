@@ -3,7 +3,7 @@
 using namespace std;
 
 int main() {
-    Vernon::Base64 b;
+    Vernon::Utils::Base64 b;
     vector<uint8_t> plain = {'A', 'B'};
     unique_ptr<vector<uint8_t>> enc = b.encode(plain);
     cout << "enc:" << endl;
