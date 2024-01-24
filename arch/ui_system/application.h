@@ -37,7 +37,7 @@ public:
         for (auto &node : children_window[handle]) {
             child.emplace_back(window_map[node].get());
         }
-        return std::move(child);
+        return child;
     }
     void destroy(WindowHandle cur_handle, bool detroy_self = true);
     void finalize(WindowHandle gl_handle);
