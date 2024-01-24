@@ -54,7 +54,7 @@ std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getGeometry() {
     for (auto &child : std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(_shape)->children()) {
         geo.emplace_back(std::dynamic_pointer_cast<Geometry::PolygonMesh>(child.second));
     }
-    return std::move(geo);
+    return geo;
 }
 
 std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getCollider() {
@@ -62,7 +62,7 @@ std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getCollider() {
     for (auto &child : std::dynamic_pointer_cast<Geometry::ColliderGroup3f>(_collider)->colliders()) {
         clds.emplace_back(std::dynamic_pointer_cast<Geometry::ConvexHull>(child)->convexHull());
     }
-    return std::move(clds);
+    return clds;
 }
 
 } // namespace Kinematics

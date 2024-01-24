@@ -255,8 +255,8 @@ void CascadedShadowMapPass::render(Scene *scene) {
                 Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
                 Eigen::Matrix4f lightMVP = lightVP * obj_model;
                 shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->setShadowMap(lightMVP, shadow_texture[0]);
-                std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)->renderShadowMap();
+                mesh->setShadowMap(lightMVP, shadow_texture[0]);
+                mesh->renderShadowMap();
             }
         }
     }
@@ -361,7 +361,7 @@ ForwardRenderPass::ForwardRenderPass(const std::string_view &name, GBuffer &buff
 
 void ForwardRenderPass::setRenderMode(Scene *scene, int mode) {
     for (auto &obj : scene->getObjects()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second)) {
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
             mesh->render_pass->setRenderMode(mode);
         }
     }

@@ -112,7 +112,7 @@ public:
             if (res.find(*it) != res.end())
                 res.erase(*it);
         }
-        return std::move(res);
+        return res;
     }
     Eigen::Vector3d minDistanceOfOrigin(std::unordered_map<int, Eigen::Vector3d> &V,
                                         std::unordered_map<int, double> &lambda);

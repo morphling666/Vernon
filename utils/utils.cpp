@@ -144,7 +144,7 @@ std::vector<int> canonPermutation(std::vector<int> v) {
         if (v < min_v)
             min_v = v;
     }
-    return std::move(min_v);
+    return min_v;
 }
 
 } // namespace Utils

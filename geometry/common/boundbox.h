@@ -58,7 +58,7 @@ using CollisionResult3d = CollisionResult<double, 3>;
 
 template <typename T, int DIM> class Collider {
 public:
-    virtual Intersection intersection(const Ray<T, DIM> &ray) {}
+    virtual Intersection intersection(const Ray<T, DIM> &ray) { return Intersection{}; }
     // virtual CollisionResult<T, DIM> collide(Collider &cld) = 0;
     ColliderType colliderType() const { collider_type; }
     const Eigen::Vector<T, DIM> &center() const { return _center; }
