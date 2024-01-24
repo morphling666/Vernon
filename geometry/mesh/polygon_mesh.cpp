@@ -19,10 +19,7 @@ PolygonMesh::PolygonMesh(const std::string &objFilePath) : Primitive(), _transpa
     obj_loader >> *this;
 }
 
-PolygonMesh::PolygonMesh(const PolygonMesh &pm) {
-    deepCopyWithMesh(pm);
-    findBoundries();
-}
+PolygonMesh::PolygonMesh(const PolygonMesh &pm) { *this = pm; }
 
 PolygonMesh &PolygonMesh::operator=(const PolygonMesh &pm) {
     deepCopyWithMesh(pm);
@@ -311,7 +308,7 @@ std::vector<int> PolygonMesh::getAdjacentVertexOfEdge(int u, int v) {
             adjacent_vert.emplace_back(vertex_id);
         }
     }
-    return std::move(adjacent_vert);
+    return adjacent_vert;
 }
 
 void PolygonMesh::buildHierachyBoundBox() {
@@ -907,7 +904,7 @@ std::vector<HalfEdgeEdge *> PolygonMesh::getAdjacentEdge(int index) {
         edge = edge->pair->next;
         edge_set.emplace_back(edge);
     } while (edge != vertex->edge);
-    return std::move(edge_set);
+    return edge_set;
 }
 
 std::vector<HalfEdgeFace *> PolygonMesh::getAdjacentFace(int index) {
@@ -919,7 +916,7 @@ std::vector<HalfEdgeFace *> PolygonMesh::getAdjacentFace(int index) {
             face_set.emplace_back(edge_set.at(i)->face);
         }
     }
-    return std::move(face_set);
+    return face_set;
 }
 
 void PolygonMesh::reset() {
@@ -2513,7 +2510,7 @@ std::vector<HalfEdgeVertex *> PolygonMesh::getMeshBoundry(int index) {
         vertex = edge->vertex;
         vertex_set.emplace_back(vertex);
     } while (vertex != vertex_map[index]);
-    return std::move(vertex_set);
+    return vertex_set;
 }
 
 void PolygonMesh::getNeighbourEdges(std::vector<UndirectedEdge> &edge_pair) {
@@ -2592,7 +2589,7 @@ std::vector<int> PolygonMesh::findBoundryFromEndToEnd(int start, int end) {
         if (bd.size())
             break;
     }
-    return std::move(bd);
+    return bd;
 }
 
 Boundry PolygonMesh::getLongestBoundry() {

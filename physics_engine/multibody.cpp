@@ -42,7 +42,7 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialCross(const Eigen::Vector<T,
     tmp.block(0, 0, 3, 3) = wx;
     tmp.block(3, 0, 3, 3) = Utils::euclideanCross<T>(v.block(3, 0, 3, 1));
     tmp.block(3, 3, 3, 3) = wx;
-    return std::move(tmp);
+    return tmp;
 }
 
 // V x*
@@ -53,7 +53,7 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialCrossStar(const Eigen::Vecto
     tmp.block(0, 0, 3, 3) = wx;
     tmp.block(0, 3, 3, 3) = Utils::euclideanCross<T>(v.block(3, 0, 3, 1));
     tmp.block(3, 3, 3, 3) = wx;
-    return std::move(tmp);
+    return tmp;
 }
 
 template <typename T> struct SpatialTransformHelper {
@@ -69,7 +69,7 @@ template <typename T> struct SpatialTransformHelper {
         X_A_to_B.block(0, 0, 3, 3) = E;
         X_A_to_B.block(3, 0, 3, 3) = -E * Utils::euclideanCross(r);
         X_A_to_B.block(3, 3, 3, 3) = E;
-        return std::move(X_A_to_B);
+        return X_A_to_B;
     }
     // motion vector Pl¨ucker transform from B to A
     Eigen::Matrix<T, 6, 6> motionSpatialTransformBtoA() {
@@ -78,7 +78,7 @@ template <typename T> struct SpatialTransformHelper {
         X_B_to_A.block(0, 0, 3, 3) = E.transpose();
         X_B_to_A.block(3, 0, 3, 3) = euclideanCross(r) * E.transpose();
         X_B_to_A.block(3, 3, 3, 3) = E.transpose();
-        return std::move(X_B_to_A);
+        return X_B_to_A;
     }
     // force vector Pl¨ucker transform from B to A
     Eigen::Matrix<T, 6, 6> forceSpatialTransformAtoB() {
@@ -87,7 +87,7 @@ template <typename T> struct SpatialTransformHelper {
         X_A_to_B_star.block(0, 0, 3, 3) = E;
         X_A_to_B_star.block(0, 3, 3, 3) = -E * euclideanCross(r);
         X_A_to_B_star.block(3, 3, 3, 3) = E;
-        return std::move(X_A_to_B_star);
+        return X_A_to_B_star;
     }
     // Pl¨ucker transform from B to A
     Eigen::Matrix<T, 6, 6> forceSpatialTransformBtoA() {
@@ -96,7 +96,7 @@ template <typename T> struct SpatialTransformHelper {
         X_B_to_A_star.block(0, 0, 3, 3) = E.transpose();
         X_B_to_A_star.block(0, 3, 3, 3) = euclideanCross(r) * E.transpose();
         X_B_to_A_star.block(3, 3, 3, 3) = E.transpose();
-        return std::move(X_B_to_A_star);
+        return X_B_to_A_star;
     }
 
 private:
@@ -116,7 +116,7 @@ Eigen::Matrix<T, 6, 6> spatialInertia(const Eigen::Matrix3<T> &Ic, const Eigen::
     tmp.block(0, 3, 3, 3) = mass * cx;
     tmp.block(3, 0, 3, 3) = -mass * cx;
     tmp.block(3, 3, 3, 3) = mass * Eigen::Matrix3<T>::Identity();
-    return std::move(tmp);
+    return tmp;
 }
 
 template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformStar(const Eigen::Matrix<T, 6, 6> &X) {
@@ -125,7 +125,7 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformStar(const Eigen::M
     X_star.block(0, 3, 3, 3) = X.block(3, 0, 3, 3);
     X_star.block(3, 0, 3, 3) = X.block(0, 3, 3, 3);
     X_star.block(3, 3, 3, 3) = X.block(3, 3, 3, 3);
-    return std::move(X_star);
+    return X_star;
 }
 
 template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformReverse(const Eigen::Matrix<T, 6, 6> &X) {
@@ -134,7 +134,7 @@ template <typename T> Eigen::Matrix<T, 6, 6> spatialTransformReverse(const Eigen
     X_reverse.block(0, 3, 3, 3) = X.block(0, 3, 3, 3).transpose();
     X_reverse.block(3, 0, 3, 3) = X.block(3, 0, 3, 3).transpose();
     X_reverse.block(3, 3, 3, 3) = X.block(3, 3, 3, 3).transpose();
-    return std::move(X_reverse);
+    return X_reverse;
 }
 
 void MultiBody::setSkeleton(Kinematics::Skeleton *skeleton) {
@@ -404,7 +404,7 @@ Eigen::VectorXf MultiBody::inverseKinematics(const Eigen::VectorXf &q_dot_dot, c
             // std::cout<<"add="<<spatialTransformStar<float>(X[i][parent_idx]) * f[i]<<std::endl;
         }
     }
-    return std::move(tau);
+    return tau;
 }
 
 Eigen::MatrixXf MultiBody::calcH(const Eigen::VectorXf &q_dot, const Eigen::VectorXf &q) {
@@ -441,7 +441,7 @@ Eigen::MatrixXf MultiBody::calcH(const Eigen::VectorXf &q_dot, const Eigen::Vect
             parent_idx = _skeleton->parent_link[j];
         }
     }
-    return std::move(H);
+    return H;
 }
 void cartPoleCH(Eigen::VectorXf &real_C, Eigen::MatrixXf &real_H, const Eigen::VectorXf &q_dot,
                 const Eigen::VectorXf &q) {
@@ -621,7 +621,7 @@ Eigen::VectorXf MultiBody::articulatedBodyForwardKinematics(const Eigen::VectorX
         a[1] += ag;
         q_dot_dot.block(0, 0, 6, 1) = a[1];
     }
-    return std::move(q_dot_dot);
+    return q_dot_dot;
 }
 
 void MultiBody::setForce(const std::string &joint_name, const Eigen::VectorXf &force) {

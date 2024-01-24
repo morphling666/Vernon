@@ -35,7 +35,7 @@ public:
             entity_to_arche_id[entity] = arche_id;
             arche_id_to_arche[arche_id]->addEntity(entity);
         }
-        return std::move(entity_vec);
+        return entity_vec;
     }
     template <typename T> void addComponent(Entity entity) {
         ArhceTypeID arche_id = entity_to_arche_id[entity];

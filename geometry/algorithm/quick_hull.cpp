@@ -27,7 +27,7 @@ findBoundry(std::unordered_map<int, std::vector<int>> &convex_faces, const std::
             edges.insert(e3);
         }
     }
-    return std::move(edges);
+    return edges;
 }
 
 std::vector<HalfEdgeEdge *> findBoundry(PolygonMesh *convex, const std::unordered_set<int> &face_index) {
@@ -45,7 +45,7 @@ std::vector<HalfEdgeEdge *> findBoundry(PolygonMesh *convex, const std::unordere
             }
         }
     }
-    return std::move(boundry);
+    return boundry;
 }
 
 bool QuickHull::aboveFace(int v_id, const std::vector<int> &face) {

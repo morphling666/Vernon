@@ -111,7 +111,7 @@ public:
                 }
             }
         }
-        return std::move(collide_pairs);
+        return collide_pairs;
     }
 
 private:
