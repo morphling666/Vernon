@@ -46,20 +46,20 @@ RobotSim::RobotSim() : fsm(BaseState) {
             // std::cout<<"key y press"<<std::endl;
             return sim_end();
         });
-    WindowHandle glw = buildWindow<OpenGLWindow>(-1, "Robot Simulator", 1280, 720);
-    WindowHandle dock = buildWindow<DockWindow>(glw);
-    // WindowHandle text = buildWindow<Text>(glw, "Hello world");
+    UIElementHandle glw = buildWindow<OpenGLWindow>(-1, "Robot Simulator", 1280, 720);
+    UIElementHandle dock = buildWindow<DockWindow>(glw);
+    // UIElementHandle text = buildWindow<Text>(glw, "Hello world");
     // first window
-    WindowHandle hierarchy_wd = buildWindow<Window>(dock, "Robot Component");
+    UIElementHandle hierarchy_wd = buildWindow<Window>(dock, "Robot Component");
     treeview_handle = buildWindow<TreeView>(hierarchy_wd, "robot");
     // second window
-    WindowHandle asset_wd = buildWindow<Window>(dock, "Assets");
-    WindowHandle file_browser = buildWindow<FileDialog>(asset_wd, "Browser");
+    UIElementHandle asset_wd = buildWindow<Window>(dock, "Assets");
+    UIElementHandle file_browser = buildWindow<FileDialog>(asset_wd, "Browser");
     // third window
     property_wd = buildWindow<Window>(dock, "Property");
     // fourth window
-    WindowHandle toolbar_wd = buildWindow<Window>(dock, "ToolBar");
-    WindowHandle menu = buildWindow<MenuBar>(toolbar_wd);
+    UIElementHandle toolbar_wd = buildWindow<Window>(dock, "ToolBar");
+    UIElementHandle menu = buildWindow<MenuBar>(toolbar_wd);
     ImGuiWindowFlags window_flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
     getWindow<Window>(toolbar_wd)->setWindowFlag(window_flags);
@@ -167,11 +167,11 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     updateHierarchy();
 }
 
-void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, WindowHandle parent_node,
+void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                        const std::string &link) {
     std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
     Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
-    WindowHandle lk = tree->addTreeNode(parent_node, "Link: " + link);
+    UIElementHandle lk = tree->addTreeNode(parent_node, "Link: " + link);
     tree->getTreeNode(lk)->on_click = [this, &skeleton, link]() {
         destroy(property_wd, false);
         buildWindow<Text>(property_wd, "Link Name: " + link);
@@ -181,7 +181,7 @@ void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skel
     };
     for (auto &node : graph.succ(link)) {
         std::string &joint_name = graph.edge(link, node.first)->attr;
-        WindowHandle handle = tree->addTreeNode(parent_node, "Joint:" + joint_name);
+        UIElementHandle handle = tree->addTreeNode(parent_node, "Joint:" + joint_name);
         tree->getTreeNode(handle)->on_click = [this, &skeleton, joint_name]() {
             destroy(property_wd, false);
             buildWindow<Text>(property_wd, "Joint Name: " + joint_name);
@@ -200,7 +200,7 @@ void RobotSim::updateHierarchy() {
         PhysicsEngine::Kinematics::Skeleton &skeleton =
             World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
         Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
-        WindowHandle handle = tree->addTreeNode(treeview_handle, skeleton.name());
+        UIElementHandle handle = tree->addTreeNode(treeview_handle, skeleton.name());
         tree->getTreeNode(handle)->on_click = [this, &skeleton]() {
             destroy(property_wd, false);
             buildWindow<Text>(property_wd, "Robot Name: " + skeleton.name());

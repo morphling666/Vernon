@@ -1,10 +1,10 @@
-[submodule "external/imgui"]
-	path = external/imgui
+[submodule "Vernon/external/imgui"]
+	path = Vernon/external/imgui
 	url = https://github.com/ocornut/imgui.git
 	branch = docking
-[submodule "external/stb"]
-	path = external/stb
+[submodule "Vernon/external/stb"]
+	path = Vernon/external/stb
 	url = https://github.com/nothings/stb.git
-[submodule "external/nlopt"]
-	path = external/nlopt
+[submodule "Vernon/external/nlopt"]
+	path = Vernon/external/nlopt
 	url = https://github.com/stevengj/nlopt.git

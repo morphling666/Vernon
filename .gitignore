@@ -17,3 +17,4 @@ release
 *txt.user
 *xcode*
 *.plist
+*.lock
