@@ -1,0 +1,160 @@
+#include "application.h"
+#include "env.h"
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_internal.h"
+#include "utils/utils.h"
+
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <stdio.h>
+#define GL_SILENCE_DEPRECATION
+#if defined(IMGUI_IMPL_OPENGL_ES2)
+#include <GLES2/gl2.h>
+#endif
+#define GLFW_INCLUDE_GLCOREARB
+#include <GLFW/glfw3.h> // Will drag system OpenGL headers
+
+namespace Vernon {
+
+Application::Application(const std::string name, int width, int height) : max_alloc_handle(0) {
+    // root window
+    main_window = std::make_shared<MainWindow>(name, width, height);
+    element_map[-1] = main_window;
+    main_window->setTopApplication(this);
+    // Setup Dear ImGui context
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard; // Enable Keyboard Controls
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;  // Enable Gamepad Controls
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;     // Enable Docking
+    io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+    // Setup Dear ImGui style
+    ImGui::StyleColorsDark();
+    // ImGui::StyleColorsLight();
+    // When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular
+    // ones.
+    ImGuiStyle &style = ImGui::GetStyle();
+    if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+        style.WindowRounding = 0.0f;
+        style.Colors[ImGuiCol_WindowBg].w = 1.0f;
+    }
+    // Load Fonts
+    // - If no fonts are loaded, dear imgui will use the default font. You can also load multiple fonts and use
+    // ImGui::PushFont()/PopFont() to select them.
+    // - AddFontFromFileTTF() will return the ImFont* so you can store it if you need to select the font among
+    // multiple.
+    // - If the file cannot be loaded, the function will return a nullptr. Please handle those errors in your
+    // application (e.g. use an assertion, or display an error and quit).
+    // - The fonts will be rasterized at a given size (w/ oversampling) and stored into a texture when calling
+    // ImFontAtlas::Build()/GetTexDataAsXXXX(), which ImGui_ImplXXXX_NewFrame below will call.
+    // - Use '#define IMGUI_ENABLE_FREETYPE' in your imconfig file to use Freetype for higher quality font rendering.
+    // - Read 'docs/FONTS.md' for more instructions and details.
+    // - Remember that in C/C++ if you want to include a backslash \ in a string literal you need to write a double
+    // backslash \\ !
+    // - Our Emscripten build process allows embedding fonts to be accessible at runtime from the "fonts/" folder.
+    // See Makefile.emscripten for details.
+    // io.Fonts->AddFontDefault();
+    // io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf", 18.0f);
+    // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/DroidSans.ttf", 16.0f);
+    io.Fonts->AddFontFromFileTTF((Vernon::vernon_base_dir + "external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
+    // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Roboto-Medium.ttf", 16.0f);
+    // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Cousine-Regular.ttf", 15.0f);
+    // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Karla-Regular.ttf", 16.0f);
+    // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/ProggyClean.ttf", 16.0f);
+    // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/ProggyTiny.ttf", 16.0f);
+    // ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf", 18.0f, nullptr,
+    // io.Fonts->GetGlyphRangesJapanese());
+    // IM_ASSERT(font != nullptr);
+}
+
+void RenderText(const ImVec2 &pos, const char *text) {
+    ImGui::GetBackgroundDrawList()->AddText(pos, IM_COL32(255, 255, 255, 255), text);
+}
+
+void Application::run() {
+    // Setup Platform/Renderer backends
+    ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
+    ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
+    while (!main_window->shouldClose()) {
+        // Poll and handle events (inputs, window resize, etc.)
+        // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
+        // inputs.
+        // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or
+        // clear/overwrite your copy of the mouse data.
+        // - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application, or
+        // clear/overwrite your copy of the keyboard data. Generally you may always pass all inputs to dear imgui, and
+        // hide them from your application based on those two flags.
+        glfwPollEvents();
+
+        // Start the Dear ImGui frame
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+        update(main_window->handle());
+
+        ImGui::Render();
+        // main_window->getViewPort().frame_scale.x() = ImGui::GetDrawData()->FramebufferScale.x;
+        // main_window->getViewPort().frame_scale.y() = ImGui::GetDrawData()->FramebufferScale.y;
+        // ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+        glClearColor(0.45f, 0.55f, 0.60f, 1.0);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        for (auto it = element_map.begin(); it != element_map.end(); ++it) {
+            if (auto gl_win = std::dynamic_pointer_cast<OpenGLWindow>(it->second)) {
+                gl_win->render();
+            }
+        }
+
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        ImGuiIO &io = ImGui::GetIO();
+        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+            GLFWwindow *backup_current_context = glfwGetCurrentContext();
+            ImGui::UpdatePlatformWindows();
+            ImGui::RenderPlatformWindowsDefault();
+            glfwMakeContextCurrent(backup_current_context);
+        }
+        glfwSwapBuffers(main_window->window());
+    }
+}
+
+void Application::update(UIElementHandle cur_handle) {
+    element_map[cur_handle]->update();
+    if (children_element.count(cur_handle)) {
+        for (auto &handle : children_element[cur_handle]) {
+            update(handle);
+        }
+    }
+    element_map[cur_handle]->end();
+}
+
+void Application::destroy(UIElementHandle cur_handle, bool detroy_self) {
+    if (children_element.count(cur_handle)) {
+        for (auto &handle : children_element[cur_handle]) {
+            destroy(handle);
+        }
+        children_element[cur_handle].clear();
+    }
+    if (detroy_self) {
+        element_map[cur_handle]->destroy();
+        element_map.erase(cur_handle);
+        children_element.erase(cur_handle);
+        if (parent_element.count(cur_handle)) {
+            UIElementHandle hd = parent_element[cur_handle];
+            parent_element.erase(cur_handle);
+        }
+    }
+}
+
+Application::~Application() { destroy(); }
+
+void Application::destroy() {
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    destroy(main_window->handle());
+}
+
+} // namespace Vernon
