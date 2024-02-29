@@ -26,7 +26,7 @@ include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
 include_directories(Vernon/external/stb)
-include_directories(applications/veditor/target/cxxbridge)
+include_directories(applications/test_ui/target/cxxbridge)
 
 if (WIN32)
     set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64;venv\\Scripts")
@@ -69,8 +69,8 @@ add_subdirectory(Vernon/external)
 
 file(GLOB BASE_SOURCES Vernon/scene.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
-add_library(Vernon SHARED ${BASE_SOURCES})
-#add_library(Vernon STATIC ${BASE_SOURCES})
+#add_library(Vernon SHARED ${BASE_SOURCES})
+add_library(Vernon STATIC ${BASE_SOURCES})
 
 if (${EDITOR})
     set(CMAKE_AUTOUIC ON)
@@ -118,11 +118,11 @@ elseif(APPLE)
 endif()
 
 if (WIN32)
-    target_link_libraries(Vernon PRIVATE render physics_engine robotics geometry arch binding external
-                        jsoncpp tinyxml2 opencv_calib3d4 opencv_core4 opencv_dnn4 opencv_features2d4
-                        opencv_flann4 opencv_highgui4 opencv_imgcodecs4
+    target_link_libraries(Vernon PRIVATE jsoncpp tinyxml2 opencv_calib3d4 opencv_core4 opencv_dnn4
+                        opencv_features2d4 opencv_flann4 opencv_highgui4 opencv_imgcodecs4
                         opencv_imgproc4 opencv_ml4 opencv_objdetect4 opencv_photo4
                         opencv_stitching4 opencv_video4 opencv_videoio4
+                        external arch binding render geometry physics_engine robotics
     )
     # set_target_properties(Vernon PROPERTIES WIN32_EXECUTABLE TRUE)
     set_target_properties(Vernon PROPERTIES
