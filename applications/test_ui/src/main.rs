@@ -16,7 +16,7 @@ mod ffi {
 
     // C++ types and signatures exposed to Rust.
     unsafe extern "C++" {
-        include!("/Users/yuanxinyu/rust_test/Vernon/Vernon/binding/rust/ui_wrapper.h");
+        include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h");
 
         type ApplicationWrapper;
 
