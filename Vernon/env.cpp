@@ -10,7 +10,7 @@ namespace Vernon {
 #ifndef PROJECT_DIR
 std::string vernon_base_dir = "";
 #else
-std::string vernon_base_dir = STRINGIFY(PROJECT_DIR /);
+std::string vernon_base_dir = STRINGIFY(PROJECT_DIR/);
 #endif
 
 double VernonTimer::scene_current_time = 0.0;

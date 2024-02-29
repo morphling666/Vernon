@@ -1,17 +1,17 @@
 fn main() {
     cxx_build::bridge("src/main.rs")
-        .include("/Users/yuanxinyu/rust_test/Vernon/Vernon/binding/rust/ui_wrapper.h")
+        .include("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h")
         .flag_if_supported("-std=c++17")
         .compile("ui-demo");
     // link to path
-    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/");
-    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/binding");
-    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/render");
-    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/arch");
-    // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/geometry");
-    // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/physics_engine");
-    // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/robotics");
-    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/rust_test/Vernon/build/Vernon/external");
+    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/");
+    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/binding");
+    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/render");
+    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/arch");
+    // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/geometry");
+    // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/physics_engine");
+    // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/robotics");
+    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/external");
     println!(r"cargo:rustc-link-search=/usr/local/Cellar/jsoncpp/1.9.5/lib");
     println!(r"cargo:rustc-link-search=/usr/local/Cellar/opencv/4.9.0_3/lib");
     println!(r"cargo:rustc-link-search=/usr/local/Cellar/tinyxml2/10.0.0/lib");
@@ -48,7 +48,7 @@ fn main() {
     println!("cargo:rustc-link-lib=framework=CoreVideo");
     println!("cargo:rustc-link-lib=glfw");
 
-    println!("cargo:rerun-if-changed=/Users/yuanxinyu/rust_test/Vernon/Vernon/binding/rust/ui_wrapper.h");
-    println!("cargo:rerun-if-changed=/Users/yuanxinyu/rust_test/Vernon/Vernon/binding/rust/ui_wrapper.cpp");
-    println!("cargo:rerun-if-changed=/Users/yuanxinyu/rust_test/Vernon/build/binding");
+    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h");
+    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.cpp");
+    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/build/binding");
 }
