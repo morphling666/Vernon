@@ -26,7 +26,7 @@ public:
     ~RobotSim();
 
 private:
-    void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, WindowHandle parent_node,
+    void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
     void updateHierarchy();
     bool cameraPositionMove(Direction dir);
@@ -36,8 +36,8 @@ private:
     bool sim_end();
     std::unique_ptr<Scene> scene;
     OpenGLWindow *window;
-    WindowHandle treeview_handle;
-    WindowHandle property_wd;
+    UIElementHandle treeview_handle;
+    UIElementHandle property_wd;
     FiniteStateMachine<RobotSimState> fsm;
     std::function<void()> default_render;
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
