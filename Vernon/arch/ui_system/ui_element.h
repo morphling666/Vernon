@@ -11,6 +11,8 @@ namespace Vernon {
 class Application;
 typedef int UIElementHandle;
 
+enum class SizePolicy { Fixed, Relative, Expand };
+
 class UIElement {
 public:
     UIElement();
@@ -23,6 +25,8 @@ public:
     Eigen::Vector2f localPosition() const { return local_pos; }
     void setTopApplication(Application *app) { top_application = app; }
     Application *topApplication() { return top_application; }
+    SizePolicy &sizePolicy() { return size_policy; }
+    const SizePolicy &sizePolicy() const { return size_policy; }
     virtual void update() {}
     virtual void updateWindowPos() {}
     virtual void updateWindowSize() {}
@@ -33,6 +37,7 @@ public:
 protected:
     Application *top_application;
     UIElementHandle _handle;
+    SizePolicy size_policy;
 
     Eigen::Vector2f size;
     Eigen::Vector2f global_pos;
