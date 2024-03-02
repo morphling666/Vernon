@@ -8,10 +8,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(GAME OFF CACHE BOOL OFF)
-set(ROBOT_SIMULATOR OFF CACHE BOOL OFF)
-set(EDITOR OFF CACHE BOOL OFF)
-#set(CMAKE_VERBOSE_MAKEFILEON ON)
+# deperecate cmds for qt backend, disable it now
+set(EDITOR OFF)
+
 if (${EDITOR})
     set(QT_BACKEND ON)
     add_compile_definitions(USE_QT_BACKEDN)
@@ -69,8 +68,8 @@ add_subdirectory(Vernon/external)
 
 file(GLOB BASE_SOURCES Vernon/scene.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
-#add_library(Vernon SHARED ${BASE_SOURCES})
-add_library(Vernon STATIC ${BASE_SOURCES})
+add_library(Vernon SHARED ${BASE_SOURCES})
+#add_library(Vernon STATIC ${BASE_SOURCES})
 
 if (${EDITOR})
     set(CMAKE_AUTOUIC ON)
@@ -145,10 +144,12 @@ elseif(APPLE)
     )
 endif()
 
-if (${GAME})
-    add_subdirectory(applications/game)
-endif()
+add_subdirectory(applications/game)
+add_subdirectory(applications/robot_simulator)
+add_subdirectory(applications/vernon_editor)
 
-if (${ROBOT_SIMULATOR})
-    add_subdirectory(applications/robot_simulator)
-endif()
+add_custom_target(lib DEPENDS Vernon)
+add_custom_target(game DEPENDS Game)
+add_custom_target(robot_sim DEPENDS robot_simulator)
+add_custom_target(editor DEPENDS vernon_editor)
+

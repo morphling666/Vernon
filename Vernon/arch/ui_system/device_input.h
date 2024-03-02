@@ -79,9 +79,9 @@ public:
         encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
                    static_cast<uint64_t>(buttons);
     }
-    inline KeyboardModifier modifiers() const { return _modifiers; }
-    inline MouseButton buttons() const { return _buttons; }
-    inline DeviceAction action() const { return _action; }
+    KeyboardModifier modifiers() const { return _modifiers; }
+    MouseButton buttons() const { return _buttons; }
+    DeviceAction action() const { return _action; }
     Eigen::Vector2f position() const { return _position; }
 
 private:
@@ -98,9 +98,9 @@ public:
         encoding =
             (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 | static_cast<uint64_t>(key);
     }
-    inline KeyboardModifier modifiers() const { return _modifiers; }
-    inline Key key() const { return _key; }
-    inline DeviceAction action() const { return _action; }
+    KeyboardModifier modifiers() const { return _modifiers; }
+    Key key() const { return _key; }
+    DeviceAction action() const { return _action; }
 
 private:
     KeyboardModifier _modifiers;
@@ -112,7 +112,7 @@ struct WheelEvent : public Event {
     WheelEvent(const Eigen::Vector2f &offset = Eigen::Vector2f::Zero()) : _offset(offset) {
         encoding = static_cast<uint64_t>(WheelMove) << 32;
     }
-    inline Eigen::Vector2f offset() const { return _offset; }
+    Eigen::Vector2f offset() const { return _offset; }
 
 private:
     Eigen::Vector2f _offset;
