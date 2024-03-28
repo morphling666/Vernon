@@ -3,7 +3,7 @@
 
 #include "device_input.h"
 #include "render/framebuffer.h"
-#include "ui_element.h"
+#include "widget.h"
 
 struct GLFWwindow;
 struct ImGuiDockNode;
@@ -11,27 +11,34 @@ struct ImGuiDockNode;
 namespace Vernon {
 
 class OpenGLContext;
-class Window : public UIElement {
+
+struct DockConfig {
+    bool is_docking = false;
+    int dock_id = -1;
+    int node_flag = 1;
+};
+class Window : public Widget {
 public:
-    Window() : UIElement() {}
-    Window(const std::string &name) : UIElement(), _name(name) {}
+    Window();
+    Window(const std::string &name);
     int &flags() { return _flags; }
     const int &flags() const { return _flags; }
-
+    bool &hideTabBar() { return hide_tabbar; }
+    const std::string &name() const { return _name; }
+    DockConfig &dockConfig() { return dock_config; }
     void loadImage(const std::string &img);
     void bindTexture(const Render::Texture2D &texture);
-
-    void update() override;
-    void updateWindowPos() override;
-    void updateWindowSize() override;
+    void applyDefaultEventHandler() override;
+    void applyStyleSheet() override;
+    void begin() override;
+    void updateElementPos() override;
+    void updateElementSize() override;
     void end() override;
-    std::string name() const { return _name; }
-    std::function<void()> on_click;
-    std::function<void()> on_hover;
 
 protected:
-    std::string _name;
     int _flags;
+    bool hide_tabbar;
+    DockConfig dock_config;
     Render::Texture2D _texture;
 };
 
@@ -48,9 +55,9 @@ public:
     std::string glslVersion() const { return glsl_version; }
     void initCallback();
     GLuint framebufferID() const { return 0; }
-    void update() override;
-    void updateWindowPos() override;
-    void updateWindowSize() override;
+    void begin() override;
+    void updateElementPos() override;
+    void updateElementSize() override;
     void setViewPort(const ViewPort &view_port) { _view_port = view_port; }
     ViewPort &getViewPort() { return _view_port; }
     void drawOnViewPort();
@@ -92,69 +99,31 @@ protected:
     std::string glsl_version;
 };
 
-class Button : public UIElement {
+class Image : public UIElement {
 public:
-    Button(const std::string &label);
-    void update() override;
-    std::function<void()> on_click;
-    std::function<void()> on_hover;
+    Image(const std::string &img_path);
+    void begin() override;
 
 protected:
-    std::string _label;
-    bool is_clicked;
-    bool is_hover;
+    Render::Texture2D _texture;
 };
 
-class Text : public UIElement {
+class DockSpace : public UIElement {
 public:
-    Text(const std::string &content);
-    void setContent(const std::string &content) { _content = content; }
-    std::string content() const { return _content; }
-    void update() override;
-
-protected:
-    std::string _content;
-};
-
-class DockWindow : public UIElement {
-public:
-    DockWindow();
-    void update() override;
+    DockSpace();
+    void begin() override;
+    void updateElementPos() override;
+    void updateElementSize() override;
     ImGuiDockNode *getCentralNode();
 
 protected:
     unsigned int dock_id;
 };
 
-class TreeNode : public Window {
-public:
-    TreeNode(const std::string &name);
-    void setNodeName(const std::string &name) { _name = name; }
-    void setDefaultOpen(bool open) { is_open = open; }
-    void update() override;
-    void end() override;
-    std::function<void()> on_click;
-
-protected:
-    std::string _name;
-    bool is_open;
-};
-class TreeView : public UIElement {
-public:
-    TreeView(const std::string &name) : UIElement(), _name(name) {}
-    void update() override;
-    UIElementHandle addTreeNode(UIElementHandle parent_handle, const std::string &name, bool open = true);
-    std::shared_ptr<TreeNode> getTreeNode(UIElementHandle handle);
-    std::function<void()> update_tree;
-
-protected:
-    std::string _name;
-};
-
 class SliderFloat : public UIElement {
 public:
     SliderFloat(const std::string &name, float val, float v_min, float v_max);
-    void update() override;
+    void begin() override;
     float value() { return _value; }
 
 protected:
@@ -162,12 +131,6 @@ protected:
     float min_value;
     float max_value;
     float _value;
-};
-
-class MenuBar : public UIElement {
-public:
-    MenuBar() {}
-    void update() override;
 };
 
 } // namespace Vernon

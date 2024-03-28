@@ -69,7 +69,16 @@ enum Key {
 
 enum MouseButton { NoButton, LeftButton, RightButton, MiddleButton };
 
-enum DeviceAction : uint32_t { MousePress, MouseMove, MouseRelease, KeyPress, KeyRelease, WheelMove, ActionTrigger };
+enum DeviceAction : uint32_t {
+    NoAction,
+    MousePress,
+    MouseMove,
+    MouseRelease,
+    KeyPress,
+    KeyRelease,
+    WheelMove,
+    ActionTrigger
+};
 
 struct MouseEvent : public Event {
 public:
@@ -79,10 +88,14 @@ public:
         encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
                    static_cast<uint64_t>(buttons);
     }
-    KeyboardModifier modifiers() const { return _modifiers; }
-    MouseButton buttons() const { return _buttons; }
-    DeviceAction action() const { return _action; }
-    Eigen::Vector2f position() const { return _position; }
+    const KeyboardModifier &modifiers() const { return _modifiers; }
+    const MouseButton &buttons() const { return _buttons; }
+    const DeviceAction &action() const { return _action; }
+    const Eigen::Vector2f &position() const { return _position; }
+    KeyboardModifier &modifiers() { return _modifiers; }
+    MouseButton &buttons() { return _buttons; }
+    DeviceAction &action() { return _action; }
+    Eigen::Vector2f &position() { return _position; }
 
 private:
     KeyboardModifier _modifiers;

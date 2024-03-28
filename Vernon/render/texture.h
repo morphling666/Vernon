@@ -86,7 +86,7 @@ public:
                     VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage2D(texture_target, 0, data_format, size[0], size[1], 0, data_format,
+                VernonOpenGLBackend.glTexImage2D(texture_target, 0, GL_RGBA, size[0], size[1], 0, data_format,
                                                  data_type, texture_data);
                 VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
@@ -162,16 +162,21 @@ public:
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const std::string &texture_path, GLenum format, GLenum type) {
-        cv::Mat img = imread(texture_path, cv::IMREAD_COLOR);
-        cv::cvtColor(img, img, cv::COLOR_BGR2RGB);
+        cv::Mat img = imread(texture_path, cv::IMREAD_UNCHANGED);
+        if (img.channels() == 3) {
+            format = GL_BGR;
+        } else if (img.channels() == 4) {
+            format = GL_BGRA;
+        }
+        // cv::cvtColor(img, img, cv::COLOR_BGRA2RGBA);
         GLsizei width = img.cols;
         GLsizei height = img.rows;
         GLsizei size[DIM] = {width, height};
-        for (int i = 0; i < height / 2; ++i) {
-            cv::Mat tmp = img.row(i).clone();
-            img.row(i) = img.row(height - 1 - i) + 0;
-            img.row(height - 1 - i) = tmp + 0;
-        }
+        // for (int i = 0; i < height / 2; ++i) {
+        //     cv::Mat tmp = img.row(i).clone();
+        //     img.row(i) = img.row(height - 1 - i) + 0;
+        //     img.row(height - 1 - i) = tmp + 0;
+        // }
         data_format = format;
         data_type = type;
         releaseTexture();
@@ -188,6 +193,23 @@ public:
         GLsizei size[DIM] = {width, height};
         data_format = format;
         data_type = type;
+        releaseTexture();
+        create_texture(size, img.data);
+        valid = true;
+        VirtualTexture::instance().increaseTextureRef(texture_id);
+    }
+    void createTexture(const cv::Mat &img) {
+        GLenum format;
+        if (img.channels() == 3) {
+            format = GL_BGR;
+        } else if (img.channels() == 4) {
+            format = GL_BGRA;
+        }
+        GLsizei width = img.cols;
+        GLsizei height = img.rows;
+        GLsizei size[DIM] = {width, height};
+        data_format = format;
+        data_type = GL_UNSIGNED_BYTE;
         releaseTexture();
         create_texture(size, img.data);
         valid = true;
@@ -220,11 +242,7 @@ public:
             valid = false;
         }
     }
-    virtual ~Texture() {
-        if (valid)
-            printf("dereference texture id %d\n", texture_id);
-        releaseTexture();
-    }
+    virtual ~Texture() { releaseTexture(); }
 
     // protected:
     bool valid;

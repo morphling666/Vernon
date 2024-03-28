@@ -27,19 +27,21 @@ include_directories(Vernon/external/imgui/backends)
 include_directories(Vernon/external/stb)
 include_directories(applications/test_ui/target/cxxbridge)
 
+find_package(OpenCV 4 REQUIRED)
+
 if (WIN32)
     set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64;venv\\Scripts")
     include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
     link_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\lib)
 elseif(APPLE)
     include_directories(/usr/local/include)
-    include_directories(/usr/local/Cellar/opencv/4.9.0_3/include/opencv4)
+    include_directories(${OpenCV_INCLUDE_DIRS})
     include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
     include_directories(/usr/local/Cellar/tinyxml2/10.0.0/include)
 
     link_directories(/usr/local/lib)
     link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
-    link_directories(/usr/local/Cellar/opencv/4.9.0_3/lib)
+    link_directories(/usr/local/Cellar/opencv/4.9.0_4/lib)
     link_directories(/usr/local/Cellar/tinyxml2/10.0.0/lib)
     if (NOT ${EDITOR})
         find_library(OpenGLLIB OpenGL)
@@ -49,9 +51,9 @@ elseif(APPLE)
     endif()
 endif()
 
-find_package(Python3 REQUIRED)
-set(pybind11_DIR /usr/local/lib/python3.11/site-packages/pybind11/share/cmake/pybind11)
-find_package(pybind11 REQUIRED)
+# find_package(Python3 REQUIRED)
+# set(pybind11_DIR /usr/local/lib/python3.11/site-packages/pybind11/share/cmake/pybind11)
+# find_package(pybind11 REQUIRED)
 # find_package(pybind11 REQUIRED HINTS "${Python3_SITELIB}")
 if (${EDITOR})
     find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS OpenGLWidgets)
@@ -130,10 +132,7 @@ if (WIN32)
         VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     )
 elseif(APPLE)
-    target_link_libraries(Vernon PUBLIC jsoncpp tinyxml2 opencv_calib3d opencv_core opencv_features2d
-                        opencv_flann opencv_highgui opencv_img_hash opencv_imgcodecs
-                        opencv_imgproc opencv_ml opencv_objdetect opencv_photo
-                        opencv_stitching opencv_superres opencv_video opencv_videostab
+    target_link_libraries(Vernon PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
                         external arch binding render geometry physics_engine robotics
     )
     set_target_properties(Vernon PROPERTIES

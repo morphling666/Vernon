@@ -29,20 +29,23 @@ public:
 
 ApplicationWrapper::ApplicationWrapper(const std::string &name) : _impl(new ApplicationWrapper::impl{name}) {}
 std::int32_t ApplicationWrapper::build_window(rust::Str name) const {
-    return _impl->app.buildElement(std::make_shared<Window>(rustStr2stdString(name)));
+    return _impl->app.buildWindow(std::make_shared<Window>(rustStr2stdString(name)));
 }
 
 void ApplicationWrapper::load_image(std::int32_t handle, rust::Str name) const {
     _impl->app.getElement<Window>(handle)->loadImage(rustStr2stdString(name));
 }
 
-std::int32_t ApplicationWrapper::build_button(rust::Str name) const {
-    rust::Fn<void()> func;
-    return _impl->app.buildElement(std::make_shared<Button>(rustStr2stdString(name)));
+std::int32_t ApplicationWrapper::build_button(std::int32_t parent_handle, rust::Str name) const {
+    return _impl->app.getElement<Window>(parent_handle)
+        ->buildChildElement(std::make_shared<Button>(rustStr2stdString(name)));
 }
 
-void ApplicationWrapper::build_dependency(std::int32_t handle, std::int32_t parent_handle) const {
-    return _impl->app.buildDependency(handle, parent_handle);
+void ApplicationWrapper::button_onclick(std::int32_t handle, rust::Fn<void()> callback) const {
+    _impl->app.getElement<Button>(handle)->addEventHandler<MouseEvent>([callback](const MouseEvent &event) {
+        if (event.buttons() == LeftButton)
+            callback();
+    });
 }
 
 void ApplicationWrapper::run() const { _impl->app.run(); }
