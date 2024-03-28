@@ -1,35 +1,117 @@
 #include "client.h"
-#include "arch/ui_system/dialog.h"
 #include "backends/OpenGL/opengl_impl.h"
-#include "geometry/arrow.h"
 #include "imgui.h"
 #include "logger/logger.h"
 
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
-
+#include <opencv2/core.hpp>
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/opencv.hpp>
 namespace Vernon {
 
 Client::Client(const std::string &name) : Application(name, 1280, 720), fsm(PickHeroState), _name(name), hero_num(3) {
-    UIElementHandle dock_window = buildElement(std::make_shared<DockWindow>());
-    UIElementHandle hero_pick_window = buildElement(std::make_shared<OpenGLWindow>("Hero Pick"), dock_window);
-    std::shared_ptr<Window> test_window = std::make_shared<Window>("test window");
-    test_window->loadImage(Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg");
-    UIElementHandle test_handle = buildElement(test_window, dock_window);
-    UIElementHandle test2_handle = buildElement(std::make_shared<Window>("test2 window"), dock_window);
-    // buildDependency(test2_handle, dock_window);
-    // UIElementHandle hero_pick_window = buildElement(std::make_shared<Window>("Hero Pick"));
+    assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
+    UIElementHandle dock_space = buildDockSpace();
+    // hero pick window
+    std::shared_ptr<Window> pick_win = std::make_shared<Window>("Hero Pick");
+    UIElementHandle hero_pick_window = buildWindow(pick_win, dock_space);
+    mouse_cursor.loadImage(assets_base_dir + "cursor/cursor.png");
+    // header display round and round time remaining
+    std::shared_ptr<Image> header_elem = std::make_shared<Image>(assets_base_dir + "header.png");
+    pick_win->buildChildElement(header_elem);
+    header_elem->styleSheet().position = Eigen::Vector2f(0.4, 0.0);
+    header_elem->styleSheet().size = Eigen::Vector2f(0.2, 0.08);
+    header_elem->addEventHandler<PaintEvent>([header_elem, this](const PaintEvent &event) {
+        Painter painter;
+        Eigen::Vector2f start_pos = header_elem->globalPosition();
+        start_pos.x() += 0.25 * header_elem->size().x();
+        start_pos.y() += 0.25 * header_elem->size().y();
+        Rectangle rect(start_pos, header_elem->globalPosition() + header_elem->size());
+        painter.fillRectText(rect, Utils::format("Round {} {} Pick Hero", round, timestamp));
+    });
+
+    std::shared_ptr<Text> text_elem = std::make_shared<Text>("Skill Genres appear in this game");
+    pick_win->buildChildElement(text_elem);
+    text_elem->styleSheet().position = Eigen::Vector2f(0.42, 0.2);
+
     std::unordered_map<HeroType, std::shared_ptr<Hero>> heros;
+    std::unordered_map<HeroType, std::string> heros_img;
     std::unordered_map<HeroType, UIElementHandle> hero_button;
+    // hero image path
     heros[SHADOW_FIEND] = std::make_shared<ShadowFiend>();
     heros[EMBER_SPIRIT] = std::make_shared<EmberSpirit>();
     heros[PUDGE] = std::make_shared<Pudge>();
-
-    for (auto it = heros.begin(); it != heros.end(); ++it) {
+    heros_img[SHADOW_FIEND] = assets_base_dir + "hero/juggernaut_full.png";
+    heros_img[EMBER_SPIRIT] = assets_base_dir + "hero/ember_spirit_full.png";
+    heros_img[PUDGE] = assets_base_dir + "hero/pudge_full.png";
+    // genre image path
+    genre_img_path[SkillGenreType::ATTACK] = assets_base_dir + "genre/attack_style.png";
+    genre_img_path[SkillGenreType::AVOID] = assets_base_dir + "genre/avoid_style.png";
+    genre_img_path[SkillGenreType::RESTORE] = assets_base_dir + "genre/reveal_style.png";
+    genre_img_path[SkillGenreType::SHIELD] = assets_base_dir + "genre/protect_style.png";
+    genre_img_path[SkillGenreType::ANGER] = assets_base_dir + "genre/fire_style.png";
+    genre_img_path[SkillGenreType::FROST] = assets_base_dir + "genre/freeze_style.png";
+    genre_img_path[SkillGenreType::GUARD] = assets_base_dir + "genre/ball_style.png";
+    genre_img_path[SkillGenreType::POISON] = assets_base_dir + "genre/poison_style_not.png";
+    genre_img_path[SkillGenreType::STRENGTH] = assets_base_dir + "genre/health_style_not.png";
+    genre_img_path[SkillGenreType::CRITICAL_HIT] = assets_base_dir + "genre/critical_hit_style_not.png";
+    genre_img_path[SkillGenreType::ARCANE] = assets_base_dir + "genre/big_style.png";
+    genre_img_path[SkillGenreType::PENETRATE] = assets_base_dir + "genre/hurt_style.png";
+    // avart image
+    Render::Texture2D texture;
+    texture.createTexture(assets_base_dir + "avatar_frame.png", GL_RGBA, GL_UNSIGNED_BYTE);
+    // genius image
+    Render::Texture2D genius_texture;
+    genius_texture.createTexture(assets_base_dir + "genius.png", GL_RGBA, GL_UNSIGNED_BYTE);
+    Utils::println("create genius texture={}", genius_texture.texture_id);
+    int i = 0;
+    for (auto it = heros.begin(); it != heros.end(); ++it, ++i) {
         HeroType type = it->first;
-        hero_button[type] = buildElement(std::make_shared<Button>(heros[type]->name()), hero_pick_window);
-        getElement<Button>(hero_button[it->first])->on_click = [type, this]() { fsm.step(PickHeroEvent{_name, type}); };
+        std::shared_ptr<Button> hero_btn = std::make_shared<Button>(heros[type]->name());
+        hero_button[type] = pick_win->buildChildElement(hero_btn);
+        hero_btn->styleSheet().size = Eigen::Vector2f(0.16, 0.2);
+        hero_btn->styleSheet().position = Eigen::Vector2f(0.2 + i * 0.225, 0.35);
+        hero_btn->addEventHandler<MouseEvent>([heros, hero_btn, type, this](const MouseEvent &event) {
+            // button click handle
+            // hero_btn->styleSheet().scale = ScaleFactor(1, 1);
+            if (event.buttons() == LeftButton && event.action() == MousePress) {
+                fsm.step(PickHeroEvent{_name, type});
+                Utils::println("btn {} click", heros.at(type)->name());
+                hero_btn->close();
+            } else if (event.action() == MouseMove) {
+                // hero_btn->styleSheet().scale = ScaleFactor(1.1, 1.1);
+            }
+        });
+        hero_btn->addImage(heros_img[type]);
+        hero_btn->addTexture(texture, Eigen::Vector2f(-0.2, -0.2), Eigen::Vector2f(1.4, 1.4));
+        Utils::println("genre path={}", genre_img_path[static_cast<SkillGenreType>(i)]);
+        hero_btn->addImage(genre_img_path[static_cast<SkillGenreType>(i)], Eigen::Vector2f(0.05, 0.05),
+                           Eigen::Vector2f(0.15, 0.2));
+        hero_btn->addTexture(genius_texture, Eigen::Vector2f(0.7, 0.7), Eigen::Vector2f(0.2, 0.26));
+        // hero_btn->addText(it->second->name(), Eigen::Vector2f(0.4, 0.8), Eigen::Vector2f(0.6, 0.2));
     }
+    std::shared_ptr<Button> refresh_btn = std::make_shared<Button>("refresh");
+    std::shared_ptr<Button> random_btn = std::make_shared<Button>("random");
+    // percentage of parent window
+    refresh_btn->styleSheet().position = Eigen::Vector2f(0.375, 0.6);
+    refresh_btn->styleSheet().size = Eigen::Vector2f(0.05, 0.05);
+    refresh_btn->styleSheet().rounded_param.radius = 5;
+
+    // yellow
+    // refresh_btn->addColor(Color(255, 255, 0, 255));
+    // refresh_btn->addText("Refresh", Eigen::Vector2f(0.1, 0.25), Eigen::Vector2f(0.8, 0.8));
+    random_btn->styleSheet().position = Eigen::Vector2f(0.525, 0.6);
+    random_btn->styleSheet().size = Eigen::Vector2f(0.05, 0.05);
+    random_btn->styleSheet().rounded_param.radius = 5;
+    // green color
+    // random_btn->addColor(Color(102, 255, 102, 255));
+    // random_btn->addText("Random", Eigen::Vector2f(0.1, 0.25), Eigen::Vector2f(0.8, 0.8));
+    pick_win->connect<ResizeEvent>(refresh_btn.get(),
+                                   [](const ResizeEvent &event) { Utils::println("refresh resize"); });
+    pick_win->connect<ResizeEvent>(random_btn.get(), [](const ResizeEvent &event) { Utils::println("random resize"); });
+    pick_win->buildChildElement(refresh_btn);
+    pick_win->buildChildElement(random_btn);
     _proxy = std::make_unique<ClientProxy>("localhost", 3490);
     if (!_proxy->login(_name)) {
         return;
@@ -39,32 +121,52 @@ Client::Client(const std::string &name) : Application(name, 1280, 720), fsm(Pick
     ImGuiWindowFlags window_flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
 
-    // std::shared_ptr<Window> pick_win = getElement<Window>(hero_pick_window);
-    // pick_win->loadImage(Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg");
-    std::shared_ptr<OpenGLWindow> pick_win = getElement<OpenGLWindow>(hero_pick_window);
+    pick_win->loadImage(assets_base_dir + "background.jpeg");
+    // pick_win->styleSheet().position = Eigen::Vector2f(50, 50);
+    // pick_win->styleSheet().size = Eigen::Vector2f(600, 400);
+    pick_win->hideTabBar() = true;
+    skillGenreInit(pick_win);
+    // test code to display video
+    // std::string video_path =
+    // "/Users/yuanxinyu/Computer_Graphics/GAMES202/homework5/examples/pink-room/reference/pinkroom-result.mp4";
+    // std::shared_ptr<cv::VideoCapture> capure = std::make_shared<cv::VideoCapture>(video_path);
+    // std::shared_ptr<Render::Texture2D> tex = std::make_shared<Render::Texture2D>();
+    // pick_win->addEventHandler<PaintEvent>([pick_win, tex, capure, video_path, this](const PaintEvent &event) {
+    //     cv::Mat frame;
+    //     if (capure->read(frame)) {
+    //         tex->createTexture(frame);
+    //         double frame_count = capure->get(cv::CAP_PROP_FRAME_COUNT);
+    //         double duration = capure->get(cv::CAP_PROP_POS_MSEC);
+    //         Utils::println("frame count={}, duration={}", frame_count, duration);
+    //         Painter painter;
+    //         painter.fillRectImage(Rectangle(pick_win->globalPosition(), pick_win->globalPosition() +
+    //         pick_win->size()), *tex);
+    //     } else {
+    //         capure->release();
+    //         capure->open(video_path);
+    //     }
+    // });
     // pick_win->flags() = window_flags;
-    pick_win->render_callback = [this]() {
-        VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-        VernonOpenGLBackend.glEnable(GL_BLEND);
-        VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
-        VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-        VernonOpenGLBackend.glClearColor(0.3, 0.3, 0.3, 1.0);
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
-        float z_near = 0.1f;
-        float z_far = 1000.0f;
-        int width = main_window->width();
-        int height = main_window->height();
-        Utils::print("width={}, height={}\n", width, height);
-        dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near, z_far);
-        scene->render();
-    };
-    window = pick_win.get();
+    // pick_win->render_callback = [this]() {
+    //     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+    //     VernonOpenGLBackend.glEnable(GL_BLEND);
+    //     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    //     VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
+    //     VernonOpenGLBackend.glEnable(GL_CULL_FACE);
+    //     VernonOpenGLBackend.glClearColor(0.3, 0.3, 0.3, 1.0);
+    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    //     Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
+    //     float z_near = 0.1f;
+    //     float z_far = 1000.0f;
+    //     // Utils::print("width={}, height={}\n", width, height);
+    //     dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width(), height(), z_near,
+    //     z_far); scene->render();
+    // };
+    // window = pick_win.get();
     // getWindow<Window>(hero_pick_window)->setWindowFlag(ImGuiWindowFlags_NoScrollbar);
     // init material lib
-    Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
-    sceneSetup();
+    // Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
+    // sceneSetup();
     // define finite state machine
     fsm.transition(PickHeroState, PickHeroEvent{}, PrepareState,
                    [hero_button, this](const PickHeroEvent &event) -> bool {
@@ -135,11 +237,33 @@ void Client::sceneSetup() {
     scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
 
-    std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
-    scene->addObject(std::make_shared<Geometry::Object>(arrow));
+    // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
+    // scene->addObject(std::make_shared<Geometry::Object>(arrow));
     // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
+}
+
+void Client::skillGenreInit(const std::shared_ptr<Window> &pick_win) {
+    SkillGenreLibrary::instance().forEach([this](SkillGenreType type) { genre_enable[type] = true; });
+    // FIXME: expose as parameter
+    int disable_genre_num = 4;
+    std::random_device dev;
+    std::mt19937 rng(dev());
+    std::uniform_int_distribution<std::mt19937::result_type> dist(0,
+                                                                  static_cast<int>(SkillGenreType::END_OF_GENRE) - 1);
+    // distribution in range [1, 6]
+    for (int i = 0; i < disable_genre_num; ++i) {
+        genre_enable[static_cast<SkillGenreType>(dist(rng))] = false;
+    }
+    int i = 0;
+    for (auto it = genre_enable.begin(); it != genre_enable.end(); ++it, ++i) {
+        SkillGenreType type = it->first;
+        std::shared_ptr<Image> genre_img = std::make_shared<Image>(genre_img_path[type]);
+        pick_win->buildChildElement(genre_img);
+        genre_img->styleSheet().size = Eigen::Vector2f(0.025, 0.05);
+        genre_img->styleSheet().position = Eigen::Vector2f(0.25 + i * 0.04, 0.25);
+    }
 }
 
 void Client::updateHierarchy() {}

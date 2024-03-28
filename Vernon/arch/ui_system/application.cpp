@@ -4,6 +4,7 @@
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_internal.h"
+#include "logger/logger.h"
 #include "utils/utils.h"
 
 #include <fstream>
@@ -19,7 +20,7 @@
 
 namespace Vernon {
 
-Application::Application(const std::string name, int width, int height) : max_alloc_handle(0) {
+Application::Application(const std::string name, int width, int height) : max_alloc_handle(0), mouse_cursor(40, 40) {
     // root window
     main_window = std::make_shared<MainWindow>(name, width, height);
     element_map[-1] = main_window;
@@ -71,6 +72,10 @@ Application::Application(const std::string name, int width, int height) : max_al
     // IM_ASSERT(font != nullptr);
 }
 
+int Application::width() const { return main_window->width(); }
+
+int Application::height() const { return main_window->height(); }
+
 void RenderText(const ImVec2 &pos, const char *text) {
     ImGui::GetBackgroundDrawList()->AddText(pos, IM_COL32(255, 255, 255, 255), text);
 }
@@ -94,14 +99,20 @@ void Application::run() {
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        // each loop check closed element
+        for (auto &handle : closed_elem) {
+            destroy(handle);
+        }
+        closed_elem.clear();
+        // start update ui elements
+        mouse_cursor.begin();
         update(main_window->handle());
 
         ImGui::Render();
-        // main_window->getViewPort().frame_scale.x() = ImGui::GetDrawData()->FramebufferScale.x;
-        // main_window->getViewPort().frame_scale.y() = ImGui::GetDrawData()->FramebufferScale.y;
-        // ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-        glClearColor(0.45f, 0.55f, 0.60f, 1.0);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        VernonOpenGLBackend.glClearColor(0.45f, 0.55f, 0.60f, 1.0);
+        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
         for (auto it = element_map.begin(); it != element_map.end(); ++it) {
             if (auto gl_win = std::dynamic_pointer_cast<OpenGLWindow>(it->second)) {
                 gl_win->render();
@@ -121,30 +132,37 @@ void Application::run() {
 }
 
 void Application::update(UIElementHandle cur_handle) {
-    element_map[cur_handle]->update();
-    if (children_element.count(cur_handle)) {
-        for (auto &handle : children_element[cur_handle]) {
-            update(handle);
+    if (element_map[cur_handle]->styleSheet().visible) {
+        element_map[cur_handle]->begin();
+        if (children_element.count(cur_handle)) {
+            for (auto &handle : children_element[cur_handle]) {
+                update(handle);
+            }
         }
+        element_map[cur_handle]->end();
     }
-    element_map[cur_handle]->end();
 }
 
-void Application::destroy(UIElementHandle cur_handle, bool detroy_self) {
+void Application::destroy(UIElementHandle cur_handle) {
     if (children_element.count(cur_handle)) {
-        for (auto &handle : children_element[cur_handle]) {
+        std::list<UIElementHandle> children = children_element[cur_handle];
+        for (auto &handle : children) {
             destroy(handle);
         }
-        children_element[cur_handle].clear();
-    }
-    if (detroy_self) {
-        element_map[cur_handle]->destroy();
-        element_map.erase(cur_handle);
+        // children_element[cur_handle].clear();
         children_element.erase(cur_handle);
-        if (parent_element.count(cur_handle)) {
-            UIElementHandle hd = parent_element[cur_handle];
-            parent_element.erase(cur_handle);
+    }
+    element_map[cur_handle]->destroy();
+    element_map.erase(cur_handle);
+    if (parent_element.count(cur_handle)) {
+        UIElementHandle hd = parent_element[cur_handle];
+        for (auto it = children_element[hd].begin(); it != children_element[hd].end(); ++it) {
+            if (*it == cur_handle) {
+                children_element[hd].erase(it);
+                break;
+            }
         }
+        parent_element.erase(cur_handle);
     }
 }
 

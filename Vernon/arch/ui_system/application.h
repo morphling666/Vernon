@@ -1,6 +1,11 @@
 #ifndef VERNON_APPLICATION_H
 #define VERNON_APPLICATION_H
 
+#include "button.h"
+#include "cursor.h"
+#include "menu_bar.h"
+#include "text.h"
+#include "tree_view.h"
 #include "window.h"
 
 #include <thread>
@@ -9,7 +14,55 @@ namespace Vernon {
 
 class Application {
 public:
+    friend class UIElement;
+    friend class Window;
+    friend class OpenGLWindow;
+    friend class MainWindow;
+    friend class Widget;
+    friend class Button;
+    friend class Text;
+    friend class DockSpace;
+    friend class TreeView;
+    friend class TreeNode;
+    friend class MenuBar;
     Application(const std::string name, int width, int height);
+    /// if window_handle equal to -1, it build dock space on main glfw window
+    UIElementHandle buildDockSpace(UIElementHandle window_handle = -1) {
+        return buildElement(std::make_shared<DockSpace>());
+    }
+    /// if dock_id equal to -1, that means window will not dock
+    UIElementHandle buildWindow(const std::shared_ptr<Window> &window, UIElementHandle dock_id = -1) {
+        return buildElement(window, dock_id);
+    }
+    template <typename T> std::shared_ptr<T> getElement(UIElementHandle handle) {
+        if (element_map.count(handle))
+            return std::dynamic_pointer_cast<T>(element_map[handle]);
+        return nullptr;
+    }
+    UIElement *parent(UIElementHandle handle) {
+        if (!parent_element.count(handle))
+            return nullptr;
+        return element_map[parent_element[handle]].get();
+    }
+    std::vector<UIElement *> chilren(UIElementHandle handle) {
+        std::vector<UIElement *> child;
+        for (auto &node : children_element[handle]) {
+            child.emplace_back(element_map[node].get());
+        }
+        return child;
+    }
+    int width() const;
+    int height() const;
+    void run();
+    void destroy(UIElementHandle cur_handle);
+    void update(UIElementHandle cur_handle);
+    void destroy();
+    virtual ~Application();
+
+    MouseCursor mouse_cursor;
+
+private:
+    void push_closed_element(UIElementHandle handle) { closed_elem.push_back(handle); }
     UIElementHandle buildElement(const std::shared_ptr<UIElement> &element, UIElementHandle parent_handle = -1) {
         UIElementHandle handle = max_alloc_handle++;
         element_map[handle] = element;
@@ -40,31 +93,6 @@ public:
             parent_element[handle] = parent_handle;
         }
     }
-    template <typename T> std::shared_ptr<T> getElement(UIElementHandle handle) {
-        if (element_map.count(handle))
-            return std::dynamic_pointer_cast<T>(element_map[handle]);
-        return nullptr;
-    }
-    UIElement *parent(UIElementHandle handle) {
-        if (!parent_element.count(handle))
-            return nullptr;
-        return element_map[parent_element[handle]].get();
-    }
-    std::vector<UIElement *> chilren(UIElementHandle handle) {
-        std::vector<UIElement *> child;
-        for (auto &node : children_element[handle]) {
-            child.emplace_back(element_map[node].get());
-        }
-        return child;
-    }
-    void destroy(UIElementHandle cur_handle, bool detroy_self = true);
-    void finalize(UIElementHandle gl_handle);
-    void run();
-    virtual ~Application();
-
-protected:
-    void update(UIElementHandle cur_handle);
-    void destroy();
 
     // Utils::TreeSystem<UIElement> tree_system;
     UIElementHandle max_alloc_handle;
@@ -75,6 +103,8 @@ protected:
     std::unordered_map<UIElementHandle, std::shared_ptr<UIElement>> element_map;
 
     std::shared_ptr<MainWindow> main_window;
+    // closed element vector
+    std::vector<UIElementHandle> closed_elem;
 };
 
 } // namespace Vernon
