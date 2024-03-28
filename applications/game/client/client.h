@@ -4,6 +4,7 @@
 #include "arch/ui_system/application.h"
 #include "client_proxy.h"
 #include "scene.h"
+#include "skill_genre.h"
 
 struct PickHeroEvent : public Vernon::Event {
     PickHeroEvent() { encoding = 0; }
@@ -52,6 +53,7 @@ public:
     std::string &name() { return _name; }
     const std::string &name() const { return _name; }
     void sceneSetup();
+    void skillGenreInit(const std::shared_ptr<Window> &pick_win);
     void clearResource();
     ~Client();
 
@@ -79,6 +81,11 @@ private:
     std::vector<SkillType> cur_cards;
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
+    std::string assets_base_dir;
+
+    std::unordered_map<SkillGenreType, std::string> genre_img_path;
+    // enable genre
+    std::unordered_map<SkillGenreType, bool> genre_enable;
 };
 
 } // namespace Vernon

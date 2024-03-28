@@ -13,7 +13,7 @@ public:
     FileDialog(const std::string &name);
     void setSuffix(const std::string &suffix);
     std::string selectedFile() const { return selected_path; }
-    void update() override;
+    void begin() override;
     std::function<void(const std::string &)> select_file_handler;
 
 protected:

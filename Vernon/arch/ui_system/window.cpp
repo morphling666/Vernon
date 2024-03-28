@@ -12,50 +12,94 @@
 #include <stdio.h>
 namespace Vernon {
 
-void Window::update() {
+Window::Window() : Window("") {}
+
+Window::Window(const std::string &name) : Widget(name), _flags(0), hide_tabbar(false) { applyDefaultEventHandler(); }
+
+void Window::applyDefaultEventHandler() {
+    addEventHandler<PaintEvent>([this](const PaintEvent &event) {
+        if (_texture.valid) {
+            Painter painter;
+            painter.fillRectImage(Rectangle(global_pos, global_pos + _size), _texture);
+            // ImGui::GetWindowDrawList()->AddImage(
+            //     reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(global_pos.x(), global_pos.y()),
+            //     ImVec2(global_pos.x() + _size.x(), global_pos.y() + _size.y()), ImVec2(0, 1), ImVec2(1, 0));
+            // ImGui::GetWindowDrawList()->AddImage(
+            //     reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(global_pos.x(), global_pos.y()),
+            //     ImVec2(global_pos.x() + _size.x(), global_pos.y() + _size.y()));
+        }
+    });
+}
+
+void Window::applyStyleSheet() {
+    if (dock_config.is_docking && hide_tabbar) {
+        ImGuiWindowClass window_class;
+        window_class.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
+        ImGui::SetNextWindowClass(&window_class);
+        return;
+    }
+    UIElement::applyStyleSheet();
+    if (!isInit())
+        return;
+    // ImGui::SetNextWindowPos(ImVec2(global_pos.x(), global_pos.y()));
+    // ImGui::SetNextWindowSize(ImVec2(_size.x(), _size.y()));
+}
+
+void Window::begin() {
+    ImGuiIO &io = ImGui::GetIO();
+    applyStyleSheet();
     ImGui::Begin(_name.c_str(), NULL, _flags);
-    updateWindowPos();
-    updateWindowSize();
+    if (ImGui::IsWindowDocked()) {
+        dock_config.is_docking = true;
+    } else {
+        dock_config.is_docking = false;
+    }
+    updateElementPos();
+    updateElementSize();
+    // event-driven handler
+    MouseEvent mouse_event(NoModifier, NoButton, NoAction, Eigen::Vector2f(io.MousePos.x, io.MousePos.y));
     if (ImGui::IsWindowHovered()) {
-        // Utils::print("window {} hover!\n", _name);
+        mouse_event.action() = MouseMove;
     }
-    // if (ImGui::IsItemClicked()) {
-    //     Utils::print("window {} clicked!\n", _name);
-    // }
-    if (_texture.valid) {
-        GLuint tex_id = _texture.texture_id;
-        ImGui::GetWindowDrawList()->AddImage(
-            reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(global_pos.x(), global_pos.y()),
-            ImVec2(global_pos.x() + size.x(), global_pos.y() + size.y()), ImVec2(0, 1), ImVec2(1, 0));
-        // ImGui::GetWindowDrawList()->AddImage(reinterpret_cast<ImTextureID>(_texture.texture_id),
-        //     ImVec2(global_pos.x(), global_pos.y()),
-        //     ImVec2(global_pos.x() + size.x(), global_pos.y() + size.y()));
+    emit<MouseEvent>(mouse_event);
+    if (ImGui::BeginDragDropTargetCustom(
+            ImRect(global_pos.x(), global_pos.y(), global_pos.x() + _size.x(), global_pos.y() + _size.y()),
+            ImGui::GetID(_name.c_str()))) {
+        emit<MouseDropEvent>(MouseDropEvent{});
+        ImGui::EndDragDropTarget();
     }
+    emit<PaintEvent>(PaintEvent{this});
 }
 
 void Window::loadImage(const std::string &img) { _texture.createTexture(img, GL_RGB, GL_UNSIGNED_BYTE); }
 
 void Window::bindTexture(const Render::Texture2D &texture) { _texture = texture; }
 
-void Window::updateWindowPos() {
+void Window::updateElementPos() {
     global_pos.x() = ImGui::GetWindowPos().x;
     global_pos.y() = ImGui::GetWindowPos().y;
+    // Utils::println("global pos={}", global_pos);
     if (top_application) {
-        UIElement *pelem = top_application->parent(_handle);
-        if (pelem)
+        if (UIElement *pelem = top_application->parent(_handle)) {
             local_pos = global_pos - pelem->globalPosition();
+            return;
+        }
     }
     local_pos = global_pos;
 }
 
-void Window::updateWindowSize() {
-    size.x() = ImGui::GetWindowWidth();
-    size.y() = ImGui::GetWindowHeight();
+void Window::updateElementSize() {
+    Eigen::Vector2f old_size = _size;
+    _size.x() = ImGui::GetWindowWidth();
+    _size.y() = ImGui::GetWindowHeight();
+    if ((old_size - _size).norm() > 1e-2) {
+        emit<ResizeEvent>(ResizeEvent{old_size, _size});
+    }
 }
 
 void Window::end() { ImGui::End(); }
 
-MainWindow::MainWindow(const std::string &name, int width, int height) : Window(name), glsl_version("#version 330") {
+MainWindow::MainWindow(const std::string &name, int width, int height) : Window(name), glsl_version("#version 150") {
     if (!glfwInit())
         return;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -71,10 +115,10 @@ MainWindow::MainWindow(const std::string &name, int width, int height) : Window(
     _context = std::make_shared<OpenGLContext>();
     OpenGLContext::makeContextCurrent(_context.get());
     initCallback();
-    update();
+    begin();
     _view_port.frame_pos.setZero();
-    _view_port.frame_size.x() = size.x();
-    _view_port.frame_size.y() = size.y();
+    _view_port.frame_size.x() = _size.x();
+    _view_port.frame_size.y() = _size.y();
 }
 
 void MainWindow::initCallback() {
@@ -163,29 +207,31 @@ void MainWindow::defaultRender() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-void MainWindow::updateWindowPos() {
+void MainWindow::updateElementPos() {
     int xpos, ypos;
     glfwGetWindowPos(_window, &xpos, &ypos);
     global_pos.x() = xpos;
     global_pos.y() = ypos;
     if (top_application) {
-        UIElement *pelem = top_application->parent(_handle);
-        if (pelem)
+        if (UIElement *pelem = top_application->parent(_handle)) {
             local_pos = global_pos - pelem->globalPosition();
+            return;
+        }
     }
     local_pos = global_pos;
+    // Utils::println("global pos={}", global_pos);
 }
 
-void MainWindow::updateWindowSize() {
+void MainWindow::updateElementSize() {
     int width, height;
     glfwGetWindowSize(_window, &width, &height);
-    size.x() = width;
-    size.y() = height;
+    _size.x() = width;
+    _size.y() = height;
 }
 
-void MainWindow::update() {
-    updateWindowPos();
-    updateWindowSize();
+void MainWindow::begin() {
+    updateElementPos();
+    updateElementSize();
 }
 
 void MainWindow::destroy() {
@@ -203,7 +249,7 @@ OpenGLWindow::OpenGLWindow(const std::string &name) : Window(name), framebuffer(
 }
 
 void OpenGLWindow::drawOnViewPort() {
-    VernonOpenGLBackend.glViewport(global_pos.x(), global_pos.y(), size.x() * 2, size.y() * 2);
+    VernonOpenGLBackend.glViewport(global_pos.x(), global_pos.y(), _size.x() * 2, _size.y() * 2);
 }
 
 void OpenGLWindow::render() {
@@ -214,151 +260,49 @@ void OpenGLWindow::render() {
     framebuffer.bind();
     render_callback();
     framebuffer.unbind();
-    Utils::print("framebuffer_id={}, texture_id={}\n", framebuffer.framebuffer(), framebuffer.texture());
 }
 
-Button::Button(const std::string &label) : UIElement(), _label(label), is_clicked(false), is_hover(false) {
-    on_click = []() {};
-    on_hover = []() {};
+Image::Image(const std::string &img_path) : UIElement() { _texture.createTexture(img_path, GL_RGBA, GL_UNSIGNED_BYTE); }
+
+void Image::begin() {
+    UIElement::applyStyleSheet();
+    if (!isInit())
+        return;
+    ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
+    ImGui::Image(reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(_size.x(), _size.y()));
+    updateElementPos();
+    updateElementSize();
+    emit<PaintEvent>(PaintEvent{this});
 }
 
-void Button::update() {
-    if (ImGui::Button(_label.c_str())) {
-        on_click();
-        // std::cout << "button click" << std::endl;
-    }
-    is_clicked = ImGui::IsItemClicked();
-    is_hover = ImGui::IsItemHovered();
-    if (is_hover) {
-        on_hover();
-        // std::cout << "button hover" << std::endl;
-    }
-    updateWindowPos();
-    updateWindowSize();
-    // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
-}
+DockSpace::DockSpace() : UIElement() {}
 
-Text::Text(const std::string &content) : UIElement(), _content(content) {}
-
-void Text::update() {
-    ImGui::Text("%s", _content.c_str());
-    updateWindowPos();
-    updateWindowSize();
-    // std::cout<<"window:"<<_name<<",size="<<size<<std::endl;
-}
-
-DockWindow::DockWindow() : UIElement() {}
-
-void DockWindow::update() {
+void DockSpace::begin() {
     dock_id = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
-    // UIElement *parent_element = top_application->parent(_handle);
-    // if (parent_element && dynamic_cast<OpenGLWindow *>(parent_element)) {
-    //     OpenGLWindow *gl_win = dynamic_cast<OpenGLWindow *>(parent_element);
-    //     Eigen::Vector2f &scale = gl_win->getViewPort().frame_scale;
-    //     int display_w, display_h;
-    //     glfwGetFramebufferSize(gl_win->window(), &display_w, &display_h);
-    //     ImVec2 size = ImGui::GetMainViewport()->Size;
-    //     ImVec2 pos = ImGui::GetMainViewport()->Pos;
-    //     ImGuiDockNode *node = getCentralNode();
-    //     gl_win->getViewPort().frame_pos =
-    //         Eigen::Vector2i(scale.x() * (node->Pos.x - pos.x),
-    //                         display_h - scale.y() * node->Pos.y + scale.y() * pos.y - scale.y() * node->Size.y);
-    //     gl_win->getViewPort().frame_size = Eigen::Vector2i(scale.x() * node->Size.x, scale.y() * node->Size.y);
-    // }
+    // ImGui::DockSpace(ImGui::GetID("Test"), ImVec2(0, 0), ImGuiDockNodeFlags_PassthruCentralNode);
+    updateElementPos();
+    updateElementSize();
 }
 
-ImGuiDockNode *DockWindow::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }
-
-void TreeView::update() {
-    if (update_tree)
-        update_tree();
+void DockSpace::updateElementPos() {
+    UIElement *parent = top_application->parent(_handle);
+    global_pos = parent->globalPosition();
+    local_pos = parent->localPosition();
 }
 
-UIElementHandle TreeView::addTreeNode(UIElementHandle parent_handle, const std::string &name, bool open) {
-    UIElementHandle hd = top_application->buildElement(std::make_shared<TreeNode>(name), parent_handle);
-    top_application->getElement<TreeNode>(hd)->setDefaultOpen(open);
-    return hd; // _app->buildWindow<TreeNode>(parent_handle, name);
+void DockSpace::updateElementSize() {
+    UIElement *parent = top_application->parent(_handle);
+    _size = parent->size();
 }
 
-std::shared_ptr<TreeNode> TreeView::getTreeNode(UIElementHandle handle) {
-    return top_application->getElement<TreeNode>(handle);
-}
-
-TreeNode::TreeNode(const std::string &name) : Window(name), is_open(false) {
-    // on_click = [this]() {
-    //     is_open = !is_open;
-    // };
-}
-
-void TreeNode::update() {
-    UIElement *element = top_application->parent(_handle);
-    if (dynamic_cast<TreeNode *>(element)) {
-        TreeNode *node = dynamic_cast<TreeNode *>(element);
-        if (node->is_open) {
-            ImGui::SetNextItemOpen(is_open);
-            is_open = ImGui::TreeNode(_name.c_str());
-            if (ImGui::IsItemClicked() && on_click) {
-                on_click();
-            }
-        } else {
-            is_open = false;
-        }
-    } else {
-        ImGui::SetNextItemOpen(is_open);
-        is_open = ImGui::TreeNode(_name.c_str());
-        if (ImGui::IsItemClicked() && on_click) {
-            on_click();
-        }
-    }
-}
-
-void TreeNode::end() {
-    UIElement *element = top_application->parent(_handle);
-    if (dynamic_cast<TreeNode *>(element)) {
-        TreeNode *node = dynamic_cast<TreeNode *>(element);
-        if (node->is_open) {
-            if (is_open)
-                ImGui::TreePop();
-        }
-    } else {
-        if (is_open)
-            ImGui::TreePop();
-    }
-}
+ImGuiDockNode *DockSpace::getCentralNode() { return ImGui::DockBuilderGetCentralNode(dock_id); }
 
 SliderFloat::SliderFloat(const std::string &name, float val, float v_min, float v_max)
     : UIElement(), _name(name), min_value(v_min), max_value(v_max), _value(val) {}
 
-void SliderFloat::update() { ImGui::InputFloat(_name.c_str(), &_value, min_value, max_value); }
-
-void MenuBar::update() {
-    if (ImGui::BeginMenuBar()) {
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("Open", "Ctrl+O")) {
-                // open urdf file
-            }
-            if (ImGui::MenuItem("Save", "Ctrl+S")) {
-                // save urdf file
-            }
-            if (ImGui::MenuItem("Save as")) {
-                // save as urdf/sdf file
-            }
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Edit")) {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("View")) {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Help")) {
-            if (ImGui::MenuItem("Version")) {
-                // open urdf file
-            }
-            ImGui::EndMenu();
-        }
-        ImGui::EndMenuBar();
-    }
+void SliderFloat::begin() {
+    // ImGui::InputFloat(_name.c_str(), &_value, min_value, max_value);
+    ImGui::SliderFloat(_name.c_str(), &_value, min_value, max_value);
 }
 
 } // namespace Vernon
