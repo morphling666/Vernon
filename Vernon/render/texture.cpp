@@ -1,4 +1,5 @@
 #include "texture.h"
+#include "logger/logger.h"
 
 namespace Vernon {
 namespace Render {
@@ -20,13 +21,13 @@ void VirtualTexture::decreaseTextureRef(GLuint texture_id) {
 }
 
 VirtualTexture::~VirtualTexture() {
-    std::cout << "virtual texture deconstruct" << std::endl;
+    Utils::println("virtual texture deconstruct");
     deallocateAllTexture();
 }
 
 void VirtualTexture::deallocateAllTexture() {
     for (auto it = texture_page_table.begin(); it != texture_page_table.end(); ++it) {
-        std::cout << "texture ref = " << it->second << ", delete texture " << it->first << std::endl;
+        Utils::println("texture ref = {}, delete texture {}", it->second, it->first);
         deallocateTexture(it->first);
     }
 }
@@ -34,6 +35,7 @@ void VirtualTexture::deallocateAllTexture() {
 void VirtualTexture::deallocateTexture(GLuint texture_id) {
     GLuint tex_id = texture_id;
     VernonOpenGLBackend.glDeleteTextures(1, &tex_id);
+    Utils::println("texture {} release", texture_id);
 }
 
 TextureCubeMap::TextureCubeMap() {
@@ -67,13 +69,13 @@ TextureCubeMap::TextureCubeMap() {
 
 void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
     if (cube_map.size() != 6) {
-        std::cout << "cube map must have 6 texture" << std::endl;
+        VLogging.getLogger("texture").VError("cube map must have 6 texture");
         return;
     }
     releaseTexture();
     create_texture(cube_map);
     valid = true;
-    std::cout << "cube map id=" << texture_id << std::endl;
+    Utils::println("cube map id = {}", texture_id);
     VirtualTexture::instance().increaseTextureRef(texture_id);
 }
 

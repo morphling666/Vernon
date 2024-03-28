@@ -12,7 +12,7 @@ FileDialog::FileDialog(const std::string &name) : _name(name), current_dir(verno
 
 void FileDialog::setSuffix(const std::string &suffix) { suffixes = Utils::splitString(suffix, ";"); }
 
-void FileDialog::update() {
+void FileDialog::begin() {
     if (ImGui::Button("previous level")) {
         if (parent_path.count(current_dir)) {
             current_dir = parent_path[current_dir];

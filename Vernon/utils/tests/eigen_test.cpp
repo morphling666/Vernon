@@ -72,6 +72,23 @@ protected:
     double d_val;
 };
 
+class Factory {
+public:
+    static Factory &instance(const std::string &name) {
+        static Factory f(name);
+        return f;
+    }
+    void push(int val) { value.emplace_back(val); }
+    void print() {
+        for (auto &val : value) {
+            std::cout << "val=" << val << std::endl;
+        }
+    }
+    Factory(const std::string &name) : _name(name) {}
+    std::string _name;
+    std::vector<int> value;
+};
+
 template <typename Tuple, typename Func, size_t... Size>
 constexpr void forEachTupleImpl(Tuple &&t, Func &&f, std::index_sequence<Size...>) {
     (f(std::get<Size>(std::forward<Tuple>(t))), ...);
@@ -151,26 +168,10 @@ int main() {
     const Obj1 &ref_obj = obj1;
     std::cout << "val=" << ref_obj.fVal() << std::endl;
     // test hash
-    std::unordered_map<Obj1, int, Obj1::Hash> obj1_map;
-    std::unordered_map<Obj2, int, Obj2::Hash> obj2_map;
-    obj1_map[Obj1(2, 3.1f)] = 2;
-    obj2_map[Obj2(3, 4.5)] = 23;
-    for (auto &o : obj1_map) {
-        std::cout << "o1=" << o.first.fVal() << std::endl;
-    }
-    for (auto &o : obj2_map) {
-        std::cout << "o2=" << o.first.dVal() << std::endl;
-    }
-    std::list<int> test_list{1, 3, 4, 5};
-    int elem_size = test_list.size();
-    auto it = test_list.begin();
-    for (int i = 0; i < elem_size; ++i) {
-        int val = *it;
-        test_list.push_back(2 * val);
-        it = test_list.erase(it);
-    }
-    for (auto &val : test_list) {
-        std::cout << "val=" << val << std::endl;
-    }
+    std::cout << "=======" << std::endl;
+    Factory::instance("a").push(2);
+    Factory::instance("b").push(1);
+    Factory::instance("a").print();
+    Factory::instance("b").print();
     return 0;
 }

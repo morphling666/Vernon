@@ -35,6 +35,10 @@ template <typename... Args> void print(const std::string &fmt, Args &&...args) {
     format(std::cout, fmt, std::forward<Args>(args)...);
 }
 
+template <typename... Args> void println(const std::string &fmt, Args &&...args) {
+    format(std::cout, fmt + '\n', std::forward<Args>(args)...);
+}
+
 } // namespace Utils
 } // namespace Vernon
 
