@@ -11,6 +11,7 @@ public:
     UIElementHandle buildChildElement(const std::shared_ptr<UIElement> &element);
     void begin() override;
     void end() override;
+    void closeChildren();
 
 protected:
     std::string _name;

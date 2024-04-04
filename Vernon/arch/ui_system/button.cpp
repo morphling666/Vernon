@@ -11,23 +11,24 @@ void Button::applyDefaultEventHandler() {
     addEventHandler<PaintEvent>([this](const PaintEvent &event) { image_layer.paint(); });
 }
 
-void Button::applyStyleSheet() {
-    UIElement::applyStyleSheet();
-    if (!isInit())
-        return;
-    // local_pos = local_pos + (_size - _size.cwiseProduct(style_sheet.scale)) / 2;
+void Button::pushStyleSheet() {
+    UIElement::pushStyleSheet();
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.f, 0.f, 0.f, 0.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.f, 0.f, 0.f, 0.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.f, 0.f, 0.f, 0.f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, style_sheet.rounded_param.radius);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, style_sheet.border_width);
     ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
-    // Utils::println("size={},pos={}", _size, local_pos);
+}
+
+void Button::popStyleSheet() {
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(3);
 }
 
 void Button::begin() {
     // emit events and trigger handler
-    // ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.f, 0.f, 0.f, 0.f));
-    // ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.f, 0.f, 0.f, 0.f));
-    // ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.f, 0.f, 0.f, 0.f));
-    applyStyleSheet();
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, style_sheet.rounded_param.radius);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, style_sheet.border_width);
+    Utils::println("button begin");
     if (ImGui::Button(_label.c_str(), ImVec2(_size.x(), _size.y()))) {
         emit<MouseEvent>(MouseEvent(NoModifier, LeftButton, MousePress,
                                     Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
@@ -55,9 +56,6 @@ void Button::begin() {
     }
     // handle paint event
     emit<PaintEvent>(PaintEvent{this});
-
-    ImGui::PopStyleVar(2);
-    // ImGui::PopStyleColor(3);
 }
 
 Rectangle Button::calcImageLayerRectangle(const Rectangle &rel_rect) {
