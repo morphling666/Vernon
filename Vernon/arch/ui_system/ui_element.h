@@ -93,7 +93,8 @@ public:
         UIElementEventProcessor<EventType>::instance().processEvent(this, event);
     }
     virtual void applyDefaultEventHandler() {}
-    virtual void applyStyleSheet();
+    virtual void pushStyleSheet();
+    virtual void popStyleSheet() {}
     virtual void begin() {}
     virtual void updateElementPos();
     virtual void updateElementSize();

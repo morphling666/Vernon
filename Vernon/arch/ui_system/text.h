@@ -10,6 +10,7 @@ public:
     Text(const std::string &content);
     void setContent(const std::string &content) { _content = content; }
     std::string content() const { return _content; }
+    void pushStyleSheet() override;
     void begin() override;
 
 protected:

@@ -133,6 +133,7 @@ void Application::run() {
 
 void Application::update(UIElementHandle cur_handle) {
     if (element_map[cur_handle]->styleSheet().visible) {
+        element_map[cur_handle]->pushStyleSheet();
         element_map[cur_handle]->begin();
         if (children_element.count(cur_handle)) {
             for (auto &handle : children_element[cur_handle]) {
@@ -140,6 +141,7 @@ void Application::update(UIElementHandle cur_handle) {
             }
         }
         element_map[cur_handle]->end();
+        element_map[cur_handle]->popStyleSheet();
     }
 }
 

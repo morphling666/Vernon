@@ -22,8 +22,10 @@ int UIElement::height() const { return (int)_size.y(); }
 
 bool UIElement::isInit() const { return !(_size.norm() < 1e-4 && global_pos.norm() < 1e-4); }
 
-void UIElement::applyStyleSheet() {
+void UIElement::pushStyleSheet() {
     UIElement *pelem = top_application->parent(_handle);
+    local_pos.x() = ImGui::GetCursorPos().x;
+    local_pos.y() = ImGui::GetCursorPos().y;
     switch (style_sheet.size_policy) {
     case SizePolicy::Relative:
         // position and size should be 0~1 which represents percentage of parent window

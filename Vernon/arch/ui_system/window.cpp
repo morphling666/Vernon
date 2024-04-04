@@ -31,23 +31,24 @@ void Window::applyDefaultEventHandler() {
     });
 }
 
-void Window::applyStyleSheet() {
+void Window::popStyleSheet() {}
+
+void Window::pushStyleSheet() {
     if (dock_config.is_docking && hide_tabbar) {
         ImGuiWindowClass window_class;
         window_class.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
         ImGui::SetNextWindowClass(&window_class);
         return;
     }
-    UIElement::applyStyleSheet();
-    if (!isInit())
-        return;
-    // ImGui::SetNextWindowPos(ImVec2(global_pos.x(), global_pos.y()));
-    // ImGui::SetNextWindowSize(ImVec2(_size.x(), _size.y()));
+    UIElement::pushStyleSheet();
+    if (style_sheet.position.has_value())
+        ImGui::SetNextWindowPos(ImVec2(global_pos.x(), global_pos.y()));
+    if (style_sheet.size.has_value())
+        ImGui::SetNextWindowSize(ImVec2(_size.x(), _size.y()));
 }
 
 void Window::begin() {
-    ImGuiIO &io = ImGui::GetIO();
-    applyStyleSheet();
+    Utils::println("window begin");
     ImGui::Begin(_name.c_str(), NULL, _flags);
     if (ImGui::IsWindowDocked()) {
         dock_config.is_docking = true;
@@ -56,6 +57,7 @@ void Window::begin() {
     }
     updateElementPos();
     updateElementSize();
+    ImGuiIO &io = ImGui::GetIO();
     // event-driven handler
     MouseEvent mouse_event(NoModifier, NoButton, NoAction, Eigen::Vector2f(io.MousePos.x, io.MousePos.y));
     if (ImGui::IsWindowHovered()) {
@@ -264,11 +266,12 @@ void OpenGLWindow::render() {
 
 Image::Image(const std::string &img_path) : UIElement() { _texture.createTexture(img_path, GL_RGBA, GL_UNSIGNED_BYTE); }
 
-void Image::begin() {
-    UIElement::applyStyleSheet();
-    if (!isInit())
-        return;
+void Image::pushStyleSheet() {
+    UIElement::pushStyleSheet();
     ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
+}
+
+void Image::begin() {
     ImGui::Image(reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(_size.x(), _size.y()));
     updateElementPos();
     updateElementSize();
