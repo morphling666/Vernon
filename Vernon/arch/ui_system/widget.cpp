@@ -14,4 +14,11 @@ UIElementHandle Widget::buildChildElement(const std::shared_ptr<UIElement> &elem
     return top_application->buildElement(element, _handle);
 }
 
+void Widget::closeChildren() {
+    if (top_application) {
+        for (auto &child : top_application->chilren(_handle))
+            top_application->push_closed_element(child->handle());
+    }
+}
+
 } // namespace Vernon

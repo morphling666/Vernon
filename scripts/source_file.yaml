@@ -236,8 +236,13 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/backends/visual_window.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/backends/OpenGL/opengl_impl.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/backends/OpenGL/opengl_window.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/button_wrapper.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/window_wrapper.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/common.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/ui_wrapper.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/ui_wrapper.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/button_wrapper.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/binding/rust/window_wrapper.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/elastic_body.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/multibody.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/physics_material.h
@@ -313,6 +318,8 @@
 - /Users/yuanxinyu/Vernon/scripts/../applications/game/client/main.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/psim/cache.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/psim/psim.cpp
+- /Users/yuanxinyu/Vernon/scripts/../applications/psim/main.cpp
+- /Users/yuanxinyu/Vernon/scripts/../applications/psim/build/CMakeFiles/3.28.3/CompilerIdCXX/CMakeCXXCompilerId.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/editor.h
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/editor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../applications/robot_simulator/main.cpp

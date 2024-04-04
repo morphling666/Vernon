@@ -29,7 +29,8 @@ public:
     void loadImage(const std::string &img);
     void bindTexture(const Render::Texture2D &texture);
     void applyDefaultEventHandler() override;
-    void applyStyleSheet() override;
+    void pushStyleSheet() override;
+    void popStyleSheet() override;
     void begin() override;
     void updateElementPos() override;
     void updateElementSize() override;
@@ -102,6 +103,7 @@ protected:
 class Image : public UIElement {
 public:
     Image(const std::string &img_path);
+    void pushStyleSheet() override;
     void begin() override;
 
 protected:

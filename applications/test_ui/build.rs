@@ -1,5 +1,6 @@
 fn main() {
-    cxx_build::bridge("src/main.rs")
+    let source_file = vec!["src/ui_element/window.rs", "src/ui_element/button.rs", "src/ui_element/application.rs"];
+    cxx_build::bridges(source_file)
         .include("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h")
         .flag_if_supported("-std=c++17")
         .compile("ui-demo");

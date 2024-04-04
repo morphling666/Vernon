@@ -1,91 +1,93 @@
+use crate::ui_element::application::Application;
+use crate::ui_element::window::Window;
+use crate::ui_element::button::Button;
 
-#[cxx::bridge(namespace = "Vernon")]
-mod ffi {
-    // Shared structs with fields visible to both languages.
-    // struct BlobMetadata {
-    //     size: usize,
-    //     tags: Vec<String>,
-    // }
+pub mod ui_element {
+    pub mod application;
+    pub mod button;
+    pub mod ui_element;
+    pub mod window;
+}
 
-    // // Rust types and signatures exposed to C++.
-    // extern "Rust" {
-    //     type MultiBuf;
+trait Serializer<T> {
+    fn encode(&self) -> String;
+    fn decode(binary: &str) -> T;
+}
 
-    //     fn next_chunk(buf: &mut MultiBuf) -> &[u8];
-    // }
+fn serialize(obj: String) -> String {
+    String::from("serial")
+}
+macro_rules! reflection {
+    (struct $name:ident {
+        $(#[$field_attr:meta] $field_name:ident: $field_type:ty,)*
+    }) => {
+        struct $name {
+            $($field_name: $field_type,)*
+        }
 
-    // C++ types and signatures exposed to Rust.
-    unsafe extern "C++" {
-        include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h");
+        impl $name {
+            fn get_field_attribute(field_name_prm: &str) -> &'static str {
+                let fields = vec![$(stringify!($field_name $field_attr)),*];
+                let mut ret_val = "Field Not Found";
 
-        type ApplicationWrapper;
+                fields.iter().for_each(|field_str| {
+                    let parts : Vec<&str> = field_str.split(' ').collect();
+                    if parts[0] == field_name_prm {
+                        ret_val = parts[1];
+                    }
+                });
+                ret_val
+            }
+        }
 
-        fn new_application(name: &str) -> UniquePtr<ApplicationWrapper>;
-        fn build_window(&self, name: &str) -> i32;
-        fn build_button(&self, name: &str) -> i32;
-        fn build_dependency(&self, handle: i32, parent_handle: i32);
-        fn load_image(&self, handle: i32, path: &str);
-        fn run(&self);
+        impl Serializer<$name> for $name {
+            fn encode(&self) -> String {
+                let binarys = vec![$(serialize(self.$field_name.clone())),*];
+                let mut binary = String::new();
+                for bin in binarys.iter() {
+                    binary.push_str(bin);
+                }
+                binary
+            }
+            fn decode(binary: &str) -> $name {
+                $name { field1: String::from("a"), field2: String::from("b") }
+            }
+        }
     }
 }
 
-trait UIElement {
-    fn draw() {}
-}
-
-pub struct Window {
-    handle: i32,
-}
-
-pub struct Button {
-    handle: i32,
-}
-
-impl UIElement for Window {}
-impl UIElement for Button {}
-
-impl Window {
-    pub fn new(handle: i32) -> Window {
-        Window { handle }
-    }
-}
-
-pub struct Application {
-    app: cxx::UniquePtr<ffi::ApplicationWrapper>
-    // elements: Vec<Box<dyn UIElement>>
-}
-
-impl Application {
-    pub fn new(name: &str) -> Application {
-        let app = ffi::new_application(name);
-        Application { app }
-    }
-    pub fn build_window(&self, name: &str) -> i32 {
-        self.app.build_window(name)
-    }
-    pub fn build_button(&self, name: &str) -> i32 {
-        self.app.build_button(name)
-    }
-    pub fn load_image(&self, handle: i32, path: &str) {
-        self.app.load_image(handle, path);
-    }
-    pub fn build_dependency(&self, handle: i32, parent_handle: i32) {
-        self.app.build_dependency(handle, parent_handle);
-    }
-    pub fn run(&self) {
-        self.app.run();
+reflection! {
+    struct S {
+        #[serde(default)]
+        field1: String,
+        #[serde(default)]
+        field2: String,
     }
 }
 
 
 fn main() {
     let app = Application::new("rust app");
-    let window = app.build_window("display");
-    let button = app.build_button("click");
-    //app.load_image(window, "crate_1.jpg");
-    app.load_image(window, "water.jpg");
-    //app.load_image(window, "ocean.jpg");
-    app.build_dependency(button, window);
+    let mut window = Window::new("display");
+    let mut button = Button::new("click");
+    app.build_window(&mut window);
+    window.build_child_element(&mut button);
+    // app.load_image(window, "water.jpg");
+    // //app.load_image(window, "ocean.jpg");
+    // app.build_dependency(button, window);
+    // app.button_onclick(button, || {
+    //     println!("button from rust clicked!");
+    // });
     app.run();
     println!("application close!");
+    let s = S { field1: String::from("a"), field2: String::from("b") };
+    println!("encode={}", s.encode());
+    let new_s = S::decode("aa");
+    println!("decode={}, {}", new_s.field1, new_s.field2);
+    let field1_attribute = S::get_field_attribute("field1");
+    let field2_attribute = S::get_field_attribute("field2");
+    let field3_attribute = S::get_field_attribute("field3");
+    println!("Field 1 Attribute: {:?}", field1_attribute);
+    println!("Field 2 Attribute: {:?}", field2_attribute);
+    println!("Field 3 Attribute: {:?}", field3_attribute);
 }

@@ -5,11 +5,12 @@ namespace Vernon {
 
 Text::Text(const std::string &content) : UIElement(), _content(content) {}
 
-void Text::begin() {
-    UIElement::applyStyleSheet();
-    if (!isInit())
-        return;
+void Text::pushStyleSheet() {
+    UIElement::pushStyleSheet();
     ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
+}
+
+void Text::begin() {
     // ImGui::SetWindowFontScale(1.7);
     // float cos_a = ImCos(1.0);
     // float sin_a = ImSin(1.0);

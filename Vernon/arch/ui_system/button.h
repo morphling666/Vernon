@@ -8,7 +8,8 @@ namespace Vernon {
 class Button : public UIElement {
 public:
     Button(const std::string &label);
-    void applyStyleSheet() override;
+    void pushStyleSheet() override;
+    void popStyleSheet() override;
     void applyDefaultEventHandler() override;
     void begin() override;
     // relavant position and size of current button size

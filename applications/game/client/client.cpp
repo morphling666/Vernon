@@ -10,25 +10,71 @@
 #include <opencv2/opencv.hpp>
 namespace Vernon {
 
+// void scene_test() {
+// test code to display video
+// std::string video_path =
+// "/Users/yuanxinyu/Computer_Graphics/GAMES202/homework5/examples/pink-room/reference/pinkroom-result.mp4";
+// std::shared_ptr<cv::VideoCapture> capure = std::make_shared<cv::VideoCapture>(video_path);
+// std::shared_ptr<Render::Texture2D> tex = std::make_shared<Render::Texture2D>();
+// pick_win->addEventHandler<PaintEvent>([pick_win, tex, capure, video_path, this](const PaintEvent &event) {
+//     cv::Mat frame;
+//     if (capure->read(frame)) {
+//         tex->createTexture(frame);
+//         double frame_count = capure->get(cv::CAP_PROP_FRAME_COUNT);
+//         double duration = capure->get(cv::CAP_PROP_POS_MSEC);
+//         Utils::println("frame count={}, duration={}", frame_count, duration);
+//         Painter painter;
+//         painter.fillRectImage(Rectangle(pick_win->globalPosition(), pick_win->globalPosition() +
+//         pick_win->size()), *tex);
+//     } else {
+//         capure->release();
+//         capure->open(video_path);
+//     }
+// });
+// pick_win->flags() = window_flags;
+// pick_win->render_callback = [this]() {
+//     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+//     VernonOpenGLBackend.glEnable(GL_BLEND);
+//     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+//     VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
+//     VernonOpenGLBackend.glEnable(GL_CULL_FACE);
+//     VernonOpenGLBackend.glClearColor(0.3, 0.3, 0.3, 1.0);
+//     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+//     Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
+//     float z_near = 0.1f;
+//     float z_far = 1000.0f;
+//     // Utils::print("width={}, height={}\n", width, height);
+//     dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width(), height(), z_near,
+//     z_far); scene->render();
+// };
+// window = pick_win.get();
+// getWindow<Window>(hero_pick_window)->setWindowFlag(ImGuiWindowFlags_NoScrollbar);
+// init material lib
+// Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
+// sceneSetup();
+// }
+
 Client::Client(const std::string &name) : Application(name, 1280, 720), fsm(PickHeroState), _name(name), hero_num(3) {
     assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
     UIElementHandle dock_space = buildDockSpace();
     // hero pick window
     std::shared_ptr<Window> pick_win = std::make_shared<Window>("Hero Pick");
     UIElementHandle hero_pick_window = buildWindow(pick_win, dock_space);
+
     mouse_cursor.loadImage(assets_base_dir + "cursor/cursor.png");
     // header display round and round time remaining
     std::shared_ptr<Image> header_elem = std::make_shared<Image>(assets_base_dir + "header.png");
     pick_win->buildChildElement(header_elem);
     header_elem->styleSheet().position = Eigen::Vector2f(0.4, 0.0);
     header_elem->styleSheet().size = Eigen::Vector2f(0.2, 0.08);
+    header_hint = Utils::format("Round {} {} Pick Hero", round, timestamp);
     header_elem->addEventHandler<PaintEvent>([header_elem, this](const PaintEvent &event) {
         Painter painter;
         Eigen::Vector2f start_pos = header_elem->globalPosition();
         start_pos.x() += 0.25 * header_elem->size().x();
         start_pos.y() += 0.25 * header_elem->size().y();
         Rectangle rect(start_pos, header_elem->globalPosition() + header_elem->size());
-        painter.fillRectText(rect, Utils::format("Round {} {} Pick Hero", round, timestamp));
+        painter.fillRectText(rect, header_hint);
     });
 
     std::shared_ptr<Text> text_elem = std::make_shared<Text>("Skill Genres appear in this game");
@@ -78,7 +124,6 @@ Client::Client(const std::string &name) : Application(name, 1280, 720), fsm(Pick
             if (event.buttons() == LeftButton && event.action() == MousePress) {
                 fsm.step(PickHeroEvent{_name, type});
                 Utils::println("btn {} click", heros.at(type)->name());
-                hero_btn->close();
             } else if (event.action() == MouseMove) {
                 // hero_btn->styleSheet().scale = ScaleFactor(1.1, 1.1);
             }
@@ -126,59 +171,24 @@ Client::Client(const std::string &name) : Application(name, 1280, 720), fsm(Pick
     // pick_win->styleSheet().size = Eigen::Vector2f(600, 400);
     pick_win->hideTabBar() = true;
     skillGenreInit(pick_win);
-    // test code to display video
-    // std::string video_path =
-    // "/Users/yuanxinyu/Computer_Graphics/GAMES202/homework5/examples/pink-room/reference/pinkroom-result.mp4";
-    // std::shared_ptr<cv::VideoCapture> capure = std::make_shared<cv::VideoCapture>(video_path);
-    // std::shared_ptr<Render::Texture2D> tex = std::make_shared<Render::Texture2D>();
-    // pick_win->addEventHandler<PaintEvent>([pick_win, tex, capure, video_path, this](const PaintEvent &event) {
-    //     cv::Mat frame;
-    //     if (capure->read(frame)) {
-    //         tex->createTexture(frame);
-    //         double frame_count = capure->get(cv::CAP_PROP_FRAME_COUNT);
-    //         double duration = capure->get(cv::CAP_PROP_POS_MSEC);
-    //         Utils::println("frame count={}, duration={}", frame_count, duration);
-    //         Painter painter;
-    //         painter.fillRectImage(Rectangle(pick_win->globalPosition(), pick_win->globalPosition() +
-    //         pick_win->size()), *tex);
-    //     } else {
-    //         capure->release();
-    //         capure->open(video_path);
-    //     }
-    // });
-    // pick_win->flags() = window_flags;
-    // pick_win->render_callback = [this]() {
-    //     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-    //     VernonOpenGLBackend.glEnable(GL_BLEND);
-    //     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    //     VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
-    //     VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-    //     VernonOpenGLBackend.glClearColor(0.3, 0.3, 0.3, 1.0);
-    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    //     Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
-    //     float z_near = 0.1f;
-    //     float z_far = 1000.0f;
-    //     // Utils::print("width={}, height={}\n", width, height);
-    //     dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width(), height(), z_near,
-    //     z_far); scene->render();
-    // };
-    // window = pick_win.get();
-    // getWindow<Window>(hero_pick_window)->setWindowFlag(ImGuiWindowFlags_NoScrollbar);
-    // init material lib
-    // Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
-    // sceneSetup();
+
+    game_window = pick_win;
     // define finite state machine
     fsm.transition(PickHeroState, PickHeroEvent{}, PrepareState,
-                   [hero_button, this](const PickHeroEvent &event) -> bool {
+                   [hero_button, refresh_btn, text_elem, random_btn, this](const PickHeroEvent &event) -> bool {
                        _proxy->pickHero(event.player_name, event.type);
                        _player->pickHero(event.type);
                        cur_cards = _proxy->fetchSkill(event.player_name);
                        for (auto it = hero_button.begin(); it != hero_button.end(); ++it) {
-                           if (it->first != event.type) {
-                               getElement<UIElement>(it->second)->destroy();
-                           }
+                           getElement<UIElement>(it->second)->close();
                        }
-                       return true;
+                       refresh_btn->close();
+                       random_btn->close();
+                       text_elem->close();
+                       for (auto it = genre_handle.begin(); it != genre_handle.end(); ++it) {
+                           getElement<Image>(it->second)->close();
+                       }
+                       return gameStart();
                    })
         .transition(PrepareState, PickSkillEvent(), PrepareState,
                     [this](const PickSkillEvent &event) -> bool {
@@ -253,16 +263,112 @@ void Client::skillGenreInit(const std::shared_ptr<Window> &pick_win) {
     std::uniform_int_distribution<std::mt19937::result_type> dist(0,
                                                                   static_cast<int>(SkillGenreType::END_OF_GENRE) - 1);
     // distribution in range [1, 6]
+    std::unordered_set<int> used_type;
     for (int i = 0; i < disable_genre_num; ++i) {
-        genre_enable[static_cast<SkillGenreType>(dist(rng))] = false;
+        int idx = dist(rng);
+        while (used_type.count(idx)) {
+            idx = dist(rng);
+        }
+        genre_enable[static_cast<SkillGenreType>(idx)] = false;
+        used_type.insert(idx);
     }
     int i = 0;
     for (auto it = genre_enable.begin(); it != genre_enable.end(); ++it, ++i) {
         SkillGenreType type = it->first;
         std::shared_ptr<Image> genre_img = std::make_shared<Image>(genre_img_path[type]);
-        pick_win->buildChildElement(genre_img);
+        genre_handle[type] = pick_win->buildChildElement(genre_img);
         genre_img->styleSheet().size = Eigen::Vector2f(0.025, 0.05);
         genre_img->styleSheet().position = Eigen::Vector2f(0.25 + i * 0.04, 0.25);
+    }
+}
+
+void Client::battleInit(const std::shared_ptr<Window> &pick_win) {
+    std::shared_ptr<Button> shop_btn = std::make_shared<Button>("shop");
+    UIElementHandle shop_handle = pick_win->buildChildElement(shop_btn);
+    shop_btn->styleSheet().size = Eigen::Vector2f(0.08, 0.04);
+    shop_btn->styleSheet().position = Eigen::Vector2f(0.45, 0.94);
+
+    std::shared_ptr<Button> refresh_btn = std::make_shared<Button>("refresh");
+    std::shared_ptr<Button> random_btn = std::make_shared<Button>("random");
+    std::shared_ptr<Button> lock_btn = std::make_shared<Button>("lock");
+    std::shared_ptr<Button> prepare_btn = std::make_shared<Button>("prepare");
+    game_window->buildChildElement(refresh_btn);
+    game_window->buildChildElement(random_btn);
+    game_window->buildChildElement(lock_btn);
+    game_window->buildChildElement(prepare_btn);
+    // percentage of parent window
+    refresh_btn->styleSheet().position = Eigen::Vector2f(0.72, 0.6);
+    refresh_btn->styleSheet().size = Eigen::Vector2f(0.07, 0.065);
+    refresh_btn->addImage(assets_base_dir + "refresh.png");
+    refresh_btn->addText("20", Eigen::Vector2f(0.74, 0.34), Eigen::Vector2f(0.3, 0.6));
+
+    random_btn->styleSheet().position = Eigen::Vector2f(0.72, 0.68);
+    random_btn->styleSheet().size = Eigen::Vector2f(0.07, 0.065);
+    random_btn->addImage(assets_base_dir + "random.png");
+    random_btn->addText("100", Eigen::Vector2f(0.72, 0.34), Eigen::Vector2f(0.3, 0.6));
+
+    lock_btn->styleSheet().position = Eigen::Vector2f(0.72, 0.76);
+    lock_btn->styleSheet().size = Eigen::Vector2f(0.07, 0.065);
+    lock_btn->addImage(assets_base_dir + "lock.png");
+    lock_btn->addText("lock", Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(0.5, 0.6));
+
+    prepare_btn->styleSheet().position = Eigen::Vector2f(0.72, 0.84);
+    prepare_btn->styleSheet().size = Eigen::Vector2f(0.07, 0.065);
+    prepare_btn->addImage(assets_base_dir + "prepare.png");
+    prepare_btn->addText("prep", Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(0.5, 0.6));
+
+    shop_btn->addEventHandler<MouseEvent>(
+        [shop_btn, refresh_btn, random_btn, lock_btn, prepare_btn, this](const MouseEvent &event) {
+            // button click handle
+            // hero_btn->styleSheet().scale = ScaleFactor(1, 1);
+            if (event.buttons() == LeftButton && event.action() == MousePress) {
+                Utils::println("shop btn click");
+                refresh_btn->styleSheet().visible = ~refresh_btn->styleSheet().visible;
+                random_btn->styleSheet().visible = ~random_btn->styleSheet().visible;
+                lock_btn->styleSheet().visible = ~lock_btn->styleSheet().visible;
+                prepare_btn->styleSheet().visible = ~prepare_btn->styleSheet().visible;
+            } else if (event.action() == MouseMove) {
+                // hero_btn->styleSheet().scale = ScaleFactor(1.1, 1.1);
+            }
+        });
+    shop_btn->addImage(assets_base_dir + "shop.png");
+    int enable_idx = 0;
+    int disable_idx = 0;
+    for (auto it = genre_enable.begin(); it != genre_enable.end(); ++it) {
+        SkillGenreType type = it->first;
+        std::shared_ptr<Image> genre_img = std::make_shared<Image>(genre_img_path[type]);
+        genre_handle[type] = pick_win->buildChildElement(genre_img);
+        if (it->second) {
+            genre_img->styleSheet().size = Eigen::Vector2f(0.016, 0.03);
+            genre_img->styleSheet().position = Eigen::Vector2f(0.97, 0.086 + enable_idx * 0.04);
+            ++enable_idx;
+        } else {
+            genre_img->styleSheet().size = Eigen::Vector2f(0.016, 0.03);
+            genre_img->styleSheet().position = Eigen::Vector2f(0.9 + disable_idx * 0.02, 0.02);
+            ++disable_idx;
+        }
+    }
+    std::shared_ptr<Text> level_text = std::make_shared<Text>("Lv 1");
+    game_window->buildChildElement(level_text);
+    level_text->styleSheet().size = Eigen::Vector2f(0.016, 0.03);
+    level_text->styleSheet().position = Eigen::Vector2f(0.96, 0.06);
+    int card_num = cur_cards.size();
+    Utils::println("card num={}", card_num);
+    for (int i = 0; i < cur_cards.size(); ++i) {
+        SkillType card_type = cur_cards[i];
+        std::shared_ptr<Button> card = std::make_shared<Button>("card");
+        card->addEventHandler<MouseEvent>([card_type, this](const MouseEvent &event) {
+            if (event.buttons() == LeftButton && event.action() == MousePress) {
+                _player->pickSill(card_type);
+            } else if (event.action() == MouseMove) {
+                // hero_btn->styleSheet().scale = ScaleFactor(1.1, 1.1);
+            }
+        });
+        game_window->buildChildElement(card);
+        card->styleSheet().size = Eigen::Vector2f(0.1, 0.24);
+        card->styleSheet().position = Eigen::Vector2f(0.6 + (i - (card_num + 1) / 2) * 0.15, 0.6);
+        card->addColor(Color(0, 0, 0, 255));
+        card->addText("100", Eigen::Vector2f(0.4, 1.1), Eigen::Vector2f(0.5, 0.1));
     }
 }
 
@@ -368,11 +474,16 @@ bool Client::cameraViewScale(const Eigen::Vector2f &delta) {
 }
 
 void Client::roundBegin() {
+    header_hint = Utils::format("Round {} {} Prepare", round, timestamp);
+
     round += 1;
     _proxy->competitionBegin(_name);
 }
 
 bool Client::gameStart() {
+    game_window->loadImage(assets_base_dir + "battle.jpg");
+    battleInit(game_window);
+    roundBegin();
     // default_render = window->render_pass;
     // in_game = true;
     // float z_near = 0.01;
