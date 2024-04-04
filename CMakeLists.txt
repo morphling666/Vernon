@@ -70,8 +70,8 @@ add_subdirectory(Vernon/external)
 
 file(GLOB BASE_SOURCES Vernon/scene.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
-add_library(Vernon SHARED ${BASE_SOURCES})
-#add_library(Vernon STATIC ${BASE_SOURCES})
+#add_library(Vernon SHARED ${BASE_SOURCES})
+add_library(Vernon STATIC ${BASE_SOURCES})
 
 if (${EDITOR})
     set(CMAKE_AUTOUIC ON)

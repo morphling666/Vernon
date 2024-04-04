@@ -54,6 +54,7 @@ public:
     const std::string &name() const { return _name; }
     void sceneSetup();
     void skillGenreInit(const std::shared_ptr<Window> &pick_win);
+    void battleInit(const std::shared_ptr<Window> &pick_win);
     void clearResource();
     ~Client();
 
@@ -70,6 +71,7 @@ private:
     std::unique_ptr<Player> _player;
     std::string _name;
     OpenGLWindow *window;
+    std::shared_ptr<Window> game_window;
     FiniteStateMachine<GameState> fsm;
     std::function<void()> default_render;
     std::vector<LogicFrame> logic_frame;
@@ -82,10 +84,11 @@ private:
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
     std::string assets_base_dir;
-
+    std::string header_hint;
     std::unordered_map<SkillGenreType, std::string> genre_img_path;
     // enable genre
     std::unordered_map<SkillGenreType, bool> genre_enable;
+    std::unordered_map<SkillGenreType, UIElementHandle> genre_handle;
 };
 
 } // namespace Vernon
