@@ -48,7 +48,6 @@ void Window::pushStyleSheet() {
 }
 
 void Window::begin() {
-    Utils::println("window begin");
     ImGui::Begin(_name.c_str(), NULL, _flags);
     if (ImGui::IsWindowDocked()) {
         dock_config.is_docking = true;
