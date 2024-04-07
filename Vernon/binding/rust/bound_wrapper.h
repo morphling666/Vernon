@@ -2,11 +2,7 @@
 #ifndef BOUND_WRAPPER_H
 #define BOUND_WRAPPER_H
 
-#include "rust/cxx.h"
-
-#include <functional>
-#include <iostream>
-#include <memory>
+#include "common.h"
 
 namespace Vernon {
 
@@ -25,15 +21,7 @@ public:
     }
 
 private:
-    class BoundWrapperImpl {
-    public:
-        BoundWrapperImpl() {}
-        ~BoundWrapperImpl();
-        void *ptr;
-        size_t type_hash;
-        std::function<void()> dtor;
-    };
-    std::unique_ptr<BoundWrapperImpl> _impl;
+    std::unique_ptr<AnyWrapperImpl> _impl;
 };
 
 std::unique_ptr<BoundWrapper> new_bound();
