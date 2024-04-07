@@ -1,15 +1,10 @@
 [package]
-name = "test_ui"
+name = "vernon_editor"
 version = "0.1.0"
 edition = "2021"
-build = "build.rs"
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-cxx = "1.0"
 nalgebra = "0.32.5"
-num = "0.4.1"
-paste = "1.0.14"
-
-[build-dependencies]
-cxx-build = "1.0"
+vernon = { path = "../../binding/rust/vernon" }
