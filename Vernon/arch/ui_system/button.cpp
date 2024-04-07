@@ -28,7 +28,6 @@ void Button::popStyleSheet() {
 
 void Button::begin() {
     // emit events and trigger handler
-    Utils::println("button begin");
     if (ImGui::Button(_label.c_str(), ImVec2(_size.x(), _size.y()))) {
         emit<MouseEvent>(MouseEvent(NoModifier, LeftButton, MousePress,
                                     Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));

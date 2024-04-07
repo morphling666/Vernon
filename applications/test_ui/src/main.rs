@@ -1,14 +1,28 @@
-use crate::ui_element::application::Application;
-use crate::ui_element::window::Window;
-use crate::ui_element::button::Button;
+use nalgebra::Vector2;
 
-pub mod ui_element {
+use crate::ui_system::application::Application;
+use crate::ui_system::window::Window;
+use crate::ui_system::button::Button;
+use crate::ui_system::ui_element::{ffi, UIElementTrait};
+use crate::geometry::common::boundbox::{self, Rectangle};
+
+pub mod ui_system {
     pub mod application;
     pub mod button;
     pub mod ui_element;
     pub mod window;
 }
 
+pub mod geometry {
+    pub mod common {
+        pub mod boundbox;
+    }
+    pub mod polygon_mesh;
+}
+
+pub mod render {
+    pub mod texture;
+}
 trait Serializer<T> {
     fn encode(&self) -> String;
     fn decode(binary: &str) -> T;
@@ -65,20 +79,26 @@ reflection! {
     }
 }
 
+fn button_handler(event: &ffi::SharedMouseEvent) {
+    println!("mouse pos x={}, y={}", event.x, event.y);
+}
 
 fn main() {
     let app = Application::new("rust app");
+    let dock_id = app.build_dock_space();
     let mut window = Window::new("display");
+    println!("window handle={}", app.build_window(&mut window, Some(dock_id)));
     let mut button = Button::new("click");
-    app.build_window(&mut window);
-    window.build_child_element(&mut button);
-    // app.load_image(window, "water.jpg");
-    // //app.load_image(window, "ocean.jpg");
-    // app.build_dependency(button, window);
-    // app.button_onclick(button, || {
-    //     println!("button from rust clicked!");
-    // });
+    println!("button handle={}", window.build_child_element(&mut button));
+    // button.add_mouse_event_handler(button_handler);
+    let asset_base = "/Users/yuanxinyu/Vernon/applications/game/assets/";
+    let rect = Rectangle::new(Vector2::new(0.0, 0.0), Vector2::new(1.0, 1.0));
+    button.paint_image(format!("{}lock.png", asset_base).as_str(), &rect);
+    button.add_mouse_event_handler(|event| {
+        println!("mouse pos x={}, y={}", event.x, event.y);
+    });
     app.run();
+    // boundbox::collider_test();
     println!("application close!");
     let s = S { field1: String::from("a"), field2: String::from("b") };
     println!("encode={}", s.encode());
