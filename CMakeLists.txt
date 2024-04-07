@@ -25,7 +25,7 @@ include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
 include_directories(Vernon/external/stb)
-include_directories(applications/test_ui/target/cxxbridge)
+include_directories(binding/rust/vernon/target/cxxbridge)
 
 find_package(OpenCV 4 REQUIRED)
 
@@ -145,10 +145,9 @@ endif()
 
 add_subdirectory(applications/game)
 add_subdirectory(applications/robot_simulator)
-add_subdirectory(applications/vernon_editor)
 
+# create target for Makefile, eg. make lib, make game and etc.
 add_custom_target(lib DEPENDS Vernon)
 add_custom_target(game DEPENDS Game)
 add_custom_target(robot_sim DEPENDS robot_simulator)
-add_custom_target(editor DEPENDS vernon_editor)
 
