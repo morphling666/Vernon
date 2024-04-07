@@ -1,5 +1,5 @@
 #include "ui_wrapper.h"
-#include "window_wrapper.h"
+#include "ui_element_wrapper.h"
 
 #include "arch/ui_system/application.h"
 #include "common.h"
@@ -26,9 +26,13 @@ public:
 ApplicationWrapper::ApplicationWrapper(const std::string &name)
     : _impl(std::make_unique<ApplicationWrapper::AppImpl>(name)) {}
 
-std::int32_t ApplicationWrapper::build_window(const std::shared_ptr<WindowWrapper> &window) const {
-    return _impl->app.buildWindow(window->ptr());
+std::int32_t ApplicationWrapper::build_window(const std::shared_ptr<UIElementWrapper> &window, int dock_id) const {
+    if (auto win = std::dynamic_pointer_cast<Window>(window->cast()))
+        return _impl->app.buildWindow(win, dock_id);
+    return -1;
 }
+
+std::int32_t ApplicationWrapper::build_dock_space() const { return _impl->app.buildDockSpace(); }
 
 void ApplicationWrapper::run() const { _impl->app.run(); }
 

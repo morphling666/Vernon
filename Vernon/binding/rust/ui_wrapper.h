@@ -8,11 +8,12 @@
 
 namespace Vernon {
 
-class WindowWrapper;
+class UIElementWrapper;
 class ApplicationWrapper {
 public:
     ApplicationWrapper(const std::string &name);
-    std::int32_t build_window(const std::shared_ptr<WindowWrapper> &window) const;
+    std::int32_t build_window(const std::shared_ptr<UIElementWrapper> &window, int dock_id) const;
+    std::int32_t build_dock_space() const;
     void run() const;
 
 private:
