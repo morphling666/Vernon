@@ -3,6 +3,7 @@
 
 #include "macro.h"
 #include <eigen3/Eigen/Eigen>
+#include <iostream>
 #include <limits>
 #include <unordered_map>
 
@@ -353,7 +354,7 @@ public:
                 diameter = BoundBox<T, DIM>::length(i);
         }
         radius_ = diameter / 2;
-        BoundBox<T, DIM>::box_type = SPHERE_BOX;
+        BoundBox<T, DIM>::collider_type = SPHERE_BOX;
     }
     float surfaceArea() override { return M_PI * radius_ * radius_; }
     bool isInBox(const Eigen::Vector<T, DIM> &point) override {
