@@ -3,9 +3,7 @@
 
 namespace Vernon {
 
-BoundWrapper::BoundWrapperImpl::~BoundWrapperImpl() { dtor(); }
-
-BoundWrapper::BoundWrapper() : _impl(std::make_unique<BoundWrapper::BoundWrapperImpl>()) {}
+BoundWrapper::BoundWrapper() : _impl(std::make_unique<AnyWrapperImpl>()) {}
 
 void BoundWrapper::instantiate_aabb_2_f32(const float *min_pos, const float *max_pos) const {
     Geometry::BoundBox2f *aabb2f = new Geometry::BoundBox2f(Eigen::Vector2f(min_pos), Eigen::Vector2f(max_pos));

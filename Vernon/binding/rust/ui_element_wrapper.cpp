@@ -3,7 +3,7 @@
 #include "arch/ui_system/window.h"
 #include "bound_wrapper.h"
 #include "common.h"
-#include "test_ui/src/ui_element/ui_element.rs.h"
+#include "test_ui/src/ui_system/ui_element.rs.h"
 
 namespace Vernon {
 
