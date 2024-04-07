@@ -1,28 +1,11 @@
 use nalgebra::Vector2;
 
-use crate::ui_system::application::Application;
-use crate::ui_system::window::Window;
-use crate::ui_system::button::Button;
-use crate::ui_system::ui_element::{ffi, UIElementTrait};
-use crate::geometry::common::boundbox::{self, Rectangle};
+use vernon::ui_system::application::Application;
+use vernon::ui_system::window::Window;
+use vernon::ui_system::button::Button;
+use vernon::geometry::common::boundbox::Rectangle;
+use vernon::ui_system::ui_element::UIElementTrait;
 
-pub mod ui_system {
-    pub mod application;
-    pub mod button;
-    pub mod ui_element;
-    pub mod window;
-}
-
-pub mod geometry {
-    pub mod common {
-        pub mod boundbox;
-    }
-    pub mod polygon_mesh;
-}
-
-pub mod render {
-    pub mod texture;
-}
 trait Serializer<T> {
     fn encode(&self) -> String;
     fn decode(binary: &str) -> T;
@@ -77,10 +60,6 @@ reflection! {
         #[serde(default)]
         field2: String,
     }
-}
-
-fn button_handler(event: &ffi::SharedMouseEvent) {
-    println!("mouse pos x={}, y={}", event.x, event.y);
 }
 
 fn main() {
