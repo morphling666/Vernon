@@ -65,7 +65,7 @@ add_subdirectory(Vernon/physics_engine)
 add_subdirectory(Vernon/robotics)
 add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/arch)
-add_subdirectory(Vernon/binding)
+add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 
 file(GLOB BASE_SOURCES Vernon/scene.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
@@ -123,7 +123,7 @@ if (WIN32)
                         opencv_features2d4 opencv_flann4 opencv_highgui4 opencv_imgcodecs4
                         opencv_imgproc4 opencv_ml4 opencv_objdetect4 opencv_photo4
                         opencv_stitching4 opencv_video4 opencv_videoio4
-                        external arch binding render geometry physics_engine robotics
+                        external arch wrapper render geometry physics_engine robotics
     )
     # set_target_properties(Vernon PROPERTIES WIN32_EXECUTABLE TRUE)
     set_target_properties(Vernon PROPERTIES
@@ -133,7 +133,7 @@ if (WIN32)
     )
 elseif(APPLE)
     target_link_libraries(Vernon PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
-                        external arch binding render geometry physics_engine robotics
+                        external arch wrapper render geometry physics_engine robotics
     )
     set_target_properties(Vernon PROPERTIES
         MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com

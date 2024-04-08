@@ -13,9 +13,7 @@ public:
     BoundWrapper();
     void instantiate_aabb_2_f32(const float *min_pos, const float *max_pos) const;
     void instantiate_aabb_3_f32(const float *min_pos, const float *max_pos) const;
-    template <typename T> T *cast() const {
-        return _impl->cast<T>();
-    }
+    template <typename T> T *cast() const { return _impl->cast<T>(); }
 
 private:
     std::unique_ptr<AnyWrapperImpl> _impl;

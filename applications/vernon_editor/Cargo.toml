@@ -6,5 +6,13 @@ edition = "2021"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+hot-lib-reloader = "^0.6"
+lib = { path = "lib" }
+futures = "0.3"
 nalgebra = "0.32.5"
+html5ever = "0.27"
+markup5ever = "0.12.0"
+markup5ever_rcdom = "0.3.0"
+xml5ever = "0.18.0"
+notify = { version = "6.1.1", features = ["serde"] }
 vernon = { path = "../../binding/rust/vernon" }

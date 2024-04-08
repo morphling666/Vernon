@@ -3,7 +3,7 @@
 
 namespace Vernon {
 
-TextureWrapper::TextureWrapper(): _impl(std::make_unique<AnyWrapperImpl>()) {}
+TextureWrapper::TextureWrapper() : _impl(std::make_unique<AnyWrapperImpl>()) {}
 
 void TextureWrapper::instantiate_texture2d() const {
     Render::Texture2D *texture = new Render::Texture2D;
@@ -19,14 +19,10 @@ void TextureWrapper::create_texture2d_from_image(rust::Str img_path) const {
     cast<Render::Texture2D>()->createTexture(rustStr2stdString(img_path), GL_RGBA, GL_UNSIGNED_BYTE);
 }
 
-void TextureWrapper::create_texturecubemap_from_image(rust::Str pos_x, rust::Str neg_x,
-            rust::Str pos_y, rust::Str neg_y, rust::Str pos_z, rust::Str neg_z) const {
-    std::vector<std::string> cube_map = {rustStr2stdString(pos_x),
-                                         rustStr2stdString(neg_x),
-                                         rustStr2stdString(pos_y),
-                                         rustStr2stdString(neg_y),
-                                         rustStr2stdString(pos_z),
-                                         rustStr2stdString(neg_z)};
+void TextureWrapper::create_texturecubemap_from_image(rust::Str pos_x, rust::Str neg_x, rust::Str pos_y,
+                                                      rust::Str neg_y, rust::Str pos_z, rust::Str neg_z) const {
+    std::vector<std::string> cube_map = {rustStr2stdString(pos_x), rustStr2stdString(neg_x), rustStr2stdString(pos_y),
+                                         rustStr2stdString(neg_y), rustStr2stdString(pos_z), rustStr2stdString(neg_z)};
     cast<Render::TextureCubeMap>()->createTexture(cube_map);
 }
 
@@ -54,4 +50,4 @@ void TextureWrapper::unbind_texturecubemap() const {
     }
 }
 
-}
+} // namespace Vernon

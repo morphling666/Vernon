@@ -8,5 +8,5 @@ set(CMAKE_AUTORCC OFF)
 
 file(GLOB RUST_SOURCE rust/*.cpp)
 
-add_library(binding STATIC ${RUST_SOURCE})
+add_library(wrapper STATIC ${RUST_SOURCE})
 #add_library(external SHARED ${ECS_SOURCE} ${UISYS_SOURCE})
