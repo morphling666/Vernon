@@ -14,7 +14,7 @@ pub mod ffi {
     // C++ types and signatures exposed to Rust.
 
     unsafe extern "C++" {
-        include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/texture_wrapper.h");
+        include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/texture_wrapper.h");
         type TextureWrapper;
         fn new_texture() -> UniquePtr<TextureWrapper>;
         fn instantiate_texture2d(&self);

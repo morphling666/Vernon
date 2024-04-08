@@ -23,7 +23,7 @@ pub mod ffi {
     // }
     // C++ types and signatures exposed to Rust.
     unsafe extern "C++" {
-        include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/bound_wrapper.h");
+        include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/bound_wrapper.h");
         type BoundWrapper;
         
         fn new_bound() -> UniquePtr<BoundWrapper>;

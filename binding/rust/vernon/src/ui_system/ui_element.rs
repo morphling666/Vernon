@@ -22,7 +22,7 @@ pub mod ffi {
     // }
     // C++ types and signatures exposed to Rust.
     unsafe extern "C++" {
-        include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_element_wrapper.h");
+        include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/ui_element_wrapper.h");
         type BoundWrapper = crate::geometry::common::boundbox::ffi::BoundWrapper;
         type UIElementWrapper;
         fn new_element() -> SharedPtr<UIElementWrapper>;
