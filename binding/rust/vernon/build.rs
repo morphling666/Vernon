@@ -2,12 +2,12 @@ fn main() {
     let source_file = vec!["src/ui_system/ui_element.rs", "src/ui_system/application.rs", "src/geometry/common/boundbox.rs",
                         "src/render/texture.rs"];
     cxx_build::bridges(source_file)
-        .include("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h")
+        .include("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/ui_wrapper.h")
         .flag_if_supported("-std=c++17")
         .compile("ui-demo");
     // link to path
     println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/");
-    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/binding");
+    println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/wrapper");
     println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/render");
     println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/arch");
     // println!(r"cargo:rustc-link-search=/Users/yuanxinyu/Vernon/build/Vernon/geometry");
@@ -20,7 +20,7 @@ fn main() {
     println!(r"cargo:rustc-link-search=framework={}", "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX14.2.sdk/System/Library/Frameworks/");
     // link library
     println!("cargo:rustc-link-lib=Vernon");
-    println!("cargo:rustc-link-lib=binding");
+    println!("cargo:rustc-link-lib=wrapper");
     println!("cargo:rustc-link-lib=arch");
     // println!("cargo:rustc-link-lib=geometry");
     // println!("cargo:rustc-link-lib=physics_engine");
@@ -50,7 +50,7 @@ fn main() {
     println!("cargo:rustc-link-lib=framework=CoreVideo");
     println!("cargo:rustc-link-lib=glfw");
 
-    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h");
-    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.cpp");
-    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/build/binding");
+    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/ui_wrapper.h");
+    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/ui_wrapper.cpp");
+    println!("cargo:rerun-if-changed=/Users/yuanxinyu/Vernon/build/wrapper");
 }

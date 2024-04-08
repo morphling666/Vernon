@@ -21,7 +21,7 @@ mod ffi {
 
     // use cxx::SharedPtr;
     unsafe extern "C++" {
-        include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/ui_wrapper.h");
+        include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/ui_wrapper.h");
         type UIElementWrapper = crate::ui_system::ui_element::ffi::UIElementWrapper;
         type ApplicationWrapper;
         fn new_application(name: &str) -> SharedPtr<ApplicationWrapper>;

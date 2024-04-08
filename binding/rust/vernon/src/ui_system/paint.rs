@@ -16,7 +16,7 @@
 //     }
 //     // C++ types and signatures exposed to Rust.
 //     unsafe extern "C++" {
-//         include!("/Users/yuanxinyu/Vernon/Vernon/binding/rust/painter_wrapper.h");
+//         include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/painter_wrapper.h");
 //         type PainterWrapper;
 //         fn new_painter() -> SharedPtr<PainterWrapper>;
 //         fn fill_rect_color(&self, rect: &Rectangle, color: &Color);
