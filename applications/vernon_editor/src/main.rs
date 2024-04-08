@@ -1,11 +1,12 @@
-use nalgebra::Vector2;
+#[macro_use] extern crate markup5ever;
 
-use vernon::ui_system::application::Application;
-use vernon::ui_system::window::Window;
-use vernon::ui_system::button::Button;
-use vernon::geometry::common::boundbox::Rectangle;
-use vernon::ui_system::ui_element::UIElementTrait;
+use crate::editor::Editor;
+use crate::parser::scene_parser::parser;
 
+mod editor;
+pub mod parser {
+    pub mod scene_parser;
+}
 trait Serializer<T> {
     fn encode(&self) -> String;
     fn decode(binary: &str) -> T;
@@ -62,22 +63,47 @@ reflection! {
     }
 }
 
+
+use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
+use std::path::Path;
+
+/// Async, futures channel based event watching
+fn watch<P: AsRef<Path>>(path: P) -> notify::Result<()> {
+    let (tx, rx) = std::sync::mpsc::channel();
+
+    // Automatically select the best implementation for your platform.
+    // You can also access each implementation directly e.g. INotifyWatcher.
+    let mut watcher = RecommendedWatcher::new(tx, Config::default())?;
+
+    // Add a path to be watched. All files and directories at that path and
+    // below will be monitored for changes.
+    watcher.watch(path.as_ref(), RecursiveMode::Recursive)?;
+
+    for res in rx {
+        match res {
+            Ok(event) => println!("Change: {event:?}"),
+            Err(error) => println!("Error: {error:?}"),
+        }
+    }
+
+    Ok(())
+}
+
+#[hot_lib_reloader::hot_module(dylib = "lib")]
+mod hot_lib {
+    // Reads public no_mangle functions from lib.rs and  generates hot-reloadable
+    // wrapper functions with the same signature inside this module.
+    hot_functions_from_file!("lib/src/lib.rs");
+
+    // Because we generate functions with the exact same signatures,
+    // we need to import types used
+    pub use lib::State;
+}
+
 fn main() {
-    let app = Application::new("rust app");
-    let dock_id = app.build_dock_space();
-    let mut window = Window::new("display");
-    println!("window handle={}", app.build_window(&mut window, Some(dock_id)));
-    let mut button = Button::new("click");
-    println!("button handle={}", window.build_child_element(&mut button));
-    // button.add_mouse_event_handler(button_handler);
-    let asset_base = "/Users/yuanxinyu/Vernon/applications/game/assets/";
-    let rect = Rectangle::new(Vector2::new(0.0, 0.0), Vector2::new(1.0, 1.0));
-    button.paint_image(format!("{}lock.png", asset_base).as_str(), &rect);
-    button.add_mouse_event_handler(|event| {
-        println!("mouse pos x={}, y={}", event.x, event.y);
-    });
-    app.run();
-    // boundbox::collider_test();
+    let editor = Editor::new();
+    editor.run();
+    // parser::scene_parser::parser();
     println!("application close!");
     let s = S { field1: String::from("a"), field2: String::from("b") };
     println!("encode={}", s.encode());
@@ -89,4 +115,22 @@ fn main() {
     println!("Field 1 Attribute: {:?}", field1_attribute);
     println!("Field 2 Attribute: {:?}", field2_attribute);
     println!("Field 3 Attribute: {:?}", field3_attribute);
+    // watch file changes under path
+    // let path = std::env::args()
+    //     .nth(1)
+    //     .expect("Argument 1 needs to be a path");
+
+    // println!("Watching {path}");
+
+    // if let Err(error) = watch(path) {
+    //     println!("Error: {error:?}");
+    // }
+    //hot reload test
+    let mut state = hot_lib::State { counter: 0 };
+    // Running in a loop so you can modify the code and see the effects
+    loop {
+        hot_lib::do_stuff(&mut state);
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+
 }
