@@ -50,4 +50,6 @@ void TextureWrapper::unbind_texturecubemap() const {
     }
 }
 
+std::unique_ptr<TextureWrapper> new_texture() { return std::make_unique<TextureWrapper>(); }
+
 } // namespace Vernon

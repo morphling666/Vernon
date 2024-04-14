@@ -1,4 +1,3 @@
-#include "binding/rust/ui_wrapper.h"
 #include "client.h"
 
 int main(int argc, char *argv[]) {

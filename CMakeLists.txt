@@ -70,8 +70,8 @@ add_subdirectory(Vernon/external)
 
 file(GLOB BASE_SOURCES Vernon/scene.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
-#add_library(Vernon SHARED ${BASE_SOURCES})
-add_library(Vernon STATIC ${BASE_SOURCES})
+add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
+#add_library(VCore STATIC ${BASE_SOURCES})
 
 if (${EDITOR})
     set(CMAKE_AUTOUIC ON)
@@ -97,7 +97,7 @@ if (${EDITOR})
         )
     else()
         if(ANDROID)
-            add_library(Vernon SHARED
+            add_library(VCore SHARED
                 ${BASE_SOURCES} ${PROJECT_SOURCES}
             )
         else()
@@ -107,35 +107,38 @@ if (${EDITOR})
         endif()
     endif()
 
-    target_link_libraries(Vernon PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+    target_link_libraries(VCore PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
 
     if(QT_VERSION_MAJOR EQUAL 6 AND ${EDITOR})
-        target_link_libraries(Editor PRIVATE Vernon)
+        target_link_libraries(Editor PRIVATE VCore)
         qt_finalize_executable(Editor)
     endif()
-elseif(APPLE)
-    target_link_libraries(Vernon PUBLIC ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw)
+# elseif(APPLE)
+#     target_link_libraries(Vernon PUBLIC ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw)
     # message("${OpenGLLIB}, ${CocoaLIB}, ${IOKitLIB}, ${CoreVideoLIB}")
 endif()
 
 if (WIN32)
-    target_link_libraries(Vernon PRIVATE jsoncpp tinyxml2 opencv_calib3d4 opencv_core4 opencv_dnn4
+    target_link_libraries(VCore PRIVATE jsoncpp tinyxml2 opencv_calib3d4 opencv_core4 opencv_dnn4
                         opencv_features2d4 opencv_flann4 opencv_highgui4 opencv_imgcodecs4
                         opencv_imgproc4 opencv_ml4 opencv_objdetect4 opencv_photo4
                         opencv_stitching4 opencv_video4 opencv_videoio4
                         external arch wrapper render geometry physics_engine robotics
     )
     # set_target_properties(Vernon PROPERTIES WIN32_EXECUTABLE TRUE)
-    set_target_properties(Vernon PROPERTIES
+    set_target_properties(VCore PROPERTIES
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
         WIN64 ON
         VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     )
 elseif(APPLE)
-    target_link_libraries(Vernon PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
-                        external arch wrapper render geometry physics_engine robotics
+    # target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
+    #                     external arch wrapper render geometry physics_engine robotics
+    # )
+    target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
+                ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
-    set_target_properties(Vernon PROPERTIES
+    set_target_properties(VCore PROPERTIES
         MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
         MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
@@ -147,7 +150,7 @@ add_subdirectory(applications/game)
 add_subdirectory(applications/robot_simulator)
 
 # create target for Makefile, eg. make lib, make game and etc.
-add_custom_target(lib DEPENDS Vernon)
+add_custom_target(lib DEPENDS VCore)
 add_custom_target(game DEPENDS Game)
 add_custom_target(robot_sim DEPENDS robot_simulator)
 
