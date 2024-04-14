@@ -52,9 +52,12 @@ public:
 
 private:
     UIElementEventProcessor() {}
+    ~UIElementEventProcessor() {}
     std::unordered_map<UIElement *, std::function<void(const EventType &)>> elem_event_handler;
     std::unordered_map<UIElement *, std::unordered_set<UIElement *>> elem_event_targets;
 };
+
+struct MouseEvent;
 
 class UIElement {
 public:
@@ -83,6 +86,7 @@ public:
         });
         target->addEventHandler(handler);
     }
+    void addMouseEventHandler(std::function<void(const MouseEvent &)> handler);
     template <typename EventType> void emit(const EventType &event) {
         UIElementEventProcessor<EventType>::instance().processEvent(this, event);
     }
