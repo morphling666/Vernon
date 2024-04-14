@@ -33,6 +33,7 @@ void Button::begin() {
                                     Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
     }
     if (ImGui::IsItemHovered()) {
+        // std::cout <<"emit button elem="<<this<<std::endl;
         emit<MouseEvent>(MouseEvent(NoModifier, NoButton, MouseMove,
                                     Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
     }

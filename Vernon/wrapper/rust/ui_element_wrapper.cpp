@@ -31,7 +31,7 @@ void UIElementWrapper::new_button(rust::Str name) const {
 }
 
 void UIElementWrapper::add_mouse_event_handler(rust::Fn<void(const SharedMouseEvent &event)> handler) const {
-    _impl->element->addEventHandler<MouseEvent>([handler](const MouseEvent &event) {
+    _impl->element->addMouseEventHandler([handler](const MouseEvent &event) {
         SharedMouseEvent se{event.position().x(), event.position().y()};
         handler(se);
     });
