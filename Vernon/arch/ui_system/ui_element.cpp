@@ -73,6 +73,10 @@ void UIElement::updateElementSize() {
     _size.y() = ImGui::GetItemRectSize().y;
 }
 
+void UIElement::addMouseEventHandler(std::function<void(const MouseEvent &)> handler) {
+    addEventHandler<MouseEvent>(handler);
+}
+
 void UIElement::close() {
     if (top_application) {
         top_application->push_closed_element(_handle);

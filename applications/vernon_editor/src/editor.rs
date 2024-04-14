@@ -47,12 +47,14 @@ impl Editor {
         // button.add_mouse_event_handler(|event| {
         //     println!("mouse pos x={}, y={}", event.x, event.y);
         // });
-        let editor = Editor { app, dock_id: -1 };
+        // let editor = Editor { app, dock_id };
         // editor.hierarchy_init();
+        let editor = Editor { app, dock_id: -1 };
         editor
     }
     pub fn load_ui_system(&self) {
-        self.app.add_ui_system(lib::load_ui_system);
+        self.app.add_ui_system(hot_lib::load_ui_system);
+        // self.app.add_ui_system(lib::load_ui_system);
     }
     pub fn run(&self) {
         self.app.run();
