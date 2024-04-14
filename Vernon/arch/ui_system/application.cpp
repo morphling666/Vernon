@@ -20,7 +20,7 @@
 
 namespace Vernon {
 
-Application::Application(const std::string name, int width, int height) : max_alloc_handle(0), mouse_cursor(40, 40) {
+Application::Application(const std::string name, int width, int height) : max_alloc_handle(0), mouse_cursor(40, 40), reload(true) {
     // root window
     main_window = std::make_shared<MainWindow>(name, width, height);
     element_map[-1] = main_window;
@@ -80,6 +80,10 @@ void RenderText(const ImVec2 &pos, const char *text) {
     ImGui::GetBackgroundDrawList()->AddText(pos, IM_COL32(255, 255, 255, 255), text);
 }
 
+void Application::addUILoader(std::function<void()> ui_loader) {
+    ui_elem_loader = ui_loader;
+}
+
 void Application::run() {
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
@@ -99,6 +103,12 @@ void Application::run() {
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        // for runtime reload ui
+        if (reload && ui_elem_loader) {
+            main_window->closeChildren();
+            ui_elem_loader();
+            reload = false;
+        }
         // each loop check closed element
         for (auto &handle : closed_elem) {
             destroy(handle);

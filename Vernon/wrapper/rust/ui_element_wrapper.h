@@ -9,6 +9,7 @@ namespace Vernon {
 
 struct SharedMouseEvent;
 struct SharedMouseEventHandler;
+struct SharedStyleSheet;
 
 class UIElement;
 class BoundWrapper;
@@ -19,6 +20,7 @@ public:
     UIElementWrapper();
     void new_window(rust::Str name) const;
     void new_button(rust::Str name) const;
+    void appy_style_sheet(const SharedStyleSheet &style_sheet) const;
     std::int32_t build_child_element(const std::shared_ptr<UIElementWrapper> &elem) const;
     void add_mouse_event_handler(rust::Fn<void(const SharedMouseEvent &event)> handler) const;
     void paint_image(rust::Str img_path, const std::unique_ptr<BoundWrapper> &bound, int z_index) const;

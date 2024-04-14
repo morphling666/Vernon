@@ -14,6 +14,13 @@ UIElementHandle Widget::buildChildElement(const std::shared_ptr<UIElement> &elem
     return top_application->buildElement(element, _handle);
 }
 
+void Widget::close() {
+    if (top_application) {
+        top_application->push_closed_element(_handle);
+        closeChildren();
+    }
+}
+
 void Widget::closeChildren() {
     if (top_application) {
         for (auto &child : top_application->chilren(_handle))
