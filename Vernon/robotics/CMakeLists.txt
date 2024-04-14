@@ -8,11 +8,13 @@ set(CMAKE_AUTORCC OFF)
 
 file(GLOB BASE_SOURCE *.cpp)
 
-add_library(robotics STATIC ${BASE_SOURCE})
-#add_library(robotics SHARED ${BASE_SOURCE})
+set(ROBOTICS_SOURCE ${BASE_SOURCE} PARENT_SCOPE)
 
-if (${QT_BACKEND})
-    target_link_libraries(robotics PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
-else()
-    target_link_libraries(robotics PRIVATE)
-endif()
+#add_library(robotics STATIC ${BASE_SOURCE})
+# add_library(robotics SHARED ${BASE_SOURCE})
+
+# if (${QT_BACKEND})
+#     target_link_libraries(robotics PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+# else()
+#     target_link_libraries(robotics PRIVATE jsoncpp tinyxml2 ${OpenCV_LIBS} ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw)
+# endif()

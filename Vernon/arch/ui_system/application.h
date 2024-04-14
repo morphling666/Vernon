@@ -26,6 +26,8 @@ public:
     friend class TreeNode;
     friend class MenuBar;
     Application(const std::string name, int width, int height);
+    void addUILoader(std::function<void()> ui_loader);
+    void reloadToggle() { reload = ~reload; }
     /// if window_handle equal to -1, it build dock space on main glfw window
     UIElementHandle buildDockSpace(UIElementHandle window_handle = -1) {
         return buildElement(std::make_shared<DockSpace>());
@@ -105,6 +107,8 @@ private:
     std::shared_ptr<MainWindow> main_window;
     // closed element vector
     std::vector<UIElementHandle> closed_elem;
+    std::function<void()> ui_elem_loader;
+    std::atomic<bool> reload;
 };
 
 } // namespace Vernon

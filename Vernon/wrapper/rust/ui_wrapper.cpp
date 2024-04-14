@@ -26,6 +26,16 @@ public:
 ApplicationWrapper::ApplicationWrapper(const std::string &name)
     : _impl(std::make_unique<ApplicationWrapper::AppImpl>(name)) {}
 
+void ApplicationWrapper::add_ui_system(const App &app, rust::Fn<void(const App &)> ui_loader) const {
+    _impl->app.addUILoader([ui_loader, &app]() {
+        ui_loader(app);
+    });
+}
+
+void ApplicationWrapper::reload_toggle() const {
+    _impl->app.reloadToggle();
+}
+
 std::int32_t ApplicationWrapper::build_window(const std::shared_ptr<UIElementWrapper> &window, int dock_id) const {
     if (auto win = std::dynamic_pointer_cast<Window>(window->cast()))
         return _impl->app.buildWindow(win, dock_id);

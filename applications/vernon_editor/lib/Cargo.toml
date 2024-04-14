@@ -8,4 +8,5 @@ edition = "2021"
 crate-type = ["rlib", "dylib"]
 
 [dependencies]
-
+nalgebra = "0.32.5"
+vernon = { path = "../../../binding/rust/vernon" }
