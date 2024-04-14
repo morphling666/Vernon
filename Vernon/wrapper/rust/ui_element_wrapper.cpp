@@ -37,6 +37,14 @@ void UIElementWrapper::add_mouse_event_handler(rust::Fn<void(const SharedMouseEv
     });
 }
 
+void UIElementWrapper::appy_style_sheet(const SharedStyleSheet &style_sheet) const {
+    _impl->element->styleSheet().position = Eigen::Vector2f(style_sheet.position);
+    _impl->element->styleSheet().size = Eigen::Vector2f(style_sheet.size);
+    _impl->element->styleSheet().size_policy = static_cast<SizePolicy>(style_sheet.size_policy);
+    _impl->element->styleSheet().visible = style_sheet.visible;
+    _impl->element->styleSheet().border_width = style_sheet.border_width;
+}
+
 void UIElementWrapper::paint_image(rust::Str img_path, const std::unique_ptr<BoundWrapper> &bound, int z_index) const {
     if (auto aabb = bound->cast<Geometry::BoundBox2f>()) {
         if (auto item = std::dynamic_pointer_cast<Button>(_impl->element)) {

@@ -1,7 +1,7 @@
 #[macro_use] extern crate markup5ever;
+#[macro_use] extern crate vernon;
 
 use crate::editor::Editor;
-use crate::parser::scene_parser::parser;
 
 mod editor;
 pub mod parser {
@@ -89,21 +89,11 @@ fn watch<P: AsRef<Path>>(path: P) -> notify::Result<()> {
     Ok(())
 }
 
-#[hot_lib_reloader::hot_module(dylib = "lib")]
-mod hot_lib {
-    // Reads public no_mangle functions from lib.rs and  generates hot-reloadable
-    // wrapper functions with the same signature inside this module.
-    hot_functions_from_file!("lib/src/lib.rs");
-
-    // Because we generate functions with the exact same signatures,
-    // we need to import types used
-    pub use lib::State;
-}
-
 fn main() {
     let editor = Editor::new();
+    editor.load_ui_system();
     editor.run();
-    // parser::scene_parser::parser();
+    
     println!("application close!");
     let s = S { field1: String::from("a"), field2: String::from("b") };
     println!("encode={}", s.encode());
@@ -126,11 +116,11 @@ fn main() {
     //     println!("Error: {error:?}");
     // }
     //hot reload test
-    let mut state = hot_lib::State { counter: 0 };
-    // Running in a loop so you can modify the code and see the effects
-    loop {
-        hot_lib::do_stuff(&mut state);
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    // let mut state = hot_lib::State { counter: 0 };
+    // // Running in a loop so you can modify the code and see the effects
+    // loop {
+    //     hot_lib::do_stuff(&mut state);
+    //     std::thread::sleep(std::time::Duration::from_secs(1));
+    // }
 
 }
