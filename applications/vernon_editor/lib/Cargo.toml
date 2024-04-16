@@ -9,4 +9,5 @@ crate-type = ["rlib", "dylib"]
 
 [dependencies]
 nalgebra = "0.32.5"
+paste = "1.0.14"
 vernon = { path = "../../../binding/rust/vernon" }
