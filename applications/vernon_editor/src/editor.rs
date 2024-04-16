@@ -1,15 +1,19 @@
+use hot_lib_reloader::BlockReload;
 use vernon::ui_system::application::App;
 use vernon::ui_system::window::Window;
 use vernon::ui_system::button::Button;
 use vernon::geometry::common::boundbox::Rectangle;
 use vernon::ui_system::ui_element::{UIElementHandle, UIElementTrait};
 use vernon::ui_system::style_sheet::{StyleSheet, SizePolicy};
+use std::sync::Arc;
 
 use nalgebra::Vector2;
 
 pub struct Editor {
-    app: App,
-    dock_id: UIElementHandle,
+    app: Arc<App>,
+    notify_handle: JoinHandle<()>,
+    reload_handle: JoinHandle<()>,
+    is_run: Arc<Mutex<bool>>
 }
 
 use hot_lib::*;
@@ -24,32 +28,50 @@ mod hot_lib {
     // Because we generate functions with the exact same signatures,
     // we need to import types used
     pub use lib::State;
+    // expose a type to subscribe to lib load events
+    #[lib_change_subscription]
+    pub fn subscribe() -> hot_lib_reloader::LibReloadObserver {}
+
+    #[lib_updated]
+    pub fn was_updated() -> bool {}
 }
+
+use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
+use std::path::Path;
+use std::sync::Mutex;
+use std::thread::JoinHandle;
 
 impl Editor {
     pub fn new() -> Editor {
-        let app = App::new("rust app");
-        // app.from_xml("/Users/yuanxinyu/Vernon/applications/vernon_editor/assets/index.xml");
-        // app.parser_css("/Users/yuanxinyu/Vernon/applications/vernon_editor/assets/index.css");
-        // let dock_id = app.build_dock_space();
-        // let mut display = Window::new("display");
-        // app.build_window(&mut display, Some(dock_id));
-    
-        // let mut button = Button::new("click");
-        // display.build_child_element(&mut button);
-        // let mut assets = Window::new("assets");
-        // app.build_window(&mut assets, Some(dock_id));
-        // let mut property = Window::new("properties");
-        // app.build_window(&mut property, Some(dock_id));
-        // let rect = Rectangle::new(Vector2::new(0.0, 0.0), Vector2::new(1.0, 1.0));
-        // let asset_base = "/Users/yuanxinyu/Vernon/applications/game/assets/";
-        // button.paint_image(format!("{}lock.png", asset_base).as_str(), &rect);
-        // button.add_mouse_event_handler(|event| {
-        //     println!("mouse pos x={}, y={}", event.x, event.y);
-        // });
-        // let editor = Editor { app, dock_id };
-        // editor.hierarchy_init();
-        let editor = Editor { app, dock_id: -1 };
+        let app = Arc::new(App::new("rust app"));
+        // let (tx, rx) = std::sync::mpsc::channel();
+        let is_run = Arc::new(Mutex::new(true));
+        let nofiy_run = Arc::clone(&is_run);
+        let reload_run = Arc::clone(&is_run);
+        let reload_app = Arc::clone(&app);
+        let notify_handle = std::thread::spawn(move || {
+            while *nofiy_run.lock().unwrap() {
+                // println!("notify run={}", *nofiy_run.lock().unwrap());
+                // let mut waited = false;
+                // let block_reload = hot_lib::subscribe().wait_for_about_to_reload();
+                // println!("wait load");
+                // tx.send(block_reload).unwrap();
+                // let block_reload = hot_lib::subscribe().wait_for_about_to_reload();
+                // println!("wait load");
+                // tx.send(block_reload).unwrap();
+            }
+        });
+        let reload_handle = std::thread::spawn(move || {
+            while *reload_run.lock().unwrap() {
+                // let block_reload_token = rx.recv().unwrap();
+                // drop(block_reload_token);
+                // hot_lib::subscribe().wait_for_reload();
+                if hot_lib::was_updated() {
+                    reload_app.reload_toggle();
+                }
+            }
+        });
+        let editor = Editor { app, notify_handle, reload_handle, is_run };
         editor
     }
     pub fn load_ui_system(&self) {
@@ -58,12 +80,18 @@ impl Editor {
     }
     pub fn run(&self) {
         self.app.run();
+        *self.is_run.lock().unwrap() = false;
     }
-    fn hierarchy_init(&self) {
-        let mut hierarchy = Window::new("hierarchy");
-        self.app.build_window(&mut hierarchy, Some(self.dock_id));
-        let mut button = Button::new("click");
-        hierarchy.build_child_element(&mut button);
+    pub fn close(self) {
+        *self.is_run.lock().unwrap() = false;
+        let _ =self.notify_handle.join();
+        let _ =self.reload_handle.join();
     }
+    // fn hierarchy_init(&self) {
+    //     let mut hierarchy = Window::new("hierarchy");
+    //     self.app.build_window(&mut hierarchy, Some(self.dock_id));
+    //     let mut button = Button::new("click");
+    //     hierarchy.build_child_element(&mut button);
+    // }
 }
 
