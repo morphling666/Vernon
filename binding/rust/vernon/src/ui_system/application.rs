@@ -51,6 +51,8 @@ pub struct App {
     app: cxx::SharedPtr<ffi::ApplicationWrapper>
     // elements: Vec<Box<dyn UIElement>>
 }
+unsafe impl Send for ffi::ApplicationWrapper {}
+unsafe impl Sync for ffi::ApplicationWrapper {}
 
 impl App {
     pub fn new(name: &str) -> App {

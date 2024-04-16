@@ -1,4 +1,3 @@
-#[macro_use] extern crate markup5ever;
 #[macro_use] extern crate vernon;
 
 use crate::editor::Editor;
@@ -91,20 +90,43 @@ fn watch<P: AsRef<Path>>(path: P) -> notify::Result<()> {
 
 fn main() {
     let editor = Editor::new();
+//     let path = std::env::args()
+//         .nth(1)
+//         .expect("Argument 1 needs to be a path");
+//     let (tx, rx) = std::sync::mpsc::channel();
+
+//     // Automatically select the best implementation for your platform.
+//     // You can also access each implementation directly e.g. INotifyWatcher.
+//     let mut watcher = RecommendedWatcher::new(tx, Config::default()).unwrap();
+
+//     // Add a path to be watched. All files and directories at that path and
+//     // below will be monitored for changes.
+//    let _ = watcher.watch(path.as_ref(), RecursiveMode::Recursive);
+
+//     let handle = std::thread::spawn(move || {
+//         for res in rx {
+//             match res {
+//                 Ok(event) => println!("Change: {event:?}"),
+//                 Err(error) => println!("Error: {error:?}"),
+//             }
+//         }
+//     });
     editor.load_ui_system();
     editor.run();
-    
+    editor.close();
     println!("application close!");
-    let s = S { field1: String::from("a"), field2: String::from("b") };
-    println!("encode={}", s.encode());
-    let new_s = S::decode("aa");
-    println!("decode={}, {}", new_s.field1, new_s.field2);
-    let field1_attribute = S::get_field_attribute("field1");
-    let field2_attribute = S::get_field_attribute("field2");
-    let field3_attribute = S::get_field_attribute("field3");
-    println!("Field 1 Attribute: {:?}", field1_attribute);
-    println!("Field 2 Attribute: {:?}", field2_attribute);
-    println!("Field 3 Attribute: {:?}", field3_attribute);
+    // drop(watcher);
+    // let _ = handle.join();
+    // let s = S { field1: String::from("a"), field2: String::from("b") };
+    // println!("encode={}", s.encode());
+    // let new_s = S::decode("aa");
+    // println!("decode={}, {}", new_s.field1, new_s.field2);
+    // let field1_attribute = S::get_field_attribute("field1");
+    // let field2_attribute = S::get_field_attribute("field2");
+    // let field3_attribute = S::get_field_attribute("field3");
+    // println!("Field 1 Attribute: {:?}", field1_attribute);
+    // println!("Field 2 Attribute: {:?}", field2_attribute);
+    // println!("Field 3 Attribute: {:?}", field3_attribute);
     // watch file changes under path
     // let path = std::env::args()
     //     .nth(1)
