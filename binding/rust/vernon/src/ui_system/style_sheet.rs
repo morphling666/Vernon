@@ -2,46 +2,27 @@ use nalgebra::{Vector2, Vector4, SVector};
 
 #[macro_export]
 macro_rules! style_sheet {
-    ($st_name: ident {
+    ($name: ident {
         $($key: ident: $value: expr,)*
     }) => {
-        impl $st_name {
-            fn load_style_sheet() -> $st_name {
-                // $(println!("key={}, value={}", $key, $value);)*
+        use paste;
+        paste::paste! {
+            pub fn [<style_sheet_ $name>]() -> StyleSheet {
                 let mut style_sheet = StyleSheet::default();
                 $(style_sheet.$key = $value;)*
                 println!("style_sheet={:?}", style_sheet);
-                $st_name { style_sheet }
-                
+                style_sheet
             }
         }
     };
 }
 
 #[macro_export]
-macro_rules! cssheet {
-    ($($($selector: literal)?$name: ident)* {
-        $($key: ident: $value: expr,)*
-    }) => {
-        pub fn get_style_sheet() {
-            let mut selected: Vec<i32> = vec![];
-            $(
-                $(if $selector == '#' {
-                    selected.push(1);
-                    println!("select by id");
-                } else if $selector == '.' {
-                    selected.push(3);
-                    println!("select by class");
-                } else {
-                    selected.push(0);
-                })?
-                println!("name={:?}", stringify!($name));
-            )*
-            let mut style_sheet = StyleSheet::default();
-            $(style_sheet.$key = $value;)*
-            println!("selector={:?}", selected);
-            println!("style_sheet={:?}", style_sheet);
-        }
+macro_rules! get_style_sheet {
+    ($name: ident) => {
+        paste::paste! {
+            [<style_sheet_ $name>]()
+        };
     };
 }
 
