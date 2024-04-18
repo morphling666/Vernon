@@ -22,8 +22,8 @@ pub fn do_stuff(state: &mut State) {
 style_sheet! {
     click_btn {
         size: {
-            let a = 0.1;
-            let b = 0.1;
+            let a = 0.05;
+            let b = 0.05;
             Vector2::new(a, b)
         },
         position: Vector2::new(0.1, 0.1),
@@ -51,4 +51,12 @@ pub fn load_ui_system(app: &App) {
 
     let click_style = get_style_sheet!(click_btn);
     button.appy_style_sheet(&click_style);
+    init_hierarchy(app, dock_id);
+}
+
+fn init_hierarchy(app: &App, dock_id: UIElementHandle) {
+    let mut hierarchy = Window::new("hierarchy");
+    app.build_window(&mut hierarchy, Some(dock_id));
+    let mut button = Button::new("click");
+    hierarchy.build_child_element(&mut button);
 }
