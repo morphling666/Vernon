@@ -21,6 +21,10 @@ pub mod utils {
     pub mod tree;
 }
 
+pub mod ecs {
+    pub mod entity;
+}
+
 // pub fn add(left: usize, right: usize) -> usize {
 //     left + right
 // }

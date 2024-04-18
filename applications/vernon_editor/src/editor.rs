@@ -11,7 +11,6 @@ use nalgebra::Vector2;
 
 pub struct Editor {
     app: Arc<App>,
-    notify_handle: JoinHandle<()>,
     reload_handle: JoinHandle<()>,
     is_run: Arc<Mutex<bool>>
 }
@@ -46,32 +45,17 @@ impl Editor {
         let app = Arc::new(App::new("rust app"));
         // let (tx, rx) = std::sync::mpsc::channel();
         let is_run = Arc::new(Mutex::new(true));
-        let nofiy_run = Arc::clone(&is_run);
         let reload_run = Arc::clone(&is_run);
         let reload_app = Arc::clone(&app);
-        let notify_handle = std::thread::spawn(move || {
-            while *nofiy_run.lock().unwrap() {
-                // println!("notify run={}", *nofiy_run.lock().unwrap());
-                // let mut waited = false;
-                // let block_reload = hot_lib::subscribe().wait_for_about_to_reload();
-                // println!("wait load");
-                // tx.send(block_reload).unwrap();
-                // let block_reload = hot_lib::subscribe().wait_for_about_to_reload();
-                // println!("wait load");
-                // tx.send(block_reload).unwrap();
-            }
-        });
         let reload_handle = std::thread::spawn(move || {
             while *reload_run.lock().unwrap() {
-                // let block_reload_token = rx.recv().unwrap();
-                // drop(block_reload_token);
-                // hot_lib::subscribe().wait_for_reload();
+                // reload when dyn lib update
                 if hot_lib::was_updated() {
                     reload_app.reload_toggle();
                 }
             }
         });
-        let editor = Editor { app, notify_handle, reload_handle, is_run };
+        let editor = Editor { app, reload_handle, is_run };
         editor
     }
     pub fn load_ui_system(&self) {
@@ -84,7 +68,6 @@ impl Editor {
     }
     pub fn close(self) {
         *self.is_run.lock().unwrap() = false;
-        let _ =self.notify_handle.join();
         let _ =self.reload_handle.join();
     }
     // fn hierarchy_init(&self) {
