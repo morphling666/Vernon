@@ -1,9 +1,17 @@
 fn main() {
-    let source_file = vec!["src/ui_system/ui_element.rs", "src/ui_system/application.rs", "src/geometry/common/boundbox.rs",
-                        "src/render/texture.rs"];
-    let cxx_files = vec!["../../../Vernon/wrapper/rust/ui_wrapper.cpp", "../../../Vernon/wrapper/rust/texture_wrapper.cpp",
-        "../../../Vernon/wrapper/rust/bound_wrapper.cpp", "../../../Vernon/wrapper/rust/ui_element_wrapper.cpp",
-        "../../../Vernon/wrapper/rust/texture_wrapper.cpp"];
+    let source_file = vec![
+        "src/ui_system/ui_element.rs",
+        "src/ui_system/application.rs",
+        "src/geometry/common/boundbox.rs",
+        "src/render/texture.rs",
+    ];
+    let cxx_files = vec![
+        "../../../Vernon/wrapper/rust/ui_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/texture_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/bound_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/ui_element_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/texture_wrapper.cpp",
+    ];
     cxx_build::bridges(source_file)
         .files(cxx_files)
         .include("../../../Vernon")
