@@ -1,4 +1,4 @@
-use nalgebra::{Vector2, Vector4, SVector};
+use nalgebra::{SVector, Vector2, Vector4};
 
 #[macro_export]
 macro_rules! style_sheet {
@@ -36,7 +36,7 @@ pub enum VisualEffect {
     Color(SVector<u32, 4>),
     Image(String),
     Text(String),
-    Animation(Animation)
+    Animation(Animation),
 }
 
 #[derive(Debug, Clone)]
@@ -44,7 +44,7 @@ pub enum SizePolicy {
     Fixed = 0,
     Relative,
     Expand,
-    EndOfSizePolicy
+    EndOfSizePolicy,
 }
 
 impl From<SizePolicy> for u32 {
@@ -87,7 +87,7 @@ impl Default for StyleSheet {
             position: Vector2::new(0.0, 0.0),
             border_width: 0.0,
             visible: true,
-            visual: VisualEffect::Color(Vector4::new(0, 0, 0, 255))
+            visual: VisualEffect::Color(Vector4::new(0, 0, 0, 255)),
         }
     }
 }
