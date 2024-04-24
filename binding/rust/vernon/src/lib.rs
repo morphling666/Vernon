@@ -1,8 +1,8 @@
 pub mod ui_system {
     pub mod application;
     pub mod button;
-    pub mod ui_element;
     pub mod style_sheet;
+    pub mod ui_element;
     pub mod window;
 }
 
@@ -18,11 +18,15 @@ pub mod render {
 }
 
 pub mod utils {
+    pub mod fsm;
+    pub mod graph;
     pub mod tree;
 }
 
 pub mod ecs {
+    pub mod component;
     pub mod entity;
+    pub mod system;
 }
 
 // pub fn add(left: usize, right: usize) -> usize {

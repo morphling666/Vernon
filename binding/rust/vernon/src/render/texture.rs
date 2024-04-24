@@ -20,8 +20,15 @@ pub mod ffi {
         fn instantiate_texture2d(&self);
         fn instantiate_texturecubemap(&self);
         fn create_texture2d_from_image(&self, img_path: &str);
-        fn create_texturecubemap_from_image(&self, pos_x: &str, neg_x: &str,
-            pos_y: &str, neg_y: &str, pos_z: &str, neg_z: &str);
+        fn create_texturecubemap_from_image(
+            &self,
+            pos_x: &str,
+            neg_x: &str,
+            pos_y: &str,
+            neg_y: &str,
+            pos_z: &str,
+            neg_z: &str,
+        );
         fn bind_texture2d(&self, sampler_id: u32);
         fn bind_texturecubemap(&self, sampler_id: u32);
         fn unbind_texture2d(&self);
@@ -84,8 +91,16 @@ impl TextureCubeMap {
         cxx_impl.instantiate_texturecubemap();
         TextureCubeMap { cxx_impl }
     }
-    pub fn from_image(&self, pos_x: &str, neg_x: &str,
-            pos_y: &str, neg_y: &str, pos_z: &str, neg_z: &str) {
-        self.cxx_impl.create_texturecubemap_from_image(pos_x, neg_x, pos_y, neg_y, pos_z, neg_z);
+    pub fn from_image(
+        &self,
+        pos_x: &str,
+        neg_x: &str,
+        pos_y: &str,
+        neg_y: &str,
+        pos_z: &str,
+        neg_z: &str,
+    ) {
+        self.cxx_impl
+            .create_texturecubemap_from_image(pos_x, neg_x, pos_y, neg_y, pos_z, neg_z);
     }
 }

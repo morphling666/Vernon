@@ -1,8 +1,8 @@
 use std::borrow::Borrow;
 
 use cxx::UniquePtr;
-use nalgebra as na;
 use na::{zero, SVector, Vector3};
+use nalgebra as na;
 
 macro_rules! aabb_cxx_interface {
     ($ty: ty, $dim: expr) => {
@@ -25,7 +25,7 @@ pub mod ffi {
     unsafe extern "C++" {
         include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/bound_wrapper.h");
         type BoundWrapper;
-        
+
         fn new_bound() -> UniquePtr<BoundWrapper>;
         unsafe fn instantiate_aabb_2_f32(&self, min_pos: *const f32, max_pos: *const f32);
         unsafe fn instantiate_aabb_3_f32(&self, min_pos: *const f32, max_pos: *const f32);
@@ -52,72 +52,87 @@ macro_rules! aabb_impl {
 aabb_impl!(f32, 2);
 aabb_impl!(f32, 3);
 
-struct Ray<T, const D: usize> where
-    T : nalgebra::Scalar + num::Float
+struct Ray<T, const D: usize>
+where
+    T: nalgebra::Scalar + num::Float,
 {
     position: SVector<T, D>,
     direction: SVector<T, D>,
 }
 
-impl<T, const D: usize> Ray<T, D> where
-    T : nalgebra::Scalar + num::Float
+impl<T, const D: usize> Ray<T, D>
+where
+    T: nalgebra::Scalar + num::Float,
 {
     fn new(position: SVector<T, D>, direction: SVector<T, D>) -> Ray<T, D> {
-        Ray { position, direction }
+        Ray {
+            position,
+            direction,
+        }
     }
 }
 
-struct IntersectInfo<T> where
-    T : nalgebra::Scalar + num::Float
+struct IntersectInfo<T>
+where
+    T: nalgebra::Scalar + num::Float,
 {
     is_hit: bool,
     distance: T,
 }
 
-struct CollideInfo<T, const D: usize> where
-    T : nalgebra::Scalar + num::Float
+struct CollideInfo<T, const D: usize>
+where
+    T: nalgebra::Scalar + num::Float,
 {
     is_collide: bool,
     distance: SVector<T, D>,
 }
 
-pub trait BoundTrait<T, const D: usize> where
-    T : nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd
+pub trait BoundTrait<T, const D: usize>
+where
+    T: nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd,
 {
     fn in_bound(&self, pos: &SVector<T, D>) -> bool;
     fn cxx_ptr(&self) -> &cxx::UniquePtr<ffi::BoundWrapper>;
 }
 
-pub struct BoundBox<T, const D: usize> where
-    T : nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd
+pub struct BoundBox<T, const D: usize>
+where
+    T: nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd,
 {
     min_pos: SVector<T, D>,
     max_pos: SVector<T, D>,
     cxx_impl: UniquePtr<ffi::BoundWrapper>,
 }
 
-impl<T, const D: usize> BoundBox<T, D> where
-    T : nalgebra::Scalar+ num::Num + Copy + PartialEq + PartialOrd
+impl<T, const D: usize> BoundBox<T, D>
+where
+    T: nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd,
 {
     pub fn length(&self, i: usize) -> Result<T, String> {
         if i >= D {
-            Err(format!("invalid dimension index, ensure value in {} to {}", 0, D))
+            Err(format!(
+                "invalid dimension index, ensure value in {} to {}",
+                0, D
+            ))
         } else {
             Ok(self.max_pos[i] - self.min_pos[i])
         }
     }
 }
 
-trait ColliderTrait<T, const D: usize> where
-    T : nalgebra::Scalar + num::Float
+trait ColliderTrait<T, const D: usize>
+where
+    T: nalgebra::Scalar + num::Float,
 {
     fn intersect(&self, ray: &Ray<T, D>) -> IntersectInfo<T>;
     fn collide(&self, bound: &dyn ColliderTrait<T, D>) -> CollideInfo<T, D>;
     fn collide_with_aabb(&self, aabb: &BoundBox<T, D>) -> CollideInfo<T, D>;
 }
 
-impl<T, const D: usize> BoundTrait<T, D> for BoundBox<T, D> where
-    T : nalgebra::Scalar+ num::Num + Copy + PartialEq + PartialOrd
+impl<T, const D: usize> BoundTrait<T, D> for BoundBox<T, D>
+where
+    T: nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd,
 {
     fn in_bound(&self, point: &SVector<T, D>) -> bool {
         for i in 0..(D + 1) {
@@ -132,17 +147,24 @@ impl<T, const D: usize> BoundTrait<T, D> for BoundBox<T, D> where
     }
 }
 
-impl<T, const D: usize> ColliderTrait<T, D> for BoundBox<T, D> where
-    T : nalgebra::Scalar + num::Float
+impl<T, const D: usize> ColliderTrait<T, D> for BoundBox<T, D>
+where
+    T: nalgebra::Scalar + num::Float,
 {
     fn intersect(&self, ray: &Ray<T, D>) -> IntersectInfo<T> {
-        IntersectInfo { is_hit: false, distance: T::zero() }
+        IntersectInfo {
+            is_hit: false,
+            distance: T::zero(),
+        }
     }
     fn collide(&self, bound: &dyn ColliderTrait<T, D>) -> CollideInfo<T, D> {
         bound.collide_with_aabb(self)
     }
     fn collide_with_aabb(&self, aabb: &BoundBox<T, D>) -> CollideInfo<T, D> {
-        CollideInfo { is_collide: false, distance: SVector::zeros() }
+        CollideInfo {
+            is_collide: false,
+            distance: SVector::zeros(),
+        }
     }
 }
 

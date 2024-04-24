@@ -1,6 +1,6 @@
-use cxx::{UniquePtr, SharedPtr};
-use crate::geometry::common::boundbox::{Rectangle, BoundTrait};
+use crate::geometry::common::boundbox::{BoundTrait, Rectangle};
 use crate::ui_system::style_sheet::{SizePolicy, StyleSheet};
+use cxx::{SharedPtr, UniquePtr};
 
 #[cxx::bridge(namespace = "Vernon")]
 pub mod ffi {
@@ -8,7 +8,7 @@ pub mod ffi {
     // Shared structs with fields visible to both languages.
     struct SharedMouseEvent {
         x: f32,
-        y: f32
+        y: f32,
     }
     struct SharedKeyBoardEvent {
         key: u32,
@@ -37,11 +37,17 @@ pub mod ffi {
         fn appy_style_sheet(self: &UIElementWrapper, style_sheet: &SharedStyleSheet);
         // window function
         fn new_window(self: &UIElementWrapper, name: &str);
-        fn build_child_element(self: &UIElementWrapper, child: &SharedPtr<UIElementWrapper>) -> i32;
+        fn build_child_element(self: &UIElementWrapper, child: &SharedPtr<UIElementWrapper>)
+            -> i32;
         // button function
         fn new_button(self: &UIElementWrapper, name: &str);
         // common function
-        fn paint_image(self: &UIElementWrapper, img_path: &str, rect: &UniquePtr<BoundWrapper>, z_index: i32);
+        fn paint_image(
+            self: &UIElementWrapper,
+            img_path: &str,
+            rect: &UniquePtr<BoundWrapper>,
+            z_index: i32,
+        );
         fn add_mouse_event_handler(self: &UIElementWrapper, handler: fn(&SharedMouseEvent));
         // unsafe fn transform(&self, matrix: *const f32);
         // fn add_key_event_handler(&self, handler: fn(&SharedKeyBoardEvent));
@@ -67,7 +73,8 @@ pub trait UIElementTrait {
         self.paint_image_with_z_index(img_path, rect, -1);
     }
     fn paint_image_with_z_index(&self, img_path: &str, rect: &Rectangle, z_index: i32) {
-        self.cxx_ptr().paint_image(img_path, rect.cxx_ptr(), z_index);
+        self.cxx_ptr()
+            .paint_image(img_path, rect.cxx_ptr(), z_index);
     }
     fn handle_mut(&mut self) -> &mut UIElementHandle;
     fn handle(&self) -> Option<UIElementHandle>;
