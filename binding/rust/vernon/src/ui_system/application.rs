@@ -1,9 +1,12 @@
+use std::alloc::System;
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::process;
 
+use crate::ecs;
+use crate::ui_system::ui_element::{UIElementHandle, UIElementTrait};
 use crate::ui_system::window::Window;
-use crate::ui_system::ui_element::{UIElementTrait, UIElementHandle};
-//use crate::ui_element::window::ffi::WindowWrapper;
+use crate::utils::graph::*;
 
 #[cxx::bridge(namespace = "Vernon")]
 mod ffi {
@@ -30,25 +33,32 @@ mod ffi {
         fn new_application(name: &str) -> SharedPtr<ApplicationWrapper>;
         fn add_ui_system(self: &ApplicationWrapper, app: &App, ui_loader: fn(&App));
         fn reload_toggle(self: &ApplicationWrapper);
-        fn build_window(self: &ApplicationWrapper, ptr: &SharedPtr<UIElementWrapper>, dock_id: i32) -> i32;
+        fn build_window(
+            self: &ApplicationWrapper,
+            ptr: &SharedPtr<UIElementWrapper>,
+            dock_id: i32,
+        ) -> i32;
         fn build_dock_space(self: &ApplicationWrapper) -> i32;
         fn run(self: &ApplicationWrapper);
     }
 }
 
-use std::path::Path;
 use lightningcss::{
     bundler::{Bundler, FileProvider},
-    stylesheet::ParserOptions
+    stylesheet::ParserOptions,
 };
 use markup5ever_rcdom as rcdom;
+use std::path::Path;
 
-use rcdom::{NodeData, RcDom, Handle};
+use rcdom::{Handle, NodeData, RcDom};
 use xml5ever::driver::parse_document;
-use xml5ever::Attribute;
 use xml5ever::tendril::TendrilSink;
+use xml5ever::Attribute;
 pub struct App {
-    app: cxx::SharedPtr<ffi::ApplicationWrapper>
+    app: cxx::SharedPtr<ffi::ApplicationWrapper>,
+    next_system_id: usize,
+    id_to_system: HashMap<usize, Box<dyn ecs::system::System>>,
+    system_graph: DiGraph<usize, usize>,
     // elements: Vec<Box<dyn UIElement>>
 }
 unsafe impl Send for ffi::ApplicationWrapper {}
@@ -57,13 +67,32 @@ unsafe impl Sync for ffi::ApplicationWrapper {}
 impl App {
     pub fn new(name: &str) -> App {
         let app = ffi::new_application(name);
-        App { app }
+        App {
+            app,
+            next_system_id: 0,
+            id_to_system: HashMap::new(),
+            system_graph: DiGraph::new(),
+        }
     }
     pub fn add_ui_system(&self, ui_loader: fn(&App)) {
         self.app.add_ui_system(&self, ui_loader);
     }
     pub fn reload_toggle(&self) {
         self.app.reload_toggle();
+    }
+    pub fn build_system(
+        &mut self,
+        system: Box<dyn ecs::system::System>,
+        parent: Option<usize>,
+    ) -> usize {
+        let id = self.next_system_id;
+        self.id_to_system.insert(id, system);
+        self.system_graph.add_node(&id);
+        if let Some(parent_id) = parent {
+            self.system_graph.add_edge(&parent_id, &id, None);
+        }
+        self.next_system_id += 1;
+        id
     }
     fn process_document(&self, handle: Handle) {
         self.traverse_dom(String::from(""), handle, 0);
@@ -83,7 +112,7 @@ impl App {
                 //println!("content={}, depth={}", contents.borrow().escape_default(), depth);
                 elem_type = contents.borrow().parse().unwrap();
             }
-            _ => ()
+            _ => (),
         }
         match elem_type.as_str() {
             "link" => {
@@ -121,8 +150,14 @@ impl App {
         let stylesheet = bundler.bundle(Path::new(css_path)).unwrap();
         println!("style sheet={:?}", stylesheet);
     }
-    pub fn build_window(&self, window: &mut Window, dock_handle: Option<UIElementHandle>) -> UIElementHandle {
-        let handle = self.app.build_window(window.cxx_ptr(), dock_handle.unwrap_or(-1));
+    pub fn build_window(
+        &self,
+        window: &mut Window,
+        dock_handle: Option<UIElementHandle>,
+    ) -> UIElementHandle {
+        let handle = self
+            .app
+            .build_window(window.cxx_ptr(), dock_handle.unwrap_or(-1));
         *window.handle_mut() = handle;
         handle
     }

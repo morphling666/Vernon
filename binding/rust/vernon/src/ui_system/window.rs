@@ -1,12 +1,11 @@
-use crate::ui_system::ui_element::{UIElementHandle, UIElementType, UIElementTrait};
 use crate::ui_system::ui_element::ffi;
+use crate::ui_system::ui_element::{UIElementHandle, UIElementTrait, UIElementType};
 use nalgebra::{zero, SVector, Vector3};
 
 pub struct Window {
     window: cxx::SharedPtr<ffi::UIElementWrapper>,
     handle: UIElementHandle,
 }
-
 
 impl UIElementTrait for Window {
     fn ui_type(&self) -> UIElementType {
@@ -34,7 +33,10 @@ impl Window {
     pub fn new(name: &str) -> Window {
         let win = ffi::new_element();
         win.new_window(name);
-        Window { window: win, handle: -1 }
+        Window {
+            window: win,
+            handle: -1,
+        }
     }
     pub fn build_child_element<T: UIElementTrait>(&self, child: &mut T) -> UIElementHandle {
         // use UIElementTrait::CXXType = cxx::SharedPtr<ffi::WindowWrapper>;

@@ -1,12 +1,14 @@
 use std::borrow::{Borrow, BorrowMut};
 use std::cell::{Ref, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::rc::{Rc, Weak};
 use std::hash::Hash;
+use std::rc::{Rc, Weak};
 
 #[derive(Debug)]
 pub struct GraphNode<T>
-where T: Eq + Hash + Clone {
+where
+    T: Eq + Hash + Clone,
+{
     identifier: T,
     in_degree: u32,
     out_degree: u32,
@@ -14,14 +16,18 @@ where T: Eq + Hash + Clone {
 
 #[derive(Debug)]
 pub struct GraphEdge<T, D>
-where T: Eq + Hash + Clone {
+where
+    T: Eq + Hash + Clone,
+{
     attr: Option<D>,
     from_node: Weak<RefCell<GraphNode<T>>>,
     to_node: Weak<RefCell<GraphNode<T>>>,
 }
 
 pub trait GraphTrait<T, D>
-where T: Eq + Hash + Clone {
+where
+    T: Eq + Hash + Clone,
+{
     fn add_node(&mut self, node: &T);
     fn add_edge(&mut self, from: &T, to: &T, attr: Option<D>);
     fn remove_node(&mut self, node: &T);
@@ -52,18 +58,26 @@ where T: Eq + Hash + Clone {
 
 #[derive(Debug)]
 pub struct DiGraph<T, D>
-where T: Eq + Hash + Clone {
+where
+    T: Eq + Hash + Clone,
+{
     graph_node: HashMap<T, Rc<RefCell<GraphNode<T>>>>,
     adjacent_table: HashMap<T, HashMap<T, Rc<RefCell<GraphEdge<T, D>>>>>,
     succ_node: HashMap<T, HashSet<T>>,
-    pred_node: HashMap<T, HashSet<T>>
+    pred_node: HashMap<T, HashSet<T>>,
 }
 
 impl<T, D> DiGraph<T, D>
-where T: Eq + Hash + Clone {
+where
+    T: Eq + Hash + Clone,
+{
     pub fn new() -> DiGraph<T, D> {
-        DiGraph { graph_node: HashMap::new(), adjacent_table: HashMap::new(),
-            succ_node: HashMap::new(), pred_node: HashMap::new() }
+        DiGraph {
+            graph_node: HashMap::new(),
+            adjacent_table: HashMap::new(),
+            succ_node: HashMap::new(),
+            pred_node: HashMap::new(),
+        }
     }
     pub fn node_len(&self) -> usize {
         self.graph_node.len()
@@ -124,7 +138,12 @@ where T: Eq + Hash + Clone {
         }
         self.dfs_recursive(node, &mut visited, &f);
     }
-    fn dfs_recursive<F: Fn(Ref<GraphNode<T>>)>(&self, node: &T, visited: &mut HashMap<T, bool>, f: &F) {
+    fn dfs_recursive<F: Fn(Ref<GraphNode<T>>)>(
+        &self,
+        node: &T,
+        visited: &mut HashMap<T, bool>,
+        f: &F,
+    ) {
         if visited[node] {
             return;
         }
@@ -136,7 +155,12 @@ where T: Eq + Hash + Clone {
             }
         }
     }
-    fn recursive_topo_sort(&self, topo: &mut Vec<T>, in_degree: &mut HashMap<T, u32>, start: usize) -> Result<(), String> {
+    fn recursive_topo_sort(
+        &self,
+        topo: &mut Vec<T>,
+        in_degree: &mut HashMap<T, u32>,
+        start: usize,
+    ) -> Result<(), String> {
         if topo.len() == self.node_len() {
             return Ok(());
         }
@@ -160,7 +184,9 @@ where T: Eq + Hash + Clone {
 }
 
 impl<T, D> GraphTrait<T, D> for DiGraph<T, D>
-where T: Eq + Hash + Clone {
+where
+    T: Eq + Hash + Clone,
+{
     /// Add a node into directed graph, if node already exists, nothing happen
     ///
     /// # Arguments
@@ -178,13 +204,18 @@ where T: Eq + Hash + Clone {
         if self.graph_node.contains_key(node) {
             return;
         }
-        let nd = GraphNode {identifier: node.clone(), in_degree: 0, out_degree: 0};
-        self.graph_node.insert(node.clone(), Rc::new(RefCell::new(nd)));
+        let nd = GraphNode {
+            identifier: node.clone(),
+            in_degree: 0,
+            out_degree: 0,
+        };
+        self.graph_node
+            .insert(node.clone(), Rc::new(RefCell::new(nd)));
         self.adjacent_table.insert(node.clone(), HashMap::new());
         self.succ_node.insert(node.clone(), HashSet::new());
         self.pred_node.insert(node.clone(), HashSet::new());
     }
-    /// Add a edge into directed graph. If in_node and out_node not exist, automatically 
+    /// Add a edge into directed graph. If in_node and out_node not exist, automatically
     /// add node into graph
     ///
     /// # Arguments
@@ -209,7 +240,11 @@ where T: Eq + Hash + Clone {
         fnode.borrow_mut().out_degree += 1;
         let tnode: &RefCell<GraphNode<T>> = to_node.borrow();
         tnode.borrow_mut().in_degree += 1;
-        let edge = GraphEdge { attr, from_node: Rc::downgrade(from_node), to_node: Rc::downgrade(to_node) };
+        let edge = GraphEdge {
+            attr,
+            from_node: Rc::downgrade(from_node),
+            to_node: Rc::downgrade(to_node),
+        };
         let ed = self.adjacent_table.get_mut(from).unwrap();
         ed.insert(to.clone(), Rc::new(RefCell::new(edge)));
         // update succ and pred
@@ -282,7 +317,6 @@ where T: Eq + Hash + Clone {
             tnode.borrow_mut().in_degree -= 1;
         }
     }
-
 }
 
 #[cfg(test)]
@@ -305,7 +339,10 @@ mod tests {
         // graph.remove_node(&1);
         println!("graph={:?}", graph);
         graph.dfs(|node| {
-            println!("node id={}, in_degree={}, out_degree={}", node.identifier, node.in_degree, node.out_degree);
+            println!(
+                "node id={}, in_degree={}, out_degree={}",
+                node.identifier, node.in_degree, node.out_degree
+            );
         });
         let topo = graph.topological_sort();
         println!("topo={:?}", topo);
