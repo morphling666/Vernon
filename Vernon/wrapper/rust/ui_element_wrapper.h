@@ -8,7 +8,8 @@
 namespace Vernon {
 
 struct SharedMouseEvent;
-struct SharedMouseEventHandler;
+struct SharedKeyBoardEvent;
+struct SharedWheelEvent;
 struct SharedStyleSheet;
 
 class UIElement;
@@ -22,7 +23,9 @@ public:
     void new_button(rust::Str name) const;
     void appy_style_sheet(const SharedStyleSheet &style_sheet) const;
     std::int32_t build_child_element(const std::shared_ptr<UIElementWrapper> &elem) const;
-    void add_mouse_event_handler(rust::Fn<void(const SharedMouseEvent &event)> handler) const;
+    void add_mouse_event_handler(char *obj, rust::Fn<void(char *, const SharedMouseEvent &event)> handler) const;
+    void add_keyboard_event_handler(char *obj, rust::Fn<void(char *, const SharedKeyBoardEvent &event)> handler) const;
+    void add_wheel_event_handler(char *obj, rust::Fn<void(char *, const SharedWheelEvent &event)> handler) const;
     void paint_image(rust::Str img_path, const std::unique_ptr<BoundWrapper> &bound, int z_index) const;
     std::shared_ptr<UIElement> cast();
 

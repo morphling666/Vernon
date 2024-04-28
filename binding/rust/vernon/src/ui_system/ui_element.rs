@@ -1,20 +1,34 @@
 use crate::geometry::common::boundbox::{BoundTrait, Rectangle};
+use crate::ui_system::input::*;
 use crate::ui_system::style_sheet::{SizePolicy, StyleSheet};
 use cxx::{SharedPtr, UniquePtr};
+use na::{zero, SVector, Vector2};
+use nalgebra as na;
 
 #[cxx::bridge(namespace = "Vernon")]
 pub mod ffi {
 
     // Shared structs with fields visible to both languages.
     struct SharedMouseEvent {
-        x: f32,
-        y: f32,
+        modifiers: u32,
+        buttons: u32,
+        action: u32,
+        pos_x: f32,
+        pos_y: f32,
     }
     struct SharedKeyBoardEvent {
-        key: u32,
         modifiers: u32,
+        key: u32,
         action: u32,
     }
+    struct SharedWheelEvent {
+        offset_x: f32,
+        offset_y: f32,
+    }
+    // struct SharedPaintEvent {
+    //     offset_x: f32,
+    //     offset_y: f32,
+    // }
     struct SharedStyleSheet {
         size_policy: u32,
         size: *const f32,
@@ -48,10 +62,27 @@ pub mod ffi {
             rect: &UniquePtr<BoundWrapper>,
             z_index: i32,
         );
-        fn add_mouse_event_handler(self: &UIElementWrapper, handler: fn(&SharedMouseEvent));
-        // unsafe fn transform(&self, matrix: *const f32);
-        // fn add_key_event_handler(&self, handler: fn(&SharedKeyBoardEvent));
-        // fn add_paint_event_handler(&self, handler: fn(&SharedPaintEvent));
+
+        unsafe fn add_mouse_event_handler(
+            self: &UIElementWrapper,
+            closure: *mut c_char,
+            handler: unsafe fn(*mut c_char, &SharedMouseEvent),
+        );
+        unsafe fn add_keyboard_event_handler(
+            self: &UIElementWrapper,
+            closure: *mut c_char,
+            handler: unsafe fn(*mut c_char, &SharedKeyBoardEvent),
+        );
+        unsafe fn add_wheel_event_handler(
+            self: &UIElementWrapper,
+            closure: *mut c_char,
+            handler: unsafe fn(*mut c_char, &SharedWheelEvent),
+        );
+        // unsafe fn add_paint_event_handler(
+        //     self: &UIElementWrapper,
+        //     closure: *mut c_char,
+        //     handler: unsafe fn(*mut c_char, &SharedPaintEvent),
+        // );
     }
 }
 
@@ -62,12 +93,89 @@ pub enum UIElementType {
 
 pub type UIElementHandle = i32;
 
+fn ffi_to_mouse_event(event: &ffi::SharedMouseEvent) -> MouseEvent {
+    MouseEvent {
+        modifiers: KeyboardModifier::NoModifier,
+        buttons: MouseButton::LeftButton,
+        action: DeviceAction::KeyPress,
+        position: Vector2::new(event.pos_x, event.pos_y),
+    }
+}
+
+fn ffi_to_keyboard_event(event: &ffi::SharedKeyBoardEvent) -> KeyboardEvent {
+    KeyboardEvent {
+        modifiers: KeyboardModifier::NoModifier,
+        key: Key::Key0,
+        action: DeviceAction::KeyPress,
+    }
+}
+
+fn ffi_to_wheel_event(event: &ffi::SharedWheelEvent) -> WheelEvent {
+    WheelEvent {
+        offset: Vector2::new(event.offset_x, event.offset_y),
+    }
+}
+
+fn to_ffi_style_sheet(style_sheet: &StyleSheet) -> ffi::SharedStyleSheet {
+    ffi::SharedStyleSheet {
+        size_policy: style_sheet.size_policy.clone() as u32,
+        size: style_sheet.size.as_ptr(),
+        position: style_sheet.position.as_ptr(),
+        border_width: style_sheet.border_width,
+        visible: style_sheet.visible,
+    }
+}
+
 pub trait UIElementTrait {
     fn ui_type(&self) -> UIElementType;
     // fn cxx_ptr(&self) -> &Self::CXXType;
     fn cxx_ptr(&self) -> &cxx::SharedPtr<ffi::UIElementWrapper>;
     // fn add_paint_event_handler(handler: fn(&ffi::SharedPaintEvent));
-    fn add_mouse_event_handler(&self, handler: fn(&ffi::SharedMouseEvent));
+    fn add_mouse_event_handler<F: FnMut(&MouseEvent)>(&self, handler: F) {
+        fn call_closure<F: FnMut(&MouseEvent)>(
+            c_ptr: *mut cxx::private::c_char,
+            event: &ffi::SharedMouseEvent,
+        ) {
+            let c = unsafe { &mut *(c_ptr as *mut F) };
+            c(&ffi_to_mouse_event(event));
+        }
+        let box_handle = Box::new(handler);
+        unsafe {
+            let ch = Box::into_raw(box_handle) as *mut cxx::private::c_char;
+            self.cxx_ptr()
+                .add_mouse_event_handler(ch, call_closure::<F>);
+        }
+    }
+    fn add_keyboard_event_handler<F: FnMut(&KeyboardEvent)>(&self, handler: F) {
+        fn call_closure<F: FnMut(&KeyboardEvent)>(
+            c_ptr: *mut cxx::private::c_char,
+            event: &ffi::SharedKeyBoardEvent,
+        ) {
+            let c = unsafe { &mut *(c_ptr as *mut F) };
+            c(&ffi_to_keyboard_event(event));
+        }
+        let box_handle = Box::new(handler);
+        unsafe {
+            let ch = Box::into_raw(box_handle) as *mut cxx::private::c_char;
+            self.cxx_ptr()
+                .add_keyboard_event_handler(ch, call_closure::<F>);
+        }
+    }
+    fn add_wheel_event_handler<F: FnMut(&WheelEvent)>(&self, handler: F) {
+        fn call_closure<F: FnMut(&WheelEvent)>(
+            c_ptr: *mut cxx::private::c_char,
+            event: &ffi::SharedWheelEvent,
+        ) {
+            let c = unsafe { &mut *(c_ptr as *mut F) };
+            c(&ffi_to_wheel_event(event));
+        }
+        let box_handle = Box::new(handler);
+        unsafe {
+            let ch = Box::into_raw(box_handle) as *mut cxx::private::c_char;
+            self.cxx_ptr()
+                .add_wheel_event_handler(ch, call_closure::<F>);
+        }
+    }
     // paint on ui element
     fn paint_image(&self, img_path: &str, rect: &Rectangle) {
         self.paint_image_with_z_index(img_path, rect, -1);
@@ -79,16 +187,7 @@ pub trait UIElementTrait {
     fn handle_mut(&mut self) -> &mut UIElementHandle;
     fn handle(&self) -> Option<UIElementHandle>;
     fn appy_style_sheet(&self, style_sheet: &StyleSheet) {
-        let ffi_st = Self::to_ffi_style_sheet(style_sheet);
+        let ffi_st = to_ffi_style_sheet(style_sheet);
         self.cxx_ptr().appy_style_sheet(&ffi_st);
-    }
-    fn to_ffi_style_sheet(style_sheet: &StyleSheet) -> ffi::SharedStyleSheet {
-        ffi::SharedStyleSheet {
-            size_policy: style_sheet.size_policy.clone() as u32,
-            size: style_sheet.size.as_ptr(),
-            position: style_sheet.position.as_ptr(),
-            border_width: style_sheet.border_width,
-            visible: style_sheet.visible,
-        }
     }
 }

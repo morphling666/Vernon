@@ -1,6 +1,5 @@
 // use std::{borrow::{Borrow, BorrowMut}, cell::RefCell, collections::HashMap, fmt::Error, rc::{Rc, Weak}, vec};
 
-
 // struct TreeNode<T> {
 //     node: Box<T>,
 //     children: Vec<Rc<TreeNode<T>>>,
@@ -96,3 +95,53 @@
 //         }
 //     }
 // }
+
+use std::collections::HashMap;
+use std::marker::PhantomData;
+
+pub struct Callback<'a, T> {
+    callbacks: Vec<Box<dyn FnMut(T) + 'a>>,
+}
+
+impl<'a, T> Callback<'a, T> {
+    pub fn new() -> Self {
+        Callback {
+            callbacks: Vec::new(),
+        }
+    }
+    pub fn register<F>(&mut self, callback: F)
+    where
+        F: FnMut(T) + 'a,
+    {
+        self.callbacks.push(Box::new(callback));
+    }
+
+    pub fn call(&mut self, val: T)
+    where
+        T: Copy,
+    {
+        let repeat = "*".repeat(20);
+        println!("{} Begin {}", repeat, repeat);
+        for callback in self.callbacks.iter_mut() {
+            // val is move to closure, we need T: Copy
+            callback(val);
+            // or
+            // (&mut *callback)(val);
+        }
+        println!("{} End   {}", repeat, repeat);
+    }
+}
+#[cfg(test)]
+mod tests {
+    use crate::utils::tree::Callback;
+
+    #[test]
+    fn test_callback() {
+        let mut c = Callback::new();
+        // c.register(Box::new(|val| println!("Callback 1: {}", val)));
+        c.register(|val| println!("Callback 1: {}", val));
+        // I **CAN** call register again
+        c.register(|val| println!("XXX {}", val));
+        c.call(1_i32);
+    }
+}
