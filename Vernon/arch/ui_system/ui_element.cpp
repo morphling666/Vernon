@@ -77,6 +77,14 @@ void UIElement::addMouseEventHandler(std::function<void(const MouseEvent &)> han
     addEventHandler<MouseEvent>(handler);
 }
 
+void UIElement::addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler) {
+    addEventHandler<KeyboardEvent>(handler);
+}
+
+void UIElement::addWheelEventHandler(std::function<void(const WheelEvent &)> handler) {
+    addEventHandler<WheelEvent>(handler);
+}
+
 void UIElement::close() {
     if (top_application) {
         top_application->push_closed_element(_handle);

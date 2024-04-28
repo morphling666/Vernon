@@ -5,6 +5,7 @@ use vernon::ui_system::button::Button;
 use vernon::geometry::common::boundbox::Rectangle;
 use vernon::ui_system::ui_element::{UIElementHandle, UIElementTrait};
 use vernon::ui_system::style_sheet::{StyleSheet, SizePolicy};
+
 use std::sync::Arc;
 
 use nalgebra::Vector2;
@@ -26,7 +27,7 @@ mod hot_lib {
 
     // Because we generate functions with the exact same signatures,
     // we need to import types used
-    pub use lib::State;
+    // pub use lib::State;
     // expose a type to subscribe to lib load events
     #[lib_change_subscription]
     pub fn subscribe() -> hot_lib_reloader::LibReloadObserver {}
@@ -39,6 +40,8 @@ use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::Path;
 use std::sync::Mutex;
 use std::thread::JoinHandle;
+
+
 
 impl Editor {
     pub fn new() -> Editor {
@@ -62,6 +65,14 @@ impl Editor {
         self.app.add_ui_system(hot_lib::load_ui_system);
         // self.app.add_ui_system(lib::load_ui_system);
     }
+    // fn build_system_graph(&self) {
+    //     let ui_handle = app.system_graph.build_system(UISystem::new());
+    //     let level_handle = app.system_graph.build_system(LevelSystem::new(), ui_handle);
+    //     let pre_handle = app.system_graph.build_system(PresentSystem::new(), level_handle);
+    //     let ui_handle = app.system_graph.build_system(FightSystem::new(), pre_handle);
+    //     self.app.add_ui_system(hot_lib::load_setup_system);
+    //     self.app.add_ui_system(hot_lib::load_update_system);
+    // }
     pub fn run(&self) {
         self.app.run();
         *self.is_run.lock().unwrap() = false;
