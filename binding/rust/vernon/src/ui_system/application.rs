@@ -43,22 +43,22 @@ mod ffi {
     }
 }
 
-use lightningcss::{
-    bundler::{Bundler, FileProvider},
-    stylesheet::ParserOptions,
-};
-use markup5ever_rcdom as rcdom;
-use std::path::Path;
+// use lightningcss::{
+//     bundler::{Bundler, FileProvider},
+//     stylesheet::ParserOptions,
+// };
+// use markup5ever_rcdom as rcdom;
+// use std::path::Path;
 
-use rcdom::{Handle, NodeData, RcDom};
-use xml5ever::driver::parse_document;
-use xml5ever::tendril::TendrilSink;
-use xml5ever::Attribute;
+// use rcdom::{Handle, NodeData, RcDom};
+// use xml5ever::driver::parse_document;
+// use xml5ever::tendril::TendrilSink;
+// use xml5ever::Attribute;
 pub struct App {
     app: cxx::SharedPtr<ffi::ApplicationWrapper>,
-    next_system_id: usize,
-    id_to_system: HashMap<usize, Box<dyn ecs::system::System>>,
-    system_graph: DiGraph<usize, usize>,
+    // next_system_id: usize,
+    // id_to_system: HashMap<usize, Box<dyn ecs::system::System>>,
+    // system_graph: DiGraph<usize, usize>,
     // elements: Vec<Box<dyn UIElement>>
 }
 unsafe impl Send for ffi::ApplicationWrapper {}
@@ -69,9 +69,9 @@ impl App {
         let app = ffi::new_application(name);
         App {
             app,
-            next_system_id: 0,
-            id_to_system: HashMap::new(),
-            system_graph: DiGraph::new(),
+            // next_system_id: 0,
+            // id_to_system: HashMap::new(),
+            // system_graph: DiGraph::new(),
         }
     }
     pub fn add_ui_system(&self, ui_loader: fn(&App)) {
@@ -80,76 +80,76 @@ impl App {
     pub fn reload_toggle(&self) {
         self.app.reload_toggle();
     }
-    pub fn build_system(
-        &mut self,
-        system: Box<dyn ecs::system::System>,
-        parent: Option<usize>,
-    ) -> usize {
-        let id = self.next_system_id;
-        self.id_to_system.insert(id, system);
-        self.system_graph.add_node(&id);
-        if let Some(parent_id) = parent {
-            self.system_graph.add_edge(&parent_id, &id, None);
-        }
-        self.next_system_id += 1;
-        id
-    }
-    fn process_document(&self, handle: Handle) {
-        self.traverse_dom(String::from(""), handle, 0);
-    }
+    // pub fn build_system(
+    //     &mut self,
+    //     system: Box<dyn ecs::system::System>,
+    //     parent: Option<usize>,
+    // ) -> usize {
+    //     let id = self.next_system_id;
+    //     self.id_to_system.insert(id, system);
+    //     self.system_graph.add_node(&id);
+    //     if let Some(parent_id) = parent {
+    //         self.system_graph.add_edge(&parent_id, &id, None);
+    //     }
+    //     self.next_system_id += 1;
+    //     id
+    // }
+    // fn process_document(&self, handle: Handle) {
+    //     self.traverse_dom(String::from(""), handle, 0);
+    // }
 
-    fn traverse_dom(&self, pelem: String, handle: Handle, depth: usize) {
-        // let node = handle.data.clone();
-        let mut elem_type = String::from("");
-        let mut attr_list: Vec<Attribute> = vec![];
-        match &handle.data {
-            NodeData::Element { name, attrs, .. } => {
-                //println!("name={}, attrs={:?}, depth={}", name.local, attrs, depth);
-                elem_type = name.local.parse().unwrap();
-                attr_list = attrs.borrow().clone();
-            }
-            NodeData::Text { ref contents } => {
-                //println!("content={}, depth={}", contents.borrow().escape_default(), depth);
-                elem_type = contents.borrow().parse().unwrap();
-            }
-            _ => (),
-        }
-        match elem_type.as_str() {
-            "link" => {
-                println!("parser css");
-            }
-            "title" => {
-                println!("tile content={}", elem_type);
-            }
-            "dock" => {
-                println!("build dock space");
-                // self.build_dock_space();
-            }
-            "window" => {
-                println!("build window");
-            }
-            "button" => {
-                println!("build button");
-            }
-            _ => {}
-        }
-        for child in handle.children.borrow().iter() {
-            self.traverse_dom(elem_type.clone(), child.clone(), depth + 1);
-        }
-    }
-    pub fn from_xml(&self, xml_path: &str) -> Result<(), String> {
-        let xml_content = std::fs::read_to_string(xml_path).map_err(|e| e.to_string())?;
-        let dom = parse_document(RcDom::default(), Default::default()).one(xml_content);
-        self.process_document(dom.document);
-        Ok(())
-    }
+    // fn traverse_dom(&self, pelem: String, handle: Handle, depth: usize) {
+    //     // let node = handle.data.clone();
+    //     let mut elem_type = String::from("");
+    //     let mut attr_list: Vec<Attribute> = vec![];
+    //     match &handle.data {
+    //         NodeData::Element { name, attrs, .. } => {
+    //             //println!("name={}, attrs={:?}, depth={}", name.local, attrs, depth);
+    //             elem_type = name.local.parse().unwrap();
+    //             attr_list = attrs.borrow().clone();
+    //         }
+    //         NodeData::Text { ref contents } => {
+    //             //println!("content={}, depth={}", contents.borrow().escape_default(), depth);
+    //             elem_type = contents.borrow().parse().unwrap();
+    //         }
+    //         _ => (),
+    //     }
+    //     match elem_type.as_str() {
+    //         "link" => {
+    //             println!("parser css");
+    //         }
+    //         "title" => {
+    //             println!("tile content={}", elem_type);
+    //         }
+    //         "dock" => {
+    //             println!("build dock space");
+    //             // self.build_dock_space();
+    //         }
+    //         "window" => {
+    //             println!("build window");
+    //         }
+    //         "button" => {
+    //             println!("build button");
+    //         }
+    //         _ => {}
+    //     }
+    //     for child in handle.children.borrow().iter() {
+    //         self.traverse_dom(elem_type.clone(), child.clone(), depth + 1);
+    //     }
+    // }
+    // pub fn from_xml(&self, xml_path: &str) -> Result<(), String> {
+    //     let xml_content = std::fs::read_to_string(xml_path).map_err(|e| e.to_string())?;
+    //     let dom = parse_document(RcDom::default(), Default::default()).one(xml_content);
+    //     self.process_document(dom.document);
+    //     Ok(())
+    // }
 
-    pub fn parser_css(&self, css_path: &str) {
-        let fs = FileProvider::new();
-        let mut bundler = Bundler::new(&fs, None, ParserOptions::default());
-        let stylesheet = bundler.bundle(Path::new(css_path)).unwrap();
-        println!("style sheet={:?}", stylesheet);
-    }
+    // pub fn parser_css(&self, css_path: &str) {
+    //     let fs = FileProvider::new();
+    //     let mut bundler = Bundler::new(&fs, None, ParserOptions::default());
+    //     let stylesheet = bundler.bundle(Path::new(css_path)).unwrap();
+    //     println!("style sheet={:?}", stylesheet);
+    // }
     pub fn build_window(
         &self,
         window: &mut Window,
