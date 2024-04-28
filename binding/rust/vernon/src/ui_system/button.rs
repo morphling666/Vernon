@@ -24,9 +24,6 @@ impl UIElementTrait for Button {
     fn handle_mut(&mut self) -> &mut UIElementHandle {
         &mut self.handle
     }
-    fn add_mouse_event_handler(&self, handler: fn(&ffi::SharedMouseEvent)) {
-        self.button.add_mouse_event_handler(handler);
-    }
 }
 
 impl Button {

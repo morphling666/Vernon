@@ -79,6 +79,9 @@ where
             pred_node: HashMap::new(),
         }
     }
+    fn is_empty(&self) -> bool {
+        self.graph_node.len() == 0
+    }
     pub fn node_len(&self) -> usize {
         self.graph_node.len()
     }
@@ -104,6 +107,9 @@ where
     }
     pub fn topological_sort(&self) -> Result<Vec<T>, String> {
         let mut topo = vec![];
+        if self.is_empty() {
+            return Ok(topo);
+        }
         let mut in_degree = HashMap::new();
         for (key, value) in self.graph_node.iter() {
             let node: &RefCell<GraphNode<T>> = value.borrow();

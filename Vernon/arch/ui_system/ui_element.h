@@ -58,6 +58,8 @@ private:
 };
 
 struct MouseEvent;
+struct KeyboardEvent;
+struct WheelEvent;
 
 class UIElement {
 public:
@@ -87,6 +89,8 @@ public:
         target->addEventHandler(handler);
     }
     void addMouseEventHandler(std::function<void(const MouseEvent &)> handler);
+    void addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler);
+    void addWheelEventHandler(std::function<void(const WheelEvent &)> handler);
     template <typename EventType> void emit(const EventType &event) {
         UIElementEventProcessor<EventType>::instance().processEvent(this, event);
     }

@@ -3,9 +3,7 @@
 use crate::editor::Editor;
 
 mod editor;
-pub mod parser {
-    pub mod scene_parser;
-}
+
 trait Serializer<T> {
     fn encode(&self) -> String;
     fn decode(binary: &str) -> T;
