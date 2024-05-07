@@ -10,3 +10,4 @@ nalgebra = "0.32.5"
 paste = "1.0.14"
 notify = { version = "6.1.1", features = ["serde"] }
 vernon = { path = "../../binding/rust/vernon" }
+vmacro = { path = "../../binding/rust/vernon/vmacro" }

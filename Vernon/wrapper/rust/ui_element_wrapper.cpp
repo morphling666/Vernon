@@ -30,20 +30,31 @@ void UIElementWrapper::new_button(rust::Str name) const {
     _impl->element = std::make_shared<Button>(rustStr2stdString(name));
 }
 
-void UIElementWrapper::add_mouse_event_handler(char *obj, rust::Fn<void(char *, const SharedMouseEvent &event)> handler) const {
+void UIElementWrapper::close() const { _impl->element->close(); }
+
+void UIElementWrapper::close_children() const {
+    if (auto window = std::dynamic_pointer_cast<Window>(_impl->element)) {
+        window->closeChildren();
+    }
+}
+
+void UIElementWrapper::add_mouse_event_handler(char *obj,
+                                               rust::Fn<void(char *, const SharedMouseEvent &event)> handler) const {
     _impl->element->addMouseEventHandler([obj, handler](const MouseEvent &event) {
-        handler(obj, SharedMouseEvent{event.modifiers(), event.buttons(),
-            event.action(), event.position().x(), event.position().y()});
+        handler(obj, SharedMouseEvent{event.modifiers(), event.buttons(), event.action(), event.position().x(),
+                                      event.position().y()});
     });
 }
 
-void UIElementWrapper::add_keyboard_event_handler(char *obj, rust::Fn<void(char *, const SharedKeyBoardEvent &event)> handler) const {
+void UIElementWrapper::add_keyboard_event_handler(
+    char *obj, rust::Fn<void(char *, const SharedKeyBoardEvent &event)> handler) const {
     _impl->element->addKeyboardEventHandler([obj, handler](const KeyboardEvent &event) {
         handler(obj, SharedKeyBoardEvent{event.modifiers(), event.key(), event.action()});
     });
 }
 
-void UIElementWrapper::add_wheel_event_handler(char *obj, rust::Fn<void(char *, const SharedWheelEvent &event)> handler) const {
+void UIElementWrapper::add_wheel_event_handler(char *obj,
+                                               rust::Fn<void(char *, const SharedWheelEvent &event)> handler) const {
     _impl->element->addWheelEventHandler([obj, handler](const WheelEvent &event) {
         handler(obj, SharedWheelEvent{event.offset().x(), event.offset().y()});
     });

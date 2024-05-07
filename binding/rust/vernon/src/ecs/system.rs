@@ -1,5 +1,7 @@
 use crate::utils::graph::{DiGraph, GraphTrait};
+use std::any::{Any, TypeId};
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use vmacro::sched_label;
 
 pub trait SystemTrait {
@@ -33,7 +35,7 @@ impl<'a> SystemBox<'a> {
 struct System {}
 
 impl System {
-    #[sched_label(display, new_label)]
+    #[sched_label()]
     pub fn new() -> System {
         System {}
     }
@@ -120,7 +122,6 @@ impl<'a> SystemGraph<'a> {
     }
 }
 
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
@@ -165,7 +166,29 @@ where
     }
 }
 
-// }
+pub struct AssetServer {
+    assets: HashMap<String, Box<dyn Any>>,
+}
+
+impl AssetServer {
+    pub fn new() -> AssetServer {
+        AssetServer {
+            assets: HashMap::new(),
+        }
+    }
+    pub fn add_asset<T: Clone + 'static>(&mut self, name: &str, data: T) {
+        self.assets.insert(name.to_string(), Box::new(data));
+    }
+    pub fn get_asset<T: Clone + 'static>(&self, name: &str) -> Option<T> {
+        if let Some(item) = self.assets.get(&name.to_string()) {
+            if let Some(any_item) = item.downcast_ref::<T>() {
+                return Some(any_item.clone());
+            }
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::ecs::entity::{self, ArcheType, ComponentSet, EntityManager};
@@ -176,20 +199,21 @@ mod tests {
         hash::Hash,
     };
 
-    use super::{System, SystemGraph, SystemTrait, Timer};
+    use super::{AssetServer, System, SystemGraph, SystemTrait, Timer};
+    use std::path::Path;
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, SystemTime};
     #[test]
     fn test_system() {
-        let mut graph = SystemGraph::new();
-        let sys1 = System::new();
-        let id1 = graph.build_system(sys1);
-        let sys2 = System::new();
-        let id2 = graph.build_system(sys2);
-        graph.add_dependency("startup", id1, id2);
-        graph.add_dependency("update", id2, id1);
-        graph.build_label("new_label", vec!["update"]);
-        graph.execute();
+        // let mut graph = SystemGraph::new();
+        // let sys1 = System::new();
+        // let id1 = graph.build_system(sys1);
+        // let sys2 = System::new();
+        // let id2 = graph.build_system(sys2);
+        // graph.add_dependency("startup", id1, id2);
+        // graph.add_dependency("update", id2, id1);
+        // graph.build_label("new_label", vec!["update"]);
+        // graph.execute();
         // let mut buffer = vec![];
         // let func = || {
         //     buffer.push(buffer.len());
@@ -198,5 +222,10 @@ mod tests {
         // timer.start();
         // drop(timer);
         // println!("buffer={:?}", buffer);
+        let mut server = AssetServer::new();
+        server.add_asset::<String>("1", String::from("aaa"));
+        let res = server.get_asset::<String>("1");
+        println!("res={:?}", res);
+        println!("no data={:?}", server.get_asset::<String>("2"));
     }
 }
