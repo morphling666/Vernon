@@ -19,6 +19,8 @@ pub mod ffi {
         fn new_texture() -> UniquePtr<TextureWrapper>;
         fn instantiate_texture2d(&self);
         fn instantiate_texturecubemap(&self);
+        fn clone_texture2d(&self, other: &UniquePtr<TextureWrapper>);
+        fn clone_texturecubemap(&self, other: &UniquePtr<TextureWrapper>);
         fn create_texture2d_from_image(&self, img_path: &str);
         fn create_texturecubemap_from_image(
             &self,
@@ -73,6 +75,14 @@ impl Texture2D {
     }
 }
 
+impl Clone for Texture2D {
+    fn clone(&self) -> Self {
+        let cxx_impl = ffi::new_texture();
+        cxx_impl.clone_texture2d(&self.cxx_impl);
+        Texture2D { cxx_impl }
+    }
+}
+
 impl TextureTrait for TextureCubeMap {
     fn cxx_ptr(&self) -> &UniquePtr<ffi::TextureWrapper> {
         &self.cxx_impl
@@ -102,5 +112,13 @@ impl TextureCubeMap {
     ) {
         self.cxx_impl
             .create_texturecubemap_from_image(pos_x, neg_x, pos_y, neg_y, pos_z, neg_z);
+    }
+}
+
+impl Clone for TextureCubeMap {
+    fn clone(&self) -> Self {
+        let cxx_impl = ffi::new_texture();
+        cxx_impl.clone_texturecubemap(&self.cxx_impl);
+        TextureCubeMap { cxx_impl }
     }
 }

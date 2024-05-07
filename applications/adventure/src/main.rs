@@ -1,4 +1,5 @@
-#[macro_use] extern crate vernon;
+#[macro_use]
+extern crate vernon;
 
 use crate::client::Client;
 
@@ -13,7 +14,6 @@ pub mod skill {
 }
 
 fn main() {
-    let client = Client::new();
+    let mut client = Client::new("yxy");
     client.run();
-    println!("Hello, world!");
 }

@@ -1,12 +1,17 @@
 use std::alloc::System;
+use std::any::TypeId;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::process;
+
+use nalgebra::OPoint;
 
 use crate::ecs;
 use crate::ui_system::ui_element::{UIElementHandle, UIElementTrait};
 use crate::ui_system::window::Window;
 use crate::utils::graph::*;
+
+use super::button::Button;
 
 #[cxx::bridge(namespace = "Vernon")]
 mod ffi {
@@ -39,6 +44,7 @@ mod ffi {
             dock_id: i32,
         ) -> i32;
         fn build_dock_space(self: &ApplicationWrapper) -> i32;
+        fn close(self: &ApplicationWrapper, handle: i32);
         fn run(self: &ApplicationWrapper);
     }
 }
@@ -76,6 +82,9 @@ impl App {
     }
     pub fn add_ui_system(&self, ui_loader: fn(&App)) {
         self.app.add_ui_system(&self, ui_loader);
+    }
+    pub fn close(&self, handle: UIElementHandle) {
+        self.app.close(handle);
     }
     pub fn reload_toggle(&self) {
         self.app.reload_toggle();

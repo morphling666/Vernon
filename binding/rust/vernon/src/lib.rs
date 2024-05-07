@@ -15,6 +15,11 @@ pub mod geometry {
 }
 
 pub mod render {
+    pub mod backend {
+        pub mod opengl;
+    }
+    pub mod camera;
+    pub mod shader;
     pub mod texture;
 }
 
@@ -30,6 +35,7 @@ pub mod ecs {
     pub mod system;
 }
 
+pub mod scene;
 // pub fn add(left: usize, right: usize) -> usize {
 //     left + right
 // }

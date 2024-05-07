@@ -23,6 +23,8 @@ public:
     void new_button(rust::Str name) const;
     void appy_style_sheet(const SharedStyleSheet &style_sheet) const;
     std::int32_t build_child_element(const std::shared_ptr<UIElementWrapper> &elem) const;
+    void close() const;
+    void close_children() const;
     void add_mouse_event_handler(char *obj, rust::Fn<void(char *, const SharedMouseEvent &event)> handler) const;
     void add_keyboard_event_handler(char *obj, rust::Fn<void(char *, const SharedKeyBoardEvent &event)> handler) const;
     void add_wheel_event_handler(char *obj, rust::Fn<void(char *, const SharedWheelEvent &event)> handler) const;

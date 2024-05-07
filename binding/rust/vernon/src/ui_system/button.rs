@@ -3,7 +3,7 @@ use crate::ui_system::ui_element::{UIElementHandle, UIElementTrait, UIElementTyp
 
 pub struct Button {
     button: cxx::SharedPtr<ffi::UIElementWrapper>,
-    pub handle: UIElementHandle,
+    handle: UIElementHandle,
 }
 
 impl UIElementTrait for Button {

@@ -17,6 +17,7 @@ public:
     void reload_toggle() const;
     std::int32_t build_window(const std::shared_ptr<UIElementWrapper> &window, int dock_id) const;
     std::int32_t build_dock_space() const;
+    void close(std::int32_t handle) const;
     void run() const;
 
 private:

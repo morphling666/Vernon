@@ -4,6 +4,9 @@ fn main() {
         "src/ui_system/application.rs",
         "src/geometry/common/boundbox.rs",
         "src/render/texture.rs",
+        "src/render/camera.rs",
+        "src/render/shader.rs",
+        "src/scene.rs",
     ];
     let cxx_files = vec![
         "../../../Vernon/wrapper/rust/ui_wrapper.cpp",
@@ -11,6 +14,10 @@ fn main() {
         "../../../Vernon/wrapper/rust/bound_wrapper.cpp",
         "../../../Vernon/wrapper/rust/ui_element_wrapper.cpp",
         "../../../Vernon/wrapper/rust/texture_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/shader_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/opengl_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/camera_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/scene_wrapper.cpp",
     ];
     cxx_build::bridges(source_file)
         .files(cxx_files)
@@ -62,4 +69,10 @@ fn main() {
     println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/texture_wrapper.cpp");
     println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/bound_wrapper.h");
     println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/bound_wrapper.cpp");
+    println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/shader_wrapper.h");
+    println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/shader_wrapper.cpp");
+    println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/camera_wrapper.h");
+    println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/camera_wrapper.cpp");
+    println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/scene_wrapper.h");
+    println!("cargo:rerun-if-changed=../../../Vernon/wrapper/rust/scene_wrapper.cpp");
 }
