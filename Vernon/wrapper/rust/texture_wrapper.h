@@ -13,6 +13,8 @@ public:
     TextureWrapper();
     void instantiate_texture2d() const;
     void instantiate_texturecubemap() const;
+    void clone_texture2d(const std::unique_ptr<TextureWrapper> &other) const;
+    void clone_texturecubemap(const std::unique_ptr<TextureWrapper> &other) const;
     void create_texture2d_from_image(rust::Str img_path) const;
     void create_texturecubemap_from_image(rust::Str pos_x, rust::Str neg_x, rust::Str pos_y, rust::Str neg_y,
                                           rust::Str pos_z, rust::Str neg_z) const;

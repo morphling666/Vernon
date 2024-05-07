@@ -1,6 +1,7 @@
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::default;
+use std::hash::Hash;
 
 pub type ComponentId = TypeId;
 

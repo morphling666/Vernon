@@ -36,6 +36,19 @@ use quote::quote;
 
 // }
 
+// customed attr example
+#[proc_macro_derive(Event)]
+pub fn event_derive(input: TokenStream) -> TokenStream {
+    let ast = parse_macro_input!(input as DeriveInput);
+    let name = &ast.ident;
+    let gen = quote! {
+        impl Event for #name {
+
+        }
+    };
+    gen.into()
+}
+
 #[proc_macro_attribute]
 pub fn sched_label(attr: TokenStream, input: TokenStream) -> TokenStream {
     let ast = parse_macro_input!(input as ItemFn);

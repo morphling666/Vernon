@@ -38,10 +38,6 @@ impl Window {
     pub fn build_child_element<T: UIElementTrait>(&self, child: &mut T) -> UIElementHandle {
         // use UIElementTrait::CXXType = cxx::SharedPtr<ffi::WindowWrapper>;
         let handle = self.window.build_child_element(child.cxx_ptr());
-        let min_pos: SVector<f32, 3> = Vector3::new(2.1, 3.2, 1.4);
-        // unsafe {
-        //     self.window.transform(min_pos.as_ptr());
-        // }
         *child.handle_mut() = handle;
         handle
     }

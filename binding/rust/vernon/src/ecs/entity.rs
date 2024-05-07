@@ -53,7 +53,7 @@ pub struct ArcheType {
 }
 
 impl ArcheType {
-    fn new(component_set: ComponentSet) -> ArcheType {
+    pub fn new(component_set: ComponentSet) -> ArcheType {
         ArcheType {
             archetype_id: ArcheTypeMap::get_archetype_id(&component_set),
             component_set,
@@ -66,7 +66,7 @@ impl ArcheType {
             max_offset: 0,
         }
     }
-    fn add_component<T: Debug + Clone + 'static>(&mut self) {
+    pub fn add_component<T: Debug + Clone + 'static>(&mut self) {
         let tid = TypeId::of::<T>();
         let storage = Storage::new::<T>();
         self.drop_funcs.insert(tid.clone(), |addr| {
@@ -78,9 +78,9 @@ impl ArcheType {
         });
         self.storage.insert(tid, storage);
     }
-    fn get_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity) -> Option<&T> {
+    pub fn get_component<T: Debug + Clone + 'static>(&self, entity: &Entity) -> Option<&T> {
         let comp_id = TypeId::of::<T>();
-        if let Some(st) = self.storage.get_mut(&comp_id) {
+        if let Some(st) = self.storage.get(&comp_id) {
             if !self.data_inited[entity][&comp_id] {
                 return None;
             }
@@ -89,7 +89,7 @@ impl ArcheType {
         }
         None
     }
-    fn set_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity, data: T) {
+    pub fn set_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity, data: T) {
         let comp_id = TypeId::of::<T>();
         if let Some(st) = self.storage.get_mut(&comp_id) {
             let offset = self.storage_offset.get(entity).unwrap();
@@ -100,7 +100,7 @@ impl ArcheType {
             *type_to_init.get_mut(&comp_id).unwrap() = true;
         }
     }
-    fn has_component<T: Debug + Clone + 'static>(&self) -> bool {
+    pub fn has_component<T: Debug + Clone + 'static>(&self) -> bool {
         self.storage.contains_key(&TypeId::of::<T>())
     }
     fn add_entity(&mut self, entity: &Entity) {
@@ -241,7 +241,7 @@ impl Drop for Storage {
 pub type ComponentId = TypeId;
 
 #[derive(Debug, Clone)]
-pub struct ComponentSet(HashSet<ComponentId>);
+pub struct ComponentSet(pub HashSet<ComponentId>);
 
 impl ComponentSet {
     pub fn new() -> ComponentSet {
@@ -322,9 +322,9 @@ impl EntityManager {
         self.next_entity += num as u64;
         entities
     }
-    pub fn get_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity) -> Option<&T> {
+    pub fn get_component<T: Debug + Clone + 'static>(&self, entity: &Entity) -> Option<&T> {
         if let Some(archetype_id) = self.entity_arche_map.get(&entity) {
-            let arche_type = self.arche_type_map.get_mut(archetype_id).unwrap();
+            let arche_type = self.arche_type_map.get(archetype_id).unwrap();
             return arche_type.get_component::<T>(entity);
         }
         None

@@ -1,16 +1,17 @@
 use nalgebra::{SVector, Vector2, Vector4};
 
+use crate::{geometry::common::boundbox::Rectangle, render::texture::Texture2D};
+
 #[macro_export]
 macro_rules! style_sheet {
     ($name: ident {
         $($key: ident: $value: expr,)*
     }) => {
-        use paste;
         paste::paste! {
             pub fn [<style_sheet_ $name>]() -> StyleSheet {
                 let mut style_sheet = StyleSheet::default();
                 $(style_sheet.$key = $value;)*
-                println!("style_sheet={:?}", style_sheet);
+                // println!("style_sheet={:?}", style_sheet);
                 style_sheet
             }
         }
@@ -27,16 +28,42 @@ macro_rules! get_style_sheet {
 }
 
 #[derive(Debug, Clone)]
-struct Animation {
+pub struct Animation {
     duration: f32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
+pub struct ImageLayer {
+    pub resource: AssetResource,
+    pub rectangle: Rectangle,
+    pub z_index: i32,
+}
+
+impl ImageLayer {
+    pub fn from_path(path: &str) -> ImageLayer {
+        let rect = Rectangle::new(Vector2::new(0.0, 0.0), Vector2::new(1.0, 1.0));
+        ImageLayer {
+            resource: AssetResource::Uri(path.to_string()),
+            rectangle: rect,
+            z_index: -1,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub enum AssetResource {
+    Uri(String),
+    RawData(Vec<u8>),
+    Texture(Texture2D),
+}
+
+#[derive(Clone)]
 pub enum VisualEffect {
     Color(SVector<u32, 4>),
-    Image(String),
+    Image(Vec<ImageLayer>),
     Text(String),
     Animation(Animation),
+    NoEffect,
 }
 
 #[derive(Debug, Clone)]
@@ -69,7 +96,7 @@ impl Into<SizePolicy> for u32 {
     }
 }
 
-#[derive(Debug, Clone)]
+// #[derive(Debug, Clone)]
 pub struct StyleSheet {
     pub size_policy: SizePolicy,
     pub size: SVector<f32, 2>,
@@ -87,7 +114,7 @@ impl Default for StyleSheet {
             position: Vector2::new(0.0, 0.0),
             border_width: 0.0,
             visible: true,
-            visual: VisualEffect::Color(Vector4::new(0, 0, 0, 255)),
+            visual: VisualEffect::NoEffect,
         }
     }
 }

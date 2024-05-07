@@ -1,9 +1,11 @@
 use crate::geometry::common::boundbox::{BoundTrait, Rectangle};
 use crate::ui_system::input::*;
-use crate::ui_system::style_sheet::{SizePolicy, StyleSheet};
+use crate::ui_system::style_sheet::{AssetResource, SizePolicy, StyleSheet};
 use cxx::{SharedPtr, UniquePtr};
 use na::{zero, SVector, Vector2};
 use nalgebra as na;
+
+use super::style_sheet::VisualEffect;
 
 #[cxx::bridge(namespace = "Vernon")]
 pub mod ffi {
@@ -55,6 +57,10 @@ pub mod ffi {
             -> i32;
         // button function
         fn new_button(self: &UIElementWrapper, name: &str);
+        // close function
+        fn close(self: &UIElementWrapper);
+        // close children of window
+        fn close_children(self: &UIElementWrapper);
         // common function
         fn paint_image(
             self: &UIElementWrapper,
@@ -187,6 +193,23 @@ pub trait UIElementTrait {
     fn handle_mut(&mut self) -> &mut UIElementHandle;
     fn handle(&self) -> Option<UIElementHandle>;
     fn appy_style_sheet(&self, style_sheet: &StyleSheet) {
+        match &style_sheet.visual {
+            VisualEffect::Image(images) => {
+                for image in images.iter() {
+                    match &image.resource {
+                        AssetResource::Uri(path) => {
+                            self.cxx_ptr().paint_image(
+                                path.as_str(),
+                                image.rectangle.cxx_ptr(),
+                                image.z_index,
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
         let ffi_st = to_ffi_style_sheet(style_sheet);
         self.cxx_ptr().appy_style_sheet(&ffi_st);
     }
