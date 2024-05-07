@@ -9,7 +9,7 @@ pub struct AttackEnhance {
 
 impl Skill for AttackEnhance {
     fn level_up(&mut self) {
-        self.enhance *=2;
+        self.enhance *= 2;
         self.level += 1
     }
 }

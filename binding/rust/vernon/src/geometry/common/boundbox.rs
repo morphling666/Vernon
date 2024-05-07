@@ -44,6 +44,11 @@ macro_rules! aabb_impl {
                     BoundBox::<$ty, $dim> { min_pos, max_pos, cxx_impl }
                 }
             }
+            impl Clone for BoundBox<$ty, $dim> {
+                fn clone(&self) -> Self {
+                    Self::new(self.min_pos.clone(), self.max_pos.clone())
+                }
+            }
             pub type [<AABB $dim $ty>] = BoundBox<$ty, $dim>;
         }
     };

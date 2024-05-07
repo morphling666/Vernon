@@ -6,21 +6,21 @@ use std::sync::{OnceLock, RwLock};
 pub trait State {}
 pub trait Event {}
 
-struct TransitionTableStorage<'a, S>
+struct TransitionTableStorage<S>
 where
     S: Hash + Eq + PartialEq + Clone,
 {
     enter_action: HashMap<S, HashMap<TypeId, fn()>>,
     // type erase with any
-    transition_action: HashMap<S, HashMap<TypeId, Box<dyn FnMut(&dyn Any) -> S + 'a>>>,
+    transition_action: HashMap<S, HashMap<TypeId, Box<dyn FnMut(&dyn Any) -> S>>>,
     exit_action: HashMap<S, HashMap<TypeId, fn()>>,
 }
 
-impl<'a, S> TransitionTableStorage<'a, S>
+impl<S> TransitionTableStorage<S>
 where
     S: Hash + Eq + PartialEq + Clone,
 {
-    fn new() -> TransitionTableStorage<'a, S> {
+    fn new() -> TransitionTableStorage<S> {
         TransitionTableStorage {
             enter_action: HashMap::new(),
             transition_action: HashMap::new(),
@@ -31,15 +31,15 @@ where
         &mut self,
         state: S,
         enter: fn(),
-        transition: impl FnMut(&dyn Any) -> S + 'a,
+        transition: Box<dyn FnMut(&dyn Any) -> S>,
         exit: fn(),
     ) {
         if !self.enter_action.contains_key(&state) {
             let mut enter_table = HashMap::new();
             enter_table.insert(TypeId::of::<E>(), enter);
             let mut trans_table = HashMap::new();
-            let func: Box<dyn FnMut(&dyn Any) -> S + 'a> = Box::new(transition);
-            trans_table.insert(TypeId::of::<E>(), func);
+            // let func: Box<dyn 'a + FnMut(&dyn Any) -> S> = Box::new(transition);
+            trans_table.insert(TypeId::of::<E>(), transition);
             let mut exit_table = HashMap::new();
             exit_table.insert(TypeId::of::<E>(), exit);
             self.enter_action.insert(state.clone(), enter_table);
@@ -50,7 +50,7 @@ where
             let enter_table = self.enter_action.get_mut(&state).unwrap();
             *enter_table.get_mut(&event_type).unwrap() = enter;
             let trans_table = self.transition_action.get_mut(&state).unwrap();
-            *trans_table.get_mut(&event_type).unwrap() = Box::new(transition);
+            *trans_table.get_mut(&event_type).unwrap() = transition;
             let exit_table = self.exit_action.get_mut(&state).unwrap();
             *exit_table.get_mut(&event_type).unwrap() = exit;
         }
@@ -74,18 +74,18 @@ where
         None
     }
 }
-pub struct FiniteStateMachine<'a, S>
+pub struct FiniteStateMachine<S>
 where
     S: Hash + Eq + PartialEq + Clone,
 {
     cur_state: S,
-    tts: TransitionTableStorage<'a, S>,
+    tts: TransitionTableStorage<S>,
 }
-impl<'a, S> FiniteStateMachine<'a, S>
+impl<S> FiniteStateMachine<S>
 where
     S: Hash + Eq + PartialEq + Clone,
 {
-    pub fn new(init_state: S) -> FiniteStateMachine<'a, S> {
+    pub fn new(init_state: S) -> FiniteStateMachine<S> {
         FiniteStateMachine {
             cur_state: init_state,
             tts: TransitionTableStorage::new(),
@@ -95,13 +95,13 @@ where
         &mut self,
         state: S,
         enter: fn(),
-        mut transition: impl FnMut(&E) -> S + 'a,
+        mut transition: impl 'static + FnMut(&E) -> S,
         exit: fn(),
-    ) -> &mut FiniteStateMachine<'a, S> {
+    ) -> &mut FiniteStateMachine<S> {
         self.tts.transition::<E>(
             state.clone(),
             enter,
-            move |event: &dyn Any| transition(event.downcast_ref::<E>().unwrap()),
+            Box::new(move |event: &dyn Any| transition(event.downcast_ref::<E>().unwrap())),
             exit,
         );
         self
