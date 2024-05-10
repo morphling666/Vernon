@@ -5,13 +5,13 @@ Vernon
 It is a supler powerful engine which supports 3D modeling, material creation, physics simulation and Robotics control.
 Below is some examples of current functionality like generating UV, modeling Pikchu, terrian generation and material Editor.
 
-<img src="./screenshot/pikachu_half.png" width="300">
-<img src="./screenshot/marry_glossy.png" width="300">
-<img src="./screenshot/ssr.png" width="300">
-<img src="./screenshot/terrian.png" width="300">
-<img src="./screenshot/sphere_uv.png" width="300">
-<img src="./screenshot/material_editor_pbr.png" width="300">
-<img src="./screenshot/game.png" width="300">
+<img src="./Vernon/assets/screenshot/pikachu_half.png" width="300">
+<img src="./Vernon/assets/screenshot/marry_glossy.png" width="300">
+<img src="./Vernon/assets/screenshot/ssr.png" width="300">
+<img src="./Vernon/assets/screenshot/terrian.png" width="300">
+<img src="./Vernon/assets/screenshot/sphere_uv.png" width="300">
+<img src="./Vernon/assets/screenshot/material_editor_pbr.png" width="300">
+<img src="./Vernon/assets/screenshot/game.png" width="300">
 
 ## Windows Build
 ### Install the tools
