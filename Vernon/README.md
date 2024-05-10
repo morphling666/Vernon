@@ -11,6 +11,7 @@ Below is some examples of current functionality like generating UV, modeling Pik
 <img src="./screenshot/terrian.png" width="300">
 <img src="./screenshot/sphere_uv.png" width="300">
 <img src="./screenshot/material_editor_pbr.png" width="300">
+<img src="./screenshot/game.png" width="300">
 
 ## Windows Build
 ### Install the tools
