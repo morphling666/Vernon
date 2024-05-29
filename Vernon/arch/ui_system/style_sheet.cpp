@@ -1,7 +1,7 @@
-#include "style_sheet.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
+#include "ui_element.h"
 
 namespace Vernon {
 
@@ -9,103 +9,134 @@ template <typename T> ImVec2 EigenVector2ToImVec2(const Eigen::Vector2<T> &v) { 
 
 template <typename T> Eigen::Vector2<T> ImVec2ToEigenVector2(const ImVec2 &v) { return Eigen::Vector2<T>(v.x, v.y); }
 
-int ImageLayer::addLayer(const Color &color, const Rectangle &rect, int z_index) {
-    layers.emplace_back(LayerProperty(color, rect));
-    layer_depth.emplace_back(std::pair<int, int>{layer_depth.size(), z_index});
-    std::stable_sort(
-        layer_depth.begin(), layer_depth.end(),
-        [](const std::pair<int, int> &left, const std::pair<int, int> &right) { return left.second < right.second; });
-    return layers.size() - 1;
-}
+ImU32 Color4ToImU32(const Color4 &color) { return IM_COL32(color.x(), color.y(), color.z(), color.w()); }
 
-int ImageLayer::addLayer(const Render::Texture2D &texture, const Rectangle &rect, int z_index) {
-    layers.emplace_back(LayerProperty(texture, rect));
-    layer_depth.emplace_back(std::pair<int, int>{layer_depth.size(), z_index});
-    std::stable_sort(
-        layer_depth.begin(), layer_depth.end(),
-        [](const std::pair<int, int> &left, const std::pair<int, int> &right) { return left.second < right.second; });
-    return layers.size() - 1;
-}
-
-int ImageLayer::addLayer(const std::string &text, const Rectangle &rect, int z_index) {
-    layers.emplace_back(LayerProperty(text, rect));
-    layer_depth.emplace_back(std::pair<int, int>{layer_depth.size(), z_index});
-    std::stable_sort(
-        layer_depth.begin(), layer_depth.end(),
-        [](const std::pair<int, int> &left, const std::pair<int, int> &right) { return left.second < right.second; });
-    return layers.size() - 1;
-}
-
-void ImageLayer::updateLayerDepth(int layer_id, int z_index) {}
-
-void ImageLayer::updateLayerRectangle(int layer_id, const Rectangle &rect) { layers[layer_id].second = rect; }
-
-void ImageLayer::updateLayerImage(int layer_id, const Color &color) {
-    if (std::holds_alternative<Color>(layers[layer_id].first)) {
-        layers[layer_id].first = color;
+int VisualEffect::addImage(const Image &image, const Rectangle &rect, int z_index) {
+    Render::Texture2D texture;
+    if (std::holds_alternative<Render::Texture2D>(image)) {
+        assert(std::get<Render::Texture2D>(image).valid());
+        texture = std::get<Render::Texture2D>(image);
+    } else if (std::holds_alternative<Uri>(image)) {
+        assert(!texture.valid());
+        texture.createTexture(std::get<Uri>(image).path, GL_RGBA, GL_UNSIGNED_BYTE);
+    } else {
+        Utils::println("unkonw image");
+        return -1;
     }
+    return addVisualEffectLayer(texture, rect, z_index);
 }
 
-void ImageLayer::updateLayerImage(int layer_id, const Render::Texture2D &texture) {
-    if (std::holds_alternative<Render::Texture2D>(layers[layer_id].first)) {
-        layers[layer_id].first = texture;
-    }
+int VisualEffect::addText(const PlainText &text, const Rectangle &rect, int z_index) {
+    return addVisualEffectLayer(text, rect, z_index);
 }
 
-void ImageLayer::updateLayerImage(int layer_id, const std::string &text) {
-    if (std::holds_alternative<std::string>(layers[layer_id].first)) {
-        layers[layer_id].first = text;
-    }
+int VisualEffect::addVisualCallback(VisualEffectCallback callback, int z_index) {
+    return addVisualEffectLayer(callback, Rectangle(), z_index);
 }
 
-void ImageLayer::paint() {
-    Painter painter;
+void VisualEffect::paint(const Painter &painter) {
     for (auto &depth : layer_depth) {
-        int index = depth.first;
-        if (std::holds_alternative<Color>(layers[index].first)) {
-            painter.fillRectColor(layers[index].second, std::get<Color>(layers[index].first));
-        }
-        if (std::holds_alternative<Render::Texture2D>(layers[index].first)) {
-            painter.fillRectImage(layers[index].second, std::get<Render::Texture2D>(layers[index].first));
-        }
-        if (std::holds_alternative<std::string>(layers[index].first)) {
-            // ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0,0,0,255));
-            painter.fillRectText(layers[index].second, std::get<std::string>(layers[index].first));
-            // ImGui::PopStyleColor();
+        int index = depth.layer_id;
+        if (enabled_layer[index]) {
+            if (std::holds_alternative<Color4>(layers[index].visual)) {
+                painter.fillRectColor(layers[index].region, std::get<Color4>(layers[index].visual));
+            } else if (std::holds_alternative<MultiColor>(layers[index].visual)) {
+                painter.fillRectMultiColor(layers[index].region, std::get<MultiColor>(layers[index].visual));
+            } else if (std::holds_alternative<Render::Texture2D>(layers[index].visual)) {
+                painter.fillRectImage(layers[index].region, std::get<Render::Texture2D>(layers[index].visual));
+            } else if (std::holds_alternative<PlainText>(layers[index].visual)) {
+                painter.fillRectText(layers[index].region, std::get<PlainText>(layers[index].visual).content);
+            } else if (std::holds_alternative<VisualEffectCallback>(layers[index].visual)) {
+                std::get<VisualEffectCallback>(layers[index].visual)(painter);
+            }
         }
     }
 }
 
-RoundedParam::RoundedParam() : radius(0), corner_flags(ImDrawFlags_RoundCornersAll) {}
+void VisualEffect::mask(int layer_id) { enabled_layer[layer_id] = false; }
 
-Painter::Painter() {}
+void VisualEffect::unmask(int layer_id) { enabled_layer[layer_id] = false; }
 
-void Painter::fillRectColor(const Rectangle &rect, const Color &color) {
-    ImGui::GetWindowDrawList()->AddRectFilled(EigenVector2ToImVec2(rect.minVertex()),
-                                              EigenVector2ToImVec2(rect.maxVertex()),
-                                              IM_COL32(color.x(), color.y(), color.z(), color.w()));
+void VisualEffect::clear() {
+    layers.clear();
+    layer_depth.clear();
 }
 
-void Painter::fillRectMultiColor(const Rectangle &rect, const Color &up_left, const Color &up_right,
-                                 const Color &bot_right, const Color &bot_left) {
+Painter::Painter() : _element(nullptr) {}
+
+Painter::Painter(UIElement *elem) : _element(elem) {}
+
+Rectangle Painter::calcGlobalRectSize(const Rectangle &rect) const {
+    if (!_element)
+        return rect;
+    const Eigen::Vector2f &global_pos = _element->globalPosition();
+    const Eigen::Vector2f &size = _element->size();
+    Rectangle ui_rect(global_pos, global_pos + size, rect.rounding);
+    Eigen::Vector2f rel_size = rect.aabb.maxVertex() - rect.aabb.minVertex();
+    switch (_element->styleSheet().size_policy) {
+    case SizePolicy::Relative: {
+        Eigen::Vector2f min_vertex = global_pos + rect.aabb.minVertex().cwiseProduct(size);
+        Eigen::Vector2f max_vertex = min_vertex + rel_size.cwiseProduct(size);
+        ui_rect.aabb.buildBox(min_vertex, max_vertex);
+        break;
+    }
+    case SizePolicy::Fixed: {
+        Eigen::Vector2f min_vertex = global_pos + rect.aabb.minVertex();
+        Eigen::Vector2f max_vertex = min_vertex + rel_size;
+        ui_rect.aabb.buildBox(min_vertex, max_vertex);
+        break;
+    }
+    case SizePolicy::Expand: {
+        Eigen::Vector2f min_vertex = global_pos;
+        Eigen::Vector2f max_vertex = min_vertex + size;
+        ui_rect.aabb.buildBox(min_vertex, max_vertex);
+        break;
+    }
+    default:
+        break;
+    }
+    return ui_rect;
+}
+
+void Painter::fillRectColor(const Rectangle &rect, const Color4 &color) const {
+    Rectangle global_rect = calcGlobalRectSize(rect);
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        EigenVector2ToImVec2(global_rect.aabb.minVertex()), EigenVector2ToImVec2(global_rect.aabb.maxVertex()),
+        IM_COL32(color.x(), color.y(), color.z(), color.w()), global_rect.rounding);
+}
+
+void Painter::fillRectMultiColor(const Rectangle &rect, const MultiColor &multicolor) const {
+    Rectangle global_rect = calcGlobalRectSize(rect);
     ImGui::GetWindowDrawList()->AddRectFilledMultiColor(
-        EigenVector2ToImVec2(rect.minVertex()), EigenVector2ToImVec2(rect.maxVertex()),
-        IM_COL32(up_left.x(), up_left.y(), up_left.z(), up_left.w()),
-        IM_COL32(up_right.x(), up_right.y(), up_right.z(), up_right.w()),
-        IM_COL32(bot_right.x(), bot_right.y(), bot_right.z(), bot_right.w()),
-        IM_COL32(bot_left.x(), bot_left.y(), bot_left.z(), bot_left.w()));
+        EigenVector2ToImVec2(global_rect.aabb.minVertex()), EigenVector2ToImVec2(global_rect.aabb.maxVertex()),
+        Color4ToImU32(multicolor.up_left), Color4ToImU32(multicolor.up_right), Color4ToImU32(multicolor.bot_right),
+        Color4ToImU32(multicolor.bot_left));
 }
 
-void Painter::fillRectImage(const Rectangle &rect, const Render::Texture2D &texture) {
-    ImGui::GetWindowDrawList()->AddImage(reinterpret_cast<ImTextureID>(texture.texture_id),
-                                         EigenVector2ToImVec2(rect.minVertex()),
-                                         EigenVector2ToImVec2(rect.maxVertex()));
+void Painter::fillRectImage(const Rectangle &rect, const Render::Texture2D &image) const {
+    assert(image.valid());
+    Rectangle global_rect = calcGlobalRectSize(rect);
+    ImGui::GetWindowDrawList()->AddImage(reinterpret_cast<ImTextureID>(image.textureId()),
+                                         EigenVector2ToImVec2(global_rect.aabb.minVertex()),
+                                         EigenVector2ToImVec2(global_rect.aabb.maxVertex()));
+    // ImGui::GetWindowDrawList()->AddImageRounded(reinterpret_cast<ImTextureID>(image.textureId()),
+    //             EigenVector2ToImVec2(global_rect.aabb.minVertex()),
+    //             EigenVector2ToImVec2(global_rect.aabb.maxVertex()), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(0, 0, 0, 0),
+    //             global_rect.rounding);
 }
 
-void Painter::fillRectText(const Rectangle &rect, const std::string &text) {
+void Painter::fillRectTexture(const Rectangle &rect, GLuint texture_id) const {
+    Rectangle global_rect = calcGlobalRectSize(rect);
+    ImGui::GetWindowDrawList()->AddImage(reinterpret_cast<ImTextureID>(texture_id),
+                                         EigenVector2ToImVec2(global_rect.aabb.minVertex()),
+                                         EigenVector2ToImVec2(global_rect.aabb.maxVertex()));
+}
+
+void Painter::fillRectText(const Rectangle &rect, const std::string &text) const {
+    Rectangle global_rect = calcGlobalRectSize(rect);
     ImVec2 size = ImGui::CalcTextSize(text.c_str(), nullptr, true);
-    ImGui::RenderTextClipped(EigenVector2ToImVec2(rect.minVertex()), EigenVector2ToImVec2(rect.maxVertex()),
-                             text.c_str(), nullptr, &size);
+    ImGui::RenderTextClipped(EigenVector2ToImVec2(global_rect.aabb.minVertex()),
+                             EigenVector2ToImVec2(global_rect.aabb.maxVertex()), text.c_str(), nullptr, &size);
 }
 
 } // namespace Vernon

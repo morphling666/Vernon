@@ -144,8 +144,14 @@ impl Player {
             character: None,
         }
     }
-    pub fn set_charactor(&mut self, chara: &Character) {
-        //self.character = Some(chara);
+    pub fn set_charactor(&mut self, chara: Character) {
+        self.character = Some(chara);
+    }
+    pub fn get_charactor(&self) -> Option<&Character> {
+        if let Some(chara) = &self.character {
+            return Some(chara);
+        }
+        None
     }
 }
 
@@ -247,16 +253,26 @@ impl GameBaseSystem {
     //         }
     //     }
     // }
-    pub fn get_random_charactors(&self, num: usize) -> Vec<&Character> {
+    pub fn fetch_random_charactors(&mut self, num: usize) -> Vec<Character> {
+        let mut keys_to_remove = vec![];
+        let mut n = num;
+        for (name, _chara) in self.characters.iter() {
+            if n != 0 {
+                keys_to_remove.push(name.clone());
+                n -= 1;
+            } else {
+                break;
+            }
+        }
         let mut charas = vec![];
-        for (name, chara) in self.characters.iter() {
-            charas.push(chara);
+        for key in keys_to_remove {
+            charas.push(self.characters.remove(&key).unwrap());
         }
         charas
     }
-    pub fn get_charactor(&self, name: &str) -> Option<&Character> {
+    pub fn fetch_charactor(&mut self, name: &str) -> Option<Character> {
         let name = name.to_string();
-        self.characters.get(&name)
+        self.characters.remove(&name)
     }
     // pub fn get_random_charactors(&self) -> Vec<&Character> {
     //     let mut charas = vec![];

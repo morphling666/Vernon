@@ -15,17 +15,17 @@ namespace Render {
 enum ImageType { IMAGE_RAW, IMAGE_JPEG, IMAGE_PNG };
 
 struct GLTextureParameter {
-    GLTextureParameter() : parameter_name(GL_TEXTURE_WRAP_S), parameter(GL_REPEAT) {}
-    GLTextureParameter(GLenum pname, GLint param) : parameter_name(pname), parameter(param) {}
-    GLTextureParameter(const GLTextureParameter &param) {
-        parameter_name = param.parameter_name;
-        parameter = param.parameter;
-    }
-    GLTextureParameter &operator=(const GLTextureParameter &param) {
-        parameter_name = param.parameter_name;
-        parameter = param.parameter;
-        return *this;
-    }
+    // GLTextureParameter() : parameter_name(GL_TEXTURE_WRAP_S), parameter(GL_REPEAT) {}
+    // GLTextureParameter(GLenum pname, GLint param) : parameter_name(pname), parameter(param) {}
+    // GLTextureParameter(const GLTextureParameter &param) {
+    //     parameter_name = param.parameter_name;
+    //     parameter = param.parameter;
+    // }
+    // GLTextureParameter &operator=(const GLTextureParameter &param) {
+    //     parameter_name = param.parameter_name;
+    //     parameter = param.parameter;
+    //     return *this;
+    // }
     GLenum parameter_name;
     GLint parameter;
 };
@@ -48,7 +48,7 @@ private:
 
 template <int DIM = 2> class Texture {
 public:
-    Texture() : valid(false) {
+    Texture() : _valid(false) {
         if constexpr (DIM == 1) {
             param_list = {{GL_TEXTURE_WRAP_S, GL_REPEAT},
                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
@@ -115,28 +115,21 @@ public:
             };
         }
     }
-    Texture(const Texture &texture) {
-        releaseTexture();
-        valid = texture.valid;
-        texture_id = texture.texture_id;
-        texture_target = texture.texture_target;
-        create_texture = texture.create_texture;
-        param_list = texture.param_list;
-        data_format = texture.data_format;
-        data_type = texture.data_type;
-        if (valid)
-            VirtualTexture::instance().increaseTextureRef(texture_id);
-    }
+    Texture(const Texture &texture) : _valid(false) { *this = texture; }
     Texture &operator=(const Texture &texture) {
+        if (this == &texture) {
+            // if the same object
+            return *this;
+        }
         releaseTexture();
-        valid = texture.valid;
+        _valid = texture._valid;
         texture_id = texture.texture_id;
         texture_target = texture.texture_target;
         create_texture = texture.create_texture;
         param_list = texture.param_list;
         data_format = texture.data_format;
         data_type = texture.data_type;
-        if (valid)
+        if (_valid)
             VirtualTexture::instance().increaseTextureRef(texture_id);
         return *this;
     }
@@ -145,7 +138,7 @@ public:
         data_type = GL_UNSIGNED_BYTE;
         releaseTexture();
         create_texture(texture_size, NULL);
-        valid = true;
+        _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const Eigen::Vector3f &color) {
@@ -158,7 +151,7 @@ public:
         data_type = GL_UNSIGNED_BYTE;
         releaseTexture();
         create_texture(size, img.data);
-        valid = true;
+        _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const std::string &texture_path, GLenum format, GLenum type) {
@@ -181,7 +174,7 @@ public:
         data_type = type;
         releaseTexture();
         create_texture(size, img.data);
-        valid = true;
+        _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(uint8_t *data, size_t data_bytes, GLenum format, GLenum type) {
@@ -195,7 +188,7 @@ public:
         data_type = type;
         releaseTexture();
         create_texture(size, img.data);
-        valid = true;
+        _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const cv::Mat &img) {
@@ -212,7 +205,7 @@ public:
         data_type = GL_UNSIGNED_BYTE;
         releaseTexture();
         create_texture(size, img.data);
-        valid = true;
+        _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     void createTexture(const std::string &texture_path, GLenum format, GLenum type,
@@ -226,7 +219,7 @@ public:
         createTexture(data, data_bytes, format, type);
     }
     void bindTexture(GLenum sampler_targe) {
-        if (valid) {
+        if (_valid) {
             // printf("bind texture id %d\n", texture_id);
             VernonOpenGLBackend.glActiveTexture(sampler_targe);
             VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
@@ -236,16 +229,19 @@ public:
         VernonOpenGLBackend.glActiveTexture(target);
         VernonOpenGLBackend.glBindTexture(targeType, textureId);
     }
+    static void releaseResource(GLuint texture_id) { VernonOpenGLBackend.glDeleteTextures(1, &texture_id); }
     void releaseTexture() {
-        if (valid) {
+        if (_valid) {
             VirtualTexture::instance().decreaseTextureRef(texture_id);
-            valid = false;
+            _valid = false;
         }
     }
+    bool valid() const { return _valid; }
+    GLuint textureId() const { return texture_id; }
     virtual ~Texture() { releaseTexture(); }
 
-    // protected:
-    bool valid;
+protected:
+    bool _valid;
     GLuint texture_id;
     GLenum texture_target;
     std::vector<GLTextureParameter> param_list;
@@ -265,26 +261,26 @@ public:
     TextureCubeMap();
     TextureCubeMap(const TextureCubeMap &texture) {
         releaseTexture();
-        valid = texture.valid;
+        _valid = texture._valid;
         texture_id = texture.texture_id;
         texture_target = texture.texture_target;
         create_texture = texture.create_texture;
         param_list = texture.param_list;
         std::memmove(data_format, texture.data_format, sizeof(data_format));
         std::memmove(data_type, texture.data_type, sizeof(data_type));
-        if (valid)
+        if (_valid)
             VirtualTexture::instance().increaseTextureRef(texture_id);
     }
     TextureCubeMap &operator=(const TextureCubeMap &texture) {
         releaseTexture();
-        valid = texture.valid;
+        _valid = texture._valid;
         texture_id = texture.texture_id;
         texture_target = texture.texture_target;
         create_texture = texture.create_texture;
         param_list = texture.param_list;
         std::memmove(data_format, texture.data_format, sizeof(data_format));
         std::memmove(data_type, texture.data_type, sizeof(data_type));
-        if (valid)
+        if (_valid)
             VirtualTexture::instance().increaseTextureRef(texture_id);
         return *this;
     }

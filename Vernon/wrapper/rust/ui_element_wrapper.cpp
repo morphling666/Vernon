@@ -13,11 +13,11 @@ public:
     std::shared_ptr<UIElement> element;
 };
 
-UIElementWrapper::UIElementWrapper() : _impl(std::make_unique<UIElementWrapper::UIElementImpl>()) {}
+UIElementWrapper::UIElementWrapper() : _impl(std::make_shared<UIElementWrapper::UIElementImpl>()) {}
 
-std::int32_t UIElementWrapper::build_child_element(const std::shared_ptr<UIElementWrapper> &elem) const {
+std::int32_t UIElementWrapper::build_child_element(const std::unique_ptr<UIElementWrapper> &elem) const {
     if (auto window = std::dynamic_pointer_cast<Window>(_impl->element)) {
-        return window->buildChildElement(elem->cast());
+        return window->buildChildElement(elem->get_element());
     }
     return -1;
 }
@@ -76,8 +76,8 @@ void UIElementWrapper::paint_image(rust::Str img_path, const std::unique_ptr<Bou
     }
 }
 
-std::shared_ptr<UIElement> UIElementWrapper::cast() { return _impl->element; }
+std::shared_ptr<UIElement> UIElementWrapper::get_element() { return _impl->element; }
 
-std::shared_ptr<UIElementWrapper> new_element() { return std::make_shared<UIElementWrapper>(); }
+std::unique_ptr<UIElementWrapper> new_element() { return std::make_unique<UIElementWrapper>(); }
 
 } // namespace Vernon

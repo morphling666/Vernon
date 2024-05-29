@@ -1,5 +1,6 @@
 use cxx::{SharedPtr, UniquePtr};
 use nalgebra::SVector;
+use std::sync::{Arc, Mutex};
 
 #[cxx::bridge(namespace = "Vernon")]
 pub mod ffi {
@@ -17,12 +18,28 @@ pub mod ffi {
     }
 }
 
+pub trait Camera {
+    fn cxx_impl(&self) -> &UniquePtr<ffi::CameraWrapper>;
+}
+
 pub struct OrthCamera {
     cxx_impl: UniquePtr<ffi::CameraWrapper>,
 }
 
+impl Camera for OrthCamera {
+    fn cxx_impl(&self) -> &UniquePtr<ffi::CameraWrapper> {
+        &self.cxx_impl
+    }
+}
+
 pub struct PerspCamera {
     cxx_impl: UniquePtr<ffi::CameraWrapper>,
+}
+
+impl Camera for PerspCamera {
+    fn cxx_impl(&self) -> &UniquePtr<ffi::CameraWrapper> {
+        &self.cxx_impl
+    }
 }
 
 impl OrthCamera {

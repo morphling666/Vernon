@@ -16,7 +16,6 @@ class Application {
 public:
     friend class UIElement;
     friend class Window;
-    friend class OpenGLWindow;
     friend class MainWindow;
     friend class Widget;
     friend class Button;
@@ -55,6 +54,7 @@ public:
     }
     int width() const;
     int height() const;
+    void addPresentSystem(std::function<void()> present_func) { present_pass = present_func; }
     void run();
     void destroy(UIElementHandle cur_handle);
     void update(UIElementHandle cur_handle);
@@ -104,10 +104,14 @@ private:
     std::unordered_map<UIElementHandle, UIElementHandle> parent_element;
     std::unordered_map<UIElementHandle, std::shared_ptr<UIElement>> element_map;
 
+    std::unordered_map<UIElementHandle, std::shared_ptr<UIElement>> element_map_immutable;
+    std::unordered_map<UIElementHandle, std::list<UIElementHandle>> children_element_immutable;
+
     std::shared_ptr<MainWindow> main_window;
     // closed element vector
     std::vector<UIElementHandle> closed_elem;
     std::function<void()> ui_elem_loader;
+    std::function<void()> present_pass;
     std::atomic<bool> reload;
 };
 

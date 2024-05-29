@@ -2,7 +2,7 @@
 #ifndef ROBOT_H
 #define ROBOT_H
 
-#include "arch/ecs/system.h"
+// #include "arch/ecs/system.h"
 #include "physics_engine/multibody.h"
 namespace Vernon {
 
@@ -41,13 +41,13 @@ protected:
     std::shared_ptr<Controller> _controller;
 };
 
-class RobotSystem : public ECS::System {
-public:
-    RobotSystem(ECS::EntityManager *manager = nullptr) : ECS::System(manager) {}
-    ECS::Entity addRobot(const std::string &filename);
-    void setStateVector(ECS::Entity robot, const Eigen::VectorXf &x);
-    void setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau);
-};
+// class RobotSystem : public ECS::System {
+// public:
+//     RobotSystem(ECS::EntityManager *manager = nullptr) : ECS::System(manager) {}
+//     ECS::Entity addRobot(const std::string &filename);
+//     void setStateVector(ECS::Entity robot, const Eigen::VectorXf &x);
+//     void setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau);
+// };
 
 } // namespace Robotics
 } // namespace Vernon

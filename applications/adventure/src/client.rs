@@ -4,10 +4,16 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use crate::role::warrior::*;
-use nalgebra::Vector2;
+use nalgebra::{Vector3, Vector2};
 use vernon::ecs::entity::*;
 use vernon::ecs::system::*;
 use vernon::geometry::common::boundbox::Rectangle;
+use vernon::render::camera::OrthCamera;
+use vernon::render::texture::Texture2D;
+use vernon::scene::scene::Scene;
+use vernon::scene::object::Object;
+use vernon::geometry::polygon_mesh::*;
+
 use vernon::ui_system::application::*;
 use vernon::ui_system::button::Button;
 use vernon::ui_system::input::{DeviceAction, Key, KeyboardEvent, MouseEvent};
@@ -53,8 +59,8 @@ pub fn create_charactor_button(
     window: &mut Window,
     chara_button: &mut Vec<Button>,
 ) {
-    let sys = base_system.lock().unwrap();
-    let charactors = sys.get_random_charactors(3);
+    let mut sys = base_system.lock().unwrap();
+    let charactors = sys.fetch_random_charactors(3);
     let mut i = 0;
     for chara in charactors {
         let name = chara.name().as_str();
@@ -68,8 +74,8 @@ pub fn create_charactor_button(
             match event.action {
                 DeviceAction::MousePress => {
                     // create new buttons
-                    let sys = sys_clone.lock().unwrap();
-                    let chara = sys.get_charactor(name).unwrap();
+                    let mut sys = sys_clone.lock().unwrap();
+                    let chara = sys.fetch_charactor(name).unwrap();
                     player_clone.lock().unwrap().set_charactor(chara);
                     fsm_clone.lock().unwrap().step::<BeginEvent>(&BeginEvent {});
                 }
@@ -159,9 +165,9 @@ impl GameUISystem {
             match event.action {
                 DeviceAction::MousePress => {
                     // create new buttons
-                    let base_system = self.base_system.lock().unwrap();
-                    let charactors = base_system.get_random_charactors(1);
-                    self.player.lock().unwrap().set_charactor(charactors[0]);
+                    let mut base_system = self.base_system.lock().unwrap();
+                    let mut charactors = base_system.fetch_random_charactors(1);
+                    self.player.lock().unwrap().set_charactor(charactors.pop().unwrap());
                     self.fsm.lock().unwrap().step::<BeginEvent>(&BeginEvent {});
                 }
                 _ => {}
@@ -179,10 +185,44 @@ impl GameUISystem {
         );
     }
     pub fn level1_startup(&mut self) {
-        self.app
-            .lock()
-            .unwrap()
-            .close(self.display_window.handle().unwrap());
+        self.display_window.close_children();
+        let mut scene = Scene::new();
+        // let texture = scene.frame_texture();
+        // self.display_window.paint_image(texture, rect);
+        // let orth_camera = OrthCamera::new(
+        //     &Vector3::new(0.0,0.0,10.0),
+        //     &Vector3::new(0.0, 0.0, 0.0),
+        //     &Vector3::new(0.0, 1.0, 0.0));
+        // let camera_id = scene.add_camera(orth_camera);
+        // let camera_id = scene.add_object(orth_camera);
+        // let base_system = self.base_system.lock().unwrap();
+
+        // let level_map = base_system.get_level_map(1);
+        // let npcs = base_system.get_npcs();
+        // scene.set_camera(orth_camera);
+        // let chara_id = scene.add_object(charactor);
+        // let chara_id = scene.add_object(level_map);
+        // let chara_id = scene.add_objects(npcs);
+        // self.app.lock().unwrap().present_pass(|| {
+        //     scene.render();
+        // });
+        // self.display_window.add_keyboard_event_handler(|event| {
+        //     match event.key {
+        //         Key::KeyW => {
+        //             if (charactor.is_face_to_north() && level_map.is_valid(charactor.position)) {
+        //                 charactor.transform.translate_x(1);
+        //                 scene.camera().transform.translate_x(1);
+        //             } else {
+        //                 charactor.face_to_north();
+        //             }
+        //         }
+        //         Key::KeyA => {
+        //             let something = level_map.face_with(charactor);
+        //             something.process_event<InteractEvent>();
+        //         }
+        //         _ => {}
+        //     }
+        // });
         self.display_window.add_keyboard_event_handler(|event| {
             match event.key {
                 Key::KeyU => {
@@ -234,7 +274,7 @@ impl Client {
         // let (tx, rx) = std::sync::mpsc::channel();
         let is_run = create_shared_data(true);
         let reload_run = Arc::clone(&is_run);
-        let reload_app = Arc::clone(&app);
+        // let reload_app = Arc::clone(&app);
         let reload_handle = std::thread::spawn(move || {
             while *reload_run.lock().unwrap() {
                 // reload when dyn lib update

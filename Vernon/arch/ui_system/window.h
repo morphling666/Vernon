@@ -26,9 +26,6 @@ public:
     bool &hideTabBar() { return hide_tabbar; }
     const std::string &name() const { return _name; }
     DockConfig &dockConfig() { return dock_config; }
-    void loadImage(const std::string &img);
-    void bindTexture(const Render::Texture2D &texture);
-    void applyDefaultEventHandler() override;
     void pushStyleSheet() override;
     void popStyleSheet() override;
     void begin() override;
@@ -40,7 +37,6 @@ protected:
     int _flags;
     bool hide_tabbar;
     DockConfig dock_config;
-    Render::Texture2D _texture;
 };
 
 struct ViewPort {
@@ -80,34 +76,6 @@ protected:
     std::shared_ptr<OpenGLContext> _context;
     GLFWwindow *_window;
     std::string glsl_version;
-};
-
-class OpenGLWindow : public Window {
-public:
-    OpenGLWindow(const std::string &name);
-    std::string glslVersion() const { return glsl_version; }
-    GLuint framebufferId() const { return framebuffer.framebuffer(); }
-    void setViewPort(const ViewPort &view_port) { _view_port = view_port; }
-    ViewPort &getViewPort() { return _view_port; }
-    void drawOnViewPort();
-    void render();
-    std::function<void()> render_callback;
-
-protected:
-    Render::FrameBuffer framebuffer;
-    ViewPort _view_port;
-    std::shared_ptr<OpenGLContext> _context;
-    std::string glsl_version;
-};
-
-class Image : public UIElement {
-public:
-    Image(const std::string &img_path);
-    void pushStyleSheet() override;
-    void begin() override;
-
-protected:
-    Render::Texture2D _texture;
 };
 
 class DockSpace : public UIElement {
