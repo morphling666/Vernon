@@ -1,25 +1,16 @@
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::default;
-use std::hash::Hash;
-
-pub type ComponentId = TypeId;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 pub trait Component {
-    fn new(&self) -> Box<dyn Component>;
-}
-struct ComponentLibrary<T: Component> {
-    component_creator: HashMap<ComponentId, Box<dyn FnMut() -> T>>,
+    fn component_id() -> u64;
 }
 
-impl<T: Component + 'static> ComponentLibrary<T> {
-    fn new() -> ComponentLibrary<T> {
-        ComponentLibrary {
-            component_creator: HashMap::new(),
-        }
-    }
-    fn create(&mut self) -> T {
-        let tid = TypeId::of::<T>();
-        (self.component_creator.get_mut(&tid).unwrap())()
+impl<F: 'static> Component for F {
+    fn component_id() -> u64 {
+        let mut hasher = DefaultHasher::new();
+        TypeId::of::<F>().hash(&mut hasher);
+        hasher.finish()
     }
 }

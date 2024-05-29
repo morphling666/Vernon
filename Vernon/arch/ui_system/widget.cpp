@@ -19,6 +19,7 @@ void Widget::closeChildren() {
         for (auto &child : top_application->chilren(_handle))
             top_application->push_closed_element(child->handle());
     }
+    style_sheet.visual.clear();
 }
 
 } // namespace Vernon

@@ -30,16 +30,16 @@ public:
     void advance(float total_time = -1);
     void update();
     void handleCollision();
-    void addEntity(ECS::Entity entity);
-    void removeEntity(ECS::Entity entity);
+    // void addEntity(ECS::Entity entity);
+    // void removeEntity(ECS::Entity entity);
     void collisionDetection();
     void collisionResponse(CollisionEvent &event);
 
 protected:
-    std::queue<CollisionEvent> collision_events;
+    // std::queue<CollisionEvent> collision_events;
     // SpatialHashing<float, Kinematics::VernonLink, 3> sph;
     std::vector<MultiBody *> multibodys;
-    std::unordered_set<ECS::Entity> entities;
+    // std::unordered_set<ECS::Entity> entities;
     Scene *scene;
     float _time_step;
     float _time_stamp;

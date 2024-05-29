@@ -35,12 +35,12 @@ mod ffi {
         include!("/Users/yuanxinyu/Vernon/Vernon/wrapper/rust/ui_wrapper.h");
         type UIElementWrapper = crate::ui_system::ui_element::ffi::UIElementWrapper;
         type ApplicationWrapper;
-        fn new_application(name: &str) -> SharedPtr<ApplicationWrapper>;
+        fn new_application(name: &str) -> UniquePtr<ApplicationWrapper>;
         fn add_ui_system(self: &ApplicationWrapper, app: &App, ui_loader: fn(&App));
         fn reload_toggle(self: &ApplicationWrapper);
         fn build_window(
             self: &ApplicationWrapper,
-            ptr: &SharedPtr<UIElementWrapper>,
+            ptr: &UniquePtr<UIElementWrapper>,
             dock_id: i32,
         ) -> i32;
         fn build_dock_space(self: &ApplicationWrapper) -> i32;
@@ -61,7 +61,7 @@ mod ffi {
 // use xml5ever::tendril::TendrilSink;
 // use xml5ever::Attribute;
 pub struct App {
-    app: cxx::SharedPtr<ffi::ApplicationWrapper>,
+    app: cxx::UniquePtr<ffi::ApplicationWrapper>,
     // next_system_id: usize,
     // id_to_system: HashMap<usize, Box<dyn ecs::system::System>>,
     // system_graph: DiGraph<usize, usize>,

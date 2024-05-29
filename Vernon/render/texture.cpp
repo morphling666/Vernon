@@ -13,7 +13,8 @@ void VirtualTexture::increaseTextureRef(GLuint texture_id) {
 void VirtualTexture::decreaseTextureRef(GLuint texture_id) {
     if (texture_page_table.find(texture_id) != texture_page_table.end()) {
         --texture_page_table[texture_id];
-        if (texture_page_table[texture_id] == 0) {
+        // Utils::println("decrease texture {}, ref={}", texture_id, texture_page_table[texture_id]);
+        if (!texture_page_table[texture_id]) {
             deallocateTexture(texture_id);
             texture_page_table.erase(texture_id);
         }
@@ -33,13 +34,12 @@ void VirtualTexture::deallocateAllTexture() {
 }
 
 void VirtualTexture::deallocateTexture(GLuint texture_id) {
-    GLuint tex_id = texture_id;
-    VernonOpenGLBackend.glDeleteTextures(1, &tex_id);
+    VernonOpenGLBackend.glDeleteTextures(1, &texture_id);
     Utils::println("texture {} release", texture_id);
 }
 
 TextureCubeMap::TextureCubeMap() {
-    valid = false;
+    _valid = false;
     param_list = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
                   {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
                   {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
@@ -74,7 +74,7 @@ void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
     }
     releaseTexture();
     create_texture(cube_map);
-    valid = true;
+    _valid = true;
     Utils::println("cube map id = {}", texture_id);
     VirtualTexture::instance().increaseTextureRef(texture_id);
 }

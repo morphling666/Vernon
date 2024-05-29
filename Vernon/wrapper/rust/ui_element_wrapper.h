@@ -22,20 +22,20 @@ public:
     void new_window(rust::Str name) const;
     void new_button(rust::Str name) const;
     void appy_style_sheet(const SharedStyleSheet &style_sheet) const;
-    std::int32_t build_child_element(const std::shared_ptr<UIElementWrapper> &elem) const;
+    std::int32_t build_child_element(const std::unique_ptr<UIElementWrapper> &elem) const;
     void close() const;
     void close_children() const;
     void add_mouse_event_handler(char *obj, rust::Fn<void(char *, const SharedMouseEvent &event)> handler) const;
     void add_keyboard_event_handler(char *obj, rust::Fn<void(char *, const SharedKeyBoardEvent &event)> handler) const;
     void add_wheel_event_handler(char *obj, rust::Fn<void(char *, const SharedWheelEvent &event)> handler) const;
     void paint_image(rust::Str img_path, const std::unique_ptr<BoundWrapper> &bound, int z_index) const;
-    std::shared_ptr<UIElement> cast();
+    std::shared_ptr<UIElement> get_element();
 
 private:
-    std::unique_ptr<UIElementImpl> _impl;
+    std::shared_ptr<UIElementImpl> _impl;
 };
 
-std::shared_ptr<UIElementWrapper> new_element();
+std::unique_ptr<UIElementWrapper> new_element();
 
 } // namespace Vernon
 

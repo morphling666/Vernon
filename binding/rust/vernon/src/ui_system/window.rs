@@ -3,7 +3,7 @@ use crate::ui_system::ui_element::{UIElementHandle, UIElementTrait, UIElementTyp
 use nalgebra::{zero, SVector, Vector3};
 
 pub struct Window {
-    window: cxx::SharedPtr<ffi::UIElementWrapper>,
+    window: cxx::UniquePtr<ffi::UIElementWrapper>,
     handle: UIElementHandle,
 }
 
@@ -11,7 +11,7 @@ impl UIElementTrait for Window {
     fn ui_type(&self) -> UIElementType {
         UIElementType::Window
     }
-    fn cxx_ptr(&self) -> &cxx::SharedPtr<ffi::UIElementWrapper> {
+    fn cxx_ptr(&self) -> &cxx::UniquePtr<ffi::UIElementWrapper> {
         &self.window
     }
     fn handle(&self) -> Option<UIElementHandle> {
@@ -40,5 +40,8 @@ impl Window {
         let handle = self.window.build_child_element(child.cxx_ptr());
         *child.handle_mut() = handle;
         handle
+    }
+    pub fn close_children(&self) {
+        self.window.close_children();
     }
 }
