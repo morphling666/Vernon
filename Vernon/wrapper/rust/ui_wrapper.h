@@ -15,17 +15,17 @@ public:
     ApplicationWrapper(const std::string &name);
     void add_ui_system(const App &app, rust::Fn<void(const App &)> ui_loader) const;
     void reload_toggle() const;
-    std::int32_t build_window(const std::shared_ptr<UIElementWrapper> &window, int dock_id) const;
+    std::int32_t build_window(const std::unique_ptr<UIElementWrapper> &window, int dock_id) const;
     std::int32_t build_dock_space() const;
     void close(std::int32_t handle) const;
     void run() const;
 
 private:
     class AppImpl;
-    std::unique_ptr<AppImpl> _impl;
+    std::shared_ptr<AppImpl> _impl;
 };
 
-std::shared_ptr<ApplicationWrapper> new_application(rust::Str name);
+std::unique_ptr<ApplicationWrapper> new_application(rust::Str name);
 
 } // namespace Vernon
 

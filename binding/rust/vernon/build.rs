@@ -3,10 +3,12 @@ fn main() {
         "src/ui_system/ui_element.rs",
         "src/ui_system/application.rs",
         "src/geometry/common/boundbox.rs",
+        "src/geometry/primitive.rs",
         "src/render/texture.rs",
         "src/render/camera.rs",
         "src/render/shader.rs",
-        "src/scene.rs",
+        "src/scene/scene.rs",
+        "src/scene/object.rs",
     ];
     let cxx_files = vec![
         "../../../Vernon/wrapper/rust/ui_wrapper.cpp",
@@ -18,6 +20,8 @@ fn main() {
         "../../../Vernon/wrapper/rust/opengl_wrapper.cpp",
         "../../../Vernon/wrapper/rust/camera_wrapper.cpp",
         "../../../Vernon/wrapper/rust/scene_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/primitive_wrapper.cpp",
+        "../../../Vernon/wrapper/rust/object_wrapper.cpp",
     ];
     cxx_build::bridges(source_file)
         .files(cxx_files)

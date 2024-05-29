@@ -263,7 +263,7 @@ void CascadedShadowMapPass::render(Scene *scene) {
     shader.shaderRelease();
     // restore framebuffer
     VernonOpenGLBackend.glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
-    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->framebufferId());
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->framebuffer().framebufferId());
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -350,7 +350,7 @@ void GBufferPass::render(Scene *scene) {
     shader.shaderRelease();
     // restore framebuffer
     VernonOpenGLBackend.glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
-    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->getWindow()->framebufferId());
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->framebuffer().framebufferId());
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 

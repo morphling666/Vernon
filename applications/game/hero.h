@@ -1,37 +1,43 @@
 #ifndef HERO_H
 #define HERO_H
 #include "geometry/object.h"
+#include <any>
 #include <string>
+#include <typeindex>
+
 using namespace Vernon;
 
-class Tick {
+class EventHandler {
 public:
-    Tick() : cur_timestamp(0), max_timestampe(0), delta_timestamp(0) {}
-    float &tickStep() { return delta_timestamp; }
-    float &maxDuration() { return cur_timestamp; }
-    void start() {}
-    void end() {}
-    void reset() { cur_timestamp = 0; }
+    template <typename EventType> void addEventHandler(std::function<void(EventType &)> handler) {
+        event_handler[std::type_index(typeid(EventType))] = [handler](std::any &event) {
+            handler(std::any_cast<EventType &>(event));
+        };
+    }
+    template <typename EventType> void handleEvent(EventType &event) {
+        auto tid = std::type_index(typeid(EventType));
+        if (event_handler.count(tid)) {
+            event_handler[tid](event);
+        }
+    }
 
 protected:
-    float cur_timestamp;
-    float delta_timestamp;
-    float max_timestampe;
+    std::unordered_map<std::type_index, std::function<void(std::any &)>> event_handler;
 };
 
-class Actor : public Geometry::Object {
+class Actor : public Geometry::Object, public EventHandler {
 public:
     Actor(const std::string &name) : Object(name) {}
-    virtual void tick(const Tick &t) {}
+    virtual void tick() {}
 };
 
 enum SkillCategory { PHYSCAL_ATTACK = 0, SPELL_ATTACK = 1, AVOID_ATTACK = 2, DEFENSE = 3, FREEZE = 4, FANATICISM = 8 };
 
 enum CardQuality { NORMAL = 1, MIDDLE = 2, HIGH = 4 };
 
-enum SkillType { ATTACK_ENHANCE, AVOID_ENHANCE, END_OF_SKILL };
+enum SkillType { ATTACK_ENHANCE, AVOID_ENHANCE, ATTACK_FIRE, END_OF_SKILL };
 
-class Skill {
+class Skill : public EventHandler {
 public:
     Skill(SkillCategory category, CardQuality quality, SkillType type)
         : _category(category), _quality(quality), _type(type), _level(1) {
@@ -61,6 +67,25 @@ protected:
     int attack;
 };
 
+struct AttackHitEvent {
+    // 干扰概率
+    float disturb_rate;
+    int fire_gain;
+};
+
+class AttackFire : public Skill {
+public:
+    AttackFire();
+    void levelUpgrade() {
+        Skill::levelUpgrade();
+        fire_num = std::pow(2, _level);
+    }
+
+protected:
+    int fire_num;
+    float possibility;
+};
+
 class AvoidEnhance : public Skill {
 public:
     AvoidEnhance() : Skill{AVOID_ATTACK, NORMAL, AVOID_ENHANCE}, avoid(2) {}
@@ -86,6 +111,7 @@ protected:
 
 enum HeroType { SHADOW_FIEND, EMBER_SPIRIT, PUDGE };
 
+bool rollDice(float possibility);
 class Hero : public Actor {
 public:
     struct HeroProperty {
@@ -99,6 +125,7 @@ public:
     Hero(const std::string &name, HeroType type, const HeroProperty &prop)
         : Actor(name), _level(1), _type(type), _property(prop) {}
     HeroType type() const { return _type; }
+    HeroProperty &property() { return _property; }
     int getSkillLevel(SkillType skill_type);
     void addSkill(SkillType skill_type);
     void endLife();
@@ -171,5 +198,7 @@ private:
     std::list<std::shared_ptr<Skill>> skill_pool;
     std::mutex skill_pool_mutex;
 };
+
+// below is the new implement
 
 #endif

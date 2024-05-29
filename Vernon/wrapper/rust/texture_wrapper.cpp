@@ -52,17 +52,9 @@ void TextureWrapper::bind_texturecubemap(uint32_t sampler_id) const {
     }
 }
 
-void TextureWrapper::unbind_texture2d() const {
-    if (Render::Texture2D *texture = cast<Render::Texture2D>()) {
-        texture->releaseTexture();
-    }
-}
+void TextureWrapper::unbind_texture2d() const {}
 
-void TextureWrapper::unbind_texturecubemap() const {
-    if (Render::TextureCubeMap *texture = cast<Render::TextureCubeMap>()) {
-        texture->releaseTexture();
-    }
-}
+void TextureWrapper::unbind_texturecubemap() const {}
 
 std::unique_ptr<TextureWrapper> new_texture() { return std::make_unique<TextureWrapper>(); }
 

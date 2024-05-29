@@ -1,5 +1,6 @@
 #include "application.h"
 #include "imgui.h"
+#include "logger/logger.h"
 
 namespace Vernon {
 
@@ -14,13 +15,13 @@ void *MouseDropEvent::recievePayload(const std::string &name) const {
     return nullptr;
 }
 
-UIElement::UIElement() : top_application(nullptr), _handle(-1), _size(0, 0), global_pos(0, 0), local_pos(0, 0) {}
+UIElement::UIElement() : top_application(nullptr), _handle(-1), _size(0, 0), global_pos(0, 0), local_pos(0, 0) {
+    addEventHandler<PaintEvent>([this](const PaintEvent &event) { style_sheet.visual.paint(Painter(event.element)); });
+}
 
 int UIElement::width() const { return (int)_size.x(); }
 
 int UIElement::height() const { return (int)_size.y(); }
-
-bool UIElement::isInit() const { return !(_size.norm() < 1e-4 && global_pos.norm() < 1e-4); }
 
 void UIElement::pushStyleSheet() {
     UIElement *pelem = top_application->parent(_handle);
@@ -69,8 +70,12 @@ void UIElement::updateElementPos() {
 }
 
 void UIElement::updateElementSize() {
+    Eigen::Vector2f old_size = _size;
     _size.x() = ImGui::GetItemRectSize().x;
     _size.y() = ImGui::GetItemRectSize().y;
+    if ((old_size - _size).norm() > 1e-2) {
+        emit<ResizeEvent>(ResizeEvent{old_size, _size});
+    }
 }
 
 void UIElement::addMouseEventHandler(std::function<void(const MouseEvent &)> handler) {
@@ -89,12 +94,14 @@ void UIElement::close() {
     if (top_application) {
         top_application->push_closed_element(_handle);
     }
+    style_sheet.visual.clear();
 }
 
+UIElement::~UIElement() { Utils::println("element dtor: {}", _handle); }
+
 UIElementLibraray::UIElementLibraray() {
-    registerUIElement("Window", []() -> void * { return new Window(); });
-    registerUIElement("Button", []() -> void * { return new Button("label"); });
-    registerUIElement("OpenGLWindow", []() -> void * { return new OpenGLWindow("window"); });
+    registerUIElement<Window>("Window");
+    registerUIElement<Button>("Button");
 }
 
 } // namespace Vernon

@@ -11,6 +11,7 @@ pub mod geometry {
     pub mod common {
         pub mod boundbox;
     }
+    pub mod primitive;
     pub mod polygon_mesh;
 }
 
@@ -35,7 +36,14 @@ pub mod ecs {
     pub mod system;
 }
 
-pub mod scene;
+pub mod gameplay {
+    pub mod interact;
+}
+
+pub mod scene {
+    pub mod scene;
+    pub mod object;
+}
 // pub fn add(left: usize, right: usize) -> usize {
 //     left + right
 // }

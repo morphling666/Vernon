@@ -1,4 +1,5 @@
 #include "utils/fsm.h"
+#include <gtest/gtest.h>
 #include <iostream>
 #include <string>
 using namespace Vernon;
@@ -23,26 +24,53 @@ struct Event2 : public Event {
     std::string str;
 };
 
+TEST(FsmTest, FunctionalValidate) {
+    FiniteStateMachine<TestState> fsm(State0);
+    fsm.transition<Event0>(State0,
+                           [](const Event0 &event) {
+                               std::cout << "0=" << event.val << std::endl;
+                               return State0;
+                           })
+        .transition<Event1>(State0,
+                            [](const Event1 &event) {
+                                std::cout << "1=" << event.val << std::endl;
+                                return State1;
+                            })
+        .transition<Event2>(State0,
+                            [](const Event2 &event) {
+                                std::cout << "2=" << event.str << std::endl;
+                                return State2;
+                            })
+        .transition<Event0>(State1, [](const Event0 &event) {
+            std::cout << "3=" << event.val << std::endl;
+            return State0;
+        });
+    fsm.step(Event0(2));
+    fsm.step(Event1(3.5));
+    fsm.step(Event0(10));
+    fsm.step(Event2("test"));
+}
+
 int main() {
     FiniteStateMachine<TestState> fsm(State0);
-    fsm.transition(State0, Event0{}, State0,
-                   [](const Event0 &event) {
-                       std::cout << "0=" << event.val << std::endl;
-                       return true;
-                   })
-        .transition(State0, Event1{}, State1,
-                    [](const Event1 &event) {
-                        std::cout << "1=" << event.val << std::endl;
-                        return true;
-                    })
-        .transition(State0, Event2{}, State2,
-                    [](const Event2 &event) {
-                        std::cout << "2=" << event.str << std::endl;
-                        return true;
-                    })
-        .transition(State1, Event0{}, State0, [](const Event0 &event) {
+    fsm.transition<Event0>(State0,
+                           [](const Event0 &event) {
+                               std::cout << "0=" << event.val << std::endl;
+                               return State0;
+                           })
+        .transition<Event1>(State0,
+                            [](const Event1 &event) {
+                                std::cout << "1=" << event.val << std::endl;
+                                return State1;
+                            })
+        .transition<Event2>(State0,
+                            [](const Event2 &event) {
+                                std::cout << "2=" << event.str << std::endl;
+                                return State2;
+                            })
+        .transition<Event0>(State1, [](const Event0 &event) {
             std::cout << "3=" << event.val << std::endl;
-            return true;
+            return State0;
         });
     fsm.step(Event0(2));
     fsm.step(Event1(3.5));

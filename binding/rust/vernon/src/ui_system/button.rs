@@ -2,7 +2,7 @@ use crate::ui_system::ui_element::ffi;
 use crate::ui_system::ui_element::{UIElementHandle, UIElementTrait, UIElementType};
 
 pub struct Button {
-    button: cxx::SharedPtr<ffi::UIElementWrapper>,
+    button: cxx::UniquePtr<ffi::UIElementWrapper>,
     handle: UIElementHandle,
 }
 
@@ -11,7 +11,7 @@ impl UIElementTrait for Button {
     fn ui_type(&self) -> UIElementType {
         UIElementType::Button
     }
-    fn cxx_ptr(&self) -> &cxx::SharedPtr<ffi::UIElementWrapper> {
+    fn cxx_ptr(&self) -> &cxx::UniquePtr<ffi::UIElementWrapper> {
         &self.button
     }
     fn handle(&self) -> Option<UIElementHandle> {

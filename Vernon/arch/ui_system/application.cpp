@@ -71,6 +71,9 @@ Application::Application(const std::string name, int width, int height)
     // ImFont* font = io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\ArialUni.ttf", 18.0f, nullptr,
     // io.Fonts->GetGlyphRangesJapanese());
     // IM_ASSERT(font != nullptr);
+    // Setup Platform/Renderer backends
+    // ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
+    // ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
 }
 
 int Application::width() const { return main_window->width(); }
@@ -115,17 +118,15 @@ void Application::run() {
         closed_elem.clear();
         // start update ui elements
         mouse_cursor.begin();
+
+        element_map_immutable = element_map;
+        children_element_immutable = children_element;
         update(main_window->handle());
 
         ImGui::Render();
 
-        VernonOpenGLBackend.glClearColor(0.45f, 0.55f, 0.60f, 1.0);
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        for (auto it = element_map.begin(); it != element_map.end(); ++it) {
-            if (auto gl_win = std::dynamic_pointer_cast<OpenGLWindow>(it->second)) {
-                gl_win->render();
-            }
+        if (present_pass) {
+            present_pass();
         }
 
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -141,16 +142,17 @@ void Application::run() {
 }
 
 void Application::update(UIElementHandle cur_handle) {
-    if (element_map[cur_handle]->styleSheet().visible) {
-        element_map[cur_handle]->pushStyleSheet();
-        element_map[cur_handle]->begin();
-        if (children_element.count(cur_handle)) {
-            for (auto &handle : children_element[cur_handle]) {
+    if (element_map_immutable[cur_handle]->styleSheet().visible) {
+        element_map_immutable[cur_handle]->pushStyleSheet();
+        element_map_immutable[cur_handle]->begin();
+        element_map_immutable[cur_handle]->processEvent();
+        if (children_element_immutable.count(cur_handle)) {
+            for (auto &handle : children_element_immutable[cur_handle]) {
                 update(handle);
             }
         }
-        element_map[cur_handle]->end();
-        element_map[cur_handle]->popStyleSheet();
+        element_map_immutable[cur_handle]->end();
+        element_map_immutable[cur_handle]->popStyleSheet();
     }
 }
 
@@ -177,7 +179,10 @@ void Application::destroy(UIElementHandle cur_handle) {
     }
 }
 
-Application::~Application() { destroy(); }
+Application::~Application() {
+    std::cout << "app dtor" << std::endl;
+    destroy();
+}
 
 void Application::destroy() {
     ImGui_ImplOpenGL3_Shutdown();

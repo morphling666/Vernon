@@ -30,9 +30,11 @@ float BRDF::computeDiffuse(Eigen::Vector3f &normal, Geometry::Ray3f &ray) {
     return diffuse;
 }
 
-int Scene::width() const { return current_window->width(); }
+int Scene::width() const { return _framebuffer.width(); }
 
-int Scene::height() const { return current_window->height(); }
+int Scene::height() const { return _framebuffer.height(); }
+
+void Scene::resize(int width, int height) { _framebuffer.resize(width, height); }
 
 void Scene::serialize(BinarySerializer &s) {
     s << scene_name << renderMode;
@@ -349,9 +351,6 @@ void Scene::setRenderMode(int mode) {
 }
 
 void Scene::get_uv() {
-    if (!current_window)
-        return;
-
     for (auto &obj : singleton_object) {
         std::shared_ptr<Geometry::PolygonMesh> mesh =
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape());
@@ -361,9 +360,6 @@ void Scene::get_uv() {
 }
 
 void Scene::genLOD(int level) {
-    if (!current_window)
-        return;
-
     for (auto &obj : singleton_object) {
         std::shared_ptr<Geometry::PolygonMesh> mesh =
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape());
@@ -373,6 +369,8 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
+    VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
+    _framebuffer.bind();
     faceCulling(active_camera->getViewField());
     render_graph.render(this);
     if (terrain)
@@ -383,6 +381,7 @@ void Scene::render() {
     }
     if (robot)
         robot->render(this);
+    _framebuffer.unbind();
     // World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot_entity).render(this);
     // int width = 2 * current_window->width();
     // int height = 2 * current_window->height();

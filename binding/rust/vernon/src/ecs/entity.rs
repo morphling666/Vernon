@@ -7,6 +7,7 @@ use std::{
     collections::{HashMap, HashSet},
     fmt::Debug,
 };
+use crate::ecs::component::Component;
 
 //struct Entity(u64);
 pub type Entity = u64;
@@ -45,7 +46,7 @@ pub struct ArcheType {
     component_set: ComponentSet,
     storage: HashMap<TypeId, Storage>,
     drop_funcs: HashMap<TypeId, fn(*const u8)>,
-    clone_funcs: HashMap<TypeId, fn(*mut u8, *const u8)>,
+    move_funcs: HashMap<TypeId, fn(*mut u8, *const u8)>,
     storage_offset: HashMap<Entity, usize>,
     data_inited: HashMap<Entity, HashMap<TypeId, bool>>,
     free_slots: Vec<usize>,
@@ -59,26 +60,26 @@ impl ArcheType {
             component_set,
             storage: HashMap::new(),
             drop_funcs: HashMap::new(),
-            clone_funcs: HashMap::new(),
+            move_funcs: HashMap::new(),
             storage_offset: HashMap::new(),
             data_inited: HashMap::new(),
             free_slots: Vec::new(),
             max_offset: 0,
         }
     }
-    pub fn add_component<T: Debug + Clone + 'static>(&mut self) {
+    pub fn add_component<T: Component + 'static>(&mut self) {
         let tid = TypeId::of::<T>();
         let storage = Storage::new::<T>();
         self.drop_funcs.insert(tid.clone(), |addr| {
             let data = unsafe { std::ptr::read(addr as *const T) };
             drop(data);
         });
-        self.clone_funcs.insert(tid.clone(), |dst, src| unsafe {
+        self.move_funcs.insert(tid.clone(), |dst, src| unsafe {
             std::ptr::write(dst as *mut T, std::ptr::read(src as *const T));
         });
         self.storage.insert(tid, storage);
     }
-    pub fn get_component<T: Debug + Clone + 'static>(&self, entity: &Entity) -> Option<&T> {
+    pub fn get_component<T: Component + 'static>(&self, entity: &Entity) -> Option<&T> {
         let comp_id = TypeId::of::<T>();
         if let Some(st) = self.storage.get(&comp_id) {
             if !self.data_inited[entity][&comp_id] {
@@ -89,7 +90,7 @@ impl ArcheType {
         }
         None
     }
-    pub fn set_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity, data: T) {
+    pub fn set_component<T: Component + 'static>(&mut self, entity: &Entity, data: T) {
         let comp_id = TypeId::of::<T>();
         if let Some(st) = self.storage.get_mut(&comp_id) {
             let offset = self.storage_offset.get(entity).unwrap();
@@ -100,7 +101,7 @@ impl ArcheType {
             *type_to_init.get_mut(&comp_id).unwrap() = true;
         }
     }
-    pub fn has_component<T: Debug + Clone + 'static>(&self) -> bool {
+    pub fn has_component<T: Component + 'static>(&self) -> bool {
         self.storage.contains_key(&TypeId::of::<T>())
     }
     fn add_entity(&mut self, entity: &Entity) {
@@ -322,20 +323,20 @@ impl EntityManager {
         self.next_entity += num as u64;
         entities
     }
-    pub fn get_component<T: Debug + Clone + 'static>(&self, entity: &Entity) -> Option<&T> {
+    pub fn get_component<T: Component + 'static>(&self, entity: &Entity) -> Option<&T> {
         if let Some(archetype_id) = self.entity_arche_map.get(&entity) {
             let arche_type = self.arche_type_map.get(archetype_id).unwrap();
             return arche_type.get_component::<T>(entity);
         }
         None
     }
-    pub fn set_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity, data: T) {
+    pub fn set_component<T: Component + 'static>(&mut self, entity: &Entity, data: T) {
         if let Some(archetype_id) = self.entity_arche_map.get(&entity) {
             let arche_type = self.arche_type_map.get_mut(archetype_id).unwrap();
             arche_type.set_component::<T>(entity, data);
         }
     }
-    pub fn add_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity) {
+    pub fn add_component<T: Component + 'static>(&mut self, entity: &Entity) {
         if !self.has_component::<T>(entity) {
             if self.entity_arche_map.contains_key(entity) {
                 let archetype_id = *self.entity_arche_map.get(&entity).unwrap();
@@ -372,7 +373,7 @@ impl EntityManager {
                     for (comp_id, storage) in new_archetype.storage.iter() {
                         if inited_comp.contains(comp_id) {
                             let new_storage = new_archetype.storage.get(comp_id).unwrap();
-                            new_archetype.clone_funcs.get(comp_id).unwrap()(
+                            new_archetype.move_funcs.get(comp_id).unwrap()(
                                 new_storage.get_mut_ptr(new_offset),
                                 old_offset_map[comp_id],
                             );
@@ -395,7 +396,7 @@ impl EntityManager {
                     let old_offset = old_archetype.get_storage_offset(entity).unwrap();
                     // copy drop and clone function to new archetype
                     new_archetype.drop_funcs = old_archetype.drop_funcs.clone();
-                    new_archetype.clone_funcs = old_archetype.clone_funcs.clone();
+                    new_archetype.move_funcs = old_archetype.move_funcs.clone();
                     // init storage and drop function of new component
                     new_archetype.add_component::<T>();
                     new_archetype.add_entity(entity);
@@ -410,7 +411,7 @@ impl EntityManager {
                         if old_archetype.data_inited[entity][comp_id] {
                             // mark new data is inited
                             // let type_to_init = new_archetype.data_inited.get_mut(entity).unwrap();
-                            new_archetype.clone_funcs.get(comp_id).unwrap()(
+                            new_archetype.move_funcs.get(comp_id).unwrap()(
                                 new_storage.get_mut_ptr(new_offset),
                                 storage.get_ptr(old_offset),
                             );
@@ -432,7 +433,7 @@ impl EntityManager {
             }
         }
     }
-    pub fn remove_component<T: Debug + Clone + 'static>(&mut self, entity: &Entity) {
+    pub fn remove_component<T: Component + 'static>(&mut self, entity: &Entity) {
         if self.has_component::<T>(entity) {
             if self.entity_arche_map.contains_key(entity) {
                 let archetype_id = *self.entity_arche_map.get(&entity).unwrap();
@@ -472,7 +473,7 @@ impl EntityManager {
                     for (comp_id, storage) in new_archetype.storage.iter() {
                         if inited_comp.contains(comp_id) {
                             let new_storage = new_archetype.storage.get(comp_id).unwrap();
-                            new_archetype.clone_funcs.get(comp_id).unwrap()(
+                            new_archetype.move_funcs.get(comp_id).unwrap()(
                                 new_storage.get_mut_ptr(new_offset),
                                 old_offset_map[comp_id],
                             );
@@ -495,9 +496,9 @@ impl EntityManager {
                     let old_offset = old_archetype.get_storage_offset(entity).unwrap();
                     // copy drop and clone function to new archetype
                     new_archetype.drop_funcs = old_archetype.drop_funcs.clone();
-                    new_archetype.clone_funcs = old_archetype.clone_funcs.clone();
+                    new_archetype.move_funcs = old_archetype.move_funcs.clone();
                     new_archetype.drop_funcs.remove(&removed_comp_id);
-                    new_archetype.clone_funcs.remove(&removed_comp_id);
+                    new_archetype.move_funcs.remove(&removed_comp_id);
                     // init storage and drop function of new component
                     // new_archetype.add_component::<T>();
                     new_archetype.add_entity(entity);
@@ -514,7 +515,7 @@ impl EntityManager {
                                 // mark new data is inited
                                 let type_to_init =
                                     new_archetype.data_inited.get_mut(entity).unwrap();
-                                new_archetype.clone_funcs.get(comp_id).unwrap()(
+                                new_archetype.move_funcs.get(comp_id).unwrap()(
                                     new_storage.get_mut_ptr(new_offset),
                                     storage.get_ptr(old_offset),
                                 );
@@ -537,7 +538,7 @@ impl EntityManager {
             }
         }
     }
-    pub fn has_component<T: Debug + Clone + 'static>(&self, entity: &Entity) -> bool {
+    pub fn has_component<T: Component + 'static>(&self, entity: &Entity) -> bool {
         if let Some(archetype_id) = self.entity_arche_map.get(entity) {
             let arche_type = self.arche_type_map.get(archetype_id).unwrap();
             return arche_type.has_component::<T>();
@@ -563,6 +564,8 @@ impl EntityManager {
 #[cfg(test)]
 mod tests {
     use crate::ecs::entity::{self, ArcheType, ComponentSet, EntityManager};
+    use crate::ecs::component::Component;
+    use vmacro::Component;
     use std::{
         alloc::Layout,
         any::{Any, TypeId},
@@ -570,7 +573,7 @@ mod tests {
         hash::Hash,
     };
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug)]
     struct A {
         a: String,
     }
@@ -579,7 +582,7 @@ mod tests {
             println!("drop A");
         }
     }
-    #[derive(Debug, Clone)]
+    #[derive(Debug)]
     struct B {
         b: i32,
     }
@@ -588,7 +591,7 @@ mod tests {
             println!("drop B");
         }
     }
-    #[derive(Debug, Clone)]
+    #[derive(Debug)]
     struct C {
         c: f32,
     }

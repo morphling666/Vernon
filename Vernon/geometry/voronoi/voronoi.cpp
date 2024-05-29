@@ -95,12 +95,12 @@ Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<V
 
 Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) { return nullptr; }
 
-void Voronoi::drawPoints(VisualWindow *window, Render::Shader &shader) {
+void Voronoi::drawPoints(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
     size_t n = points_map.size();
     GLfloat *point = new GLfloat[3 * n];
     int i = 0;
-    int width = window->width();
-    int height = window->height();
+    int width = framebuffer.width();
+    int height = framebuffer.height();
     // shader.bind();
     for (auto it = points_map.begin(); it != points_map.end(); ++it) {
         point[3 * i] = it->first.x() / width;
@@ -124,9 +124,9 @@ void Voronoi::drawPoints(VisualWindow *window, Render::Shader &shader) {
     delete[] point;
 }
 
-void Voronoi::draw(VisualWindow *window, Render::Shader &shader) {
-    int width = window->width();
-    int height = window->height();
+void Voronoi::draw(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
+    int width = framebuffer.width();
+    int height = framebuffer.height();
     DelaunayMesh->scalePoints(width, height);
     VoronoiMesh->scalePoints(width, height);
     // if (display_mode & DELAUNAY)
@@ -139,10 +139,10 @@ void Voronoi::setDisplay(bool is_displayed, int mode) {
     display_mode = is_displayed ? (display_mode | mode) : (~mode & display_mode);
 }
 
-void Voronoi::drawBeachLine(VisualWindow *window, Render::Shader &shader) {
+void Voronoi::drawBeachLine(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
     size_t n = node_list.size();
-    int width = window->width();
-    int height = window->height();
+    int width = framebuffer.width();
+    int height = framebuffer.height();
     vector<GLfloat> lines;
     for (int i = 0; i < n; ++i) {
         Parabola p = node_list[i]->value;
@@ -611,10 +611,10 @@ void Voronoi::applyConstrainEdges(std::unordered_set<UndirectedEdge, UndirectedE
     DelaunayMesh->meshFinalized();
 }
 
-void Voronoi::genRandomPoint(VisualWindow *window, size_t number) {
+void Voronoi::genRandomPoint(const Render::FrameBuffer &framebuffer, size_t number) {
     points_map.clear();
-    int screenWidth = window->width();
-    int screenHeight = window->height();
+    int screenWidth = framebuffer.width();
+    int screenHeight = framebuffer.height();
     srand((unsigned)time(NULL));
     for (int i = 0; i < number; ++i) {
         float x = (float)(rand() % (2 * screenWidth) - screenWidth);
