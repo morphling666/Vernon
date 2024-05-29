@@ -12,6 +12,7 @@ public:
     void loadImage(const std::string &img_path);
     void resize(float width, float height);
     void begin() override;
+    ~MouseCursor();
 
 protected:
     Render::Texture2D _texture;

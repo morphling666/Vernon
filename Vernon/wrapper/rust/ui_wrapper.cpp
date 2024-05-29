@@ -24,7 +24,7 @@ public:
 };
 
 ApplicationWrapper::ApplicationWrapper(const std::string &name)
-    : _impl(std::make_unique<ApplicationWrapper::AppImpl>(name)) {}
+    : _impl(std::make_shared<ApplicationWrapper::AppImpl>(name)) {}
 
 void ApplicationWrapper::add_ui_system(const App &app, rust::Fn<void(const App &)> ui_loader) const {
     _impl->app.addUILoader([ui_loader, &app]() { ui_loader(app); });
@@ -32,8 +32,8 @@ void ApplicationWrapper::add_ui_system(const App &app, rust::Fn<void(const App &
 
 void ApplicationWrapper::reload_toggle() const { _impl->app.reloadToggle(); }
 
-std::int32_t ApplicationWrapper::build_window(const std::shared_ptr<UIElementWrapper> &window, int dock_id) const {
-    if (auto win = std::dynamic_pointer_cast<Window>(window->cast()))
+std::int32_t ApplicationWrapper::build_window(const std::unique_ptr<UIElementWrapper> &window, int dock_id) const {
+    if (auto win = std::dynamic_pointer_cast<Window>(window->get_element()))
         return _impl->app.buildWindow(win, dock_id);
     return -1;
 }
@@ -48,7 +48,7 @@ void ApplicationWrapper::close(std::int32_t handle) const {
 
 void ApplicationWrapper::run() const { _impl->app.run(); }
 
-std::shared_ptr<ApplicationWrapper> new_application(rust::Str name) {
-    return std::make_shared<ApplicationWrapper>(rustStr2stdString(name));
+std::unique_ptr<ApplicationWrapper> new_application(rust::Str name) {
+    return std::make_unique<ApplicationWrapper>(rustStr2stdString(name));
 }
 } // namespace Vernon

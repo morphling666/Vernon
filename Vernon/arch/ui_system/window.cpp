@@ -14,22 +14,7 @@ namespace Vernon {
 
 Window::Window() : Window("") {}
 
-Window::Window(const std::string &name) : Widget(name), _flags(0), hide_tabbar(false) { applyDefaultEventHandler(); }
-
-void Window::applyDefaultEventHandler() {
-    addEventHandler<PaintEvent>([this](const PaintEvent &event) {
-        if (_texture.valid) {
-            Painter painter;
-            painter.fillRectImage(Rectangle(global_pos, global_pos + _size), _texture);
-            // ImGui::GetWindowDrawList()->AddImage(
-            //     reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(global_pos.x(), global_pos.y()),
-            //     ImVec2(global_pos.x() + _size.x(), global_pos.y() + _size.y()), ImVec2(0, 1), ImVec2(1, 0));
-            // ImGui::GetWindowDrawList()->AddImage(
-            //     reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(global_pos.x(), global_pos.y()),
-            //     ImVec2(global_pos.x() + _size.x(), global_pos.y() + _size.y()));
-        }
-    });
-}
+Window::Window(const std::string &name) : Widget(name), _flags(0), hide_tabbar(false) {}
 
 void Window::popStyleSheet() {}
 
@@ -58,11 +43,28 @@ void Window::begin() {
     updateElementSize();
     ImGuiIO &io = ImGui::GetIO();
     // event-driven handler
-    MouseEvent mouse_event(NoModifier, NoButton, NoAction, Eigen::Vector2f(io.MousePos.x, io.MousePos.y));
-    if (ImGui::IsWindowHovered()) {
-        mouse_event.action() = MouseMove;
+    if (ImGui::IsWindowFocused()) {
+        for (int i = 0; i < IM_ARRAYSIZE(io.KeysDown); i++) {
+            if (io.KeysDown[i]) {
+                // Utils::println("key {} is down", i);
+            }
+        }
+        if (io.KeyCtrl) {
+            Utils::println("ctrl is down");
+        }
+        if (io.KeyShift) {
+            Utils::println("shift is down");
+        }
+        if (io.KeyAlt) {
+            Utils::println("shift is down");
+        }
+        if (io.KeySuper) {
+            Utils::println("super is down");
+        }
     }
-    emit<MouseEvent>(mouse_event);
+    if (ImGui::IsWindowHovered()) {
+        emit<MouseEvent>(MouseEvent(NoModifier, NoButton, MouseMove, Eigen::Vector2f(io.MousePos.x, io.MousePos.y)));
+    }
     if (ImGui::BeginDragDropTargetCustom(
             ImRect(global_pos.x(), global_pos.y(), global_pos.x() + _size.x(), global_pos.y() + _size.y()),
             ImGui::GetID(_name.c_str()))) {
@@ -71,10 +73,6 @@ void Window::begin() {
     }
     emit<PaintEvent>(PaintEvent{this});
 }
-
-void Window::loadImage(const std::string &img) { _texture.createTexture(img, GL_RGB, GL_UNSIGNED_BYTE); }
-
-void Window::bindTexture(const Render::Texture2D &texture) { _texture = texture; }
 
 void Window::updateElementPos() {
     global_pos.x() = ImGui::GetWindowPos().x;
@@ -238,43 +236,6 @@ void MainWindow::begin() {
 void MainWindow::destroy() {
     glfwDestroyWindow(_window);
     glfwTerminate();
-}
-
-OpenGLWindow::OpenGLWindow(const std::string &name) : Window(name), framebuffer(1280, 720) {
-    render_callback = [this]() {
-        glClearColor(0.3, 0.3, 0.3, 1.0);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-    _texture.texture_id = framebuffer.texture();
-    _texture.valid = true;
-}
-
-void OpenGLWindow::drawOnViewPort() {
-    VernonOpenGLBackend.glViewport(global_pos.x(), global_pos.y(), _size.x() * 2, _size.y() * 2);
-}
-
-void OpenGLWindow::render() {
-    // framebuffer.resize(1280, 720);
-    // framebuffer.resize(size.x(), size.y());
-    glViewport(0, 0, 1280, 720);
-    // drawOnViewPort();
-    framebuffer.bind();
-    render_callback();
-    framebuffer.unbind();
-}
-
-Image::Image(const std::string &img_path) : UIElement() { _texture.createTexture(img_path, GL_RGBA, GL_UNSIGNED_BYTE); }
-
-void Image::pushStyleSheet() {
-    UIElement::pushStyleSheet();
-    ImGui::SetCursorPos(ImVec2(local_pos.x(), local_pos.y()));
-}
-
-void Image::begin() {
-    ImGui::Image(reinterpret_cast<ImTextureID>(_texture.texture_id), ImVec2(_size.x(), _size.y()));
-    updateElementPos();
-    updateElementSize();
-    emit<PaintEvent>(PaintEvent{this});
 }
 
 DockSpace::DockSpace() : UIElement() {}

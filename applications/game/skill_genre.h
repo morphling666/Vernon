@@ -124,10 +124,7 @@ struct PenetrateGenre : public SkillGenre {
 
 class SkillGenreLibrary {
 public:
-    static SkillGenreLibrary &instance() {
-        static SkillGenreLibrary factory;
-        return factory;
-    }
+    SkillGenreLibrary();
     void registerSkillGenre(SkillGenreType type, std::function<std::shared_ptr<SkillGenre>()> ctor);
     template <typename T> std::shared_ptr<T> createSkillGenre(SkillGenreType type) {
         if (ctors.count(type)) {
@@ -142,7 +139,6 @@ public:
     }
 
 private:
-    SkillGenreLibrary();
     std::unordered_map<SkillGenreType, std::function<std::shared_ptr<SkillGenre>()>> ctors;
 };
 

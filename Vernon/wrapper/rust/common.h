@@ -11,6 +11,10 @@ namespace Vernon {
 
 inline std::string rustStr2stdString(const rust::Str &str) { return std::string(str.begin(), str.end()); }
 
+template <typename T> inline std::vector<T> rustSlice2stdVector(const rust::Slice<const T> &slice) {
+    return std::vector<T>(slice.begin(), slice.end());
+}
+
 class AnyWrapperImpl {
 public:
     template <typename T> void init(T *obj) {

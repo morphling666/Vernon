@@ -22,8 +22,7 @@ enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 class Scene {
 public:
-    Scene(VisualWindow *window = nullptr) {
-        current_window = window;
+    Scene() {
         renderMode = ENABLE_FACE;
         enableGlobalIllumination = false;
         active_camera = nullptr;
@@ -32,8 +31,8 @@ public:
     const std::string &name() const { return scene_name; }
     int width() const;
     int height() const;
-    VisualWindow *getWindow() { return current_window; }
-    void setCurrentWindow(VisualWindow *window) { current_window = window; }
+    const Render::FrameBuffer &framebuffer() const { return _framebuffer; }
+    void resize(int width, int height);
     // save scene
     void serialize(BinarySerializer &s);
     // restore scene
@@ -178,7 +177,7 @@ private:
     int renderMode;
     bool enableGlobalIllumination;
 
-    VisualWindow *current_window;
+    Render::FrameBuffer _framebuffer;
     // objects
     std::unordered_map<std::string, int> obj_name_to_index;
     std::unordered_map<int, std::shared_ptr<Geometry::Object>> singleton_object;

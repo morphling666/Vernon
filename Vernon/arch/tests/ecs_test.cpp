@@ -1,4 +1,4 @@
-#include "arch/ecs/entity_manager.h"
+#include "arch/ecs_old/entity_manager.h"
 #include <iostream>
 
 struct A : public Vernon::ECS::Component {

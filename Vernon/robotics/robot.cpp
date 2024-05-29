@@ -41,41 +41,40 @@ void Robot::step(float delta_t) {
     // setJointForce(_controller->calcJointForce());
 }
 
-using RobotArche = ECS::ArcheType<Configuration, PhysicsEngine::Kinematics::Skeleton, PhysicsEngine::MultiBody>;
+// using RobotArche = ECS::ArcheType<Configuration, PhysicsEngine::Kinematics::Skeleton, PhysicsEngine::MultiBody>;
 
-ECS::Entity RobotSystem::addRobot(const std::string &filename) {
-    Robotics::URDFLoader loader(filename);
-    ECS::Entity robot = _manager->createEntity<RobotArche>();
-    PhysicsEngine::Kinematics::Skeleton &skeleton = _manager->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
-    loader >> skeleton;
-    int dof = skeleton.degreeOfFreedom();
-    PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
-    multibody.setSkeleton(&skeleton);
-    _manager->getComponent<Robotics::Configuration>(robot).state_vector.resize(dof);
-    _manager->getComponent<Robotics::Configuration>(robot).state_vector.setZero();
-    Eigen::VectorXf x(2 * dof);
-    x.setZero();
-    // x(1) = PI / 3;
-    x(2) = -PI / 24;
-    x(3) = PI / 12;
-    setStateVector(robot, x);
-    return robot;
-}
+// ECS::Entity RobotSystem::addRobot(const std::string &filename) {
+//     Robotics::URDFLoader loader(filename);
+//     ECS::Entity robot = _manager->createEntity<RobotArche>();
+//     PhysicsEngine::Kinematics::Skeleton &skeleton =
+//     _manager->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot); loader >> skeleton; int dof =
+//     skeleton.degreeOfFreedom(); PhysicsEngine::MultiBody &multibody =
+//     _manager->getComponent<PhysicsEngine::MultiBody>(robot); multibody.setSkeleton(&skeleton);
+//     _manager->getComponent<Robotics::Configuration>(robot).state_vector.resize(dof);
+//     _manager->getComponent<Robotics::Configuration>(robot).state_vector.setZero();
+//     Eigen::VectorXf x(2 * dof);
+//     x.setZero();
+//     // x(1) = PI / 3;
+//     x(2) = -PI / 24;
+//     x(3) = PI / 12;
+//     setStateVector(robot, x);
+//     return robot;
+// }
 
-void RobotSystem::setStateVector(ECS::Entity robot, const Eigen::VectorXf &x) {
-    PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
-    int dof = multibody.skeleton()->degreeOfFreedom();
-    multibody.jointPosition() = x.block(0, 0, dof, 1);
-    multibody.jointVelocity() = x.block(dof, 0, dof, 1);
-    multibody.updateConfiguration(x.block(0, 0, dof, 1));
-    multibody.initializeState();
-}
+// void RobotSystem::setStateVector(ECS::Entity robot, const Eigen::VectorXf &x) {
+//     PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
+//     int dof = multibody.skeleton()->degreeOfFreedom();
+//     multibody.jointPosition() = x.block(0, 0, dof, 1);
+//     multibody.jointVelocity() = x.block(dof, 0, dof, 1);
+//     multibody.updateConfiguration(x.block(0, 0, dof, 1));
+//     multibody.initializeState();
+// }
 
-void RobotSystem::setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau) {
-    PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
-    int dof = multibody.skeleton()->degreeOfFreedom();
-    multibody.jointForce() = tau;
-}
+// void RobotSystem::setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau) {
+//     PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
+//     int dof = multibody.skeleton()->degreeOfFreedom();
+//     multibody.jointForce() = tau;
+// }
 
 } // namespace Robotics
 } // namespace Vernon

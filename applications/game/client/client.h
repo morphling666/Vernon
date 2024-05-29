@@ -6,84 +6,117 @@
 #include "scene.h"
 #include "skill_genre.h"
 
-struct PickHeroEvent : public Vernon::Event {
-    PickHeroEvent() { encoding = 0; }
-    PickHeroEvent(const std::string &pname, HeroType t) : PickHeroEvent() {
-        player_name = pname;
-        type = t;
-    }
+struct PickHeroEvent {
     std::string player_name;
     HeroType type;
 };
 
-struct PickSkillEvent : public Vernon::Event {
-    PickSkillEvent() { encoding = 1; }
-    PickSkillEvent(SkillType t) : PickSkillEvent() { type = t; }
+struct PickSkillEvent {
     SkillType type;
 };
 
-struct PrepareEndEvent : public Vernon::Event {
-    PrepareEndEvent() { encoding = 2; }
-    PrepareEndEvent(bool end) : PrepareEndEvent() { time_out = end; }
+struct PrepareTimeout {};
+
+struct PrepareEndEvent {
     bool time_out;
 };
 
-struct FightEndEvent : public Vernon::Event {
-    FightEndEvent() { encoding = 3; }
-    FightEndEvent(bool end) : FightEndEvent() { time_out = end; }
+struct FightEndEvent {
     bool time_out;
 };
 
-struct GameEndEvent : public Vernon::Event {
-    GameEndEvent() { encoding = 4; }
-    GameEndEvent(bool end) : GameEndEvent() { game_end = end; }
+struct TickUpdate {
+    std::chrono::duration<double> elapsed;
+};
+
+struct GameEndEvent {
+    GameEndEvent(bool end) { game_end = end; }
     bool game_end;
 };
+struct BattleResult {
+    bool end() const { return true; }
+    int fire_gain = 0;
+    bool is_hit = false;
+    bool is_avoid = false;
+    int hp_loss = 0;
+    int hp_gain = 0;
+    int player_hp = 0;
+    int other_hp = 0;
+    int winnder = -1;
+};
 
-struct LogicFrame {
-    int health_loss;
-    int time_step;
+struct BattleLogicFrame {
+    std::chrono::duration<double> start_time;
+    BattleResult results;
+};
+
+struct RoundInfo {
+    std::shared_ptr<Hero> enermy;
+    int winner = -1;
+};
+
+enum BattleState { InBattle, BattleEnd };
+
+struct BattleEvent {
+
+    bool mana_full;
 };
 
 namespace Vernon {
 
+inline std::string assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
+
 class Client : public Application {
 public:
+    friend class PrepareUI;
     Client(const std::string &name);
     std::string &name() { return _name; }
     const std::string &name() const { return _name; }
     void sceneSetup();
-    void skillGenreInit(const std::shared_ptr<Window> &pick_win);
-    void battleInit(const std::shared_ptr<Window> &pick_win);
+    void skillGenreInit();
+    void battleInit();
+    void battle();
     void clearResource();
     ~Client();
 
 private:
+    void battleFsmInit();
     void updateHierarchy();
-    bool cameraPositionMove(Direction dir);
-    bool cameraFocusMove(const Eigen::Vector2f &screen_pos);
-    bool cameraViewScale(const Eigen::Vector2f &delta);
-    bool gameStart();
+    void battleRender();
+    BattleLogicFrame logicFrameLerp(float t, BattleLogicFrame &prev, BattleLogicFrame &next);
+    GameState gameStart();
     bool gameEnd();
     void roundBegin();
     std::unique_ptr<Scene> scene;
-    std::unique_ptr<ClientProxy> _proxy;
+    SkillGenreLibrary genre_lib;
+
     std::unique_ptr<Player> _player;
     std::string _name;
-    OpenGLWindow *window;
     std::shared_ptr<Window> game_window;
     FiniteStateMachine<GameState> fsm;
     std::function<void()> default_render;
-    std::vector<LogicFrame> logic_frame;
+
     int hero_num;
     float _time_step = 20.0f;
     float timestamp = 0;
     bool in_game = false;
     int round = 0;
+    int cur_frame;
+    FiniteStateMachine<BattleState> battle_fsm;
+    std::queue<std::function<void()>> event_queue;
+    Utils::Tick prepare_tick;
+    // bool prepare_start = false;
+
     std::vector<SkillType> cur_cards;
-    Eigen::Vector2f prev_cursor_pos;
-    Eigen::Vector2f cur_cursor_pos;
-    std::string assets_base_dir;
+    std::unordered_map<SkillType, std::shared_ptr<Button>> skill_cards;
+    Utils::LogicTick logic_battle_tick;
+    Utils::Tick battle_tick;
+    bool battle_end;
+    float logic_frame_step;
+    std::unordered_map<int, std::shared_ptr<Hero>> enermys;
+    std::unordered_map<int, std::vector<BattleLogicFrame>> battle_logic_frame;
+    std::vector<RoundInfo> round_info;
+    std::vector<bool> battle_result;
     std::string header_hint;
     std::unordered_map<SkillGenreType, std::string> genre_img_path;
     // enable genre

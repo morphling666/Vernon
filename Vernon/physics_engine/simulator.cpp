@@ -29,9 +29,9 @@ void PhysicsSimulator::advance(float total_time) {
 
 void PhysicsSimulator::handleCollision() {}
 
-void PhysicsSimulator::addEntity(ECS::Entity entity) { entities.insert(entity); }
+// void PhysicsSimulator::addEntity(ECS::Entity entity) { entities.insert(entity); }
 
-void PhysicsSimulator::removeEntity(ECS::Entity entity) { entities.erase(entity); }
+// void PhysicsSimulator::removeEntity(ECS::Entity entity) { entities.erase(entity); }
 
 void PhysicsSimulator::collisionDetection() {}
 

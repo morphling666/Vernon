@@ -57,7 +57,7 @@ macro_rules! aabb_impl {
 aabb_impl!(f32, 2);
 aabb_impl!(f32, 3);
 
-struct Ray<T, const D: usize>
+pub struct Ray<T, const D: usize>
 where
     T: nalgebra::Scalar + num::Float,
 {
@@ -77,7 +77,7 @@ where
     }
 }
 
-struct IntersectInfo<T>
+pub struct IntersectInfo<T>
 where
     T: nalgebra::Scalar + num::Float,
 {
@@ -85,7 +85,7 @@ where
     distance: T,
 }
 
-struct CollideInfo<T, const D: usize>
+pub struct CollideInfo<T, const D: usize>
 where
     T: nalgebra::Scalar + num::Float,
 {
@@ -93,7 +93,7 @@ where
     distance: SVector<T, D>,
 }
 
-pub trait BoundTrait<T, const D: usize>
+pub trait Bound<T, const D: usize>
 where
     T: nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd,
 {
@@ -126,16 +126,16 @@ where
     }
 }
 
-trait ColliderTrait<T, const D: usize>
+pub trait Collider<T, const D: usize>
 where
     T: nalgebra::Scalar + num::Float,
 {
     fn intersect(&self, ray: &Ray<T, D>) -> IntersectInfo<T>;
-    fn collide(&self, bound: &dyn ColliderTrait<T, D>) -> CollideInfo<T, D>;
+    fn collide(&self, bound: &dyn Collider<T, D>) -> CollideInfo<T, D>;
     fn collide_with_aabb(&self, aabb: &BoundBox<T, D>) -> CollideInfo<T, D>;
 }
 
-impl<T, const D: usize> BoundTrait<T, D> for BoundBox<T, D>
+impl<T, const D: usize> Bound<T, D> for BoundBox<T, D>
 where
     T: nalgebra::Scalar + num::Num + Copy + PartialEq + PartialOrd,
 {
@@ -152,7 +152,7 @@ where
     }
 }
 
-impl<T, const D: usize> ColliderTrait<T, D> for BoundBox<T, D>
+impl<T, const D: usize> Collider<T, D> for BoundBox<T, D>
 where
     T: nalgebra::Scalar + num::Float,
 {
@@ -162,7 +162,7 @@ where
             distance: T::zero(),
         }
     }
-    fn collide(&self, bound: &dyn ColliderTrait<T, D>) -> CollideInfo<T, D> {
+    fn collide(&self, bound: &dyn Collider<T, D>) -> CollideInfo<T, D> {
         bound.collide_with_aabb(self)
     }
     fn collide_with_aabb(&self, aabb: &BoundBox<T, D>) -> CollideInfo<T, D> {
@@ -174,9 +174,11 @@ where
 }
 
 pub type Rectangle = AABB2f32;
+pub type Ray3f = Ray<f32, 3>;
+pub type IntersectInfof = IntersectInfo<f32>;
 
 pub fn collider_test() {
-    let mut bound_vector: Vec<Box<dyn ColliderTrait<f32, 3>>> = vec![];
+    let mut bound_vector: Vec<Box<dyn Collider<f32, 3>>> = vec![];
     for i in 0..5 {
         let i_f32 = i as f32;
         let min_pos: SVector<f32, 3> = Vector3::new(i_f32, i_f32, i_f32);

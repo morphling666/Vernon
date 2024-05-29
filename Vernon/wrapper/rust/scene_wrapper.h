@@ -6,9 +6,11 @@
 
 namespace Vernon {
 
+class ObjectWrapper;
 class SceneWrapper {
 public:
     SceneWrapper();
+    size_t add_object(const std::unique_ptr<ObjectWrapper> &object) const;
 
 private:
     class SceneWrapperImpl;

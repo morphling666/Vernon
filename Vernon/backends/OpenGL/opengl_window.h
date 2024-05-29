@@ -9,7 +9,6 @@
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <GLES2/gl2.h>
 #endif
-#include "arch/ui_system/window.h"
 
 #endif
 
@@ -18,9 +17,6 @@ namespace Vernon {
 #ifdef USE_QT_BACKEDN
 
 typedef QOpenGLWidget VisualWindow;
-
-#else
-typedef OpenGLWindow VisualWindow;
 
 #endif
 
