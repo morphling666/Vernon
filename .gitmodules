@@ -8,3 +8,9 @@
 [submodule "Vernon/external/nlopt"]
 	path = Vernon/external/nlopt
 	url = https://github.com/stevengj/nlopt.git
+[submodule "Vernon/external/tinyxml2"]
+	path = Vernon/external/tinyxml2
+	url = https://github.com/leethomason/tinyxml2.git
+[submodule "Vernon/external/jsoncpp"]
+	path = Vernon/external/jsoncpp
+	url = https://github.com/open-source-parsers/jsoncpp.git

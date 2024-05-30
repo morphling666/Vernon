@@ -26,6 +26,8 @@ include_directories(Vernon)
 include_directories(Vernon/external/imgui)
 include_directories(Vernon/external/imgui/backends)
 include_directories(Vernon/external/stb)
+include_directories(Vernon/external/tinyxml2)
+include_directories(Vernon/external/jsoncpp/include)
 include_directories(binding/rust/vernon/target/cxxbridge)
 
 find_package(OpenCV 4 REQUIRED)
@@ -39,13 +41,13 @@ if (WIN32)
 elseif(APPLE)
     include_directories(/usr/local/include)
     include_directories(${OpenCV_INCLUDE_DIRS})
-    include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
-    include_directories(/usr/local/Cellar/tinyxml2/10.0.0/include)
+    # include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
+    # include_directories(/usr/local/Cellar/tinyxml2/10.0.0/include)
 
     link_directories(/usr/local/lib)
-    link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
     link_directories(/usr/local/Cellar/opencv/4.9.0_4/lib)
-    link_directories(/usr/local/Cellar/tinyxml2/10.0.0/lib)
+    # link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
+    # link_directories(/usr/local/Cellar/tinyxml2/10.0.0/lib)
     if (NOT ${EDITOR})
         find_library(OpenGLLIB OpenGL)
         find_library(CocoaLIB Cocoa)
@@ -70,6 +72,8 @@ add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/arch)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
+add_subdirectory(Vernon/external/tinyxml2)
+add_subdirectory(Vernon/external/jsoncpp)
 
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
@@ -150,12 +154,12 @@ elseif(APPLE)
 endif()
 
 add_subdirectory(applications/game)
-add_subdirectory(applications/robot_simulator)
+# add_subdirectory(applications/robot_simulator)
 
 # create target for Makefile, eg. make lib, make game and etc.
 add_custom_target(lib DEPENDS VCore)
 add_custom_target(game DEPENDS Game)
-add_custom_target(robot_sim DEPENDS robot_simulator)
+# add_custom_target(robot_sim DEPENDS robot_simulator)
 
 enable_testing()
 
@@ -165,7 +169,8 @@ add_subdirectory(Vernon/logger/tests)
 add_subdirectory(Vernon/geometry/tests)
 add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
+add_subdirectory(Vernon/scene/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests)
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
 

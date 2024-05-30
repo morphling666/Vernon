@@ -13,6 +13,6 @@ protected:
 };
 
 TEST_F(GLTFTest, GLTFLoad) {
-    string name = "../models/cave/cave.gltf";
+    string name = vernon_base_dir + "assets/models/cave/cave.gltf";
     gltf.loadGLTF(name);
 }
