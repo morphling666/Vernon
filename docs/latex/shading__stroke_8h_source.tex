@@ -1,0 +1,40 @@
+\doxysection{shading\+\_\+stroke.\+h}
+\hypertarget{shading__stroke_8h_source}{}\label{shading__stroke_8h_source}\index{Vernon/stroke/shading\_stroke.h@{Vernon/stroke/shading\_stroke.h}}
+\mbox{\hyperlink{shading__stroke_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ SHADING\_STROKE}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ SHADING\_STROKE}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{stroke_8h}{stroke.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{class\ }ShadingStroke\ :\ \textcolor{keyword}{public}\ Stroke\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00010\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a10c037bdb3f79648f29f15da4ba2a6c6}{ShadingStroke}}(Scene\ *sc);}
+\DoxyCodeLine{00011\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a10c037bdb3f79648f29f15da4ba2a6c6}{ShadingStroke}}(Scene\ *sc,\ \textcolor{keyword}{const}\ std::string\ \&tex\_path);}
+\DoxyCodeLine{00012\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a10c037bdb3f79648f29f15da4ba2a6c6}{ShadingStroke}}(Scene\ *sc,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_vernon_a40a4ac7d289473670e7660530fddae81}{Color}}\ \&color);}
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_aab512dac7a5c835fa0c053223f50f058}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00014\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a23b23a473970641895e519df84b1ed84}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00015\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a30975929aa6dde5864538d31c5b17ad0}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00016\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_ad37ec812456247058602949da4430a8f}{\string~ShadingStroke}}();}
+\DoxyCodeLine{00017\ }
+\DoxyCodeLine{00018\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a20e857bf851067931b37afa878f655b0}{display\_valid\_region}}();}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_acf971ba7cbd5e8783a93916f70455f20}{strokeParameterize}}();}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_aa8d41e809719e0200f75878377e7fc94}{updateParameterization}}(std::unordered\_map<int,\ bool>\ \&boundry\_vertex);}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a6ee3b82bacf8510e72a9c076583e7a4f}{uvValid}}(Eigen::Vector2f\ \&uv);}
+\DoxyCodeLine{00023\ \ \ \ \ TextureEntry\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a12a9f3c055651a5da09e73e6f4ba6845}{texture}};}
+\DoxyCodeLine{00024\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a36a83ecc59aa3649ea49d89c49b70379}{stroke\_face\_index}};}
+\DoxyCodeLine{00025\ \ \ \ \ std::unordered\_map<int,\ ExponentialMap>\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a9b7f4c67337096da63c833cfac957b60}{stroke\_local\_coord}};}
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{comment}{//\ [min\_u,\ max\_u]}}
+\DoxyCodeLine{00027\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a48bdc6b4102a91af349d6da1a272334d}{u\_range}};}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{comment}{//\ [min\_v,\ max\_v]}}
+\DoxyCodeLine{00029\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a173d7b3d50185ba74f2f7316b5170086}{v\_range}};}
+\DoxyCodeLine{00030\ \};}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

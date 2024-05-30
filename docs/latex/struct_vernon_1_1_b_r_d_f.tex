@@ -1,0 +1,56 @@
+\doxysection{Vernon\+::BRDF Struct Reference}
+\hypertarget{struct_vernon_1_1_b_r_d_f}{}\label{struct_vernon_1_1_b_r_d_f}\index{Vernon::BRDF@{Vernon::BRDF}}
+
+
+{\ttfamily \#include $<$scene.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_a725d0cf270e4cbe5d5e112357826eb39}{set\+Scene}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}s)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_a64c8660acdcdbc0137a76c4fbe7dd3d6}{compute\+Diffuse}} (Eigen\+::\+Vector3f \&normal, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&ray)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_a15bbf1d4c79bcce98f61cecf459ce83b}{compute\+Specular}} (Eigen\+::\+Vector3f \&normal, Eigen\+::\+Vector3f \&middle, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&ray)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_ab61844c9236bbf938d648b444b92de38}{scene}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{struct_vernon_1_1_b_r_d_f_a64c8660acdcdbc0137a76c4fbe7dd3d6}\index{Vernon::BRDF@{Vernon::BRDF}!computeDiffuse@{computeDiffuse}}
+\index{computeDiffuse@{computeDiffuse}!Vernon::BRDF@{Vernon::BRDF}}
+\doxysubsubsection{\texorpdfstring{computeDiffuse()}{computeDiffuse()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_b_r_d_f_a64c8660acdcdbc0137a76c4fbe7dd3d6} 
+float Vernon\+::\+BRDF\+::compute\+Diffuse (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector3f \&}]{normal}{, }\item[{\mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&}]{ray}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_b_r_d_f_a15bbf1d4c79bcce98f61cecf459ce83b}\index{Vernon::BRDF@{Vernon::BRDF}!computeSpecular@{computeSpecular}}
+\index{computeSpecular@{computeSpecular}!Vernon::BRDF@{Vernon::BRDF}}
+\doxysubsubsection{\texorpdfstring{computeSpecular()}{computeSpecular()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_b_r_d_f_a15bbf1d4c79bcce98f61cecf459ce83b} 
+float Vernon\+::\+BRDF\+::compute\+Specular (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector3f \&}]{normal}{, }\item[{Eigen\+::\+Vector3f \&}]{middle}{, }\item[{\mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&}]{ray}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_b_r_d_f_a725d0cf270e4cbe5d5e112357826eb39}\index{Vernon::BRDF@{Vernon::BRDF}!setScene@{setScene}}
+\index{setScene@{setScene}!Vernon::BRDF@{Vernon::BRDF}}
+\doxysubsubsection{\texorpdfstring{setScene()}{setScene()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_b_r_d_f_a725d0cf270e4cbe5d5e112357826eb39} 
+void Vernon\+::\+BRDF\+::set\+Scene (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{s}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1_b_r_d_f_ab61844c9236bbf938d648b444b92de38}\index{Vernon::BRDF@{Vernon::BRDF}!scene@{scene}}
+\index{scene@{scene}!Vernon::BRDF@{Vernon::BRDF}}
+\doxysubsubsection{\texorpdfstring{scene}{scene}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_b_r_d_f_ab61844c9236bbf938d648b444b92de38} 
+\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\texorpdfstring{$\ast$}{*} Vernon\+::\+BRDF\+::scene}
+
+
+
+The documentation for this struct was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/scene/\mbox{\hyperlink{scene_8h}{scene.\+h}}\item 
+Vernon/scene/\mbox{\hyperlink{scene_8cpp}{scene.\+cpp}}\end{DoxyCompactItemize}

@@ -1,0 +1,43 @@
+\doxysection{latex.\+h}
+\hypertarget{latex_8h_source}{}\label{latex_8h_source}\index{Vernon/math/latex.h@{Vernon/math/latex.h}}
+\mbox{\hyperlink{latex_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{symbolic_8h}{symbolic.h}}"{}}}
+\DoxyCodeLine{00002\ }
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <fstream>}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }Symbolic\ \{}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex}{Latex}}\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00010\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex_aff98402473ffba5ec58d0d99e582d691}{Latex}}(\textcolor{keyword}{const}\ std::string\ \&filename);}
+\DoxyCodeLine{00011\ \ \ \ \ std::ofstream\ \&\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex_adb34007933390aba6403b533955b734c}{operator<<}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&e);}
+\DoxyCodeLine{00012\ \ \ \ \ std::ofstream\ \&\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex_adb34007933390aba6403b533955b734c}{operator<<}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_eigen_aba4d6553aeab4a3ead32a338ceffde9b}{Eigen::MatrixXe}}\ \&me);}
+\DoxyCodeLine{00013\ \ \ \ \ std::ofstream\ \&\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex_adb34007933390aba6403b533955b734c}{operator<<}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_eigen_a965ab9b549a0c2f154c5fed90fb4b975}{Eigen::MatrixXs}}\ \&ms);}
+\DoxyCodeLine{00014\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keywordtype}{int}\ Rows,\ \textcolor{keywordtype}{int}\ Cols>\ std::ofstream\ \&\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex_a107a5b017862fa26236c6640b9c4adbc}{operator<<}}(\textcolor{keyword}{const}\ Eigen::Matrix<T,\ Rows,\ Cols>\ \&me)\ \{}
+\DoxyCodeLine{00015\ \ \ \ \ \ \ \ \ stream\ <<\ \textcolor{stringliteral}{"{}\(\backslash\)\(\backslash\)begin\{bmatrix\}"{}};}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ me.rows();\ ++i)\ \{}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ j\ =\ 0;\ j\ <\ me.cols();\ ++j)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ stream\ <<\ \textcolor{stringliteral}{"{}\ "{}}\ <<\ me(i,\ j);}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (j\ <\ me.cols()\ -\/\ 1)\ \{}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ stream\ <<\ \textcolor{stringliteral}{"{}\ \&"{}};}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (i\ <\ me.rows()\ -\/\ 1)\ \{}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ stream\ <<\ \textcolor{stringliteral}{"{}\ \(\backslash\)\(\backslash\)\(\backslash\)\(\backslash\)"{}};}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ stream\ <<\ \textcolor{stringliteral}{"{}\ \(\backslash\)\(\backslash\)end\{bmatrix\}"{}};}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ stream;}
+\DoxyCodeLine{00029\ \ \ \ \ \}}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_latex_a58c2d651982991cc7381845a8ccc1cb4}{\string~Latex}}();}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00033\ \ \ \ \ std::ofstream\ stream;}
+\DoxyCodeLine{00034\ \};}
+\DoxyCodeLine{00035\ }
+\DoxyCodeLine{00036\ \}\ \textcolor{comment}{//\ namespace\ Symbolic}}
+\DoxyCodeLine{00037\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+
+\end{DoxyCode}

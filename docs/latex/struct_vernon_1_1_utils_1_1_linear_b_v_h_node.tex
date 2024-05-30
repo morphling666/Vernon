@@ -1,0 +1,81 @@
+\doxysection{Vernon\+::Utils\+::Linear\+BVHNode Struct Reference}
+\hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node}{}\label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+
+
+{\ttfamily \#include $<$bvh.\+h$>$}
+
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Geometry\+::\+Bound\+Box3f}} \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_af59222f86cbcec1c4993a6da59ed4124}{bounds}}
+\item 
+\begin{tabbing}
+xx\=xx\=xx\=xx\=xx\=xx\=xx\=xx\=xx\=\kill
+union \{\\
+\>int \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a41fc38b585b84cb44e2b0126b66acee2}{primitive\_offset}}\\
+\>int \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_afaacd9801bd3dc68577a5471b13cdf4a}{second\_child\_offset}}\\
+\}; \\
+
+\end{tabbing}\item 
+uint16\+\_\+t \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a03c9e7cf912d139ee005da111c7e13f0}{primitive\+\_\+size}}
+\item 
+uint8\+\_\+t \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_ade097d54013c221da4563a127b6bae12}{axis}}
+\item 
+uint8\+\_\+t \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a96f4c8cfeb09fba21f190f285c301300}{pad}} \mbox{[}1\mbox{]}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_a33d87d6cb70feb1edab4991cc5cc6a16}{BVHNode\+Type}} \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a9cb864ad635a40933f534514bf127423}{node\+\_\+type}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a3c03640e24204ca11c7ceea261c0e9d9}\doxysubsubsection{\texorpdfstring{[union]}{[union]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a3c03640e24204ca11c7ceea261c0e9d9} 
+union  \{ ... \}  \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_linear_b_v_h_node}{Vernon\+::\+Utils\+::\+Linear\+BVHNode}}}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_ade097d54013c221da4563a127b6bae12}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!axis@{axis}}
+\index{axis@{axis}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{axis}{axis}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_ade097d54013c221da4563a127b6bae12} 
+uint8\+\_\+t Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::axis}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_af59222f86cbcec1c4993a6da59ed4124}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!bounds@{bounds}}
+\index{bounds@{bounds}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{bounds}{bounds}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_af59222f86cbcec1c4993a6da59ed4124} 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Geometry\+::\+Bound\+Box3f}} Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::bounds}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a9cb864ad635a40933f534514bf127423}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!node\_type@{node\_type}}
+\index{node\_type@{node\_type}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{node\_type}{node\_type}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a9cb864ad635a40933f534514bf127423} 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_a33d87d6cb70feb1edab4991cc5cc6a16}{BVHNode\+Type}} Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::node\+\_\+type}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a96f4c8cfeb09fba21f190f285c301300}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!pad@{pad}}
+\index{pad@{pad}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{pad}{pad}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a96f4c8cfeb09fba21f190f285c301300} 
+uint8\+\_\+t Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::pad\mbox{[}1\mbox{]}}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a41fc38b585b84cb44e2b0126b66acee2}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!primitive\_offset@{primitive\_offset}}
+\index{primitive\_offset@{primitive\_offset}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{primitive\_offset}{primitive\_offset}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a41fc38b585b84cb44e2b0126b66acee2} 
+int Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::primitive\+\_\+offset}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a03c9e7cf912d139ee005da111c7e13f0}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!primitive\_size@{primitive\_size}}
+\index{primitive\_size@{primitive\_size}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{primitive\_size}{primitive\_size}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_a03c9e7cf912d139ee005da111c7e13f0} 
+uint16\+\_\+t Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::primitive\+\_\+size}
+
+\Hypertarget{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_afaacd9801bd3dc68577a5471b13cdf4a}\index{Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}!second\_child\_offset@{second\_child\_offset}}
+\index{second\_child\_offset@{second\_child\_offset}!Vernon::Utils::LinearBVHNode@{Vernon::Utils::LinearBVHNode}}
+\doxysubsubsection{\texorpdfstring{second\_child\_offset}{second\_child\_offset}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_utils_1_1_linear_b_v_h_node_afaacd9801bd3dc68577a5471b13cdf4a} 
+int Vernon\+::\+Utils\+::\+Linear\+BVHNode\+::second\+\_\+child\+\_\+offset}
+
+
+
+The documentation for this struct was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{bvh_8h}{bvh.\+h}}\end{DoxyCompactItemize}

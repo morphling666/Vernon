@@ -1,0 +1,73 @@
+\doxysection{Vernon/math/expression.h File Reference}
+\hypertarget{expression_8h}{}\label{expression_8h}\index{Vernon/math/expression.h@{Vernon/math/expression.h}}
+{\ttfamily \#include "{}numeric.\+h"{}}\newline
+{\ttfamily \#include $<$any$>$}\newline
+{\ttfamily \#include $<$atomic$>$}\newline
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$string$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+set$>$}\newline
+{\ttfamily \#include $<$vector$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Vernon\+::\+Symbolic\+::\+Expression}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Vernon\+::\+Symbolic\+::\+Symbol}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Vernon\+::\+Symbolic\+::\+Enviroment}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{Vernon\+::\+Symbolic\+::\+Add\+Expr}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_product_expr}{Vernon\+::\+Symbolic\+::\+Product\+Expr}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{Vernon\+::\+Symbolic\+::\+Numeric\+Expr}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_symbolic}{Vernon\+::\+Symbolic}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Typedefs}
+\begin{DoxyCompactItemize}
+\item 
+typedef std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_equation}{Equation}} $>$ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a0f1ab4012fcdf776a7f2f4d56d94085e}{Vernon\+::\+Symbolic\+::\+Equations}}
+\item 
+typedef std\+::list$<$ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a0f1ab4012fcdf776a7f2f4d56d94085e}{Equations}} $>$ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a47372fd2dc5c3d3ff8d199646bb7fbdc}{Vernon\+::\+Symbolic\+::\+Pattern\+Matches}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a4b3b21fab094f202265148f8bc890a35}{Vernon\+::\+Symbolic\+::\+Symbol\+Kind}} \{ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a4b3b21fab094f202265148f8bc890a35a1f200b8e1085edec6f85cfd96963b69c}{Vernon\+::\+Symbolic\+::\+Binary\+Symbol}}
+, \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a4b3b21fab094f202265148f8bc890a35a3e1878ad1991f5000e062f39b546b7cb}{Vernon\+::\+Symbolic\+::\+Continous}}
+ \}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a71d613c84fde839baff3c78c9d787bcb}{Vernon\+::\+Symbolic\+::operator+}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_ac2eef8b760db7282b9be68e59a89385b}{Vernon\+::\+Symbolic\+::operator-\/}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_af4354a129976ac5f24610bbd6765220d}{Vernon\+::\+Symbolic\+::operator\texorpdfstring{$\ast$}{*}}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a3abc9159e44152769e8bf9e17cad4da0}{Vernon\+::\+Symbolic\+::operator/}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_adf3851b2be9d0662cd0e35c12eb69743}{Vernon\+::\+Symbolic\+::operator\texorpdfstring{$^\wedge$}{\string^}}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a52ef2557b5235cd14ee45f3f8adfef72}{Vernon\+::\+Symbolic\+::operator+}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a69d4d1b6a41d67ae4e494c55bf18a2f4}{Vernon\+::\+Symbolic\+::operator-\/}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_ab8f955ecfae92459e66ceb2df98d0e7b}{Vernon\+::\+Symbolic\+::operator\texorpdfstring{$\ast$}{*}}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_ab0d9d3e46ad0b4c63658cd144e83e30b}{Vernon\+::\+Symbolic\+::operator/}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e)
+\item 
+{\footnotesize template$<$typename T , typename  = std\+::enable\+\_\+if\+\_\+t$<$std\+::is\+\_\+arithmetic\+\_\+v$<$\+T$>$, T$>$$>$ }\\\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{namespace_vernon_1_1_symbolic_a09a4b53dabb867d964c5be0973a97a70}{Vernon\+::\+Symbolic\+::operator\texorpdfstring{$^\wedge$}{\string^}}} (T val, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e)
+\end{DoxyCompactItemize}

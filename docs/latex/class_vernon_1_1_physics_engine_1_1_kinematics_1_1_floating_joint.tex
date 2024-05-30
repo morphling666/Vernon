@@ -1,0 +1,105 @@
+\doxysection{Vernon\+::Physics\+Engine\+::Kinematics\+::Floating\+Joint Class Reference}
+\hypertarget{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint}{}\label{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint}\index{Vernon::PhysicsEngine::Kinematics::FloatingJoint@{Vernon::PhysicsEngine::Kinematics::FloatingJoint}}
+
+
+{\ttfamily \#include $<$joint.\+h$>$}
+
+Inheritance diagram for Vernon\+::Physics\+Engine\+::Kinematics\+::Floating\+Joint\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=3.000000cm]{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint_a98ed687b770b0fa23b8d115d48eca19c}{Floating\+Joint}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Vernon\+::\+Physics\+Engine\+::\+Kinematics\+::\+Joint}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a83fe607f42d22672dd6f88460f0a6273}{Joint}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_aac8050aae2290a5021d21728c15c92d5}{degree\+Of\+Freedom}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a0f1bd5e9af95f1a6035dc17f9c394f73}{set\+Child\+Parent\+Link}} (const std\+::string \&child\+\_\+name, const std\+::string \&parent\+\_\+name)
+\item 
+std\+::string \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a2945072e40179a0e89c3783bbfffda6b}{child\+Link\+Name}} ()
+\item 
+std\+::string \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a3e53e5a5e281834dca8739f316a56d29}{parent\+Link\+Name}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Vernon\+::\+Geometry\+::\+Object}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a754a360d3ef17ec35c538d28bd5e9905}{Object}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}} $>$ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aae95310f351dd0f65dccbadda00e182d}{shape}}=nullptr)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a16482193cb3b4098533362b6d648e217}{Object}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}}, const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}} $>$ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aae95310f351dd0f65dccbadda00e182d}{shape}}=nullptr)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_add48d723a3802fb3c181bbdf631d333f}{Object}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}} \&obj)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_ac49cb607588489feecff165eac31c90e}{operator=}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}} \&obj)
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aa29dbbff1d3845528671fdd971fe92b9}{render}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+std\+::string \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}} ()
+\item 
+const std\+::string \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a4413dece423e13c7fd6182581f673bb7}{name}} () const
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_af3583b438b852dc0c0541ea4d113b0b1}{colidable}} ()
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a886db7b4838ed98f3cf6af3f1f3660ea}{freeze}} ()
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aae95310f351dd0f65dccbadda00e182d}{shape}} ()
+\item 
+const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_af7255d360a61a34fa51f0f0ac3a746d3}{shape}} () const
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abc606688d3c68aedbc452f717d16fbbe}{Collider3f}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a445f387c1ac5516348dd9cc82eb42000}{collider}} ()
+\item 
+const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abc606688d3c68aedbc452f717d16fbbe}{Collider3f}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a41f8adead5b1e42fec74f91db6e034e5}{collider}} () const
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a862551b61e53536db60f8c42c87b28d2}{\texorpdfstring{$\sim$}{\string~}\+Object}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Additional Inherited Members}
+\doxysubsection*{Public Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Vernon\+::\+Physics\+Engine\+::\+Kinematics\+::\+Joint}}}
+\begin{DoxyCompactItemize}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a7142b2680f4b054793ecbecf9909d6f5}{joint\+\_\+id}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Vernon\+::\+Physics\+Engine\+::\+Kinematics\+::\+Joint}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a215d10efb477585a2afbebc9506740e9}{parent\+\_\+link\+\_\+name}}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a6fade0adb59211b9a789a4e2fed647ef}{child\+\_\+link\+\_\+name}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Vernon\+::\+Geometry\+::\+Object}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a9540bc5a8907b406611fc752cc47f083}{\+\_\+name}}
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a403fd677bd8263e44723311916c361f8}{\+\_\+shape}}
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Engine\+::\+Physics\+Material}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a2e689dad88b004183bdaa7c8be4b04fe}{physics\+\_\+material}}
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abc606688d3c68aedbc452f717d16fbbe}{Collider3f}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a1bbae00e9b496a18d01c8aebf7a928de}{\+\_\+collider}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a3ea9fd6b82740c545f273f3efe3c28cf}{\+\_\+colidable}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aea2d42d5c2e6fa45f2d02da521dc7ee7}{\+\_\+freeze}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint_a98ed687b770b0fa23b8d115d48eca19c}\index{Vernon::PhysicsEngine::Kinematics::FloatingJoint@{Vernon::PhysicsEngine::Kinematics::FloatingJoint}!FloatingJoint@{FloatingJoint}}
+\index{FloatingJoint@{FloatingJoint}!Vernon::PhysicsEngine::Kinematics::FloatingJoint@{Vernon::PhysicsEngine::Kinematics::FloatingJoint}}
+\doxysubsubsection{\texorpdfstring{FloatingJoint()}{FloatingJoint()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint_a98ed687b770b0fa23b8d115d48eca19c} 
+Vernon\+::\+Physics\+Engine\+::\+Kinematics\+::\+Floating\+Joint\+::\+Floating\+Joint (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/physics\+\_\+engine/kinematics/\mbox{\hyperlink{joint_8h}{joint.\+h}}\end{DoxyCompactItemize}

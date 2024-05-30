@@ -1,0 +1,263 @@
+\doxysection{Vernon\+::Window Class Reference}
+\hypertarget{class_vernon_1_1_window}{}\label{class_vernon_1_1_window}\index{Vernon::Window@{Vernon::Window}}
+
+
+{\ttfamily \#include $<$window.\+h$>$}
+
+Inheritance diagram for Vernon\+::Window\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=4.000000cm]{class_vernon_1_1_window}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_window_ab097a630b0a71ef5a9a95bc918d5922f}{Window}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_window_afc7d7fb44c9b1b6584af50bc04e3a6cd}{Window}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_window_a1480289546e9ce88db04976e1fdde70d}{name}})
+\item 
+int \& \mbox{\hyperlink{class_vernon_1_1_window_a809d6c59f7a6c3b8c3b708711205fa3c}{flags}} ()
+\item 
+const int \& \mbox{\hyperlink{class_vernon_1_1_window_a92893ac1af715e3bd5436ef3c4e66dc3}{flags}} () const
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_window_ae323223fe15b8f54bf7f59305b5857fe}{hide\+Tab\+Bar}} ()
+\item 
+const std\+::string \& \mbox{\hyperlink{class_vernon_1_1_window_a1480289546e9ce88db04976e1fdde70d}{name}} () const
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_dock_config}{Dock\+Config}} \& \mbox{\hyperlink{class_vernon_1_1_window_a72e0574c34ca37c6474ad57ae001dd1e}{dock\+Config}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_window_a6230e0be44506f9b64a2f6ef5317d84c}{push\+Style\+Sheet}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_window_a5bf6d0d95b4ce2491628618f3f70ca8b}{pop\+Style\+Sheet}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_window_af5abbe29046aeb4ca838c8f4deef7d7e}{begin}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_window_a29c8cd04ff16a7c0f7da0ac7c53443d2}{update\+Element\+Pos}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_window_af914e1a12cd36e858e83c0fa06ffba04}{update\+Element\+Size}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_window_aab475451fbcb4765f9d36703700bf70b}{end}} () override
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_widget}{Vernon\+::\+Widget}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_widget_a2d5201be9e47a9132b813c037db8f374}{Widget}} (const std\+::string \&name)
+\item 
+\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \mbox{\hyperlink{class_vernon_1_1_widget_a8b68df88bfd76f4b0ebe9e1cea79efa5}{build\+Child\+Element}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} $>$ \&element)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_widget_a6503cf7891a57310e158ec01e655972c}{close\+Children}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_u_i_element}{Vernon\+::\+UIElement}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_u_i_element_a8092d75d89f92c5ea9cfb5244d82fb19}{UIElement}} ()
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_u_i_element_a88b092aebb89ea0bfac320b74149bbd8}{width}} () const
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_u_i_element_ade2c5297e2171f57f7f38b9b65b26f40}{height}} () const
+\item 
+\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_a4bb8695973bad98c6d4c8f27185c2efb}{handle}} ()
+\item 
+const \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac3b33f7af7e49ad9a5a20a3f21c9418c}{handle}} () const
+\item 
+const Eigen\+::\+Vector2f \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_afe4e2e8c12074be02235bcee9900b69e}{global\+Position}} () const
+\item 
+const Eigen\+::\+Vector2f \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_aeb7b8f468d3f774928d6511764eb3be5}{local\+Position}} () const
+\item 
+const Eigen\+::\+Vector2f \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_a174db9e5418b6c954734e7ef60c2debe}{size}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a452a5fc294c1edea3a37230da8094c21}{set\+Top\+Application}} (\mbox{\hyperlink{class_vernon_1_1_application}{Application}} \texorpdfstring{$\ast$}{*}app)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_application}{Application}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_u_i_element_a377707dfb1ad0c606c2ca96e49c96207}{top\+Application}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_style_sheet}{Style\+Sheet}} \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_a619d6806bf6aef9cc29f3595a14bc499}{style\+Sheet}} ()
+\begin{DoxyCompactList}\small\item\em style sheet \end{DoxyCompactList}\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a67dcb67c166ff5761c3174fe67e07e31}{add\+Event\+Handler}} (std\+::function$<$ void(const Event\+Type \&)$>$ handler)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a57667161d7f628dd91248898780a495c}{add\+Mouse\+Event\+Handler}} (std\+::function$<$ void(const \mbox{\hyperlink{struct_vernon_1_1_mouse_event}{Mouse\+Event}} \&)$>$ handler)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a997419129735e5e2019f2edc2720562d}{add\+Keyboard\+Event\+Handler}} (std\+::function$<$ void(const \mbox{\hyperlink{struct_vernon_1_1_keyboard_event}{Keyboard\+Event}} \&)$>$ handler)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a25ee8841a3300fb7c3aaf4fe8bd69b96}{add\+Wheel\+Event\+Handler}} (std\+::function$<$ void(const \mbox{\hyperlink{struct_vernon_1_1_wheel_event}{Wheel\+Event}} \&)$>$ handler)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_u_i_element_aa6932a421befbb6fbc2c37a9c5d98a19}{emit}} (const Event\+Type \&event)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac58b346fde2ab39000b487cab6c3f074}{emit}} (\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} \texorpdfstring{$\ast$}{*}target, const Event\+Type \&event)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a9dea02cb0663031f2930fc8c6b61c284}{process\+Event}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac922f7d6a64d3a3fb7665db402502b9d}{close}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_ad309241b001d0a3c1236158bcaad44ee}{destroy}} ()
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_u_i_element_a34657ada7c5ca5562ed77cf3d6268e4f}{\texorpdfstring{$\sim$}{\string~}\+UIElement}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_window_ae19a51360f3ace4c36f933084f06f151}{\+\_\+flags}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_window_a2dc6c847c8892daf4a2f1b74a1f9cd72}{hide\+\_\+tabbar}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_dock_config}{Dock\+Config}} \mbox{\hyperlink{class_vernon_1_1_window_ada317317959c66efed367f5108ff5c9e}{dock\+\_\+config}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_widget}{Vernon\+::\+Widget}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_widget_aeb2fb233659b06a9985a6550aece1fe2}{\+\_\+name}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_u_i_element}{Vernon\+::\+UIElement}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_application}{Application}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_u_i_element_a00b0edf60da73dffdb446f112d3adae0}{top\+\_\+application}}
+\item 
+\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \mbox{\hyperlink{class_vernon_1_1_u_i_element_a19ff81ccef059a359d29bc632d53472f}{\+\_\+handle}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_style_sheet}{Style\+Sheet}} \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac9a187ad60f9ad67125eb2c8b99bce3d}{style\+\_\+sheet}}
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{class_vernon_1_1_u_i_element_a8b6a98b9dcbcf01c9848f3f25d28d8c0}{\+\_\+size}}
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{class_vernon_1_1_u_i_element_a01cc97d87b209554fc1bbef63e1e5302}{global\+\_\+pos}}
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{class_vernon_1_1_u_i_element_adbd971b454ad37745495992a97ad752c}{local\+\_\+pos}}
+\item 
+std\+::unordered\+\_\+map$<$ uint64\+\_\+t, std\+::function$<$ void(const std\+::any \&)$>$ $>$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a053ffedf6bbb47d20398bdbafbc783c2}{event\+\_\+handler}}
+\item 
+std\+::queue$<$ std\+::function$<$ void()$>$ $>$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\+\_\+queue}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_window_ab097a630b0a71ef5a9a95bc918d5922f}\index{Vernon::Window@{Vernon::Window}!Window@{Window}}
+\index{Window@{Window}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{Window()}{Window()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_ab097a630b0a71ef5a9a95bc918d5922f} 
+Vernon\+::\+Window\+::\+Window (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_window_afc7d7fb44c9b1b6584af50bc04e3a6cd}\index{Vernon::Window@{Vernon::Window}!Window@{Window}}
+\index{Window@{Window}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{Window()}{Window()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_afc7d7fb44c9b1b6584af50bc04e3a6cd} 
+Vernon\+::\+Window\+::\+Window (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_window_af5abbe29046aeb4ca838c8f4deef7d7e}\index{Vernon::Window@{Vernon::Window}!begin@{begin}}
+\index{begin@{begin}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{begin()}{begin()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_af5abbe29046aeb4ca838c8f4deef7d7e} 
+void Vernon\+::\+Window\+::begin (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_widget_a384770a6b81d58cfcd6b51f332ae8557}{Vernon\+::\+Widget}}.
+
+\Hypertarget{class_vernon_1_1_window_a72e0574c34ca37c6474ad57ae001dd1e}\index{Vernon::Window@{Vernon::Window}!dockConfig@{dockConfig}}
+\index{dockConfig@{dockConfig}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{dockConfig()}{dockConfig()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a72e0574c34ca37c6474ad57ae001dd1e} 
+\mbox{\hyperlink{struct_vernon_1_1_dock_config}{Dock\+Config}} \& Vernon\+::\+Window\+::dock\+Config (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_window_aab475451fbcb4765f9d36703700bf70b}\index{Vernon::Window@{Vernon::Window}!end@{end}}
+\index{end@{end}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{end()}{end()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_aab475451fbcb4765f9d36703700bf70b} 
+void Vernon\+::\+Window\+::end (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_widget_a6c4fe3cf999712edad0a3dacab675ef7}{Vernon\+::\+Widget}}.
+
+\Hypertarget{class_vernon_1_1_window_a809d6c59f7a6c3b8c3b708711205fa3c}\index{Vernon::Window@{Vernon::Window}!flags@{flags}}
+\index{flags@{flags}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{flags()}{flags()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a809d6c59f7a6c3b8c3b708711205fa3c} 
+int \& Vernon\+::\+Window\+::flags (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_window_a92893ac1af715e3bd5436ef3c4e66dc3}\index{Vernon::Window@{Vernon::Window}!flags@{flags}}
+\index{flags@{flags}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{flags()}{flags()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a92893ac1af715e3bd5436ef3c4e66dc3} 
+const int \& Vernon\+::\+Window\+::flags (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_window_ae323223fe15b8f54bf7f59305b5857fe}\index{Vernon::Window@{Vernon::Window}!hideTabBar@{hideTabBar}}
+\index{hideTabBar@{hideTabBar}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{hideTabBar()}{hideTabBar()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_ae323223fe15b8f54bf7f59305b5857fe} 
+bool \& Vernon\+::\+Window\+::hide\+Tab\+Bar (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_window_a1480289546e9ce88db04976e1fdde70d}\index{Vernon::Window@{Vernon::Window}!name@{name}}
+\index{name@{name}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{name()}{name()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a1480289546e9ce88db04976e1fdde70d} 
+const std\+::string \& Vernon\+::\+Window\+::name (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_window_a5bf6d0d95b4ce2491628618f3f70ca8b}\index{Vernon::Window@{Vernon::Window}!popStyleSheet@{popStyleSheet}}
+\index{popStyleSheet@{popStyleSheet}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{popStyleSheet()}{popStyleSheet()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a5bf6d0d95b4ce2491628618f3f70ca8b} 
+void Vernon\+::\+Window\+::pop\+Style\+Sheet (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_u_i_element_a026e61e4bb7b7417488b034aa8ec9033}{Vernon\+::\+UIElement}}.
+
+\Hypertarget{class_vernon_1_1_window_a6230e0be44506f9b64a2f6ef5317d84c}\index{Vernon::Window@{Vernon::Window}!pushStyleSheet@{pushStyleSheet}}
+\index{pushStyleSheet@{pushStyleSheet}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{pushStyleSheet()}{pushStyleSheet()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a6230e0be44506f9b64a2f6ef5317d84c} 
+void Vernon\+::\+Window\+::push\+Style\+Sheet (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_u_i_element_a561900a8b30b79010ecff86bab1d6088}{Vernon\+::\+UIElement}}.
+
+\Hypertarget{class_vernon_1_1_window_a29c8cd04ff16a7c0f7da0ac7c53443d2}\index{Vernon::Window@{Vernon::Window}!updateElementPos@{updateElementPos}}
+\index{updateElementPos@{updateElementPos}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{updateElementPos()}{updateElementPos()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a29c8cd04ff16a7c0f7da0ac7c53443d2} 
+void Vernon\+::\+Window\+::update\+Element\+Pos (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_u_i_element_a9897b3588c0d97a898098199e2654915}{Vernon\+::\+UIElement}}.
+
+\Hypertarget{class_vernon_1_1_window_af914e1a12cd36e858e83c0fa06ffba04}\index{Vernon::Window@{Vernon::Window}!updateElementSize@{updateElementSize}}
+\index{updateElementSize@{updateElementSize}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{updateElementSize()}{updateElementSize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_af914e1a12cd36e858e83c0fa06ffba04} 
+void Vernon\+::\+Window\+::update\+Element\+Size (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_u_i_element_a6a8c18b5a52e29d5d75ccca12882a3d9}{Vernon\+::\+UIElement}}.
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_window_ae19a51360f3ace4c36f933084f06f151}\index{Vernon::Window@{Vernon::Window}!\_flags@{\_flags}}
+\index{\_flags@{\_flags}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{\_flags}{\_flags}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_ae19a51360f3ace4c36f933084f06f151} 
+int Vernon\+::\+Window\+::\+\_\+flags\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_window_ada317317959c66efed367f5108ff5c9e}\index{Vernon::Window@{Vernon::Window}!dock\_config@{dock\_config}}
+\index{dock\_config@{dock\_config}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{dock\_config}{dock\_config}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_ada317317959c66efed367f5108ff5c9e} 
+\mbox{\hyperlink{struct_vernon_1_1_dock_config}{Dock\+Config}} Vernon\+::\+Window\+::dock\+\_\+config\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_window_a2dc6c847c8892daf4a2f1b74a1f9cd72}\index{Vernon::Window@{Vernon::Window}!hide\_tabbar@{hide\_tabbar}}
+\index{hide\_tabbar@{hide\_tabbar}!Vernon::Window@{Vernon::Window}}
+\doxysubsubsection{\texorpdfstring{hide\_tabbar}{hide\_tabbar}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_window_a2dc6c847c8892daf4a2f1b74a1f9cd72} 
+bool Vernon\+::\+Window\+::hide\+\_\+tabbar\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{window_8h}{window.\+h}}\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{window_8cpp}{window.\+cpp}}\end{DoxyCompactItemize}

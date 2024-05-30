@@ -1,0 +1,235 @@
+\doxysection{scene.\+h}
+\hypertarget{scene_8h_source}{}\label{scene_8h_source}\index{Vernon/scene/scene.h@{Vernon/scene/scene.h}}
+\mbox{\hyperlink{scene_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ SCENE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ SCENE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{animation_8h}{animation/animation.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{delaunay3_d_8h}{geometry/voronoi/delaunay3D.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{terrain_8h}{procedual\_generator/terrain.h}}"{}}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{camera_8h}{render/camera.h}}"{}}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{light_8h}{render/light/light.h}}"{}}}
+\DoxyCodeLine{00009\ \textcolor{comment}{//\ \#include\ "{}render/material/pbr\_precompute.h"{}}}
+\DoxyCodeLine{00010\ \textcolor{comment}{//\ \#include\ "{}render/prt.h"{}}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{render__graph_8h}{render/render\_graph.h}}"{}}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{robot_8h}{robotics/robot.h}}"{}}}
+\DoxyCodeLine{00013\ \textcolor{comment}{//\ \#include\ "{}stroke/stroke.h"{}}}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{serialization_8h}{reflection/serialization.h}}"{}}}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a010de0a803f8c8b569cc0d4279ea8032}{objectType}}\ \{\ \mbox{\hyperlink{namespace_vernon_a010de0a803f8c8b569cc0d4279ea8032a4d28a47792feb3f142251d64e9a9077b}{POLY\_MESH}},\ \mbox{\hyperlink{namespace_vernon_a010de0a803f8c8b569cc0d4279ea8032ac15de4f85fddf39f20bf9393ffb643c7}{POINTS\_CLOUD}},\ \mbox{\hyperlink{namespace_vernon_a010de0a803f8c8b569cc0d4279ea8032a753cbc706813f456d7ea8bde2d4efb7a}{CURVE}}\ \};}
+\DoxyCodeLine{00020\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8db}{Direction}}\ \{\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8dba1ca61f87cde9c60b26372d732904264d}{FORWARD}},\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8dba476b40254b20c6d39205f48fb6aceab4}{BACKWARD}},\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8dba9b948d11f6e4a2c3a0d571c3719b2ee2}{LEFT}},\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8dba6a46e0cdaba3b321069a207d9247018c}{RIGHT}},\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8dba5972f1b8337c166d8ca38e87dd105a22}{UP}},\ \mbox{\hyperlink{namespace_vernon_a8be81f7084ebf50e353fc3acbef5f8dba2140acb934b487edd238be446f1cae94}{DOWN}}\ \};}
+\DoxyCodeLine{00021\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a7d4d2a98e928c7a1dbc9c06b722b0ab6}{RenderView}}\ \{\ \mbox{\hyperlink{namespace_vernon_a7d4d2a98e928c7a1dbc9c06b722b0ab6a90b3a42715326cf8df32e00b491959f8}{EDIT\_VIEW}},\ \mbox{\hyperlink{namespace_vernon_a7d4d2a98e928c7a1dbc9c06b722b0ab6ab5152f8f5f2afbd21459872d6f0224a4}{GAME\_VIEW}}\ \};}
+\DoxyCodeLine{00022\ }
+\DoxyCodeLine{00023\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ \{}
+\DoxyCodeLine{00024\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00025\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_scene_a98982a2c715244ef8e716fe19a688030}{Scene}}()\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ renderMode\ =\ \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\_FACE}};}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ enableGlobalIllumination\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ active\_camera\ =\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00029\ \ \ \ \ \}}
+\DoxyCodeLine{00030\ \ \ \ \ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}}()\ \{\ \textcolor{keywordflow}{return}\ scene\_name;\ \}}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a0b999de3b601754eb62a7fa210f9f4e8}{name}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ scene\_name;\ \}}
+\DoxyCodeLine{00032\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_ac7ce2012b00726bfd8f5652f4f035386}{width}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a04d9232509181367b68b10459bdbf05f}{height}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render::FrameBuffer}}\ \&\mbox{\hyperlink{class_vernon_1_1_scene_ae721d7ff04fb44baca590ab1a86a4e0a}{framebuffer}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \_framebuffer;\ \}}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_abac8e8fb7255947d9b4cd4cd7f47b803}{resize}}(\textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_ac7ce2012b00726bfd8f5652f4f035386}{width}},\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a04d9232509181367b68b10459bdbf05f}{height}});}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{comment}{//\ save\ scene}}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a3e61aacb4fe273b98428061d0d2f9a53}{serialize}}(\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{BinarySerializer}}\ \&s);}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{comment}{//\ restore\ scene}}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a658591f0fadd3bdcf213d49dc32c3e78}{deserialize}}(\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{BinaryDeserializer}}\ \&s);}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{comment}{//\ object\ related\ functions}}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_ae10b367c1a7947b15d893f2944d15ebc}{addObject}}(\textcolor{keyword}{const}\ std::shared\_ptr<Geometry::Object>\ \&\textcolor{keywordtype}{object});}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{comment}{//\ void\ deleteObject(std::shared\_ptr<Geometry::Object>\ \&obj);}}
+\DoxyCodeLine{00043\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a394aa591ff65695cba3c077378b4647e}{deleteObject}}(\textcolor{keywordtype}{int}\ object\_id);}
+\DoxyCodeLine{00044\ \ \ \ \ \textcolor{comment}{//\ group\ related\ functions}}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a1786c260c7258c80dfff4a46f37a500a}{packToGroup}}(std::unordered\_set<int>\ \&object\_id\_set);}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_ac9a8ac475b86904bc234c385863224ef}{unpackGroup}}(\textcolor{keywordtype}{int}\ group\_id);}
+\DoxyCodeLine{00047\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a3b184e852b5e10a561da67aa2f9957e5}{deleteGroup}}(\textcolor{keywordtype}{int}\ group\_id);}
+\DoxyCodeLine{00048\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_af1d0d2b8e2e93e6dd8d261454a3f049b}{packIntoGroup}}(std::shared\_ptr<Geometry::Object>\ \&group,\ \textcolor{keywordtype}{int}\ object\_id);}
+\DoxyCodeLine{00049\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a0df0cd7290865d8b450899ba31e6399f}{unPackFromGroup}}(std::shared\_ptr<Geometry::Object>\ \&group,\ \textcolor{keywordtype}{int}\ object\_id);}
+\DoxyCodeLine{00050\ \ \ \ \ std::pair<Utils::Transformf,\ bool>\ \mbox{\hyperlink{class_vernon_1_1_scene_a3db504d12f397039f262d5e98ffc4722}{getObjectGroupTransform}}(\textcolor{keywordtype}{int}\ group\_id);}
+\DoxyCodeLine{00051\ \ \ \ \ std::pair<Utils::Transformf,\ bool>\ \mbox{\hyperlink{class_vernon_1_1_scene_adfc481a8e3bc3f0d843cbd20a890234a}{getObjectTransform}}(\textcolor{keywordtype}{int}\ obj\_id);}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a33bb0f7702eade1d91ff164f2b43dcbf}{objectUpdate}}();}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a7f56b5fc7ce2885282ea9fa0b0863162}{loadObject}}(\textcolor{keyword}{const}\ std::string\ \&objPath,\ \mbox{\hyperlink{namespace_vernon_a010de0a803f8c8b569cc0d4279ea8032}{objectType}}\ type\ =\ \mbox{\hyperlink{namespace_vernon_a010de0a803f8c8b569cc0d4279ea8032a4d28a47792feb3f142251d64e9a9077b}{POLY\_MESH}});}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_aeb7ab4d0f692d7a71c07f0fe4ca1ca53}{loadGLTFAnimation}}(std::unique\_ptr<SkinAnimation>\ \&anim)\ \{\ \mbox{\hyperlink{class_vernon_1_1_scene_a9c327dba326b8f592f2d54ee2d8fc8cb}{animation}}\ =\ std::move(anim);\ \}}
+\DoxyCodeLine{00056\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a399fe7a0a64025514a98f0855fdbcf19}{animationStart}}()\ \{\ animation\_init\ =\ \textcolor{keyword}{true};\ \}}
+\DoxyCodeLine{00057\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a6dbbe05de2e3c0a333e905a01eceb70f}{animationPlay}}(\textcolor{keywordtype}{float}\ ts);}
+\DoxyCodeLine{00058\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_set<int>\ \&getSelectedGroup()\ \{\ return\ selected\_groups;\ \}}}
+\DoxyCodeLine{00059\ \ \ \ \ std::unordered\_set<int>\ \mbox{\hyperlink{class_vernon_1_1_scene_a35b74d23020fa317c587e08778333389}{getObjectInGroup}}(\textcolor{keywordtype}{int}\ group\_id);}
+\DoxyCodeLine{00060\ \ \ \ \ std::shared\_ptr<Geometry::Object>\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a415f0cf72abf58a51e44bb1ceb46f335}{getObject}}(\textcolor{keywordtype}{int}\ obj\_id)\ \{\ \textcolor{keywordflow}{return}\ singleton\_object[obj\_id];\ \}}
+\DoxyCodeLine{00061\ \ \ \ \ std::unordered\_map<int,\ std::shared\_ptr<Geometry::Object>>\ \&\mbox{\hyperlink{class_vernon_1_1_scene_aa46a96c76dcc54463ebb71f6c7eab819}{getObjects}}()\ \{\ \textcolor{keywordflow}{return}\ singleton\_object;\ \}}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00063\ \ \ \ \ std::unordered\_map<int,\ std::shared\_ptr<Geometry::Object>>\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a22983d5451a5ec6fbcd9573b82c518c1}{getObjectGroup}}()\ \{\ \textcolor{keywordflow}{return}\ group\_object;\ \}}
+\DoxyCodeLine{00064\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry::BoundBox3f}}\ \mbox{\hyperlink{class_vernon_1_1_scene_ad23055d12f0a58c76cd1cb20ebe04f0f}{getBoundBox}}()\ \{\ \textcolor{keywordflow}{return}\ bvh.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_b_v_h_tree_a21ee3580e61b9c4ab7ff13ee30c5efa4}{getRootBoundBox}}();\ \}}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{comment}{//\ light\ related\ functions}}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_adbe8df8dd378584042cbcf100127dcca}{AddLight}}(std::unique\_ptr<Light>\ \&\&l,\ \textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}}\ =\ \textcolor{stringliteral}{"{}"{}})\ \{}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ light\_num\ =\ lights.size();}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ light\_id\ =\ light\_num;}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ light\_num;\ ++i)\ \{}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (lights.find(i)\ ==\ lights.end())\ \{}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ light\_id\ =\ i;}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{break};}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ std::string\ light\_name\ =\ \mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}};}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}}.size())}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ light\_name\ =\ \textcolor{stringliteral}{"{}Light\_"{}}\ +\ std::to\_string(light\_id);}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (light\_name\_to\_id.find(light\_name)\ ==\ light\_name\_to\_id.end())\ \{}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \ \ \ \ light\_name\_to\_id[light\_name]\ =\ light\_id;}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \ \ \ \ lights[light\_id]\ =\ std::forward<std::unique\_ptr<Light>>(l);}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{throw}\ std::string(\textcolor{stringliteral}{"{}Light\ name\ is\ duplicated"{}});}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ lights.emplace\_back(std::forward<std::unique\_ptr<Light>>(l));}}
+\DoxyCodeLine{00085\ \ \ \ \ \}}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{comment}{//\ camera\ related\ functions}}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a30b69809faef9a312908d3ceeb650714}{addCamera}}(std::unique\_ptr<Camera>\ \&\&camera,\ \textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}}\ =\ \textcolor{stringliteral}{"{}"{}});}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a16b39af4c1026a54ef463c74df88a2b9}{setActiveCamera}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}})\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (camera\_name\_to\_id.find(\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}})\ !=\ camera\_name\_to\_id.end())\ \{}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ camera\_id\ =\ camera\_name\_to\_id[\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}}];}
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \ \ \ \ active\_camera\ =\ cameras[camera\_id].get();}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{throw}\ std::string(\textcolor{stringliteral}{"{}Camera\ name\ is\ not\ found"{}});}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00095\ \ \ \ \ \}}
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a71234635543588cc800b8c3626ee4c62}{removeAllCamera}}()\ \{}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ cameras.clear();}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ camera\_name\_to\_id.clear();}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ active\_camera\ =\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00100\ \ \ \ \ \}}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_ab6113b4b611089f7d0d94cc7888f7e35}{removeAllLight}}()\ \{}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ lights.clear();}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ light\_name\_to\_id.clear();}
+\DoxyCodeLine{00104\ \ \ \ \ \}}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a640884836d7bcc300dfbb07c0cc1fbbb}{clearRenderGraph}}()\ \{\ \mbox{\hyperlink{class_vernon_1_1_scene_a8876f92cd9d6c212128f63cb5c93bc19}{render\_graph}}.\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a2bcce495333f4b7f2b48057a1d4f6508}{clear}}();\ \}}
+\DoxyCodeLine{00106\ }
+\DoxyCodeLine{00107\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a58ef10c4a649c0e9a98eeb73cc49407c}{render}}();}
+\DoxyCodeLine{00108\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a5e5861351297b976479bea667abc5da5}{setRenderMode}}(\textcolor{keywordtype}{int}\ mode);}
+\DoxyCodeLine{00109\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_ad8f5bbbf26f23796242b7f3ee0ba87e3}{getRenderMode}}()\ \{\ \textcolor{keywordflow}{return}\ renderMode;\ \}}
+\DoxyCodeLine{00110\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a6225b05aa4269c998a28c87b8fa11547}{setRenderOption}}(\textcolor{keywordtype}{bool}\ enable\_GI)\ \{\ enableGlobalIllumination\ =\ enable\_GI;\ \}}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a89522ad2e98c33f436e0e873fc6df07d}{initScene}}();}
+\DoxyCodeLine{00112\ }
+\DoxyCodeLine{00113\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_scene_a7ad9f0bcce081654724f2a22a05d0e6f}{NDCSpaceToWorldSpace}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&proj\_vec)\ \{}
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ active\_camera-\/>\mbox{\hyperlink{class_vernon_1_1_camera_a98c0e92f423c64cc0caf16405afa9c48}{NDCSpaceToWorldSpace}}(proj\_vec);}
+\DoxyCodeLine{00115\ \ \ \ \ \}}
+\DoxyCodeLine{00116\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_scene_a5ca8a5e510d40833e2555efee76b78df}{worldSpaceToNDCSpace}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&world\_vec)\ \{}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ active\_camera-\/>\mbox{\hyperlink{class_vernon_1_1_camera_ad836a53a2f05720f9f1299bd55d77209}{worldSpaceToNDCSpace}}(world\_vec);}
+\DoxyCodeLine{00118\ \ \ \ \ \}}
+\DoxyCodeLine{00119\ \ \ \ \ std::unordered\_map<int,\ std::unique\_ptr<Light>>\ \&\mbox{\hyperlink{class_vernon_1_1_scene_ab54448f146fc7fd6d11029a6c7d673ab}{getLight}}()\ \{\ \textcolor{keywordflow}{return}\ lights;\ \}}
+\DoxyCodeLine{00120\ }
+\DoxyCodeLine{00121\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_camera}{Camera}}\ *\mbox{\hyperlink{class_vernon_1_1_scene_ae7dba2389c63cacd94a575e2283cba8a}{getCamera}}()\ \{\ \textcolor{keywordflow}{return}\ active\_camera;\ \}}
+\DoxyCodeLine{00122\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_camera}{Camera}}\ *\mbox{\hyperlink{class_vernon_1_1_scene_a417e9fe4956d82f510f841a9d96e9d15}{getCamera}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}})\ \{\ \textcolor{keywordflow}{return}\ cameras[camera\_name\_to\_id[\mbox{\hyperlink{class_vernon_1_1_scene_a8af711ee5ac056dcf55a973a6dbfa697}{name}}]].get();\ \}}
+\DoxyCodeLine{00123\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_scene_a12b917401d2fd88038f9da687fe3ab85}{getCurrentCursorPos}}()\ \{\ \textcolor{keywordflow}{return}\ Eigen::Vector3f::Zero();\ \}}
+\DoxyCodeLine{00124\ \ \ \ \ std::unordered\_map<int,\ std::vector<float>>\ \&\mbox{\hyperlink{class_vernon_1_1_scene_a305cdefe7972ac5509ea7e5e87797730}{getLightTransportCoeff}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Geometry::Object}}\ *obj)\ \{}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ light\_transport\_coeff[obj];}
+\DoxyCodeLine{00126\ \ \ \ \ \}}
+\DoxyCodeLine{00127\ \ \ \ \ std::vector<float>\ \&\mbox{\hyperlink{class_vernon_1_1_scene_ad217a0f4a3ac9e204ec7fcc89a924f29}{getLightCoeff}}()\ \{\ \textcolor{keywordflow}{return}\ light\_coeff;\ \}}
+\DoxyCodeLine{00128\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a26eaa790c5ed6863f493c4531353b1a3}{get\_uv}}();}
+\DoxyCodeLine{00129\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_aeaabe8448b85f3892625fa32e5000821}{genLOD}}(\textcolor{keywordtype}{int}\ level);}
+\DoxyCodeLine{00130\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_aaf8711b19f26f8421ec735e1a75b7929}{initMotion}}(\textcolor{keywordtype}{float}\ fps);}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_ac65f8330eaec8aa7d265c0596af256f5}{resetMotion}}();}
+\DoxyCodeLine{00132\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_ad134e00875581b37fe5fb44b1faa46f5}{updateMotion}}();}
+\DoxyCodeLine{00133\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ IntersectionType>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a17178f96105471a4a27ac72f506243d0}{rayIntersect}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Geometry::Ray3f}}\ \&ray,\ IntersectionType\ \&intersection)\ \{}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static\_assert}(std::is\_base\_of\_v<Geometry::Intersection,\ IntersectionType>,}
+\DoxyCodeLine{00135\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{stringliteral}{"{}IntersectionType\ should\ be\ derived\ from\ Intersection"{}});}
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ bvh.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_b_v_h_tree_ae3060bc03d39c13d84c6010bdb3481f0}{rayIntersect}}(ray,\ intersection);}
+\DoxyCodeLine{00137\ \ \ \ \ \}}
+\DoxyCodeLine{00138\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ RelationType>}
+\DoxyCodeLine{00139\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_affdaf6ef74aa13ed9d45e9c1c2e435ff}{regionSelect}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_view_field}{Geometry::ViewField}}\ \&region,\ RelationType\ \&relations,}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::function<\textcolor{keywordtype}{bool}(\mbox{\hyperlink{namespace_vernon_1_1_geometry_a90257055f4dab5104c36ba91dcdb271b}{Geometry::SurfaceRelationType}})>\ filter)\ \{}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static\_assert}(std::is\_base\_of\_v<Geometry::SurfaceRelation,\ RelationType>,}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{stringliteral}{"{}RelationType\ should\ be\ derived\ from\ SurfaceRelation"{}});}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ bvh.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_b_v_h_tree_afca86315f510a79db72036363a11ac28}{regionSelect}}(region,\ relations,\ filter);}
+\DoxyCodeLine{00144\ \ \ \ \ \}}
+\DoxyCodeLine{00145\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a6cf45c6fd768694e5dfe35dd293a5a3b}{faceCulling}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_view_field}{Geometry::ViewField}}\ \&region);}
+\DoxyCodeLine{00146\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a5b48739c1555172e65f9a3cde9bf8d36}{getGroupID}}(\textcolor{keywordtype}{int}\ obj\_id)\ \{}
+\DoxyCodeLine{00147\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (object\_to\_group.find(obj\_id)\ !=\ object\_to\_group.end())}
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ object\_to\_group[obj\_id];}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1;}
+\DoxyCodeLine{00150\ \ \ \ \ \}}
+\DoxyCodeLine{00151\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a2952754cd821d35c26a6f6a24cf79090}{getGroupID}}(\textcolor{keyword}{const}\ std::string\ \&obj\_name)\ \{}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (obj\_name\_to\_index.find(obj\_name)\ !=\ obj\_name\_to\_index.end())\ \{}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ obj\_id\ =\ obj\_name\_to\_index[obj\_name];}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_scene_a5b48739c1555172e65f9a3cde9bf8d36}{getGroupID}}(obj\_id);}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1;}
+\DoxyCodeLine{00157\ \ \ \ \ \}}
+\DoxyCodeLine{00158\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_ac50a577a86fff8523dc6748866e8d607}{getObjectID}}(\textcolor{keyword}{const}\ std::string\ \&obj\_name)\ \{}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (obj\_name\_to\_index.find(obj\_name)\ !=\ obj\_name\_to\_index.end())\ \{}
+\DoxyCodeLine{00160\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ obj\_name\_to\_index[obj\_name];}
+\DoxyCodeLine{00161\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00162\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1;}
+\DoxyCodeLine{00163\ \ \ \ \ \}}
+\DoxyCodeLine{00164\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a8d0cf395327a2d90c073264af7e581b4}{bvhRebuild}}();}
+\DoxyCodeLine{00165\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a7653c1d080052b5d5e9d93607c1fdf74}{getRegionSelectFaces}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_view_field}{Geometry::ViewField}}\ \&region,}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::unordered\_map<\textcolor{keywordtype}{int},\ std::unordered\_set<int>>\ \&faces);}
+\DoxyCodeLine{00167\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a1dd21e2215074856e52c638d4d0ceeb5}{dumpScreenPixels}}(\textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_ac7ce2012b00726bfd8f5652f4f035386}{width}},\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_scene_a04d9232509181367b68b10459bdbf05f}{height}},\ GLenum\ format,\ \textcolor{keywordtype}{void}\ *pixels);}
+\DoxyCodeLine{00168\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_scene_a5c207e3522005868385874eea7ca1218}{forEach}}(std::function<\textcolor{keywordtype}{bool}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Geometry::Object}}\ \&obj)>\ filter,}
+\DoxyCodeLine{00169\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::function<\textcolor{keywordtype}{void}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Geometry::Object}}\ \&obj)>\ func);}
+\DoxyCodeLine{00170\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_scene_affab6105ba0ca03c6032e1b24d73aa80}{\string~Scene}}();}
+\DoxyCodeLine{00171\ \ \ \ \ std::unique\_ptr<SkinAnimation>\ \mbox{\hyperlink{class_vernon_1_1_scene_a9c327dba326b8f592f2d54ee2d8fc8cb}{animation}};}
+\DoxyCodeLine{00172\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph}{Render::RenderGraph}}\ \mbox{\hyperlink{class_vernon_1_1_scene_a8876f92cd9d6c212128f63cb5c93bc19}{render\_graph}};}
+\DoxyCodeLine{00173\ \ \ \ \ \textcolor{comment}{//\ robot}}
+\DoxyCodeLine{00174\ \ \ \ \ std::unique\_ptr<Robotics::Robot>\ \mbox{\hyperlink{class_vernon_1_1_scene_a46ce707a76df13a20134a9c05c551f32}{robot}};}
+\DoxyCodeLine{00175\ }
+\DoxyCodeLine{00176\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00177\ \ \ \ \ \textcolor{keywordtype}{int}\ renderMode;}
+\DoxyCodeLine{00178\ \ \ \ \ \textcolor{keywordtype}{bool}\ enableGlobalIllumination;}
+\DoxyCodeLine{00179\ }
+\DoxyCodeLine{00180\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render::FrameBuffer}}\ \_framebuffer;}
+\DoxyCodeLine{00181\ \ \ \ \ \textcolor{comment}{//\ objects}}
+\DoxyCodeLine{00182\ \ \ \ \ std::unordered\_map<std::string,\ int>\ obj\_name\_to\_index;}
+\DoxyCodeLine{00183\ \ \ \ \ std::unordered\_map<int,\ std::shared\_ptr<Geometry::Object>>\ singleton\_object;}
+\DoxyCodeLine{00184\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_map<std::shared\_ptr<Geometry::Object>,\ int>\ object\_to\_index;}}
+\DoxyCodeLine{00185\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_identifier_manager}{Utils::IdentifierManager}}\ object\_id\_manager;}
+\DoxyCodeLine{00186\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_set<int>\ current\_object\_ids;}}
+\DoxyCodeLine{00187\ \ \ \ \ \textcolor{comment}{//\ objects\ group}}
+\DoxyCodeLine{00188\ \ \ \ \ std::unordered\_map<std::string,\ int>\ group\_name\_to\_index;}
+\DoxyCodeLine{00189\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_map<int,\ PrimitiveGroup\ *>\ object\_group;}}
+\DoxyCodeLine{00190\ \ \ \ \ std::unordered\_map<int,\ std::shared\_ptr<Geometry::Object>>\ group\_object;}
+\DoxyCodeLine{00191\ \ \ \ \ std::unordered\_map<int,\ int>\ object\_to\_group;}
+\DoxyCodeLine{00192\ \ \ \ \ \textcolor{comment}{//\ selected\ objects\ set}}
+\DoxyCodeLine{00193\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_identifier_manager}{Utils::IdentifierManager}}\ group\_id\_manager;}
+\DoxyCodeLine{00194\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_set<int>\ current\_group\_ids;}}
+\DoxyCodeLine{00195\ \ \ \ \ \textcolor{comment}{//\ terrain}}
+\DoxyCodeLine{00196\ \ \ \ \ std::unique\_ptr<Terrain>\ terrain;}
+\DoxyCodeLine{00197\ \ \ \ \ \textcolor{comment}{//\ tetra}}
+\DoxyCodeLine{00198\ \ \ \ \ std::unique\_ptr<Geometry::Delaunay::Delaunay3D>\ tetra;}
+\DoxyCodeLine{00199\ \ \ \ \ std::string\ scene\_name;}
+\DoxyCodeLine{00200\ \ \ \ \ \textcolor{comment}{//\ <id,\ camera>}}
+\DoxyCodeLine{00201\ \ \ \ \ std::unordered\_map<int,\ std::unique\_ptr<Camera>>\ cameras;}
+\DoxyCodeLine{00202\ \ \ \ \ \textcolor{comment}{//\ <name,\ id>}}
+\DoxyCodeLine{00203\ \ \ \ \ std::unordered\_map<std::string,\ int>\ camera\_name\_to\_id;}
+\DoxyCodeLine{00204\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_camera}{Camera}}\ *active\_camera;}
+\DoxyCodeLine{00205\ \ \ \ \ \textcolor{comment}{//\ <id,\ light>}}
+\DoxyCodeLine{00206\ \ \ \ \ std::unordered\_map<int,\ std::unique\_ptr<Light>>\ lights;}
+\DoxyCodeLine{00207\ \ \ \ \ \textcolor{comment}{//\ <name,\ id>}}
+\DoxyCodeLine{00208\ \ \ \ \ std::unordered\_map<std::string,\ int>\ light\_name\_to\_id;}
+\DoxyCodeLine{00209\ }
+\DoxyCodeLine{00210\ \ \ \ \ \textcolor{keywordtype}{bool}\ animation\_init\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00211\ }
+\DoxyCodeLine{00212\ \ \ \ \ \textcolor{comment}{//\ BVHTree<Object>\ bvh;}}
+\DoxyCodeLine{00213\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_b_v_h_tree}{Utils::BVHTree}}\ bvh;}
+\DoxyCodeLine{00214\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Utils::TransformTree<float>}}\ hierarchy;}
+\DoxyCodeLine{00215\ }
+\DoxyCodeLine{00216\ \ \ \ \ std::vector<float>\ light\_coeff;}
+\DoxyCodeLine{00217\ \ \ \ \ std::unordered\_map<Geometry::Object\ *,\ std::unordered\_map<int,\ std::vector<float>>>\ light\_transport\_coeff;}
+\DoxyCodeLine{00218\ \};}
+\DoxyCodeLine{00219\ }
+\DoxyCodeLine{00220\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}}\ \{}
+\DoxyCodeLine{00221\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_a725d0cf270e4cbe5d5e112357826eb39}{setScene}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *s);}
+\DoxyCodeLine{00222\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_a64c8660acdcdbc0137a76c4fbe7dd3d6}{computeDiffuse}}(Eigen::Vector3f\ \&normal,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Geometry::Ray3f}}\ \&ray);}
+\DoxyCodeLine{00223\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_a15bbf1d4c79bcce98f61cecf459ce83b}{computeSpecular}}(Eigen::Vector3f\ \&normal,\ Eigen::Vector3f\ \&middle,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Geometry::Ray3f}}\ \&ray);}
+\DoxyCodeLine{00224\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *\mbox{\hyperlink{struct_vernon_1_1_b_r_d_f_ab61844c9236bbf938d648b444b92de38}{scene}};}
+\DoxyCodeLine{00225\ \};}
+\DoxyCodeLine{00226\ }
+\DoxyCodeLine{00227\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00228\ }
+\DoxyCodeLine{00229\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

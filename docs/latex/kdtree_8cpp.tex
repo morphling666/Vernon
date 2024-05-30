@@ -1,0 +1,60 @@
+\doxysection{Vernon/utils/kdtree.cpp File Reference}
+\hypertarget{kdtree_8cpp}{}\label{kdtree_8cpp}\index{Vernon/utils/kdtree.cpp@{Vernon/utils/kdtree.cpp}}
+{\ttfamily \#include "{}kdtree.\+h"{}}\newline
+{\ttfamily \#include $<$algorithm$>$}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$queue$>$}\newline
+{\ttfamily \#include $<$stack$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+map$>$}\newline
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_utils}{Vernon\+::\+Utils}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{kdtree_8cpp_a096f6d223bb5d11bebd9ce7535508fa2}{X\+\_\+\+AXIS}}~0
+\item 
+\#define \mbox{\hyperlink{kdtree_8cpp_ab9e30cc0a88c208dc662906171bb8265}{Y\+\_\+\+AXIS}}~1
+\item 
+\#define \mbox{\hyperlink{kdtree_8cpp_a702b4b323c595211ec77a5995d9ee155}{Z\+\_\+\+AXIS}}~2
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_a47a2f57fb1628d9079c6d8a74732e070}{Vernon\+::\+Utils\+::compareX}} (const Vector3f \&a, const Vector3f \&b)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_aea784e62912591c9e9b86902e9faed26}{Vernon\+::\+Utils\+::compareY}} (const Vector3f \&a, const Vector3f \&b)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_accc42bd0efeb416cd6bcbfbfcd9e6cad}{Vernon\+::\+Utils\+::compareZ}} (const Vector3f \&a, const Vector3f \&b)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_a40ee5bd405221b84688cdd7717781da9}{Vernon\+::\+Utils\+::is\+Smaller}} (Vector3f \&v, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{Kd\+Tree\+Node}} \texorpdfstring{$\ast$}{*}node)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_utils_a8a54261ed6f5c7ae01dd452b974b6c56}{Vernon\+::\+Utils\+::search\+\_\+node}} (\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{Kd\+Tree\+Node}} \texorpdfstring{$\ast$}{*}tmp, stack$<$ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{Kd\+Tree\+Node}} \texorpdfstring{$\ast$}{*} $>$ \&vertex\+\_\+stack, Vector3f \&v)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_a9eda111e3b12bed06a49e8f53c33c4b5}{Vernon\+::\+Utils\+::is\+Leef}} (\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{Kd\+Tree\+Node}} \texorpdfstring{$\ast$}{*}node)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{kdtree_8cpp_a096f6d223bb5d11bebd9ce7535508fa2}\index{kdtree.cpp@{kdtree.cpp}!X\_AXIS@{X\_AXIS}}
+\index{X\_AXIS@{X\_AXIS}!kdtree.cpp@{kdtree.cpp}}
+\doxysubsubsection{\texorpdfstring{X\_AXIS}{X\_AXIS}}
+{\footnotesize\ttfamily \label{kdtree_8cpp_a096f6d223bb5d11bebd9ce7535508fa2} 
+\#define X\+\_\+\+AXIS~0}
+
+\Hypertarget{kdtree_8cpp_ab9e30cc0a88c208dc662906171bb8265}\index{kdtree.cpp@{kdtree.cpp}!Y\_AXIS@{Y\_AXIS}}
+\index{Y\_AXIS@{Y\_AXIS}!kdtree.cpp@{kdtree.cpp}}
+\doxysubsubsection{\texorpdfstring{Y\_AXIS}{Y\_AXIS}}
+{\footnotesize\ttfamily \label{kdtree_8cpp_ab9e30cc0a88c208dc662906171bb8265} 
+\#define Y\+\_\+\+AXIS~1}
+
+\Hypertarget{kdtree_8cpp_a702b4b323c595211ec77a5995d9ee155}\index{kdtree.cpp@{kdtree.cpp}!Z\_AXIS@{Z\_AXIS}}
+\index{Z\_AXIS@{Z\_AXIS}!kdtree.cpp@{kdtree.cpp}}
+\doxysubsubsection{\texorpdfstring{Z\_AXIS}{Z\_AXIS}}
+{\footnotesize\ttfamily \label{kdtree_8cpp_a702b4b323c595211ec77a5995d9ee155} 
+\#define Z\+\_\+\+AXIS~2}
+

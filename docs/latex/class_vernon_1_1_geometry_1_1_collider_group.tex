@@ -1,0 +1,130 @@
+\doxysection{Vernon\+::Geometry\+::Collider\+Group\texorpdfstring{$<$}{<} T, DIM \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_geometry_1_1_collider_group}{}\label{class_vernon_1_1_geometry_1_1_collider_group}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+
+
+{\ttfamily \#include $<$boundbox.\+h$>$}
+
+Inheritance diagram for Vernon\+::Geometry\+::Collider\+Group\texorpdfstring{$<$}{<} T, DIM \texorpdfstring{$>$}{>}\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_geometry_1_1_collider_group}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_ac1f285638b91867429910054c797fce8}{Collider\+Group}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_a269034c547be63e56afacd56e5123f37}{append\+Collider}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ \&cld)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_abc76d21dfa1ea81737913e8d47d9669b}{intersection}} (const \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$ T, DIM $>$ \&ray) override
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829}{Collider\+Type}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_ac394cff08d351b5c74a2552df504133c}{collider\+Type}} () const
+\item 
+std\+::vector$<$ std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_a8e6cda63269a5c10f99fee1c76627ae7}{colliders}} ()
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_a2939e28188d273c63f473ddd81a9d536}{clone}} () const override
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_a9931499a0ee28f3c11147ce4e65f605a}{\texorpdfstring{$\sim$}{\string~}\+Collider\+Group}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Vernon\+::\+Geometry\+::\+Collider$<$ T, DIM $>$}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829}{Collider\+Type}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_a0cc525738803d49e0966582e9dd6119d}{collider\+Type}} () const
+\item 
+const Eigen\+::\+Vector$<$ T, DIM $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_a1fb86d4c603abb9793104948d48127b2}{center}} () const
+\item 
+Eigen\+::\+Vector$<$ T, DIM $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_aefb32a3dca71423a4601739240dcacc2}{center}} ()
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_aecf8491c66cdb08e2e4db0e2f78e6b18}{\texorpdfstring{$\sim$}{\string~}\+Collider}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group_a4797206495bb0c0a34e02648287605ad}{\+\_\+colliders}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Vernon\+::\+Geometry\+::\+Collider$<$ T, DIM $>$}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829}{Collider\+Type}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_a4f41203131487073aa170897f450268e}{collider\+\_\+type}}
+\item 
+Eigen\+::\+Vector$<$ T, DIM $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_aed08c123cd30d197de594d49eb92930a}{\+\_\+center}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_ac1f285638b91867429910054c797fce8}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!ColliderGroup@{ColliderGroup}}
+\index{ColliderGroup@{ColliderGroup}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{ColliderGroup()}{ColliderGroup()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_ac1f285638b91867429910054c797fce8} 
+template$<$typename T , int DIM$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::\+Collider\+Group (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_a9931499a0ee28f3c11147ce4e65f605a}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!````~ColliderGroup@{\texorpdfstring{$\sim$}{\string~}ColliderGroup}}
+\index{````~ColliderGroup@{\texorpdfstring{$\sim$}{\string~}ColliderGroup}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}ColliderGroup()}{\string~ColliderGroup()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_a9931499a0ee28f3c11147ce4e65f605a} 
+template$<$typename T , int DIM$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::\texorpdfstring{$\sim$}{\string~}\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Collider\+Group}} (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_a269034c547be63e56afacd56e5123f37}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!appendCollider@{appendCollider}}
+\index{appendCollider@{appendCollider}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{appendCollider()}{appendCollider()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_a269034c547be63e56afacd56e5123f37} 
+template$<$typename T , int DIM$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::append\+Collider (\begin{DoxyParamCaption}\item[{const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ \&}]{cld}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_a2939e28188d273c63f473ddd81a9d536}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!clone@{clone}}
+\index{clone@{clone}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{clone()}{clone()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_a2939e28188d273c63f473ddd81a9d536} 
+template$<$typename T , int DIM$>$ \\
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::clone (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_a0a5ae77284fca52448709a63b1babda7}{Vernon\+::\+Geometry\+::\+Collider$<$ T, DIM $>$}}.
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_a8e6cda63269a5c10f99fee1c76627ae7}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!colliders@{colliders}}
+\index{colliders@{colliders}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{colliders()}{colliders()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_a8e6cda63269a5c10f99fee1c76627ae7} 
+template$<$typename T , int DIM$>$ \\
+std\+::vector$<$ std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$ T, DIM $>$ $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::colliders (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_ac394cff08d351b5c74a2552df504133c}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!colliderType@{colliderType}}
+\index{colliderType@{colliderType}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{colliderType()}{colliderType()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_ac394cff08d351b5c74a2552df504133c} 
+template$<$typename T , int DIM$>$ \\
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829}{Collider\+Type}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::collider\+Type (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_abc76d21dfa1ea81737913e8d47d9669b}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!intersection@{intersection}}
+\index{intersection@{intersection}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{intersection()}{intersection()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_abc76d21dfa1ea81737913e8d47d9669b} 
+template$<$typename T , int DIM$>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::intersection (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$ T, DIM $>$ \&}]{ray}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_a2f3065e61a55c979f95e8ffb59e8e108}{Vernon\+::\+Geometry\+::\+Collider$<$ T, DIM $>$}}.
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_collider_group_a4797206495bb0c0a34e02648287605ad}\index{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}!\_colliders@{\_colliders}}
+\index{\_colliders@{\_colliders}!Vernon::Geometry::ColliderGroup$<$ T, DIM $>$@{Vernon::Geometry::ColliderGroup$<$ T, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{\_colliders}{\_colliders}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_collider_group_a4797206495bb0c0a34e02648287605ad} 
+template$<$typename T , int DIM$>$ \\
+std\+::vector$<$std\+::shared\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$T, DIM$>$ $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group}}$<$ T, DIM $>$\+::\+\_\+colliders\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/common/\mbox{\hyperlink{boundbox_8h}{boundbox.\+h}}\end{DoxyCompactItemize}

@@ -1,0 +1,140 @@
+\doxysection{Vernon\+::Finite\+State\+Machine\texorpdfstring{$<$}{<} State\+Type \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_finite_state_machine}{}\label{class_vernon_1_1_finite_state_machine}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+
+
+{\ttfamily \#include $<$finite\+\_\+state\+\_\+machine.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417}{Finite\+State\+Machine}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624}{Finite\+State\+Machine}} (State\+Type init\+\_\+state)
+\item 
+{\footnotesize template$<$typename... Args, typename T $>$ }\\\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Finite\+State\+Machine}} \& \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a1e45e665da8a09487bb0b411df6c1e6d}{transition}} (State\+Type current\+\_\+state, const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&event, State\+Type next\+\_\+state, T \&\&guard)
+\item 
+{\footnotesize template$<$typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a3b3c3e25a4f47f4d3621556d16453dd8}{step}} (const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&event, Args \&\&...args)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417}{Finite\+State\+Machine}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624}{Finite\+State\+Machine}} (State\+Type init\+\_\+state)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Finite\+State\+Machine}} \& \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a7ab78fa720c9def86c4be0950605e850}{transition}} (State\+Type current\+\_\+state, std\+::function$<$ void()$>$ enter, std\+::function$<$ State\+Type(const Event\+Type \&)$>$ trans, std\+::function$<$ void()$>$ exit)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Finite\+State\+Machine}} \& \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a244845011c77ec8b6eff1758c15a96e6}{transition}} (State\+Type current\+\_\+state, std\+::function$<$ State\+Type(const Event\+Type \&)$>$ trans)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a4c5efb0005406da6d5a0071c2b49ab0c}{step}} (const Event\+Type \&event)
+\item 
+State\+Type \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a3d657bd997c30c54c20416cb2cb56655}{current\+State}} () const
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+State\+Type \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437}{cur\+\_\+state}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Transition\+Table\+Storage}}$<$ State\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_acef137fb3087c5b38b85246feffae92c}{storage}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!FiniteStateMachine@{FiniteStateMachine}}
+\index{FiniteStateMachine@{FiniteStateMachine}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{FiniteStateMachine()}{FiniteStateMachine()}\hspace{0.1cm}{\footnotesize\ttfamily [1/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417} 
+template$<$typename State\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::\+Finite\+State\+Machine (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!FiniteStateMachine@{FiniteStateMachine}}
+\index{FiniteStateMachine@{FiniteStateMachine}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{FiniteStateMachine()}{FiniteStateMachine()}\hspace{0.1cm}{\footnotesize\ttfamily [2/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624} 
+template$<$typename State\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::\+Finite\+State\+Machine (\begin{DoxyParamCaption}\item[{State\+Type}]{init\+\_\+state}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!FiniteStateMachine@{FiniteStateMachine}}
+\index{FiniteStateMachine@{FiniteStateMachine}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{FiniteStateMachine()}{FiniteStateMachine()}\hspace{0.1cm}{\footnotesize\ttfamily [3/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417} 
+template$<$typename State\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::\+Finite\+State\+Machine (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!FiniteStateMachine@{FiniteStateMachine}}
+\index{FiniteStateMachine@{FiniteStateMachine}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{FiniteStateMachine()}{FiniteStateMachine()}\hspace{0.1cm}{\footnotesize\ttfamily [4/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624} 
+template$<$typename State\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::\+Finite\+State\+Machine (\begin{DoxyParamCaption}\item[{State\+Type}]{init\+\_\+state}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_finite_state_machine_a3d657bd997c30c54c20416cb2cb56655}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!currentState@{currentState}}
+\index{currentState@{currentState}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{currentState()}{currentState()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a3d657bd997c30c54c20416cb2cb56655} 
+template$<$typename State\+Type $>$ \\
+State\+Type \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::current\+State (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_a3b3c3e25a4f47f4d3621556d16453dd8}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!step@{step}}
+\index{step@{step}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{step()}{step()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a3b3c3e25a4f47f4d3621556d16453dd8} 
+template$<$typename State\+Type $>$ \\
+template$<$typename... Args$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::step (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&}]{event}{, }\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_a4c5efb0005406da6d5a0071c2b49ab0c}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!step@{step}}
+\index{step@{step}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{step()}{step()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a4c5efb0005406da6d5a0071c2b49ab0c} 
+template$<$typename State\+Type $>$ \\
+template$<$typename Event\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::step (\begin{DoxyParamCaption}\item[{const Event\+Type \&}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_a1e45e665da8a09487bb0b411df6c1e6d}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!transition@{transition}}
+\index{transition@{transition}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{transition()}{transition()}\hspace{0.1cm}{\footnotesize\ttfamily [1/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a1e45e665da8a09487bb0b411df6c1e6d} 
+template$<$typename State\+Type $>$ \\
+template$<$typename... Args, typename T $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Finite\+State\+Machine}} \& \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::transition (\begin{DoxyParamCaption}\item[{State\+Type}]{current\+\_\+state}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&}]{event}{, }\item[{State\+Type}]{next\+\_\+state}{, }\item[{T \&\&}]{guard}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_a244845011c77ec8b6eff1758c15a96e6}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!transition@{transition}}
+\index{transition@{transition}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{transition()}{transition()}\hspace{0.1cm}{\footnotesize\ttfamily [2/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a244845011c77ec8b6eff1758c15a96e6} 
+template$<$typename State\+Type $>$ \\
+template$<$typename Event\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Finite\+State\+Machine}} \& \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::transition (\begin{DoxyParamCaption}\item[{State\+Type}]{current\+\_\+state}{, }\item[{std\+::function$<$ State\+Type(const Event\+Type \&)$>$}]{trans}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_a7ab78fa720c9def86c4be0950605e850}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!transition@{transition}}
+\index{transition@{transition}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{transition()}{transition()}\hspace{0.1cm}{\footnotesize\ttfamily [3/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_a7ab78fa720c9def86c4be0950605e850} 
+template$<$typename State\+Type $>$ \\
+template$<$typename Event\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Finite\+State\+Machine}} \& \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::transition (\begin{DoxyParamCaption}\item[{State\+Type}]{current\+\_\+state}{, }\item[{std\+::function$<$ void()$>$}]{enter}{, }\item[{std\+::function$<$ State\+Type(const Event\+Type \&)$>$}]{trans}{, }\item[{std\+::function$<$ void()$>$}]{exit}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!cur\_state@{cur\_state}}
+\index{cur\_state@{cur\_state}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{cur\_state}{cur\_state}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437} 
+template$<$typename State\+Type $>$ \\
+State\+Type \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::cur\+\_\+state\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_finite_state_machine_acef137fb3087c5b38b85246feffae92c}\index{Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}!storage@{storage}}
+\index{storage@{storage}!Vernon::FiniteStateMachine$<$ StateType $>$@{Vernon::FiniteStateMachine$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{storage}{storage}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_finite_state_machine_acef137fb3087c5b38b85246feffae92c} 
+template$<$typename State\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Transition\+Table\+Storage}}$<$State\+Type$>$ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{Vernon\+::\+Finite\+State\+Machine}}$<$ State\+Type $>$\+::storage\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{finite__state__machine_8h}{finite\+\_\+state\+\_\+machine.\+h}}\item 
+Vernon/utils/\mbox{\hyperlink{fsm_8h}{fsm.\+h}}\end{DoxyCompactItemize}

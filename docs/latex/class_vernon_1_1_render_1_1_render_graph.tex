@@ -1,0 +1,166 @@
+\doxysection{Vernon\+::Render\+::Render\+Graph Class Reference}
+\hypertarget{class_vernon_1_1_render_1_1_render_graph}{}\label{class_vernon_1_1_render_1_1_render_graph}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+
+
+{\ttfamily \#include $<$render\+\_\+graph.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a30fc0f7509e524b626e69c24c9f027fa}{Render\+Graph}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_ae266ae958e16ce9c1b28c3813419844d}{set\+Fixed\+Thread\+Number}} (int \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0b829371eda834157ac2f84c6e7f301f}{thread\+\_\+num}})
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aec9f82e32b1f81ee9e998b26a58a010c}{allocate\+Handle}} ()
+\item 
+{\footnotesize template$<$typename T , typename... Args$>$ }\\\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a1982b92db27ae3a2033a969dd955f222}{build\+Pass}} (Args \&\&...args)
+\item 
+{\footnotesize template$<$typename T $>$ }\\std\+::shared\+\_\+ptr$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a66363faa82df0f727affd11074654852}{get\+Pass}} (const std\+::string\+\_\+view \&name)
+\item 
+{\footnotesize template$<$typename T $>$ }\\std\+::shared\+\_\+ptr$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_abc7f3571bafe9e8e1ae82be63c55545e}{get\+Pass}} (\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} handle)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aec2e3f90d3758fa8e28b8f1d7d19f165}{add\+Dependency}} (\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} depender, \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} dependee)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a2bcce495333f4b7f2b48057a1d4f6508}{clear}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_afab648f9498ed4690e6af483aa178ea7}{finalize}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0a27a9d7551a3efcb365798ebb6536cf}{render}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aaae893e4d45d73ec6fdfa0a7c4dfe676}{\texorpdfstring{$\sim$}{\string~}\+Render\+Graph}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0b829371eda834157ac2f84c6e7f301f}{thread\+\_\+num}}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_ad92547ad9be5dd1405a3c7f33687749a}{render\+\_\+sequence}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3e7677da2c0d16fec1c2909e23e12832}{name\+\_\+to\+\_\+handle}}
+\item 
+std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a37a21c2efa7fcca19b3123319d0803c1}{used\+\_\+handles}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}, std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass}{Render\+Pass}} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}{render\+\_\+pass\+\_\+map}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils\+::\+Directed\+Graph}}$<$ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0675c65fc31e09bba3fa964d79065171}{render\+\_\+graph}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a30fc0f7509e524b626e69c24c9f027fa}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!RenderGraph@{RenderGraph}}
+\index{RenderGraph@{RenderGraph}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{RenderGraph()}{RenderGraph()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a30fc0f7509e524b626e69c24c9f027fa} 
+Vernon\+::\+Render\+::\+Render\+Graph\+::\+Render\+Graph (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_aaae893e4d45d73ec6fdfa0a7c4dfe676}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!````~RenderGraph@{\texorpdfstring{$\sim$}{\string~}RenderGraph}}
+\index{````~RenderGraph@{\texorpdfstring{$\sim$}{\string~}RenderGraph}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}RenderGraph()}{\string~RenderGraph()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_aaae893e4d45d73ec6fdfa0a7c4dfe676} 
+Vernon\+::\+Render\+::\+Render\+Graph\+::\texorpdfstring{$\sim$}{\string~}\+Render\+Graph (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_aec2e3f90d3758fa8e28b8f1d7d19f165}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!addDependency@{addDependency}}
+\index{addDependency@{addDependency}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{addDependency()}{addDependency()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_aec2e3f90d3758fa8e28b8f1d7d19f165} 
+void Vernon\+::\+Render\+::\+Render\+Graph\+::add\+Dependency (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}}]{depender}{, }\item[{\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}}]{dependee}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_aec9f82e32b1f81ee9e998b26a58a010c}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!allocateHandle@{allocateHandle}}
+\index{allocateHandle@{allocateHandle}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{allocateHandle()}{allocateHandle()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_aec9f82e32b1f81ee9e998b26a58a010c} 
+\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} Vernon\+::\+Render\+::\+Render\+Graph\+::allocate\+Handle (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a1982b92db27ae3a2033a969dd955f222}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!buildPass@{buildPass}}
+\index{buildPass@{buildPass}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{buildPass()}{buildPass()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a1982b92db27ae3a2033a969dd955f222} 
+template$<$typename T , typename... Args$>$ \\
+\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}} Vernon\+::\+Render\+::\+Render\+Graph\+::build\+Pass (\begin{DoxyParamCaption}\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a2bcce495333f4b7f2b48057a1d4f6508}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!clear@{clear}}
+\index{clear@{clear}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{clear()}{clear()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a2bcce495333f4b7f2b48057a1d4f6508} 
+void Vernon\+::\+Render\+::\+Render\+Graph\+::clear (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_afab648f9498ed4690e6af483aa178ea7}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!finalize@{finalize}}
+\index{finalize@{finalize}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{finalize()}{finalize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_afab648f9498ed4690e6af483aa178ea7} 
+void Vernon\+::\+Render\+::\+Render\+Graph\+::finalize (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a66363faa82df0f727affd11074654852}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!getPass@{getPass}}
+\index{getPass@{getPass}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{getPass()}{getPass()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a66363faa82df0f727affd11074654852} 
+template$<$typename T $>$ \\
+std\+::shared\+\_\+ptr$<$ T $>$ Vernon\+::\+Render\+::\+Render\+Graph\+::get\+Pass (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_abc7f3571bafe9e8e1ae82be63c55545e}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!getPass@{getPass}}
+\index{getPass@{getPass}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{getPass()}{getPass()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_abc7f3571bafe9e8e1ae82be63c55545e} 
+template$<$typename T $>$ \\
+std\+::shared\+\_\+ptr$<$ T $>$ Vernon\+::\+Render\+::\+Render\+Graph\+::get\+Pass (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}}]{handle}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a0a27a9d7551a3efcb365798ebb6536cf}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!render@{render}}
+\index{render@{render}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{render()}{render()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a0a27a9d7551a3efcb365798ebb6536cf} 
+void Vernon\+::\+Render\+::\+Render\+Graph\+::render (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_ae266ae958e16ce9c1b28c3813419844d}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!setFixedThreadNumber@{setFixedThreadNumber}}
+\index{setFixedThreadNumber@{setFixedThreadNumber}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{setFixedThreadNumber()}{setFixedThreadNumber()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_ae266ae958e16ce9c1b28c3813419844d} 
+void Vernon\+::\+Render\+::\+Render\+Graph\+::set\+Fixed\+Thread\+Number (\begin{DoxyParamCaption}\item[{int}]{thread\+\_\+num}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a3e7677da2c0d16fec1c2909e23e12832}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!name\_to\_handle@{name\_to\_handle}}
+\index{name\_to\_handle@{name\_to\_handle}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{name\_to\_handle}{name\_to\_handle}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a3e7677da2c0d16fec1c2909e23e12832} 
+std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}$>$ Vernon\+::\+Render\+::\+Render\+Graph\+::name\+\_\+to\+\_\+handle\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a0675c65fc31e09bba3fa964d79065171}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!render\_graph@{render\_graph}}
+\index{render\_graph@{render\_graph}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{render\_graph}{render\_graph}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a0675c65fc31e09bba3fa964d79065171} 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils\+::\+Directed\+Graph}}$<$\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}$>$ Vernon\+::\+Render\+::\+Render\+Graph\+::render\+\_\+graph\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!render\_pass\_map@{render\_pass\_map}}
+\index{render\_pass\_map@{render\_pass\_map}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{render\_pass\_map}{render\_pass\_map}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833} 
+std\+::unordered\+\_\+map$<$\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}, std\+::shared\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass}{Render\+Pass}}$>$ $>$ Vernon\+::\+Render\+::\+Render\+Graph\+::render\+\_\+pass\+\_\+map\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_ad92547ad9be5dd1405a3c7f33687749a}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!render\_sequence@{render\_sequence}}
+\index{render\_sequence@{render\_sequence}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{render\_sequence}{render\_sequence}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_ad92547ad9be5dd1405a3c7f33687749a} 
+std\+::vector$<$\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}$>$ Vernon\+::\+Render\+::\+Render\+Graph\+::render\+\_\+sequence\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a0b829371eda834157ac2f84c6e7f301f}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!thread\_num@{thread\_num}}
+\index{thread\_num@{thread\_num}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{thread\_num}{thread\_num}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a0b829371eda834157ac2f84c6e7f301f} 
+int Vernon\+::\+Render\+::\+Render\+Graph\+::thread\+\_\+num\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_render_graph_a37a21c2efa7fcca19b3123319d0803c1}\index{Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}!used\_handles@{used\_handles}}
+\index{used\_handles@{used\_handles}!Vernon::Render::RenderGraph@{Vernon::Render::RenderGraph}}
+\doxysubsubsection{\texorpdfstring{used\_handles}{used\_handles}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_render_graph_a37a21c2efa7fcca19b3123319d0803c1} 
+std\+::unordered\+\_\+set$<$\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{Render\+Pass\+Handle}}$>$ Vernon\+::\+Render\+::\+Render\+Graph\+::used\+\_\+handles\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/render/\mbox{\hyperlink{render__graph_8h}{render\+\_\+graph.\+h}}\item 
+Vernon/render/\mbox{\hyperlink{render__graph_8cpp}{render\+\_\+graph.\+cpp}}\end{DoxyCompactItemize}

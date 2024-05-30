@@ -1,0 +1,353 @@
+\doxysection{polygon\+\_\+mesh.\+h}
+\hypertarget{polygon__mesh_8h_source}{}\label{polygon__mesh_8h_source}\index{Vernon/geometry/mesh/polygon\_mesh.h@{Vernon/geometry/mesh/polygon\_mesh.h}}
+\mbox{\hyperlink{polygon__mesh_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ POLYGON\_MESH\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ POLYGON\_MESH\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{half__edge_8h}{half\_edge.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{mesh_8h}{mesh.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{gbuffer_8h}{render/gbuffer.h}}"{}}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{bvh_8h}{utils/bvh.h}}"{}}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{graph_8h}{utils/graph.h}}"{}}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{identifier__manager_8h}{utils/identifier\_manager.h}}"{}}}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <iostream>}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ <map>}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#include\ <memory>}}
+\DoxyCodeLine{00014\ \textcolor{preprocessor}{\#include\ <queue>}}
+\DoxyCodeLine{00015\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00016\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00017\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00018\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00019\ }
+\DoxyCodeLine{00020\ \textcolor{preprocessor}{\#define\ LaplaceBeltrami\ 0}}
+\DoxyCodeLine{00021\ \textcolor{preprocessor}{\#define\ GaussBonnet\ 1}}
+\DoxyCodeLine{00022\ \textcolor{preprocessor}{\#define\ UniformWeight\ 2}}
+\DoxyCodeLine{00023\ \textcolor{preprocessor}{\#define\ CotangentWeight\ 3}}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{preprocessor}{\#define\ VERTEX\_UPDATE\ 1}}
+\DoxyCodeLine{00026\ \textcolor{preprocessor}{\#define\ NORMAL\_UPDATE\ 2}}
+\DoxyCodeLine{00027\ \textcolor{preprocessor}{\#define\ TEX\_COORD\_UPDATE\ 4}}
+\DoxyCodeLine{00028\ \textcolor{preprocessor}{\#define\ AMBIENT\_UPDATE\ 8}}
+\DoxyCodeLine{00029\ }
+\DoxyCodeLine{00030\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00031\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00032\ }
+\DoxyCodeLine{00033\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_face_intersection}{MeshFaceIntersection}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}\ \{}
+\DoxyCodeLine{00034\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_face_intersection_a50258ab754427b2578de9ea1017c5fb1}{MeshFaceIntersection}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712af76ab735c138bd15ac115c778282c8d1}{MESHFACE\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00035\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_face_intersection_ae23d4958673c188d71fede2fa1a45fc6}{MeshFaceIntersection}}(\textcolor{keywordtype}{bool}\ hit\_,\ \textcolor{keywordtype}{float}\ step)\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}(hit\_,\ step)\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712af76ab735c138bd15ac115c778282c8d1}{MESHFACE\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_face_intersection_aadc52bf3ababbb6f630aab02a03d316b}{face\_id}};}
+\DoxyCodeLine{00037\ \};}
+\DoxyCodeLine{00038\ }
+\DoxyCodeLine{00039\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_intersection}{MeshEdgeIntersection}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}\ \{}
+\DoxyCodeLine{00040\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_intersection_a4ffdaa3c1467e7a20bedb5d2e7cc4ad5}{MeshEdgeIntersection}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a74eeab1e298964d6e6cc2078bd01c5ef}{MESHEDGE\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00041\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_intersection_aaa16275450417abc57d8b43f76ca0505}{MeshEdgeIntersection}}(\textcolor{keywordtype}{bool}\ hit\_,\ \textcolor{keywordtype}{float}\ step)\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}(hit\_,\ step)\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a74eeab1e298964d6e6cc2078bd01c5ef}{MESHEDGE\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00042\ \ \ \ \ uint64\_t\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_intersection_a4795d07736c5765a02a7b13e7710679c}{edge\_id}};}
+\DoxyCodeLine{00043\ \};}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_vertex_intersection}{MeshVertexIntersection}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}\ \{}
+\DoxyCodeLine{00046\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_vertex_intersection_abffa7ed2fa7771ee2d1512ac03d8d182}{MeshVertexIntersection}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712acbe90cfecef2983b03a634271c762c06}{MESHVERTEX\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00047\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_vertex_intersection_a74484856983cc62f343696b0a8a5ab28}{MeshVertexIntersection}}(\textcolor{keywordtype}{bool}\ hit\_,\ \textcolor{keywordtype}{float}\ step)\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_primitive_intersection}{PrimitiveIntersection}}(hit\_,\ step)\ \{}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712acbe90cfecef2983b03a634271c762c06}{MESHVERTEX\_INTERSECTION}};}
+\DoxyCodeLine{00049\ \ \ \ \ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_vertex_intersection_a37044f57b15a5f6657d4a55fb05af811}{vertex\_id}};}
+\DoxyCodeLine{00051\ \};}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_face_relation}{SurfaceFaceRelation}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_primitive_relation}{SurfacePrimitiveRelation}}\ \{}
+\DoxyCodeLine{00054\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_face_relation_a2471950abeb58bab5a925075498b015c}{SurfaceFaceRelation}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_primitive_relation}{SurfacePrimitiveRelation}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation_ab6716f6e9708706f7ee27b32973784b3}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_ae663821237f5027f643603428ab40dc4a56166134074e8500694654e539578a09}{MESHFACE\_RELATION}};\ \}}
+\DoxyCodeLine{00055\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_face_relation_a6ec754a1c1a8a5b6468d2cdfa4375c1d}{face\_id}};}
+\DoxyCodeLine{00056\ \};}
+\DoxyCodeLine{00057\ }
+\DoxyCodeLine{00058\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_edge_relation}{SurfaceEdgeRelation}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_primitive_relation}{SurfacePrimitiveRelation}}\ \{}
+\DoxyCodeLine{00059\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_edge_relation_a52bfef3c7627d74a52b7563d5de8f93d}{SurfaceEdgeRelation}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_primitive_relation}{SurfacePrimitiveRelation}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation_ab6716f6e9708706f7ee27b32973784b3}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_ae663821237f5027f643603428ab40dc4a84831d12c3c57890b4a116ffe0320dc0}{MESHEDGE\_RELATION}};\ \}}
+\DoxyCodeLine{00060\ \ \ \ \ std::vector<uint64\_t>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_edge_relation_a0cc7e9fcf8536ffd0ca2f112727d5f06}{edge\_id}};}
+\DoxyCodeLine{00061\ \};}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00063\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_vertex_relation}{SurfaceVertexRelation}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_primitive_relation}{SurfacePrimitiveRelation}}\ \{}
+\DoxyCodeLine{00064\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_vertex_relation_aae855d3d17cbe9a3a342819df4c3f303}{SurfaceVertexRelation}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_primitive_relation}{SurfacePrimitiveRelation}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation_ab6716f6e9708706f7ee27b32973784b3}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_ae663821237f5027f643603428ab40dc4a84f44e77059579a2dfc2be05a51423e9}{MESHVERTEX\_RELATION}};\ \}}
+\DoxyCodeLine{00065\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_vertex_relation_a51436843a6b67152d0843cf8551bf6ed}{vertex\_id}};}
+\DoxyCodeLine{00066\ \};}
+\DoxyCodeLine{00067\ }
+\DoxyCodeLine{00068\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a14bfcc59383fff21e299f2d278080a9b}{SubdivisionType}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a14bfcc59383fff21e299f2d278080a9ba1c4ec2fad22b1f9058d90e1091be8389}{LOOP\_SUBDIVISION}},\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a14bfcc59383fff21e299f2d278080a9baf94bd359756990b449816cf091d5b618}{CATNULLCLARK\_SUBDIVISION}}\ \};}
+\DoxyCodeLine{00069\ }
+\DoxyCodeLine{00070\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}}\ \{}
+\DoxyCodeLine{00071\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00072\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4ac605c0d61f2e16e306e4753f7f3144}{PolygonMesh}}();}
+\DoxyCodeLine{00073\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4ac605c0d61f2e16e306e4753f7f3144}{PolygonMesh}}(\textcolor{keyword}{const}\ std::string\ \&objFilePath);}
+\DoxyCodeLine{00074\ }
+\DoxyCodeLine{00075\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4ac605c0d61f2e16e306e4753f7f3144}{PolygonMesh}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&pm);}
+\DoxyCodeLine{00076\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4ac605c0d61f2e16e306e4753f7f3144}{PolygonMesh}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&\&pm);}
+\DoxyCodeLine{00077\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2fc17fd5cd6b192327741facef69baf3}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&pm);}
+\DoxyCodeLine{00078\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2fc17fd5cd6b192327741facef69baf3}{operator=}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&\&pm);}
+\DoxyCodeLine{00079\ \ \ \ \ std::shared\_ptr<Primitive>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a1ca2461f79f665da82c3689cd8dd140a}{clone}}()\textcolor{keyword}{\ const\ override\ }\{\ \textcolor{keywordflow}{return}\ std::make\_shared<PolygonMesh>(*\textcolor{keyword}{this});\ \}}
+\DoxyCodeLine{00080\ }
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adae31e45cbf567c945db288137b03681}{deepCopyWithMesh}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&mesh);}
+\DoxyCodeLine{00082\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a12a1a8a9da20d34b914de7d83ef3e524}{saveToFile}}(\textcolor{keyword}{const}\ std::string\ \&filename);}
+\DoxyCodeLine{00083\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7b7624eb5eb973e91b7a8942eff2156b}{reconstructMesh}}(\textcolor{keyword}{const}\ std::string\ \&pointsCloudFilePath);}
+\DoxyCodeLine{00084\ \ \ \ \ \textcolor{comment}{//\ subdivision}}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab6f2897203c27ff54680dcd996f61f90}{CatmullClarkSubdivision}}();}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a284eb4854c8402045c925bd90e31d826}{subdivision}}(\mbox{\hyperlink{namespace_vernon_1_1_geometry_a14bfcc59383fff21e299f2d278080a9b}{SubdivisionType}}\ type,\ \textcolor{keywordtype}{int}\ level);}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a66832285d57c52b961df8103a3330283}{generateUV}}();}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a846bf1d5322c34df87afeb7d06fa2126}{smooth}}(\textcolor{keywordtype}{int}\ level,\ \textcolor{keywordtype}{bool}\ is\_global);}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aaeb0c2e4643cfde6eef097c0e718343b}{localSubdivision}}(std::unordered\_set<int>\ \&face\_index,\ std::unordered\_map<int,\ bool>\ \&boundry\_vertex);}
+\DoxyCodeLine{00090\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab1f21aacde230a6e27949b7e32bc3b37}{generateLOD}}(\textcolor{keywordtype}{int}\ level);}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{comment}{//\ geodesic\ distance}}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{comment}{//\ refer\ to\ siggraph13\ paper:\ A\ New\ Approach\ to\ Computing\ Distance\ Based\ on}}
+\DoxyCodeLine{00093\ \ \ \ \ \textcolor{comment}{//\ estimate\ geodesic\ distance\ with\ Heat\ Flow\ method}}
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7d1363726d2a7a17b16fb93f574552c5}{geodesicDistanceWithHeatFlow}}(\textcolor{keywordtype}{int}\ vertex\_id);}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adf2b99114eba33cdca6697ce51e1eea7}{getNeighbourFaceRegion}}(std::unordered\_set<int>\ \&faces,\ std::unordered\_set<int>\ \&vertices,}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::unordered\_map<int,\ bool>\ \&boundry\_vertex,\ \textcolor{keywordtype}{int}\ face\_id,}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ \&center\_point,\ \textcolor{keywordtype}{float}\ radius);}
+\DoxyCodeLine{00098\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adf2b99114eba33cdca6697ce51e1eea7}{getNeighbourFaceRegion}}(std::unordered\_set<int>\ \&faces,\ std::unordered\_set<int>\ \&vertices,\ \textcolor{keywordtype}{int}\ face\_id,}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ \&center\_point,\ \textcolor{keywordtype}{float}\ radius);}
+\DoxyCodeLine{00104\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59a139ea20dd4b5cab17401fb86ab37a}{generateImplicitSurface}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{BoundBox3f}}\ \&region,\ \textcolor{keywordtype}{int}\ level,\ std::unique\_ptr<ImplicitSurface>\ \&surface);}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59a139ea20dd4b5cab17401fb86ab37a}{generateImplicitSurface}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_implicit_surface}{ImplicitSurface}}\ *surface,\ \textcolor{keywordtype}{float}\ iso,\ \mbox{\hyperlink{struct_vernon_1_1_grid}{Grid}}\ \&grid);}
+\DoxyCodeLine{00106\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a9269e93608f24b74e0a80cd992d0402f}{allocateFaceID}}();}
+\DoxyCodeLine{00107\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae5273877520d928db424398e0ecc3cb4}{allocateVertexID}}();}
+\DoxyCodeLine{00108\ \ \ \ \ \textcolor{comment}{//\ add\ vertex\ in\ mesh}}
+\DoxyCodeLine{00109\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a889635b61fe6d6d98a813c6ea91da84d}{addVertex}}(\textcolor{keywordtype}{int}\ idx,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&vert,\ \textcolor{keyword}{const}\ std::string\ \&mesh\_group\_name\ =\ \textcolor{stringliteral}{"{}MeshGroup0"{}});}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a889635b61fe6d6d98a813c6ea91da84d}{addVertex}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&vert,\ \textcolor{keyword}{const}\ std::string\ \&mesh\_group\_name\ =\ \textcolor{stringliteral}{"{}MeshGroup0"{}});}
+\DoxyCodeLine{00115\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af8a348316924c7410dca5464b2e48b1f}{addEdge}}(\textcolor{keywordtype}{int}\ u,\ \textcolor{keywordtype}{int}\ v,\ \textcolor{keywordtype}{int}\ face\_id\ =\ -\/1);}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2fb77fa3178d3c1b36c35bc917d5bcde}{addVertexOnFace}}(\textcolor{keywordtype}{int}\ face\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&ref\_pos);}
+\DoxyCodeLine{00117\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a519dba5c3458ad841c7187e8e1c7f38e}{addVertexOnEdge}}(uint64\_t\ e\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&ref\_pos);}
+\DoxyCodeLine{00118\ \ \ \ \ \textcolor{comment}{//\ add\ faces\ in\ mesh}}
+\DoxyCodeLine{00119\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6c85db69422fdc103f7c2cd9657b9f44}{addFace}}(\textcolor{keywordtype}{int}\ idx,\ \textcolor{keyword}{const}\ std::vector<int>\ \&vert\_idx,\ \textcolor{keyword}{const}\ std::string\ \&mesh\_group\_name\ =\ \textcolor{stringliteral}{"{}MeshGroup0"{}});}
+\DoxyCodeLine{00124\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6c85db69422fdc103f7c2cd9657b9f44}{addFace}}(\textcolor{keyword}{const}\ std::vector<int>\ \&vert\_idx,\ \textcolor{keyword}{const}\ std::string\ \&mesh\_group\_name\ =\ \textcolor{stringliteral}{"{}MeshGroup0"{}});}
+\DoxyCodeLine{00125\ \ \ \ \ \textcolor{comment}{//\ delete\ vertex\ in\ mesh}}
+\DoxyCodeLine{00126\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a51efab1ac54712fd4e3e65bac8125f7d}{deleteVertex}}(\textcolor{keywordtype}{int}\ idx);}
+\DoxyCodeLine{00127\ \ \ \ \ \textcolor{comment}{//\ delete\ edge\ in\ mesh}}
+\DoxyCodeLine{00128\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a63433d5930515fb5861e6c7f12394bd1}{deleteEdge}}(uint64\ idx);}
+\DoxyCodeLine{00129\ \ \ \ \ \textcolor{comment}{//\ delete\ face\ in\ mesh}}
+\DoxyCodeLine{00130\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a566803c810bbf07bfab810fc93cdec0c}{deleteFace}}(\textcolor{keywordtype}{int}\ idx);}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{comment}{//\ edge\ contraction\ in\ mesh}}
+\DoxyCodeLine{00132\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a224028a6d6813aead229267edde9cbcc}{edgeContraction}}(\textcolor{keywordtype}{int}\ u,\ \textcolor{keywordtype}{int}\ v,\ Eigen::Vector3f\ \&newPos,\ std::vector<int>\ \&adjacent\_vert);}
+\DoxyCodeLine{00133\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a89df7cce160e4062da6e0f3f5db8b0d2}{mirrorOnPlane}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_plane_surface}{PlaneSurface}}\ \&plane);}
+\DoxyCodeLine{00134\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a89df0fc1416847001a08d99617c0290a}{mirrorOnPoint}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&point);}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{comment}{//\ postprocess\ for\ mesh}}
+\DoxyCodeLine{00136\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acb7b32e8dce3b91666fd69265e150209}{meshFinalized}}();}
+\DoxyCodeLine{00137\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5f9a25f97eeed38c355de3dfc49e09b2}{faceTriangulation}}(\textcolor{keywordtype}{int}\ idx);}
+\DoxyCodeLine{00138\ }
+\DoxyCodeLine{00139\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a06f97e95a3bc2fc7014bbd07dcc848fd}{paintColor}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&rgb);}
+\DoxyCodeLine{00140\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a13707fe87bcbe51068faf347b04dc4b4}{applyMaterial}}(\textcolor{keyword}{const}\ std::shared\_ptr<Render::Material>\ \&material);}
+\DoxyCodeLine{00141\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a13707fe87bcbe51068faf347b04dc4b4}{applyMaterial}}(\textcolor{keyword}{const}\ std::shared\_ptr<Render::Material>\ \&material,\ \textcolor{keyword}{const}\ std::string\ \&mesh\_group\_name);}
+\DoxyCodeLine{00142\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a31d383af395d57c876424ad17256509f}{resetMaterial}}();}
+\DoxyCodeLine{00143\ }
+\DoxyCodeLine{00144\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a929e5447b443339bb5f5a50b175a1490}{setShadowMap}}(Eigen::Matrix4f\ \&MVP,\ GLuint\ tex);}
+\DoxyCodeLine{00145\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a16c5d29a7b81e79d26b12df4865db2fd}{setGBuffer}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{Render::GBuffer}}\ \&buffer);}
+\DoxyCodeLine{00146\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2d6ecee680af1c4088325016ff19ea26}{setTexCoord}}(\textcolor{keywordtype}{int}\ vert\_id,\ Eigen::Vector2f\ \&coord)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[vert\_id]-\/>tex\ =\ coord;\ \}}
+\DoxyCodeLine{00147\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adf4af8ba5acfc4b6a58293aed1f9148e}{setNormal}}(\textcolor{keywordtype}{int}\ vert\_id,\ Eigen::Vector3f\ \&normal)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[vert\_id]-\/>normal\ =\ normal;\ \}}
+\DoxyCodeLine{00148\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a622b3c49152f70fcde42f58d7156a83f}{setSmoothLevel}}(\textcolor{keywordtype}{int}\ level,\ \textcolor{keyword}{const}\ std::string\ \&mesh\_group\_name)\ \{}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a69c228e4f812586c5a95aa6067c30247}{material\_group}}[mesh\_group\_name].smooth\_level\ =\ level;}
+\DoxyCodeLine{00150\ \ \ \ \ \}}
+\DoxyCodeLine{00151\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ac146b059ed5527c3d87493808a96a977}{setMaterialGroup}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ac2834d369d81415bc0e9a004d69c2b75}{name}},\ \mbox{\hyperlink{struct_vernon_1_1_material_group}{MaterialGroup}}\ \&group)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a69c228e4f812586c5a95aa6067c30247}{material\_group}}[\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ac2834d369d81415bc0e9a004d69c2b75}{name}}]\ =\ group;\ \}}
+\DoxyCodeLine{00152\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a65f819c6b6e097225d833b3b6915183c}{setTransformOrigin}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&origin)\ \{}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_afbebfb08a68ad8341007fbe1bf8934d6}{transform}}.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_a73a4fa0b6b2756219c77eb824faa353f}{origin}}()\ =\ origin;}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_afbebfb08a68ad8341007fbe1bf8934d6}{transform}}.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_a917a561696a5d0eb085eebd4e28e7ab6}{localOrigin}}()\ =\ origin;}
+\DoxyCodeLine{00155\ \ \ \ \ \}}
+\DoxyCodeLine{00156\ \ \ \ \ \textcolor{comment}{//\ return\ the\ clockwise\ boundry\ of\ mesh}}
+\DoxyCodeLine{00157\ \ \ \ \ std::vector<HalfEdgeVertex\ *>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_accdc8f21d0c397d2eed93bd5bdfaab01}{getMeshBoundry}}(\textcolor{keywordtype}{int}\ index);}
+\DoxyCodeLine{00158\ \ \ \ \ \textcolor{comment}{//\ render\ objects}}
+\DoxyCodeLine{00159\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a328a34f48ba362bf9240cd7425f77b8a}{render}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00160\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2de4079306cac36166dd502a34b5621f}{renderVertex}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00161\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa3cacf1a5979197d72447bfe45631eef}{renderEdge}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00162\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a45c83f5aa279b163a5bfca253c3015a3}{renderFace}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00163\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3caeb4c49507930af50a4586a52fca44}{renderNormal}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00164\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a419320e0a257d9d77e2432846c0d9500}{renderGeodesic}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00165\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad25700976551351d4139bcbb12df4127}{renderSilhouette}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00166\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a231e9349cb5ec1cb5953e7fed1013fe8}{renderFlattenFace}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00167\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3521fd75636bff2b2752de734eea97fd}{hightlightVertices}}(std::unordered\_set<int>\ \&v\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color,\ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00168\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4768c892fb3cc024408e417b17edf47d}{hightlightEdges}}(std::unordered\_set<uint64\_t>\ \&e\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color,\ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00169\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa9131e3733f8cde5898693d5dca091d7}{hightlightFaces}}(std::unordered\_set<int>\ \&f\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color,\ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00170\ }
+\DoxyCodeLine{00171\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a9c1e10baf7601ea2f12abb090d1f1f46}{enableGlobalIllumination}}();}
+\DoxyCodeLine{00172\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a107845874f08760cb8e001c76c79315f}{disableGlobalIllumination}}();}
+\DoxyCodeLine{00173\ \ \ \ \ \textcolor{comment}{//\ render\ pass\ related\ data}}
+\DoxyCodeLine{00174\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a080add139182ae29788b07e96bb5e965}{renderShadowMap}}();}
+\DoxyCodeLine{00175\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a32b5d66e725d8319dfee040d8c863d93}{renderGBuffers}}();}
+\DoxyCodeLine{00176\ }
+\DoxyCodeLine{00177\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_boundry}{Boundry}}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3aaf7d9336f45355ea76e565deb335fd}{getLongestBoundry}}();}
+\DoxyCodeLine{00178\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a068adc7173f6aa9b87f9da4c63118d54}{generateUVMap}}();}
+\DoxyCodeLine{00179\ }
+\DoxyCodeLine{00180\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_abcfb9d90eecb9f1ba8792c66833b83dc}{getUVMap}}(\textcolor{keywordtype}{int}\ mode\ =\ \mbox{\hyperlink{polygon__mesh_8h_a13dba5bbc26b2f273725ec989ee2eaf4}{CotangentWeight}});}
+\DoxyCodeLine{00181\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ *\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_afeac306afe45ef1e6188fa2cb9ab19ed}{getUVMapping}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adc13be633158a48c0377eee597eacf2c}{uv\_mapping}}.get();\ \}}
+\DoxyCodeLine{00182\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a8a56e207473693de33f80d23cd7b9e38}{generateVoronoi}}(std::shared\_ptr<PolygonMesh>\ \&voronoi);}
+\DoxyCodeLine{00183\ \ \ \ \ \textcolor{comment}{//\ calculate\ per\ vertex\ curvate}}
+\DoxyCodeLine{00184\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ac5900b5ddbb8b74412686c945ab47dcf}{MeanCurvature}}(\textcolor{keywordtype}{int}\ mode);}
+\DoxyCodeLine{00185\ \ \ \ \ \textcolor{comment}{//\ calculate\ per\ vertex\ normal}}
+\DoxyCodeLine{00186\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a05ecd80d8431fae837103d809aae606e}{ComputeVertexNormal}}();}
+\DoxyCodeLine{00187\ }
+\DoxyCodeLine{00188\ \ \ \ \ \textcolor{comment}{//\ mesh\ automatic\ improvement}}
+\DoxyCodeLine{00189\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a142a63e6c564e295638ee3d67b683ea6}{meshImprove}}(std::map<Eigen::Vector3f,\ int,\ VectorCmp>\ \&points\_map);}
+\DoxyCodeLine{00190\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4d607c7cb161e32f5a552257d6035b66}{scalePoints}}(\textcolor{keywordtype}{int}\ width,\ \textcolor{keywordtype}{int}\ height);}
+\DoxyCodeLine{00191\ }
+\DoxyCodeLine{00192\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aceee2e56fe07b61e67422c842164aa90}{getNeighbourEdges}}(std::vector<UndirectedEdge>\ \&edge\_pair);}
+\DoxyCodeLine{00193\ }
+\DoxyCodeLine{00194\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6074df51bf4171612b3d7097a8ac3927}{buildHierachyBoundBox}}();}
+\DoxyCodeLine{00195\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_abafb9a058b7bcdd9ccb500616753ecc1}{updateVertex}}(std::unordered\_map<int,\ HalfEdgeVertex\ *>\ \&vertex)\ \{}
+\DoxyCodeLine{00196\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}\ =\ vertex;}
+\DoxyCodeLine{00197\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a05ecd80d8431fae837103d809aae606e}{ComputeVertexNormal}}();}
+\DoxyCodeLine{00198\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{updateRenderBuffer}}(\mbox{\hyperlink{polygon__mesh_8h_a04ba570466d7b44f27d2cb0e23ac2ae5}{VERTEX\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_aa8a68c5d5d2143899f8c1a652135cad5}{NORMAL\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_ae718f776a2ddf4a26adb40a87db133f5}{TEX\_COORD\_UPDATE}});}
+\DoxyCodeLine{00199\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6074df51bf4171612b3d7097a8ac3927}{buildHierachyBoundBox}}();}
+\DoxyCodeLine{00200\ \ \ \ \ \}}
+\DoxyCodeLine{00201\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5bc6b3ff0756980e7967ae3a447ee1f7}{updateVertex}}(std::unordered\_map<int,\ Eigen::Vector3f>\ \&vertex)\ \{}
+\DoxyCodeLine{00202\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}.setZero();}
+\DoxyCodeLine{00203\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00204\ \ \ \ \ \ \ \ \ \ \ \ \ it-\/>second-\/>position\ =\ vertex[it-\/>first];}
+\DoxyCodeLine{00205\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}\ +=\ it-\/>second-\/>position;}
+\DoxyCodeLine{00206\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00207\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}\ /=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.size();}
+\DoxyCodeLine{00208\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a05ecd80d8431fae837103d809aae606e}{ComputeVertexNormal}}();}
+\DoxyCodeLine{00209\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{updateRenderBuffer}}(\mbox{\hyperlink{polygon__mesh_8h_a04ba570466d7b44f27d2cb0e23ac2ae5}{VERTEX\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_aa8a68c5d5d2143899f8c1a652135cad5}{NORMAL\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_ae718f776a2ddf4a26adb40a87db133f5}{TEX\_COORD\_UPDATE}});}
+\DoxyCodeLine{00210\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6074df51bf4171612b3d7097a8ac3927}{buildHierachyBoundBox}}();}
+\DoxyCodeLine{00211\ \ \ \ \ \}}
+\DoxyCodeLine{00212\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a64b7bf7821b895dbae42b9dbb413d23d}{updateVertexTexCoord}}(std::unordered\_map<int,\ HalfEdgeVertex\ *>\ \&vertex)\ \{}
+\DoxyCodeLine{00213\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}\ =\ vertex;}
+\DoxyCodeLine{00214\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{updateRenderBuffer}}(\mbox{\hyperlink{polygon__mesh_8h_ae718f776a2ddf4a26adb40a87db133f5}{TEX\_COORD\_UPDATE}});}
+\DoxyCodeLine{00215\ \ \ \ \ \}}
+\DoxyCodeLine{00216\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_abeac6c9084abf8dfbadeb14e16d5da71}{moveCentroid}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&c)\ \{}
+\DoxyCodeLine{00217\ \ \ \ \ \ \ \ \ Eigen::Vector3f\ dist\ =\ c\ -\/\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}};}
+\DoxyCodeLine{00218\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00219\ \ \ \ \ \ \ \ \ \ \ \ \ it-\/>second-\/>position\ +=\ dist;}
+\DoxyCodeLine{00220\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00221\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}\ =\ c;}
+\DoxyCodeLine{00222\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ ComputeVertexNormal();}}
+\DoxyCodeLine{00223\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{updateRenderBuffer}}(\mbox{\hyperlink{polygon__mesh_8h_a04ba570466d7b44f27d2cb0e23ac2ae5}{VERTEX\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_aa8a68c5d5d2143899f8c1a652135cad5}{NORMAL\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_ae718f776a2ddf4a26adb40a87db133f5}{TEX\_COORD\_UPDATE}});}
+\DoxyCodeLine{00224\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6074df51bf4171612b3d7097a8ac3927}{buildHierachyBoundBox}}();}
+\DoxyCodeLine{00225\ \ \ \ \ \}}
+\DoxyCodeLine{00226\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa399ac5ba7ad1c8be0a9a51f81fdec78}{scaleFromCentroid}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&s)\ \{}
+\DoxyCodeLine{00227\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00228\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ dist\ =\ it-\/>second-\/>position\ -\/\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}};}
+\DoxyCodeLine{00229\ \ \ \ \ \ \ \ \ \ \ \ \ dist.x()\ *=\ s.x();}
+\DoxyCodeLine{00230\ \ \ \ \ \ \ \ \ \ \ \ \ dist.y()\ *=\ s.y();}
+\DoxyCodeLine{00231\ \ \ \ \ \ \ \ \ \ \ \ \ dist.z()\ *=\ s.z();}
+\DoxyCodeLine{00232\ \ \ \ \ \ \ \ \ \ \ \ \ it-\/>second-\/>position\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}\ +\ dist;}
+\DoxyCodeLine{00233\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00234\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a433240121ef7268188e4015c97913003}{meshUpdate}}();}
+\DoxyCodeLine{00235\ \ \ \ \ \}}
+\DoxyCodeLine{00236\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a433240121ef7268188e4015c97913003}{meshUpdate}}()\ \{}
+\DoxyCodeLine{00237\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae888ac920bae37bb75c01cc98a8960cc}{face\_map}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae888ac920bae37bb75c01cc98a8960cc}{face\_map}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00238\ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<int>\ \&v\_ids\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2be16d9e3687db74126ea346e160b40d}{faces\_index}}[it-\/>first];}
+\DoxyCodeLine{00239\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ center(0,\ 0,\ 0);}
+\DoxyCodeLine{00240\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ v\_ids.size();\ ++i)\ \{}
+\DoxyCodeLine{00241\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ u\ =\ v\_ids[i];}
+\DoxyCodeLine{00242\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ v\ =\ v\_ids[(i\ +\ 1)\ \%\ v\_ids.size()];}
+\DoxyCodeLine{00243\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ uint64\_t\ e\_id\ =\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_abc6221ff2dc41d50dfa7560ae8998acd}{MeshEdge::getEdgeId}}(u,\ v);}
+\DoxyCodeLine{00244\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa7dfc9bccf24a34f3913aa843a10283b}{undirected\_edge\_map}}[e\_id]-\/>centroid()\ =\ (\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[u]-\/>position\ +\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[v]-\/>position)\ /\ 2;}
+\DoxyCodeLine{00245\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ center\ +=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[u]-\/>position;}
+\DoxyCodeLine{00246\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00247\ \ \ \ \ \ \ \ \ \ \ \ \ it-\/>second-\/>centroid()\ =\ center\ /\ v\_ids.size();}
+\DoxyCodeLine{00248\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00249\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}.setZero();}
+\DoxyCodeLine{00250\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00251\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}\ +=\ it-\/>second-\/>position;}
+\DoxyCodeLine{00252\ \ \ \ \ \ \ \ \ \ \ \ \ it-\/>second-\/>centroid()\ =\ it-\/>second-\/>position;}
+\DoxyCodeLine{00253\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00254\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\_centroid}}\ /=\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}.size();}
+\DoxyCodeLine{00255\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a05ecd80d8431fae837103d809aae606e}{ComputeVertexNormal}}();}
+\DoxyCodeLine{00256\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{updateRenderBuffer}}(\mbox{\hyperlink{polygon__mesh_8h_a04ba570466d7b44f27d2cb0e23ac2ae5}{VERTEX\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_aa8a68c5d5d2143899f8c1a652135cad5}{NORMAL\_UPDATE}}\ |\ \mbox{\hyperlink{polygon__mesh_8h_ae718f776a2ddf4a26adb40a87db133f5}{TEX\_COORD\_UPDATE}});}
+\DoxyCodeLine{00257\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6074df51bf4171612b3d7097a8ac3927}{buildHierachyBoundBox}}();}
+\DoxyCodeLine{00258\ \ \ \ \ \}}
+\DoxyCodeLine{00259\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{updateRenderBuffer}}(\textcolor{keywordtype}{int}\ update\_mode);}
+\DoxyCodeLine{00260\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a76b7877d78c6fdaa03ef2dd0f39a0a0d}{maxVertexIndex}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6a202bc382775f0524eaeb4f78c83462}{max\_vert\_idx}};\ \}}
+\DoxyCodeLine{00261\ \ \ \ \ \textcolor{comment}{//\ fetch\ mesh\ primitives}}
+\DoxyCodeLine{00262\ \ \ \ \ std::unordered\_map<int,\ HalfEdgeVertex\ *>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad6ffb1923bb9cf7030066fed7521316f}{getVertices}}();}
+\DoxyCodeLine{00263\ \ \ \ \ std::unordered\_map<DirectedEdge,\ HalfEdgeEdge\ *,\ DirectedEdge::Hash>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a462f1bce8d353fc5b784dc86e916106f}{getHalfEdges}}();}
+\DoxyCodeLine{00264\ \ \ \ \ std::unordered\_map<uint64\_t,\ MeshEdge\ *>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa55cc49fa26db0a5d225b6aed2bab924}{getUndirectedEdges}}();}
+\DoxyCodeLine{00265\ \ \ \ \ std::unordered\_map<int,\ HalfEdgeFace\ *>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae959cd47e9f3ab90da5955530fbcbdfe}{getFaces}}();}
+\DoxyCodeLine{00266\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad6ffb1923bb9cf7030066fed7521316f}{getVertices}}(std::unordered\_map<int,\ Eigen::Vector3f>\ \&vertices);}
+\DoxyCodeLine{00267\ \ \ \ \ std::vector<std::vector<int>>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab40dc53c842a56e6372f450000250e49}{getFaceIndex}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2be16d9e3687db74126ea346e160b40d}{faces\_index}};\ \}}
+\DoxyCodeLine{00268\ \ \ \ \ std::vector<int>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a78f35fbc1906bdb5106f0118ea869edb}{getFaceVertices}}(\textcolor{keywordtype}{int}\ i)\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2be16d9e3687db74126ea346e160b40d}{faces\_index}}[i];\ \}}
+\DoxyCodeLine{00269\ \ \ \ \ std::unordered\_map<std::string,\ MaterialGroup>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5189750fe2065c0a40430c09313948ce}{getMaterialGroup}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a69c228e4f812586c5a95aa6067c30247}{material\_group}};\ \}}
+\DoxyCodeLine{00270\ \ \ \ \ \textcolor{comment}{//\ 0\ is\ opaque,\ 0\string~1\ is\ transparency}}
+\DoxyCodeLine{00271\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a007a77f1c43b2251c3808e17a6cb361b}{isTransparent}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a53e8b0eed09950ca22dae23d98658940}{\_transparency}}\ >\ 1e-\/6;\ \}}
+\DoxyCodeLine{00272\ \ \ \ \ \textcolor{keywordtype}{float}\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af2242207d4af3b84ce768f7f6ee00f9b}{transparency}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a53e8b0eed09950ca22dae23d98658940}{\_transparency}};\ \}}
+\DoxyCodeLine{00273\ \ \ \ \ \textcolor{comment}{//\ new\ version\ with\ smart\ pointer}}
+\DoxyCodeLine{00274\ \ \ \ \ std::vector<HalfEdgeEdge\ *>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aefdb48e1e7f2fe8a179016e8c4d0e028}{getAdjacentEdge}}(\textcolor{keywordtype}{int}\ index);}
+\DoxyCodeLine{00275\ \ \ \ \ std::vector<HalfEdgeFace\ *>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af507c21d84434367925017e170ad1b1c}{getAdjacentFace}}(\textcolor{keywordtype}{int}\ index);}
+\DoxyCodeLine{00276\ }
+\DoxyCodeLine{00277\ \ \ \ \ \textcolor{comment}{//\ runtime\ modify\ vertex\ data}}
+\DoxyCodeLine{00278\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3926483524a782a191ba4ebed1c5ee39}{setVertexTextureCoord}}(\textcolor{keywordtype}{int}\ idx,\ Eigen::Vector2f\ \&tex)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[idx]-\/>tex\ =\ tex;\ \}}
+\DoxyCodeLine{00279\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa0897d27912764903c954974f53d2a18}{setVertexNormal}}(\textcolor{keywordtype}{int}\ idx,\ Eigen::Vector3f\ \&normal)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[idx]-\/>normal\ =\ normal;\ \}}
+\DoxyCodeLine{00280\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a97ad9aef26663e42c5507cb9d62d774f}{setVertexWeight}}(\textcolor{keywordtype}{int}\ idx,\ std::vector<float>\ \&weights)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[idx]-\/>skin.weights\ =\ weights;\ \}}
+\DoxyCodeLine{00281\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acce8bbb5f38a8b8efba0394a009ec5cd}{setVertexJoint}}(\textcolor{keywordtype}{int}\ idx,\ std::vector<Joint\ *>\ \&joints)\ \{\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}}[idx]-\/>skin.joints\ =\ joints;\ \}}
+\DoxyCodeLine{00282\ \ \ \ \ std::unique\_ptr<Graph>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a400aef78532b36db5e158efbfd12aea2}{mapToGraph}}();}
+\DoxyCodeLine{00283\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a685675610f0d432db1d7fa1b04429ffe}{findBoundryFromEndToEnd}}(\textcolor{keywordtype}{int}\ start,\ \textcolor{keywordtype}{int}\ end);}
+\DoxyCodeLine{00284\ \ \ \ \ \textcolor{comment}{//\ release\ mesh\ occupied\ memory}}
+\DoxyCodeLine{00285\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7c6d4cc62088cc7a2fc6c428d9b39f3a}{reset}}();}
+\DoxyCodeLine{00286\ }
+\DoxyCodeLine{00287\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab7a3e8d3f78fc9f21a109108f5858a45}{\string~PolygonMesh}}();}
+\DoxyCodeLine{00288\ }
+\DoxyCodeLine{00289\ \ \ \ \ std::unique\_ptr<Render::MeshRenderPass>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3114ecdd02aeaaaa01603fd8c07af98d}{render\_pass}};}
+\DoxyCodeLine{00290\ }
+\DoxyCodeLine{00291\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00292\ \ \ \ \ \textcolor{comment}{//\ transform\ model}}
+\DoxyCodeLine{00293\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5e22ffd72f3b691fb27e9ddb85b47b20}{translateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&offset,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00294\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a57c7291bd196d62d08df1af2577da510}{scaleWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&sc,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00295\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a99d01ce6a4716807fe3499f905f48db7}{rotateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix3f\ \&rotation,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00296\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a426bfc975101ecbfdb10427eb2401d21}{generalTransformWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix4f\ \&trans,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,}
+\DoxyCodeLine{00297\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00299\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a06bf06f0b74ce8aa2693b12b4379e415}{findBoundries}}();}
+\DoxyCodeLine{00300\ \ \ \ \ \textcolor{comment}{//\ obj\ format\ loader}}
+\DoxyCodeLine{00301\ \ \ \ \ \textcolor{comment}{//\ VernonResult\ loadObjectFile(const\ std::string\ \&objFilePath);}}
+\DoxyCodeLine{00302\ \ \ \ \ \textcolor{comment}{//\ mtl\ format\ parser}}
+\DoxyCodeLine{00303\ \ \ \ \ \textcolor{comment}{//\ void\ materialParser(std::string\ \&mtl\_dir,\ std::string\ \&mtl\_filename);}}
+\DoxyCodeLine{00304\ \ \ \ \ \textcolor{comment}{//\ step\ smooth\ and\ global\ smooth}}
+\DoxyCodeLine{00305\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a846bf1d5322c34df87afeb7d06fa2126}{smooth}}(\textcolor{keywordtype}{float}\ lambda,\ \textcolor{keywordtype}{int}\ times);}
+\DoxyCodeLine{00306\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a808d289df81e013a3039babf254b2350}{globalSmooth}}(\textcolor{keywordtype}{int}\ mode\ =\ \mbox{\hyperlink{polygon__mesh_8h_a13dba5bbc26b2f273725ec989ee2eaf4}{CotangentWeight}});}
+\DoxyCodeLine{00307\ }
+\DoxyCodeLine{00308\ \ \ \ \ \textcolor{comment}{//\ calculate\ intersection\ between\ mesh\ and\ ray}}
+\DoxyCodeLine{00309\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7b82556d02f6b70f01386898ece6af01}{rayIntersection}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray3f}}\ \&ray,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}}\ \&intersection)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00310\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a00cb2dad33f76260e113f9666cb523fb}{regionSelection}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_view_field}{ViewField}}\ \&region,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation}{SurfaceRelation}}\ \&relation,}
+\DoxyCodeLine{00311\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::function<\textcolor{keywordtype}{bool}(\mbox{\hyperlink{namespace_vernon_1_1_geometry_a90257055f4dab5104c36ba91dcdb271b}{SurfaceRelationType}})>\ filter)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00313\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad28365f3b58410f0165f5343f5d81253}{updateGradientAndHessian}}(Eigen::MatrixXf\ \&Hessian,\ Eigen::VectorXf\ \&gradient,\ \textcolor{keywordtype}{float}\ \&total\_energy,\ \textcolor{keywordtype}{int}\ size,}
+\DoxyCodeLine{00314\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{bool}\ Hessain\_mask\ =\ \textcolor{keyword}{false});}
+\DoxyCodeLine{00315\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a8e84237274a650cb32df0ccd80b9ad33}{firstOrderSolver}}(Eigen::MatrixXf\ \&Hessian,\ Eigen::VectorXf\ \&gradient,\ Eigen::VectorXf\ \&uv\_coord,}
+\DoxyCodeLine{00316\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ total\_energy,\ \textcolor{keywordtype}{int}\ size);}
+\DoxyCodeLine{00317\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a041f1af0981e2fc5baeb800af385e67f}{secondOrderSolver}}(Eigen::MatrixXf\ \&Hessian,\ Eigen::VectorXf\ \&gradient,\ Eigen::VectorXf\ \&uv\_coord,}
+\DoxyCodeLine{00318\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ total\_energy,\ \textcolor{keywordtype}{int}\ size);}
+\DoxyCodeLine{00319\ }
+\DoxyCodeLine{00320\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a82245d974b58564f535491353b31bfa4}{LaplaceBeltramiCompute}}();}
+\DoxyCodeLine{00321\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a1388413098fdee00dd94e0461a72b934}{GaussBonnetCompute}}();}
+\DoxyCodeLine{00322\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6535d5f8880a898c39699b0ec61de00e}{updateQuadricError}}(\textcolor{keywordtype}{int}\ idx);}
+\DoxyCodeLine{00323\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adab2b7b854d046a000905f23a86d1916}{deleteQuadricError}}(\textcolor{keywordtype}{int}\ idx,\ \textcolor{keyword}{const}\ std::vector<HalfEdgeEdge\ *>\ \&edge\_set);}
+\DoxyCodeLine{00327\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adb87a0a596b912b26049cef80bfd0220}{getAdjacentVertexOfEdge}}(\textcolor{keywordtype}{int}\ u,\ \textcolor{keywordtype}{int}\ v);}
+\DoxyCodeLine{00328\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af351e7e19b3cf35e4a0d218c889c3847}{updateQEMEdgePair}}(\mbox{\hyperlink{struct_vernon_1_1_q_e_m_edge_pair}{QEMEdgePair}}\ \&ep);}
+\DoxyCodeLine{00329\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7995db3339de186a03cfbc3f241f654b}{updateErrorMap}}(\textcolor{keywordtype}{int}\ idx,\ \textcolor{keyword}{const}\ std::vector<HalfEdgeEdge\ *>\ \&edge\_set);}
+\DoxyCodeLine{00330\ \ \ \ \ std::unordered\_map<int,\ HalfEdgeVertex\ *>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\_map}};}
+\DoxyCodeLine{00331\ \ \ \ \ std::unordered\_map<int,\ HalfEdgeFace\ *>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae888ac920bae37bb75c01cc98a8960cc}{face\_map}};}
+\DoxyCodeLine{00332\ }
+\DoxyCodeLine{00333\ \ \ \ \ std::unordered\_map<DirectedEdge,\ HalfEdgeEdge\ *,\ DirectedEdge::Hash>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_afe48719058a6286dab116b3aeded79b1}{half\_edge\_map}};}
+\DoxyCodeLine{00334\ \ \ \ \ std::unordered\_map<uint64\_t,\ MeshEdge\ *>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa7dfc9bccf24a34f3913aa843a10283b}{undirected\_edge\_map}};}
+\DoxyCodeLine{00335\ \ \ \ \ \textcolor{comment}{//\ mesh\ may\ have\ several\ boundries}}
+\DoxyCodeLine{00336\ \ \ \ \ std::vector<Boundry>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acb1a1625c3b900a4cd873e93876172ca}{boundries}};}
+\DoxyCodeLine{00337\ \ \ \ \ \textcolor{comment}{//\ store\ each\ faces'\ vertex\ id}}
+\DoxyCodeLine{00338\ \ \ \ \ std::vector<std::vector<int>>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2be16d9e3687db74126ea346e160b40d}{faces\_index}};}
+\DoxyCodeLine{00339\ \ \ \ \ std::unordered\_map<std::string,\ MaterialGroup>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a69c228e4f812586c5a95aa6067c30247}{material\_group}};}
+\DoxyCodeLine{00340\ }
+\DoxyCodeLine{00341\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_u_v_info}{UVInfo}}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a12fc9c49cb40c02f91776a8a06f5c73f}{uv\_map}};}
+\DoxyCodeLine{00342\ \ \ \ \ std::unique\_ptr<PolygonMesh>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adc13be633158a48c0377eee597eacf2c}{uv\_mapping}};}
+\DoxyCodeLine{00343\ }
+\DoxyCodeLine{00344\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_b_v_h_tree}{Utils::BVHTree}}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae2db2bd9a43672c7486bd1ae9ac6c360}{bvh}};}
+\DoxyCodeLine{00345\ }
+\DoxyCodeLine{00346\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a53e8b0eed09950ca22dae23d98658940}{\_transparency}};}
+\DoxyCodeLine{00347\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6a202bc382775f0524eaeb4f78c83462}{max\_vert\_idx}}\ =\ 0;}
+\DoxyCodeLine{00348\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab2929066ba208570fc2891facf2ee7b8}{max\_face\_idx}}\ =\ 0;}
+\DoxyCodeLine{00349\ }
+\DoxyCodeLine{00350\ \ \ \ \ \textcolor{comment}{//\ qem\ mesh\ simplification\ method}}
+\DoxyCodeLine{00351\ \ \ \ \ std::unordered\_map<int,\ Eigen::Matrix4f>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aaca50b0247c79828aa6f9919d78eface}{error\_map}};}
+\DoxyCodeLine{00352\ \ \ \ \ std::unordered\_set<QEMEdgePair,\ QEMEdgePair::Hash>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af1457dd4a8d07f0b287dbd05c1038085}{qem\_edge\_pairs}};}
+\DoxyCodeLine{00353\ \ \ \ \ \textcolor{comment}{//\ sort\ by\ quadric\ error}}
+\DoxyCodeLine{00354\ \ \ \ \ std::map<QEMEdgePair,\ std::vector<int>>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acd7fe786b8a1ac8dcb8bb0322ff0b5ae}{quadric\_error}};}
+\DoxyCodeLine{00355\ \ \ \ \ \textcolor{comment}{//\ heat\ method\ for\ geodisc\ distance}}
+\DoxyCodeLine{00356\ \ \ \ \ std::unordered\_map<int,\ HeatFlowBasedMethod>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_add8552aea91cd7061c242a6caf4b441f}{heat}};}
+\DoxyCodeLine{00357\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_set<int>\ vertex\_index\_usage;}}
+\DoxyCodeLine{00358\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_set<int>\ face\_index\_usage;}}
+\DoxyCodeLine{00359\ \};}
+\DoxyCodeLine{00360\ }
+\DoxyCodeLine{00361\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00362\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00363\ }
+\DoxyCodeLine{00364\ \textcolor{preprocessor}{\#endif\ }\textcolor{comment}{//\ POLYGON\_MESH\_H}}
+
+\end{DoxyCode}

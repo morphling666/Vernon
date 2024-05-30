@@ -1,0 +1,270 @@
+\doxysection{Vernon\+::Physics\+Engine Namespace Reference}
+\hypertarget{namespace_vernon_1_1_physics_engine}{}\label{namespace_vernon_1_1_physics_engine}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics}{Kinematics}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_cloth}{Cloth}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_pair}{Collision\+Pair}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collsion_info}{Collsion\+Info}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body}{Elastic\+Body}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid}{Fluid}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_joint_param}{Joint\+Param}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_liquid}{Liquid}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_multi_body}{Multi\+Body}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_pair_hash}{Pair\+Hash}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle}{Particle}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_simulator}{Physics\+Simulator}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_rigid_body}{Rigid\+Body}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_rigid_body_status}{Rigid\+Body\+Status}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_spatial_transform_helper}{Spatial\+Transform\+Helper}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_rectangle}{Wave\+Rectangle}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Typedefs}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0fa64d74581384dc89522b899b2b42d9}{Update\+Object\+Function}} = std\+::function$<$void(const Eigen\+::\+Vector3f \&, Eigen\+::\+Quaternionf \&)$>$
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6e}{Solver\+Type}} \{ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6ea030e2db8c33a6c8a4f92dc209acd3a08}{IMPLICIT}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6ead04fde86f09a73bb2121fa955263f038}{PBD}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2}{FEMBasic\+Element}} \{ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2a9d4eef7835250b676c27ec4873529aba}{TRIANGULAR}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2a630293b1df8e71e0e5a968163c497b6c}{QUADRILATERAL}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2a0d4898737af35f681e4cb5992f318c47}{TETRAHEDRAL}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c}{Fluid\+Solver}} \{ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8ca8bae36e5938d9b85b34171a336996eae}{SHALLOW\+\_\+\+WAVE}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8cad927331413672ab293c377cf12f63c72}{SPH}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}{Physics\+Material\+Type}} \{ \newline
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0ac570e4878cc47ee5067c3fae3d5f1155}{NONE\+\_\+\+TRAIT}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a7085281da14340c0a0609f10108b82c3}{PARTICLE}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a59441ee6e5f02387fb30634bc77860a8}{RIGID\+\_\+\+BODY}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a2518eae43f999a809aa6e7b3f0b02800}{CLOTH}}
+, \newline
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a3331c2f21ecc772668ca99413c10a252}{ELASTIC\+\_\+\+BODY}}
+, \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a9e20504b17d919a8e2d1b37ecde3eca1}{FLUID}}
+ \}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a99093d50edcc29cef061b5448cf3a98b}{spatial\+Cross}} (const Eigen\+::\+Vector$<$ T, 6 $>$ \&v)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a1c1f401aa24a3a9924792a97f5df347b}{spatial\+Cross\+Star}} (const Eigen\+::\+Vector$<$ T, 6 $>$ \&v)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a21fc9c563c5a52717cc2b6d31966108f}{spatial\+Inertia}} (const Eigen\+::\+Matrix3$<$ T $>$ \&Ic, const Eigen\+::\+Vector3$<$ T $>$ \&c, T mass)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a4d63f0e1e1c32e93e52e87fc8e4bc29e}{spatial\+Transform\+Star}} (const Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \&X)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a5475d3d5049cc2b994b290b555e1bd09}{spatial\+Transform\+Reverse}} (const Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \&X)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9ac2dba80e6df1b4718c67763d0c7865}{cart\+Pole\+CH}} (Eigen\+::\+Vector\+Xf \&real\+\_\+C, Eigen\+::\+Matrix\+Xf \&real\+\_\+H, const Eigen\+::\+Vector\+Xf \&q\+\_\+dot, const Eigen\+::\+Vector\+Xf \&q)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a80b4dbcad36cc5dd20fa0e03834ace25}{double\+Pendulum\+CH}} (Eigen\+::\+Vector\+Xf \&real\+\_\+C, Eigen\+::\+Matrix\+Xf \&real\+\_\+H, const Eigen\+::\+Vector\+Xf \&q\+\_\+dot, const Eigen\+::\+Vector\+Xf \&q)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Variables}
+\begin{DoxyCompactItemize}
+\item 
+int \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a3d787bd0bbda3cd66699840a9beeae39}{tt}} = 0
+\item 
+float \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a23a1919096f3fcb7d09eac0a6bdadfe2}{prev\+\_\+x}} = -\/30
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_pair}{Collision\+Pair}} $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a94d8a2498daafcd030783a8b4d01426d}{cld\+\_\+pairs}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Typedef Documentation}
+\Hypertarget{namespace_vernon_1_1_physics_engine_a0fa64d74581384dc89522b899b2b42d9}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!UpdateObjectFunction@{UpdateObjectFunction}}
+\index{UpdateObjectFunction@{UpdateObjectFunction}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{UpdateObjectFunction}{UpdateObjectFunction}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a0fa64d74581384dc89522b899b2b42d9} 
+using \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0fa64d74581384dc89522b899b2b42d9}{Vernon\+::\+Physics\+Engine\+::\+Update\+Object\+Function}} = std\+::function$<$void(const Eigen\+::\+Vector3f \&, Eigen\+::\+Quaternionf \&)$>$}
+
+
+
+\doxysubsection{Enumeration Type Documentation}
+\Hypertarget{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!FEMBasicElement@{FEMBasicElement}}
+\index{FEMBasicElement@{FEMBasicElement}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{FEMBasicElement}{FEMBasicElement}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2} 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2}{Vernon\+::\+Physics\+Engine\+::\+FEMBasic\+Element}}}
+
+\begin{DoxyEnumFields}{Enumerator}
+\raisebox{\heightof{T}}[0pt][0pt]{\index{TRIANGULAR@{TRIANGULAR}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!TRIANGULAR@{TRIANGULAR}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2a9d4eef7835250b676c27ec4873529aba}\label{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2} 
+TRIANGULAR&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{QUADRILATERAL@{QUADRILATERAL}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!QUADRILATERAL@{QUADRILATERAL}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2a630293b1df8e71e0e5a968163c497b6c}\label{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2} 
+QUADRILATERAL&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{TETRAHEDRAL@{TETRAHEDRAL}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!TETRAHEDRAL@{TETRAHEDRAL}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2a0d4898737af35f681e4cb5992f318c47}\label{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2} 
+TETRAHEDRAL&\\
+\hline
+
+\end{DoxyEnumFields}
+\Hypertarget{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!FluidSolver@{FluidSolver}}
+\index{FluidSolver@{FluidSolver}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{FluidSolver}{FluidSolver}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c} 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c}{Vernon\+::\+Physics\+Engine\+::\+Fluid\+Solver}}}
+
+\begin{DoxyEnumFields}{Enumerator}
+\raisebox{\heightof{T}}[0pt][0pt]{\index{SHALLOW\_WAVE@{SHALLOW\_WAVE}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!SHALLOW\_WAVE@{SHALLOW\_WAVE}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8ca8bae36e5938d9b85b34171a336996eae}\label{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c} 
+SHALLOW\+\_\+\+WAVE&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{SPH@{SPH}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!SPH@{SPH}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8cad927331413672ab293c377cf12f63c72}\label{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c} 
+SPH&\\
+\hline
+
+\end{DoxyEnumFields}
+\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!PhysicsMaterialType@{PhysicsMaterialType}}
+\index{PhysicsMaterialType@{PhysicsMaterialType}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{PhysicsMaterialType}{PhysicsMaterialType}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material\+Type}}}
+
+\begin{DoxyEnumFields}{Enumerator}
+\raisebox{\heightof{T}}[0pt][0pt]{\index{NONE\_TRAIT@{NONE\_TRAIT}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!NONE\_TRAIT@{NONE\_TRAIT}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0ac570e4878cc47ee5067c3fae3d5f1155}\label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+NONE\+\_\+\+TRAIT&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{PARTICLE@{PARTICLE}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!PARTICLE@{PARTICLE}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a7085281da14340c0a0609f10108b82c3}\label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+PARTICLE&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{RIGID\_BODY@{RIGID\_BODY}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!RIGID\_BODY@{RIGID\_BODY}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a59441ee6e5f02387fb30634bc77860a8}\label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+RIGID\+\_\+\+BODY&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{CLOTH@{CLOTH}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!CLOTH@{CLOTH}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a2518eae43f999a809aa6e7b3f0b02800}\label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+CLOTH&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{ELASTIC\_BODY@{ELASTIC\_BODY}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!ELASTIC\_BODY@{ELASTIC\_BODY}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a3331c2f21ecc772668ca99413c10a252}\label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+ELASTIC\+\_\+\+BODY&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{FLUID@{FLUID}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!FLUID@{FLUID}}}\Hypertarget{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0a9e20504b17d919a8e2d1b37ecde3eca1}\label{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0} 
+FLUID&\\
+\hline
+
+\end{DoxyEnumFields}
+\Hypertarget{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6e}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!SolverType@{SolverType}}
+\index{SolverType@{SolverType}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{SolverType}{SolverType}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6e} 
+enum \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6e}{Vernon\+::\+Physics\+Engine\+::\+Solver\+Type}}}
+
+\begin{DoxyEnumFields}{Enumerator}
+\raisebox{\heightof{T}}[0pt][0pt]{\index{IMPLICIT@{IMPLICIT}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!IMPLICIT@{IMPLICIT}}}\Hypertarget{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6ea030e2db8c33a6c8a4f92dc209acd3a08}\label{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6e} 
+IMPLICIT&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{PBD@{PBD}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!PBD@{PBD}}}\Hypertarget{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6ead04fde86f09a73bb2121fa955263f038}\label{namespace_vernon_1_1_physics_engine_af83c726c2509368de6d3c7a9ef69cb6e} 
+PBD&\\
+\hline
+
+\end{DoxyEnumFields}
+
+
+\doxysubsection{Function Documentation}
+\Hypertarget{namespace_vernon_1_1_physics_engine_a9ac2dba80e6df1b4718c67763d0c7865}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!cartPoleCH@{cartPoleCH}}
+\index{cartPoleCH@{cartPoleCH}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{cartPoleCH()}{cartPoleCH()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a9ac2dba80e6df1b4718c67763d0c7865} 
+void Vernon\+::\+Physics\+Engine\+::cart\+Pole\+CH (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector\+Xf \&}]{real\+\_\+C}{, }\item[{Eigen\+::\+Matrix\+Xf \&}]{real\+\_\+H}{, }\item[{const Eigen\+::\+Vector\+Xf \&}]{q\+\_\+dot}{, }\item[{const Eigen\+::\+Vector\+Xf \&}]{q}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a80b4dbcad36cc5dd20fa0e03834ace25}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!doublePendulumCH@{doublePendulumCH}}
+\index{doublePendulumCH@{doublePendulumCH}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{doublePendulumCH()}{doublePendulumCH()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a80b4dbcad36cc5dd20fa0e03834ace25} 
+void Vernon\+::\+Physics\+Engine\+::double\+Pendulum\+CH (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector\+Xf \&}]{real\+\_\+C}{, }\item[{Eigen\+::\+Matrix\+Xf \&}]{real\+\_\+H}{, }\item[{const Eigen\+::\+Vector\+Xf \&}]{q\+\_\+dot}{, }\item[{const Eigen\+::\+Vector\+Xf \&}]{q}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a99093d50edcc29cef061b5448cf3a98b}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!spatialCross@{spatialCross}}
+\index{spatialCross@{spatialCross}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{spatialCross()}{spatialCross()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a99093d50edcc29cef061b5448cf3a98b} 
+template$<$typename T $>$ \\
+Eigen\+::\+Matrix$<$ T, 6, 6 $>$ Vernon\+::\+Physics\+Engine\+::spatial\+Cross (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector$<$ T, 6 $>$ \&}]{v}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a1c1f401aa24a3a9924792a97f5df347b}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!spatialCrossStar@{spatialCrossStar}}
+\index{spatialCrossStar@{spatialCrossStar}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{spatialCrossStar()}{spatialCrossStar()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a1c1f401aa24a3a9924792a97f5df347b} 
+template$<$typename T $>$ \\
+Eigen\+::\+Matrix$<$ T, 6, 6 $>$ Vernon\+::\+Physics\+Engine\+::spatial\+Cross\+Star (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector$<$ T, 6 $>$ \&}]{v}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a21fc9c563c5a52717cc2b6d31966108f}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!spatialInertia@{spatialInertia}}
+\index{spatialInertia@{spatialInertia}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{spatialInertia()}{spatialInertia()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a21fc9c563c5a52717cc2b6d31966108f} 
+template$<$typename T $>$ \\
+Eigen\+::\+Matrix$<$ T, 6, 6 $>$ Vernon\+::\+Physics\+Engine\+::spatial\+Inertia (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix3$<$ T $>$ \&}]{Ic}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{c}{, }\item[{T}]{mass}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a5475d3d5049cc2b994b290b555e1bd09}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!spatialTransformReverse@{spatialTransformReverse}}
+\index{spatialTransformReverse@{spatialTransformReverse}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{spatialTransformReverse()}{spatialTransformReverse()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a5475d3d5049cc2b994b290b555e1bd09} 
+template$<$typename T $>$ \\
+Eigen\+::\+Matrix$<$ T, 6, 6 $>$ Vernon\+::\+Physics\+Engine\+::spatial\+Transform\+Reverse (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \&}]{X}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a4d63f0e1e1c32e93e52e87fc8e4bc29e}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!spatialTransformStar@{spatialTransformStar}}
+\index{spatialTransformStar@{spatialTransformStar}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{spatialTransformStar()}{spatialTransformStar()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a4d63f0e1e1c32e93e52e87fc8e4bc29e} 
+template$<$typename T $>$ \\
+Eigen\+::\+Matrix$<$ T, 6, 6 $>$ Vernon\+::\+Physics\+Engine\+::spatial\+Transform\+Star (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \&}]{X}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Variable Documentation}
+\Hypertarget{namespace_vernon_1_1_physics_engine_a94d8a2498daafcd030783a8b4d01426d}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!cld\_pairs@{cld\_pairs}}
+\index{cld\_pairs@{cld\_pairs}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{cld\_pairs}{cld\_pairs}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a94d8a2498daafcd030783a8b4d01426d} 
+std\+::vector$<$\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_pair}{Collision\+Pair}}$>$ Vernon\+::\+Physics\+Engine\+::cld\+\_\+pairs}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a23a1919096f3fcb7d09eac0a6bdadfe2}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!prev\_x@{prev\_x}}
+\index{prev\_x@{prev\_x}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{prev\_x}{prev\_x}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a23a1919096f3fcb7d09eac0a6bdadfe2} 
+float Vernon\+::\+Physics\+Engine\+::prev\+\_\+x = -\/30}
+
+\Hypertarget{namespace_vernon_1_1_physics_engine_a3d787bd0bbda3cd66699840a9beeae39}\index{Vernon::PhysicsEngine@{Vernon::PhysicsEngine}!tt@{tt}}
+\index{tt@{tt}!Vernon::PhysicsEngine@{Vernon::PhysicsEngine}}
+\doxysubsubsection{\texorpdfstring{tt}{tt}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_physics_engine_a3d787bd0bbda3cd66699840a9beeae39} 
+int Vernon\+::\+Physics\+Engine\+::tt = 0}
+

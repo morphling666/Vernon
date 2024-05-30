@@ -1,0 +1,61 @@
+\doxysection{Vernon\+::Utils\+::Kd\+Tree Class Reference}
+\hypertarget{class_vernon_1_1_utils_1_1_kd_tree}{}\label{class_vernon_1_1_utils_1_1_kd_tree}\index{Vernon::Utils::KdTree@{Vernon::Utils::KdTree}}
+
+
+{\ttfamily \#include $<$kdtree.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_aec78eaa3298a08b9600e2dcbb0c33e4c}{Kd\+Tree}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_ad7a81942553f57b84638e8c541e88387}{Kd\+Tree}} (std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&points)
+\item 
+std\+::vector$<$ int $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_a8aae5dac07ca7ce84b02dbbfae4fd680}{k\+NN}} (float radius, int k, Eigen\+::\+Vector3f \&v)
+\item 
+std\+::vector$<$ int $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_afa6485022a7c9eab6fc1954bb62f8cb2}{verify}} (float radius, int k, std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&points, Eigen\+::\+Vector3f \&v)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_a3941192ac31f35f971760890aa3250bf}{print\+Node}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_kd_tree_aec78eaa3298a08b9600e2dcbb0c33e4c}\index{Vernon::Utils::KdTree@{Vernon::Utils::KdTree}!KdTree@{KdTree}}
+\index{KdTree@{KdTree}!Vernon::Utils::KdTree@{Vernon::Utils::KdTree}}
+\doxysubsubsection{\texorpdfstring{KdTree()}{KdTree()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_kd_tree_aec78eaa3298a08b9600e2dcbb0c33e4c} 
+Vernon\+::\+Utils\+::\+Kd\+Tree\+::\+Kd\+Tree (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_kd_tree_ad7a81942553f57b84638e8c541e88387}\index{Vernon::Utils::KdTree@{Vernon::Utils::KdTree}!KdTree@{KdTree}}
+\index{KdTree@{KdTree}!Vernon::Utils::KdTree@{Vernon::Utils::KdTree}}
+\doxysubsubsection{\texorpdfstring{KdTree()}{KdTree()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_kd_tree_ad7a81942553f57b84638e8c541e88387} 
+Vernon\+::\+Utils\+::\+Kd\+Tree\+::\+Kd\+Tree (\begin{DoxyParamCaption}\item[{std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&}]{points}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_kd_tree_a8aae5dac07ca7ce84b02dbbfae4fd680}\index{Vernon::Utils::KdTree@{Vernon::Utils::KdTree}!kNN@{kNN}}
+\index{kNN@{kNN}!Vernon::Utils::KdTree@{Vernon::Utils::KdTree}}
+\doxysubsubsection{\texorpdfstring{kNN()}{kNN()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_kd_tree_a8aae5dac07ca7ce84b02dbbfae4fd680} 
+vector$<$ int $>$ \texorpdfstring{$\ast$}{*} Vernon\+::\+Utils\+::\+Kd\+Tree\+::k\+NN (\begin{DoxyParamCaption}\item[{float}]{radius}{, }\item[{int}]{k}{, }\item[{Eigen\+::\+Vector3f \&}]{v}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_kd_tree_a3941192ac31f35f971760890aa3250bf}\index{Vernon::Utils::KdTree@{Vernon::Utils::KdTree}!printNode@{printNode}}
+\index{printNode@{printNode}!Vernon::Utils::KdTree@{Vernon::Utils::KdTree}}
+\doxysubsubsection{\texorpdfstring{printNode()}{printNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_kd_tree_a3941192ac31f35f971760890aa3250bf} 
+void Vernon\+::\+Utils\+::\+Kd\+Tree\+::print\+Node (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_kd_tree_afa6485022a7c9eab6fc1954bb62f8cb2}\index{Vernon::Utils::KdTree@{Vernon::Utils::KdTree}!verify@{verify}}
+\index{verify@{verify}!Vernon::Utils::KdTree@{Vernon::Utils::KdTree}}
+\doxysubsubsection{\texorpdfstring{verify()}{verify()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_kd_tree_afa6485022a7c9eab6fc1954bb62f8cb2} 
+vector$<$ int $>$ \texorpdfstring{$\ast$}{*} Vernon\+::\+Utils\+::\+Kd\+Tree\+::verify (\begin{DoxyParamCaption}\item[{float}]{radius}{, }\item[{int}]{k}{, }\item[{std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&}]{points}{, }\item[{Eigen\+::\+Vector3f \&}]{v}{}\end{DoxyParamCaption})}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{kdtree_8h}{kdtree.\+h}}\item 
+Vernon/utils/\mbox{\hyperlink{kdtree_8cpp}{kdtree.\+cpp}}\end{DoxyCompactItemize}

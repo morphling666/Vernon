@@ -1,0 +1,417 @@
+\doxysection{Vernon\+::Geometry\+::Coordinate\+Mover Class Reference}
+\hypertarget{class_vernon_1_1_geometry_1_1_coordinate_mover}{}\label{class_vernon_1_1_geometry_1_1_coordinate_mover}\index{Vernon::Geometry::CoordinateMover@{Vernon::Geometry::CoordinateMover}}
+
+
+{\ttfamily \#include $<$coordinate.\+h$>$}
+
+Inheritance diagram for Vernon\+::Geometry\+::Coordinate\+Mover\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=3.000000cm]{class_vernon_1_1_geometry_1_1_coordinate_mover}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover_aa42d550c6bbbf55dbc6af9a7a4ec179c}{Coordinate\+Mover}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Vernon\+::\+Geometry\+::\+Polygon\+Mesh}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4ac605c0d61f2e16e306e4753f7f3144}{Polygon\+Mesh}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a025885e5f261251008f8814a624e840f}{Polygon\+Mesh}} (const std\+::string \&obj\+File\+Path)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a12ad6709f50e71c4bf3c8c78201c05fc}{Polygon\+Mesh}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&pm)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad3352a1f96385936077bd15124f52eee}{Polygon\+Mesh}} (\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&\&pm)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2fc17fd5cd6b192327741facef69baf3}{operator=}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&pm)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af7318d4f1bb265e0cc9335be1c3c9109}{operator=}} (\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&\&pm)
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a1ca2461f79f665da82c3689cd8dd140a}{clone}} () const override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adae31e45cbf567c945db288137b03681}{deep\+Copy\+With\+Mesh}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&mesh)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a12a1a8a9da20d34b914de7d83ef3e524}{save\+To\+File}} (const std\+::string \&filename)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7b7624eb5eb973e91b7a8942eff2156b}{reconstruct\+Mesh}} (const std\+::string \&points\+Cloud\+File\+Path)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab6f2897203c27ff54680dcd996f61f90}{Catmull\+Clark\+Subdivision}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a284eb4854c8402045c925bd90e31d826}{subdivision}} (\mbox{\hyperlink{namespace_vernon_1_1_geometry_a14bfcc59383fff21e299f2d278080a9b}{Subdivision\+Type}} type, int level)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a66832285d57c52b961df8103a3330283}{generate\+UV}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a846bf1d5322c34df87afeb7d06fa2126}{smooth}} (int level, bool is\+\_\+global)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aaeb0c2e4643cfde6eef097c0e718343b}{local\+Subdivision}} (std\+::unordered\+\_\+set$<$ int $>$ \&face\+\_\+index, std\+::unordered\+\_\+map$<$ int, bool $>$ \&boundry\+\_\+vertex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab1f21aacde230a6e27949b7e32bc3b37}{generate\+LOD}} (int level)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7d1363726d2a7a17b16fb93f574552c5}{geodesic\+Distance\+With\+Heat\+Flow}} (int vertex\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adf2b99114eba33cdca6697ce51e1eea7}{get\+Neighbour\+Face\+Region}} (std\+::unordered\+\_\+set$<$ int $>$ \&faces, std\+::unordered\+\_\+set$<$ int $>$ \&vertices, std\+::unordered\+\_\+map$<$ int, bool $>$ \&boundry\+\_\+vertex, int face\+\_\+id, Eigen\+::\+Vector3f \&center\+\_\+point, float radius)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a86b86a30f6721086f4208ed0425aa061}{get\+Neighbour\+Face\+Region}} (std\+::unordered\+\_\+set$<$ int $>$ \&faces, std\+::unordered\+\_\+set$<$ int $>$ \&vertices, int face\+\_\+id, Eigen\+::\+Vector3f \&center\+\_\+point, float radius)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59a139ea20dd4b5cab17401fb86ab37a}{generate\+Implicit\+Surface}} (const \mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Bound\+Box3f}} \&region, int level, std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_implicit_surface}{Implicit\+Surface}} $>$ \&surface)
+\begin{DoxyCompactList}\small\item\em generte mesh according to defined surface (sucn as z = x + y) \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a335525969b9f5b424616d26b29b7685a}{generate\+Implicit\+Surface}} (\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_implicit_surface}{Implicit\+Surface}} \texorpdfstring{$\ast$}{*}surface, float iso, \mbox{\hyperlink{struct_vernon_1_1_grid}{Grid}} \&grid)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a9269e93608f24b74e0a80cd992d0402f}{allocate\+Face\+ID}} ()
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae5273877520d928db424398e0ecc3cb4}{allocate\+Vertex\+ID}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a889635b61fe6d6d98a813c6ea91da84d}{add\+Vertex}} (int idx, const Eigen\+::\+Vector3f \&vert, const std\+::string \&mesh\+\_\+group\+\_\+name="{}Mesh\+Group0"{})
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a76d056dc69d920ccb09eea29cb197fd5}{add\+Vertex}} (const Eigen\+::\+Vector3f \&vert, const std\+::string \&mesh\+\_\+group\+\_\+name="{}Mesh\+Group0"{})
+\begin{DoxyCompactList}\small\item\em add vertex into current mesh \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af8a348316924c7410dca5464b2e48b1f}{add\+Edge}} (int u, int v, int face\+\_\+id=-\/1)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2fb77fa3178d3c1b36c35bc917d5bcde}{add\+Vertex\+On\+Face}} (int face\+\_\+id, const Eigen\+::\+Vector3f \&ref\+\_\+pos)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a519dba5c3458ad841c7187e8e1c7f38e}{add\+Vertex\+On\+Edge}} (uint64\+\_\+t e\+\_\+id, const Eigen\+::\+Vector3f \&ref\+\_\+pos)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6c85db69422fdc103f7c2cd9657b9f44}{add\+Face}} (int idx, const std\+::vector$<$ int $>$ \&vert\+\_\+idx, const std\+::string \&mesh\+\_\+group\+\_\+name="{}Mesh\+Group0"{})
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a56a56964d4616cb40b6f745e03d10056}{add\+Face}} (const std\+::vector$<$ int $>$ \&vert\+\_\+idx, const std\+::string \&mesh\+\_\+group\+\_\+name="{}Mesh\+Group0"{})
+\begin{DoxyCompactList}\small\item\em add face into current mesh \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a51efab1ac54712fd4e3e65bac8125f7d}{delete\+Vertex}} (int idx)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a63433d5930515fb5861e6c7f12394bd1}{delete\+Edge}} (uint64 idx)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a566803c810bbf07bfab810fc93cdec0c}{delete\+Face}} (int idx)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a224028a6d6813aead229267edde9cbcc}{edge\+Contraction}} (int u, int v, Eigen\+::\+Vector3f \&new\+Pos, std\+::vector$<$ int $>$ \&adjacent\+\_\+vert)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a89df7cce160e4062da6e0f3f5db8b0d2}{mirror\+On\+Plane}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_plane_surface}{Plane\+Surface}} \&plane)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a89df0fc1416847001a08d99617c0290a}{mirror\+On\+Point}} (const Eigen\+::\+Vector3f \&point)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acb7b32e8dce3b91666fd69265e150209}{mesh\+Finalized}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5f9a25f97eeed38c355de3dfc49e09b2}{face\+Triangulation}} (int idx)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a06f97e95a3bc2fc7014bbd07dcc848fd}{paint\+Color}} (const Eigen\+::\+Vector3f \&rgb)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a13707fe87bcbe51068faf347b04dc4b4}{apply\+Material}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Render\+::\+Material}} $>$ \&material)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a211c6a08ae40c715cd67e2b34bb19209}{apply\+Material}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Render\+::\+Material}} $>$ \&material, const std\+::string \&mesh\+\_\+group\+\_\+name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a31d383af395d57c876424ad17256509f}{reset\+Material}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a929e5447b443339bb5f5a50b175a1490}{set\+Shadow\+Map}} (Eigen\+::\+Matrix4f \&MVP, GLuint tex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a16c5d29a7b81e79d26b12df4865db2fd}{set\+GBuffer}} (\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{Render\+::\+GBuffer}} \&buffer)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2d6ecee680af1c4088325016ff19ea26}{set\+Tex\+Coord}} (int vert\+\_\+id, Eigen\+::\+Vector2f \&coord)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adf4af8ba5acfc4b6a58293aed1f9148e}{set\+Normal}} (int vert\+\_\+id, Eigen\+::\+Vector3f \&normal)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a622b3c49152f70fcde42f58d7156a83f}{set\+Smooth\+Level}} (int level, const std\+::string \&mesh\+\_\+group\+\_\+name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ac146b059ed5527c3d87493808a96a977}{set\+Material\+Group}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ac2834d369d81415bc0e9a004d69c2b75}{name}}, \mbox{\hyperlink{struct_vernon_1_1_material_group}{Material\+Group}} \&group)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a65f819c6b6e097225d833b3b6915183c}{set\+Transform\+Origin}} (const Eigen\+::\+Vector3f \&origin)
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_accdc8f21d0c397d2eed93bd5bdfaab01}{get\+Mesh\+Boundry}} (int index)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a328a34f48ba362bf9240cd7425f77b8a}{render}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2de4079306cac36166dd502a34b5621f}{render\+Vertex}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa3cacf1a5979197d72447bfe45631eef}{render\+Edge}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a45c83f5aa279b163a5bfca253c3015a3}{render\+Face}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3caeb4c49507930af50a4586a52fca44}{render\+Normal}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a419320e0a257d9d77e2432846c0d9500}{render\+Geodesic}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad25700976551351d4139bcbb12df4127}{render\+Silhouette}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a231e9349cb5ec1cb5953e7fed1013fe8}{render\+Flatten\+Face}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3521fd75636bff2b2752de734eea97fd}{hightlight\+Vertices}} (std\+::unordered\+\_\+set$<$ int $>$ \&v\+\_\+id, const Eigen\+::\+Vector3f \&color, \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4768c892fb3cc024408e417b17edf47d}{hightlight\+Edges}} (std\+::unordered\+\_\+set$<$ uint64\+\_\+t $>$ \&e\+\_\+id, const Eigen\+::\+Vector3f \&color, \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa9131e3733f8cde5898693d5dca091d7}{hightlight\+Faces}} (std\+::unordered\+\_\+set$<$ int $>$ \&f\+\_\+id, const Eigen\+::\+Vector3f \&color, \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a9c1e10baf7601ea2f12abb090d1f1f46}{enable\+Global\+Illumination}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a107845874f08760cb8e001c76c79315f}{disable\+Global\+Illumination}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a080add139182ae29788b07e96bb5e965}{render\+Shadow\+Map}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a32b5d66e725d8319dfee040d8c863d93}{render\+GBuffers}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_boundry}{Boundry}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3aaf7d9336f45355ea76e565deb335fd}{get\+Longest\+Boundry}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a068adc7173f6aa9b87f9da4c63118d54}{generate\+UVMap}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_abcfb9d90eecb9f1ba8792c66833b83dc}{get\+UVMap}} (int mode=\mbox{\hyperlink{polygon__mesh_8h_a13dba5bbc26b2f273725ec989ee2eaf4}{Cotangent\+Weight}})
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_afeac306afe45ef1e6188fa2cb9ab19ed}{get\+UVMapping}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a8a56e207473693de33f80d23cd7b9e38}{generate\+Voronoi}} (std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} $>$ \&voronoi)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ac5900b5ddbb8b74412686c945ab47dcf}{Mean\+Curvature}} (int mode)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a05ecd80d8431fae837103d809aae606e}{Compute\+Vertex\+Normal}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a142a63e6c564e295638ee3d67b683ea6}{mesh\+Improve}} (std\+::map$<$ Eigen\+::\+Vector3f, int, \mbox{\hyperlink{struct_vernon_1_1_vector_cmp}{Vector\+Cmp}} $>$ \&points\+\_\+map)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a4d607c7cb161e32f5a552257d6035b66}{scale\+Points}} (int width, int height)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aceee2e56fe07b61e67422c842164aa90}{get\+Neighbour\+Edges}} (std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_undirected_edge}{Undirected\+Edge}} $>$ \&edge\+\_\+pair)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6074df51bf4171612b3d7097a8ac3927}{build\+Hierachy\+Bound\+Box}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_abafb9a058b7bcdd9ccb500616753ecc1}{update\+Vertex}} (std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&vertex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5bc6b3ff0756980e7967ae3a447ee1f7}{update\+Vertex}} (std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \&vertex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a64b7bf7821b895dbae42b9dbb413d23d}{update\+Vertex\+Tex\+Coord}} (std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&vertex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_abeac6c9084abf8dfbadeb14e16d5da71}{move\+Centroid}} (const Eigen\+::\+Vector3f \&c)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa399ac5ba7ad1c8be0a9a51f81fdec78}{scale\+From\+Centroid}} (const Eigen\+::\+Vector3f \&s)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a433240121ef7268188e4015c97913003}{mesh\+Update}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a59ae35fca5986292580c99f88f8d00d4}{update\+Render\+Buffer}} (int update\+\_\+mode)
+\item 
+size\+\_\+t \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a76b7877d78c6fdaa03ef2dd0f39a0a0d}{max\+Vertex\+Index}} ()
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad6ffb1923bb9cf7030066fed7521316f}{get\+Vertices}} ()
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{struct_vernon_1_1_directed_edge}{Directed\+Edge}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*}, \mbox{\hyperlink{struct_vernon_1_1_directed_edge_1_1_hash}{Directed\+Edge\+::\+Hash}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a462f1bce8d353fc5b784dc86e916106f}{get\+Half\+Edges}} ()
+\item 
+std\+::unordered\+\_\+map$<$ uint64\+\_\+t, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge}{Mesh\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa55cc49fa26db0a5d225b6aed2bab924}{get\+Undirected\+Edges}} ()
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{Half\+Edge\+Face}} \texorpdfstring{$\ast$}{*} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae959cd47e9f3ab90da5955530fbcbdfe}{get\+Faces}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6dc6a3bf49ebef4062457b086e0cf12d}{get\+Vertices}} (std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \&vertices)
+\item 
+std\+::vector$<$ std\+::vector$<$ int $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab40dc53c842a56e6372f450000250e49}{get\+Face\+Index}} ()
+\item 
+std\+::vector$<$ int $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a78f35fbc1906bdb5106f0118ea869edb}{get\+Face\+Vertices}} (int i)
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{struct_vernon_1_1_material_group}{Material\+Group}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5189750fe2065c0a40430c09313948ce}{get\+Material\+Group}} ()
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a007a77f1c43b2251c3808e17a6cb361b}{is\+Transparent}} ()
+\item 
+float \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af2242207d4af3b84ce768f7f6ee00f9b}{transparency}} ()
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aefdb48e1e7f2fe8a179016e8c4d0e028}{get\+Adjacent\+Edge}} (int index)
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{Half\+Edge\+Face}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af507c21d84434367925017e170ad1b1c}{get\+Adjacent\+Face}} (int index)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3926483524a782a191ba4ebed1c5ee39}{set\+Vertex\+Texture\+Coord}} (int idx, Eigen\+::\+Vector2f \&tex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa0897d27912764903c954974f53d2a18}{set\+Vertex\+Normal}} (int idx, Eigen\+::\+Vector3f \&normal)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a97ad9aef26663e42c5507cb9d62d774f}{set\+Vertex\+Weight}} (int idx, std\+::vector$<$ float $>$ \&weights)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acce8bbb5f38a8b8efba0394a009ec5cd}{set\+Vertex\+Joint}} (int idx, std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*} $>$ \&joints)
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_graph}{Graph}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a400aef78532b36db5e158efbfd12aea2}{map\+To\+Graph}} ()
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a685675610f0d432db1d7fa1b04429ffe}{find\+Boundry\+From\+End\+To\+End}} (int start, int end)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7c6d4cc62088cc7a2fc6c428d9b39f3a}{reset}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab7a3e8d3f78fc9f21a109108f5858a45}{\texorpdfstring{$\sim$}{\string~}\+Polygon\+Mesh}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Vernon\+::\+Geometry\+::\+Primitive}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a65c8918c1e84ea3ae05e2f10a56c85da}{Primitive}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a22a4446146822967c12cc5dc55c81eff}{Primitive}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ac2834d369d81415bc0e9a004d69c2b75}{name}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_afbf2b20729e8845b07767a06fd76ab65}{init\+Function}} ()
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_affcf0afb332bf5d0087383f4d5aed1b1}{cast}} ()
+\item 
+{\footnotesize template$<$typename T $>$ }\\const T \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a06a1c2f1ed789cb9fcc62a5bbcb8c3f1}{cast}} () const
+\item 
+const std\+::string \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ac2834d369d81415bc0e9a004d69c2b75}{name}} () const
+\item 
+std\+::string \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a560cd4a83c3eff9c334156c08f9b7585}{name}} ()
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112}{Utils\+::\+Transform\+Coordinate}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a3d2e042bf0a312986aa2ca65858d80f8}{coord\+Mode}} ()
+\item 
+const \mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112}{Utils\+::\+Transform\+Coordinate}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ad7ca6cac1c7f19881cf74c6db66629ef}{coord\+Mode}} () const
+\item 
+Eigen\+::\+Vector3f \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a5226b3a3025ac6a522119fbf40eee709}{centroid}} ()
+\item 
+const Eigen\+::\+Vector3f \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a1571c311b897b0ae59826ee5b74c5297}{centroid}} () const
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Bound\+Box3f}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a8f9f00d6a41091dc395d1847ff0bff3d}{axis\+Align\+Bound\+Box}} ()
+\item 
+const \mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Bound\+Box3f}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_af4c9dbd18f9ee4d9da5fb3770e52f8b0}{axis\+Align\+Bound\+Box}} () const
+\item 
+const \mbox{\hyperlink{namespace_vernon_1_1_geometry_acf0d4a87b2b19ccd62f458d458eccdc3}{Primitive\+Type}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ae1d2e1f975f626045888266be819f8b4}{primitive\+Type}} () const
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a40ba568f1cbdd0a0fbf29088d02e76cf}{world\+Transform}} ()
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a4d8a9bd3e9b81da705ca1dc78a21b2c6}{parent\+Transform}} ()
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a82da3966d10dff2163925eea50d89792}{local\+Transform}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_af6cad56e68ede2c8112670f4984877bf}{translate}} (const Eigen\+::\+Vector3f \&offset)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a24a6e0d50ede51b454df693917935745}{rotate}} (float angle, const Eigen\+::\+Vector3f \&axis)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a050e8163f219a4fa83f4202863d1880c}{rotate}} (const Eigen\+::\+Matrix3f \&rotation)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_abbdee4d29d62217d5d5199d32a4ca76b}{scale}} (const Eigen\+::\+Vector3f \&scale\+\_\+factor)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_acec218e3989df2a6b9aa342bde799de8}{general\+Transform}} (const Eigen\+::\+Matrix4f \&trans)
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a292b01191032289ae516186a862015fc}{\texorpdfstring{$\sim$}{\string~}\+Primitive}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{Vernon\+::\+Geometry\+::\+Coordinate\+Trait}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_a33bd093bb6f1cc85515ac98076a09bf0}{Coordinate\+Trait}} ()
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_a17f589392ca31defe182590c60238ea2}{set\+Color}} (const Eigen\+::\+Vector3f \&rgb)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Additional Inherited Members}
+\doxysubsection*{Public Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Vernon\+::\+Geometry\+::\+Polygon\+Mesh}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass}{Render\+::\+Mesh\+Render\+Pass}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a3114ecdd02aeaaaa01603fd8c07af98d}{render\+\_\+pass}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Vernon\+::\+Geometry\+::\+Primitive}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_afbebfb08a68ad8341007fbe1bf8934d6}{transform}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a52a5251ddfe74c6fd8d40e1efebcf1e4}{Ray\+Intersect\+Function}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a615320628994fe3135cae0d954a569ba}{ray\+\_\+intersection}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a8e0b7f6091c9a8ff0ae0b0e38f5dc6b6}{Region\+Select\+Function}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_ac64c1191ed9bfb102ab12a9a771cff0e}{region\+\_\+selection}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Vernon\+::\+Geometry\+::\+Polygon\+Mesh}}}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a5e22ffd72f3b691fb27e9ddb85b47b20}{translate\+With\+Ref\+Coord}} (const Eigen\+::\+Vector3f \&offset, const \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \&ref\+\_\+coord, int mask) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a57c7291bd196d62d08df1af2577da510}{scale\+With\+Ref\+Coord}} (const Eigen\+::\+Vector3f \&sc, const \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \&ref\+\_\+coord, int mask) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a99d01ce6a4716807fe3499f905f48db7}{rotate\+With\+Ref\+Coord}} (const Eigen\+::\+Matrix3f \&rotation, const \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \&ref\+\_\+coord, int mask) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a426bfc975101ecbfdb10427eb2401d21}{general\+Transform\+With\+Ref\+Coord}} (const Eigen\+::\+Matrix4f \&trans, const \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \&ref\+\_\+coord, int mask) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a06bf06f0b74ce8aa2693b12b4379e415}{find\+Boundries}} ()
+\begin{DoxyCompactList}\small\item\em find all boundries in mesh and write to boundries \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7c00731d3a122b5418cb7865634e0d09}{smooth}} (float lambda, int times)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a808d289df81e013a3039babf254b2350}{global\+Smooth}} (int mode=\mbox{\hyperlink{polygon__mesh_8h_a13dba5bbc26b2f273725ec989ee2eaf4}{Cotangent\+Weight}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7b82556d02f6b70f01386898ece6af01}{ray\+Intersection}} (const \mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Ray3f}} \&ray, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}} \&intersection) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a00cb2dad33f76260e113f9666cb523fb}{region\+Selection}} (\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_view_field}{View\+Field}} \&region, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation}{Surface\+Relation}} \&relation, std\+::function$<$ bool(\mbox{\hyperlink{namespace_vernon_1_1_geometry_a90257055f4dab5104c36ba91dcdb271b}{Surface\+Relation\+Type}})$>$ filter) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad28365f3b58410f0165f5343f5d81253}{update\+Gradient\+And\+Hessian}} (Eigen\+::\+Matrix\+Xf \&Hessian, Eigen\+::\+Vector\+Xf \&gradient, float \&total\+\_\+energy, int size, bool Hessain\+\_\+mask=false)
+\begin{DoxyCompactList}\small\item\em update Hessian and gradient \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a8e84237274a650cb32df0ccd80b9ad33}{first\+Order\+Solver}} (Eigen\+::\+Matrix\+Xf \&Hessian, Eigen\+::\+Vector\+Xf \&gradient, Eigen\+::\+Vector\+Xf \&uv\+\_\+coord, float total\+\_\+energy, int size)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a041f1af0981e2fc5baeb800af385e67f}{second\+Order\+Solver}} (Eigen\+::\+Matrix\+Xf \&Hessian, Eigen\+::\+Vector\+Xf \&gradient, Eigen\+::\+Vector\+Xf \&uv\+\_\+coord, float total\+\_\+energy, int size)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a82245d974b58564f535491353b31bfa4}{Laplace\+Beltrami\+Compute}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a1388413098fdee00dd94e0461a72b934}{Gauss\+Bonnet\+Compute}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6535d5f8880a898c39699b0ec61de00e}{update\+Quadric\+Error}} (int idx)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adab2b7b854d046a000905f23a86d1916}{delete\+Quadric\+Error}} (int idx, const std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \&edge\+\_\+set)
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adb87a0a596b912b26049cef80bfd0220}{get\+Adjacent\+Vertex\+Of\+Edge}} (int u, int v)
+\begin{DoxyCompactList}\small\item\em get the vertex index surrounding with edge \texorpdfstring{$<$}{<}u, v\texorpdfstring{$>$}{>} \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af351e7e19b3cf35e4a0d218c889c3847}{update\+QEMEdge\+Pair}} (\mbox{\hyperlink{struct_vernon_1_1_q_e_m_edge_pair}{QEMEdge\+Pair}} \&ep)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a7995db3339de186a03cfbc3f241f654b}{update\+Error\+Map}} (int idx, const std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \&edge\+\_\+set)
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Member Functions inherited from \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{Vernon\+::\+Geometry\+::\+Coordinate\+Trait}}}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_a7d578e4cd6e319290a6b0048eff15cc0}{customed\+Render\+Face}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene, \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \texorpdfstring{$\ast$}{*}mesh)
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Vernon\+::\+Geometry\+::\+Polygon\+Mesh}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a02b3578c896279af88715970fe49926f}{vertex\+\_\+map}}
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{Half\+Edge\+Face}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae888ac920bae37bb75c01cc98a8960cc}{face\+\_\+map}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{struct_vernon_1_1_directed_edge}{Directed\+Edge}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*}, \mbox{\hyperlink{struct_vernon_1_1_directed_edge_1_1_hash}{Directed\+Edge\+::\+Hash}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_afe48719058a6286dab116b3aeded79b1}{half\+\_\+edge\+\_\+map}}
+\item 
+std\+::unordered\+\_\+map$<$ uint64\+\_\+t, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge}{Mesh\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aa7dfc9bccf24a34f3913aa843a10283b}{undirected\+\_\+edge\+\_\+map}}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_boundry}{Boundry}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acb1a1625c3b900a4cd873e93876172ca}{boundries}}
+\item 
+std\+::vector$<$ std\+::vector$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a2be16d9e3687db74126ea346e160b40d}{faces\+\_\+index}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{struct_vernon_1_1_material_group}{Material\+Group}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a69c228e4f812586c5a95aa6067c30247}{material\+\_\+group}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_u_v_info}{UVInfo}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a12fc9c49cb40c02f91776a8a06f5c73f}{uv\+\_\+map}}
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_adc13be633158a48c0377eee597eacf2c}{uv\+\_\+mapping}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_b_v_h_tree}{Utils\+::\+BVHTree}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ae2db2bd9a43672c7486bd1ae9ac6c360}{bvh}}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a53e8b0eed09950ca22dae23d98658940}{\+\_\+transparency}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_a6a202bc382775f0524eaeb4f78c83462}{max\+\_\+vert\+\_\+idx}} = 0
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ab2929066ba208570fc2891facf2ee7b8}{max\+\_\+face\+\_\+idx}} = 0
+\item 
+std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Matrix4f $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_aaca50b0247c79828aa6f9919d78eface}{error\+\_\+map}}
+\item 
+std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{struct_vernon_1_1_q_e_m_edge_pair}{QEMEdge\+Pair}}, \mbox{\hyperlink{struct_vernon_1_1_q_e_m_edge_pair_1_1_hash}{QEMEdge\+Pair\+::\+Hash}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_af1457dd4a8d07f0b287dbd05c1038085}{qem\+\_\+edge\+\_\+pairs}}
+\item 
+std\+::map$<$ \mbox{\hyperlink{struct_vernon_1_1_q_e_m_edge_pair}{QEMEdge\+Pair}}, std\+::vector$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_acd7fe786b8a1ac8dcb8bb0322ff0b5ae}{quadric\+\_\+error}}
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_heat_flow_based_method}{Heat\+Flow\+Based\+Method}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_add8552aea91cd7061c242a6caf4b441f}{heat}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Vernon\+::\+Geometry\+::\+Primitive}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_abd650d70b9c414a8d2153a6c9c84c40d}{\+\_\+name}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112}{Utils\+::\+Transform\+Coordinate}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_aac70cc2e18f662c1d7b3285be92e16c5}{coord\+\_\+mode}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Bound\+Box3f}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a8f2b3becb3e757e9a49759b0ed2341b6}{aabb}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a6c893fab2ea0c6dda0c88a77a9412cc2}{\+\_\+centroid}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_acf0d4a87b2b19ccd62f458d458eccdc3}{Primitive\+Type}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive_a8dc27e79580bb1a7897d6f907f2b3e8e}{primitive\+\_\+type}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{Vernon\+::\+Geometry\+::\+Coordinate\+Trait}}}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_adb47fae72bd788df146459f1cf67ad83}{color}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_aebf25194530630aae1fe1dd9f47336fa}{coord\+\_\+shader}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_coordinate_mover_aa42d550c6bbbf55dbc6af9a7a4ec179c}\index{Vernon::Geometry::CoordinateMover@{Vernon::Geometry::CoordinateMover}!CoordinateMover@{CoordinateMover}}
+\index{CoordinateMover@{CoordinateMover}!Vernon::Geometry::CoordinateMover@{Vernon::Geometry::CoordinateMover}}
+\doxysubsubsection{\texorpdfstring{CoordinateMover()}{CoordinateMover()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_coordinate_mover_aa42d550c6bbbf55dbc6af9a7a4ec179c} 
+Vernon\+::\+Geometry\+::\+Coordinate\+Mover\+::\+Coordinate\+Mover (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/\mbox{\hyperlink{coordinate_8h}{coordinate.\+h}}\item 
+Vernon/geometry/\mbox{\hyperlink{coordinate_8cpp}{coordinate.\+cpp}}\end{DoxyCompactItemize}

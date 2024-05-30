@@ -1,0 +1,84 @@
+\doxysection{memento.\+h}
+\hypertarget{memento_8h_source}{}\label{memento_8h_source}\index{Vernon/utils/memento.h@{Vernon/utils/memento.h}}
+\mbox{\hyperlink{memento_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ MEMENTO\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ MEMENTO\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <deque>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <stack>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_action}{Action}}\ \{}
+\DoxyCodeLine{00011\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_action_a48af4e79444e791bfa373575a39a699c}{Action}}()\ \{\}}
+\DoxyCodeLine{00012\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_action_a98d6815f565599f41128492fc68b8292}{Action}}(std::function<\textcolor{keywordtype}{void}()>\ undo\_act,\ std::function<\textcolor{keywordtype}{void}()>\ revert\_act,\ std::function<\textcolor{keywordtype}{void}()>\ redo\_act)}
+\DoxyCodeLine{00013\ \ \ \ \ \ \ \ \ :\ \mbox{\hyperlink{struct_vernon_1_1_action_a12474802fcb7e2152b9a5b7111b6f931}{undo\_action}}(undo\_act),\ \mbox{\hyperlink{struct_vernon_1_1_action_a139173529311e8b1f12132e3f0fd6d09}{revert\_action}}(revert\_act),\ \mbox{\hyperlink{struct_vernon_1_1_action_a68467f93aeef2899e5d9129e312564fb}{redo\_action}}(redo\_act)\ \{\}}
+\DoxyCodeLine{00014\ \ \ \ \ std::function<void()>\ \mbox{\hyperlink{struct_vernon_1_1_action_a12474802fcb7e2152b9a5b7111b6f931}{undo\_action}};}
+\DoxyCodeLine{00015\ \ \ \ \ std::function<void()>\ \mbox{\hyperlink{struct_vernon_1_1_action_a139173529311e8b1f12132e3f0fd6d09}{revert\_action}};}
+\DoxyCodeLine{00016\ \ \ \ \ std::function<void()>\ \mbox{\hyperlink{struct_vernon_1_1_action_a68467f93aeef2899e5d9129e312564fb}{redo\_action}};}
+\DoxyCodeLine{00017\ \};}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_care_taker}{CareTaker}}\ \{}
+\DoxyCodeLine{00020\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9577ab7e0d6515c26474f4b2ae963f45}{CareTaker}}(\textcolor{keywordtype}{size\_t}\ entries\ =\ 100)\ :\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a76872aac9cb6077c5b879c02f08729b3}{max\_entry}}(entries)\ \{\}}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9568bee1c3235aa645d7a84fc7b56a54}{push}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_action}{Action}}\ \&action)\ \{}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.size()\ ==\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a76872aac9cb6077c5b879c02f08729b3}{max\_entry}})\ \{}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.pop\_front();}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.push\_back(action);}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (action.\mbox{\hyperlink{struct_vernon_1_1_action_a68467f93aeef2899e5d9129e312564fb}{redo\_action}})\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.empty())}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.pop\_front();}
+\DoxyCodeLine{00030\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.push\_back(action);}
+\DoxyCodeLine{00031\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00032\ \ \ \ \ \}}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_care_taker_aaf2253c2f25dec19a101540dbdada0e6}{undo}}()\ \{}
+\DoxyCodeLine{00034\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.empty())\ \{}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_action}{Action}}\ \&action\ =\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.back();}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.pop\_back();}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.empty())}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.pop\_front();}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (action.\mbox{\hyperlink{struct_vernon_1_1_action_a12474802fcb7e2152b9a5b7111b6f931}{undo\_action}})\ \{}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ action.\mbox{\hyperlink{struct_vernon_1_1_action_a12474802fcb7e2152b9a5b7111b6f931}{undo\_action}}();}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (action.\mbox{\hyperlink{struct_vernon_1_1_action_a139173529311e8b1f12132e3f0fd6d09}{revert\_action}})\ \{}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a3c3783c67a1f853f1d15ab262ba8c5cb}{revert\_queue}}.push\_back(action);}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00046\ \ \ \ \ \}}
+\DoxyCodeLine{00047\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a728085bd4d9c40b2d0aaca71b6bae597}{revert}}()\ \{}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_care_taker_a3c3783c67a1f853f1d15ab262ba8c5cb}{revert\_queue}}.empty())\ \{}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_action}{Action}}\ \&action\ =\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a3c3783c67a1f853f1d15ab262ba8c5cb}{revert\_queue}}.back();}
+\DoxyCodeLine{00050\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a3c3783c67a1f853f1d15ab262ba8c5cb}{revert\_queue}}.pop\_back();}
+\DoxyCodeLine{00051\ \ \ \ \ \ \ \ \ \ \ \ \ action.\mbox{\hyperlink{struct_vernon_1_1_action_a139173529311e8b1f12132e3f0fd6d09}{revert\_action}}();}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (action.\mbox{\hyperlink{struct_vernon_1_1_action_a12474802fcb7e2152b9a5b7111b6f931}{undo\_action}})\ \{}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.push\_back(action);}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00056\ \ \ \ \ \}}
+\DoxyCodeLine{00057\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_care_taker_af0c787a4092331103abea7d45bc76063}{redo}}()\ \{}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.empty())\ \{}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_action}{Action}}\ \&action\ =\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}}.back();}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (action.\mbox{\hyperlink{struct_vernon_1_1_action_a68467f93aeef2899e5d9129e312564fb}{redo\_action}})\ \{}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ action.\mbox{\hyperlink{struct_vernon_1_1_action_a68467f93aeef2899e5d9129e312564fb}{redo\_action}}();}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (action.\mbox{\hyperlink{struct_vernon_1_1_action_a12474802fcb7e2152b9a5b7111b6f931}{undo\_action}})\ \{}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}}.push\_back(action);}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00067\ \ \ \ \ \}}
+\DoxyCodeLine{00068\ }
+\DoxyCodeLine{00069\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00070\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a76872aac9cb6077c5b879c02f08729b3}{max\_entry}};}
+\DoxyCodeLine{00071\ \ \ \ \ std::deque<Action>\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a61d20a91035c141007d2c1f78d0e0c55}{undo\_queue}};}
+\DoxyCodeLine{00072\ \ \ \ \ std::deque<Action>\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a3c3783c67a1f853f1d15ab262ba8c5cb}{revert\_queue}};}
+\DoxyCodeLine{00073\ \ \ \ \ std::deque<Action>\ \mbox{\hyperlink{class_vernon_1_1_care_taker_a9df71336e0083de56c47ceaa2de62044}{redo\_queue}};}
+\DoxyCodeLine{00074\ \};}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00077\ }
+\DoxyCodeLine{00078\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

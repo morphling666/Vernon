@@ -1,0 +1,248 @@
+\doxysection{Vernon/reflection/serialization.h File Reference}
+\hypertarget{serialization_8h}{}\label{serialization_8h}\index{Vernon/reflection/serialization.h@{Vernon/reflection/serialization.h}}
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$fstream$>$}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$iterator$>$}\newline
+{\ttfamily \#include $<$json/json.\+h$>$}\newline
+{\ttfamily \#include $<$list$>$}\newline
+{\ttfamily \#include $<$map$>$}\newline
+{\ttfamily \#include $<$set$>$}\newline
+{\ttfamily \#include $<$sstream$>$}\newline
+{\ttfamily \#include $<$string.\+h$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+map$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+set$>$}\newline
+{\ttfamily \#include $<$utility$>$}\newline
+{\ttfamily \#include $<$vector$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Vernon\+::\+Binary\+Serializer}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Vernon\+::\+Binary\+Deserializer}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_json_serializer}{Vernon\+::\+Json\+Serializer}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_json_deserializer}{Vernon\+::\+Json\+Deserializer}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{serialization_8h_a2f6a899636829a3c2e1aae5487f7a5d6}{BASIC\+\_\+\+TYPE\+\_\+\+SERIALIZE}}(Type)
+\item 
+\#define \mbox{\hyperlink{serialization_8h_ad5fc6e7df67682bbfaa7b64be788bdfa}{BASIC\+\_\+\+TYPE\+\_\+\+DESERIALIZE}}(Type)
+\item 
+\#define \mbox{\hyperlink{serialization_8h_a4d013e6a4fc27b0c16da2efa3af499b4}{BASIC\+\_\+\+TYPE\+\_\+\+SERIALIZE\+\_\+\+AND\+\_\+\+DESERIALIZE}}(Type)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_acc674a00689ae19a3cb1120ba9ce36c4}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, Serializable\+Type \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a8e79539382af17739cef2f0051f4c4b7}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, Serializable\+Type \texorpdfstring{$\ast$}{*}ptr)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a5f3157986f36e81ffe96cadc3b0507d8}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, std\+::vector$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a8b682cd2b6f6051ba43ad0b729b21212}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, std\+::list$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_ae8d1e3340f5bc169f55b6b68d4600cec}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, std\+::set$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\void \mbox{\hyperlink{namespace_vernon_af06afe72e11da8ebe2c7f5540a7691dd}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, std\+::map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\void \mbox{\hyperlink{namespace_vernon_a7f818877598b1658f9e6ae34045cb276}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, std\+::unordered\+\_\+map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Data\+Type , int Rows, int Cols$>$ }\\void \mbox{\hyperlink{namespace_vernon_a7595f8aae3dcd704131e1b888157d208}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, Eigen\+::\+Matrix$<$ Data\+Type, Rows, Cols $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Data\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a328ab1b96a4092a821485ca7d8de6038}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, Eigen\+::\+Quaternion$<$ Data\+Type $>$ \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a9027e70bcb22ca43ad3476b19fc81bbd}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_aed20d7fb3b84553bba163fff4a2bfca3}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, unsigned char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_af55b903b39da251b8809bee39cbe1a0d}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_ad415286467fdf5934554c004de66bccd}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, unsigned short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a11ea92854822f2499283f524a88cf0ed}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a619e5aa06e2847ff461930016d02cb9e}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, unsigned int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_aa3ab22a645ce9c97f2f0ae165ad0d3d8}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a5f8304e72a4ea9e3a6d58feac2067f24}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, unsigned long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a5ff5fa2adced228ad47ea2c671e323cb}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a33614cc21d01bbd8dd826c5a16f9cf9f}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, unsigned long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a48bcba160ab55d10bb4c37dabd0184b8}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, float \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a50693e78aa62e91644f1cd3b94afd54f}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, double \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a8adada6f110ec5fbad63defe4d6c68f0}{Vernon\+::serialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \&s, std\+::string \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a8e265c4cb0c5c28b495bcf330dbb41e0}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, Serializable\+Type \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_afa26ff53d9fe077457085fe3855d89ae}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, Serializable\+Type \texorpdfstring{$\ast$}{*}ptr)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a35876b4cadec6a8a58afd6b622029a81}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, std\+::vector$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a12049626ee6ae474c085b7f35a032976}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, std\+::list$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_add8d1c09fd9100db7b26cebcee855533}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, std\+::set$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\void \mbox{\hyperlink{namespace_vernon_a613c10f0b4a775b830f7a758f6d2ad50}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, std\+::map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\void \mbox{\hyperlink{namespace_vernon_a0bd92645456843f18bb4dacc94ae7dee}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, std\+::unordered\+\_\+map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Data\+Type , int Rows, int Cols$>$ }\\void \mbox{\hyperlink{namespace_vernon_a70a24727c73a29a72cd2fbc49377d261}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, Eigen\+::\+Matrix$<$ Data\+Type, Rows, Cols $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Data\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a8c756e8f82d1ebd250ef8c044fb8c25b}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, Eigen\+::\+Quaternion$<$ Data\+Type $>$ \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a4ec61b8536b811e1d1357a276f7e29df}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_ab8e7ea541e56eda3c48fa96c3143967b}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, unsigned char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a5b960e48c3e3ac8e348147aa4c4ea847}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a365ea50b4e3799bcf7fb6c50faef2b93}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, unsigned short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_af5ef4aaa2f9a90bffea230a03f1c1242}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a0ab4a8dd826614da78eaf615deb420b2}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, unsigned int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a4f313b85f2424f1df35e5401224a481b}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a3af6feb874c0ccc6803a54e420be299c}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, unsigned long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a7a187e2672ead66780f6cb1071f00f57}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a31e3d6bd1fdf748b1adc546b07527ca8}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, unsigned long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a4b4723fa7a1e2165348102b9ca36a3d9}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, float \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a8d8ade537b695f5e1f271ef6f295e2a6}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, double \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a0d79dab7ace1e9799894c53a8e7807ce}{Vernon\+::deserialize}} (\mbox{\hyperlink{class_vernon_1_1_binary_deserializer}{Binary\+Deserializer}} \&s, std\+::string \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_aae3c09f33e133d7b564f8ea27ce57830}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, Serializable\+Type \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_ab6e1b0354a238361468f675d19758c82}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, std\+::vector$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a580556e02901fd5050d881ece8059370}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, std\+::list$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_aeaf97ae4848c975f7a89f0451356b2f4}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, std\+::set$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\void \mbox{\hyperlink{namespace_vernon_ad34aa33ebbe0ff9c728eaf64200aa440}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, std\+::map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\void \mbox{\hyperlink{namespace_vernon_addad28f7c0bb266774a50a929d4dd2f5}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, std\+::unordered\+\_\+map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a122fa043bae19d914ff9414e05ac967f}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a1afe756fc38d1a81c58d8f90a70e0a73}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a0e419ab64c374298efffcd8a4e692598}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_aff118577b9da10dd98b3afe18aa0ac99}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a5f5bbe10c83aab671b735a66e9060693}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_abf1543bf0bd01bb046a288b6296c6c56}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a3e49bf5ee9dfe6ac466317c25d87de60}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a3f932b9282467ba8e764d85c38ee2720}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_aaf65a0bbfab5d2d38c34fca7dc382a6d}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a498fd79696d4ed34da3bda8a0a24dc12}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a53e64d84884192e086f70d50d28f891b}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, float \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a10f5dfd99a27207a213b934bef3cf503}{Vernon\+::serialize}} (Json\+::\+Value \&val, const std\+::string \&name, double \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_aff5d9beb55a8f26553fdadc5526d80a8}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, Serializable\+Type \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\void \mbox{\hyperlink{namespace_vernon_a5babe6eacad6723151fe8e45b8ae883c}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, std\+::vector$<$ Serializable\+Type $>$ \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a2a8a2c04d85dfe6ed104ec3ffc9dc73e}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a5c900463ec27eea09abec91e45e61539}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned char \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a728934d3e7eb87f17a36180a7cc390e5}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_adc3466b31dc22e93788404ff15418f3c}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned short int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a875c567ca53752a2bc5016366923e746}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a5c60c0474ead85d00aa01a263cdddc3b}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a4fdf41eb06dec06b37ee37c0443ad340}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_adc1af7cd2e2c0a43f7b7f88267b56c54}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a25928e9a48ab6d029a7cbda05ac63225}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_a37a6dbd6896949be5b280312e7bb28b8}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, unsigned long long int \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_afb8f51d3e5d3c88136e4fdda3f227d97}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, float \&obj)
+\item 
+template$<$$>$ void \mbox{\hyperlink{namespace_vernon_aff0bac949219ecb701e0dbe063fcfbdd}{Vernon\+::deserialize}} (Json\+::\+Value \&val, const std\+::string \&name, double \&obj)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{serialization_8h_ad5fc6e7df67682bbfaa7b64be788bdfa}\index{serialization.h@{serialization.h}!BASIC\_TYPE\_DESERIALIZE@{BASIC\_TYPE\_DESERIALIZE}}
+\index{BASIC\_TYPE\_DESERIALIZE@{BASIC\_TYPE\_DESERIALIZE}!serialization.h@{serialization.h}}
+\doxysubsubsection{\texorpdfstring{BASIC\_TYPE\_DESERIALIZE}{BASIC\_TYPE\_DESERIALIZE}}
+{\footnotesize\ttfamily \label{serialization_8h_ad5fc6e7df67682bbfaa7b64be788bdfa} 
+\#define BASIC\+\_\+\+TYPE\+\_\+\+DESERIALIZE(\begin{DoxyParamCaption}\item[{}]{Type}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{template}\ <>\ \textcolor{keywordtype}{void}\ deserialize(BinaryDeserializer\ \&s,\ Type\ \&obj)\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ memcpy(\&obj,\ s.str().data(),\ \textcolor{keyword}{sizeof}(Type));\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ s.str()\ =\ s.str().substr(\textcolor{keyword}{sizeof}(Type));\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{template}\ <>\ \textcolor{keywordtype}{void}\ deserialize(Json::Value\ \&val,\ \textcolor{keyword}{const}\ std::string\ \&name,\ Type\ \&obj)\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ memcpy(\&obj,\ val[name].asString().data(),\ \textcolor{keyword}{sizeof}(Type));\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \}}
+
+\end{DoxyCode}
+\Hypertarget{serialization_8h_a2f6a899636829a3c2e1aae5487f7a5d6}\index{serialization.h@{serialization.h}!BASIC\_TYPE\_SERIALIZE@{BASIC\_TYPE\_SERIALIZE}}
+\index{BASIC\_TYPE\_SERIALIZE@{BASIC\_TYPE\_SERIALIZE}!serialization.h@{serialization.h}}
+\doxysubsubsection{\texorpdfstring{BASIC\_TYPE\_SERIALIZE}{BASIC\_TYPE\_SERIALIZE}}
+{\footnotesize\ttfamily \label{serialization_8h_a2f6a899636829a3c2e1aae5487f7a5d6} 
+\#define BASIC\+\_\+\+TYPE\+\_\+\+SERIALIZE(\begin{DoxyParamCaption}\item[{}]{Type}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{template}\ <>\ \textcolor{keywordtype}{void}\ serialize(BinarySerializer\ \&s,\ Type\ \&obj)\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ std::string\ ret;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ ret.append((\textcolor{keyword}{const}\ \textcolor{keywordtype}{char}\ *)\&obj,\ \textcolor{keyword}{sizeof}(Type));\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ s.outStream().write(ret.data(),\ ret.size());\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{template}\ <>\ \textcolor{keywordtype}{void}\ serialize(Json::Value\ \&val,\ \textcolor{keyword}{const}\ std::string\ \&name,\ Type\ \&obj)\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ std::string\ ret;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ ret.append((\textcolor{keyword}{const}\ \textcolor{keywordtype}{char}\ *)\&obj,\ \textcolor{keyword}{sizeof}(\textcolor{keywordtype}{int}));\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ val[name]\ =\ ret;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \}}
+
+\end{DoxyCode}
+\Hypertarget{serialization_8h_a4d013e6a4fc27b0c16da2efa3af499b4}\index{serialization.h@{serialization.h}!BASIC\_TYPE\_SERIALIZE\_AND\_DESERIALIZE@{BASIC\_TYPE\_SERIALIZE\_AND\_DESERIALIZE}}
+\index{BASIC\_TYPE\_SERIALIZE\_AND\_DESERIALIZE@{BASIC\_TYPE\_SERIALIZE\_AND\_DESERIALIZE}!serialization.h@{serialization.h}}
+\doxysubsubsection{\texorpdfstring{BASIC\_TYPE\_SERIALIZE\_AND\_DESERIALIZE}{BASIC\_TYPE\_SERIALIZE\_AND\_DESERIALIZE}}
+{\footnotesize\ttfamily \label{serialization_8h_a4d013e6a4fc27b0c16da2efa3af499b4} 
+\#define BASIC\+\_\+\+TYPE\+\_\+\+SERIALIZE\+\_\+\+AND\+\_\+\+DESERIALIZE(\begin{DoxyParamCaption}\item[{}]{Type}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \mbox{\hyperlink{serialization_8h_a2f6a899636829a3c2e1aae5487f7a5d6}{BASIC\_TYPE\_SERIALIZE}}(Type)\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ BASIC\_TYPE\_DESERIALIZE(Type)}
+
+\end{DoxyCode}

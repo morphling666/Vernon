@@ -1,0 +1,82 @@
+\doxysection{finite\+\_\+state\+\_\+machine.\+h}
+\hypertarget{finite__state__machine_8h_source}{}\label{finite__state__machine_8h_source}\index{Vernon/utils/finite\_state\_machine.h@{Vernon/utils/finite\_state\_machine.h}}
+\mbox{\hyperlink{finite__state__machine_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ FINITE\_STATE\_MACHINE}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ FINITE\_STATE\_MACHINE}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <functional>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{struct\ }EnumClassHash\ \{}
+\DoxyCodeLine{00010\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ std::size\_t\ \mbox{\hyperlink{struct_vernon_1_1_enum_class_hash_a2f8b195984a6ee8940e68fb427c23005}{operator()}}(T\ t)\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \textcolor{keyword}{static\_cast<}std::size\_t\textcolor{keyword}{>}(t);\ \}}
+\DoxyCodeLine{00011\ \};}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{keyword}{struct\ }Event\ \{}
+\DoxyCodeLine{00014\ \ \ \ \ uint64\_t\ \mbox{\hyperlink{struct_vernon_1_1_event_a0fe187227748550d671af8834df770ba}{encoding}};}
+\DoxyCodeLine{00015\ \};}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ StateType,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_transition}{Transition}}\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_transition_acdcb8ac627f8ac5d1a2f51ad320d9a29}{Transition}}()\ \{\}}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_transition_adf1f366b6f22647450d3acc16d5e621c}{insertTransition}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_event}{Event}}\ \&event,\ StateType\ next\_state,\ std::function<\textcolor{keywordtype}{bool}(Args...)>\ guard)\ \{}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_transition_ac0f0008faf37b6fbcd050f62c651a031}{transition\_action}}[\textcolor{keyword}{event}.encoding]\ =\ guard;}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_transition_a5512afd4772a3d1291632b4114d5278b}{transition\_state}}[\textcolor{keyword}{event}.encoding]\ =\ next\_state;}
+\DoxyCodeLine{00022\ \ \ \ \ \}}
+\DoxyCodeLine{00023\ \ \ \ \ std::unordered\_map<uint64\_t,\ std::function<bool(Args...)>>\ \mbox{\hyperlink{struct_vernon_1_1_transition_ac0f0008faf37b6fbcd050f62c651a031}{transition\_action}};}
+\DoxyCodeLine{00024\ \ \ \ \ std::unordered\_map<uint64\_t,\ StateType>\ \mbox{\hyperlink{struct_vernon_1_1_transition_a5512afd4772a3d1291632b4114d5278b}{transition\_state}};}
+\DoxyCodeLine{00025\ \};}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00027\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ StateType,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{TransitionTableStorage}}\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keyword}{using\ }TransitionTable\ =\ std::unordered\_map<StateType,\ \mbox{\hyperlink{struct_vernon_1_1_transition}{Transition}}<StateType,\ Args...>,\ \mbox{\hyperlink{struct_vernon_1_1_enum_class_hash}{EnumClassHash}}>;}
+\DoxyCodeLine{00029\ }
+\DoxyCodeLine{00030\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{TransitionTableStorage}}\ \&\mbox{\hyperlink{class_vernon_1_1_transition_table_storage_af28919dfdc64d9ae8f3657a51e3dcd94}{instance}}()\ \{}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{TransitionTableStorage}}\ stg;}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ stg;}
+\DoxyCodeLine{00034\ \ \ \ \ \}}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_ae7843c4b1df80532b51c3b55a80708ee}{transition}}(StateType\ current\_state,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_event}{Event}}\ \&event,\ StateType\ next\_state,}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::function<\textcolor{keywordtype}{bool}(Args...)>\ guard)\ \{}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ transition\_table[current\_state].insertTransition(event,\ next\_state,\ guard);}
+\DoxyCodeLine{00038\ \ \ \ \ \}}
+\DoxyCodeLine{00039\ \ \ \ \ StateType\ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_a93497cd74d7caab212bdbd4d00e0ea93}{step}}(StateType\ fsm\_state,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_event}{Event}}\ \&event,\ Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (transition\_table[fsm\_state].transition\_action.find(event.encoding)\ ==}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \ \ \ \ transition\_table[fsm\_state].transition\_action.end())\ \{}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ fsm\_state;}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (transition\_table[fsm\_state].transition\_action[event.encoding](std::forward<Args>(args)...))}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ transition\_table[fsm\_state].transition\_state[\textcolor{keyword}{event}.encoding];}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ fsm\_state;}
+\DoxyCodeLine{00048\ \ \ \ \ \}}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00051\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{TransitionTableStorage}}()\ \{\}}
+\DoxyCodeLine{00052\ \ \ \ \ TransitionTable\ transition\_table;}
+\DoxyCodeLine{00053\ \};}
+\DoxyCodeLine{00054\ }
+\DoxyCodeLine{00055\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ StateType>\ \textcolor{keyword}{class\ }FiniteStateMachine\ \{}
+\DoxyCodeLine{00056\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00057\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a4093e8f527dd82b5955a12dafe947417}{FiniteStateMachine}}()\ \{\}}
+\DoxyCodeLine{00058\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_aeb12befd47f506cf41754b3e5ce8f624}{FiniteStateMachine}}(StateType\ init\_state)\ :\ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437}{cur\_state}}(init\_state)\ \{\}}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args,\ \textcolor{keyword}{typename}\ T>}
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine}{FiniteStateMachine}}\ \&\mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a1e45e665da8a09487bb0b411df6c1e6d}{transition}}(StateType\ current\_state,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_event}{Event}}\ \&event,\ StateType\ next\_state,\ T\ \&\&guard)\ \{}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_af28919dfdc64d9ae8f3657a51e3dcd94}{TransitionTableStorage<StateType,\ Args...>::instance}}().\mbox{\hyperlink{class_vernon_1_1_transition_table_storage_ae7843c4b1df80532b51c3b55a80708ee}{transition}}(current\_state,\ event,\ next\_state,}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::forward<T>(guard));}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00064\ \ \ \ \ \}}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_a3b3c3e25a4f47f4d3621556d16453dd8}{step}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_event}{Event}}\ \&event,\ Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437}{cur\_state}}\ =}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_af28919dfdc64d9ae8f3657a51e3dcd94}{TransitionTableStorage<StateType,\ Args...>::instance}}().\mbox{\hyperlink{class_vernon_1_1_transition_table_storage_a93497cd74d7caab212bdbd4d00e0ea93}{step}}(\mbox{\hyperlink{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437}{cur\_state}},\ event,\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00068\ \ \ \ \ \}}
+\DoxyCodeLine{00069\ }
+\DoxyCodeLine{00070\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00071\ \ \ \ \ StateType\ \mbox{\hyperlink{class_vernon_1_1_finite_state_machine_adda8546befb441745140bb50d051c437}{cur\_state}};}
+\DoxyCodeLine{00072\ \};}
+\DoxyCodeLine{00073\ }
+\DoxyCodeLine{00074\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

@@ -1,0 +1,480 @@
+\doxysection{Vernon\+::Symbolic\+::Transform\+Tree\+System\texorpdfstring{$<$}{<} Data\+Type \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system}{}\label{class_vernon_1_1_symbolic_1_1_transform_tree_system}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+
+
+{\ttfamily \#include $<$symbolic.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad02b797a52e3863263576935cccfc4e4}{Transform\+Tree\+System}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad7b2c7a3e6132c396e459a0f557879f1}{update\+Node\+Name}} (const std\+::string \&from, const std\+::string \&to)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3ce449df9a11b5aecfdb646d2ee4b910}{add\+Node}} (const std\+::string \&name, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&transform)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a985f2a98d3eac9b56f836d3cdf628240}{delete\+Node}} (const std\+::string \&name)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ac9dbb86175ffdfeb87baeec3b60bd371}{node}} (const std\+::string \&name)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae8e27a25f3ff7868cb7ea8ee9190313e}{parent\+Node}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a67377214f876cfd19b4bebf6fade6e40}{set\+Parent\+Child}} (const std\+::string \&parent, const std\+::string \&child)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6f261581dbe7258df68cf3bdb8bae9df}{cancel\+Parent\+Child}} (const std\+::string \&parent, const std\+::string \&child)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3cc08bdc8432c1981e83da896b2fbdd8}{set\+Local\+Transform}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&origin, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&rpy)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a155ffca47343be10c213d5b0b5d855ec}{set\+Global\+Transform}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&origin, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&rpy)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae7f060d1d3cf2a2e796d540738a90429}{update\+Transform\+Tree\+From\+Local}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6ac1848aa4eaa92bcea4a4c0dc223930}{update\+Transform\+Tree\+From\+Global}} ()
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae630d216ec36b3481788887f8c05ad27}{map\+From\+Local\+To\+World\+Position}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&local\+\_\+pos)
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a731e64f18a5f38ff70dfb48dc9cd7144}{map\+From\+Local\+To\+World\+Vector}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&local\+\_\+vec)
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a793b3a70dfaf5b9984706c46273a043f}{map\+From\+World\+To\+Local\+Position}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&world\+\_\+pos)
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a15c9edb9b9a01834aef735a2563d524a}{map\+From\+World\+To\+Local\+Vector}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&world\+\_\+vec)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a8f94ffd06d3522c1311cc46220021f74}{translate}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&offset, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ab9d13fce14eb9ad668fe75b1d7bbea3d}{rotate}} (const std\+::string \&name, Data\+Type angle, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&axis, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_af5c048d019b4340d734c0a401422374c}{translate\+With\+Ref\+Coord}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&offset, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&ref\+\_\+coord, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a5f62c164e79109bd667662e5a0922aaf}{rotate\+With\+Ref\+Coord}} (const std\+::string \&name, Data\+Type \&angle, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&axis, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&ref\+\_\+coord, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_addc8e94b370bad2fd4916164175928bf}{rotate\+With\+Ref\+Coord}} (const std\+::string \&name, const Eigen\+::\+Matrix3$<$ Data\+Type $>$ \&rotation, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&ref\+\_\+coord, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a883a55cb00c96aad747a56de48b78c14}{print\+Hierarchy}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad02b797a52e3863263576935cccfc4e4}{Transform\+Tree\+System}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad7b2c7a3e6132c396e459a0f557879f1}{update\+Node\+Name}} (const std\+::string \&from, const std\+::string \&to)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3ce449df9a11b5aecfdb646d2ee4b910}{add\+Node}} (const std\+::string \&name, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&transform)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a985f2a98d3eac9b56f836d3cdf628240}{delete\+Node}} (const std\+::string \&name)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ac9dbb86175ffdfeb87baeec3b60bd371}{node}} (const std\+::string \&name)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae8e27a25f3ff7868cb7ea8ee9190313e}{parent\+Node}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a67377214f876cfd19b4bebf6fade6e40}{set\+Parent\+Child}} (const std\+::string \&parent, const std\+::string \&child)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6f261581dbe7258df68cf3bdb8bae9df}{cancel\+Parent\+Child}} (const std\+::string \&parent, const std\+::string \&child)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3cc08bdc8432c1981e83da896b2fbdd8}{set\+Local\+Transform}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&origin, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&rpy)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a155ffca47343be10c213d5b0b5d855ec}{set\+Global\+Transform}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&origin, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&rpy)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae7f060d1d3cf2a2e796d540738a90429}{update\+Transform\+Tree\+From\+Local}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6ac1848aa4eaa92bcea4a4c0dc223930}{update\+Transform\+Tree\+From\+Global}} ()
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae630d216ec36b3481788887f8c05ad27}{map\+From\+Local\+To\+World\+Position}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&local\+\_\+pos)
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a731e64f18a5f38ff70dfb48dc9cd7144}{map\+From\+Local\+To\+World\+Vector}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&local\+\_\+vec)
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a793b3a70dfaf5b9984706c46273a043f}{map\+From\+World\+To\+Local\+Position}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&world\+\_\+pos)
+\item 
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a15c9edb9b9a01834aef735a2563d524a}{map\+From\+World\+To\+Local\+Vector}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&world\+\_\+vec)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a8f94ffd06d3522c1311cc46220021f74}{translate}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&offset, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ab9d13fce14eb9ad668fe75b1d7bbea3d}{rotate}} (const std\+::string \&name, Data\+Type angle, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&axis, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_af5c048d019b4340d734c0a401422374c}{translate\+With\+Ref\+Coord}} (const std\+::string \&name, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&offset, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&ref\+\_\+coord, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a5f62c164e79109bd667662e5a0922aaf}{rotate\+With\+Ref\+Coord}} (const std\+::string \&name, Data\+Type \&angle, const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&axis, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&ref\+\_\+coord, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_addc8e94b370bad2fd4916164175928bf}{rotate\+With\+Ref\+Coord}} (const std\+::string \&name, const Eigen\+::\+Matrix3$<$ Data\+Type $>$ \&rotation, const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&ref\+\_\+coord, int mask=\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a883a55cb00c96aad747a56de48b78c14}{print\+Hierarchy}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_aaefb0f2e015f1da3cfb136db2a1c4d90}{update\+Transform\+Node\+From\+Local}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a587cb27faa796e1f67e4a3e35e3f7538}{update\+Transform\+Node\+From\+Global}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_aaefb0f2e015f1da3cfb136db2a1c4d90}{update\+Transform\+Node\+From\+Local}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a587cb27faa796e1f67e4a3e35e3f7538}{update\+Transform\+Node\+From\+Global}} (const std\+::string \&name)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils\+::\+Directed\+Graph}}$<$ std\+::string $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_a44a5fb1e47a09df1135ac43b91901c1c}{hierarchy}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae828d545e7e69c8c2305858fc3fb50d7}{tree\+\_\+nodes}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad02b797a52e3863263576935cccfc4e4}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!TransformTreeSystem@{TransformTreeSystem}}
+\index{TransformTreeSystem@{TransformTreeSystem}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{TransformTreeSystem()}{TransformTreeSystem()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad02b797a52e3863263576935cccfc4e4} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::\+Transform\+Tree\+System (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad02b797a52e3863263576935cccfc4e4}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!TransformTreeSystem@{TransformTreeSystem}}
+\index{TransformTreeSystem@{TransformTreeSystem}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{TransformTreeSystem()}{TransformTreeSystem()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad02b797a52e3863263576935cccfc4e4} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::\+Transform\+Tree\+System (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3ce449df9a11b5aecfdb646d2ee4b910}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!addNode@{addNode}}
+\index{addNode@{addNode}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{addNode()}{addNode()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3ce449df9a11b5aecfdb646d2ee4b910} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::add\+Node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{transform}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3ce449df9a11b5aecfdb646d2ee4b910}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!addNode@{addNode}}
+\index{addNode@{addNode}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{addNode()}{addNode()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3ce449df9a11b5aecfdb646d2ee4b910} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::add\+Node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{transform}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6f261581dbe7258df68cf3bdb8bae9df}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!cancelParentChild@{cancelParentChild}}
+\index{cancelParentChild@{cancelParentChild}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{cancelParentChild()}{cancelParentChild()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6f261581dbe7258df68cf3bdb8bae9df} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::cancel\+Parent\+Child (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{parent}{, }\item[{const std\+::string \&}]{child}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6f261581dbe7258df68cf3bdb8bae9df}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!cancelParentChild@{cancelParentChild}}
+\index{cancelParentChild@{cancelParentChild}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{cancelParentChild()}{cancelParentChild()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6f261581dbe7258df68cf3bdb8bae9df} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::cancel\+Parent\+Child (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{parent}{, }\item[{const std\+::string \&}]{child}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a985f2a98d3eac9b56f836d3cdf628240}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!deleteNode@{deleteNode}}
+\index{deleteNode@{deleteNode}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{deleteNode()}{deleteNode()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a985f2a98d3eac9b56f836d3cdf628240} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::delete\+Node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a985f2a98d3eac9b56f836d3cdf628240}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!deleteNode@{deleteNode}}
+\index{deleteNode@{deleteNode}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{deleteNode()}{deleteNode()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a985f2a98d3eac9b56f836d3cdf628240} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::delete\+Node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae630d216ec36b3481788887f8c05ad27}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromLocalToWorldPosition@{mapFromLocalToWorldPosition}}
+\index{mapFromLocalToWorldPosition@{mapFromLocalToWorldPosition}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromLocalToWorldPosition()}{mapFromLocalToWorldPosition()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae630d216ec36b3481788887f8c05ad27} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+Local\+To\+World\+Position (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{local\+\_\+pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae630d216ec36b3481788887f8c05ad27}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromLocalToWorldPosition@{mapFromLocalToWorldPosition}}
+\index{mapFromLocalToWorldPosition@{mapFromLocalToWorldPosition}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromLocalToWorldPosition()}{mapFromLocalToWorldPosition()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae630d216ec36b3481788887f8c05ad27} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+Local\+To\+World\+Position (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{local\+\_\+pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a731e64f18a5f38ff70dfb48dc9cd7144}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromLocalToWorldVector@{mapFromLocalToWorldVector}}
+\index{mapFromLocalToWorldVector@{mapFromLocalToWorldVector}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromLocalToWorldVector()}{mapFromLocalToWorldVector()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a731e64f18a5f38ff70dfb48dc9cd7144} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+Local\+To\+World\+Vector (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{local\+\_\+vec}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a731e64f18a5f38ff70dfb48dc9cd7144}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromLocalToWorldVector@{mapFromLocalToWorldVector}}
+\index{mapFromLocalToWorldVector@{mapFromLocalToWorldVector}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromLocalToWorldVector()}{mapFromLocalToWorldVector()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a731e64f18a5f38ff70dfb48dc9cd7144} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+Local\+To\+World\+Vector (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{local\+\_\+vec}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a793b3a70dfaf5b9984706c46273a043f}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromWorldToLocalPosition@{mapFromWorldToLocalPosition}}
+\index{mapFromWorldToLocalPosition@{mapFromWorldToLocalPosition}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromWorldToLocalPosition()}{mapFromWorldToLocalPosition()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a793b3a70dfaf5b9984706c46273a043f} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+World\+To\+Local\+Position (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{world\+\_\+pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a793b3a70dfaf5b9984706c46273a043f}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromWorldToLocalPosition@{mapFromWorldToLocalPosition}}
+\index{mapFromWorldToLocalPosition@{mapFromWorldToLocalPosition}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromWorldToLocalPosition()}{mapFromWorldToLocalPosition()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a793b3a70dfaf5b9984706c46273a043f} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+World\+To\+Local\+Position (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{world\+\_\+pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a15c9edb9b9a01834aef735a2563d524a}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromWorldToLocalVector@{mapFromWorldToLocalVector}}
+\index{mapFromWorldToLocalVector@{mapFromWorldToLocalVector}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromWorldToLocalVector()}{mapFromWorldToLocalVector()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a15c9edb9b9a01834aef735a2563d524a} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+World\+To\+Local\+Vector (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{world\+\_\+vec}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a15c9edb9b9a01834aef735a2563d524a}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!mapFromWorldToLocalVector@{mapFromWorldToLocalVector}}
+\index{mapFromWorldToLocalVector@{mapFromWorldToLocalVector}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromWorldToLocalVector()}{mapFromWorldToLocalVector()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a15c9edb9b9a01834aef735a2563d524a} 
+template$<$typename Data\+Type $>$ \\
+Eigen\+::\+Vector3$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::map\+From\+World\+To\+Local\+Vector (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{world\+\_\+vec}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ac9dbb86175ffdfeb87baeec3b60bd371}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!node@{node}}
+\index{node@{node}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{node()}{node()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ac9dbb86175ffdfeb87baeec3b60bd371} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ac9dbb86175ffdfeb87baeec3b60bd371}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!node@{node}}
+\index{node@{node}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{node()}{node()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ac9dbb86175ffdfeb87baeec3b60bd371} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae8e27a25f3ff7868cb7ea8ee9190313e}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!parentNode@{parentNode}}
+\index{parentNode@{parentNode}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{parentNode()}{parentNode()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae8e27a25f3ff7868cb7ea8ee9190313e} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::parent\+Node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae8e27a25f3ff7868cb7ea8ee9190313e}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!parentNode@{parentNode}}
+\index{parentNode@{parentNode}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{parentNode()}{parentNode()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae8e27a25f3ff7868cb7ea8ee9190313e} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::parent\+Node (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a883a55cb00c96aad747a56de48b78c14}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!printHierarchy@{printHierarchy}}
+\index{printHierarchy@{printHierarchy}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{printHierarchy()}{printHierarchy()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a883a55cb00c96aad747a56de48b78c14} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::print\+Hierarchy (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a883a55cb00c96aad747a56de48b78c14}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!printHierarchy@{printHierarchy}}
+\index{printHierarchy@{printHierarchy}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{printHierarchy()}{printHierarchy()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a883a55cb00c96aad747a56de48b78c14} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::print\+Hierarchy (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ab9d13fce14eb9ad668fe75b1d7bbea3d}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!rotate@{rotate}}
+\index{rotate@{rotate}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{rotate()}{rotate()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ab9d13fce14eb9ad668fe75b1d7bbea3d} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::rotate (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{Data\+Type}]{angle}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{axis}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ab9d13fce14eb9ad668fe75b1d7bbea3d}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!rotate@{rotate}}
+\index{rotate@{rotate}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{rotate()}{rotate()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ab9d13fce14eb9ad668fe75b1d7bbea3d} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::rotate (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{Data\+Type}]{angle}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{axis}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_addc8e94b370bad2fd4916164175928bf}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!rotateWithRefCoord@{rotateWithRefCoord}}
+\index{rotateWithRefCoord@{rotateWithRefCoord}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{rotateWithRefCoord()}{rotateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [1/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_addc8e94b370bad2fd4916164175928bf} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::rotate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Matrix3$<$ Data\+Type $>$ \&}]{rotation}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{ref\+\_\+coord}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_addc8e94b370bad2fd4916164175928bf}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!rotateWithRefCoord@{rotateWithRefCoord}}
+\index{rotateWithRefCoord@{rotateWithRefCoord}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{rotateWithRefCoord()}{rotateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [2/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_addc8e94b370bad2fd4916164175928bf} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::rotate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Matrix3$<$ Data\+Type $>$ \&}]{rotation}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{ref\+\_\+coord}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a5f62c164e79109bd667662e5a0922aaf}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!rotateWithRefCoord@{rotateWithRefCoord}}
+\index{rotateWithRefCoord@{rotateWithRefCoord}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{rotateWithRefCoord()}{rotateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [3/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a5f62c164e79109bd667662e5a0922aaf} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::rotate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{Data\+Type \&}]{angle}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{axis}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{ref\+\_\+coord}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a5f62c164e79109bd667662e5a0922aaf}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!rotateWithRefCoord@{rotateWithRefCoord}}
+\index{rotateWithRefCoord@{rotateWithRefCoord}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{rotateWithRefCoord()}{rotateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [4/4]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a5f62c164e79109bd667662e5a0922aaf} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::rotate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{Data\+Type \&}]{angle}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{axis}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{ref\+\_\+coord}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a155ffca47343be10c213d5b0b5d855ec}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!setGlobalTransform@{setGlobalTransform}}
+\index{setGlobalTransform@{setGlobalTransform}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{setGlobalTransform()}{setGlobalTransform()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a155ffca47343be10c213d5b0b5d855ec} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::set\+Global\+Transform (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{origin}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{rpy}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a155ffca47343be10c213d5b0b5d855ec}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!setGlobalTransform@{setGlobalTransform}}
+\index{setGlobalTransform@{setGlobalTransform}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{setGlobalTransform()}{setGlobalTransform()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a155ffca47343be10c213d5b0b5d855ec} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::set\+Global\+Transform (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{origin}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{rpy}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3cc08bdc8432c1981e83da896b2fbdd8}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!setLocalTransform@{setLocalTransform}}
+\index{setLocalTransform@{setLocalTransform}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{setLocalTransform()}{setLocalTransform()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3cc08bdc8432c1981e83da896b2fbdd8} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::set\+Local\+Transform (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{origin}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{rpy}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3cc08bdc8432c1981e83da896b2fbdd8}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!setLocalTransform@{setLocalTransform}}
+\index{setLocalTransform@{setLocalTransform}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{setLocalTransform()}{setLocalTransform()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a3cc08bdc8432c1981e83da896b2fbdd8} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::set\+Local\+Transform (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{origin}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{rpy}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a67377214f876cfd19b4bebf6fade6e40}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!setParentChild@{setParentChild}}
+\index{setParentChild@{setParentChild}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{setParentChild()}{setParentChild()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a67377214f876cfd19b4bebf6fade6e40} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::set\+Parent\+Child (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{parent}{, }\item[{const std\+::string \&}]{child}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a67377214f876cfd19b4bebf6fade6e40}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!setParentChild@{setParentChild}}
+\index{setParentChild@{setParentChild}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{setParentChild()}{setParentChild()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a67377214f876cfd19b4bebf6fade6e40} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::set\+Parent\+Child (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{parent}{, }\item[{const std\+::string \&}]{child}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a8f94ffd06d3522c1311cc46220021f74}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!translate@{translate}}
+\index{translate@{translate}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{translate()}{translate()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a8f94ffd06d3522c1311cc46220021f74} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::translate (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{offset}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a8f94ffd06d3522c1311cc46220021f74}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!translate@{translate}}
+\index{translate@{translate}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{translate()}{translate()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a8f94ffd06d3522c1311cc46220021f74} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::translate (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{offset}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_af5c048d019b4340d734c0a401422374c}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!translateWithRefCoord@{translateWithRefCoord}}
+\index{translateWithRefCoord@{translateWithRefCoord}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{translateWithRefCoord()}{translateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_af5c048d019b4340d734c0a401422374c} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::translate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{offset}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{ref\+\_\+coord}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_af5c048d019b4340d734c0a401422374c}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!translateWithRefCoord@{translateWithRefCoord}}
+\index{translateWithRefCoord@{translateWithRefCoord}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{translateWithRefCoord()}{translateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_af5c048d019b4340d734c0a401422374c} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::translate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{, }\item[{const Eigen\+::\+Vector3$<$ Data\+Type $>$ \&}]{offset}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ \&}]{ref\+\_\+coord}{, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a65cfac530be1393facc25e74f8622cad}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aa18d48655ebed79fb8a3ddd16f49dfc6a28f6031c14bc5c750896f8d8930bb387}{Update\+Orient}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad7b2c7a3e6132c396e459a0f557879f1}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateNodeName@{updateNodeName}}
+\index{updateNodeName@{updateNodeName}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateNodeName()}{updateNodeName()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad7b2c7a3e6132c396e459a0f557879f1} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Node\+Name (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{from}{, }\item[{const std\+::string \&}]{to}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad7b2c7a3e6132c396e459a0f557879f1}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateNodeName@{updateNodeName}}
+\index{updateNodeName@{updateNodeName}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateNodeName()}{updateNodeName()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ad7b2c7a3e6132c396e459a0f557879f1} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Node\+Name (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{from}{, }\item[{const std\+::string \&}]{to}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a587cb27faa796e1f67e4a3e35e3f7538}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformNodeFromGlobal@{updateTransformNodeFromGlobal}}
+\index{updateTransformNodeFromGlobal@{updateTransformNodeFromGlobal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformNodeFromGlobal()}{updateTransformNodeFromGlobal()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a587cb27faa796e1f67e4a3e35e3f7538} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Node\+From\+Global (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a587cb27faa796e1f67e4a3e35e3f7538}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformNodeFromGlobal@{updateTransformNodeFromGlobal}}
+\index{updateTransformNodeFromGlobal@{updateTransformNodeFromGlobal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformNodeFromGlobal()}{updateTransformNodeFromGlobal()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a587cb27faa796e1f67e4a3e35e3f7538} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Node\+From\+Global (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_aaefb0f2e015f1da3cfb136db2a1c4d90}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformNodeFromLocal@{updateTransformNodeFromLocal}}
+\index{updateTransformNodeFromLocal@{updateTransformNodeFromLocal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformNodeFromLocal()}{updateTransformNodeFromLocal()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_aaefb0f2e015f1da3cfb136db2a1c4d90} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Node\+From\+Local (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_aaefb0f2e015f1da3cfb136db2a1c4d90}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformNodeFromLocal@{updateTransformNodeFromLocal}}
+\index{updateTransformNodeFromLocal@{updateTransformNodeFromLocal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformNodeFromLocal()}{updateTransformNodeFromLocal()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_aaefb0f2e015f1da3cfb136db2a1c4d90} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Node\+From\+Local (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6ac1848aa4eaa92bcea4a4c0dc223930}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformTreeFromGlobal@{updateTransformTreeFromGlobal}}
+\index{updateTransformTreeFromGlobal@{updateTransformTreeFromGlobal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformTreeFromGlobal()}{updateTransformTreeFromGlobal()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6ac1848aa4eaa92bcea4a4c0dc223930} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Tree\+From\+Global (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6ac1848aa4eaa92bcea4a4c0dc223930}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformTreeFromGlobal@{updateTransformTreeFromGlobal}}
+\index{updateTransformTreeFromGlobal@{updateTransformTreeFromGlobal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformTreeFromGlobal()}{updateTransformTreeFromGlobal()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a6ac1848aa4eaa92bcea4a4c0dc223930} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Tree\+From\+Global (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae7f060d1d3cf2a2e796d540738a90429}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformTreeFromLocal@{updateTransformTreeFromLocal}}
+\index{updateTransformTreeFromLocal@{updateTransformTreeFromLocal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformTreeFromLocal()}{updateTransformTreeFromLocal()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae7f060d1d3cf2a2e796d540738a90429} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Tree\+From\+Local (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae7f060d1d3cf2a2e796d540738a90429}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!updateTransformTreeFromLocal@{updateTransformTreeFromLocal}}
+\index{updateTransformTreeFromLocal@{updateTransformTreeFromLocal}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformTreeFromLocal()}{updateTransformTreeFromLocal()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae7f060d1d3cf2a2e796d540738a90429} 
+template$<$typename Data\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::update\+Transform\+Tree\+From\+Local (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_a44a5fb1e47a09df1135ac43b91901c1c}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!hierarchy@{hierarchy}}
+\index{hierarchy@{hierarchy}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{hierarchy}{hierarchy}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_a44a5fb1e47a09df1135ac43b91901c1c} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils\+::\+Directed\+Graph}}$<$ std\+::string $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::hierarchy\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae828d545e7e69c8c2305858fc3fb50d7}\index{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}!tree\_nodes@{tree\_nodes}}
+\index{tree\_nodes@{tree\_nodes}!Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$@{Vernon::Symbolic::TransformTreeSystem$<$ DataType $>$}}
+\doxysubsubsection{\texorpdfstring{tree\_nodes}{tree\_nodes}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_transform_tree_system_ae828d545e7e69c8c2305858fc3fb50d7} 
+template$<$typename Data\+Type $>$ \\
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_transform}{Transform}}$<$ Data\+Type $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_transform_tree_system}{Vernon\+::\+Symbolic\+::\+Transform\+Tree\+System}}$<$ Data\+Type $>$\+::tree\+\_\+nodes\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/math/\mbox{\hyperlink{symbolic_8h}{symbolic.\+h}}\item 
+Vernon/math/symbolic/\mbox{\hyperlink{symbolic_2symbolic_8h}{symbolic.\+h}}\end{DoxyCompactItemize}

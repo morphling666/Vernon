@@ -1,0 +1,135 @@
+\doxysection{Vernon\+::Crease\+Stroke Class Reference}
+\hypertarget{class_vernon_1_1_crease_stroke}{}\label{class_vernon_1_1_crease_stroke}\index{Vernon::CreaseStroke@{Vernon::CreaseStroke}}
+
+
+{\ttfamily \#include $<$stroke.\+h$>$}
+
+Inheritance diagram for Vernon\+::Crease\+Stroke\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_crease_stroke}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_crease_stroke_a6e65af7ee5cf4a1abb6694b3cc0317e4}{Crease\+Stroke}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}sc)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a2560240916f8ee10a489fc419711804b}{stroke\+Display}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a4f4311317c18e8eaee6ae938a9e47e09}{stroke\+Sampling}} (Eigen\+::\+Vector2f \&pos) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a7faefe7d32eb90b020fb406599485487}{stroke\+Terminate}} () override
+\item 
+\mbox{\hyperlink{class_vernon_1_1_crease_stroke_a40f35d473ef3bce3f67febb0b683010f}{\texorpdfstring{$\sim$}{\string~}\+Crease\+Stroke}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_stroke}{Vernon\+::\+Stroke}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_stroke_a152862f12cc06cb083c2560e54aa9895}{Stroke}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}sc)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_stroke_a1bb6d3bbb739383f2f7d73c98fa8f0a7}{stroke\+Point\+Display}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_stroke_a6d92e74925f72d183ce9d7232e104776}{set\+Target\+Object}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} $>$ \&obj)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_stroke_a7783eb147228d9d81764fba856562d29}{stroke\+Face\+Display}} ()
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_stroke_a59316c30359324a2d558522aad672dfd}{\texorpdfstring{$\sim$}{\string~}\+Stroke}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Additional Inherited Members}
+\doxysubsection*{Protected Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_stroke}{Vernon\+::\+Stroke}}}
+\begin{DoxyCompactItemize}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_stroke_a281d6a447097e84ad2c22cc4a5f8b277}{calculate\+World\+Radius}} (float scene\+\_\+radius)
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_stroke}{Vernon\+::\+Stroke}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_stroke_afa512ddf9ee4e1ed12575b1877b213d1}{scene}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_a5b256cb07e52320bc3f0953a919b5ff6}{vertex\+\_\+buffer}}
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_a1d04fe8dfe5283aa95c5632e6df45c1b}{edge\+\_\+index\+\_\+buffer}}
+\item 
+std\+::vector$<$ Eigen\+::\+Vector2f $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_a44f844992eff810daba893a6ebc99379}{sample\+\_\+points}}
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_curve}{Geometry\+::\+Curve}} $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_af49850ef65e3cef84cb111689e4a9ff4}{curve}}
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_a9c6b541ff61a903dc7fd60af0bd33039}{mesh}}
+\item 
+std\+::vector$<$ Eigen\+::\+Vector3f $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_adc7188e9f87bbc753035163b45a26660}{mesh\+\_\+points}}
+\item 
+std\+::unordered\+\_\+set$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_aec37a57701cd58f3fd6b157fca819fe3}{mesh\+\_\+faces}}
+\item 
+std\+::unordered\+\_\+set$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_a2ef9e245216c33d0cc516a9a812ff459}{mesh\+\_\+vertices}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_stroke_a9635996ec30cfe608d7fd4d4f5048163}{mesh\+\_\+points\+\_\+buffer}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_stroke_aa9452cafa55dc8360cd974374ed5c1a0}{VAO}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_stroke_af7ec9cc91e7adaa09c68ca1e15adea63}{VBO}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \mbox{\hyperlink{class_vernon_1_1_stroke_a170250dc06ad65e18225dec4077c3bcb}{vertex\+Shader}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \mbox{\hyperlink{class_vernon_1_1_stroke_a25f47619322264cb5ff9720ccc9bbb50}{face\+Shader}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_stroke_a172dbab7f49538e6ac5b97049d929f7d}{centroid}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_aperture}{Aperture}} \mbox{\hyperlink{class_vernon_1_1_stroke_abc53c84eecabc5e3cc7e79bd5f209988}{aperture}}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_stroke_a85a05b0603ab6144e8c6738b900d9123}{radius}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_crease_stroke_a6e65af7ee5cf4a1abb6694b3cc0317e4}\index{Vernon::CreaseStroke@{Vernon::CreaseStroke}!CreaseStroke@{CreaseStroke}}
+\index{CreaseStroke@{CreaseStroke}!Vernon::CreaseStroke@{Vernon::CreaseStroke}}
+\doxysubsubsection{\texorpdfstring{CreaseStroke()}{CreaseStroke()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_crease_stroke_a6e65af7ee5cf4a1abb6694b3cc0317e4} 
+Vernon\+::\+Crease\+Stroke\+::\+Crease\+Stroke (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{sc}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_crease_stroke_a40f35d473ef3bce3f67febb0b683010f}\index{Vernon::CreaseStroke@{Vernon::CreaseStroke}!````~CreaseStroke@{\texorpdfstring{$\sim$}{\string~}CreaseStroke}}
+\index{````~CreaseStroke@{\texorpdfstring{$\sim$}{\string~}CreaseStroke}!Vernon::CreaseStroke@{Vernon::CreaseStroke}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}CreaseStroke()}{\string~CreaseStroke()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_crease_stroke_a40f35d473ef3bce3f67febb0b683010f} 
+Vernon\+::\+Crease\+Stroke\+::\texorpdfstring{$\sim$}{\string~}\+Crease\+Stroke (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_crease_stroke_a2560240916f8ee10a489fc419711804b}\index{Vernon::CreaseStroke@{Vernon::CreaseStroke}!strokeDisplay@{strokeDisplay}}
+\index{strokeDisplay@{strokeDisplay}!Vernon::CreaseStroke@{Vernon::CreaseStroke}}
+\doxysubsubsection{\texorpdfstring{strokeDisplay()}{strokeDisplay()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_crease_stroke_a2560240916f8ee10a489fc419711804b} 
+void Vernon\+::\+Crease\+Stroke\+::stroke\+Display (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_stroke_a17f1b1f49229fd2ad4898e4db72c002a}{Vernon\+::\+Stroke}}.
+
+\Hypertarget{class_vernon_1_1_crease_stroke_a4f4311317c18e8eaee6ae938a9e47e09}\index{Vernon::CreaseStroke@{Vernon::CreaseStroke}!strokeSampling@{strokeSampling}}
+\index{strokeSampling@{strokeSampling}!Vernon::CreaseStroke@{Vernon::CreaseStroke}}
+\doxysubsubsection{\texorpdfstring{strokeSampling()}{strokeSampling()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_crease_stroke_a4f4311317c18e8eaee6ae938a9e47e09} 
+void Vernon\+::\+Crease\+Stroke\+::stroke\+Sampling (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector2f \&}]{pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_stroke_af88dbbeee0a638df39358aa04014c3b1}{Vernon\+::\+Stroke}}.
+
+\Hypertarget{class_vernon_1_1_crease_stroke_a7faefe7d32eb90b020fb406599485487}\index{Vernon::CreaseStroke@{Vernon::CreaseStroke}!strokeTerminate@{strokeTerminate}}
+\index{strokeTerminate@{strokeTerminate}!Vernon::CreaseStroke@{Vernon::CreaseStroke}}
+\doxysubsubsection{\texorpdfstring{strokeTerminate()}{strokeTerminate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_crease_stroke_a7faefe7d32eb90b020fb406599485487} 
+void Vernon\+::\+Crease\+Stroke\+::stroke\+Terminate (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_stroke_a0ebde69d50c05d005055b13d4e66be1e}{Vernon\+::\+Stroke}}.
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/stroke/\mbox{\hyperlink{stroke_8h}{stroke.\+h}}\item 
+Vernon/stroke/\mbox{\hyperlink{stroke_8cpp}{stroke.\+cpp}}\end{DoxyCompactItemize}

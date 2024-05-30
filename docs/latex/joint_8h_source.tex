@@ -1,0 +1,115 @@
+\doxysection{joint.\+h}
+\hypertarget{joint_8h_source}{}\label{joint_8h_source}\index{Vernon/physics\_engine/kinematics/joint.h@{Vernon/physics\_engine/kinematics/joint.h}}
+\mbox{\hyperlink{joint_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ JOINT\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ JOINT\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{object_8h}{scene/object.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }PhysicsEngine\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }Kinematics\ \{}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2}{JointType}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2a1d4ad30ecd2dc5bf92937ba1f987d37a}{REVOLUTE\_JOINT}},\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2a628f0ecedf61e64ff3c31b43703f9280}{CONTINUIOUS\_JOINT}},\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2ab163ad36deee2d2fdd3688b2605cc0f4}{PRISMATRIC\_JOINT}},\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2ac49777c8104af62a48a5c23bbce237a9}{FIXED\_JOINT}},\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2ab22e19e5efa43dd13e515f04e78bcce8}{FLOATING\_JOINT}},\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_1_1_kinematics_a3c1575c1e7f45de2166f83eb105755c2aa4c18ce664bdac44ba82d64da387344a}{PLANAR\_JOINT}}\ \};}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{keyword}{class\ }VernonLink;}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Geometry::Object}}\ \{}
+\DoxyCodeLine{00016\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00017\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a83fe607f42d22672dd6f88460f0a6273}{Joint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})\ :\ Geometry::\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a754a360d3ef17ec35c538d28bd5e9905}{Object}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}}),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}}(0)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a403fd677bd8263e44723311916c361f8}{\_shape}}\ =\ std::make\_shared<Geometry::Primitive>();}
+\DoxyCodeLine{00019\ \ \ \ \ \}}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_aac8050aae2290a5021d21728c15c92d5}{degreeOfFreedom}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}};\ \}}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a0f1bd5e9af95f1a6035dc17f9c394f73}{setChildParentLink}}(\textcolor{keyword}{const}\ std::string\ \&child\_name,\ \textcolor{keyword}{const}\ std::string\ \&parent\_name);}
+\DoxyCodeLine{00022\ \ \ \ \ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a2945072e40179a0e89c3783bbfffda6b}{childLinkName}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a6fade0adb59211b9a789a4e2fed647ef}{child\_link\_name}};\ \}}
+\DoxyCodeLine{00023\ \ \ \ \ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a3e53e5a5e281834dca8739f316a56d29}{parentLinkName}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a215d10efb477585a2afbebc9506740e9}{parent\_link\_name}};\ \}}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a7142b2680f4b054793ecbecf9909d6f5}{joint\_id}};}
+\DoxyCodeLine{00025\ }
+\DoxyCodeLine{00026\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00027\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a215d10efb477585a2afbebc9506740e9}{parent\_link\_name}};}
+\DoxyCodeLine{00028\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_a6fade0adb59211b9a789a4e2fed647ef}{child\_link\_name}};}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{comment}{//\ degrees\ of\ freedom}}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}};}
+\DoxyCodeLine{00031\ \};}
+\DoxyCodeLine{00032\ }
+\DoxyCodeLine{00033\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_fixed_joint}{FixedJoint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}\ \{}
+\DoxyCodeLine{00034\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00035\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_fixed_joint_aac00a47a4e845526b7b32b472b4d573f}{FixedJoint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})\ :\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})\ \{\}}
+\DoxyCodeLine{00036\ \};}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint}{FloatingJoint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}\ \{}
+\DoxyCodeLine{00039\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00040\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_floating_joint_a98ed687b770b0fa23b8d115d48eca19c}{FloatingJoint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})\ :\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}})\ \{\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}}\ =\ 6;\ \}}
+\DoxyCodeLine{00041\ \};}
+\DoxyCodeLine{00042\ }
+\DoxyCodeLine{00043\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint}{PrismaticJoint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}\ \{}
+\DoxyCodeLine{00044\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00045\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_a85dfb0e4df8bf22e415b0e899e1be95b}{PrismaticJoint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}},\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&dir,}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&pos\ =\ Eigen::Vector3f::Zero())}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ :\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}}),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_af4252701ad1ca79f28bb0a126d1ddc9b}{direction}}(dir),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_a737ed0f2bcb9f1296ccb65171fb11940}{origin}}(pos)\ \{}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}}\ =\ 1;}
+\DoxyCodeLine{00049\ \ \ \ \ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_acdd0dcb4dcf9f728dde81f0b6b662192}{setAxis}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_ad8634b0aa5f69e30d283f957db0da0fa}{axis}})\ \{\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_af4252701ad1ca79f28bb0a126d1ddc9b}{direction}}\ =\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_ad8634b0aa5f69e30d283f957db0da0fa}{axis}};\ \}}
+\DoxyCodeLine{00051\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_ad8634b0aa5f69e30d283f957db0da0fa}{axis}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_af4252701ad1ca79f28bb0a126d1ddc9b}{direction}};\ \}}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00054\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_af4252701ad1ca79f28bb0a126d1ddc9b}{direction}};}
+\DoxyCodeLine{00055\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_prismatic_joint_a737ed0f2bcb9f1296ccb65171fb11940}{origin}};}
+\DoxyCodeLine{00056\ \};}
+\DoxyCodeLine{00057\ }
+\DoxyCodeLine{00058\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint}{RevolauteJoint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}\ \{}
+\DoxyCodeLine{00059\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_aa0222f43f8f8f2528dd939a86afeac6c}{RevolauteJoint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}},\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_addeef11a2cdc7b2f68e363d60e7bfdcd}{axis}},}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&pos\ =\ Eigen::Vector3f::Zero())}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ :\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}}),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a609a59432a62478ed8aec57d26bf253b}{\_axis}}(\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_addeef11a2cdc7b2f68e363d60e7bfdcd}{axis}}),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a8ffeca88b9143721cf600c8552b58fcf}{origin}}(pos)\ \{}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}}\ =\ 1;}
+\DoxyCodeLine{00064\ \ \ \ \ \}}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a53c16d5bf808a870610a70b3cc616b43}{setAxis}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_addeef11a2cdc7b2f68e363d60e7bfdcd}{axis}})\ \{\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a609a59432a62478ed8aec57d26bf253b}{\_axis}}\ =\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_addeef11a2cdc7b2f68e363d60e7bfdcd}{axis}};\ \}}
+\DoxyCodeLine{00066\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_addeef11a2cdc7b2f68e363d60e7bfdcd}{axis}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a609a59432a62478ed8aec57d26bf253b}{\_axis}};\ \}}
+\DoxyCodeLine{00067\ }
+\DoxyCodeLine{00068\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00069\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a609a59432a62478ed8aec57d26bf253b}{\_axis}};}
+\DoxyCodeLine{00070\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint_a8ffeca88b9143721cf600c8552b58fcf}{origin}};}
+\DoxyCodeLine{00071\ }
+\DoxyCodeLine{00072\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00073\ \ \ \ \ \textcolor{keywordtype}{double}\ lower\_limit;}
+\DoxyCodeLine{00074\ \ \ \ \ \textcolor{keywordtype}{double}\ upper\_limit;}
+\DoxyCodeLine{00075\ \};}
+\DoxyCodeLine{00076\ }
+\DoxyCodeLine{00077\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_continous_joint}{ContinousJoint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint}{RevolauteJoint}}\ \{}
+\DoxyCodeLine{00078\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00079\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_continous_joint_a6d4f9eb058c461c27b7eab2d9d639140}{ContinousJoint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}},\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&axis\_,}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&pos\ =\ Eigen::Vector3f::Zero())}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ :\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_revolaute_joint}{RevolauteJoint}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}},\ axis\_,\ pos)\ \{\}}
+\DoxyCodeLine{00082\ \};}
+\DoxyCodeLine{00083\ }
+\DoxyCodeLine{00084\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_planar_joint}{PlanarJoint}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}\ \{}
+\DoxyCodeLine{00085\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00086\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_planar_joint_af8627a259808355095cd3b60313d3c4d}{PlanarJoint}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}},\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&normal\_,}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&pos\ =\ Eigen::Vector3f::Zero())}
+\DoxyCodeLine{00088\ \ \ \ \ \ \ \ \ :\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint}{Joint}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}}),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_planar_joint_a6e1134530af5f0707ca446d04e404beb}{normal}}(normal\_),\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_planar_joint_a40568df28d179612b9dfd13ed34044d1}{origin}}(pos)\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_joint_af491b3ed1dd5712dab9eeee30af430cd}{DOF}}\ =\ 2;}
+\DoxyCodeLine{00090\ \ \ \ \ \}}
+\DoxyCodeLine{00091\ }
+\DoxyCodeLine{00092\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00093\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_planar_joint_a6e1134530af5f0707ca446d04e404beb}{normal}};}
+\DoxyCodeLine{00094\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_planar_joint_a40568df28d179612b9dfd13ed34044d1}{origin}};}
+\DoxyCodeLine{00095\ \};}
+\DoxyCodeLine{00096\ }
+\DoxyCodeLine{00097\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_actuator}{Actuator}}\ \{}
+\DoxyCodeLine{00098\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00099\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_actuator_af9764169cd5cab95f45acce4bed20645}{Actuator}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_actuator_aa1cd81fdb5275734e99079ac80f85f85}{name}})\ \{\}}
+\DoxyCodeLine{00100\ }
+\DoxyCodeLine{00101\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00102\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_actuator_aa1cd81fdb5275734e99079ac80f85f85}{name}};}
+\DoxyCodeLine{00103\ \};}
+\DoxyCodeLine{00104\ }
+\DoxyCodeLine{00105\ \}\ \textcolor{comment}{//\ namespace\ Kinematics}}
+\DoxyCodeLine{00106\ \}\ \textcolor{comment}{//\ namespace\ PhysicsEngine}}
+\DoxyCodeLine{00107\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00108\ }
+\DoxyCodeLine{00109\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

@@ -1,0 +1,166 @@
+\doxysection{Vernon\+::Utils\+::Graph\texorpdfstring{$<$}{<} Node\+Type, Edge\+Attr\+Type \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_utils_1_1_graph}{}\label{class_vernon_1_1_utils_1_1_graph}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+
+
+{\ttfamily \#include $<$graph.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a7359b03b0da88cc077440ea996e144eb}{Graph}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_node}{Graph\+Node}}$<$ Node\+Type $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a06b1e0ff1f8cc13f09fdfc4106a25809}{node}} (const Node\+Type \&id)
+\item 
+std\+::unordered\+\_\+map$<$ Node\+Type, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_node}{Graph\+Node}}$<$ Node\+Type $>$ \texorpdfstring{$\ast$}{*} $>$ \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a386313c1de86fec0bad003a810a5c0f1}{nodes}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_edge}{Graph\+Edge}}$<$ Node\+Type, Edge\+Attr\+Type $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_adf4ba6a181275f46ecd3d8b4cd96d93e}{edge}} (const Node\+Type \&parent, const Node\+Type \&child)
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_aae3518210438aa483826d3eeed3adb8e}{is\+Empty}} () const
+\item 
+size\+\_\+t \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a3d088cf693ef8d5685627bc3ba8fbe45}{size}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a5a196053cdc400a77f137e5e8de85723}{delete\+Node}} (const Node\+Type \&id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_ad3ac0cf9daefa3622f11352502f29bf7}{add\+Node}} (const Node\+Type \&id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_aedfd8ce8dbf6a1da957213af9e1bab6c}{print\+Graph}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_aab4a056b870ac28c830a5b32b1a2c707}{clear}} ()
+\item 
+{\footnotesize template$<$typename Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_ad48882a7ef774affa8e57bc8f70dc699}{DFS}} (const Node\+Type \&start\+\_\+node, Func \&\&func)
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a57d379539840fc20f5a57a4b7d448332}{\texorpdfstring{$\sim$}{\string~}\+Graph}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_ab2c944d156683ad534a34e7f54acfc64}{DFSRecursive}} (const Node\+Type \&\mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_a06b1e0ff1f8cc13f09fdfc4106a25809}{node}}, std\+::unordered\+\_\+map$<$ Node\+Type, bool $>$ \&visited, Func \&\&func)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ Node\+Type, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_node}{Graph\+Node}}$<$ Node\+Type $>$ \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_aff302553eb13b0a1f56598215e3c9789}{graph\+\_\+nodes}}
+\item 
+std\+::unordered\+\_\+map$<$ Node\+Type, std\+::unordered\+\_\+map$<$ Node\+Type, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_edge}{Graph\+Edge}}$<$ Node\+Type, Edge\+Attr\+Type $>$ \texorpdfstring{$\ast$}{*} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_aaef7dadd796ef25072e207c0154b8b46}{adjacent\+\_\+table}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_a7359b03b0da88cc077440ea996e144eb}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!Graph@{Graph}}
+\index{Graph@{Graph}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{Graph()}{Graph()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_a7359b03b0da88cc077440ea996e144eb} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::\+Graph (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_a57d379539840fc20f5a57a4b7d448332}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!````~Graph@{\texorpdfstring{$\sim$}{\string~}Graph}}
+\index{````~Graph@{\texorpdfstring{$\sim$}{\string~}Graph}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Graph()}{\string~Graph()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_a57d379539840fc20f5a57a4b7d448332} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+virtual \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::\texorpdfstring{$\sim$}{\string~}\mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Graph}} (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [virtual]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_ad3ac0cf9daefa3622f11352502f29bf7}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!addNode@{addNode}}
+\index{addNode@{addNode}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{addNode()}{addNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_ad3ac0cf9daefa3622f11352502f29bf7} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::add\+Node (\begin{DoxyParamCaption}\item[{const Node\+Type \&}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_aab4a056b870ac28c830a5b32b1a2c707}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!clear@{clear}}
+\index{clear@{clear}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{clear()}{clear()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_aab4a056b870ac28c830a5b32b1a2c707} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::clear (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_a5a196053cdc400a77f137e5e8de85723}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!deleteNode@{deleteNode}}
+\index{deleteNode@{deleteNode}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{deleteNode()}{deleteNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_a5a196053cdc400a77f137e5e8de85723} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::delete\+Node (\begin{DoxyParamCaption}\item[{const Node\+Type \&}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_ad48882a7ef774affa8e57bc8f70dc699}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!DFS@{DFS}}
+\index{DFS@{DFS}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{DFS()}{DFS()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_ad48882a7ef774affa8e57bc8f70dc699} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+template$<$typename Func $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::\+DFS (\begin{DoxyParamCaption}\item[{const Node\+Type \&}]{start\+\_\+node}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_ab2c944d156683ad534a34e7f54acfc64}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!DFSRecursive@{DFSRecursive}}
+\index{DFSRecursive@{DFSRecursive}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{DFSRecursive()}{DFSRecursive()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_ab2c944d156683ad534a34e7f54acfc64} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+template$<$typename Func $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::\+DFSRecursive (\begin{DoxyParamCaption}\item[{const Node\+Type \&}]{node}{, }\item[{std\+::unordered\+\_\+map$<$ Node\+Type, bool $>$ \&}]{visited}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_adf4ba6a181275f46ecd3d8b4cd96d93e}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!edge@{edge}}
+\index{edge@{edge}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{edge()}{edge()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_adf4ba6a181275f46ecd3d8b4cd96d93e} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_edge}{Graph\+Edge}}$<$ Node\+Type, Edge\+Attr\+Type $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::edge (\begin{DoxyParamCaption}\item[{const Node\+Type \&}]{parent}{, }\item[{const Node\+Type \&}]{child}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_aae3518210438aa483826d3eeed3adb8e}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!isEmpty@{isEmpty}}
+\index{isEmpty@{isEmpty}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{isEmpty()}{isEmpty()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_aae3518210438aa483826d3eeed3adb8e} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+bool \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::is\+Empty (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_a06b1e0ff1f8cc13f09fdfc4106a25809}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!node@{node}}
+\index{node@{node}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{node()}{node()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_a06b1e0ff1f8cc13f09fdfc4106a25809} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_node}{Graph\+Node}}$<$ Node\+Type $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::node (\begin{DoxyParamCaption}\item[{const Node\+Type \&}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_a386313c1de86fec0bad003a810a5c0f1}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!nodes@{nodes}}
+\index{nodes@{nodes}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{nodes()}{nodes()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_a386313c1de86fec0bad003a810a5c0f1} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$ Node\+Type, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_node}{Graph\+Node}}$<$ Node\+Type $>$ \texorpdfstring{$\ast$}{*} $>$ \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::nodes (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_aedfd8ce8dbf6a1da957213af9e1bab6c}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!printGraph@{printGraph}}
+\index{printGraph@{printGraph}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{printGraph()}{printGraph()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_aedfd8ce8dbf6a1da957213af9e1bab6c} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::print\+Graph (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_a3d088cf693ef8d5685627bc3ba8fbe45}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!size@{size}}
+\index{size@{size}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{size()}{size()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_a3d088cf693ef8d5685627bc3ba8fbe45} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+size\+\_\+t \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::size (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_aaef7dadd796ef25072e207c0154b8b46}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!adjacent\_table@{adjacent\_table}}
+\index{adjacent\_table@{adjacent\_table}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{adjacent\_table}{adjacent\_table}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_aaef7dadd796ef25072e207c0154b8b46} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$Node\+Type, std\+::unordered\+\_\+map$<$Node\+Type, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_edge}{Graph\+Edge}}$<$Node\+Type, Edge\+Attr\+Type$>$ \texorpdfstring{$\ast$}{*}$>$ $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::adjacent\+\_\+table\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_graph_aff302553eb13b0a1f56598215e3c9789}\index{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}!graph\_nodes@{graph\_nodes}}
+\index{graph\_nodes@{graph\_nodes}!Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$@{Vernon::Utils::Graph$<$ NodeType, EdgeAttrType $>$}}
+\doxysubsubsection{\texorpdfstring{graph\_nodes}{graph\_nodes}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_graph_aff302553eb13b0a1f56598215e3c9789} 
+template$<$typename Node\+Type , typename Edge\+Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$Node\+Type, \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_graph_node}{Graph\+Node}}$<$Node\+Type$>$ \texorpdfstring{$\ast$}{*}$>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph}{Vernon\+::\+Utils\+::\+Graph}}$<$ Node\+Type, Edge\+Attr\+Type $>$\+::graph\+\_\+nodes\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{graph_8h}{graph.\+h}}\end{DoxyCompactItemize}

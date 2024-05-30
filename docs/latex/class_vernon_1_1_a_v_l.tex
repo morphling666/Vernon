@@ -1,0 +1,141 @@
+\doxysection{Vernon\+::AVL Class Reference}
+\hypertarget{class_vernon_1_1_a_v_l}{}\label{class_vernon_1_1_a_v_l}\index{Vernon::AVL@{Vernon::AVL}}
+
+
+{\ttfamily \#include $<$AVL.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_a_v_l_a8c8ade60285774548ebf1bc000c70155}{AVL}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_a_v_l_a1b6251bc5ec851d2f5fd879f95dc97b9}{AVL}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&v)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_a_v_l_abf2a6bb8d9822cb83f3542bb3d903cde}{insert\+Node}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&p)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_a_v_l_af0242069536038d77d5049a84196ae59}{insert\+Parabola}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&v)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_a_v_l_ae17a36413e950b3e6618e03b39e62f19}{search\+Parabola}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&v)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_a_v_l_aeeb51f11b42368ad129f854daf776688}{delete\+Node}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&p)
+\item 
+std\+::pair$<$ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}, \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a86b6000046e57bf0e38d8dba217da5ab}{delete\+Parabola}} (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}node)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_a_v_l_ad8a312a62a42a04ea4643d108c493da9}{search\+Node}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&v)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_a_v_l_a29188e266168056330219933bf40f120}{print\+Tree}} (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}node)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_a_v_l_ae4befaca0392aee9dffdb76d02befc5f}{print\+Tree}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_a_v_l_ac76da3e31610004458f6716ee386adc3}{Inorder\+Traverse}} (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}node)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_a_v_l_a41e9e2c426b1d712b890a839fc334e76}{Inorder\+Traverse}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_a_v_l_a550c8b87d9110b03b26bd92862a8ba0c}{Inorder\+Traverse}} (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}node, std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} $>$ \texorpdfstring{$\ast$}{*}node\+\_\+list)
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} $>$ \& \mbox{\hyperlink{class_vernon_1_1_a_v_l_a0c0422f63dbf63ca3242f8fbec1073bb}{update\+Beach\+Line}} (float Beach\+Line)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_a_v_l_a1a241cf1340b153aa02e122bdf6f7a5a}{\texorpdfstring{$\sim$}{\string~}\+AVL}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_a_v_l_a8c8ade60285774548ebf1bc000c70155}\index{Vernon::AVL@{Vernon::AVL}!AVL@{AVL}}
+\index{AVL@{AVL}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{AVL()}{AVL()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a8c8ade60285774548ebf1bc000c70155} 
+Vernon\+::\+AVL\+::\+AVL (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a1b6251bc5ec851d2f5fd879f95dc97b9}\index{Vernon::AVL@{Vernon::AVL}!AVL@{AVL}}
+\index{AVL@{AVL}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{AVL()}{AVL()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a1b6251bc5ec851d2f5fd879f95dc97b9} 
+Vernon\+::\+AVL\+::\+AVL (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{v}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a1a241cf1340b153aa02e122bdf6f7a5a}\index{Vernon::AVL@{Vernon::AVL}!````~AVL@{\texorpdfstring{$\sim$}{\string~}AVL}}
+\index{````~AVL@{\texorpdfstring{$\sim$}{\string~}AVL}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}AVL()}{\string~AVL()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a1a241cf1340b153aa02e122bdf6f7a5a} 
+Vernon\+::\+AVL\+::\texorpdfstring{$\sim$}{\string~}\+AVL (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_a_v_l_aeeb51f11b42368ad129f854daf776688}\index{Vernon::AVL@{Vernon::AVL}!deleteNode@{deleteNode}}
+\index{deleteNode@{deleteNode}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{deleteNode()}{deleteNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_aeeb51f11b42368ad129f854daf776688} 
+void Vernon\+::\+AVL\+::delete\+Node (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{p}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a86b6000046e57bf0e38d8dba217da5ab}\index{Vernon::AVL@{Vernon::AVL}!deleteParabola@{deleteParabola}}
+\index{deleteParabola@{deleteParabola}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{deleteParabola()}{deleteParabola()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a86b6000046e57bf0e38d8dba217da5ab} 
+pair$<$ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}, \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} $>$ Vernon\+::\+AVL\+::delete\+Parabola (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{node}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a41e9e2c426b1d712b890a839fc334e76}\index{Vernon::AVL@{Vernon::AVL}!InorderTraverse@{InorderTraverse}}
+\index{InorderTraverse@{InorderTraverse}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{InorderTraverse()}{InorderTraverse()}\hspace{0.1cm}{\footnotesize\ttfamily [1/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a41e9e2c426b1d712b890a839fc334e76} 
+void Vernon\+::\+AVL\+::\+Inorder\+Traverse (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_ac76da3e31610004458f6716ee386adc3}\index{Vernon::AVL@{Vernon::AVL}!InorderTraverse@{InorderTraverse}}
+\index{InorderTraverse@{InorderTraverse}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{InorderTraverse()}{InorderTraverse()}\hspace{0.1cm}{\footnotesize\ttfamily [2/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_ac76da3e31610004458f6716ee386adc3} 
+void Vernon\+::\+AVL\+::\+Inorder\+Traverse (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{node}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a550c8b87d9110b03b26bd92862a8ba0c}\index{Vernon::AVL@{Vernon::AVL}!InorderTraverse@{InorderTraverse}}
+\index{InorderTraverse@{InorderTraverse}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{InorderTraverse()}{InorderTraverse()}\hspace{0.1cm}{\footnotesize\ttfamily [3/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a550c8b87d9110b03b26bd92862a8ba0c} 
+void Vernon\+::\+AVL\+::\+Inorder\+Traverse (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{node}{, }\item[{std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} $>$ \texorpdfstring{$\ast$}{*}}]{node\+\_\+list}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_abf2a6bb8d9822cb83f3542bb3d903cde}\index{Vernon::AVL@{Vernon::AVL}!insertNode@{insertNode}}
+\index{insertNode@{insertNode}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{insertNode()}{insertNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_abf2a6bb8d9822cb83f3542bb3d903cde} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} Vernon\+::\+AVL\+::insert\+Node (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{p}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_af0242069536038d77d5049a84196ae59}\index{Vernon::AVL@{Vernon::AVL}!insertParabola@{insertParabola}}
+\index{insertParabola@{insertParabola}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{insertParabola()}{insertParabola()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_af0242069536038d77d5049a84196ae59} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} Vernon\+::\+AVL\+::insert\+Parabola (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{v}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_ae4befaca0392aee9dffdb76d02befc5f}\index{Vernon::AVL@{Vernon::AVL}!printTree@{printTree}}
+\index{printTree@{printTree}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{printTree()}{printTree()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_ae4befaca0392aee9dffdb76d02befc5f} 
+void Vernon\+::\+AVL\+::print\+Tree (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a29188e266168056330219933bf40f120}\index{Vernon::AVL@{Vernon::AVL}!printTree@{printTree}}
+\index{printTree@{printTree}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{printTree()}{printTree()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a29188e266168056330219933bf40f120} 
+void Vernon\+::\+AVL\+::print\+Tree (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{node}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_ad8a312a62a42a04ea4643d108c493da9}\index{Vernon::AVL@{Vernon::AVL}!searchNode@{searchNode}}
+\index{searchNode@{searchNode}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{searchNode()}{searchNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_ad8a312a62a42a04ea4643d108c493da9} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} Vernon\+::\+AVL\+::search\+Node (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{v}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_ae17a36413e950b3e6618e03b39e62f19}\index{Vernon::AVL@{Vernon::AVL}!searchParabola@{searchParabola}}
+\index{searchParabola@{searchParabola}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{searchParabola()}{searchParabola()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_ae17a36413e950b3e6618e03b39e62f19} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} Vernon\+::\+AVL\+::search\+Parabola (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{v}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_a_v_l_a0c0422f63dbf63ca3242f8fbec1073bb}\index{Vernon::AVL@{Vernon::AVL}!updateBeachLine@{updateBeachLine}}
+\index{updateBeachLine@{updateBeachLine}!Vernon::AVL@{Vernon::AVL}}
+\doxysubsubsection{\texorpdfstring{updateBeachLine()}{updateBeachLine()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_a_v_l_a0c0422f63dbf63ca3242f8fbec1073bb} 
+vector$<$ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} $>$ \& Vernon\+::\+AVL\+::update\+Beach\+Line (\begin{DoxyParamCaption}\item[{float}]{Beach\+Line}{}\end{DoxyParamCaption})}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{_a_v_l_8h}{AVL.\+h}}\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{_a_v_l_8cpp}{AVL.\+cpp}}\end{DoxyCompactItemize}

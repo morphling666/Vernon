@@ -1,0 +1,104 @@
+\doxysection{Vernon\+::Robotics\+::Controller Namespace Reference}
+\hypertarget{namespace_vernon_1_1_robotics_1_1_controller}{}\label{namespace_vernon_1_1_robotics_1_1_controller}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_controller_1_1_controller_base}{Controller\+Base}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_controller_1_1_linear_quadratic_regulator}{Linear\+Quadratic\+Regulator}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Matrix\+Xd \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a1e45793456dbbb951ebd851e6d1fe1cb}{Compute\+Kernel}} (const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&F)
+\item 
+{\footnotesize template$<$typename T $>$ }\\int \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_aa7b605684dc390b98567bc1b3847cf17}{sgn}} (T val)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_ae9973a36baeeadca76cf8c26474f682f}{check\+\_\+stabilizable}} (const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&A, const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&B)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_af5f33abea2684744ddc263e492850840}{check\+\_\+detectable}} (const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&A, const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&Q)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a5d7e77ae56b2e2349529ff9aacc4078c}{Givens\+\_\+rotation}} (double a, double b, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix2d $>$ R, double eps=1e-\/10)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a04595bdd072dcf76d25d0671fa7e8a23}{swap\+\_\+block\+\_\+11}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a3c765c819f4e3a0f491eade2002529e2}{swap\+\_\+block\+\_\+21}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a55c3ceb1bbc46faed68499cc35468dd8}{swap\+\_\+block\+\_\+12}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_aa35e04a7a742a63856ae7c5d68b86f34}{swap\+\_\+block\+\_\+22}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_af830cf4fd33e802b4dd0bb7487e19f86}{swap\+\_\+block}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p, int q, int q\+\_\+block\+\_\+size, double eps=1e-\/10)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a3f322e66e91906201deb7a019955881e}{reorder\+\_\+eigen}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, double eps=1e-\/10)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Function Documentation}
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_af5f33abea2684744ddc263e492850840}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!check\_detectable@{check\_detectable}}
+\index{check\_detectable@{check\_detectable}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{check\_detectable()}{check\_detectable()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_af5f33abea2684744ddc263e492850840} 
+void Vernon\+::\+Robotics\+::\+Controller\+::check\+\_\+detectable (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&}]{A}{, }\item[{const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&}]{Q}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_ae9973a36baeeadca76cf8c26474f682f}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!check\_stabilizable@{check\_stabilizable}}
+\index{check\_stabilizable@{check\_stabilizable}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{check\_stabilizable()}{check\_stabilizable()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_ae9973a36baeeadca76cf8c26474f682f} 
+void Vernon\+::\+Robotics\+::\+Controller\+::check\+\_\+stabilizable (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&}]{A}{, }\item[{const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&}]{B}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_a1e45793456dbbb951ebd851e6d1fe1cb}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!ComputeKernel@{ComputeKernel}}
+\index{ComputeKernel@{ComputeKernel}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{ComputeKernel()}{ComputeKernel()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_a1e45793456dbbb951ebd851e6d1fe1cb} 
+Eigen\+::\+Matrix\+Xd Vernon\+::\+Robotics\+::\+Controller\+::\+Compute\+Kernel (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&}]{F}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_a5d7e77ae56b2e2349529ff9aacc4078c}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!Givens\_rotation@{Givens\_rotation}}
+\index{Givens\_rotation@{Givens\_rotation}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{Givens\_rotation()}{Givens\_rotation()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_a5d7e77ae56b2e2349529ff9aacc4078c} 
+void Vernon\+::\+Robotics\+::\+Controller\+::\+Givens\+\_\+rotation (\begin{DoxyParamCaption}\item[{double}]{a}{, }\item[{double}]{b}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix2d $>$}]{R}{, }\item[{double}]{eps}{ = {\ttfamily 1e-\/10}}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_a3f322e66e91906201deb7a019955881e}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!reorder\_eigen@{reorder\_eigen}}
+\index{reorder\_eigen@{reorder\_eigen}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{reorder\_eigen()}{reorder\_eigen()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_a3f322e66e91906201deb7a019955881e} 
+void Vernon\+::\+Robotics\+::\+Controller\+::reorder\+\_\+eigen (\begin{DoxyParamCaption}\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{S}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{T}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{Z}{, }\item[{double}]{eps}{ = {\ttfamily 1e-\/10}}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_aa7b605684dc390b98567bc1b3847cf17}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!sgn@{sgn}}
+\index{sgn@{sgn}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{sgn()}{sgn()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_aa7b605684dc390b98567bc1b3847cf17} 
+template$<$typename T $>$ \\
+int Vernon\+::\+Robotics\+::\+Controller\+::sgn (\begin{DoxyParamCaption}\item[{T}]{val}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_af830cf4fd33e802b4dd0bb7487e19f86}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!swap\_block@{swap\_block}}
+\index{swap\_block@{swap\_block}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{swap\_block()}{swap\_block()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_af830cf4fd33e802b4dd0bb7487e19f86} 
+void Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block (\begin{DoxyParamCaption}\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{S}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{T}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{Z}{, }\item[{int}]{p}{, }\item[{int}]{q}{, }\item[{int}]{q\+\_\+block\+\_\+size}{, }\item[{double}]{eps}{ = {\ttfamily 1e-\/10}}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_a04595bdd072dcf76d25d0671fa7e8a23}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!swap\_block\_11@{swap\_block\_11}}
+\index{swap\_block\_11@{swap\_block\_11}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{swap\_block\_11()}{swap\_block\_11()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_a04595bdd072dcf76d25d0671fa7e8a23} 
+void Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+11 (\begin{DoxyParamCaption}\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{S}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{T}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{Z}{, }\item[{int}]{p}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_a55c3ceb1bbc46faed68499cc35468dd8}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!swap\_block\_12@{swap\_block\_12}}
+\index{swap\_block\_12@{swap\_block\_12}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{swap\_block\_12()}{swap\_block\_12()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_a55c3ceb1bbc46faed68499cc35468dd8} 
+void Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+12 (\begin{DoxyParamCaption}\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{S}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{T}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{Z}{, }\item[{int}]{p}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_a3c765c819f4e3a0f491eade2002529e2}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!swap\_block\_21@{swap\_block\_21}}
+\index{swap\_block\_21@{swap\_block\_21}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{swap\_block\_21()}{swap\_block\_21()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_a3c765c819f4e3a0f491eade2002529e2} 
+void Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+21 (\begin{DoxyParamCaption}\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{S}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{T}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{Z}{, }\item[{int}]{p}{}\end{DoxyParamCaption})}
+
+\Hypertarget{namespace_vernon_1_1_robotics_1_1_controller_aa35e04a7a742a63856ae7c5d68b86f34}\index{Vernon::Robotics::Controller@{Vernon::Robotics::Controller}!swap\_block\_22@{swap\_block\_22}}
+\index{swap\_block\_22@{swap\_block\_22}!Vernon::Robotics::Controller@{Vernon::Robotics::Controller}}
+\doxysubsubsection{\texorpdfstring{swap\_block\_22()}{swap\_block\_22()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_robotics_1_1_controller_aa35e04a7a742a63856ae7c5d68b86f34} 
+void Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+22 (\begin{DoxyParamCaption}\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{S}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{T}{, }\item[{Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$}]{Z}{, }\item[{int}]{p}{}\end{DoxyParamCaption})}
+

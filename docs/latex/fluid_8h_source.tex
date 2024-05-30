@@ -1,0 +1,49 @@
+\doxysection{fluid.\+h}
+\hypertarget{fluid_8h_source}{}\label{fluid_8h_source}\index{Vernon/physics\_engine/fluid.h@{Vernon/physics\_engine/fluid.h}}
+\mbox{\hyperlink{fluid_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ FLUID\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ FLUID\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{mesh_8h}{geometry/mesh/mesh.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{physics__material_8h}{physics\_material.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{object_8h}{scene/object.h}}"{}}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }PhysicsEngine\ \{}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c}{FluidSolver}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8ca8bae36e5938d9b85b34171a336996eae}{SHALLOW\_WAVE}},\ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8cad927331413672ab293c377cf12f63c72}{SPH}}\ \};}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid}{Fluid}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{PhysicsMaterial}}\ \{}
+\DoxyCodeLine{00014\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_abc95d607ee4def0c6e480f062ee586bb}{Fluid}}();}
+\DoxyCodeLine{00016\ \ \ \ \ std::shared\_ptr<PhysicsMaterial>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a7a1bd415fe8b0ef6f3218d439d83075f}{clone}}()\textcolor{keyword}{\ const\ override\ }\{\ \textcolor{keywordflow}{return}\ std::make\_shared<Fluid>(*\textcolor{keyword}{this});\ \}}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a6392fb24dfd7d4372a17a66f001af3b3}{prepare}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_ada019ad7939e1aea9e25584483e87cf7}{reset}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a41989f4c0532bfe399c61e9ce16ae4c3}{update}}(\textcolor{keywordtype}{float}\ delta\_t)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a575c816841c5f796752c985e0e0df071}{postprocessStatus}}();}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a40ea46b6628650d8e974b6c2a4f8f338}{collide}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{CollisionEvent}}\ \&event,\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{PhysicsMaterial}}\ \&physics\_material)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a40ea46b6628650d8e974b6c2a4f8f338}{collide}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{CollisionEvent}}\ \&event,\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_rigid_body}{RigidBody}}\ \&rigid\_body)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00023\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a40ea46b6628650d8e974b6c2a4f8f338}{collide}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{CollisionEvent}}\ \&event,\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_cloth}{Cloth}}\ \&cloth)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00024\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a2730dc9383d2c870dc0d84c829b29211}{\string~Fluid}}()\ \{\}}
+\DoxyCodeLine{00025\ }
+\DoxyCodeLine{00026\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a4d8f5f57b328beac5cbc3f2430eebcf9}{ShallowWaveSolver}}(\textcolor{keywordtype}{float}\ delta\_t);}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a4ac0cbb0cc44f8b5dc83b45648509be0}{PCGSolver}}(Eigen::MatrixXf\ \&b,\ std::vector<std::vector<bool>>\ \&tags);}
+\DoxyCodeLine{00029\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9cc202abf51f1d41361ea3881f891c8c}{FluidSolver}}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_afdb0b502eac2dfbb016168be72b8e4ad}{solver\_type}};}
+\DoxyCodeLine{00030\ \ \ \ \ std::vector<std::vector<float>>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_adebdd9f48f32ac6f7f9582cc7d783c9d}{height}};}
+\DoxyCodeLine{00031\ \ \ \ \ std::vector<std::vector<float>>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_ad96722725355a8302e277fe4f929385f}{old\_height}};}
+\DoxyCodeLine{00032\ \ \ \ \ std::vector<std::vector<float>>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_add3d112061b706d41ade1bc965dea3a9}{new\_height}};}
+\DoxyCodeLine{00033\ \ \ \ \ std::unordered\_map<int,\ Eigen::Vector3f>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a6a66a1edcd2b9b956c357c0d214566d3}{particle}};}
+\DoxyCodeLine{00034\ \ \ \ \ std::unordered\_map<int,\ Eigen::Vector3f>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_afee1807f54a4f03bc1c670459fac8306}{init\_particle}};}
+\DoxyCodeLine{00035\ \ \ \ \ std::vector<std::vector<float>>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_a4bba2344efed24dc71a8a9603aa64eef}{velocity}};}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_ae5c672442db515034abb98dfa2a71241}{M}};}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_fluid_aa13a1eaf03f9aaa95a3bd08d48e283b6}{N}};}
+\DoxyCodeLine{00038\ \};}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \}\ \textcolor{comment}{//\ namespace\ PhysicsEngine}}
+\DoxyCodeLine{00041\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00042\ }
+\DoxyCodeLine{00043\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

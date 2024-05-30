@@ -1,0 +1,82 @@
+\doxysection{Vernon\+::Application\+Wrapper Class Reference}
+\hypertarget{class_vernon_1_1_application_wrapper}{}\label{class_vernon_1_1_application_wrapper}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+
+
+{\ttfamily \#include $<$ui\+\_\+wrapper.\+h$>$}
+
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_application_wrapper_1_1_app_impl}{App\+Impl}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_application_wrapper_acbbcec0b6eff26130a39ea6cd0b07642}{Application\+Wrapper}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_application_wrapper_a584ea1467be95fa5832b913909142038}{add\+\_\+ui\+\_\+system}} (const App \&app, rust\+::\+Fn$<$ void(const App \&)$>$ ui\+\_\+loader) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_application_wrapper_ac743f0c3a32c30214845d78ca5a51a7b}{reload\+\_\+toggle}} () const
+\item 
+std\+::int32\+\_\+t \mbox{\hyperlink{class_vernon_1_1_application_wrapper_ac1e4bfb4be9cad4dc2b5cdd59e15d9cd}{build\+\_\+window}} (const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper}{UIElement\+Wrapper}} $>$ \&window, int dock\+\_\+id) const
+\item 
+std\+::int32\+\_\+t \mbox{\hyperlink{class_vernon_1_1_application_wrapper_a80d77b66a641f6210538a3d22fd0dffa}{build\+\_\+dock\+\_\+space}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_application_wrapper_ac6995f5402baa294caa81c9f4046e339}{close}} (std\+::int32\+\_\+t handle) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_application_wrapper_aa5253a0d8d75e5339ff4c3ee0766654d}{run}} () const
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_application_wrapper_acbbcec0b6eff26130a39ea6cd0b07642}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!ApplicationWrapper@{ApplicationWrapper}}
+\index{ApplicationWrapper@{ApplicationWrapper}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{ApplicationWrapper()}{ApplicationWrapper()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_acbbcec0b6eff26130a39ea6cd0b07642} 
+Vernon\+::\+Application\+Wrapper\+::\+Application\+Wrapper (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_application_wrapper_a584ea1467be95fa5832b913909142038}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!add\_ui\_system@{add\_ui\_system}}
+\index{add\_ui\_system@{add\_ui\_system}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{add\_ui\_system()}{add\_ui\_system()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_a584ea1467be95fa5832b913909142038} 
+void Vernon\+::\+Application\+Wrapper\+::add\+\_\+ui\+\_\+system (\begin{DoxyParamCaption}\item[{const App \&}]{app}{, }\item[{rust\+::\+Fn$<$ void(const App \&)$>$}]{ui\+\_\+loader}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_application_wrapper_a80d77b66a641f6210538a3d22fd0dffa}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!build\_dock\_space@{build\_dock\_space}}
+\index{build\_dock\_space@{build\_dock\_space}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{build\_dock\_space()}{build\_dock\_space()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_a80d77b66a641f6210538a3d22fd0dffa} 
+std\+::int32\+\_\+t Vernon\+::\+Application\+Wrapper\+::build\+\_\+dock\+\_\+space (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_application_wrapper_ac1e4bfb4be9cad4dc2b5cdd59e15d9cd}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!build\_window@{build\_window}}
+\index{build\_window@{build\_window}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{build\_window()}{build\_window()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_ac1e4bfb4be9cad4dc2b5cdd59e15d9cd} 
+std\+::int32\+\_\+t Vernon\+::\+Application\+Wrapper\+::build\+\_\+window (\begin{DoxyParamCaption}\item[{const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper}{UIElement\+Wrapper}} $>$ \&}]{window}{, }\item[{int}]{dock\+\_\+id}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_application_wrapper_ac6995f5402baa294caa81c9f4046e339}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!close@{close}}
+\index{close@{close}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{close()}{close()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_ac6995f5402baa294caa81c9f4046e339} 
+void Vernon\+::\+Application\+Wrapper\+::close (\begin{DoxyParamCaption}\item[{std\+::int32\+\_\+t}]{handle}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_application_wrapper_ac743f0c3a32c30214845d78ca5a51a7b}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!reload\_toggle@{reload\_toggle}}
+\index{reload\_toggle@{reload\_toggle}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{reload\_toggle()}{reload\_toggle()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_ac743f0c3a32c30214845d78ca5a51a7b} 
+void Vernon\+::\+Application\+Wrapper\+::reload\+\_\+toggle (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_application_wrapper_aa5253a0d8d75e5339ff4c3ee0766654d}\index{Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}!run@{run}}
+\index{run@{run}!Vernon::ApplicationWrapper@{Vernon::ApplicationWrapper}}
+\doxysubsubsection{\texorpdfstring{run()}{run()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_application_wrapper_aa5253a0d8d75e5339ff4c3ee0766654d} 
+void Vernon\+::\+Application\+Wrapper\+::run (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{ui__wrapper_8h}{ui\+\_\+wrapper.\+h}}\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{ui__wrapper_8cpp}{ui\+\_\+wrapper.\+cpp}}\end{DoxyCompactItemize}

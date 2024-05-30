@@ -1,0 +1,124 @@
+\doxysection{mesh\+\_\+render\+\_\+pass.\+h}
+\hypertarget{mesh__render__pass_8h_source}{}\label{mesh__render__pass_8h_source}\index{Vernon/render/mesh\_render\_pass.h@{Vernon/render/mesh\_render\_pass.h}}
+\mbox{\hyperlink{mesh__render__pass_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ MESH\_RENDER\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ MESH\_RENDER\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{render__pass_8h}{render\_pass.h}}"{}}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <functional>}}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#define\ ENABLE\_COORD\ 0x00000001}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#define\ ENABLE\_FACE\ 0x00000002}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#define\ ENABLE\_EDGE\ 0x00000004}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#define\ ENABLE\_NORMAL\ 0x00000008}}
+\DoxyCodeLine{00014\ \textcolor{preprocessor}{\#define\ ENABLE\_VERTEX\ 0x00000010}}
+\DoxyCodeLine{00015\ \textcolor{preprocessor}{\#define\ ENABLE\_GEODESIC\ 0x00000020}}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00018\ \textcolor{keyword}{namespace\ }Render\ \{}
+\DoxyCodeLine{00019\ }
+\DoxyCodeLine{00020\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group}{RenderGroup}}\ \{}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group_a141a3515aa619b2eb04e949476ce2b98}{edge\_shader}};}
+\DoxyCodeLine{00022\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group_ac9a6bfe03722823b836b75bff870cf12}{vertex\_shader}};}
+\DoxyCodeLine{00023\ \ \ \ \ std::shared\_ptr<Material>\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group_ab971f02c3fa5fb83f469d724589d52d0}{material}};}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{comment}{//\ <mesh\_name,\ MaterialGroup>}}
+\DoxyCodeLine{00025\ \ \ \ \ std::unordered\_map<std::string,\ MaterialGroup>\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group_a6a1c3d78a92235fb23501de8ab298737}{group\_info}};}
+\DoxyCodeLine{00026\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group_a91daf983b1d5f8010f221864013ade07}{triangle\_index\_buffer}};}
+\DoxyCodeLine{00027\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group_ac989f6365f72d66e6e3abb61a57216bb}{triangle\_index\_flatten\_buffer}};}
+\DoxyCodeLine{00028\ \};}
+\DoxyCodeLine{00029\ }
+\DoxyCodeLine{00030\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass}{UnifiedMeshRenderPass}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass}{RenderPass}}\ \{}
+\DoxyCodeLine{00031\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass}{UnifiedMeshRenderPass}}(\textcolor{keyword}{const}\ std::string\_view\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}},\ \textcolor{keywordtype}{int}\ mode\ =\ \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\_FACE}})\ :\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a01b59b96e2548f5bbf2d8d1eebcbb84c}{RenderPass}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}}),\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_af973e76dd750db48e9032fdfc105815b}{render\_mode}}(mode)\ \{\}}
+\DoxyCodeLine{00032\ \ \ \ \ \textcolor{keywordtype}{void}\ commitMesh(std::shared\_ptr<Geometry::PolygonMesh>\ \&mesh)\ \{\}}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ renderFace(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00034\ }
+\DoxyCodeLine{00035\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_af973e76dd750db48e9032fdfc105815b}{render\_mode}};}
+\DoxyCodeLine{00037\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_a67d29391594c36e71ade34f3d20df371}{shadow\_map}};}
+\DoxyCodeLine{00038\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_af626f82f8078e0dcc085907fdec25fd2}{lightMVP}};}
+\DoxyCodeLine{00039\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_a8fde97ca73d12f70460ea6859011ebd1}{VAO}};}
+\DoxyCodeLine{00040\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_acf9f75ebe79469d788d1cd6d0bcc78b8}{VBO}};}
+\DoxyCodeLine{00041\ \ \ \ \ std::unordered\_map<std::string,\ std::shared\_ptr<Geometry::PolygonMesh>>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_abf74cb0218748a504797d3d87711130e}{mesh\_map}};}
+\DoxyCodeLine{00042\ \ \ \ \ std::unordered\_map<std::string,\ RenderGroup>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass_aa55340c1a64b36700a04e723bee8deb5}{render\_groups}};}
+\DoxyCodeLine{00043\ \};}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass}{MeshRenderPass}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_object_render_pass}{ObjectRenderPass}}\ \{}
+\DoxyCodeLine{00046\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00047\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4142e7e82803eba21a959b6a1c852489}{MeshRenderPass}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry::PolygonMesh}}\ *\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}},\ \textcolor{keywordtype}{int}\ mode\ =\ \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\_FACE}});}
+\DoxyCodeLine{00048\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4142e7e82803eba21a959b6a1c852489}{MeshRenderPass}}(\textcolor{keyword}{const}\ std::string\_view\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}},\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry::PolygonMesh}}\ *\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}},\ \textcolor{keywordtype}{int}\ mode\ =\ \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\_FACE}});}
+\DoxyCodeLine{00049\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a635b4757e90a7b90e5ad0d77486b1466}{updateRenderInfo}}(\textcolor{keywordtype}{int}\ update\_mode);}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ab27cdb279ce6ba2f3154730977982395}{render}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7487d9f17cf59ca264aba88a43f5026c}{renderFace}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4f7e8ca0b2991c7d2b790efe24d7dd5e}{renderFlattenFace}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aa4fdaf09d4081a3d65fbdc43f04f5961}{renderEdge}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a5c35bcd1d8d77cbef9cae18e22f8f208}{renderVertex}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aa2de963e9becb6a709f10db8e073b290}{renderNormal}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00056\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ab3cf5a61d5048389b402c061e2c5ce95}{renderGeodesic}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00057\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aca4f64fb3278c568df5c87a88ab793fd}{renderSilhouette}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00058\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_abe01424ac50ace58e7ae07072ae11c66}{renderShadow}}();}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7d379ba70404551df3c7e3bee9da5bf1}{renderGbuffer}}();}
+\DoxyCodeLine{00060\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_abbcc3835569fc7681ca1f7b7f4138635}{hightlightVertices}}(std::unordered\_set<int>\ \&v\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color,\ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00061\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a2ffa01989f8857d8f0cc3c49fbded50f}{hightlightEdges}}(std::unordered\_set<uint64\_t>\ \&e\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color,\ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00062\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a1b5ed80b2796359d215279b887a0314c}{hightlightFaces}}(std::unordered\_set<int>\ \&f\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color,\ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00063\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ab66ecba9eca3aa1c16eab2fd8bc8ab57}{setMVP}}(\textcolor{keyword}{const}\ Eigen::Matrix4f\ \&MVP)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a530132d64060df2bfc995abd14d28364}{lightMVP}}\ =\ MVP;\ \}}
+\DoxyCodeLine{00064\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a80b3a397e5cc32ceb30cb9345f0971db}{setGBuffer}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \&buffer)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a22626aa993ef196147d4fd32c3961c7f}{gbuffer}}\ =\ buffer;\ \}}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a3a3b874c523dee4148398c0c87b3dc5d}{setShadowMap}}(GLuint\ \&tex)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7afa85aafc0fbe27ffc588d2f51a12a6}{shadow\_map}}\ =\ tex;\ \}}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a792d4b40ce4c8804a36b547ab3d38bc0}{setRenderMode}}(\textcolor{keywordtype}{int}\ mode)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ad73e5842be0c58e4b42a73598a385bf9}{render\_mode}}\ =\ mode;\ \}}
+\DoxyCodeLine{00067\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac85dc97e17e6bd71dea4c4ff76e27187}{setGI}}(\textcolor{keywordtype}{bool}\ enable\_gi)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_afc7ea316e1b2f340d27d9f19ae9f19ca}{globalIllumination}}\ =\ enable\_gi;\ \}}
+\DoxyCodeLine{00068\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ae08d008ac6716736de2986091656684b}{prepareRuntimeResource}}();}
+\DoxyCodeLine{00069\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a51d5293d17b6c094e09f4e5068e1690a}{prepareFlattenRuntimeResource}}();}
+\DoxyCodeLine{00070\ \ \ \ \ std::unordered\_map<std::string,\ std::vector<int>>\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aba8c67797824ced7c174462f3c153dfe}{getTriangleIndexBuffer}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7d1e89d0ec911f10e42eb303d1d2b3c4}{triangle\_index\_buffer}};\ \}}
+\DoxyCodeLine{00071\ \ \ \ \ std::unordered\_map<std::string,\ std::vector<int>>\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ad2f1c6abc092e8038566b56d937a8326}{getFlattenTriangleIndexBuffer}}()\ \{}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a1c2fb032fea9a413b68780fa40d7022b}{triangle\_index\_flatten\_buffer}};}
+\DoxyCodeLine{00073\ \ \ \ \ \}}
+\DoxyCodeLine{00074\ \ \ \ \ GLuint\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a561ffc3ad3848cbb43b890a74fac047d}{vertexArrayBuffer}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a30bcc824ddd984c5f91230d2d5b7a612}{VAO}};\ \}}
+\DoxyCodeLine{00075\ \ \ \ \ GLuint\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a9f25184830f1eb50b2607ace5b33109e}{dataBuffer}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac4ff0047f9686b53f850b730763d168e}{VBO}};\ \}}
+\DoxyCodeLine{00076\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *)>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aad5b6c105da38918d795aadbc5d53286}{render\_face\_func}};}
+\DoxyCodeLine{00077\ }
+\DoxyCodeLine{00078\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00079\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_af52a59b38b14e4ce83a8afedc67f0b09}{initShader}}();}
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac138de2f2c70cc29895263b73df48c0a}{findSilhouette}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00082\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a12b68e19244c8c3012cd0974dcd2ca9e}{updateWholeMeshRenderInfo}}();}
+\DoxyCodeLine{00083\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry::PolygonMesh}}\ *\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}};}
+\DoxyCodeLine{00084\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ae7eb562f68723a08c028bc151da01486}{vertex\_hightlight\_shader}};}
+\DoxyCodeLine{00085\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_abf32e1f9418fcc855892bb92f7c323c0}{edge\_hightlight\_shader}};}
+\DoxyCodeLine{00086\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a81d531f0e347082ecd46e8e65ef17e13}{face\_hightlight\_shader}};}
+\DoxyCodeLine{00087\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a30bcc824ddd984c5f91230d2d5b7a612}{VAO}};}
+\DoxyCodeLine{00088\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac4ff0047f9686b53f850b730763d168e}{VBO}};}
+\DoxyCodeLine{00089\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a0a64273ff780a5fa3d40556c55e7dfa4}{edge\_shader}};}
+\DoxyCodeLine{00090\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4aef0005fad25cd1c796d38320488892}{vertex\_shader}};}
+\DoxyCodeLine{00091\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ae916ee69a3afde9528887038c2ff1d94}{GlobalIllumionShader}};}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_afc7ea316e1b2f340d27d9f19ae9f19ca}{globalIllumination}}\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00093\ }
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ad73e5842be0c58e4b42a73598a385bf9}{render\_mode}};}
+\DoxyCodeLine{00095\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7afa85aafc0fbe27ffc588d2f51a12a6}{shadow\_map}};}
+\DoxyCodeLine{00096\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a530132d64060df2bfc995abd14d28364}{lightMVP}};}
+\DoxyCodeLine{00097\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a22626aa993ef196147d4fd32c3961c7f}{gbuffer}};}
+\DoxyCodeLine{00098\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_af7664a692704124120d7eabad9328e5c}{render\_buffer}};}
+\DoxyCodeLine{00099\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aae518f4ee4883e74fffeed01e8711209}{flatten\_render\_buffer}};}
+\DoxyCodeLine{00100\ \ \ \ \ \textcolor{comment}{//\ silhouette\ edges\ index}}
+\DoxyCodeLine{00101\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a21dcb432cc473c1892ffeac3930ab645}{silhouette}};}
+\DoxyCodeLine{00102\ \ \ \ \ \textcolor{comment}{//\ accelarate\ render,\ so\ we\ prepare\ vertex\ information\ and\ face\ index\ of\ mesh}}
+\DoxyCodeLine{00103\ \ \ \ \ std::unordered\_map<std::string,\ std::vector<int>>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7d1e89d0ec911f10e42eb303d1d2b3c4}{triangle\_index\_buffer}};}
+\DoxyCodeLine{00104\ \ \ \ \ std::unordered\_map<std::string,\ std::vector<int>>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a1c2fb032fea9a413b68780fa40d7022b}{triangle\_index\_flatten\_buffer}};}
+\DoxyCodeLine{00105\ \};}
+\DoxyCodeLine{00106\ }
+\DoxyCodeLine{00107\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_screen_space_reflection_pass}{ScreenSpaceReflectionPass}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass}{MeshRenderPass}}\ \{}
+\DoxyCodeLine{00108\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00109\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_screen_space_reflection_pass_a1f1e02ad66fe61d936d9e932bc035537}{ScreenSpaceReflectionPass}}(\textcolor{keyword}{const}\ std::string\_view\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}},\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry::PolygonMesh}}\ *\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}},\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ gbuffer\_,}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ mode\ =\ \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\_FACE}});}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_screen_space_reflection_pass_a0559c4b541290d1b5d4eb1001a75d2b7}{renderFace}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00112\ }
+\DoxyCodeLine{00113\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00114\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_screen_space_reflection_pass_a5f73ad54062ea5cf658d60d4a30c5cd3}{gbuffer}};}
+\DoxyCodeLine{00115\ \};}
+\DoxyCodeLine{00116\ }
+\DoxyCodeLine{00117\ \}\ \textcolor{comment}{//\ namespace\ Render}}
+\DoxyCodeLine{00118\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00119\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

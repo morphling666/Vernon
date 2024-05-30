@@ -1,0 +1,138 @@
+\doxysection{Vernon\+::AVLNode Struct Reference}
+\hypertarget{struct_vernon_1_1_a_v_l_node}{}\label{struct_vernon_1_1_a_v_l_node}\index{Vernon::AVLNode@{Vernon::AVLNode}}
+
+
+{\ttfamily \#include $<$AVL.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ab3babd859a6cf79ce9beba1d10b2860b}{AVLNode}} (\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&v, \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}p=nullptr, \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}l=nullptr, \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}r=nullptr)
+\item 
+int \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}{depth}} (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}node)
+\item 
+int \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ab6e4619f24a0c7a2e1f2b935e66d5cfa}{ldepth}} ()
+\item 
+int \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af3eaa1beec7f2db55381d44ea1626f7a}{rdepth}} ()
+\item 
+int \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a67216129f87139b0272aa613e3fddf1e}{diff}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af91d53105a8560c34c7802bf34836f95}{succ}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ae3f7c6f162dc8ae46971085513d0830c}{prev}} ()
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a1dff2059899b14744f7a695ac22e7a69}{update\+Breakpoints}} (float guideline)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\+\_\+node}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\+\_\+node}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{struct_vernon_1_1_a_v_l_node_ab3babd859a6cf79ce9beba1d10b2860b}\index{Vernon::AVLNode@{Vernon::AVLNode}!AVLNode@{AVLNode}}
+\index{AVLNode@{AVLNode}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{AVLNode()}{AVLNode()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_ab3babd859a6cf79ce9beba1d10b2860b} 
+Vernon\+::\+AVLNode\+::\+AVLNode (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} \&}]{v}{, }\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{p}{ = {\ttfamily nullptr}, }\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{l}{ = {\ttfamily nullptr}, }\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{r}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}\index{Vernon::AVLNode@{Vernon::AVLNode}!depth@{depth}}
+\index{depth@{depth}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{depth()}{depth()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f} 
+int Vernon\+::\+AVLNode\+::depth (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*}}]{node}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_a67216129f87139b0272aa613e3fddf1e}\index{Vernon::AVLNode@{Vernon::AVLNode}!diff@{diff}}
+\index{diff@{diff}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{diff()}{diff()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_a67216129f87139b0272aa613e3fddf1e} 
+int Vernon\+::\+AVLNode\+::diff (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_ab6e4619f24a0c7a2e1f2b935e66d5cfa}\index{Vernon::AVLNode@{Vernon::AVLNode}!ldepth@{ldepth}}
+\index{ldepth@{ldepth}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{ldepth()}{ldepth()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_ab6e4619f24a0c7a2e1f2b935e66d5cfa} 
+int Vernon\+::\+AVLNode\+::ldepth (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_ae3f7c6f162dc8ae46971085513d0830c}\index{Vernon::AVLNode@{Vernon::AVLNode}!prev@{prev}}
+\index{prev@{prev}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{prev()}{prev()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_ae3f7c6f162dc8ae46971085513d0830c} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::prev (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_af3eaa1beec7f2db55381d44ea1626f7a}\index{Vernon::AVLNode@{Vernon::AVLNode}!rdepth@{rdepth}}
+\index{rdepth@{rdepth}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{rdepth()}{rdepth()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_af3eaa1beec7f2db55381d44ea1626f7a} 
+int Vernon\+::\+AVLNode\+::rdepth (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_af91d53105a8560c34c7802bf34836f95}\index{Vernon::AVLNode@{Vernon::AVLNode}!succ@{succ}}
+\index{succ@{succ}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{succ()}{succ()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_af91d53105a8560c34c7802bf34836f95} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}} \texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::succ (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_a1dff2059899b14744f7a695ac22e7a69}\index{Vernon::AVLNode@{Vernon::AVLNode}!updateBreakpoints@{updateBreakpoints}}
+\index{updateBreakpoints@{updateBreakpoints}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{updateBreakpoints()}{updateBreakpoints()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_a1dff2059899b14744f7a695ac22e7a69} 
+void Vernon\+::\+AVLNode\+::update\+Breakpoints (\begin{DoxyParamCaption}\item[{float}]{guideline}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}\index{Vernon::AVLNode@{Vernon::AVLNode}!lnode@{lnode}}
+\index{lnode@{lnode}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{lnode}{lnode}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::lnode}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}\index{Vernon::AVLNode@{Vernon::AVLNode}!parent@{parent}}
+\index{parent@{parent}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{parent}{parent}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::parent}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}\index{Vernon::AVLNode@{Vernon::AVLNode}!prev\_node@{prev\_node}}
+\index{prev\_node@{prev\_node}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{prev\_node}{prev\_node}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::prev\+\_\+node}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}\index{Vernon::AVLNode@{Vernon::AVLNode}!rnode@{rnode}}
+\index{rnode@{rnode}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{rnode}{rnode}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::rnode}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}\index{Vernon::AVLNode@{Vernon::AVLNode}!succ\_node@{succ\_node}}
+\index{succ\_node@{succ\_node}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{succ\_node}{succ\_node}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f} 
+\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\texorpdfstring{$\ast$}{*} Vernon\+::\+AVLNode\+::succ\+\_\+node}
+
+\Hypertarget{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}\index{Vernon::AVLNode@{Vernon::AVLNode}!value@{value}}
+\index{value@{value}!Vernon::AVLNode@{Vernon::AVLNode}}
+\doxysubsubsection{\texorpdfstring{value}{value}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a} 
+\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}} Vernon\+::\+AVLNode\+::value}
+
+
+
+The documentation for this struct was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{_a_v_l_8h}{AVL.\+h}}\end{DoxyCompactItemize}

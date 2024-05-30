@@ -1,0 +1,52 @@
+\doxysection{Vernon/utils/utils.h File Reference}
+\hypertarget{utils_8h}{}\label{utils_8h}\index{Vernon/utils/utils.h@{Vernon/utils/utils.h}}
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$opencv2/imgcodecs.\+hpp$>$}\newline
+{\ttfamily \#include $<$opencv2/opencv.\+hpp$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+set$>$}\newline
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_utils}{Vernon\+::\+Utils}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Matrix\+Xf \mbox{\hyperlink{namespace_vernon_1_1_utils_a3ef51a54b1bad83744a835a91000cda5}{Vernon\+::\+Utils\+::pinv}} (Eigen\+::\+Matrix\+Xf \&A)
+\begin{DoxyCompactList}\small\item\em get the pesedu inverse matrix \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_utils_a6da609b05e452b6db61a4e7a238a84a8}{Vernon\+::\+Utils\+::\+Linear\+Equation\+Solver}} (Eigen\+::\+Matrix\+Xf \&A, Eigen\+::\+Matrix\+Xf \&X, Eigen\+::\+Matrix\+Xf \&b)
+\begin{DoxyCompactList}\small\item\em solve AX = b \end{DoxyCompactList}\item 
+float \mbox{\hyperlink{namespace_vernon_1_1_utils_affce06c5ab56673ae08dc44422136243}{Vernon\+::\+Utils\+::sign}} (float x)
+\begin{DoxyCompactList}\small\item\em sign function, if x == 0, equal 0, if x \texorpdfstring{$>$}{>} 0, equal 1, if x \texorpdfstring{$<$}{<} 0, equal -\/1. \end{DoxyCompactList}\item 
+{\footnotesize template$<$typename T $>$ }\\void \mbox{\hyperlink{namespace_vernon_1_1_utils_aa984303fc6df8bee8ece7288c37b07d1}{Vernon\+::\+Utils\+::down\+Sampling}} (std\+::vector$<$ T $>$ \&data, float freq)
+\begin{DoxyCompactList}\small\item\em dowmsamoling helper function \end{DoxyCompactList}\item 
+{\footnotesize template$<$typename T $>$ }\\T \mbox{\hyperlink{namespace_vernon_1_1_utils_a0da9767e4c297c079715feb177e504f6}{Vernon\+::\+Utils\+::lerp}} (T a, T b, T t)
+\begin{DoxyCompactList}\small\item\em lerp \end{DoxyCompactList}\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{namespace_vernon_1_1_utils_acc92fdf84b0620d6ad5869e072c28405}{Vernon\+::\+Utils\+::rotate\+With\+Axis}} (const Eigen\+::\+Vector3f \&vec, const Eigen\+::\+Vector3f \&axis, float sin\+\_\+theta, float cos\+\_\+theta)
+\begin{DoxyCompactList}\small\item\em get the vector rotated along axis with theta in right-\/hand coord \end{DoxyCompactList}\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{namespace_vernon_1_1_utils_a014221c6b427e564e6a5d0f77eaa853b}{Vernon\+::\+Utils\+::projection}} (const Eigen\+::\+Vector3f \&normal, const Eigen\+::\+Vector3f \&dir)
+\begin{DoxyCompactList}\small\item\em get the vector projection to the plane with normal \end{DoxyCompactList}\item 
+{\footnotesize template$<$int Dynamic$>$ }\\float \mbox{\hyperlink{namespace_vernon_1_1_utils_ad41429cab3d8138239d980c0ab7f19a5}{Vernon\+::\+Utils\+::triangle\+Area}} (Eigen\+::\+Matrix$<$ float, Dynamic, 1 $>$ \&v1, Eigen\+::\+Matrix$<$ float, Dynamic, 1 $>$ \&v2, Eigen\+::\+Matrix$<$ float, Dynamic, 1 $>$ \&v3)
+\begin{DoxyCompactList}\small\item\em get the area of triangle \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_utils_a4a8a167d0e954ef3e6e3daa48929b7de}{Vernon\+::\+Utils\+::dump\+Pixel\+To\+File}} (const std\+::string \&filename, int width, int height, void \texorpdfstring{$\ast$}{*}pixels)
+\item 
+int \mbox{\hyperlink{namespace_vernon_1_1_utils_a49187523c32d29a8e38e01a1ce610fa2}{Vernon\+::\+Utils\+::first\+Missing\+Positive}} (std\+::vector$<$ int $>$ \&nums)
+\item 
+int \mbox{\hyperlink{namespace_vernon_1_1_utils_aaba3d72394fe44b9cd30422c1e1abbf4}{Vernon\+::\+Utils\+::first\+Missing\+Non\+Negative}} (std\+::unordered\+\_\+set$<$ int $>$ \&nums)
+\item 
+{\footnotesize template$<$typename T $>$ }\\float \mbox{\hyperlink{namespace_vernon_1_1_utils_a2a741219416a5e8bd187b06970aa7ad5}{Vernon\+::\+Utils\+::point\+Distance\+To\+Line\+Segment}} (const Eigen\+::\+Vector3$<$ T $>$ \&v, const Eigen\+::\+Vector3$<$ T $>$ \&a, const Eigen\+::\+Vector3$<$ T $>$ \&b)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_a12526be37d846f8c9aaab97874b4a2d2}{Vernon\+::\+Utils\+::line\+Segment\+Intersect2D}} (double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, double \texorpdfstring{$\ast$}{*}x, double \texorpdfstring{$\ast$}{*}y)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_a3eb3216069255670b364b569de8b9415}{Vernon\+::\+Utils\+::line\+Segment\+Intersect\+With\+Triangle2D}} (const Eigen\+::\+Vector2f \&x1, const Eigen\+::\+Vector2f \&x2, const Eigen\+::\+Vector2f \&x3, const Eigen\+::\+Vector2f \&p1, const Eigen\+::\+Vector2f \&p2)
+\item 
+{\footnotesize template$<$typename T , typename Get\+Value $>$ }\\void \mbox{\hyperlink{namespace_vernon_1_1_utils_a7d36aa02f93cd480420507d93ab55b4e}{Vernon\+::\+Utils\+::radix\+Sort}} (std\+::vector$<$ T $>$ \&numbers, uint32\+\_\+t total\+\_\+bits, uint32\+\_\+t bits\+\_\+per\+\_\+pass, Get\+Value func)
+\item 
+{\footnotesize template$<$typename T $>$ }\\void \mbox{\hyperlink{namespace_vernon_1_1_utils_a62b3b4e563300b65a124a3723494c892}{Vernon\+::\+Utils\+::radix\+Sort}} (std\+::vector$<$ T $>$ \&numbers, uint32\+\_\+t total\+\_\+bits, uint32\+\_\+t bits\+\_\+per\+\_\+pass)
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a638c8aa8e21a90816d4d1a99b2fb2756}{Vernon\+::\+Utils\+::canon\+Permutation}} (std\+::vector$<$ int $>$ v)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix3$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a24a35c2d90c4351b16561f09ceed3c8a}{Vernon\+::\+Utils\+::euclidean\+Cross}} (const Eigen\+::\+Vector3$<$ T $>$ \&r)
+\end{DoxyCompactItemize}

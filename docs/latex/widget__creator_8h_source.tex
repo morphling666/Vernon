@@ -1,0 +1,51 @@
+\doxysection{widget\+\_\+creator.\+h}
+\hypertarget{widget__creator_8h_source}{}\label{widget__creator_8h_source}\index{Vernon/editor/widget\_creator.h@{Vernon/editor/widget\_creator.h}}
+\mbox{\hyperlink{widget__creator_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ WIDGET\_CREATOR}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ WIDGET\_CREATOR}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{basic__component_8h}{component/basic\_component.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <QComboBox>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <QGridLayout>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <QLabel>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <QLineEdit>}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <QSpinBox>}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ <QWidget>}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#include\ <any>}}
+\DoxyCodeLine{00014\ \textcolor{preprocessor}{\#include\ <stack>}}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00017\ }
+\DoxyCodeLine{00018\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ ReflectableType>}
+\DoxyCodeLine{00019\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(ReflectableType\ \&\&obj,\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_locker}{VernonLocker}}\ *locker\ =\ \textcolor{keyword}{nullptr})\ \{}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(std::forward<ReflectableType>(obj),\ widget,\ layout,\ row,\ locker);}
+\DoxyCodeLine{00022\ \}}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \textcolor{comment}{//\ void\ createWidget(QWidget\ *widget,\ QGridLayout\ *layout,\ int\ \&row,\ VernonLocker\ *locker\ =\ nullptr)\ override;}}
+\DoxyCodeLine{00025\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(Geometry::Primitive\ \&primitive,\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ VernonLocker\ *locker\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00027\ }
+\DoxyCodeLine{00028\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(Geometry::Object\ \&\textcolor{keywordtype}{object},\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ VernonLocker\ *locker\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00030\ }
+\DoxyCodeLine{00031\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(Geometry::HalfEdgeVertex\ \&vertex,\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ VernonLocker\ *locker\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(Geometry::MeshEdge\ \&edge,\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ VernonLocker\ *locker\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00036\ }
+\DoxyCodeLine{00037\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(Geometry::HalfEdgeFace\ \&face,\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ VernonLocker\ *locker\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a16448dafbaf84b2fb88cbf287f1853a7}{createWidget}}(Geometry::PolygonMesh\ \&mesh,\ QWidget\ *widget,\ QGridLayout\ *layout,\ \textcolor{keywordtype}{int}\ \&row,}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ VernonLocker\ *locker\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00042\ }
+\DoxyCodeLine{00043\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

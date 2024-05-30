@@ -1,0 +1,109 @@
+\doxysection{coordinate.\+h}
+\hypertarget{coordinate_8h_source}{}\label{coordinate_8h_source}\index{Vernon/geometry/coordinate.h@{Vernon/geometry/coordinate.h}}
+\mbox{\hyperlink{coordinate_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ COORDINATE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ COORDINATE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{cube_8h}{cube.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{CoordinateTrait}}\ \{}
+\DoxyCodeLine{00011\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00012\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_a33bd093bb6f1cc85515ac98076a09bf0}{CoordinateTrait}}();}
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_a17f589392ca31defe182590c60238ea2}{setColor}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&rgb);}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_a7d578e4cd6e319290a6b0048eff15cc0}{customedRenderFace}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene,\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ *mesh);}
+\DoxyCodeLine{00017\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_adb47fae72bd788df146459f1cf67ad83}{color}};}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render::Shader}}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait_aebf25194530630aae1fe1dd9f47336fa}{coord\_shader}};}
+\DoxyCodeLine{00019\ \};}
+\DoxyCodeLine{00020\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{CoordinateMover}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}},\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{CoordinateTrait}}\ \{}
+\DoxyCodeLine{00021\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00022\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover_aa42d550c6bbbf55dbc6af9a7a4ec179c}{CoordinateMover}}();}
+\DoxyCodeLine{00023\ \};}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{CoordinateRotator}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}},\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{CoordinateTrait}}\ \{}
+\DoxyCodeLine{00026\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00027\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator_a67bf65b74b4721af7b2eaee9612b0b70}{CoordinateRotator}}();}
+\DoxyCodeLine{00028\ \};}
+\DoxyCodeLine{00029\ }
+\DoxyCodeLine{00030\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{CoordinateScaler}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_cube}{Cube}},\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_coordinate_trait}{CoordinateTrait}}\ \{}
+\DoxyCodeLine{00031\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00032\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler_a1da7c65c79e0722ab15b66b17f1dce35}{CoordinateScaler}}();}
+\DoxyCodeLine{00033\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler_a1da7c65c79e0722ab15b66b17f1dce35}{CoordinateScaler}}(\textcolor{keywordtype}{float}\ w,\ \textcolor{keywordtype}{float}\ h,\ \textcolor{keywordtype}{float}\ d);}
+\DoxyCodeLine{00034\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler_a1da7c65c79e0722ab15b66b17f1dce35}{CoordinateScaler}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&size,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&origin\ =\ Eigen::Vector3f::Zero());}
+\DoxyCodeLine{00035\ \};}
+\DoxyCodeLine{00036\ }
+\DoxyCodeLine{00037\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00038\ }
+\DoxyCodeLine{00039\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{CoordinateActiveComponent}}\ \{\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\_NONE}},\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72ab154200665418e274ab05a989b594765}{COMPONENT\_X}},\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a5a4dafbdee48659dd9982d689a56ca46}{COMPONENT\_Y}},\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a8c21d94a63499fbc71422134193da89f}{COMPONENT\_Z}},\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a6c9c092af1029eefb9577e2e13a21a54}{COMPONENT\_CENTER}}\ \};}
+\DoxyCodeLine{00040\ }
+\DoxyCodeLine{00041\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{CoordinateMode}}\ \{\ \mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4a846fff42df0b8b5a9dbfdcc821d5213f}{MOVE\_MODE}},\ \mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4ae08058ce60b4a6c3b9b8a5fb7ec45958}{SCALE\_MODE}},\ \mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4a05e408fcdc1aa807d001c6e69a85bf68}{ROTATE\_MODE}}\ \};}
+\DoxyCodeLine{00042\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_coordinate_componentor}{CoordinateComponentor}}\ \{}
+\DoxyCodeLine{00043\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00044\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a719a0239db43720af32d215003ae80d9}{CoordinateComponentor}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a6a01516224c7719b1b53434152423c71}{setTransform}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&transform,\ \textcolor{keywordtype}{bool}\ fixed);}
+\DoxyCodeLine{00046\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ade247d21ae628efa7aee21e67d9a29a4}{getTransform}}();}
+\DoxyCodeLine{00047\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_aa2d2dc436ce9173a9936d099bb052ed2}{updateOrigin}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&o);}
+\DoxyCodeLine{00048\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a6bfe65b705babc5d3d125d2f3e0f87c3}{addToScene}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00049\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab83aa81cc9ae7351ff2c043840312ba0}{render}}();}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a110978a7cd18bfc3a5e1ac818e3eee18}{highlightHitComponent}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Geometry::Ray3f}}\ \&ray);}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a5aab89c7eb8b6de4061c641477e63baa}{resetStatus}}();}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{comment}{//\ reset\ to\ origin\ =\ (0,0,0),\ coord\_x=(1,0,0),\ coord\_y=(0,1,0),\ coord\_z=(0,0,1)}}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_aec0b3b19b2cb58204c75dc04206ed0db}{resetCoordinate}}();}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7a728d281292852a6c0dfaf51bea6be7}{switchComponentMode}}(\mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{CoordinateMode}}\ mod)\ \{\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a43a7ee56f05ffe0cac061e3862b54d5f}{mode}}\ =\ mod;\ \}}
+\DoxyCodeLine{00055\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a2c2c29ec09647927173b5e5b45594513}{toRotationMatrix}}()\ \{}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ Eigen::Matrix4f\ rot(Eigen::Matrix4f::Identity());}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ 3;\ ++i)\ \{}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \ \ \ \ rot(i,\ 0)\ =\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abd26eb83ffbb19e0cd1f4af93c817f8f}{coord\_x}}(i);}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \ \ \ \ rot(i,\ 1)\ =\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab33e1a651f9db232d276df7a990e8dc7}{coord\_y}}(i);}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \ \ \ \ rot(i,\ 2)\ =\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7378dbaaf168a504536e61146f96d193}{coord\_z}}(i);}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ rot;}
+\DoxyCodeLine{00063\ \ \ \ \ \}}
+\DoxyCodeLine{00064\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a574ff736808e4c8f576811175328968d}{updateMove}}(\textcolor{keyword}{const}\ Eigen::Vector2f\ \&screen\_offset);}
+\DoxyCodeLine{00065\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a9b7ad16c13e00e0f69a0642e61c35ac6}{updateScale}}(\textcolor{keyword}{const}\ Eigen::Vector2f\ \&screen\_offset);}
+\DoxyCodeLine{00066\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a92e582d68792c206964cd5e36fb8fdd9}{updateRotate}}(\textcolor{keyword}{const}\ Eigen::Vector2f\ \&screen\_offset);}
+\DoxyCodeLine{00067\ \ \ \ \ Eigen::Matrix4f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_aee0ba33e4ad3e7520116fd8283aad2ad}{updatePosition}}(\textcolor{keyword}{const}\ Eigen::Vector2f\ \&screen\_offset);}
+\DoxyCodeLine{00068\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a4d993990525dde400a512ea1a4fdf618}{updateActiveComponent}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Geometry::Ray3f}}\ \&ray);}
+\DoxyCodeLine{00069\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ac478e38b07880f3c23db9a7ff655f097}{cube\_center}};}
+\DoxyCodeLine{00070\ \ \ \ \ \textcolor{comment}{//\ scale\_coord\ object}}
+\DoxyCodeLine{00071\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a66cf2038dd448b33f037296865af64ac}{cube\_x}};}
+\DoxyCodeLine{00072\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab987807fcbf92cc12ee314867dbf7e63}{cube\_y}};}
+\DoxyCodeLine{00073\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a44538c7c83e7159ef9cfc533fed4e1dc}{cube\_z}};}
+\DoxyCodeLine{00074\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a69f959c34d2c68b4dfdd8886c2d8466a}{scale\_x}};}
+\DoxyCodeLine{00075\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a935890755c7048fc699fc3ed687d1fbb}{scale\_y}};}
+\DoxyCodeLine{00076\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry::CoordinateScaler}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a6e138554f72d2e0c1d49b169986129b2}{scale\_z}};}
+\DoxyCodeLine{00077\ \ \ \ \ \textcolor{comment}{//\ move\_coord\ object}}
+\DoxyCodeLine{00078\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry::CoordinateMover}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a96144955369f4d57120da4587a6cc038}{move\_x}};}
+\DoxyCodeLine{00079\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry::CoordinateMover}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab1c87bdacb9a88f76484f60b98002447}{move\_y}};}
+\DoxyCodeLine{00080\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry::CoordinateMover}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abbf0572d3c0a4f4852bde5c4574c2d00}{move\_z}};}
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{comment}{//\ rotate\_coord\ object}}
+\DoxyCodeLine{00082\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry::CoordinateRotator}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ac27d84e2a05b0be5c40c1469ca7f8385}{rotate\_x}};}
+\DoxyCodeLine{00083\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry::CoordinateRotator}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a3ba4c7b87b025a7dfca5196258949921}{rotate\_y}};}
+\DoxyCodeLine{00084\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry::CoordinateRotator}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ad779d82b3288933b1ad82588042de773}{rotate\_z}};}
+\DoxyCodeLine{00085\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{CoordinateMode}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a43a7ee56f05ffe0cac061e3862b54d5f}{mode}};}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{comment}{//\ world\ coordinate}}
+\DoxyCodeLine{00087\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a949038841708e4854ac03884a5f644aa}{ref\_coord}};}
+\DoxyCodeLine{00088\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abffd974882e555b0993ec4891f187b94}{origin}};}
+\DoxyCodeLine{00089\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abd26eb83ffbb19e0cd1f4af93c817f8f}{coord\_x}};}
+\DoxyCodeLine{00090\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab33e1a651f9db232d276df7a990e8dc7}{coord\_y}};}
+\DoxyCodeLine{00091\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7378dbaaf168a504536e61146f96d193}{coord\_z}};}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a4ff2ced6d0a63872757520484438d316}{is\_fixed}};}
+\DoxyCodeLine{00093\ }
+\DoxyCodeLine{00094\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *\mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7d8960e50565b1e82b9c394a8ac0da2b}{scene}}\ =\ NULL;}
+\DoxyCodeLine{00095\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{CoordinateActiveComponent}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a41e7c3315e99c9c635a1b59280e30103}{active\_component}}\ =\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\_NONE}};}
+\DoxyCodeLine{00096\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{CoordinateActiveComponent}}\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ae3976734574f1a82de4eb3caebc478fb}{hit\_component}}\ =\ \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\_NONE}};}
+\DoxyCodeLine{00097\ }
+\DoxyCodeLine{00098\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a87d50697418e84e2220fc525c139bb86}{coord\_scale\_vec}};}
+\DoxyCodeLine{00099\ \};}
+\DoxyCodeLine{00100\ }
+\DoxyCodeLine{00101\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00102\ }
+\DoxyCodeLine{00103\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

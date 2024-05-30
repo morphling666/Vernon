@@ -1,0 +1,80 @@
+\doxysection{Vernon\+::Transition\+Table\+Storage\texorpdfstring{$<$}{<} State\+Type \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_transition_table_storage}{}\label{class_vernon_1_1_transition_table_storage}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+
+
+{\ttfamily \#include $<$finite\+\_\+state\+\_\+machine.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_ae7843c4b1df80532b51c3b55a80708ee}{transition}} (State\+Type current\+\_\+state, const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&event, State\+Type next\+\_\+state, std\+::function$<$ bool(Args...)$>$ guard)
+\item 
+State\+Type \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_a93497cd74d7caab212bdbd4d00e0ea93}{step}} (State\+Type fsm\+\_\+state, const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&event, Args \&\&...args)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_transition_table_storage_a70689873826e556ab2edb7d3797d8c79}{Transition\+Table\+Storage}} ()
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_a544fa76986fb9201b0ed5e58992ddecf}{transition}} (State\+Type current\+\_\+state, std\+::function$<$ void()$>$ enter, std\+::function$<$ State\+Type(const std\+::any \&)$>$ trans, std\+::function$<$ void()$>$ exit)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\State\+Type \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_a64bf33741921cfa95f2720311776d0ac}{step}} (State\+Type fsm\+\_\+state, const Event\+Type \&event)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Transition\+Table\+Storage}} \& \mbox{\hyperlink{class_vernon_1_1_transition_table_storage_af28919dfdc64d9ae8f3657a51e3dcd94}{instance}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_transition_table_storage_a70689873826e556ab2edb7d3797d8c79}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}!TransitionTableStorage@{TransitionTableStorage}}
+\index{TransitionTableStorage@{TransitionTableStorage}!Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{TransitionTableStorage()}{TransitionTableStorage()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_transition_table_storage_a70689873826e556ab2edb7d3797d8c79} 
+template$<$typename State\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Vernon\+::\+Transition\+Table\+Storage}}$<$ State\+Type $>$\+::\+Transition\+Table\+Storage (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_transition_table_storage_af28919dfdc64d9ae8f3657a51e3dcd94}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}!instance@{instance}}
+\index{instance@{instance}!Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{instance()}{instance()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_transition_table_storage_af28919dfdc64d9ae8f3657a51e3dcd94} 
+template$<$typename State\+Type $>$ \\
+static \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Transition\+Table\+Storage}} \& \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Vernon\+::\+Transition\+Table\+Storage}}$<$ State\+Type $>$\+::instance (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_transition_table_storage_a93497cd74d7caab212bdbd4d00e0ea93}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}!step@{step}}
+\index{step@{step}!Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{step()}{step()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_transition_table_storage_a93497cd74d7caab212bdbd4d00e0ea93} 
+template$<$typename State\+Type $>$ \\
+State\+Type \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Vernon\+::\+Transition\+Table\+Storage}}$<$ State\+Type $>$\+::step (\begin{DoxyParamCaption}\item[{State\+Type}]{fsm\+\_\+state}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&}]{event}{, }\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_transition_table_storage_a64bf33741921cfa95f2720311776d0ac}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}!step@{step}}
+\index{step@{step}!Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{step()}{step()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_transition_table_storage_a64bf33741921cfa95f2720311776d0ac} 
+template$<$typename State\+Type $>$ \\
+template$<$typename Event\+Type $>$ \\
+State\+Type \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Vernon\+::\+Transition\+Table\+Storage}}$<$ State\+Type $>$\+::step (\begin{DoxyParamCaption}\item[{State\+Type}]{fsm\+\_\+state}{, }\item[{const Event\+Type \&}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_transition_table_storage_ae7843c4b1df80532b51c3b55a80708ee}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}!transition@{transition}}
+\index{transition@{transition}!Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{transition()}{transition()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_transition_table_storage_ae7843c4b1df80532b51c3b55a80708ee} 
+template$<$typename State\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Vernon\+::\+Transition\+Table\+Storage}}$<$ State\+Type $>$\+::transition (\begin{DoxyParamCaption}\item[{State\+Type}]{current\+\_\+state}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_event}{Event}} \&}]{event}{, }\item[{State\+Type}]{next\+\_\+state}{, }\item[{std\+::function$<$ bool(Args...)$>$}]{guard}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_transition_table_storage_a544fa76986fb9201b0ed5e58992ddecf}\index{Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}!transition@{transition}}
+\index{transition@{transition}!Vernon::TransitionTableStorage$<$ StateType $>$@{Vernon::TransitionTableStorage$<$ StateType $>$}}
+\doxysubsubsection{\texorpdfstring{transition()}{transition()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_transition_table_storage_a544fa76986fb9201b0ed5e58992ddecf} 
+template$<$typename State\+Type $>$ \\
+template$<$typename Event\+Type $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_transition_table_storage}{Vernon\+::\+Transition\+Table\+Storage}}$<$ State\+Type $>$\+::transition (\begin{DoxyParamCaption}\item[{State\+Type}]{current\+\_\+state}{, }\item[{std\+::function$<$ void()$>$}]{enter}{, }\item[{std\+::function$<$ State\+Type(const std\+::any \&)$>$}]{trans}{, }\item[{std\+::function$<$ void()$>$}]{exit}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{finite__state__machine_8h}{finite\+\_\+state\+\_\+machine.\+h}}\item 
+Vernon/utils/\mbox{\hyperlink{fsm_8h}{fsm.\+h}}\end{DoxyCompactItemize}

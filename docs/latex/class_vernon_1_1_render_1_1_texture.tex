@@ -1,0 +1,218 @@
+\doxysection{Vernon\+::Render\+::Texture\texorpdfstring{$<$}{<} DIM \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_render_1_1_texture}{}\label{class_vernon_1_1_render_1_1_texture}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+
+
+{\ttfamily \#include $<$texture.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a1ecb11f89f2b0b1c6a4b3ff6130f11f9}{Texture}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a18f18a3a68cdcec9201a3a56ff408797}{Texture}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}} \&texture)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}} \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a62a653745635d09859bc0b1f84c6eae1}{operator=}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}} \&texture)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{create\+Texture}} (GLsizei texture\+\_\+size\mbox{[}DIM\mbox{]})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a9de427edee1b0e5ca1633f2100aef114}{create\+Texture}} (const Eigen\+::\+Vector3f \&color)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ac609565f38c09ae390b64ba1c6a615d8}{create\+Texture}} (const std\+::string \&texture\+\_\+path, GLenum format, GLenum type)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a981f6fd73f06b8da3a3a5673a5c6e743}{create\+Texture}} (uint8\+\_\+t \texorpdfstring{$\ast$}{*}data, size\+\_\+t data\+\_\+bytes, GLenum format, GLenum type)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af543ddeab620debb0c8e9102e3d02cef}{create\+Texture}} (const cv\+::\+Mat \&img)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_adce2b110a9ab1a4b246a5fc770e15ae5}{create\+Texture}} (const std\+::string \&texture\+\_\+path, GLenum format, GLenum type, std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTexture\+Parameter}} $>$ \&params)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae6ec20628a5430ef6157f5404fefa625}{create\+Texture}} (uint8\+\_\+t \texorpdfstring{$\ast$}{*}data, size\+\_\+t data\+\_\+bytes, GLenum format, GLenum type, std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTexture\+Parameter}} $>$ \&params)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa404719e46a021a567c5c23f51323c11}{bind\+Texture}} (GLenum sampler\+\_\+targe)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{release\+Texture}} ()
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af32fc5aa0a68eebe92600b14de6604ef}{valid}} () const
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb}{texture\+Id}} () const
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae1091c50af8d2cff9153ea3093f3d5f4}{\texorpdfstring{$\sim$}{\string~}\+Texture}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a623c615fd5ff0dfbc6f04978593ac8a1}{bind\+Texture}} (GLenum target, GLenum targe\+Type, GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb}{texture\+Id}})
+\item 
+static void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_adf6dc78558a2022c65852974b113d351}{release\+Resource}} (GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\+\_\+id}})
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\+\_\+valid}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\+\_\+id}}
+\item 
+GLenum \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\+\_\+target}}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTexture\+Parameter}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\+\_\+list}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a1ecb11f89f2b0b1c6a4b3ff6130f11f9}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!Texture@{Texture}}
+\index{Texture@{Texture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{Texture()}{Texture()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a1ecb11f89f2b0b1c6a4b3ff6130f11f9} 
+template$<$int DIM = 2$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::\+Texture (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a18f18a3a68cdcec9201a3a56ff408797}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!Texture@{Texture}}
+\index{Texture@{Texture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{Texture()}{Texture()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a18f18a3a68cdcec9201a3a56ff408797} 
+template$<$int DIM = 2$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::\+Texture (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}}$<$ DIM $>$ \&}]{texture}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_ae1091c50af8d2cff9153ea3093f3d5f4}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!````~Texture@{\texorpdfstring{$\sim$}{\string~}Texture}}
+\index{````~Texture@{\texorpdfstring{$\sim$}{\string~}Texture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Texture()}{\string~Texture()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_ae1091c50af8d2cff9153ea3093f3d5f4} 
+template$<$int DIM = 2$>$ \\
+virtual \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::\texorpdfstring{$\sim$}{\string~}\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}} (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [virtual]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_texture_aa404719e46a021a567c5c23f51323c11}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!bindTexture@{bindTexture}}
+\index{bindTexture@{bindTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{bindTexture()}{bindTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_aa404719e46a021a567c5c23f51323c11} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::bind\+Texture (\begin{DoxyParamCaption}\item[{GLenum}]{sampler\+\_\+targe}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a623c615fd5ff0dfbc6f04978593ac8a1}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!bindTexture@{bindTexture}}
+\index{bindTexture@{bindTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{bindTexture()}{bindTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a623c615fd5ff0dfbc6f04978593ac8a1} 
+template$<$int DIM = 2$>$ \\
+static void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::bind\+Texture (\begin{DoxyParamCaption}\item[{GLenum}]{target}{, }\item[{GLenum}]{targe\+Type}{, }\item[{GLuint}]{texture\+Id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_af543ddeab620debb0c8e9102e3d02cef}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [1/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_af543ddeab620debb0c8e9102e3d02cef} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{const cv\+::\+Mat \&}]{img}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a9de427edee1b0e5ca1633f2100aef114}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [2/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a9de427edee1b0e5ca1633f2100aef114} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector3f \&}]{color}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_ac609565f38c09ae390b64ba1c6a615d8}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [3/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_ac609565f38c09ae390b64ba1c6a615d8} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{texture\+\_\+path}{, }\item[{GLenum}]{format}{, }\item[{GLenum}]{type}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_adce2b110a9ab1a4b246a5fc770e15ae5}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [4/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_adce2b110a9ab1a4b246a5fc770e15ae5} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{texture\+\_\+path}{, }\item[{GLenum}]{format}{, }\item[{GLenum}]{type}{, }\item[{std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTexture\+Parameter}} $>$ \&}]{params}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [5/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{GLsizei}]{texture\+\_\+size}{\mbox{[}\+DIM\mbox{]}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a981f6fd73f06b8da3a3a5673a5c6e743}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [6/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a981f6fd73f06b8da3a3a5673a5c6e743} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{uint8\+\_\+t \texorpdfstring{$\ast$}{*}}]{data}{, }\item[{size\+\_\+t}]{data\+\_\+bytes}{, }\item[{GLenum}]{format}{, }\item[{GLenum}]{type}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_ae6ec20628a5430ef6157f5404fefa625}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!createTexture@{createTexture}}
+\index{createTexture@{createTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{createTexture()}{createTexture()}\hspace{0.1cm}{\footnotesize\ttfamily [7/7]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_ae6ec20628a5430ef6157f5404fefa625} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::create\+Texture (\begin{DoxyParamCaption}\item[{uint8\+\_\+t \texorpdfstring{$\ast$}{*}}]{data}{, }\item[{size\+\_\+t}]{data\+\_\+bytes}{, }\item[{GLenum}]{format}{, }\item[{GLenum}]{type}{, }\item[{std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTexture\+Parameter}} $>$ \&}]{params}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a62a653745635d09859bc0b1f84c6eae1}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!operator=@{operator=}}
+\index{operator=@{operator=}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{operator=()}{operator=()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a62a653745635d09859bc0b1f84c6eae1} 
+template$<$int DIM = 2$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}} \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::operator= (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}}$<$ DIM $>$ \&}]{texture}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_adf6dc78558a2022c65852974b113d351}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!releaseResource@{releaseResource}}
+\index{releaseResource@{releaseResource}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{releaseResource()}{releaseResource()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_adf6dc78558a2022c65852974b113d351} 
+template$<$int DIM = 2$>$ \\
+static void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::release\+Resource (\begin{DoxyParamCaption}\item[{GLuint}]{texture\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!releaseTexture@{releaseTexture}}
+\index{releaseTexture@{releaseTexture}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{releaseTexture()}{releaseTexture()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467} 
+template$<$int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::release\+Texture (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!textureId@{textureId}}
+\index{textureId@{textureId}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{textureId()}{textureId()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb} 
+template$<$int DIM = 2$>$ \\
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::texture\+Id (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_af32fc5aa0a68eebe92600b14de6604ef}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!valid@{valid}}
+\index{valid@{valid}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{valid()}{valid()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_af32fc5aa0a68eebe92600b14de6604ef} 
+template$<$int DIM = 2$>$ \\
+bool \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::valid (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!\_valid@{\_valid}}
+\index{\_valid@{\_valid}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{\_valid}{\_valid}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc} 
+template$<$int DIM = 2$>$ \\
+bool \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::\+\_\+valid\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!param\_list@{param\_list}}
+\index{param\_list@{param\_list}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{param\_list}{param\_list}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b} 
+template$<$int DIM = 2$>$ \\
+std\+::vector$<$\mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTexture\+Parameter}}$>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::param\+\_\+list\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!texture\_id@{texture\_id}}
+\index{texture\_id@{texture\_id}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{texture\_id}{texture\_id}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3} 
+template$<$int DIM = 2$>$ \\
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::texture\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}\index{Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}!texture\_target@{texture\_target}}
+\index{texture\_target@{texture\_target}!Vernon::Render::Texture$<$ DIM $>$@{Vernon::Render::Texture$<$ DIM $>$}}
+\doxysubsubsection{\texorpdfstring{texture\_target}{texture\_target}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f} 
+template$<$int DIM = 2$>$ \\
+GLenum \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Vernon\+::\+Render\+::\+Texture}}$<$ DIM $>$\+::texture\+\_\+target\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/render/\mbox{\hyperlink{texture_8h}{texture.\+h}}\end{DoxyCompactItemize}

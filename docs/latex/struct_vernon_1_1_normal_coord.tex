@@ -1,0 +1,104 @@
+\doxysection{Vernon\+::Normal\+Coord Struct Reference}
+\hypertarget{struct_vernon_1_1_normal_coord}{}\label{struct_vernon_1_1_normal_coord}\index{Vernon::NormalCoord@{Vernon::NormalCoord}}
+
+
+{\ttfamily \#include $<$mesh.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_normal_coord_afdaf701aaf6b76dc713bb88e1b3c04bf}{Normal\+Coord}} ()
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{struct_vernon_1_1_normal_coord_a3e27f96c57351e427cd9203cd9e6672b}{uv}} (Eigen\+::\+Vector3f \&tangent)
+\begin{DoxyCompactList}\small\item\em calculate factor of e1 and e2 \end{DoxyCompactList}\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static \mbox{\hyperlink{struct_vernon_1_1_normal_coord}{Normal\+Coord}} \mbox{\hyperlink{struct_vernon_1_1_normal_coord_ad550c3635b7ff1e2b726752af78293db}{rotation\+To\+Normal}} (\mbox{\hyperlink{struct_vernon_1_1_normal_coord}{Normal\+Coord}} \&coord, Eigen\+::\+Vector3f \&target\+\_\+normal)
+\begin{DoxyCompactList}\small\item\em rotate normal coord to target normal \end{DoxyCompactList}\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_normal_coord_aa196e7958fae829f3e3dd46fbb829729}{e1}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_normal_coord_a38fa284f98aefc5429b311f883c7ba85}{e2}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_normal_coord_af7f15efcbb077f487ed463990b76fd79}{n}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{struct_vernon_1_1_normal_coord_afdaf701aaf6b76dc713bb88e1b3c04bf}\index{Vernon::NormalCoord@{Vernon::NormalCoord}!NormalCoord@{NormalCoord}}
+\index{NormalCoord@{NormalCoord}!Vernon::NormalCoord@{Vernon::NormalCoord}}
+\doxysubsubsection{\texorpdfstring{NormalCoord()}{NormalCoord()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_normal_coord_afdaf701aaf6b76dc713bb88e1b3c04bf} 
+Vernon\+::\+Normal\+Coord\+::\+Normal\+Coord (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{struct_vernon_1_1_normal_coord_ad550c3635b7ff1e2b726752af78293db}\index{Vernon::NormalCoord@{Vernon::NormalCoord}!rotationToNormal@{rotationToNormal}}
+\index{rotationToNormal@{rotationToNormal}!Vernon::NormalCoord@{Vernon::NormalCoord}}
+\doxysubsubsection{\texorpdfstring{rotationToNormal()}{rotationToNormal()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_normal_coord_ad550c3635b7ff1e2b726752af78293db} 
+\mbox{\hyperlink{struct_vernon_1_1_normal_coord}{Normal\+Coord}} Vernon\+::\+Normal\+Coord\+::rotation\+To\+Normal (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{struct_vernon_1_1_normal_coord}{Normal\+Coord}} \&}]{coord}{, }\item[{Eigen\+::\+Vector3f \&}]{target\+\_\+normal}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [static]}}
+
+
+
+rotate normal coord to target normal 
+
+
+\begin{DoxyParams}{Parameters}
+{\em coord} & source coord \\
+\hline
+{\em target\+\_\+normal} & rotate target \\
+\hline
+\end{DoxyParams}
+\begin{DoxyReturn}{Returns}
+normal coord after rotation 
+\end{DoxyReturn}
+\Hypertarget{struct_vernon_1_1_normal_coord_a3e27f96c57351e427cd9203cd9e6672b}\index{Vernon::NormalCoord@{Vernon::NormalCoord}!uv@{uv}}
+\index{uv@{uv}!Vernon::NormalCoord@{Vernon::NormalCoord}}
+\doxysubsubsection{\texorpdfstring{uv()}{uv()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_normal_coord_a3e27f96c57351e427cd9203cd9e6672b} 
+Eigen\+::\+Vector2f Vernon\+::\+Normal\+Coord\+::uv (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector3f \&}]{tangent}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+calculate factor of e1 and e2 
+
+
+\begin{DoxyParams}{Parameters}
+{\em tangent} & tangent plane vector \\
+\hline
+\end{DoxyParams}
+\begin{DoxyReturn}{Returns}
+uv factor of tangent 
+\end{DoxyReturn}
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1_normal_coord_aa196e7958fae829f3e3dd46fbb829729}\index{Vernon::NormalCoord@{Vernon::NormalCoord}!e1@{e1}}
+\index{e1@{e1}!Vernon::NormalCoord@{Vernon::NormalCoord}}
+\doxysubsubsection{\texorpdfstring{e1}{e1}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_normal_coord_aa196e7958fae829f3e3dd46fbb829729} 
+Eigen\+::\+Vector3f Vernon\+::\+Normal\+Coord\+::e1}
+
+\Hypertarget{struct_vernon_1_1_normal_coord_a38fa284f98aefc5429b311f883c7ba85}\index{Vernon::NormalCoord@{Vernon::NormalCoord}!e2@{e2}}
+\index{e2@{e2}!Vernon::NormalCoord@{Vernon::NormalCoord}}
+\doxysubsubsection{\texorpdfstring{e2}{e2}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_normal_coord_a38fa284f98aefc5429b311f883c7ba85} 
+Eigen\+::\+Vector3f Vernon\+::\+Normal\+Coord\+::e2}
+
+\Hypertarget{struct_vernon_1_1_normal_coord_af7f15efcbb077f487ed463990b76fd79}\index{Vernon::NormalCoord@{Vernon::NormalCoord}!n@{n}}
+\index{n@{n}!Vernon::NormalCoord@{Vernon::NormalCoord}}
+\doxysubsubsection{\texorpdfstring{n}{n}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_normal_coord_af7f15efcbb077f487ed463990b76fd79} 
+Eigen\+::\+Vector3f Vernon\+::\+Normal\+Coord\+::n}
+
+
+
+The documentation for this struct was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/mesh/\mbox{\hyperlink{mesh_8h}{mesh.\+h}}\item 
+Vernon/geometry/mesh/\mbox{\hyperlink{mesh_8cpp}{mesh.\+cpp}}\end{DoxyCompactItemize}

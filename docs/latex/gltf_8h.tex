@@ -1,0 +1,126 @@
+\doxysection{Vernon/scene/gltf.h File Reference}
+\hypertarget{gltf_8h}{}\label{gltf_8h}\index{Vernon/scene/gltf.h@{Vernon/scene/gltf.h}}
+{\ttfamily \#include "{}scene/scene.\+h"{}}\newline
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$fstream$>$}\newline
+{\ttfamily \#include $<$json/json.\+h$>$}\newline
+{\ttfamily \#include $<$string$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene}{Vernon\+::\+GLTFScene}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{Vernon\+::\+GLTFNode}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_texture_info}{Vernon\+::\+Texture\+Info}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness}{Vernon\+::\+PBRMetallic\+Roughness}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_normal_texture_info}{Vernon\+::\+Normal\+Texture\+Info}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_occlusion_texture_info}{Vernon\+::\+Occlusion\+Texture\+Info}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material}{Vernon\+::\+GLTFMaterial}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_attribute}{Vernon\+::\+Attribute}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_primitive}{Vernon\+::\+GLTFPrimitive}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh}{Vernon\+::\+GLTFMesh}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture}{Vernon\+::\+GLTFTexture}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_image}{Vernon\+::\+GLTFImage}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor}{Vernon\+::\+GLTFAccessor}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_buffer_view}{Vernon\+::\+GLTFBuffer\+View}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler}{Vernon\+::\+GLTFSampler}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin}{Vernon\+::\+GLTFSkin}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_animation_channel}{Vernon\+::\+Animation\+Channel}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_animation_sampler}{Vernon\+::\+Animation\+Sampler}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation}{Vernon\+::\+GLTFAnimation}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_header}{Vernon\+::\+GLTFHeader}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_chunk}{Vernon\+::\+GLTFChunk}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_g_l_t_f}{Vernon\+::\+GLTF}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{gltf_8h_ade707d57cff5fee666ba8c9b5b15bea9}{MAX\+\_\+\+ATTR\+\_\+\+NUM}}~4
+\item 
+\#define \mbox{\hyperlink{gltf_8h_ab713b66c4aea19f82625b739eb523993}{GLTF\+\_\+\+MAGIC\+\_\+\+NUMBER}}~0x46546\+C67
+\item 
+\#define \mbox{\hyperlink{gltf_8h_ad12f17c80dc9d95ab4dfaf94f66d8ff1}{GLTF\+\_\+\+CHUNK\+\_\+\+JSON\+\_\+\+TYPE}}~0x4\+E4\+F534A
+\item 
+\#define \mbox{\hyperlink{gltf_8h_ac96736150e9cdb0e2a4a1f13c604921a}{GLTF\+\_\+\+CHUNK\+\_\+\+BIN\+\_\+\+TYPE}}~0x004\+E4942
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84e}{Vernon\+::\+Alpha\+Mode\+Type}} \{ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84eaf053313c457682a6fd004f116d7b6a41}{Vernon\+::\+OPAQUE\+\_\+\+MODE}}
+, \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84eaef20da5e5b2f1fe938a4a3f3e70d0518}{Vernon\+::\+MASK\+\_\+\+MODE}}
+, \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84ea90b5e2b11bb386705c12d748a6bd0363}{Vernon\+::\+BLEND\+\_\+\+MODE}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1}{Vernon\+::\+Accessor\+Data\+Type}} \{ \newline
+\mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a4388d30d15acbcada3a42986664b7388}{Vernon\+::\+SCALAR}}
+, \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a47907e04f03454cce17a7901e6802b67}{Vernon\+::\+VEC2}}
+, \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a72b0719a9b53303cb890713196282870}{Vernon\+::\+VEC3}}
+, \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1aa137c3e59e017a8693981dd7950fb728}{Vernon\+::\+VEC4}}
+, \newline
+\mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a1fc08dbfb6a04e54fcff4f78c3fc705d}{Vernon\+::\+MAT2}}
+, \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a413afab1cd7926a86ad673c506a3c0cb}{Vernon\+::\+MAT3}}
+, \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a6294c9830007f022893ad3f256ea8a9f}{Vernon\+::\+MAT4}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053}{Vernon\+::\+Accessor\+Component\+Type}} \{ \newline
+\mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a33aac74ebd357f1708ff388768ae7f2d}{Vernon\+::\+BYTE}}
+, \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a44dd3ab7a21e51c61f617164cf6f1721}{Vernon\+::\+UNSIGNED\+\_\+\+BYTE}}
+, \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a21a145ef83ad1a4a4cc7425bb5c34135}{Vernon\+::\+SHORT}}
+, \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a0db5aa4c97420ea4ae3e062dd8e1cbca}{Vernon\+::\+UNSIGNED\+\_\+\+SHORT}}
+, \newline
+\mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a592eed7459a8da22df4eccd1288a73f3}{Vernon\+::\+UNSIGNED\+\_\+\+INT}}
+, \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053aea45315964ddf3227e11e72be98fc00f}{Vernon\+::\+FLOAT}}
+ \}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{gltf_8h_ac96736150e9cdb0e2a4a1f13c604921a}\index{gltf.h@{gltf.h}!GLTF\_CHUNK\_BIN\_TYPE@{GLTF\_CHUNK\_BIN\_TYPE}}
+\index{GLTF\_CHUNK\_BIN\_TYPE@{GLTF\_CHUNK\_BIN\_TYPE}!gltf.h@{gltf.h}}
+\doxysubsubsection{\texorpdfstring{GLTF\_CHUNK\_BIN\_TYPE}{GLTF\_CHUNK\_BIN\_TYPE}}
+{\footnotesize\ttfamily \label{gltf_8h_ac96736150e9cdb0e2a4a1f13c604921a} 
+\#define GLTF\+\_\+\+CHUNK\+\_\+\+BIN\+\_\+\+TYPE~0x004\+E4942}
+
+\Hypertarget{gltf_8h_ad12f17c80dc9d95ab4dfaf94f66d8ff1}\index{gltf.h@{gltf.h}!GLTF\_CHUNK\_JSON\_TYPE@{GLTF\_CHUNK\_JSON\_TYPE}}
+\index{GLTF\_CHUNK\_JSON\_TYPE@{GLTF\_CHUNK\_JSON\_TYPE}!gltf.h@{gltf.h}}
+\doxysubsubsection{\texorpdfstring{GLTF\_CHUNK\_JSON\_TYPE}{GLTF\_CHUNK\_JSON\_TYPE}}
+{\footnotesize\ttfamily \label{gltf_8h_ad12f17c80dc9d95ab4dfaf94f66d8ff1} 
+\#define GLTF\+\_\+\+CHUNK\+\_\+\+JSON\+\_\+\+TYPE~0x4\+E4\+F534A}
+
+\Hypertarget{gltf_8h_ab713b66c4aea19f82625b739eb523993}\index{gltf.h@{gltf.h}!GLTF\_MAGIC\_NUMBER@{GLTF\_MAGIC\_NUMBER}}
+\index{GLTF\_MAGIC\_NUMBER@{GLTF\_MAGIC\_NUMBER}!gltf.h@{gltf.h}}
+\doxysubsubsection{\texorpdfstring{GLTF\_MAGIC\_NUMBER}{GLTF\_MAGIC\_NUMBER}}
+{\footnotesize\ttfamily \label{gltf_8h_ab713b66c4aea19f82625b739eb523993} 
+\#define GLTF\+\_\+\+MAGIC\+\_\+\+NUMBER~0x46546\+C67}
+
+\Hypertarget{gltf_8h_ade707d57cff5fee666ba8c9b5b15bea9}\index{gltf.h@{gltf.h}!MAX\_ATTR\_NUM@{MAX\_ATTR\_NUM}}
+\index{MAX\_ATTR\_NUM@{MAX\_ATTR\_NUM}!gltf.h@{gltf.h}}
+\doxysubsubsection{\texorpdfstring{MAX\_ATTR\_NUM}{MAX\_ATTR\_NUM}}
+{\footnotesize\ttfamily \label{gltf_8h_ade707d57cff5fee666ba8c9b5b15bea9} 
+\#define MAX\+\_\+\+ATTR\+\_\+\+NUM~4}
+

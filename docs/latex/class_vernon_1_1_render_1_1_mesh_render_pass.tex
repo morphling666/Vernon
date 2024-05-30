@@ -1,0 +1,506 @@
+\doxysection{Vernon\+::Render\+::Mesh\+Render\+Pass Class Reference}
+\hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass}{}\label{class_vernon_1_1_render_1_1_mesh_render_pass}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+
+
+{\ttfamily \#include $<$mesh\+\_\+render\+\_\+pass.\+h$>$}
+
+Inheritance diagram for Vernon\+::Render\+::Mesh\+Render\+Pass\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=4.000000cm]{class_vernon_1_1_render_1_1_mesh_render_pass}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4142e7e82803eba21a959b6a1c852489}{Mesh\+Render\+Pass}} (\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} \texorpdfstring{$\ast$}{*}\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}}, int mode=\mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\+\_\+\+FACE}})
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ad2a4ce9667d6ca7c94d43a95bd8c9685}{Mesh\+Render\+Pass}} (const std\+::string\+\_\+view \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}}, \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} \texorpdfstring{$\ast$}{*}\mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}}, int mode=\mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\+\_\+\+FACE}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a635b4757e90a7b90e5ad0d77486b1466}{update\+Render\+Info}} (int update\+\_\+mode)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ab27cdb279ce6ba2f3154730977982395}{render}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene) override
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7487d9f17cf59ca264aba88a43f5026c}{render\+Face}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4f7e8ca0b2991c7d2b790efe24d7dd5e}{render\+Flatten\+Face}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aa4fdaf09d4081a3d65fbdc43f04f5961}{render\+Edge}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a5c35bcd1d8d77cbef9cae18e22f8f208}{render\+Vertex}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aa2de963e9becb6a709f10db8e073b290}{render\+Normal}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ab3cf5a61d5048389b402c061e2c5ce95}{render\+Geodesic}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aca4f64fb3278c568df5c87a88ab793fd}{render\+Silhouette}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_abe01424ac50ace58e7ae07072ae11c66}{render\+Shadow}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7d379ba70404551df3c7e3bee9da5bf1}{render\+Gbuffer}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_abbcc3835569fc7681ca1f7b7f4138635}{hightlight\+Vertices}} (std\+::unordered\+\_\+set$<$ int $>$ \&v\+\_\+id, const Eigen\+::\+Vector3f \&color, \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a2ffa01989f8857d8f0cc3c49fbded50f}{hightlight\+Edges}} (std\+::unordered\+\_\+set$<$ uint64\+\_\+t $>$ \&e\+\_\+id, const Eigen\+::\+Vector3f \&color, \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a1b5ed80b2796359d215279b887a0314c}{hightlight\+Faces}} (std\+::unordered\+\_\+set$<$ int $>$ \&f\+\_\+id, const Eigen\+::\+Vector3f \&color, \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ab66ecba9eca3aa1c16eab2fd8bc8ab57}{set\+MVP}} (const Eigen\+::\+Matrix4f \&MVP)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a80b3a397e5cc32ceb30cb9345f0971db}{set\+GBuffer}} (\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}} \&buffer)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a3a3b874c523dee4148398c0c87b3dc5d}{set\+Shadow\+Map}} (GLuint \&tex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a792d4b40ce4c8804a36b547ab3d38bc0}{set\+Render\+Mode}} (int mode)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac85dc97e17e6bd71dea4c4ff76e27187}{set\+GI}} (bool enable\+\_\+gi)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ae08d008ac6716736de2986091656684b}{prepare\+Runtime\+Resource}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a51d5293d17b6c094e09f4e5068e1690a}{prepare\+Flatten\+Runtime\+Resource}} ()
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::vector$<$ int $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aba8c67797824ced7c174462f3c153dfe}{get\+Triangle\+Index\+Buffer}} ()
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::vector$<$ int $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ad2f1c6abc092e8038566b56d937a8326}{get\+Flatten\+Triangle\+Index\+Buffer}} ()
+\item 
+GLuint \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a561ffc3ad3848cbb43b890a74fac047d}{vertex\+Array\+Buffer}} ()
+\item 
+GLuint \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a9f25184830f1eb50b2607ace5b33109e}{data\+Buffer}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_render_1_1_object_render_pass}{Vernon\+::\+Render\+::\+Object\+Render\+Pass}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_object_render_pass_a84c7eed4241a409b1ae3011e363e2211}{Object\+Render\+Pass}} (const std\+::string\+\_\+view \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}})
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass}{Vernon\+::\+Render\+::\+Render\+Pass}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a01b59b96e2548f5bbf2d8d1eebcbb84c}{Render\+Pass}} (const std\+::string\+\_\+view \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}})
+\item 
+std\+::string\+\_\+view \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a26d90c35c15c8509d25c370c840b5cf9}{attach\+Shader}} (const std\+::string \&vert, const std\+::string \&frag)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ac006159bee8de6e0943ea033bcbfa261}{allocate\+Vertex\+Buffer}} (int vertex\+\_\+size, int size\+\_\+per\+\_\+vertex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a02863f40edb337618918dd189c199e3f}{allocate\+Element\+Buffer}} (int elem\+\_\+size)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ae15f4b3fdb483cad2d045ad6332d5eb3}{commit\+To\+Vertex\+Buffer}} (int slot\+\_\+id, const \mbox{\hyperlink{struct_vernon_1_1_render_1_1_uniform_attribute}{Uniform\+Attribute}} \&attr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a941e95f33130abe4e471d238d7c2cb1a}{add\+Attribute}} (const \mbox{\hyperlink{struct_vernon_1_1_render_1_1_uniform_attribute}{Uniform\+Attribute}} \&attr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a813df313c7957a7c943dc88a4a6b3b6f}{delete\+Attribute}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aa93b07b8a917709093550ac61138bca4}{name}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a892d9ec5aab6aaecf886de9ce13d6c54}{commit\+To\+Element\+Buffer}} (int slot\+\_\+id, int value)
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_af3f816f1012f20882c371306c487fbaa}{resource\+Release}} ()
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a89ae3a4ec8ddb302c72add8d29bb7182}{\texorpdfstring{$\sim$}{\string~}\+Render\+Pass}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::function$<$ void(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*})$>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aad5b6c105da38918d795aadbc5d53286}{render\+\_\+face\+\_\+func}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_af52a59b38b14e4ce83a8afedc67f0b09}{init\+Shader}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac138de2f2c70cc29895263b73df48c0a}{find\+Silhouette}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\begin{DoxyCompactList}\small\item\em find silhouette in mesh and write to silhouette buffer \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a12b68e19244c8c3012cd0974dcd2ca9e}{update\+Whole\+Mesh\+Render\+Info}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}{mesh}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ae7eb562f68723a08c028bc151da01486}{vertex\+\_\+hightlight\+\_\+shader}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_abf32e1f9418fcc855892bb92f7c323c0}{edge\+\_\+hightlight\+\_\+shader}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a81d531f0e347082ecd46e8e65ef17e13}{face\+\_\+hightlight\+\_\+shader}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a30bcc824ddd984c5f91230d2d5b7a612}{VAO}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ac4ff0047f9686b53f850b730763d168e}{VBO}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a0a64273ff780a5fa3d40556c55e7dfa4}{edge\+\_\+shader}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a4aef0005fad25cd1c796d38320488892}{vertex\+\_\+shader}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ae916ee69a3afde9528887038c2ff1d94}{Global\+Illumion\+Shader}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_afc7ea316e1b2f340d27d9f19ae9f19ca}{global\+Illumination}} = false
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_ad73e5842be0c58e4b42a73598a385bf9}{render\+\_\+mode}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7afa85aafc0fbe27ffc588d2f51a12a6}{shadow\+\_\+map}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a530132d64060df2bfc995abd14d28364}{light\+MVP}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a22626aa993ef196147d4fd32c3961c7f}{gbuffer}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_af7664a692704124120d7eabad9328e5c}{render\+\_\+buffer}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_aae518f4ee4883e74fffeed01e8711209}{flatten\+\_\+render\+\_\+buffer}}
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a21dcb432cc473c1892ffeac3930ab645}{silhouette}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::vector$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a7d1e89d0ec911f10e42eb303d1d2b3c4}{triangle\+\_\+index\+\_\+buffer}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::vector$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass_a1c2fb032fea9a413b68780fa40d7022b}{triangle\+\_\+index\+\_\+flatten\+\_\+buffer}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass}{Vernon\+::\+Render\+::\+Render\+Pass}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a0e814c8dc1921abe22bf4ba0447da091}{shader}}
+\item 
+std\+::string\+\_\+view \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ad8757fb768a15584b3fc6556e727deb0}{pass\+\_\+name}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{struct_vernon_1_1_render_1_1_uniform_attribute}{Uniform\+Attribute}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ac56e9e248f1590527a36acb63d78f897}{uniform\+\_\+attribute}}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_vertex_attribute}{Vertex\+Attribute}} $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a6defe1922c4ff6ef26f8b988ff320987}{vertex\+\_\+attribute}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ae39c4643cdf7bd0143d77deb7044e9bd}{vertex\+\_\+buffer}}
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ae2d97e6162f8c6ff4e72d0e34b9d7b6d}{element\+\_\+buffer}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_aca5630f825388f52dd6f7221fb05434d}{vertex\+\_\+num}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_abe559a82d9b6e59b9ae30cc1fd06931f}{num\+\_\+per\+\_\+vertex}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_render_a3aab8f264a8694e001d1491959c5da3a}{Render\+Status}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a58fb23df163111caaee167eaa6dd21a2}{status}}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_a7b3e40c29271a7e117cd6b8e5cf026f5}{node\+\_\+name}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_af3994d4426b9b58ff561d4d4004df9e2}{index}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a4142e7e82803eba21a959b6a1c852489}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!MeshRenderPass@{MeshRenderPass}}
+\index{MeshRenderPass@{MeshRenderPass}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{MeshRenderPass()}{MeshRenderPass()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a4142e7e82803eba21a959b6a1c852489} 
+Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::\+Mesh\+Render\+Pass (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} \texorpdfstring{$\ast$}{*}}]{mesh}{, }\item[{int}]{mode}{ = {\ttfamily \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\+\_\+\+FACE}}}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ad2a4ce9667d6ca7c94d43a95bd8c9685}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!MeshRenderPass@{MeshRenderPass}}
+\index{MeshRenderPass@{MeshRenderPass}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{MeshRenderPass()}{MeshRenderPass()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ad2a4ce9667d6ca7c94d43a95bd8c9685} 
+Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::\+Mesh\+Render\+Pass (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{name}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}} \texorpdfstring{$\ast$}{*}}]{mesh}{, }\item[{int}]{mode}{ = {\ttfamily \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\+\_\+\+FACE}}}}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a9f25184830f1eb50b2607ace5b33109e}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!dataBuffer@{dataBuffer}}
+\index{dataBuffer@{dataBuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{dataBuffer()}{dataBuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a9f25184830f1eb50b2607ace5b33109e} 
+GLuint \& Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::data\+Buffer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ac138de2f2c70cc29895263b73df48c0a}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!findSilhouette@{findSilhouette}}
+\index{findSilhouette@{findSilhouette}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{findSilhouette()}{findSilhouette()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ac138de2f2c70cc29895263b73df48c0a} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::find\+Silhouette (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+find silhouette in mesh and write to silhouette buffer 
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ad2f1c6abc092e8038566b56d937a8326}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!getFlattenTriangleIndexBuffer@{getFlattenTriangleIndexBuffer}}
+\index{getFlattenTriangleIndexBuffer@{getFlattenTriangleIndexBuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{getFlattenTriangleIndexBuffer()}{getFlattenTriangleIndexBuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ad2f1c6abc092e8038566b56d937a8326} 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::vector$<$ int $>$ $>$ \& Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::get\+Flatten\+Triangle\+Index\+Buffer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aba8c67797824ced7c174462f3c153dfe}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!getTriangleIndexBuffer@{getTriangleIndexBuffer}}
+\index{getTriangleIndexBuffer@{getTriangleIndexBuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{getTriangleIndexBuffer()}{getTriangleIndexBuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aba8c67797824ced7c174462f3c153dfe} 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::vector$<$ int $>$ $>$ \& Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::get\+Triangle\+Index\+Buffer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a2ffa01989f8857d8f0cc3c49fbded50f}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!hightlightEdges@{hightlightEdges}}
+\index{hightlightEdges@{hightlightEdges}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{hightlightEdges()}{hightlightEdges()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a2ffa01989f8857d8f0cc3c49fbded50f} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::hightlight\+Edges (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+set$<$ uint64\+\_\+t $>$ \&}]{e\+\_\+id}{, }\item[{const Eigen\+::\+Vector3f \&}]{color}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a1b5ed80b2796359d215279b887a0314c}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!hightlightFaces@{hightlightFaces}}
+\index{hightlightFaces@{hightlightFaces}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{hightlightFaces()}{hightlightFaces()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a1b5ed80b2796359d215279b887a0314c} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::hightlight\+Faces (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+set$<$ int $>$ \&}]{f\+\_\+id}{, }\item[{const Eigen\+::\+Vector3f \&}]{color}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_abbcc3835569fc7681ca1f7b7f4138635}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!hightlightVertices@{hightlightVertices}}
+\index{hightlightVertices@{hightlightVertices}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{hightlightVertices()}{hightlightVertices()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_abbcc3835569fc7681ca1f7b7f4138635} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::hightlight\+Vertices (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+set$<$ int $>$ \&}]{v\+\_\+id}{, }\item[{const Eigen\+::\+Vector3f \&}]{color}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_af52a59b38b14e4ce83a8afedc67f0b09}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!initShader@{initShader}}
+\index{initShader@{initShader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{initShader()}{initShader()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_af52a59b38b14e4ce83a8afedc67f0b09} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::init\+Shader (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a51d5293d17b6c094e09f4e5068e1690a}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!prepareFlattenRuntimeResource@{prepareFlattenRuntimeResource}}
+\index{prepareFlattenRuntimeResource@{prepareFlattenRuntimeResource}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{prepareFlattenRuntimeResource()}{prepareFlattenRuntimeResource()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a51d5293d17b6c094e09f4e5068e1690a} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::prepare\+Flatten\+Runtime\+Resource (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ae08d008ac6716736de2986091656684b}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!prepareRuntimeResource@{prepareRuntimeResource}}
+\index{prepareRuntimeResource@{prepareRuntimeResource}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{prepareRuntimeResource()}{prepareRuntimeResource()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ae08d008ac6716736de2986091656684b} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::prepare\+Runtime\+Resource (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ab27cdb279ce6ba2f3154730977982395}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!render@{render}}
+\index{render@{render}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{render()}{render()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ab27cdb279ce6ba2f3154730977982395} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_pass_ae385982e4cf37e552e495d5e549ce98b}{Vernon\+::\+Render\+::\+Render\+Pass}}.
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aa4fdaf09d4081a3d65fbdc43f04f5961}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderEdge@{renderEdge}}
+\index{renderEdge@{renderEdge}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderEdge()}{renderEdge()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aa4fdaf09d4081a3d65fbdc43f04f5961} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Edge (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a7487d9f17cf59ca264aba88a43f5026c}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderFace@{renderFace}}
+\index{renderFace@{renderFace}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderFace()}{renderFace()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a7487d9f17cf59ca264aba88a43f5026c} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Face (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented in \mbox{\hyperlink{class_vernon_1_1_render_1_1_screen_space_reflection_pass_a0559c4b541290d1b5d4eb1001a75d2b7}{Vernon\+::\+Render\+::\+Screen\+Space\+Reflection\+Pass}}.
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a4f7e8ca0b2991c7d2b790efe24d7dd5e}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderFlattenFace@{renderFlattenFace}}
+\index{renderFlattenFace@{renderFlattenFace}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderFlattenFace()}{renderFlattenFace()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a4f7e8ca0b2991c7d2b790efe24d7dd5e} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Flatten\+Face (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a7d379ba70404551df3c7e3bee9da5bf1}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderGbuffer@{renderGbuffer}}
+\index{renderGbuffer@{renderGbuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderGbuffer()}{renderGbuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a7d379ba70404551df3c7e3bee9da5bf1} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Gbuffer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ab3cf5a61d5048389b402c061e2c5ce95}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderGeodesic@{renderGeodesic}}
+\index{renderGeodesic@{renderGeodesic}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderGeodesic()}{renderGeodesic()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ab3cf5a61d5048389b402c061e2c5ce95} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Geodesic (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aa2de963e9becb6a709f10db8e073b290}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderNormal@{renderNormal}}
+\index{renderNormal@{renderNormal}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderNormal()}{renderNormal()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aa2de963e9becb6a709f10db8e073b290} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Normal (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_abe01424ac50ace58e7ae07072ae11c66}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderShadow@{renderShadow}}
+\index{renderShadow@{renderShadow}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderShadow()}{renderShadow()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_abe01424ac50ace58e7ae07072ae11c66} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Shadow (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aca4f64fb3278c568df5c87a88ab793fd}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderSilhouette@{renderSilhouette}}
+\index{renderSilhouette@{renderSilhouette}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderSilhouette()}{renderSilhouette()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aca4f64fb3278c568df5c87a88ab793fd} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Silhouette (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a5c35bcd1d8d77cbef9cae18e22f8f208}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!renderVertex@{renderVertex}}
+\index{renderVertex@{renderVertex}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{renderVertex()}{renderVertex()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a5c35bcd1d8d77cbef9cae18e22f8f208} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+Vertex (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a80b3a397e5cc32ceb30cb9345f0971db}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!setGBuffer@{setGBuffer}}
+\index{setGBuffer@{setGBuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{setGBuffer()}{setGBuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a80b3a397e5cc32ceb30cb9345f0971db} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::set\+GBuffer (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}} \&}]{buffer}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ac85dc97e17e6bd71dea4c4ff76e27187}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!setGI@{setGI}}
+\index{setGI@{setGI}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{setGI()}{setGI()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ac85dc97e17e6bd71dea4c4ff76e27187} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::set\+GI (\begin{DoxyParamCaption}\item[{bool}]{enable\+\_\+gi}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ab66ecba9eca3aa1c16eab2fd8bc8ab57}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!setMVP@{setMVP}}
+\index{setMVP@{setMVP}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{setMVP()}{setMVP()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ab66ecba9eca3aa1c16eab2fd8bc8ab57} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::set\+MVP (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{MVP}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a792d4b40ce4c8804a36b547ab3d38bc0}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!setRenderMode@{setRenderMode}}
+\index{setRenderMode@{setRenderMode}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{setRenderMode()}{setRenderMode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a792d4b40ce4c8804a36b547ab3d38bc0} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::set\+Render\+Mode (\begin{DoxyParamCaption}\item[{int}]{mode}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a3a3b874c523dee4148398c0c87b3dc5d}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!setShadowMap@{setShadowMap}}
+\index{setShadowMap@{setShadowMap}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{setShadowMap()}{setShadowMap()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a3a3b874c523dee4148398c0c87b3dc5d} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::set\+Shadow\+Map (\begin{DoxyParamCaption}\item[{GLuint \&}]{tex}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a635b4757e90a7b90e5ad0d77486b1466}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!updateRenderInfo@{updateRenderInfo}}
+\index{updateRenderInfo@{updateRenderInfo}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{updateRenderInfo()}{updateRenderInfo()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a635b4757e90a7b90e5ad0d77486b1466} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::update\+Render\+Info (\begin{DoxyParamCaption}\item[{int}]{update\+\_\+mode}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a12b68e19244c8c3012cd0974dcd2ca9e}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!updateWholeMeshRenderInfo@{updateWholeMeshRenderInfo}}
+\index{updateWholeMeshRenderInfo@{updateWholeMeshRenderInfo}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{updateWholeMeshRenderInfo()}{updateWholeMeshRenderInfo()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a12b68e19244c8c3012cd0974dcd2ca9e} 
+void Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::update\+Whole\+Mesh\+Render\+Info (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a561ffc3ad3848cbb43b890a74fac047d}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!vertexArrayBuffer@{vertexArrayBuffer}}
+\index{vertexArrayBuffer@{vertexArrayBuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{vertexArrayBuffer()}{vertexArrayBuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a561ffc3ad3848cbb43b890a74fac047d} 
+GLuint \& Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::vertex\+Array\+Buffer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_abf32e1f9418fcc855892bb92f7c323c0}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!edge\_hightlight\_shader@{edge\_hightlight\_shader}}
+\index{edge\_hightlight\_shader@{edge\_hightlight\_shader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{edge\_hightlight\_shader}{edge\_hightlight\_shader}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_abf32e1f9418fcc855892bb92f7c323c0} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::edge\+\_\+hightlight\+\_\+shader\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a0a64273ff780a5fa3d40556c55e7dfa4}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!edge\_shader@{edge\_shader}}
+\index{edge\_shader@{edge\_shader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{edge\_shader}{edge\_shader}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a0a64273ff780a5fa3d40556c55e7dfa4} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::edge\+\_\+shader\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a81d531f0e347082ecd46e8e65ef17e13}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!face\_hightlight\_shader@{face\_hightlight\_shader}}
+\index{face\_hightlight\_shader@{face\_hightlight\_shader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{face\_hightlight\_shader}{face\_hightlight\_shader}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a81d531f0e347082ecd46e8e65ef17e13} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::face\+\_\+hightlight\+\_\+shader\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aae518f4ee4883e74fffeed01e8711209}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!flatten\_render\_buffer@{flatten\_render\_buffer}}
+\index{flatten\_render\_buffer@{flatten\_render\_buffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{flatten\_render\_buffer}{flatten\_render\_buffer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aae518f4ee4883e74fffeed01e8711209} 
+std\+::vector$<$float$>$ Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::flatten\+\_\+render\+\_\+buffer\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a22626aa993ef196147d4fd32c3961c7f}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!gbuffer@{gbuffer}}
+\index{gbuffer@{gbuffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{gbuffer}{gbuffer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a22626aa993ef196147d4fd32c3961c7f} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::gbuffer\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_afc7ea316e1b2f340d27d9f19ae9f19ca}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!globalIllumination@{globalIllumination}}
+\index{globalIllumination@{globalIllumination}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{globalIllumination}{globalIllumination}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_afc7ea316e1b2f340d27d9f19ae9f19ca} 
+bool Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::global\+Illumination = false\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ae916ee69a3afde9528887038c2ff1d94}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!GlobalIllumionShader@{GlobalIllumionShader}}
+\index{GlobalIllumionShader@{GlobalIllumionShader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{GlobalIllumionShader}{GlobalIllumionShader}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ae916ee69a3afde9528887038c2ff1d94} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::\+Global\+Illumion\+Shader\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a530132d64060df2bfc995abd14d28364}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!lightMVP@{lightMVP}}
+\index{lightMVP@{lightMVP}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{lightMVP}{lightMVP}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a530132d64060df2bfc995abd14d28364} 
+Eigen\+::\+Matrix4f Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::light\+MVP\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!mesh@{mesh}}
+\index{mesh@{mesh}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{mesh}{mesh}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aea4826d63de37ba5633c8a7525039ef6} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Geometry\+::\+Polygon\+Mesh}}\texorpdfstring{$\ast$}{*} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::mesh\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_af7664a692704124120d7eabad9328e5c}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!render\_buffer@{render\_buffer}}
+\index{render\_buffer@{render\_buffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{render\_buffer}{render\_buffer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_af7664a692704124120d7eabad9328e5c} 
+std\+::vector$<$float$>$ Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+\_\+buffer\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_aad5b6c105da38918d795aadbc5d53286}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!render\_face\_func@{render\_face\_func}}
+\index{render\_face\_func@{render\_face\_func}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{render\_face\_func}{render\_face\_func}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_aad5b6c105da38918d795aadbc5d53286} 
+std\+::function$<$void(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*})$>$ Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+\_\+face\+\_\+func}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ad73e5842be0c58e4b42a73598a385bf9}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!render\_mode@{render\_mode}}
+\index{render\_mode@{render\_mode}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{render\_mode}{render\_mode}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ad73e5842be0c58e4b42a73598a385bf9} 
+int Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::render\+\_\+mode\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a7afa85aafc0fbe27ffc588d2f51a12a6}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!shadow\_map@{shadow\_map}}
+\index{shadow\_map@{shadow\_map}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{shadow\_map}{shadow\_map}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a7afa85aafc0fbe27ffc588d2f51a12a6} 
+GLuint Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::shadow\+\_\+map\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a21dcb432cc473c1892ffeac3930ab645}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!silhouette@{silhouette}}
+\index{silhouette@{silhouette}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{silhouette}{silhouette}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a21dcb432cc473c1892ffeac3930ab645} 
+std\+::vector$<$int$>$ Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::silhouette\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a7d1e89d0ec911f10e42eb303d1d2b3c4}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!triangle\_index\_buffer@{triangle\_index\_buffer}}
+\index{triangle\_index\_buffer@{triangle\_index\_buffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{triangle\_index\_buffer}{triangle\_index\_buffer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a7d1e89d0ec911f10e42eb303d1d2b3c4} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::vector$<$int$>$ $>$ Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::triangle\+\_\+index\+\_\+buffer\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a1c2fb032fea9a413b68780fa40d7022b}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!triangle\_index\_flatten\_buffer@{triangle\_index\_flatten\_buffer}}
+\index{triangle\_index\_flatten\_buffer@{triangle\_index\_flatten\_buffer}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{triangle\_index\_flatten\_buffer}{triangle\_index\_flatten\_buffer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a1c2fb032fea9a413b68780fa40d7022b} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::vector$<$int$>$ $>$ Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::triangle\+\_\+index\+\_\+flatten\+\_\+buffer\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a30bcc824ddd984c5f91230d2d5b7a612}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!VAO@{VAO}}
+\index{VAO@{VAO}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{VAO}{VAO}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a30bcc824ddd984c5f91230d2d5b7a612} 
+GLuint Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::\+VAO\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ac4ff0047f9686b53f850b730763d168e}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!VBO@{VBO}}
+\index{VBO@{VBO}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{VBO}{VBO}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ac4ff0047f9686b53f850b730763d168e} 
+GLuint Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::\+VBO\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_ae7eb562f68723a08c028bc151da01486}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!vertex\_hightlight\_shader@{vertex\_hightlight\_shader}}
+\index{vertex\_hightlight\_shader@{vertex\_hightlight\_shader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{vertex\_hightlight\_shader}{vertex\_hightlight\_shader}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_ae7eb562f68723a08c028bc151da01486} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::vertex\+\_\+hightlight\+\_\+shader\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_mesh_render_pass_a4aef0005fad25cd1c796d38320488892}\index{Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}!vertex\_shader@{vertex\_shader}}
+\index{vertex\_shader@{vertex\_shader}!Vernon::Render::MeshRenderPass@{Vernon::Render::MeshRenderPass}}
+\doxysubsubsection{\texorpdfstring{vertex\_shader}{vertex\_shader}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_mesh_render_pass_a4aef0005fad25cd1c796d38320488892} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}} Vernon\+::\+Render\+::\+Mesh\+Render\+Pass\+::vertex\+\_\+shader\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/render/\mbox{\hyperlink{mesh__render__pass_8h}{mesh\+\_\+render\+\_\+pass.\+h}}\item 
+Vernon/render/\mbox{\hyperlink{mesh__render__pass_8cpp}{mesh\+\_\+render\+\_\+pass.\+cpp}}\end{DoxyCompactItemize}

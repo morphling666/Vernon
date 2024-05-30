@@ -1,0 +1,148 @@
+\doxysection{Vernon\+::Visual\+Effect Class Reference}
+\hypertarget{class_vernon_1_1_visual_effect}{}\label{class_vernon_1_1_visual_effect}\index{Vernon::VisualEffect@{Vernon::VisualEffect}}
+
+
+{\ttfamily \#include $<$style\+\_\+sheet.\+h$>$}
+
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{Layer\+Depth}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_visual_effect_af965003bfef5cd7a9e4125e0753356d7}{Visual\+Effect}} ()
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_visual_effect_a226cf6e8a2a89d57e289f7b3df1b6232}{add\+Color}} (const \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}} \&color, const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect=\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(), int z\+\_\+index=-\/1)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_visual_effect_accf09027a68c5040ee40e28cd9d80da5}{add\+Multi\+Color}} (const \mbox{\hyperlink{struct_vernon_1_1_multi_color}{Multi\+Color}} \&color, const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect=\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(), int z\+\_\+index=-\/1)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_visual_effect_acc4f6705a5abbbdde5d57c9a1b0268e5}{add\+Image}} (const \mbox{\hyperlink{namespace_vernon_a9d1de945d4c2d1a2b39a24725426f595}{Image}} \&image, const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect=\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(), int z\+\_\+index=-\/1)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_visual_effect_a56ec9579867771ccf52daa0cf8445c47}{add\+Text}} (const \mbox{\hyperlink{struct_vernon_1_1_plain_text}{Plain\+Text}} \&text, const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect=\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(), int z\+\_\+index=-\/1)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_visual_effect_a42525ac952d2249cb3d7c219f219d184}{add\+Visual\+Callback}} (\mbox{\hyperlink{namespace_vernon_a669769e9c1da7360839e09c46d9a6cd8}{Visual\+Effect\+Callback}} callback, int z\+\_\+index=-\/1)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_visual_effect_a1ee415d8cca2cf09c69c6062abde2885}{mask}} (int layer\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_visual_effect_a1eac9a02b374e562c519da1bfc7dc4dd}{unmask}} (int layer\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_visual_effect_a87769e6616c336df1ea8168092917b87}{paint}} (const \mbox{\hyperlink{class_vernon_1_1_painter}{Painter}} \&painter)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_visual_effect_acfc78d847f60c63e7d6ba22f0447d80d}{clear}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename T $>$ }\\int \mbox{\hyperlink{class_vernon_1_1_visual_effect_aec7b937c4970f7e9dc8424a678c4d251}{add\+Visual\+Effect\+Layer}} (const T \&layer, const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect=\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(), int z\+\_\+index=-\/1)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer}{Visual\+Effect\+Layer}} $>$ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae0000402fc2782642030a50b8eb3a784}{layers}}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{Layer\+Depth}} $>$ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e}{layer\+\_\+depth}}
+\item 
+std\+::vector$<$ bool $>$ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae149e6d8d5e641d39aceea4b8c31fbdb}{enabled\+\_\+layer}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_visual_effect_af965003bfef5cd7a9e4125e0753356d7}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!VisualEffect@{VisualEffect}}
+\index{VisualEffect@{VisualEffect}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{VisualEffect()}{VisualEffect()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_af965003bfef5cd7a9e4125e0753356d7} 
+Vernon\+::\+Visual\+Effect\+::\+Visual\+Effect (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_visual_effect_a226cf6e8a2a89d57e289f7b3df1b6232}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!addColor@{addColor}}
+\index{addColor@{addColor}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{addColor()}{addColor()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a226cf6e8a2a89d57e289f7b3df1b6232} 
+int Vernon\+::\+Visual\+Effect\+::add\+Color (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}} \&}]{color}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{ = {\ttfamily \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}()}, }\item[{int}]{z\+\_\+index}{ = {\ttfamily -\/1}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_visual_effect_acc4f6705a5abbbdde5d57c9a1b0268e5}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!addImage@{addImage}}
+\index{addImage@{addImage}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{addImage()}{addImage()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_acc4f6705a5abbbdde5d57c9a1b0268e5} 
+int Vernon\+::\+Visual\+Effect\+::add\+Image (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{namespace_vernon_a9d1de945d4c2d1a2b39a24725426f595}{Image}} \&}]{image}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{ = {\ttfamily \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}()}, }\item[{int}]{z\+\_\+index}{ = {\ttfamily -\/1}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_visual_effect_accf09027a68c5040ee40e28cd9d80da5}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!addMultiColor@{addMultiColor}}
+\index{addMultiColor@{addMultiColor}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{addMultiColor()}{addMultiColor()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_accf09027a68c5040ee40e28cd9d80da5} 
+int Vernon\+::\+Visual\+Effect\+::add\+Multi\+Color (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_multi_color}{Multi\+Color}} \&}]{color}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{ = {\ttfamily \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}()}, }\item[{int}]{z\+\_\+index}{ = {\ttfamily -\/1}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_visual_effect_a56ec9579867771ccf52daa0cf8445c47}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!addText@{addText}}
+\index{addText@{addText}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{addText()}{addText()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a56ec9579867771ccf52daa0cf8445c47} 
+int Vernon\+::\+Visual\+Effect\+::add\+Text (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_plain_text}{Plain\+Text}} \&}]{text}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{ = {\ttfamily \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}()}, }\item[{int}]{z\+\_\+index}{ = {\ttfamily -\/1}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_visual_effect_a42525ac952d2249cb3d7c219f219d184}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!addVisualCallback@{addVisualCallback}}
+\index{addVisualCallback@{addVisualCallback}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{addVisualCallback()}{addVisualCallback()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a42525ac952d2249cb3d7c219f219d184} 
+int Vernon\+::\+Visual\+Effect\+::add\+Visual\+Callback (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_a669769e9c1da7360839e09c46d9a6cd8}{Visual\+Effect\+Callback}}}]{callback}{, }\item[{int}]{z\+\_\+index}{ = {\ttfamily -\/1}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_visual_effect_aec7b937c4970f7e9dc8424a678c4d251}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!addVisualEffectLayer@{addVisualEffectLayer}}
+\index{addVisualEffectLayer@{addVisualEffectLayer}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{addVisualEffectLayer()}{addVisualEffectLayer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_aec7b937c4970f7e9dc8424a678c4d251} 
+template$<$typename T $>$ \\
+int Vernon\+::\+Visual\+Effect\+::add\+Visual\+Effect\+Layer (\begin{DoxyParamCaption}\item[{const T \&}]{layer}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{ = {\ttfamily \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}()}, }\item[{int}]{z\+\_\+index}{ = {\ttfamily -\/1}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_visual_effect_acfc78d847f60c63e7d6ba22f0447d80d}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!clear@{clear}}
+\index{clear@{clear}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{clear()}{clear()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_acfc78d847f60c63e7d6ba22f0447d80d} 
+void Vernon\+::\+Visual\+Effect\+::clear (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_visual_effect_a1ee415d8cca2cf09c69c6062abde2885}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!mask@{mask}}
+\index{mask@{mask}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{mask()}{mask()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a1ee415d8cca2cf09c69c6062abde2885} 
+void Vernon\+::\+Visual\+Effect\+::mask (\begin{DoxyParamCaption}\item[{int}]{layer\+\_\+id}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_visual_effect_a87769e6616c336df1ea8168092917b87}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!paint@{paint}}
+\index{paint@{paint}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{paint()}{paint()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a87769e6616c336df1ea8168092917b87} 
+void Vernon\+::\+Visual\+Effect\+::paint (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_painter}{Painter}} \&}]{painter}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_visual_effect_a1eac9a02b374e562c519da1bfc7dc4dd}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!unmask@{unmask}}
+\index{unmask@{unmask}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{unmask()}{unmask()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a1eac9a02b374e562c519da1bfc7dc4dd} 
+void Vernon\+::\+Visual\+Effect\+::unmask (\begin{DoxyParamCaption}\item[{int}]{layer\+\_\+id}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_visual_effect_ae149e6d8d5e641d39aceea4b8c31fbdb}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!enabled\_layer@{enabled\_layer}}
+\index{enabled\_layer@{enabled\_layer}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{enabled\_layer}{enabled\_layer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_ae149e6d8d5e641d39aceea4b8c31fbdb} 
+std\+::vector$<$bool$>$ Vernon\+::\+Visual\+Effect\+::enabled\+\_\+layer\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!layer\_depth@{layer\_depth}}
+\index{layer\_depth@{layer\_depth}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{layer\_depth}{layer\_depth}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e} 
+std\+::vector$<$\mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{Layer\+Depth}}$>$ Vernon\+::\+Visual\+Effect\+::layer\+\_\+depth\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_visual_effect_ae0000402fc2782642030a50b8eb3a784}\index{Vernon::VisualEffect@{Vernon::VisualEffect}!layers@{layers}}
+\index{layers@{layers}!Vernon::VisualEffect@{Vernon::VisualEffect}}
+\doxysubsubsection{\texorpdfstring{layers}{layers}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_visual_effect_ae0000402fc2782642030a50b8eb3a784} 
+std\+::vector$<$\mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer}{Visual\+Effect\+Layer}}$>$ Vernon\+::\+Visual\+Effect\+::layers\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{style__sheet_8h}{style\+\_\+sheet.\+h}}\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{style__sheet_8cpp}{style\+\_\+sheet.\+cpp}}\end{DoxyCompactItemize}

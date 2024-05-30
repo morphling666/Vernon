@@ -1,0 +1,158 @@
+\doxysection{Vernon\+::Robotics\+::Robot Class Reference}
+\hypertarget{class_vernon_1_1_robotics_1_1_robot}{}\label{class_vernon_1_1_robotics_1_1_robot}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+
+
+{\ttfamily \#include $<$robot.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_ac656a2018cc1f0f4f2c886959d79ea06}{Robot}} (const std\+::string \&filename)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a7b5c28a436638332debb9e80309c1f9f}{set\+State\+Vector}} (const Eigen\+::\+Vector\+Xf \&x)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a4c41af2f35f697808b35aec71a948322}{set\+Joint\+Force}} (const Eigen\+::\+Vector\+Xf \&tau)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_af7a63f922bda7458bc40069c9864d1ec}{attach\+Controller}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_controller}{Controller}} $>$ \&controller)
+\item 
+Eigen\+::\+Vector\+Xd \& \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_ab459ff6a450a37e9c3b8497fed6e81dd}{state\+Vector}} ()
+\item 
+Eigen\+::\+Vector\+Xd \& \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a783ae07dce0137b012c8be2459020adf}{input\+Vector}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_skeleton}{Physics\+Engine\+::\+Kinematics\+::\+Skeleton}} \& \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a095fa99900e09f9ffa005e42367b9ea0}{skeleton}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_multi_body}{Physics\+Engine\+::\+Multi\+Body}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_abca328bb54589b4c077aafcff4ebd069}{get\+Mulltibody}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a3345cb94969ad5a95610e7732a8d2e7a}{render}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}scene)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a3524c8ca5b4c9600cc4c2cf8c8cd9f3c}{step}} (float delta\+\_\+t)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a3cc3a2f9a0455d50cae3d41a043ab70e}{\+\_\+name}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Vector\+Xd \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a5ece1e2ed36498fedd46fa88f0f2287a}{state\+\_\+vector}}
+\item 
+Eigen\+::\+Vector\+Xd \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_ad506037048c0d2f536cde6ea56e7d2e7}{input\+\_\+vector}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_skeleton}{Physics\+Engine\+::\+Kinematics\+::\+Skeleton}} \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a5d32b167d41d116cab180efff1d96140}{\+\_\+skeleton}}
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_multi_body}{Physics\+Engine\+::\+Multi\+Body}} $>$ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_a862fb06c888052e716de2655aa8eb616}{multibody}}
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_controller}{Controller}} $>$ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot_ae04ddcae603f9d7b608b4b3221b1637a}{\+\_\+controller}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_ac656a2018cc1f0f4f2c886959d79ea06}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!Robot@{Robot}}
+\index{Robot@{Robot}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{Robot()}{Robot()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_ac656a2018cc1f0f4f2c886959d79ea06} 
+Vernon\+::\+Robotics\+::\+Robot\+::\+Robot (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{filename}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_af7a63f922bda7458bc40069c9864d1ec}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!attachController@{attachController}}
+\index{attachController@{attachController}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{attachController()}{attachController()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_af7a63f922bda7458bc40069c9864d1ec} 
+void Vernon\+::\+Robotics\+::\+Robot\+::attach\+Controller (\begin{DoxyParamCaption}\item[{const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_controller}{Controller}} $>$ \&}]{controller}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_abca328bb54589b4c077aafcff4ebd069}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!getMulltibody@{getMulltibody}}
+\index{getMulltibody@{getMulltibody}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{getMulltibody()}{getMulltibody()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_abca328bb54589b4c077aafcff4ebd069} 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_multi_body}{Physics\+Engine\+::\+Multi\+Body}} \texorpdfstring{$\ast$}{*} Vernon\+::\+Robotics\+::\+Robot\+::get\+Mulltibody (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a783ae07dce0137b012c8be2459020adf}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!inputVector@{inputVector}}
+\index{inputVector@{inputVector}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{inputVector()}{inputVector()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a783ae07dce0137b012c8be2459020adf} 
+Eigen\+::\+Vector\+Xd \& Vernon\+::\+Robotics\+::\+Robot\+::input\+Vector (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a3345cb94969ad5a95610e7732a8d2e7a}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!render@{render}}
+\index{render@{render}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{render()}{render()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a3345cb94969ad5a95610e7732a8d2e7a} 
+void Vernon\+::\+Robotics\+::\+Robot\+::render (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{scene}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a4c41af2f35f697808b35aec71a948322}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!setJointForce@{setJointForce}}
+\index{setJointForce@{setJointForce}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{setJointForce()}{setJointForce()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a4c41af2f35f697808b35aec71a948322} 
+void Vernon\+::\+Robotics\+::\+Robot\+::set\+Joint\+Force (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector\+Xf \&}]{tau}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a7b5c28a436638332debb9e80309c1f9f}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!setStateVector@{setStateVector}}
+\index{setStateVector@{setStateVector}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{setStateVector()}{setStateVector()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a7b5c28a436638332debb9e80309c1f9f} 
+void Vernon\+::\+Robotics\+::\+Robot\+::set\+State\+Vector (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector\+Xf \&}]{x}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a095fa99900e09f9ffa005e42367b9ea0}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!skeleton@{skeleton}}
+\index{skeleton@{skeleton}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{skeleton()}{skeleton()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a095fa99900e09f9ffa005e42367b9ea0} 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_skeleton}{Physics\+Engine\+::\+Kinematics\+::\+Skeleton}} \& Vernon\+::\+Robotics\+::\+Robot\+::skeleton (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_ab459ff6a450a37e9c3b8497fed6e81dd}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!stateVector@{stateVector}}
+\index{stateVector@{stateVector}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{stateVector()}{stateVector()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_ab459ff6a450a37e9c3b8497fed6e81dd} 
+Eigen\+::\+Vector\+Xd \& Vernon\+::\+Robotics\+::\+Robot\+::state\+Vector (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a3524c8ca5b4c9600cc4c2cf8c8cd9f3c}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!step@{step}}
+\index{step@{step}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{step()}{step()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a3524c8ca5b4c9600cc4c2cf8c8cd9f3c} 
+void Vernon\+::\+Robotics\+::\+Robot\+::step (\begin{DoxyParamCaption}\item[{float}]{delta\+\_\+t}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_ae04ddcae603f9d7b608b4b3221b1637a}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!\_controller@{\_controller}}
+\index{\_controller@{\_controller}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{\_controller}{\_controller}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_ae04ddcae603f9d7b608b4b3221b1637a} 
+std\+::shared\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_robotics_1_1_controller}{Controller}}$>$ Vernon\+::\+Robotics\+::\+Robot\+::\+\_\+controller\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a3cc3a2f9a0455d50cae3d41a043ab70e}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!\_name@{\_name}}
+\index{\_name@{\_name}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{\_name}{\_name}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a3cc3a2f9a0455d50cae3d41a043ab70e} 
+std\+::string Vernon\+::\+Robotics\+::\+Robot\+::\+\_\+name}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a5d32b167d41d116cab180efff1d96140}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!\_skeleton@{\_skeleton}}
+\index{\_skeleton@{\_skeleton}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{\_skeleton}{\_skeleton}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a5d32b167d41d116cab180efff1d96140} 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_skeleton}{Physics\+Engine\+::\+Kinematics\+::\+Skeleton}} Vernon\+::\+Robotics\+::\+Robot\+::\+\_\+skeleton\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_ad506037048c0d2f536cde6ea56e7d2e7}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!input\_vector@{input\_vector}}
+\index{input\_vector@{input\_vector}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{input\_vector}{input\_vector}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_ad506037048c0d2f536cde6ea56e7d2e7} 
+Eigen\+::\+Vector\+Xd Vernon\+::\+Robotics\+::\+Robot\+::input\+\_\+vector\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a862fb06c888052e716de2655aa8eb616}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!multibody@{multibody}}
+\index{multibody@{multibody}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{multibody}{multibody}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a862fb06c888052e716de2655aa8eb616} 
+std\+::unique\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_multi_body}{Physics\+Engine\+::\+Multi\+Body}}$>$ Vernon\+::\+Robotics\+::\+Robot\+::multibody\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_robotics_1_1_robot_a5ece1e2ed36498fedd46fa88f0f2287a}\index{Vernon::Robotics::Robot@{Vernon::Robotics::Robot}!state\_vector@{state\_vector}}
+\index{state\_vector@{state\_vector}!Vernon::Robotics::Robot@{Vernon::Robotics::Robot}}
+\doxysubsubsection{\texorpdfstring{state\_vector}{state\_vector}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_robotics_1_1_robot_a5ece1e2ed36498fedd46fa88f0f2287a} 
+Eigen\+::\+Vector\+Xd Vernon\+::\+Robotics\+::\+Robot\+::state\+\_\+vector\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/robotics/\mbox{\hyperlink{robot_8h}{robot.\+h}}\item 
+Vernon/robotics/\mbox{\hyperlink{robot_8cpp}{robot.\+cpp}}\end{DoxyCompactItemize}

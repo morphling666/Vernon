@@ -1,0 +1,126 @@
+\doxysection{ui\+\_\+element.\+h}
+\hypertarget{ui__element_8h_source}{}\label{ui__element_8h_source}\index{Vernon/arch/ui\_system/ui\_element.h@{Vernon/arch/ui\_system/ui\_element.h}}
+\mbox{\hyperlink{ui__element_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ VERNON\_WIDGET\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ VERNON\_WIDGET\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{style__sheet_8h}{style\_sheet.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <any>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <functional>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <queue>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00013\ }
+\DoxyCodeLine{00014\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{class\ }Application;}
+\DoxyCodeLine{00017\ \textcolor{keyword}{typedef}\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}};}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_mouse_drag_event}{MouseDragEvent}}\ \{}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_mouse_drag_event_a2c8a98fe6749dcca35f3643a689dd6d3}{sendPayload}}(\textcolor{keyword}{const}\ std::string\ \&name,\ \textcolor{keywordtype}{void}\ *data,\ \textcolor{keywordtype}{size\_t}\ size)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00021\ \};}
+\DoxyCodeLine{00022\ }
+\DoxyCodeLine{00023\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_mouse_drop_event}{MouseDropEvent}}\ \{}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keywordtype}{void}\ *\mbox{\hyperlink{struct_vernon_1_1_mouse_drop_event_a77354f267d24cb6b128c85501a7d021d}{recievePayload}}(\textcolor{keyword}{const}\ std::string\ \&name)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00025\ \};}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00027\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_resize_event}{ResizeEvent}}\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{struct_vernon_1_1_resize_event_a565d180d096d717a500c5b75bd2766b2}{old\_size}};}
+\DoxyCodeLine{00029\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{struct_vernon_1_1_resize_event_a8c91f095278795dfc4c0cdc82096f512}{new\_size}};}
+\DoxyCodeLine{00030\ \};}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}};}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_paint_event}{PaintEvent}}\ \{}
+\DoxyCodeLine{00035\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ *\mbox{\hyperlink{struct_vernon_1_1_paint_event_af85cf90e85b01b5f9bf84627b36d4c4a}{element}};}
+\DoxyCodeLine{00036\ \};}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_mouse_event}{MouseEvent}};}
+\DoxyCodeLine{00039\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_keyboard_event}{KeyboardEvent}};}
+\DoxyCodeLine{00040\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_wheel_event}{WheelEvent}};}
+\DoxyCodeLine{00041\ }
+\DoxyCodeLine{00042\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ \{}
+\DoxyCodeLine{00043\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00044\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a8092d75d89f92c5ea9cfb5244d82fb19}{UIElement}}();}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a88b092aebb89ea0bfac320b74149bbd8}{width}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ade2c5297e2171f57f7f38b9b65b26f40}{height}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00047\ }
+\DoxyCodeLine{00048\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ \&\mbox{\hyperlink{class_vernon_1_1_u_i_element_a4bb8695973bad98c6d4c8f27185c2efb}{handle}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a19ff81ccef059a359d29bc632d53472f}{\_handle}};\ \}}
+\DoxyCodeLine{00049\ \ \ \ \ \textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ \&\mbox{\hyperlink{class_vernon_1_1_u_i_element_ac3b33f7af7e49ad9a5a20a3f21c9418c}{handle}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a19ff81ccef059a359d29bc632d53472f}{\_handle}};\ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&\mbox{\hyperlink{class_vernon_1_1_u_i_element_afe4e2e8c12074be02235bcee9900b69e}{globalPosition}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a01cc97d87b209554fc1bbef63e1e5302}{global\_pos}};\ \}}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&\mbox{\hyperlink{class_vernon_1_1_u_i_element_aeb7b8f468d3f774928d6511764eb3be5}{localPosition}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_adbd971b454ad37745495992a97ad752c}{local\_pos}};\ \}}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&\mbox{\hyperlink{class_vernon_1_1_u_i_element_a174db9e5418b6c954734e7ef60c2debe}{size}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a8b6a98b9dcbcf01c9848f3f25d28d8c0}{\_size}};\ \}}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a452a5fc294c1edea3a37230da8094c21}{setTopApplication}}(\mbox{\hyperlink{class_vernon_1_1_application}{Application}}\ *app)\ \{\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a00b0edf60da73dffdb446f112d3adae0}{top\_application}}\ =\ app;\ \}}
+\DoxyCodeLine{00054\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_application}{Application}}\ *\mbox{\hyperlink{class_vernon_1_1_u_i_element_a377707dfb1ad0c606c2ca96e49c96207}{topApplication}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a00b0edf60da73dffdb446f112d3adae0}{top\_application}};\ \}}
+\DoxyCodeLine{00056\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet}{StyleSheet}}\ \&\mbox{\hyperlink{class_vernon_1_1_u_i_element_a619d6806bf6aef9cc29f3595a14bc499}{styleSheet}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac9a187ad60f9ad67125eb2c8b99bce3d}{style\_sheet}};\ \}}
+\DoxyCodeLine{00057\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ EventType>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a67dcb67c166ff5761c3174fe67e07e31}{addEventHandler}}(std::function<\textcolor{keywordtype}{void}(\textcolor{keyword}{const}\ EventType\ \&)>\ handler)\ \{}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a053ffedf6bbb47d20398bdbafbc783c2}{event\_handler}}[\textcolor{keyword}{typeid}(EventType).hash\_code()]\ =\ [handler](\textcolor{keyword}{const}\ std::any\ \&event)\ \{}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \ \ \ \ handler(std::any\_cast<const\ EventType\ \&>(event));}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \};}
+\DoxyCodeLine{00061\ \ \ \ \ \}}
+\DoxyCodeLine{00062\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a57667161d7f628dd91248898780a495c}{addMouseEventHandler}}(std::function<\textcolor{keywordtype}{void}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_mouse_event}{MouseEvent}}\ \&)>\ handler);}
+\DoxyCodeLine{00063\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a997419129735e5e2019f2edc2720562d}{addKeyboardEventHandler}}(std::function<\textcolor{keywordtype}{void}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_keyboard_event}{KeyboardEvent}}\ \&)>\ handler);}
+\DoxyCodeLine{00064\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a25ee8841a3300fb7c3aaf4fe8bd69b96}{addWheelEventHandler}}(std::function<\textcolor{keywordtype}{void}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_wheel_event}{WheelEvent}}\ \&)>\ handler);}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ EventType>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_aa6932a421befbb6fbc2c37a9c5d98a19}{emit}}(\textcolor{keyword}{const}\ EventType\ \&event)\ \{}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ uint64\_t\ type\_hash\ =\ \textcolor{keyword}{typeid}(EventType).hash\_code();}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_u_i_element_a053ffedf6bbb47d20398bdbafbc783c2}{event\_handler}}.count(type\_hash))\ \{}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\_queue}}.push([\textcolor{keyword}{this},\ type\_hash,\ event]()\ \{\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a053ffedf6bbb47d20398bdbafbc783c2}{event\_handler}}[type\_hash](event);\ \});}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00070\ \ \ \ \ \}}
+\DoxyCodeLine{00071\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ EventType>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac58b346fde2ab39000b487cab6c3f074}{emit}}(\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ *target,\ \textcolor{keyword}{const}\ EventType\ \&event)\ \{}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ target-\/>\mbox{\hyperlink{class_vernon_1_1_u_i_element_aa6932a421befbb6fbc2c37a9c5d98a19}{emit}}<EventType>(event);}
+\DoxyCodeLine{00073\ \ \ \ \ \}}
+\DoxyCodeLine{00074\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a9dea02cb0663031f2930fc8c6b61c284}{processEvent}}()\ \{}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (!\mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\_queue}}.empty())\ \{}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\_queue}}.front()();}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\_queue}}.pop();}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00079\ \ \ \ \ \}}
+\DoxyCodeLine{00080\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a561900a8b30b79010ecff86bab1d6088}{pushStyleSheet}}();}
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a026e61e4bb7b7417488b034aa8ec9033}{popStyleSheet}}()\ \{\}}
+\DoxyCodeLine{00082\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a6def3e7acd0b31cd3e28d797b0d5f5da}{begin}}()\ \{\}}
+\DoxyCodeLine{00083\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a9897b3588c0d97a898098199e2654915}{updateElementPos}}();}
+\DoxyCodeLine{00084\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a6a8c18b5a52e29d5d75ccca12882a3d9}{updateElementSize}}();}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a74e9c3d280ce6c8393726781a2568398}{end}}()\ \{\}}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac922f7d6a64d3a3fb7665db402502b9d}{close}}();}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ad309241b001d0a3c1236158bcaad44ee}{destroy}}()\ \{\}}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a34657ada7c5ca5562ed77cf3d6268e4f}{\string~UIElement}}();}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{comment}{//\ std::function<void(Painter)>}}
+\DoxyCodeLine{00090\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00091\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_application}{Application}}\ *\mbox{\hyperlink{class_vernon_1_1_u_i_element_a00b0edf60da73dffdb446f112d3adae0}{top\_application}};}
+\DoxyCodeLine{00092\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a19ff81ccef059a359d29bc632d53472f}{\_handle}};}
+\DoxyCodeLine{00093\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet}{StyleSheet}}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac9a187ad60f9ad67125eb2c8b99bce3d}{style\_sheet}};}
+\DoxyCodeLine{00094\ }
+\DoxyCodeLine{00095\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a8b6a98b9dcbcf01c9848f3f25d28d8c0}{\_size}};}
+\DoxyCodeLine{00096\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a01cc97d87b209554fc1bbef63e1e5302}{global\_pos}};}
+\DoxyCodeLine{00097\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_adbd971b454ad37745495992a97ad752c}{local\_pos}};}
+\DoxyCodeLine{00098\ \ \ \ \ std::unordered\_map<uint64\_t,\ std::function<void(\textcolor{keyword}{const}\ std::any\ \&)>>\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a053ffedf6bbb47d20398bdbafbc783c2}{event\_handler}};}
+\DoxyCodeLine{00099\ \ \ \ \ std::queue<std::function<void()>>\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\_queue}};}
+\DoxyCodeLine{00100\ \};}
+\DoxyCodeLine{00101\ }
+\DoxyCodeLine{00102\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element_libraray}{UIElementLibraray}}\ \{}
+\DoxyCodeLine{00103\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00104\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_libraray_a1e58e9837f0050fbf17c2111440d45fb}{UIElementLibraray}}();}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_libraray_a4279b2592a28effe2babb1cc50288978}{registerUIElement}}(\textcolor{keyword}{const}\ std::string\ \&name)\ \{}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ ui\_ctors[name]\ =\ []()\ -\/>\ \textcolor{keywordtype}{void}\ *\ \{\ \textcolor{keywordflow}{return}\ \textcolor{keyword}{new}\ T\{\};\ \};}
+\DoxyCodeLine{00107\ \ \ \ \ \}}
+\DoxyCodeLine{00108\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ std::shared\_ptr<T>\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_libraray_acee42cc651fc74044200f1c0191a8f3a}{createUIElement}}(\textcolor{keyword}{const}\ std::string\ \&name)\ \{}
+\DoxyCodeLine{00109\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (ui\_ctors.count(name))\ \{}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::shared\_ptr<T>(ui\_ctors[name]());}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00113\ \ \ \ \ \}}
+\DoxyCodeLine{00114\ }
+\DoxyCodeLine{00115\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00116\ \ \ \ \ std::unordered\_map<std::string,\ std::function<\textcolor{keywordtype}{void}\ *()>>\ ui\_ctors;}
+\DoxyCodeLine{00117\ \};}
+\DoxyCodeLine{00118\ }
+\DoxyCodeLine{00119\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00120\ }
+\DoxyCodeLine{00121\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

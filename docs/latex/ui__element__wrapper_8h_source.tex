@@ -1,0 +1,48 @@
+\doxysection{ui\+\_\+element\+\_\+wrapper.\+h}
+\hypertarget{ui__element__wrapper_8h_source}{}\label{ui__element__wrapper_8h_source}\index{Vernon/wrapper/rust/ui\_element\_wrapper.h@{Vernon/wrapper/rust/ui\_element\_wrapper.h}}
+\mbox{\hyperlink{ui__element__wrapper_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ RUST\_UI\_ELEMENT\_WRAPPER\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ RUST\_UI\_ELEMENT\_WRAPPER\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}rust/cxx.h"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <memory>}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{struct\ }SharedMouseEvent;}
+\DoxyCodeLine{00011\ \textcolor{keyword}{struct\ }SharedKeyBoardEvent;}
+\DoxyCodeLine{00012\ \textcolor{keyword}{struct\ }SharedWheelEvent;}
+\DoxyCodeLine{00013\ \textcolor{keyword}{struct\ }SharedStyleSheet;}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{class\ }UIElement;}
+\DoxyCodeLine{00016\ \textcolor{keyword}{class\ }BoundWrapper;}
+\DoxyCodeLine{00017\ }
+\DoxyCodeLine{00018\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper}{UIElementWrapper}}\ \{}
+\DoxyCodeLine{00019\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_1_1_u_i_element_impl}{UIElementImpl}};}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_aac7f58bc59d0b657d7b28719ecf25798}{UIElementWrapper}}();}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a96994855ed97ca060ec298d52a6bc872}{new\_window}}(rust::Str\ name)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00023\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a593840a96106cc49a7cdfdc93a6b4a40}{new\_button}}(rust::Str\ name)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_ac81acad198efc87c613858d4a06cf94f}{appy\_style\_sheet}}(\textcolor{keyword}{const}\ SharedStyleSheet\ \&style\_sheet)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00025\ \ \ \ \ std::int32\_t\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a9cccebeca5ab1cc864832a37ab58d480}{build\_child\_element}}(\textcolor{keyword}{const}\ std::unique\_ptr<UIElementWrapper>\ \&elem)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a2ca32aec27582d711bdf171fca7a717f}{close}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a90f8080e36280a865092fc3b4b0d6f4c}{close\_children}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a7eb9af62150827768392b75d6043bbea}{add\_mouse\_event\_handler}}(\textcolor{keywordtype}{char}\ *obj,\ rust::Fn<\textcolor{keywordtype}{void}(\textcolor{keywordtype}{char}\ *,\ \textcolor{keyword}{const}\ SharedMouseEvent\ \&event)>\ handler)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_aacf4bcd4e9b8763de02bf2646af6b4e3}{add\_keyboard\_event\_handler}}(\textcolor{keywordtype}{char}\ *obj,\ rust::Fn<\textcolor{keywordtype}{void}(\textcolor{keywordtype}{char}\ *,\ \textcolor{keyword}{const}\ SharedKeyBoardEvent\ \&event)>\ handler)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a283ce48f2afccae923ede6e947dce73c}{add\_wheel\_event\_handler}}(\textcolor{keywordtype}{char}\ *obj,\ rust::Fn<\textcolor{keywordtype}{void}(\textcolor{keywordtype}{char}\ *,\ \textcolor{keyword}{const}\ SharedWheelEvent\ \&event)>\ handler)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_acca1f30c32584127a96e91c6e669ffa8}{paint\_image}}(rust::Str\ img\_path,\ \textcolor{keyword}{const}\ std::unique\_ptr<BoundWrapper>\ \&bound,\ \textcolor{keywordtype}{int}\ z\_index)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00032\ \ \ \ \ std::shared\_ptr<UIElement>\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a0ce1ade32788cd0e5fcd230d95bffc8b}{get\_element}}();}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00035\ \ \ \ \ std::shared\_ptr<UIElementImpl>\ \_impl;}
+\DoxyCodeLine{00036\ \};}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ std::unique\_ptr<UIElementWrapper>\ \mbox{\hyperlink{namespace_vernon_aed697c57d1898a4607f4b0978769289b}{new\_element}}();}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00041\ }
+\DoxyCodeLine{00042\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

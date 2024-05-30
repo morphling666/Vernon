@@ -1,0 +1,29 @@
+\doxysection{cursor.\+h}
+\hypertarget{cursor_8h_source}{}\label{cursor_8h_source}\index{Vernon/arch/ui\_system/cursor.h@{Vernon/arch/ui\_system/cursor.h}}
+\mbox{\hyperlink{cursor_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ CURSOR\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ CURSOR\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{texture_8h}{render/texture.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{ui__element_8h}{ui\_element.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_mouse_cursor}{MouseCursor}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00011\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor_ae230daba11c29d04769e821446b657c3}{MouseCursor}}(\textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a88b092aebb89ea0bfac320b74149bbd8}{width}},\ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ade2c5297e2171f57f7f38b9b65b26f40}{height}});}
+\DoxyCodeLine{00012\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor_a8a7014e686d6aaa1f71ac32698db9cc4}{loadImage}}(\textcolor{keyword}{const}\ std::string\ \&img\_path);}
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor_a3fe7908fa8afe246436559c850a8ab9f}{resize}}(\textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a88b092aebb89ea0bfac320b74149bbd8}{width}},\ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element_ade2c5297e2171f57f7f38b9b65b26f40}{height}});}
+\DoxyCodeLine{00014\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor_a6ae7004e4a000f4f438488c64ff36801}{begin}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor_a6653e3b4016adee8af5f7e6dee7209b3}{\string~MouseCursor}}();}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Render::Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor_a7c37b16cb8ac51035093c5d60d1e332a}{\_texture}};}
+\DoxyCodeLine{00019\ \};}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00022\ }
+\DoxyCodeLine{00023\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

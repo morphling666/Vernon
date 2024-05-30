@@ -1,0 +1,140 @@
+\doxysection{delaunay3\+D.\+h}
+\hypertarget{delaunay3_d_8h_source}{}\label{delaunay3_d_8h_source}\index{Vernon/geometry/voronoi/delaunay3D.h@{Vernon/geometry/voronoi/delaunay3D.h}}
+\mbox{\hyperlink{delaunay3_d_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ DELAUNAY\_3D\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ DELAUNAY\_3D\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{env_8h}{env.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{tetrahedral__mesh_8h}{geometry/mesh/tetrahedral\_mesh.h}}"{}}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{class\ }Camera;}
+\DoxyCodeLine{00011\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00012\ \textcolor{keyword}{namespace\ }Delaunay\ \{}
+\DoxyCodeLine{00013\ }
+\DoxyCodeLine{00014\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keywordtype}{int}\ DIM>\ T\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_1_1_delaunay_a32568bbfd963c83ede026454938ccbfc}{orientND}}(\textcolor{keyword}{const}\ std::array<Eigen::Vector<T,\ DIM>,\ DIM\ +\ 1>\ \&vertex)\ \{}
+\DoxyCodeLine{00015\ \ \ \ \ Eigen::Matrix<T,\ DIM,\ DIM>\ A;}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ DIM;\ ++i)\ \{}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ j\ =\ 0;\ j\ <\ DIM;\ ++j)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \ \ \ \ A(i,\ j)\ =\ vertex[i](j)\ -\/\ vertex[DIM](j);}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00020\ \ \ \ \ \}}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordflow}{return}\ A.determinant();}
+\DoxyCodeLine{00022\ \}}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keywordtype}{int}\ DIM>}
+\DoxyCodeLine{00025\ T\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_1_1_delaunay_a582c06f228ae6e2971ce75e6eedcde50}{inHyperSphereND}}(\textcolor{keyword}{const}\ std::array<Eigen::Vector<T,\ DIM>,\ DIM\ +\ 1>\ \&vertex,\ \textcolor{keyword}{const}\ Eigen::Vector<T,\ DIM>\ \&test\_vertex)\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ Eigen::Matrix<T,\ DIM\ +\ 1,\ DIM\ +\ 1>\ A;}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ DIM\ +\ 1;\ ++i)\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ T\ square\_sum\ =\ 0;}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ j\ =\ 0;\ j\ <\ DIM\ +\ 1;\ ++j)\ \{}
+\DoxyCodeLine{00030\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (j\ <\ DIM)\ \{}
+\DoxyCodeLine{00031\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ A(i,\ j)\ =\ vertex[i](j)\ -\/\ test\_vertex(j);}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ square\_sum\ +=\ A(i,\ j)\ *\ A(i,\ j);}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}}
+\DoxyCodeLine{00034\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ A(i,\ j)\ =\ square\_sum;}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00036\ \ \ \ \ \}}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{keywordflow}{return}\ A.determinant();}
+\DoxyCodeLine{00038\ \}}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_p_l_c3_d}{PLC3D}}\ \{}
+\DoxyCodeLine{00041\ \ \ \ \ std::vector<std::vector<int>>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_p_l_c3_d_a417d9d058ab4cb766b815b282910483c}{facet}};}
+\DoxyCodeLine{00042\ \ \ \ \ std::vector<std::vector<int>>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_p_l_c3_d_a28d6230cf38047ac8e5b846300dc3ef5}{holes}};}
+\DoxyCodeLine{00043\ \};}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_piecewise_linear_complex}{PiecewiseLinearComplex}}\ \{}
+\DoxyCodeLine{00046\ \ \ \ \ std::unordered\_map<std::string,\ bool>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_piecewise_linear_complex_af491ae7eb64bc24de221c06a78606e92}{facet\_sig}};}
+\DoxyCodeLine{00047\ \ \ \ \ std::unordered\_map<std::string,\ bool>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_piecewise_linear_complex_a4ac818384f6863adb1cde980c6fe89d4}{segment\_sig}};}
+\DoxyCodeLine{00048\ \ \ \ \ std::unordered\_map<int,\ bool>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_piecewise_linear_complex_a5fe06e12f0222f9af6401545b8ce81f9}{vertices}};}
+\DoxyCodeLine{00049\ \};}
+\DoxyCodeLine{00050\ }
+\DoxyCodeLine{00051\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d}{Delaunay3D}}\ \{}
+\DoxyCodeLine{00052\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00053\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_aaea64df13e99175e33693ecf47ae0c69}{Delaunay3D}}()\ \{}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ std::string\ vert\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_edge.vert"{}};}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ std::string\ frag\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_edge.frag"{}};}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ edge\_shader.\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f}{shaderInit}}(vert,\ frag);}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ vert\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_face.vert"{}};}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ frag\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_face.frag"{}};}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ face\_shader.\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f}{shaderInit}}(vert,\ frag);}
+\DoxyCodeLine{00060\ \ \ \ \ \}}
+\DoxyCodeLine{00061\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Iterator,\ \textcolor{keyword}{typename}\ GetVal>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7e4719afc8139cdd46ee7f743620831c}{Delaunay3D}}(Iterator\ begin,\ Iterator\ end,\ GetVal\ get\_val)\ \{}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ab575a9672e91baae8db3d73e80fb1162}{setPoints}}(begin,\ end,\ get\_val);}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ std::string\ vert\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_edge.vert"{}};}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ std::string\ frag\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_edge.frag"{}};}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ edge\_shader.\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f}{shaderInit}}(vert,\ frag);}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ vert\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_face.vert"{}};}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ frag\ =\ \mbox{\hyperlink{namespace_vernon_a93a52833a50c035df750595e0f4bb66f}{vernon\_base\_dir}}\ +\ \textcolor{stringliteral}{"{}shaders/polyhedron/default\_face.frag"{}};}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ face\_shader.\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f}{shaderInit}}(vert,\ frag);}
+\DoxyCodeLine{00069\ \ \ \ \ \}}
+\DoxyCodeLine{00070\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Iterator>}
+\DoxyCodeLine{00071\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_acd883eec9e16cee07093c7c6278ff141}{Delaunay3D}}(Iterator\ begin,\ Iterator\ end)\ :\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d}{Delaunay3D}}(begin,\ end,\ [](auto\ it)\ \{\ \textcolor{keywordflow}{return}\ *it;\ \})\ \{\}}
+\DoxyCodeLine{00072\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Iterator,\ \textcolor{keyword}{typename}\ GetVal>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ab575a9672e91baae8db3d73e80fb1162}{setPoints}}(Iterator\ begin,\ Iterator\ end,\ GetVal\ get\_val)\ \{}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (Iterator\ it\ =\ begin;\ it\ !=\ end;\ ++it)\ \{}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \ \ \ \ points.emplace\_back(get\_val(it));}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00076\ \ \ \ \ \}}
+\DoxyCodeLine{00077\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a52487f51ef90652eee6911895530cc82}{setConstrain}}(std::vector<std::vector<int>>\ \&facet);}
+\DoxyCodeLine{00078\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a4ab0973b249054182ae47a29b218c422}{tetrahedralize}}();}
+\DoxyCodeLine{00079\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a3da8f457876e6d33ecfb0dca85e08d54}{operator<<}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \&mesh);}
+\DoxyCodeLine{00080\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7f5ef74967c13544ab685dda5df1bc9c}{render}}(\mbox{\hyperlink{class_vernon_1_1_camera}{Camera}}\ *camera);}
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ac69ce3ba528c20bcaeb76a705f20d3b1}{refineTetrahedralize}}();}
+\DoxyCodeLine{00082\ }
+\DoxyCodeLine{00083\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00084\ \ \ \ \ \textcolor{keywordtype}{void}\ giantTetrahedronImpl();}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{void}\ ghostTetrahedronImpl();}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{void}\ segmentRecovery();}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{keywordtype}{void}\ degeneracyRemove();}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keywordtype}{void}\ facetRecovery();}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{keywordtype}{void}\ prepareRenderBuffer();}
+\DoxyCodeLine{00090\ \ \ \ \ \textcolor{keywordtype}{float}\ inSphere(\textcolor{keywordtype}{int}\ t\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&u);}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{keywordtype}{bool}\ inTetrahedron(\textcolor{keywordtype}{int}\ t\_id,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&u);}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{keywordtype}{void}\ addVertex(\textcolor{keywordtype}{int}\ idx,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&v);}
+\DoxyCodeLine{00093\ \ \ \ \ \textcolor{keywordtype}{bool}\ outsideTriangulation(\textcolor{keywordtype}{int}\ v\_id);}
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{void}\ recursiveFind(std::unordered\_set<int>\ \&bad\_tetra,\ \textcolor{keywordtype}{int}\ t\_id,\ Eigen::Vector3f\ \&u);}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{keywordtype}{int}\ addTetrahedron(\textcolor{keyword}{const}\ std::array<int,\ 4>\ \&vertex);}
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{keywordtype}{void}\ addGhostTetrahedron(\textcolor{keywordtype}{int}\ idx);}
+\DoxyCodeLine{00097\ \ \ \ \ \textcolor{keywordtype}{void}\ deleteTetrahedron(\textcolor{keywordtype}{int}\ idx);}
+\DoxyCodeLine{00098\ \ \ \ \ \textcolor{keywordtype}{void}\ insertVertex(\textcolor{keywordtype}{int}\ v\_id);}
+\DoxyCodeLine{00099\ \ \ \ \ \textcolor{keywordtype}{void}\ updateBoundry();}
+\DoxyCodeLine{00100\ \ \ \ \ \textcolor{keywordtype}{int}\ adjacentVertex(\textcolor{keywordtype}{int}\ facet\_id);}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keywordtype}{int}\ adjacentFacet(\textcolor{keywordtype}{int}\ vertex\_id);}
+\DoxyCodeLine{00102\ \ \ \ \ std::vector<Eigen::Vector3f>\ points;}
+\DoxyCodeLine{00103\ \ \ \ \ std::unordered\_map<int,\ Vertex\ *>\ vertex\_map;}
+\DoxyCodeLine{00104\ \ \ \ \ std::unordered\_map<std::string,\ Segment\ *>\ constrain\_edge;}
+\DoxyCodeLine{00105\ \ \ \ \ std::unordered\_map<std::string,\ OrientFacet\ *>\ orient\_facet;}
+\DoxyCodeLine{00106\ \ \ \ \ std::unordered\_map<std::string,\ Facet\ *>\ unique\_facet;}
+\DoxyCodeLine{00107\ \ \ \ \ std::unordered\_map<int,\ Tetrahedral\ *>\ tetra;}
+\DoxyCodeLine{00108\ \ \ \ \ \textcolor{comment}{//\ <t\_id\ ,\ <v\_id,\ orient\ face\ signature>>}}
+\DoxyCodeLine{00109\ \ \ \ \ std::unordered\_map<int,\ std::pair<int,\ std::string>>\ ghost\_tetra;}
+\DoxyCodeLine{00110\ \ \ \ \ std::unordered\_map<std::string,\ OrientFacet\ *>\ boundry;}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{comment}{//\ PLC3D\ constrains;}}
+\DoxyCodeLine{00112\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_delaunay_1_1_piecewise_linear_complex}{PiecewiseLinearComplex}}\ constrains;}
+\DoxyCodeLine{00113\ \ \ \ \ std::unordered\_map<std::string,\ int>\ reference\_point;}
+\DoxyCodeLine{00114\ \ \ \ \ std::unordered\_map<std::string,\ int>\ sgement\_type;}
+\DoxyCodeLine{00115\ \ \ \ \ std::unordered\_map<int,\ bool>\ vertex\_acute;}
+\DoxyCodeLine{00116\ \ \ \ \ std::unordered\_map<int,\ int>\ original\_acute\_vertex;}
+\DoxyCodeLine{00117\ \ \ \ \ std::unordered\_set<std::string>\ constrain\_sig;}
+\DoxyCodeLine{00118\ \ \ \ \ std::shared\_ptr<TetrahedralMesh>\ delaunay\_mesh;}
+\DoxyCodeLine{00119\ \ \ \ \ std::shared\_ptr<TetrahedralMesh>\ voronoi\_mesh;}
+\DoxyCodeLine{00120\ \ \ \ \ std::unordered\_set<int>\ vertex\_idx;}
+\DoxyCodeLine{00121\ \ \ \ \ std::unordered\_set<int>\ segment\_idx;}
+\DoxyCodeLine{00122\ \ \ \ \ std::unordered\_set<int>\ tetrahedral\_idx;}
+\DoxyCodeLine{00123\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render::Shader}}\ edge\_shader;}
+\DoxyCodeLine{00124\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render::Shader}}\ face\_shader;}
+\DoxyCodeLine{00125\ \ \ \ \ std::vector<float>\ vertex\_buffer;}
+\DoxyCodeLine{00126\ \ \ \ \ std::vector<int>\ edge\_element\_buffer;}
+\DoxyCodeLine{00127\ \ \ \ \ std::vector<int>\ face\_element\_buffer;}
+\DoxyCodeLine{00128\ \};}
+\DoxyCodeLine{00129\ }
+\DoxyCodeLine{00130\ \}\ \textcolor{comment}{//\ namespace\ Delaunay}}
+\DoxyCodeLine{00131\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00132\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00133\ }
+\DoxyCodeLine{00134\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

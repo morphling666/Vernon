@@ -1,0 +1,42 @@
+\doxysection{Vernon/physics\+\_\+engine/multibody.cpp File Reference}
+\hypertarget{multibody_8cpp}{}\label{multibody_8cpp}\index{Vernon/physics\_engine/multibody.cpp@{Vernon/physics\_engine/multibody.cpp}}
+{\ttfamily \#include "{}multibody.\+h"{}}\newline
+{\ttfamily \#include "{}geometry/algorithm/\+GJK.\+h"{}}\newline
+{\ttfamily \#include "{}render/draw.\+h"{}}\newline
+{\ttfamily \#include "{}utils/utils.\+h"{}}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_spatial_transform_helper}{Vernon\+::\+Physics\+Engine\+::\+Spatial\+Transform\+Helper$<$ T $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_pair}{Vernon\+::\+Physics\+Engine\+::\+Collision\+Pair}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_physics_engine}{Vernon\+::\+Physics\+Engine}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a99093d50edcc29cef061b5448cf3a98b}{Vernon\+::\+Physics\+Engine\+::spatial\+Cross}} (const Eigen\+::\+Vector$<$ T, 6 $>$ \&v)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a1c1f401aa24a3a9924792a97f5df347b}{Vernon\+::\+Physics\+Engine\+::spatial\+Cross\+Star}} (const Eigen\+::\+Vector$<$ T, 6 $>$ \&v)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a21fc9c563c5a52717cc2b6d31966108f}{Vernon\+::\+Physics\+Engine\+::spatial\+Inertia}} (const Eigen\+::\+Matrix3$<$ T $>$ \&Ic, const Eigen\+::\+Vector3$<$ T $>$ \&c, T mass)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a4d63f0e1e1c32e93e52e87fc8e4bc29e}{Vernon\+::\+Physics\+Engine\+::spatial\+Transform\+Star}} (const Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \&X)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a5475d3d5049cc2b994b290b555e1bd09}{Vernon\+::\+Physics\+Engine\+::spatial\+Transform\+Reverse}} (const Eigen\+::\+Matrix$<$ T, 6, 6 $>$ \&X)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a9ac2dba80e6df1b4718c67763d0c7865}{Vernon\+::\+Physics\+Engine\+::cart\+Pole\+CH}} (Eigen\+::\+Vector\+Xf \&real\+\_\+C, Eigen\+::\+Matrix\+Xf \&real\+\_\+H, const Eigen\+::\+Vector\+Xf \&q\+\_\+dot, const Eigen\+::\+Vector\+Xf \&q)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a80b4dbcad36cc5dd20fa0e03834ace25}{Vernon\+::\+Physics\+Engine\+::double\+Pendulum\+CH}} (Eigen\+::\+Vector\+Xf \&real\+\_\+C, Eigen\+::\+Matrix\+Xf \&real\+\_\+H, const Eigen\+::\+Vector\+Xf \&q\+\_\+dot, const Eigen\+::\+Vector\+Xf \&q)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Variables}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_pair}{Collision\+Pair}} $>$ \mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a94d8a2498daafcd030783a8b4d01426d}{Vernon\+::\+Physics\+Engine\+::cld\+\_\+pairs}}
+\end{DoxyCompactItemize}
