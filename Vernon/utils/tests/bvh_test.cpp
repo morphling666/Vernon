@@ -1,6 +1,6 @@
-// #include "utils/bvh_new.h"
-#include "arch/ecs/entity_manager.h"
+#include "arch/ecs_old/entity_manager.h"
 #include "utils/bvh.h"
+#include <gtest/gtest.h>
 #include <random>
 using namespace Vernon;
 
@@ -28,6 +28,7 @@ using namespace Vernon;
 
 struct VertexTest {
     VertexTest() : position(Eigen::Vector3f::Zero()), centroid(Eigen::Vector3f::Zero()) {}
+    VertexTest(const Eigen::Vector3f &point) : position(point), centroid(point) {}
     Eigen::Vector3f position;
     Eigen::Vector3f centroid;
 };
@@ -42,10 +43,6 @@ public:
         Eigen::Vector3f min_v = pos - Eigen::Vector3f(0.1, 0.1, 0.1);
         Eigen::Vector3f max_v = pos + Eigen::Vector3f(0.1, 0.1, 0.1);
         _manager->getComponent<Geometry::BoundBox3f>(vertex).buildBox(min_v, max_v);
-        // std::cout << "entity="<<vertex<<std::endl;
-        // std::cout<<"before ptr="<<&_manager->getComponent<Vernon::Utils::RayIntersectFunction>(vertex)<<std::endl;
-        // std::cout<<"vertex ptr="<<&_manager->getComponent<VertexTest>(vertex)<<std::endl;
-        // std::cout<<"aabb ptr="<<&_manager->getComponent<Vernon::Utils::BoundBox3f>(vertex)<<std::endl;
         _manager->getComponent<Geometry::RayIntersectFunction>(vertex) = [this, vertex](const Geometry::Ray3f &ray,
                                                                                         Geometry::Intersection &inter) {
             // std::cout <<"inter vertex="<<vertex<<std::endl;
@@ -65,34 +62,19 @@ protected:
     ECS::EntityManager *_manager;
 };
 
-ECS::EntityManager manager;
+class BVHTest : public testing::Test {
+protected:
+    // You can remove any or all of the following functions if their bodies would
+    // be empty.
 
-int main() {
-    // const int test_num = 1000000;
-    // std::random_device r;
-    // std::default_random_engine e{r()};
-    // std::uniform_real_distribution<float> u(-100.0f, 100.0f);
-    // std::vector<VertexTest *> primitives;
-    // for (int i = 0; i < test_num; ++i) {
-    //     Eigen::Vector3f test_p;
-    //     test_p.x() = u(e);
-    //     test_p.y() = u(e);
-    //     test_p.z() = u(e);
-    //     VertexTest *vertex = new VertexTest(test_p);
-    //     primitives.emplace_back(vertex);
-    // }
-    // VertexTest *vertex = new VertexTest(Eigen::Vector3f(3, 3, 3));
-    // primitives.emplace_back(vertex);
-    // std::cout << "generate vertex end" << std::endl;
-    // Utils::BVHTree<VertexTest> bvh(primitives.begin(), primitives.end(), Utils::BVHTree<VertexTest>::HLBVH);
-    // // BVHTree bvh(primitives.begin(), primitives.end());
-    // std::cout << "build bvh end" << std::endl;
-    // Intersection intersect;
-    // bvh.rayIntersect(Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
-    // std::cerr << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
-    // int size = primitives.size();
-    // for (int i = 0; i < size; ++i)
-    //     delete primitives[i];
+    BVHTest() {}
+
+    // Class members declared here can be used by all tests in the test suite
+    // for Foo.
+    ECS::EntityManager manager;
+};
+
+TEST_F(BVHTest, BVHEcs) {
     TestSytem system(&manager);
     const int test_num = 1000000;
     std::random_device r;
@@ -111,7 +93,7 @@ int main() {
     std::cout << "generate vertex end" << std::endl;
     Utils::BVHTree bvh(
         primitives.begin(), primitives.end(),
-        [](auto it) {
+        [this](auto it) {
             Utils::BVHPrimitive prim;
             prim.centroid = &(manager.getComponent<VertexTest>(*it).centroid);
             prim.aabb = &(manager.getComponent<Geometry::BoundBox3f>(*it));
@@ -124,5 +106,41 @@ int main() {
     Geometry::Intersection intersect;
     bvh.rayIntersect(Geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
     std::cout << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
-    return 0;
 }
+
+// TEST_F(BVHTest, BVHNormal) {
+//     const int test_num = 1000000;
+//     std::random_device r;
+//     std::default_random_engine e{r()};
+//     std::uniform_real_distribution<float> u(-100.0f, 100.0f);
+//     std::vector<VertexTest *> primitives;
+//     for (int i = 0; i < test_num; ++i) {
+//         Eigen::Vector3f test_p;
+//         test_p.x() = u(e);
+//         test_p.y() = u(e);
+//         test_p.z() = u(e);
+//         VertexTest *vertex = new VertexTest(test_p);
+//         primitives.emplace_back(vertex);
+//     }
+//     VertexTest *vertex = new VertexTest(Eigen::Vector3f(3, 3, 3));
+//     primitives.emplace_back(vertex);
+//     std::cout << "generate vertex end" << std::endl;
+//     Utils::BVHTree bvh(
+//         primitives.begin(), primitives.end(),
+//         [this](auto it) {
+//             Utils::BVHPrimitive prim;
+//             prim.centroid = it.centroid;
+//             prim.aabb = &(manager.getComponent<Geometry::BoundBox3f>(*it));
+//             prim.ray_intersection = manager.getComponent<Geometry::RayIntersectFunction>(*it);
+//             return prim;
+//         },
+//         Utils::BVHTree::HLBVH);
+//     // BVHTree bvh(primitives.begin(), primitives.end());
+//     std::cout << "build bvh end" << std::endl;
+//     Geometry::Intersection intersect;
+//     bvh.rayIntersect(Geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
+//     std::cerr << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
+//     int size = primitives.size();
+//     for (int i = 0; i < size; ++i)
+//         delete primitives[i];
+// }

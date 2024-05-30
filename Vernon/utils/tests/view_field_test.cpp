@@ -1,10 +1,10 @@
 #include "geometry/common/view_field.h"
+#include <gtest/gtest.h>
 #include <iostream>
-
 using namespace Eigen;
 using namespace Vernon::Geometry;
 
-int main() {
+TEST(ViewFieldTest, CollisionCheck) {
     ViewField region;
     region.near_plane = {Vector3f(0.0, 0.0, 0.0), Vector3f(0.0, 0.0, 1.0)};
     region.far_plane = {Vector3f(0.0, 0.0, -10.0), Vector3f(0.0, 0.0, -1.0)};
@@ -38,5 +38,4 @@ int main() {
     std::cout << "pos2 type3=" << region.checkCollision(pos2) << std::endl;
     Vector3f pos3(0.0, 0.0, 1.0);
     std::cout << "pos3 type3=" << region.checkCollision(pos3) << std::endl;
-    return 0;
 }

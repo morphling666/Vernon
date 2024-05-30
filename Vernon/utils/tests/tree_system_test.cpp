@@ -1,4 +1,5 @@
 #include "utils/tree_system.h"
+#include <gtest/gtest.h>
 #include <queue>
 #include <string>
 
@@ -21,17 +22,16 @@ private:
     int _val;
 };
 
-template <typename Adaptor, typename Container> Container &getContainer(Adaptor &adaptor) {
-    struct AdaptorAccesor : Adaptor // to access protected Adaptor::Container c;
-    {
-        Container &get() { return this->c; }
-    };
+class TreeSystemTest : public testing::Test {
+protected:
+    // You can remove any or all of the following functions if their bodies would
+    // be empty.
 
-    return static_cast<AdaptorAccesor &>(adaptor).get();
-}
-
-int main() {
+    TreeSystemTest() {}
     Utils::TreeSystem<A> base_tree;
+};
+
+TEST_F(TreeSystemTest, BuildTreeNode) {
     std::shared_ptr<A> obj1 = std::make_shared<A>("obj1", 1);
     std::shared_ptr<A> obj2 = std::make_shared<A>("obj2", 2);
     std::shared_ptr<A> obj3 = std::make_shared<A>("obj3", 3);
@@ -41,7 +41,6 @@ int main() {
     int node_3 = base_tree.buildNode(obj3.get(), node_2);
     int node_4 = base_tree.buildNode(obj4.get(), node_2);
     std::cout << "init:" << std::endl;
-    std::cout << base_tree << std::endl;
     // std::cout << "delete node:" << std::endl;
     // base_tree.deleteNode(node_2);
     // std::cout << base_tree << std::endl;
@@ -54,5 +53,4 @@ int main() {
     // int n3 = tree.buildNode(obj3.get(), n2, obj3->name());
     // std::cout<<"1="<<n1<<",2="<<n2<<",3="<<n3<<std::endl;
     // std::cout << tree << std::endl;
-    return 0;
 }

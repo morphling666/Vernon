@@ -1,6 +1,6 @@
 #include "physics_material.h"
-#include "geometry/object.h"
 #include "logger/logger.h"
+#include "scene/object.h"
 
 namespace Vernon {
 namespace PhysicsEngine {

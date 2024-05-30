@@ -1,4 +1,5 @@
 #include "utils/string_utils.h"
+#include <gtest/gtest.h>
 #include <iostream>
 using namespace Vernon;
 class A {
@@ -67,7 +68,7 @@ B createB(const std::vector<int> &data) {
     return b;
 }
 
-int main() {
+TEST(StringUtilsTest, FormatAndPrint) {
     std::string str = "  kk   jj  s  w  ";
     std::vector<std::string> res = Vernon::Utils::splitString(str, "jj");
     for (int i = 0; i < res.size(); ++i)
@@ -77,5 +78,4 @@ int main() {
     std::vector<int> a = {1, 2, 3, 4};
     B b = createB(a);
     b.print();
-    return 0;
 }

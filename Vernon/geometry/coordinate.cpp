@@ -1,6 +1,6 @@
 #include "coordinate.h"
 // #include "backends/OpenGL/opengl_impl.h"
-#include "scene.h"
+#include "scene/scene.h"
 using namespace std;
 using namespace Eigen;
 

@@ -309,25 +309,25 @@ void Client::battleInit() {
     refresh_sheet.position = Eigen::Vector2f(0.72, 0.6);
     refresh_sheet.size = Eigen::Vector2f(0.07, 0.065);
     refresh_sheet.visual.addImage(Uri{assets_base_dir + "refresh.png"});
-    refresh_sheet.visual.addText(PlainText{"20"}, Rectangle(Eigen::Vector2f(0.74, 0.34), Eigen::Vector2f(0.3, 0.6)));
+    refresh_sheet.visual.addText(PlainText{"20"}, Rectangle(Eigen::Vector2f(0.74, 0.34), Eigen::Vector2f(1.04, 0.94)));
 
     StyleSheet &random_sheet = random_btn->styleSheet();
     random_sheet.position = Eigen::Vector2f(0.72, 0.68);
     random_sheet.size = Eigen::Vector2f(0.07, 0.065);
     random_sheet.visual.addImage(Uri{assets_base_dir + "random.png"});
-    random_sheet.visual.addText(PlainText{"100"}, Rectangle(Eigen::Vector2f(0.72, 0.34), Eigen::Vector2f(0.3, 0.6)));
+    random_sheet.visual.addText(PlainText{"100"}, Rectangle(Eigen::Vector2f(0.72, 0.34), Eigen::Vector2f(1.04, 0.94)));
 
     StyleSheet &lock_sheet = lock_btn->styleSheet();
     lock_sheet.position = Eigen::Vector2f(0.72, 0.76);
     lock_sheet.size = Eigen::Vector2f(0.07, 0.065);
     lock_sheet.visual.addImage(Uri{assets_base_dir + "lock.png"});
-    lock_sheet.visual.addText(PlainText{"lock"}, Rectangle(Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(0.5, 0.6)));
+    lock_sheet.visual.addText(PlainText{"lock"}, Rectangle(Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(1.04, 0.94)));
 
     StyleSheet &prepare_sheet = prepare_btn->styleSheet();
     prepare_sheet.position = Eigen::Vector2f(0.72, 0.84);
     prepare_sheet.size = Eigen::Vector2f(0.07, 0.065);
     prepare_sheet.visual.addImage(Uri{assets_base_dir + "prepare.png"});
-    prepare_sheet.visual.addText(PlainText{"prep"}, Rectangle(Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(0.5, 0.6)));
+    prepare_sheet.visual.addText(PlainText{"prep"}, Rectangle(Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(1.04, 0.94)));
     prepare_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons() == LeftButton && event.action() == MousePress) {
             _player->prepare() = true;
@@ -393,43 +393,9 @@ void Client::battleInit() {
         card_sheet.size = Eigen::Vector2f(0.1, 0.24);
         card_sheet.position = Eigen::Vector2f(0.6 + (i - (card_num + 1) / 2) * 0.15, 0.6);
         card_sheet.visual.addColor(Color4(100, 100, 100, 255));
-        card_sheet.visual.addText(PlainText{"100"}, Rectangle(Eigen::Vector2f(0.4, 1.1), Eigen::Vector2f(0.5, 0.1)));
+        card_sheet.visual.addText(PlainText{"100"}, Rectangle(Eigen::Vector2f(0.4, 1.1), Eigen::Vector2f(0.9, 1.2)));
     }
 }
-
-// void Client::emitBattleEvent(const BattleResult &result) {
-//     if (result.fire_gain > 0) {
-//         int gain = result.fire_gain;
-//         event_queue.push([this, gain]() {
-//             battle_fsm.step(FireGainEvent(gain));
-//         });
-//     }
-//     if (result.is_avoid) {
-//         event_queue.push([this]() {
-//             battle_fsm.step(AvoidDamageEvent());
-//         });
-//     }
-// }
-
-// void Client::battleFsmInit() {
-//     battle_fsm.transition<AttackHitEvent>(InBattle, [this](const AttackHitEvent &event) {
-//         auto hero = _player->hero();
-//         if (event.result.hp_loss >= hero.cur_hp) {
-//             return BattleEnd;
-//         }
-//         for (auto &skill: hero->skills()) {
-//             skill.second->handleEvent(event);
-//             emitBattleEvent(event.result);
-//         }
-//         for (auto &skill: enermy->skills()) {
-//             skill.second->handleEvent(event);
-//             emitBattleEvent(event.result);
-//         }
-//         return InBattle;
-//     }).transition<TimeOutEvent>(InBattle, [](const TimeOutEvent &event) {
-//         return BattleEnd;
-//     });
-// }
 
 bool attackHappen(float ts, float speed) { return ((ts / speed) - std::floor(ts / speed)) > 1e-4; }
 
@@ -464,54 +430,47 @@ void Client::battle() {
     // BattleResult result;
     // Utils::LogicTick tick(50s);
     // int iter = 0;
-    // std::queue<std::function<void()>> event_buffer;
-    // event_queue.push([&tick, &event_buffer, step, this]() {
-    //     auto elapsed = tick.elapsed();
-    //     auto prev_elapse = elapsed - step;
+    // battle_manager.addEventHandler<TickUpdate>([this](const TickUpdate &event) {
+    //     auto prev_elapse = event.elapsed - event.step;
     //     auto hero = _player->hero();
     //     int attck_speed = hero->property()._attack_freq;
-    //     event_buffer.push([this]() {
-    //         // attack handler
-    //         for (auto &skill: hero->skills()) {
-    //             skill->handle<TickUpdate>(TickUpdate{tick.elapsed()});
-    //         }
-    //     });
-    //     if ((elapsed - prev_elapse).count() / attck_speed >= 1) {
-    //         if (attack_hit()) {
-    //             event_buffer.push([this]() {
-    //                 // attack handler
-    //                 for (auto &skill: hero->skills()) {
-    //                     skill->handle<AttackHitEvent>(AttackHitEvent{&event_buffer});
-    //                 }
-    //             });
-    //         }
+    //     if ((event.elapsed - prev_elapse).count() / attck_speed >= 1) {
+    //         event.result->attack_0 = true;
+    //     }
+    //     for (auto &skill: hero->skills()) {
+    //         skill->handle<TickUpdate>(event);
     //     }
     //     auto enermy = enermys[round];
-    //     event_buffer.push([this]() {
-    //         // attack handler
-    //         for (auto &skill: enermy->skills()) {
-    //             skill->handle<TickUpdate>(TickUpdate{tick.elapsed()});
-    //         }
-    //     });
-    //     if ((elapsed - prev_elapse).count() / enermy->property().attck_speed >= 1) {
-    //         if (attack_hit()) {
-    //             event_buffer.push([this]() {
-    //                 // attack handler
-    //                 for (auto &skill: hero->skills()) {
-    //                     skill->handle<AttackHitEvent>(AttackHitEvent{&event_buffer});
-    //                 }
-    //             });
-    //         }
+    //     int enermy_attack_speed = enermy->property()._attack_freq;
+    //     if ((event.elapsed - prev_elapse).count() / enermy_attack_speed >= 1) {
+    //         event.result->attack_1 = true;
     //     }
-    //     tick.step();
+    //     for (auto &skill: enermy->skills()) {
+    //         skill->handle<TickUpdate>(event);
+    //     }
     // });
-    // while (!event_queue.empty() && iter < 100) {
-    //     while (!event_queue.empty()) {
-    //         event_queue.front()();
-    //         event_queue.pop();
+    // BattleResult result;
+    // while (start_time < 50s) {
+    //     BattleResult results;
+    //     battle_manager.handleEvent(TickUpdate{start_time, step, &result});
+    //     while (iter < 100) {
+    //         bool no_more_event = calcResults(results);
+    //         if (result.attack_0 || result.attack_1) {
+    //             battle_manager.handleEvent(AttackEvent{result.attack_0, result.attack_1});
+    //         }
+    //         if (result.avoid_0 || result.avoid_1) {
+    //             battle_manager.handleEvent(AvoidEvent{result.attack_0, result.attack_1});
+    //         }
+    //         if (result.fire_gain_0 > 0 || result.fire_gain_1 > 0) {
+    //             battle_manager.handleEvent(FireGainEvent{result.fire_gain_0, result.fire_gain_1});
+    //         }
+    //         if (results.winnder != -1 || no_more_event) {
+    //             break;
+    //         }
+    //         ++iter;
     //     }
-    //     event_queue.swap(event_buffer);
-    //     tick.step(10ms);
+    //     battle_logic_frame[round].emplace_back(BattleLogicFrame{start_time, results});
+    //     start_time += step;
     // }
     // clearup queue
     // event_queue = std::queue<std::function<void()>>();
@@ -540,16 +499,17 @@ void Client::battle() {
         }
         // draw player healthbar
         float ratio1 = (float)frame.results.player_hp / 1000;
-        painter.fillRectColor(Rectangle(Eigen::Vector2f(0.4, 0.48), Eigen::Vector2f(0.6, 0.52)),
-                              Color4(255, 0, 0, 255));
+        painter.fillRectColor(Rectangle(Eigen::Vector2f(0.4, 0.48), Eigen::Vector2f(0.6, 0.52)), Color4(0, 0, 0, 255));
         painter.fillRectColor(Rectangle(Eigen::Vector2f(0.42, 0.49), Eigen::Vector2f(0.42 + ratio1 * 0.07, 0.51)),
-                              Color4(0, 255, 0, 255));
-        // painter.fillRectImage(health_bar, Rectangle(Eigen::Vector2f(0.2, 0.5), Eigen::Vector2f(0.3, 0.05)));
+                              Color4(255, 0, 0, 255));
+        painter.fillRectText(Rectangle(Eigen::Vector2f(0.42, 0.49), Eigen::Vector2f(0.49, 0.51)),
+                             Utils::format("{} / {}", frame.results.player_hp, 1000));
         // draw enermy healthbar
         float ratio2 = (float)frame.results.other_hp / 1000;
         painter.fillRectColor(Rectangle(Eigen::Vector2f(0.51, 0.49), Eigen::Vector2f(0.51 + ratio2 * 0.07, 0.51)),
-                              Color4(0, 255, 0, 255));
-        // painter.fillRectImage(health_bar, Rectangle(Eigen::Vector2f(0.2, 0.5), Eigen::Vector2f(0.3, 0.05)));
+                              Color4(255, 0, 0, 255));
+        painter.fillRectText(Rectangle(Eigen::Vector2f(0.51, 0.49), Eigen::Vector2f(0.58, 0.51)),
+                             Utils::format("{} / {}", frame.results.other_hp, 1000));
     });
     Utils::println("tick start");
     battle_tick.start([]() { return false; },

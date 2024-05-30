@@ -3,7 +3,7 @@
 
 #include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
-#include "scene.h"
+#include "scene/scene.h"
 
 namespace Vernon {
 namespace PhysicsEngine {

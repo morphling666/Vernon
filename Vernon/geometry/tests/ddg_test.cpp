@@ -1,9 +1,10 @@
 #include "geometry/ddg/simplicial_complex.h"
+#include <gtest/gtest.h>
 #include <iostream>
 
 using namespace Vernon::Geometry;
 
-int main() {
+TEST(DDGTest, SimplicialComplex) {
     Simplex simplex(std::set<size_t>{0, 1, 2});
     std::cout << "simplex degree=" << simplex.degree().value() << std::endl;
     SimplexSet proper_face0 = SimplexSet::properFaceWithDegree(simplex, 0);
@@ -26,5 +27,4 @@ int main() {
     std::cout << "link:" << surface.link(Simplex(std::set<size_t>{0})) << std::endl;
     std::cout << "boundry:" << surface.boundry(simplex_set) << std::endl;
     std::cout << surface << std::endl;
-    return 0;
 }

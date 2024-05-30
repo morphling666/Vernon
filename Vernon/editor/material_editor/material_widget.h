@@ -1,7 +1,7 @@
 #ifndef MATERIAL_WIDGET
 #define MATERIAL_WIDGET
 
-#include "scene.h"
+#include "scene/scene.h"
 
 #include <QFileDialog>
 #include <QKeyEvent>
