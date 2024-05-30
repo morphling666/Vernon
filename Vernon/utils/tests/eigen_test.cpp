@@ -1,4 +1,5 @@
 #include <eigen3/Eigen/Eigen>
+#include <gtest/gtest.h>
 #include <iostream>
 #include <map>
 #include <unordered_map>
@@ -31,92 +32,7 @@ bool containOrigin(std::unordered_map<int, Eigen::Vector3f> &V) {
     return false;
 }
 
-struct BaseObj {
-    BaseObj() : _val(0) {}
-    BaseObj(int v) : _val(v) {}
-    bool operator==(const BaseObj &o) const { return _val == o._val; }
-    struct Hash {
-        size_t operator()(const BaseObj &o) const { return std::hash<int>()(o._val); }
-    };
-    int _val;
-};
-class Obj1 : public BaseObj {
-public:
-    Obj1() : BaseObj(), f_val(0.f) {}
-    Obj1(int v, float f) : BaseObj(v), f_val(f) {}
-    void render() { std::cout << "obj1: render" << std::endl; }
-    const float &fVal() const { return f_val; }
-    float &fVal() { return f_val; }
-    bool operator==(const Obj1 &o) const { return _val == o._val && std::abs(f_val - o.f_val) < 1e-6; }
-    struct Hash {
-        size_t operator()(const Obj1 &o) const { return std::hash<int>()(o._val) ^ std::hash<float>()(o.f_val); }
-    };
-
-protected:
-    float f_val;
-};
-
-class Obj2 : public BaseObj {
-public:
-    Obj2() : BaseObj(), d_val(0.0) {}
-    Obj2(int v, double d) : BaseObj(v), d_val(d) {}
-    void render() { std::cout << "obj2: render" << std::endl; }
-    bool operator==(const Obj2 &o) const { return _val == o._val && std::abs(d_val - o.d_val) < 1e-10; }
-    const double &dVal() const { return d_val; }
-    double &dVal() { return d_val; }
-    struct Hash {
-        size_t operator()(const Obj2 &o) const { return std::hash<int>()(o._val) ^ std::hash<double>()(o.d_val); }
-    };
-
-protected:
-    double d_val;
-};
-
-class Factory {
-public:
-    static Factory &instance(const std::string &name) {
-        static Factory f(name);
-        return f;
-    }
-    void push(int val) { value.emplace_back(val); }
-    void print() {
-        for (auto &val : value) {
-            std::cout << "val=" << val << std::endl;
-        }
-    }
-    Factory(const std::string &name) : _name(name) {}
-    std::string _name;
-    std::vector<int> value;
-};
-
-template <typename Tuple, typename Func, size_t... Size>
-constexpr void forEachTupleImpl(Tuple &&t, Func &&f, std::index_sequence<Size...>) {
-    (f(std::get<Size>(std::forward<Tuple>(t))), ...);
-}
-
-template <typename Tuple, typename Func> constexpr void forEachTuple(Tuple &&t, Func &&f) {
-    forEachTupleImpl(std::forward<Tuple>(t), std::forward<Func>(f),
-                     std::make_index_sequence<std::tuple_size_v<std::decay_t<Tuple>>>());
-}
-
-template <typename... Args> class Scene {
-public:
-    Scene() : idx(0) {}
-    template <typename ObjType> void addObject(const std::shared_ptr<ObjType> &obj) {
-        std::get<std::unordered_map<int, std::shared_ptr<ObjType>>>(objects)[idx++] = obj;
-    }
-    void update() {
-        forEachTuple(objects, [this](auto &obj) {
-            for (auto it = obj.begin(); it != obj.end(); ++it) {
-                it->second->render();
-            }
-        });
-    }
-    std::tuple<std::unordered_map<int, std::shared_ptr<Args>>...> objects;
-    int idx;
-};
-
-int main() {
+TEST(EigenTest, EigenExamples) {
     Eigen::Vector3f e1(1.0, 0.0, 0.0);
     Vector3f e2(0.0, 1.0, 0.0);
     Vector3f normal(0.0, 0.0, 1.0);
@@ -157,21 +73,6 @@ int main() {
     V[1] = Eigen::Vector3f(0, 1, -1);
     V[2] = Eigen::Vector3f(-0.5, -0.5, -1);
     V[3] = Eigen::Vector3f(0, 0, -0.1);
-    bool is_contain = containOrigin(V);
-    std::cout << "contain:" << is_contain << std::endl;
-    Scene<Obj1, Obj2> scene;
-    scene.addObject(std::make_shared<Obj1>());
-    scene.addObject(std::make_shared<Obj2>());
-    scene.update();
-    Obj1 obj1;
-    obj1.fVal() = 2;
-    const Obj1 &ref_obj = obj1;
-    std::cout << "val=" << ref_obj.fVal() << std::endl;
-    // test hash
-    std::cout << "=======" << std::endl;
-    Factory::instance("a").push(2);
-    Factory::instance("b").push(1);
-    Factory::instance("a").print();
-    Factory::instance("b").print();
-    return 0;
+
+    EXPECT_FALSE(containOrigin(V));
 }

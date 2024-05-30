@@ -1,4 +1,5 @@
 #include "reflection/serialization.h"
+#include <gtest/gtest.h>
 #include <iostream>
 
 struct A {
@@ -37,7 +38,7 @@ struct B : public A {
     int b;
 };
 
-int main() {
+TEST(SerializeTest, SerializerAndDeserializer) {
     // 1. binary serializer and deserializer test
     // serialize 2-level stl vector
     std::vector<std::vector<int>> vector_level_2(2);
@@ -156,6 +157,4 @@ int main() {
     B new_json_b;
     json_deserializer.transferToObject("B", new_json_b);
     new_json_b.print();
-
-    return 0;
 }

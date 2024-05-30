@@ -1,7 +1,6 @@
 #ifndef POLYGON_MESH_H
 #define POLYGON_MESH_H
 
-#include "geometry/object.h"
 #include "half_edge.h"
 #include "mesh.h"
 #include "render/gbuffer.h"
@@ -65,6 +64,8 @@ struct SurfaceVertexRelation : public SurfacePrimitiveRelation {
     SurfaceVertexRelation() : SurfacePrimitiveRelation() { type = MESHVERTEX_RELATION; }
     std::vector<int> vertex_id;
 };
+
+enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
 class PolygonMesh : public Primitive {
 public:

@@ -1,4 +1,4 @@
-#include "Shader.h"
+#include "shader.h"
 #include "logger/logger.h"
 #include "utils/utils.h"
 

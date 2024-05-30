@@ -1,5 +1,5 @@
 #include "logger/logger.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include <memory>
 
 namespace Vernon {

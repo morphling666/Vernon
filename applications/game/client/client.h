@@ -3,7 +3,7 @@
 
 #include "arch/ui_system/application.h"
 #include "client_proxy.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include "skill_genre.h"
 
 struct PickHeroEvent {
@@ -25,10 +25,6 @@ struct FightEndEvent {
     bool time_out;
 };
 
-struct TickUpdate {
-    std::chrono::duration<double> elapsed;
-};
-
 struct GameEndEvent {
     GameEndEvent(bool end) { game_end = end; }
     bool game_end;
@@ -43,6 +39,12 @@ struct BattleResult {
     int player_hp = 0;
     int other_hp = 0;
     int winnder = -1;
+};
+
+struct TickUpdate {
+    std::chrono::duration<double> elapsed;
+    std::chrono::duration<double> step;
+    BattleResult *result;
 };
 
 struct BattleLogicFrame {
@@ -106,6 +108,7 @@ private:
     std::queue<std::function<void()>> event_queue;
     Utils::Tick prepare_tick;
     // bool prepare_start = false;
+    EventHandler battle_manager;
 
     std::vector<SkillType> cur_cards;
     std::unordered_map<SkillType, std::shared_ptr<Button>> skill_cards;

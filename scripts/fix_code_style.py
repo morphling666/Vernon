@@ -31,7 +31,7 @@ def main() :
 def dump_files_to_yaml():
     core_root = vernon_root + "Vernon/"
     app_root = vernon_root + "applications/"
-    folders =['editor', 'utils', 'types', 'geometry', 'render', 'logger', 'math', 'arch', 'backends', 'wrapper',
+    folders =['editor', 'utils', 'types', 'geometry', 'render', 'scene', 'logger', 'math', 'arch', 'backends', 'wrapper',
             'physics_engine', 'robotics', 'reflection', 'procedual_generator', 'animation', 'stroke'] 
     path_list = []
 

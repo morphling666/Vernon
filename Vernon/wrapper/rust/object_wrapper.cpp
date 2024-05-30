@@ -1,6 +1,6 @@
 #include "object_wrapper.h"
-#include "geometry/object.h"
 #include "primitive_wrapper.h"
+#include "scene/object.h"
 
 namespace Vernon {
 

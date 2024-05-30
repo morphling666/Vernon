@@ -1,5 +1,5 @@
 #include "gltf.h"
-#include "base64.h"
+#include "utils/base64.h"
 #include <iostream>
 using namespace std;
 using namespace Eigen;

@@ -2,8 +2,8 @@
 #define LIQUID_H
 
 #include "geometry/mesh/mesh.h"
-#include "geometry/object.h"
 #include "physics_material.h"
+#include "scene/object.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
