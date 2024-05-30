@@ -1,0 +1,37 @@
+\doxysection{Vernon/robotics/controller/linear\+\_\+quadratic\+\_\+regulator.cpp File Reference}
+\hypertarget{linear__quadratic__regulator_8cpp}{}\label{linear__quadratic__regulator_8cpp}\index{Vernon/robotics/controller/linear\_quadratic\_regulator.cpp@{Vernon/robotics/controller/linear\_quadratic\_regulator.cpp}}
+{\ttfamily \#include "{}linear\+\_\+quadratic\+\_\+regulator.\+h"{}}\newline
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_robotics}{Vernon\+::\+Robotics}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller}{Vernon\+::\+Robotics\+::\+Controller}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Matrix\+Xd \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a1e45793456dbbb951ebd851e6d1fe1cb}{Vernon\+::\+Robotics\+::\+Controller\+::\+Compute\+Kernel}} (const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&F)
+\item 
+{\footnotesize template$<$typename T $>$ }\\int \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_aa7b605684dc390b98567bc1b3847cf17}{Vernon\+::\+Robotics\+::\+Controller\+::sgn}} (T val)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_ae9973a36baeeadca76cf8c26474f682f}{Vernon\+::\+Robotics\+::\+Controller\+::check\+\_\+stabilizable}} (const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&A, const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&B)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_af5f33abea2684744ddc263e492850840}{Vernon\+::\+Robotics\+::\+Controller\+::check\+\_\+detectable}} (const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&A, const Eigen\+::\+Ref$<$ const Eigen\+::\+Matrix\+Xd $>$ \&Q)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a5d7e77ae56b2e2349529ff9aacc4078c}{Vernon\+::\+Robotics\+::\+Controller\+::\+Givens\+\_\+rotation}} (double a, double b, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix2d $>$ R, double eps=1e-\/10)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a04595bdd072dcf76d25d0671fa7e8a23}{Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+11}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a3c765c819f4e3a0f491eade2002529e2}{Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+21}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a55c3ceb1bbc46faed68499cc35468dd8}{Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+12}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_aa35e04a7a742a63856ae7c5d68b86f34}{Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block\+\_\+22}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_af830cf4fd33e802b4dd0bb7487e19f86}{Vernon\+::\+Robotics\+::\+Controller\+::swap\+\_\+block}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, int p, int q, int q\+\_\+block\+\_\+size, double eps=1e-\/10)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_robotics_1_1_controller_a3f322e66e91906201deb7a019955881e}{Vernon\+::\+Robotics\+::\+Controller\+::reorder\+\_\+eigen}} (Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ S, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ T, Eigen\+::\+Ref$<$ Eigen\+::\+Matrix\+Xd $>$ Z, double eps=1e-\/10)
+\end{DoxyCompactItemize}

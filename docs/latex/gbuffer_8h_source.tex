@@ -1,0 +1,45 @@
+\doxysection{gbuffer.\+h}
+\hypertarget{gbuffer_8h_source}{}\label{gbuffer_8h_source}\index{Vernon/render/gbuffer.h@{Vernon/render/gbuffer.h}}
+\mbox{\hyperlink{gbuffer_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ GBUFFER\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ GBUFFER\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{texture_8h}{render/texture.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }Render\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#define\ DIFFUSE\_TEXTURE\ 0x00001}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#define\ DEPTH\_TEXTURE\ 0x00010}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#define\ NORMAL\_TEXTURE\ 0x00100}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#define\ SHADOW\_TEXTURE\ 0x01000}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#define\ POS\_TEXTURE\ 0x10000}}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_render_a2e43ffc1389cb99dcfa149d1173eb40d}{GBufferStatus}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_render_a2e43ffc1389cb99dcfa149d1173eb40daae3d82d703387f33b93bd93400ce83d4}{GBufferSuccess}},\ \mbox{\hyperlink{namespace_vernon_1_1_render_a2e43ffc1389cb99dcfa149d1173eb40da95ad08814114f28e7ce3dd6e99d237dd}{GBufferFail}}\ \};}
+\DoxyCodeLine{00016\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \{}
+\DoxyCodeLine{00017\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_ac11a531224a28e88810c5f8fe959fdc0}{GBuffer}}();}
+\DoxyCodeLine{00019\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_ac11a531224a28e88810c5f8fe959fdc0}{GBuffer}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \&buffer);}
+\DoxyCodeLine{00020\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_ac3fb696b80523f943b70790c03ac6204}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer}{GBuffer}}\ \&buffer);}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_render_a2e43ffc1389cb99dcfa149d1173eb40d}{GBufferStatus}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a9018c9e45f49656d0203e04f313e04c5}{prepareGBufferTexture}}(GLuint\ \&frameBufferID,\ \textcolor{keywordtype}{int}\ width,\ \textcolor{keywordtype}{int}\ height);}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a9383f0d7fcef950004176dafaa200e11}{release}}();}
+\DoxyCodeLine{00023\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a33d363f145805788f764032033fb3536}{texture}};}
+\DoxyCodeLine{00024\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_aa2945f91787a56c449cf2fba1639d058}{normalTextureID}};}
+\DoxyCodeLine{00025\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a5fdabacb5bc582b1c85f624c35f4f388}{diffuseTextureID}};}
+\DoxyCodeLine{00026\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a88e1e0660c7bb5a0a737264d897f5bdf}{shadowTextureID}};}
+\DoxyCodeLine{00027\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a596e13c070d27f178f6652c15eba88b6}{depthTextureID}};}
+\DoxyCodeLine{00028\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_af16674c39d323ee0151edc8b677b5c50}{posTextureID}};}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{comment}{//\ render\ buffer\ object}}
+\DoxyCodeLine{00030\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_a2541e8d940103064ae3dd91a6a784b38}{rboDepth}};}
+\DoxyCodeLine{00031\ \ \ \ \ std::vector<GLuint>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_aa27cf28343fcd98f4edf40403c78d7db}{activeTextureID}};}
+\DoxyCodeLine{00032\ \ \ \ \ std::vector<GLenum>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_aba1ba24d68bddc4c8c0ab04c45edb29e}{tex\_attach}};}
+\DoxyCodeLine{00033\ \ \ \ \ std::vector<GLuint>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_g_buffer_ae82b6e47bc3ad49f1bfb080c1a19b07f}{frameBuffers}};}
+\DoxyCodeLine{00034\ \};}
+\DoxyCodeLine{00035\ }
+\DoxyCodeLine{00036\ \}\ \textcolor{comment}{//\ namespace\ Render}}
+\DoxyCodeLine{00037\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00038\ }
+\DoxyCodeLine{00039\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

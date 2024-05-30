@@ -1,0 +1,111 @@
+\doxysection{half\+\_\+edge.\+h}
+\hypertarget{half__edge_8h_source}{}\label{half__edge_8h_source}\index{Vernon/geometry/mesh/half\_edge.h@{Vernon/geometry/mesh/half\_edge.h}}
+\mbox{\hyperlink{half__edge_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ HALF\_EDGE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ HALF\_EDGE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{primitive_8h}{geometry/primitive.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{skin_8h}{skin.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{struct\ }HalfEdgeVertex;}
+\DoxyCodeLine{00012\ \textcolor{keyword}{struct\ }HalfEdgeFace;}
+\DoxyCodeLine{00013\ }
+\DoxyCodeLine{00014\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ \{}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a32bdabe91c76cdec962276f06fc92ce3}{HalfEdgeEdge}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{HalfEdgeVertex}}\ *vert);}
+\DoxyCodeLine{00016\ \ \ \ \ std::vector<HalfEdgeVertex\ *>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a98801715cd40f7d86da373f44e714519}{getVertices}}();}
+\DoxyCodeLine{00017\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{HalfEdgeVertex}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a6cb615f0c5d7ae1443e557a5dc768a7e}{vertex}};}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a8bb6377562838b9733b3fdc8a2f5c1dd}{pair}};}
+\DoxyCodeLine{00019\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_afa709e127645f3361de64969c0898ef1}{next}};}
+\DoxyCodeLine{00020\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a9b1ea0f03042451e9b61795c8f8430ac}{prev}};}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{HalfEdgeFace}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a3a77932a925b17a5ddc6f2570334cc92}{face}};}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a6c38bd7ad7e6ec411c96f94f97007576}{isBoundary}};}
+\DoxyCodeLine{00023\ \};}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge}{MeshEdge}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}}\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_a240029d3f619335ba36af45b7b6f10aa}{MeshEdge}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *e1,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *e2);}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ac507d69ee8ce66f80f4ece5a70f6804d}{translateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&offset,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_a1fbbb8e9fb3f72e241ae2b3f3430a2d3}{scaleWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&sc,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_af3e5595d4309b79bffbb9488a885b63f}{rotateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix3f\ \&rotation,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_a3a6a63e1ceef1588386991a49cd0fffd}{generalTransformWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix4f\ \&trans,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,}
+\DoxyCodeLine{00031\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00032\ \ \ \ \ std::vector<HalfEdgeVertex\ *>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_a1acff0cc8e8719363e31b80c117c104b}{getVertices}}();}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keyword}{static}\ uint64\_t\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_abc6221ff2dc41d50dfa7560ae8998acd}{getEdgeId}}(\textcolor{keywordtype}{int}\ u,\ \textcolor{keywordtype}{int}\ v)\ \{}
+\DoxyCodeLine{00034\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (u\ <\ v)}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{static\_cast<}uint64\_t\textcolor{keyword}{>}(u)\ <<\ 32\ |\ \textcolor{keyword}{static\_cast<}uint64\_t\textcolor{keyword}{>}(v);}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{static\_cast<}uint64\_t\textcolor{keyword}{>}(v)\ <<\ 32\ |\ \textcolor{keyword}{static\_cast<}uint64\_t\textcolor{keyword}{>}(u);}
+\DoxyCodeLine{00038\ \ \ \ \ \}}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keyword}{static}\ std::pair<int,\ int>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_a5428c373e06255a77acb147ff8d60c2d}{getEdgeEndPoint}}(uint64\_t\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ab84c0ce761e6124de8823594414a9dae}{edge\_id}})\ \{}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::pair<int,\ int>(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ab84c0ce761e6124de8823594414a9dae}{edge\_id}}\ >>\ 32,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ab84c0ce761e6124de8823594414a9dae}{edge\_id}}\ \&\ 0x00000000ffffffffULL);}
+\DoxyCodeLine{00041\ \ \ \ \ \}}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_a4f5a13b6fb2f32cc8c174b736d2d73a6}{isBoundary}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ad3b5fc07a9c7c1301778887fbb10e486}{positive\_edge}}-\/>\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a6c38bd7ad7e6ec411c96f94f97007576}{isBoundary}}\ ||\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ac26b56090b68b91a5f46da825d2b0c3a}{negtive\_edge}}-\/>\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge_a6c38bd7ad7e6ec411c96f94f97007576}{isBoundary}};\ \}}
+\DoxyCodeLine{00043\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ad3b5fc07a9c7c1301778887fbb10e486}{positive\_edge}};}
+\DoxyCodeLine{00044\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ac26b56090b68b91a5f46da825d2b0c3a}{negtive\_edge}};}
+\DoxyCodeLine{00045\ \ \ \ \ uint64\_t\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_mesh_edge_ab84c0ce761e6124de8823594414a9dae}{edge\_id}};}
+\DoxyCodeLine{00046\ \};}
+\DoxyCodeLine{00047\ }
+\DoxyCodeLine{00048\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}};}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{HalfEdgeFace}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}}\ \{}
+\DoxyCodeLine{00051\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a70601f8dae2248ec1a2ea2e7be1c88e4}{HalfEdgeFace}}(\textcolor{keywordtype}{int}\ index,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *e);}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_ae442fec5573150c480ba516b4b933257}{translateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&offset,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a5d83944fd550695e8695a53ec1adb57f}{scaleWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&sc,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a658511e5c6ff79dd50b59c624de29a52}{rotateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix3f\ \&rotation,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a8cbe0fd8c858bfadf753a2d4af2c2d96}{generalTransformWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix4f\ \&trans,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00057\ \ \ \ \ std::vector<HalfEdgeVertex\ *>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a947e14534418a168560f88ec8870e4e3}{getVertices}}();}
+\DoxyCodeLine{00058\ \ \ \ \ std::vector<HalfEdgeEdge\ *>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_abd47473ae8d70c917f025a28c1383bee}{getEdges}}();}
+\DoxyCodeLine{00059\ \ \ \ \ std::vector<std::vector<int>>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_af3d1418a79a4d83fa563dbec26edf4f5}{triangle\_index}};}
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_af8cbfb639cb64b891a107b24f79f593c}{edge}};}
+\DoxyCodeLine{00061\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a895db7720f6e00f07165d1d0367c16e2}{normal}};}
+\DoxyCodeLine{00062\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a935eca2c2afcf1ad01250a13771001d9}{face\_id}};}
+\DoxyCodeLine{00063\ }
+\DoxyCodeLine{00064\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a4f231f68c591f169aa281ef7a33456bb}{rayIntersection}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Geometry::Ray3f}}\ \&ray,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Geometry::Intersection}}\ \&intersection)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face_a9fd5d839c7c20bf405b696df8ab33d1a}{regionSelection}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_view_field}{ViewField}}\ \&region,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation}{SurfaceRelation}}\ \&relation,}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::function<\textcolor{keywordtype}{bool}(\mbox{\hyperlink{namespace_vernon_1_1_geometry_a90257055f4dab5104c36ba91dcdb271b}{SurfaceRelationType}})>\ filter)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00068\ \};}
+\DoxyCodeLine{00069\ }
+\DoxyCodeLine{00070\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{HalfEdgeVertex}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Primitive}}\ \{}
+\DoxyCodeLine{00071\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a968d1e3b05e1f9f95c20e75f8e760f83}{HalfEdgeVertex}}(\textcolor{keywordtype}{int}\ index,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&pos,\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ *parent\_\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00072\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a4c3d6de4411532a936cc22d40e30e3f3}{translateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&offset,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00073\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a29575432c59a4f5ae7d7d2c714b8986d}{scaleWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&sc,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00074\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a06558cc8ba351a744b0e35ea32028a50}{rotateWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix3f\ \&rotation,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,\ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00075\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a770f6dc3bfd0771907b94b580648695e}{generalTransformWithRefCoord}}(\textcolor{keyword}{const}\ Eigen::Matrix4f\ \&trans,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Utils::Transformf}}\ \&ref\_coord,}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ mask)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00077\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_ac79247c8afdc0268cde058d7cad6d5ca}{position}};}
+\DoxyCodeLine{00078\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a0197585dfa0b0d5dd2d35b9700db33a2}{normal}};}
+\DoxyCodeLine{00079\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a7e064530fa2846dbe18fea7a72729ef8}{curvate\_direction}};}
+\DoxyCodeLine{00080\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a00d09504de35a44ea6794f5362d6c6fb}{tex}};}
+\DoxyCodeLine{00081\ \ \ \ \ std::vector<Eigen::VectorXd>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_ab9247df83591b8a722e9de3b6e28f68d}{tex\_coords}};}
+\DoxyCodeLine{00082\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_skin}{Skin}}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a72c6ea6b7266bb80a915d7f7653c92d5}{skin}};}
+\DoxyCodeLine{00083\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{HalfEdgeEdge}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_ab8480a97445716cff4baf78956520e30}{edge}};}
+\DoxyCodeLine{00084\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ *\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_ad10508b1e98871e10a5a234f18a5579f}{parent}};}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_ab89ffdf0e678da7b3fcab5b24054d95c}{vertex\_id}};}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_a1af9487a3550bdc467ad51bb090e7ac5}{curvate}};}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex_ad74887ea2cfc600b824e05b37d3e968f}{isBoundary}};}
+\DoxyCodeLine{00088\ \};}
+\DoxyCodeLine{00089\ }
+\DoxyCodeLine{00090\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00091\ }
+\DoxyCodeLine{00092\ \mbox{\hyperlink{reflection_8h_af776aee5bdea411495be84e2c0c50f94}{CLASS\_REFLECTION}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{Geometry::HalfEdgeFace}})}
+\DoxyCodeLine{00093\ \mbox{\hyperlink{reflection_8h_a8c602df897b0389bb890ddcd893316ff}{INHERIT}}(\mbox{\hyperlink{reflection_8h_ad3d8d918b61ff4fa9e0f92f30e9e8978}{BASE\_CLASS}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Geometry::Primitive}}))}
+\DoxyCodeLine{00094\ \mbox{\hyperlink{reflection_8h_a88b9bc56599627216eb609617736b9c7}{FIELD\_BEGIN}}(\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{Geometry::HalfEdgeFace}})}
+\DoxyCodeLine{00095\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(normal,\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_face}{Geometry::HalfEdgeFace}},\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}(\textcolor{stringliteral}{"{}Hint"{}},\ \textcolor{stringliteral}{"{}Face\ normal"{}}),\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}(\textcolor{stringliteral}{"{}Vectorf"{}},\ 3))}
+\DoxyCodeLine{00096\ \mbox{\hyperlink{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}{FIELD\_END}}\ \mbox{\hyperlink{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}{CLASS\_REFLECTION\_END}}}
+\DoxyCodeLine{00097\ }
+\DoxyCodeLine{00098\ \ \ \ \ \mbox{\hyperlink{reflection_8h_af776aee5bdea411495be84e2c0c50f94}{CLASS\_REFLECTION}}(Geometry::HalfEdgeVertex)\ \mbox{\hyperlink{reflection_8h_a8c602df897b0389bb890ddcd893316ff}{INHERIT}}(\mbox{\hyperlink{reflection_8h_ad3d8d918b61ff4fa9e0f92f30e9e8978}{BASE\_CLASS}}(Geometry::Primitive))}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{reflection_8h_a88b9bc56599627216eb609617736b9c7}{FIELD\_BEGIN}}(Geometry::HalfEdgeVertex)}
+\DoxyCodeLine{00100\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(position,\ Geometry::HalfEdgeVertex,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}\mbox{\hyperlink{namespace_vernon_a8ce1e01819169d2f005a4681f70ffa7cab22b929ba52471a02d18bb3a4e4472e6}{Vertex}}\ \mbox{\hyperlink{namespace_vernon_adea6a3817b331cf9433e501cf9abc3ac}{Position}}"{}),}
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Vectorf"{},\ 3))\ \mbox{\hyperlink{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}{FIELD\_END}}\ \mbox{\hyperlink{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}{CLASS\_REFLECTION\_END}}}
+\DoxyCodeLine{00102\ }
+\DoxyCodeLine{00103\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00104\ }
+\DoxyCodeLine{00105\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

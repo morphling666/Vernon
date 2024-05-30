@@ -1,0 +1,208 @@
+\doxysection{integrate.\+h}
+\hypertarget{integrate_8h_source}{}\label{integrate_8h_source}\index{Vernon/math/integrate.h@{Vernon/math/integrate.h}}
+\mbox{\hyperlink{integrate_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ INTERGRATE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ INTERGRATE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{base__function_8h}{base\_function.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{formula_8h}{formula.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }Symbolic\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \{}
+\DoxyCodeLine{00011\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00012\ \ \ \ \ \textcolor{keyword}{enum}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7c}{SymbolicErrorType}}\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7cadf3e53f210bad5e38dd2350e59f95701}{IncompatibleNumeric}},}
+\DoxyCodeLine{00014\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca5c9d947abc6a2390f16f981585365d97}{IncompatibleVector}},}
+\DoxyCodeLine{00015\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca54cf7f6295ea1c475934176a0167f0bf}{NoMatch}},}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7caec77662733877aadb48ceb6f173f3dff}{NotDouble}},}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7caa668ab6747728626f31c905173358e72}{NotInt}},}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca3b887243c7ebb0273155c8165e1ccf85}{NotMatrix}},}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca6478ca9a00a3053901de9507eb4e2ff3}{NotNumeric}},}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7cab7bdcaec577d753ee39e8a7cc0cc6889}{NotVector}},}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca6c020b83547f3f98e97ca091ecc0fc7c}{UnsupportedNumeric}}}
+\DoxyCodeLine{00022\ \ \ \ \ \};}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7c}{SymbolicErrorType}}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_a8dd63f69bfb3d7713a5a3dd42e4b5b2a}{errornumber}};}
+\DoxyCodeLine{00025\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_a508f6df29bdb3665c208f9d77e5cc18d}{SymbolicError}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7c}{SymbolicErrorType}}\ \&e)\ :\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_a8dd63f69bfb3d7713a5a3dd42e4b5b2a}{errornumber}}(e)\ \{\}}
+\DoxyCodeLine{00026\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_a7c3106dc9f92243354d9d2e66dc0b14e}{message}}()\textcolor{keyword}{\ const\ }\{}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{switch}\ (\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_a8dd63f69bfb3d7713a5a3dd42e4b5b2a}{errornumber}})\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7cadf3e53f210bad5e38dd2350e59f95701}{IncompatibleNumeric}}:}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}Tried\ to\ use\ two\ incompatible\ number\ together"{}};}
+\DoxyCodeLine{00030\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca5c9d947abc6a2390f16f981585365d97}{IncompatibleVector}}:}
+\DoxyCodeLine{00031\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}Tried\ to\ use\ two\ incompatible\ types\ in\ a\ vector\ operation"{}};}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca54cf7f6295ea1c475934176a0167f0bf}{NoMatch}}:}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}No\ match\ found"{}};}
+\DoxyCodeLine{00034\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7caec77662733877aadb48ceb6f173f3dff}{NotDouble}}:}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}The\ value\ is\ not\ of\ type\ double"{}};}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7caa668ab6747728626f31c905173358e72}{NotInt}}:}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}The\ value\ is\ not\ of\ type\ int"{}};}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca3b887243c7ebb0273155c8165e1ccf85}{NotMatrix}}:}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}The\ value\ is\ not\ a\ matrix"{}};}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca6478ca9a00a3053901de9507eb4e2ff3}{NotNumeric}}:}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}The\ value\ is\ not\ numeric"{}};}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7cab7bdcaec577d753ee39e8a7cc0cc6889}{NotVector}}:}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}The\ value\ is\ not\ a\ vector"{}};}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error_ad379b42481c2c737ef459019413a5a7ca6c020b83547f3f98e97ca091ecc0fc7c}{UnsupportedNumeric}}:}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}The\ data\ type\ is\ not\ supprted\ by\ Numeric"{}};}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{default}:}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{break};}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{stringliteral}{"{}Unknown\ error"{}};}
+\DoxyCodeLine{00050\ \ \ \ \ \}}
+\DoxyCodeLine{00051\ \};}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate}{Integrate}}\ \{}
+\DoxyCodeLine{00054\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate_a63be3af54a8485de69df5f4a72a72979}{integrate}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&f,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}\ \&x)\ \{}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ std::list<Equations>\ eq;}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ std::list<Equations>::iterator\ i;}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Symbol\ a("{}a"{});}}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Symbol\ b("{}b"{});}}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Symbol\ c("{}c"{});}}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ a(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}(\textcolor{stringliteral}{"{}a"{}}));}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ b(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}(\textcolor{stringliteral}{"{}b"{}}));}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ c(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}(\textcolor{stringliteral}{"{}c"{}}));}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Enviroment}}\ env;}
+\DoxyCodeLine{00065\ }
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ eq\ =\ (\mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(a\ *\ x)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0)}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f\ /\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a);}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00073\ }
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ eq\ =\ (b\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(a\ *\ x)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(bp,\ x)\ ==\ 0)}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f\ /\ ap;}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00084\ }
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ eq\ =\ (b\ *\ x\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(a\ *\ x)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00088\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(bp,\ x)\ ==\ 0)}
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f\ /\ ap\ -\/\ bp\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(ap\ *\ x)\ /\ (ap\ \string^\ 2);}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00095\ }
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ eq\ =\ ((x\ \string^\ b)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(x)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00100\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (bp.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}})\ \&\&\ bp.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a80b45256250129f5d28c1993e88f443a}{cast}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr_a2a156199bd5f2f17b7fe36d83a542d6b}{numericType}}()\ ==\ \textcolor{keyword}{typeid}(\textcolor{keywordtype}{int})\ \&\&}
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ *bp.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a80b45256250129f5d28c1993e88f443a}{cast}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()\ >\ 0)\ \{}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ n\ =\ bp.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a80b45256250129f5d28c1993e88f443a}{cast}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>cast<int>();}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}\ sgn(1);}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ integral;}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ nf(1);}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (;\ n\ >=\ 0;\ nf\ *=\ n\ +\ 1,\ -\/-\/n,\ sgn\ =\ -\/sgn)}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ integral\ +=\ sgn\ *\ nf\ *\ (x\ \string^\ n)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(x);}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ integral;}
+\DoxyCodeLine{00109\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00112\ }
+\DoxyCodeLine{00113\ \ \ \ \ \ \ \ \ eq\ =\ ((x\ \string^\ b)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(a\ *\ x)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00115\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00116\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00118\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (bp.type()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}})\ \&\&\ bp.cast<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr_a2a156199bd5f2f17b7fe36d83a542d6b}{numericType}}()\ ==\ \textcolor{keyword}{typeid}(\textcolor{keywordtype}{int})\ \&\&}
+\DoxyCodeLine{00119\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ bp.cast<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr_a1ffbce4bb1ba775c15fac451be1ba451}{cast}}<\textcolor{keywordtype}{int}>()\ >\ 0)\ \{}
+\DoxyCodeLine{00120\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ n\ =\ bp.cast<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>cast<int>();}
+\DoxyCodeLine{00121\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ sgn\ =\ 1;}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ integral;}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ nf\ =\ 1\ /\ ap;}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (;\ n\ >=\ 0;\ nf\ *=\ (n\ +\ 1)\ /\ ap,\ -\/-\/n,\ sgn\ =\ -\/sgn)}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ integral\ +=\ sgn\ *\ nf\ *\ (x\ \string^\ n)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(ap\ *\ x);}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ integral;}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00129\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00130\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00131\ }
+\DoxyCodeLine{00132\ \ \ \ \ \ \ \ \ eq\ =\ (c\ *\ (x\ \string^\ b)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(a\ *\ x)).match(f,\ \{a,\ b,\ c\});}
+\DoxyCodeLine{00133\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00135\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0\ \&\&\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ c),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00137\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (bp.type()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}})\ \&\&\ bp.cast<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr_a2a156199bd5f2f17b7fe36d83a542d6b}{numericType}}()\ ==\ \textcolor{keyword}{typeid}(\textcolor{keywordtype}{int})\ \&\&}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ bp.cast<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr_a1ffbce4bb1ba775c15fac451be1ba451}{cast}}<\textcolor{keywordtype}{int}>()\ >\ 0)\ \{}
+\DoxyCodeLine{00139\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ n\ =\ bp.cast<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_numeric_expr}{NumericExpr}}>()-\/>cast<int>();}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ sgn\ =\ 1;}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ integral;}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ nf\ =\ 1\ /\ ap;}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (;\ n\ >=\ 0;\ nf\ *=\ (n\ +\ 1)\ /\ ap,\ -\/-\/n,\ sgn\ =\ -\/sgn)}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ integral\ +=\ sgn\ *\ nf\ *\ (x\ \string^\ n)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(ap\ *\ x);}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ c)\ *\ integral;}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00147\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00150\ }
+\DoxyCodeLine{00151\ \ \ \ \ \ \ \ \ eq\ =\ (b\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}((a\ +\ c)\ *\ x)).match(f,\ \{a,\ b,\ c\});}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0\ \&\&\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ c),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b),\ cp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ c);}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(bp,\ x)\ ==\ 0)}
+\DoxyCodeLine{00157\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f\ /\ (ap\ +\ cp);}
+\DoxyCodeLine{00158\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(bp,\ x,\ 5)\ ==\ 0)}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f\ /\ (ap\ +\ cp)\ -\/\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate_a63be3af54a8485de69df5f4a72a72979}{integrate}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(bp,\ x)\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}((ap\ +\ cp)\ *\ x)\ /\ (ap\ +\ cp),\ x);}
+\DoxyCodeLine{00160\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00161\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00162\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00163\ }
+\DoxyCodeLine{00164\ \ \ \ \ \ \ \ \ eq\ =\ (b\ *\ x\ *\ \mbox{\hyperlink{namespacestd_aade471835bb8072a99e452e08aa0ddce}{std::exp}}(a\ *\ x\ *\ x)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00165\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00168\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00169\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(bp,\ x)\ ==\ 0)}
+\DoxyCodeLine{00170\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f\ /\ (2\ *\ ap);}
+\DoxyCodeLine{00171\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00172\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00173\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00174\ }
+\DoxyCodeLine{00175\ \ \ \ \ \ \ \ \ eq\ =\ (1\ /\ \mbox{\hyperlink{namespacestd_a99767f5fc446be2af04e0a513496fbab}{std::sqrt}}(a\ *\ x\ +\ b)).match(f,\ \{a,\ b\});}
+\DoxyCodeLine{00176\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (i\ =\ eq.begin();\ i\ !=\ eq.end();\ ++i)}
+\DoxyCodeLine{00177\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{try}\ \{}
+\DoxyCodeLine{00178\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ x)\ ==\ 0\ \&\&\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aea089e661126a6755540a4cd89267034}{diff}}(\mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b),\ x)\ ==\ 0)\ \{}
+\DoxyCodeLine{00179\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ ap\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ a),\ bp\ =\ \mbox{\hyperlink{namespace_vernon_1_1_symbolic_aaf3d6cf75a50c2531c43db14fedca5b9}{rhs}}(*i,\ b);}
+\DoxyCodeLine{00180\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 2\ *\ \mbox{\hyperlink{namespacestd_a99767f5fc446be2af04e0a513496fbab}{std::sqrt}}(ap\ *\ x\ +\ bp)\ /\ ap;}
+\DoxyCodeLine{00181\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00182\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{catch}\ (\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_error}{SymbolicError}}\ \&se)\ \{}
+\DoxyCodeLine{00183\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00184\ }
+\DoxyCodeLine{00185\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ f.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_aa407ad49323bb1e49c3ce10796eb672b}{integrate}}(x);}
+\DoxyCodeLine{00186\ \ \ \ \ \}}
+\DoxyCodeLine{00187\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate_afa95ae13ea10bbae9c6a8507d33975d8}{integrate}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&f,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}\ \&x,\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Enviroment}}\ \&a,\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Enviroment}}\ \&b)\ \{}
+\DoxyCodeLine{00188\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ expr\ =\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate_a63be3af54a8485de69df5f4a72a72979}{integrate}}(f,\ x);}
+\DoxyCodeLine{00189\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_af9d1afd047f12cf8f244c0b0bc6389be}{eval}}(a)\ -\/\ expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_af9d1afd047f12cf8f244c0b0bc6389be}{eval}}(b);}
+\DoxyCodeLine{00190\ \ \ \ \ \}}
+\DoxyCodeLine{00191\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate_a2f0772677103d79a6ad6196c6239802d}{integrate}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&s,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}\ \&x,\ \textcolor{keywordtype}{int}\ index)\ \{}
+\DoxyCodeLine{00192\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ r\ =\ s;}
+\DoxyCodeLine{00193\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (index-\/-\/)}
+\DoxyCodeLine{00194\ \ \ \ \ \ \ \ \ \ \ \ \ r\ =\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_integrate_a63be3af54a8485de69df5f4a72a72979}{integrate}}(r,\ x);}
+\DoxyCodeLine{00195\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ r;}
+\DoxyCodeLine{00196\ \ \ \ \ \}}
+\DoxyCodeLine{00197\ \};}
+\DoxyCodeLine{00198\ }
+\DoxyCodeLine{00199\ \}\ \textcolor{comment}{//\ namespace\ Symbolic}}
+\DoxyCodeLine{00200\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00201\ }
+\DoxyCodeLine{00202\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

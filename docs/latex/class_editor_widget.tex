@@ -1,0 +1,255 @@
+\doxysection{Editor\+Widget Class Reference}
+\hypertarget{class_editor_widget}{}\label{class_editor_widget}\index{EditorWidget@{EditorWidget}}
+
+
+{\ttfamily \#include $<$editor\+\_\+widget.\+h$>$}
+
+Inheritance diagram for Editor\+Widget\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_editor_widget}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_editor_widget_afec934fcb9e05300f07b7baf6d968fb0}{Editor\+Widget}} (QWidget \texorpdfstring{$\ast$}{*}parent=nullptr)
+\item 
+void \mbox{\hyperlink{class_editor_widget_a1124e943684e6d989a222b1d6c20abf4}{mouse\+Press\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_editor_widget_a881dbf1661802f8a9978a795f39f7e0e}{mouse\+Release\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_editor_widget_a2b78b6652040af78e227090aa005fbde}{mouse\+Move\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_editor_widget_ad62752bfe3b16807d1c4def13bafdc7a}{wheel\+Event}} (QWheel\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_editor_widget_a8f5592b3bcdfbdafbf33bf6438afc503}{key\+Press\+Event}} (QKey\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_editor_widget_abf8036e27731e661cd73851156009888}{key\+Release\+Event}} (QKey\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_editor_widget_a2afe74776e0e8cfde5d1f767c24415e9}{create\+Node}} (const QString \&name, const QPoint \&rel\+\_\+pos)
+\item 
+void \mbox{\hyperlink{class_editor_widget_a4ba236f00b7a0e94b914766afe3754ed}{delete\+Node}} (const QString \&name)
+\item 
+bool \mbox{\hyperlink{class_editor_widget_a464c5598f0c85310ac05be984cb74db1}{search\+Connector\+Hit\+Pos}} (const QPoint \&pos, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}\&ret)
+\item 
+void \mbox{\hyperlink{class_editor_widget_ad2b254e8be2b03791b4c3b9c3047651f}{update\+Connection}} (\mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}src, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}dst)
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Vernon\+::\+Render\+::\+Material}} $>$ \mbox{\hyperlink{class_editor_widget_aa9024e36b04c9403a48d6d5e4686a2fa}{compile}} (const std\+::string \&mat\+\_\+name)
+\item 
+\mbox{\hyperlink{class_editor_widget_a243744fab5937d0e2b97b1393daa6a9a}{\texorpdfstring{$\sim$}{\string~}\+Editor\+Widget}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+QMenu \mbox{\hyperlink{class_editor_widget_a61518537af8fd18223125ce23e457a29}{menu}}
+\item 
+bool \mbox{\hyperlink{class_editor_widget_a03c83e585bfe2324860100b2c5dc2418}{is\+\_\+connecting}}
+\item 
+QPoint \mbox{\hyperlink{class_editor_widget_a048be2f1ecfda5dd1001dca0ef7678a1}{mouse\+\_\+start\+\_\+point}}
+\item 
+QPoint \mbox{\hyperlink{class_editor_widget_a9a0c617e96feac079dc90967bb917c26}{mouse\+\_\+move\+\_\+point}}
+\item 
+std\+::pair$<$ float, float $>$ \mbox{\hyperlink{class_editor_widget_abf795dcaaf5ac315a796a8fc9a8f1750}{grid\+\_\+size}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+int \mbox{\hyperlink{class_editor_widget_a3bcc424b0c8553d5f75b41e3fc9f40cb}{allocate\+Node\+ID}} ()
+\item 
+void \mbox{\hyperlink{class_editor_widget_a3f62b8a22db0e8fb363ab98d24253576}{paint\+Event}} (QPaint\+Event \texorpdfstring{$\ast$}{*}event) override
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+QPointF \mbox{\hyperlink{class_editor_widget_aaa3132ca53ede32b6b93f5f09b695b4c}{press\+\_\+pos}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, int $>$ \mbox{\hyperlink{class_editor_widget_a9c627c84ce9e4dcbad3e2badddfb7751}{name\+\_\+to\+\_\+index}}
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{class_material_node_widget}{Material\+Node\+Widget}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_editor_widget_a3687df6667d9f3a44c510ccacde9906b}{nodes}}
+\item 
+std\+::unordered\+\_\+set$<$ int $>$ \mbox{\hyperlink{class_editor_widget_a3088bdbc92a3b464a0d99d39733a78c5}{nodes\+\_\+index}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_graph}{Vernon\+::\+Graph}} \mbox{\hyperlink{class_editor_widget_a5832fca7ede6f1f7d978c4e186164119}{material\+\_\+graph}}
+\item 
+bool \mbox{\hyperlink{class_editor_widget_aa5d066cb4aec640bf5b857cff1c28168}{is\+\_\+moving}}
+\item 
+QPoint \mbox{\hyperlink{class_editor_widget_a973e668cc9421e14b31b67198d6d9bd7}{scale\+\_\+factor}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_editor_widget_afec934fcb9e05300f07b7baf6d968fb0}\index{EditorWidget@{EditorWidget}!EditorWidget@{EditorWidget}}
+\index{EditorWidget@{EditorWidget}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{EditorWidget()}{EditorWidget()}}
+{\footnotesize\ttfamily \label{class_editor_widget_afec934fcb9e05300f07b7baf6d968fb0} 
+Editor\+Widget\+::\+Editor\+Widget (\begin{DoxyParamCaption}\item[{QWidget \texorpdfstring{$\ast$}{*}}]{parent}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [explicit]}}
+
+\Hypertarget{class_editor_widget_a243744fab5937d0e2b97b1393daa6a9a}\index{EditorWidget@{EditorWidget}!````~EditorWidget@{\texorpdfstring{$\sim$}{\string~}EditorWidget}}
+\index{````~EditorWidget@{\texorpdfstring{$\sim$}{\string~}EditorWidget}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}EditorWidget()}{\string~EditorWidget()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a243744fab5937d0e2b97b1393daa6a9a} 
+Editor\+Widget\+::\texorpdfstring{$\sim$}{\string~}\+Editor\+Widget (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_editor_widget_a3bcc424b0c8553d5f75b41e3fc9f40cb}\index{EditorWidget@{EditorWidget}!allocateNodeID@{allocateNodeID}}
+\index{allocateNodeID@{allocateNodeID}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{allocateNodeID()}{allocateNodeID()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a3bcc424b0c8553d5f75b41e3fc9f40cb} 
+int Editor\+Widget\+::allocate\+Node\+ID (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_aa9024e36b04c9403a48d6d5e4686a2fa}\index{EditorWidget@{EditorWidget}!compile@{compile}}
+\index{compile@{compile}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{compile()}{compile()}}
+{\footnotesize\ttfamily \label{class_editor_widget_aa9024e36b04c9403a48d6d5e4686a2fa} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Render\+::\+Material}} $>$ Editor\+Widget\+::compile (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{mat\+\_\+name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_editor_widget_a2afe74776e0e8cfde5d1f767c24415e9}\index{EditorWidget@{EditorWidget}!createNode@{createNode}}
+\index{createNode@{createNode}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{createNode()}{createNode()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a2afe74776e0e8cfde5d1f767c24415e9} 
+void Editor\+Widget\+::create\+Node (\begin{DoxyParamCaption}\item[{const QString \&}]{name}{, }\item[{const QPoint \&}]{rel\+\_\+pos}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_editor_widget_a4ba236f00b7a0e94b914766afe3754ed}\index{EditorWidget@{EditorWidget}!deleteNode@{deleteNode}}
+\index{deleteNode@{deleteNode}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{deleteNode()}{deleteNode()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a4ba236f00b7a0e94b914766afe3754ed} 
+void Editor\+Widget\+::delete\+Node (\begin{DoxyParamCaption}\item[{const QString \&}]{name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_editor_widget_a8f5592b3bcdfbdafbf33bf6438afc503}\index{EditorWidget@{EditorWidget}!keyPressEvent@{keyPressEvent}}
+\index{keyPressEvent@{keyPressEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{keyPressEvent()}{keyPressEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a8f5592b3bcdfbdafbf33bf6438afc503} 
+void Editor\+Widget\+::key\+Press\+Event (\begin{DoxyParamCaption}\item[{QKey\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_editor_widget_abf8036e27731e661cd73851156009888}\index{EditorWidget@{EditorWidget}!keyReleaseEvent@{keyReleaseEvent}}
+\index{keyReleaseEvent@{keyReleaseEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{keyReleaseEvent()}{keyReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_abf8036e27731e661cd73851156009888} 
+void Editor\+Widget\+::key\+Release\+Event (\begin{DoxyParamCaption}\item[{QKey\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_editor_widget_a2b78b6652040af78e227090aa005fbde}\index{EditorWidget@{EditorWidget}!mouseMoveEvent@{mouseMoveEvent}}
+\index{mouseMoveEvent@{mouseMoveEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{mouseMoveEvent()}{mouseMoveEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a2b78b6652040af78e227090aa005fbde} 
+void Editor\+Widget\+::mouse\+Move\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_editor_widget_a1124e943684e6d989a222b1d6c20abf4}\index{EditorWidget@{EditorWidget}!mousePressEvent@{mousePressEvent}}
+\index{mousePressEvent@{mousePressEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{mousePressEvent()}{mousePressEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a1124e943684e6d989a222b1d6c20abf4} 
+void Editor\+Widget\+::mouse\+Press\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_editor_widget_a881dbf1661802f8a9978a795f39f7e0e}\index{EditorWidget@{EditorWidget}!mouseReleaseEvent@{mouseReleaseEvent}}
+\index{mouseReleaseEvent@{mouseReleaseEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{mouseReleaseEvent()}{mouseReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a881dbf1661802f8a9978a795f39f7e0e} 
+void Editor\+Widget\+::mouse\+Release\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_editor_widget_a3f62b8a22db0e8fb363ab98d24253576}\index{EditorWidget@{EditorWidget}!paintEvent@{paintEvent}}
+\index{paintEvent@{paintEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{paintEvent()}{paintEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a3f62b8a22db0e8fb363ab98d24253576} 
+void Editor\+Widget\+::paint\+Event (\begin{DoxyParamCaption}\item[{QPaint\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_a464c5598f0c85310ac05be984cb74db1}\index{EditorWidget@{EditorWidget}!searchConnectorHitPos@{searchConnectorHitPos}}
+\index{searchConnectorHitPos@{searchConnectorHitPos}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{searchConnectorHitPos()}{searchConnectorHitPos()}}
+{\footnotesize\ttfamily \label{class_editor_widget_a464c5598f0c85310ac05be984cb74db1} 
+bool Editor\+Widget\+::search\+Connector\+Hit\+Pos (\begin{DoxyParamCaption}\item[{const QPoint \&}]{pos}{, }\item[{\mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}\&}]{ret}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_editor_widget_ad2b254e8be2b03791b4c3b9c3047651f}\index{EditorWidget@{EditorWidget}!updateConnection@{updateConnection}}
+\index{updateConnection@{updateConnection}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{updateConnection()}{updateConnection()}}
+{\footnotesize\ttfamily \label{class_editor_widget_ad2b254e8be2b03791b4c3b9c3047651f} 
+void Editor\+Widget\+::update\+Connection (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}}]{src}{, }\item[{\mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}}]{dst}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_editor_widget_ad62752bfe3b16807d1c4def13bafdc7a}\index{EditorWidget@{EditorWidget}!wheelEvent@{wheelEvent}}
+\index{wheelEvent@{wheelEvent}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{wheelEvent()}{wheelEvent()}}
+{\footnotesize\ttfamily \label{class_editor_widget_ad62752bfe3b16807d1c4def13bafdc7a} 
+void Editor\+Widget\+::wheel\+Event (\begin{DoxyParamCaption}\item[{QWheel\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_editor_widget_abf795dcaaf5ac315a796a8fc9a8f1750}\index{EditorWidget@{EditorWidget}!grid\_size@{grid\_size}}
+\index{grid\_size@{grid\_size}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{grid\_size}{grid\_size}}
+{\footnotesize\ttfamily \label{class_editor_widget_abf795dcaaf5ac315a796a8fc9a8f1750} 
+std\+::pair$<$float, float$>$ Editor\+Widget\+::grid\+\_\+size}
+
+\Hypertarget{class_editor_widget_a03c83e585bfe2324860100b2c5dc2418}\index{EditorWidget@{EditorWidget}!is\_connecting@{is\_connecting}}
+\index{is\_connecting@{is\_connecting}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{is\_connecting}{is\_connecting}}
+{\footnotesize\ttfamily \label{class_editor_widget_a03c83e585bfe2324860100b2c5dc2418} 
+bool Editor\+Widget\+::is\+\_\+connecting}
+
+\Hypertarget{class_editor_widget_aa5d066cb4aec640bf5b857cff1c28168}\index{EditorWidget@{EditorWidget}!is\_moving@{is\_moving}}
+\index{is\_moving@{is\_moving}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{is\_moving}{is\_moving}}
+{\footnotesize\ttfamily \label{class_editor_widget_aa5d066cb4aec640bf5b857cff1c28168} 
+bool Editor\+Widget\+::is\+\_\+moving\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_a5832fca7ede6f1f7d978c4e186164119}\index{EditorWidget@{EditorWidget}!material\_graph@{material\_graph}}
+\index{material\_graph@{material\_graph}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{material\_graph}{material\_graph}}
+{\footnotesize\ttfamily \label{class_editor_widget_a5832fca7ede6f1f7d978c4e186164119} 
+\mbox{\hyperlink{class_vernon_1_1_graph}{Vernon\+::\+Graph}} Editor\+Widget\+::material\+\_\+graph\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_a61518537af8fd18223125ce23e457a29}\index{EditorWidget@{EditorWidget}!menu@{menu}}
+\index{menu@{menu}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{menu}{menu}}
+{\footnotesize\ttfamily \label{class_editor_widget_a61518537af8fd18223125ce23e457a29} 
+QMenu Editor\+Widget\+::menu}
+
+\Hypertarget{class_editor_widget_a9a0c617e96feac079dc90967bb917c26}\index{EditorWidget@{EditorWidget}!mouse\_move\_point@{mouse\_move\_point}}
+\index{mouse\_move\_point@{mouse\_move\_point}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{mouse\_move\_point}{mouse\_move\_point}}
+{\footnotesize\ttfamily \label{class_editor_widget_a9a0c617e96feac079dc90967bb917c26} 
+QPoint Editor\+Widget\+::mouse\+\_\+move\+\_\+point}
+
+\Hypertarget{class_editor_widget_a048be2f1ecfda5dd1001dca0ef7678a1}\index{EditorWidget@{EditorWidget}!mouse\_start\_point@{mouse\_start\_point}}
+\index{mouse\_start\_point@{mouse\_start\_point}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{mouse\_start\_point}{mouse\_start\_point}}
+{\footnotesize\ttfamily \label{class_editor_widget_a048be2f1ecfda5dd1001dca0ef7678a1} 
+QPoint Editor\+Widget\+::mouse\+\_\+start\+\_\+point}
+
+\Hypertarget{class_editor_widget_a9c627c84ce9e4dcbad3e2badddfb7751}\index{EditorWidget@{EditorWidget}!name\_to\_index@{name\_to\_index}}
+\index{name\_to\_index@{name\_to\_index}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{name\_to\_index}{name\_to\_index}}
+{\footnotesize\ttfamily \label{class_editor_widget_a9c627c84ce9e4dcbad3e2badddfb7751} 
+std\+::unordered\+\_\+map$<$std\+::string, int$>$ Editor\+Widget\+::name\+\_\+to\+\_\+index\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_a3687df6667d9f3a44c510ccacde9906b}\index{EditorWidget@{EditorWidget}!nodes@{nodes}}
+\index{nodes@{nodes}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{nodes}{nodes}}
+{\footnotesize\ttfamily \label{class_editor_widget_a3687df6667d9f3a44c510ccacde9906b} 
+std\+::unordered\+\_\+map$<$int, \mbox{\hyperlink{class_material_node_widget}{Material\+Node\+Widget}} \texorpdfstring{$\ast$}{*}$>$ Editor\+Widget\+::nodes\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_a3088bdbc92a3b464a0d99d39733a78c5}\index{EditorWidget@{EditorWidget}!nodes\_index@{nodes\_index}}
+\index{nodes\_index@{nodes\_index}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{nodes\_index}{nodes\_index}}
+{\footnotesize\ttfamily \label{class_editor_widget_a3088bdbc92a3b464a0d99d39733a78c5} 
+std\+::unordered\+\_\+set$<$int$>$ Editor\+Widget\+::nodes\+\_\+index\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_aaa3132ca53ede32b6b93f5f09b695b4c}\index{EditorWidget@{EditorWidget}!press\_pos@{press\_pos}}
+\index{press\_pos@{press\_pos}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{press\_pos}{press\_pos}}
+{\footnotesize\ttfamily \label{class_editor_widget_aaa3132ca53ede32b6b93f5f09b695b4c} 
+QPointF Editor\+Widget\+::press\+\_\+pos\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_editor_widget_a973e668cc9421e14b31b67198d6d9bd7}\index{EditorWidget@{EditorWidget}!scale\_factor@{scale\_factor}}
+\index{scale\_factor@{scale\_factor}!EditorWidget@{EditorWidget}}
+\doxysubsubsection{\texorpdfstring{scale\_factor}{scale\_factor}}
+{\footnotesize\ttfamily \label{class_editor_widget_a973e668cc9421e14b31b67198d6d9bd7} 
+QPoint Editor\+Widget\+::scale\+\_\+factor\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{editor__widget_8h}{editor\+\_\+widget.\+h}}\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{editor__widget_8cpp}{editor\+\_\+widget.\+cpp}}\end{DoxyCompactItemize}

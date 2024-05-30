@@ -1,0 +1,101 @@
+\doxysection{Vernon\+::Render\+::Shader Class Reference}
+\hypertarget{class_vernon_1_1_render_1_1_shader}{}\label{class_vernon_1_1_render_1_1_shader}\index{Vernon::Render::Shader@{Vernon::Render::Shader}}
+
+
+{\ttfamily \#include $<$shader.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a140172c6157845b00e568c9ede6bce80}{Shader}} ()
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a5329b1ccb809a69bcc638d4f4f96b271}{get\+Program\+ID}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f}{shader\+Init}} (const std\+::string \&vert, const std\+::string \&frag)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a1e3d4b968358e4b7e2375c20f28f6c04}{shader\+Bind}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a5d4c8d2f26d2fd2c1aeef983e46bc4f1}{shader\+Release}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a924478bfa3f566354a980c5ad51d846e}{shader\+Delete}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a0c664df9cf57a8275ede4469729c2cca}{Set\+Uniform\+Location}} (void \texorpdfstring{$\ast$}{*}value, \mbox{\hyperlink{namespace_vernon_1_1_render_a607b6d4d9a26a1aa51306a7966dafdf4}{Uniform\+Type}} type, size\+\_\+t count, const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a9d63b4180c96967c000fcfae94b6f47b}{bind\+Uniform\+Block}} (const std\+::string \&name)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_ae46939f812a8ff7047fe15bc4bd6bbb6}{allocate\+Sampler\+ID}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a16f1fc85d92c64d7f5d7c50dee533cc0}{\texorpdfstring{$\sim$}{\string~}\+Shader}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a140172c6157845b00e568c9ede6bce80}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!Shader@{Shader}}
+\index{Shader@{Shader}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{Shader()}{Shader()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a140172c6157845b00e568c9ede6bce80} 
+Vernon\+::\+Render\+::\+Shader\+::\+Shader (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a16f1fc85d92c64d7f5d7c50dee533cc0}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!````~Shader@{\texorpdfstring{$\sim$}{\string~}Shader}}
+\index{````~Shader@{\texorpdfstring{$\sim$}{\string~}Shader}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Shader()}{\string~Shader()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a16f1fc85d92c64d7f5d7c50dee533cc0} 
+Vernon\+::\+Render\+::\+Shader\+::\texorpdfstring{$\sim$}{\string~}\+Shader (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_shader_ae46939f812a8ff7047fe15bc4bd6bbb6}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!allocateSamplerID@{allocateSamplerID}}
+\index{allocateSamplerID@{allocateSamplerID}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{allocateSamplerID()}{allocateSamplerID()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_ae46939f812a8ff7047fe15bc4bd6bbb6} 
+int Vernon\+::\+Render\+::\+Shader\+::allocate\+Sampler\+ID (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a9d63b4180c96967c000fcfae94b6f47b}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!bindUniformBlock@{bindUniformBlock}}
+\index{bindUniformBlock@{bindUniformBlock}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{bindUniformBlock()}{bindUniformBlock()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a9d63b4180c96967c000fcfae94b6f47b} 
+void Vernon\+::\+Render\+::\+Shader\+::bind\+Uniform\+Block (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a5329b1ccb809a69bcc638d4f4f96b271}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!getProgramID@{getProgramID}}
+\index{getProgramID@{getProgramID}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{getProgramID()}{getProgramID()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a5329b1ccb809a69bcc638d4f4f96b271} 
+GLuint Vernon\+::\+Render\+::\+Shader\+::get\+Program\+ID (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a0c664df9cf57a8275ede4469729c2cca}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!SetUniformLocation@{SetUniformLocation}}
+\index{SetUniformLocation@{SetUniformLocation}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{SetUniformLocation()}{SetUniformLocation()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a0c664df9cf57a8275ede4469729c2cca} 
+void Vernon\+::\+Render\+::\+Shader\+::\+Set\+Uniform\+Location (\begin{DoxyParamCaption}\item[{void \texorpdfstring{$\ast$}{*}}]{value}{, }\item[{\mbox{\hyperlink{namespace_vernon_1_1_render_a607b6d4d9a26a1aa51306a7966dafdf4}{Uniform\+Type}}}]{type}{, }\item[{size\+\_\+t}]{count}{, }\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a1e3d4b968358e4b7e2375c20f28f6c04}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!shaderBind@{shaderBind}}
+\index{shaderBind@{shaderBind}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{shaderBind()}{shaderBind()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a1e3d4b968358e4b7e2375c20f28f6c04} 
+void Vernon\+::\+Render\+::\+Shader\+::shader\+Bind (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a924478bfa3f566354a980c5ad51d846e}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!shaderDelete@{shaderDelete}}
+\index{shaderDelete@{shaderDelete}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{shaderDelete()}{shaderDelete()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a924478bfa3f566354a980c5ad51d846e} 
+void Vernon\+::\+Render\+::\+Shader\+::shader\+Delete (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!shaderInit@{shaderInit}}
+\index{shaderInit@{shaderInit}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{shaderInit()}{shaderInit()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_abccddcbda51dfb172a3f490b57091d0f} 
+void Vernon\+::\+Render\+::\+Shader\+::shader\+Init (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{vert}{, }\item[{const std\+::string \&}]{frag}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_shader_a5d4c8d2f26d2fd2c1aeef983e46bc4f1}\index{Vernon::Render::Shader@{Vernon::Render::Shader}!shaderRelease@{shaderRelease}}
+\index{shaderRelease@{shaderRelease}!Vernon::Render::Shader@{Vernon::Render::Shader}}
+\doxysubsubsection{\texorpdfstring{shaderRelease()}{shaderRelease()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_shader_a5d4c8d2f26d2fd2c1aeef983e46bc4f1} 
+void Vernon\+::\+Render\+::\+Shader\+::shader\+Release (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/render/\mbox{\hyperlink{shader_8h}{shader.\+h}}\item 
+Vernon/render/\mbox{\hyperlink{shader_8cpp}{shader.\+cpp}}\end{DoxyCompactItemize}

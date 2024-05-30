@@ -1,0 +1,120 @@
+\doxysection{logger.\+h}
+\hypertarget{logger_8h_source}{}\label{logger_8h_source}\index{Vernon/logger/logger.h@{Vernon/logger/logger.h}}
+\mbox{\hyperlink{logger_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ LOGGER\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ LOGGER\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{string__utils_8h}{utils/string\_utils.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <fstream>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <iostream>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <memory>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <optional>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00013\ }
+\DoxyCodeLine{00014\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2}{LoggerLevel}}\ \{\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2ad90f72866fa27d39dd5069cfc59e26c8}{VERNON\_DEBUG}},\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2ab73136a353922b90fff187722a100f2b}{VERNON\_INFO}},\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2a67b7195d928dad5e5097476e3de8b289}{VERNON\_WARNING}},\ \mbox{\hyperlink{namespace_vernon_a8ecb825b02186321ef8a473568e4fee6a3e3ee41f7bc336a5dd34783544751e35}{VERNON\_ERROR}},\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2a37856c2085a5e95ed4504ea566a9fac6}{VERNON\_FATAL}}\ \};}
+\DoxyCodeLine{00015\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931c}{LoggerStreamType}}\ \{\ \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931ca16b7bbfe1c84480d54a9ffea8ef4a7ce}{STANDARD\_OUT}},\ \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931ca9e7b8e879a6f62047dc4184ec7181348}{STANDARD\_ERR}},\ \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931ca1d5e4e3ecfa32125f5d4a6dd45e16bed}{USER\_FILE}}\ \};}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{preprocessor}{\#define\ LOGGING\_MESSAGE\ 0x1}}
+\DoxyCodeLine{00018\ \textcolor{preprocessor}{\#define\ LOGGING\_FUNCTION\ 0x2}}
+\DoxyCodeLine{00019\ \textcolor{preprocessor}{\#define\ LOGGING\_TIME\ 0x4}}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_logger}{Logger}}\ \{}
+\DoxyCodeLine{00022\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00023\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger_a69fc3e075e0e20ce3b323411e6605910}{Logger}}(\textcolor{keyword}{const}\ std::string\_view\ \&name);}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_a0ea4e575df5bbff967a069213c7dedbf}{setLevel}}(\mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2}{LoggerLevel}}\ l)\ \{\ level\ =\ l;\ \}}
+\DoxyCodeLine{00025\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_acfbe524a29db7b3324b405b7899e48ad}{setStream}}(\mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931c}{LoggerStreamType}}\ type,\ \textcolor{keyword}{const}\ std::string\ \&filename\ =\ \textcolor{stringliteral}{"{}"{}});}
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_a1ccef324bbecf9acc9c83a6b9b5ff310}{setFormat}}(\textcolor{keywordtype}{int}\ format)\ \{\ message\_format\ =\ format;\ \}}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_a13a2f6700b1786eeb0813d4adb6a1baa}{debug}}(\textcolor{keyword}{const}\ std::string\ \&message,\ \textcolor{keyword}{const}\ std::string\ \&function,\ \textcolor{keywordtype}{int}\ line,\ \textcolor{keyword}{const}\ Args\ \&...args)\ \{}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (level\ <=\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2ad90f72866fa27d39dd5069cfc59e26c8}{VERNON\_DEBUG}})\ \{}
+\DoxyCodeLine{00030\ \ \ \ \ \ \ \ \ \ \ \ \ print(message,\ function,\ line,\ args...);}
+\DoxyCodeLine{00031\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00032\ \ \ \ \ \}}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_a74f795215e0dc5db6a66e756977cdeb1}{info}}(\textcolor{keyword}{const}\ std::string\ \&message,\ \textcolor{keyword}{const}\ std::string\ \&function,\ \textcolor{keywordtype}{int}\ line,\ \textcolor{keyword}{const}\ Args\ \&...args)\ \{}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (level\ <=\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2ab73136a353922b90fff187722a100f2b}{VERNON\_INFO}})\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \ \ \ \ print(message,\ function,\ line,\ args...);}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00038\ \ \ \ \ \}}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_ab60a6049f41f07f9e5fca5fdb4ec6e75}{warning}}(\textcolor{keyword}{const}\ std::string\ \&message,\ \textcolor{keyword}{const}\ std::string\ \&function,\ \textcolor{keywordtype}{int}\ line,\ \textcolor{keyword}{const}\ Args\ \&...args)\ \{}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (level\ <=\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2a67b7195d928dad5e5097476e3de8b289}{VERNON\_WARNING}})\ \{}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \ \ \ \ print(message,\ function,\ line,\ args...);}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00044\ \ \ \ \ \}}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_aa57fb2b46168b4b6a41503c3a502d03a}{error}}(\textcolor{keyword}{const}\ std::string\ \&message,\ \textcolor{keyword}{const}\ std::string\ \&function,\ \textcolor{keywordtype}{int}\ line,\ \textcolor{keyword}{const}\ Args\ \&...args)\ \{}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (level\ <=\ \mbox{\hyperlink{namespace_vernon_a8ecb825b02186321ef8a473568e4fee6a3e3ee41f7bc336a5dd34783544751e35}{VERNON\_ERROR}})\ \{}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \ \ \ \ print(message,\ function,\ line,\ args...);}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \}}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_logger_a394f97da6b90a83dd4d18769395ee980}{fatal}}(\textcolor{keyword}{const}\ std::string\ \&message,\ \textcolor{keyword}{const}\ std::string\ \&function,\ \textcolor{keywordtype}{int}\ line,\ \textcolor{keyword}{const}\ Args\ \&...args)\ \{}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (level\ <=\ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2a37856c2085a5e95ed4504ea566a9fac6}{VERNON\_FATAL}})\ \{}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ \ \ \ \ print(message,\ function,\ line,\ args...);}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00056\ \ \ \ \ \}}
+\DoxyCodeLine{00057\ \ \ \ \ std::ostream\ \&\mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{getStream}}();}
+\DoxyCodeLine{00058\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_logger_a34b79852445636812c5ff4af0e3c6111}{getCurrentTimeString}}();}
+\DoxyCodeLine{00059\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_logger_a52257133d731074a967869f51adcb57e}{getLoggingLevelString}}();}
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger_a7706f8755374ef008bef0bf26be0e735}{\string~Logger}}();}
+\DoxyCodeLine{00061\ }
+\DoxyCodeLine{00062\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00063\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>}
+\DoxyCodeLine{00064\ \ \ \ \ \textcolor{keywordtype}{void}\ print(\textcolor{keyword}{const}\ std::string\ \&message,\ \textcolor{keyword}{const}\ std::string\ \&function,\ \textcolor{keywordtype}{int}\ line,\ \textcolor{keyword}{const}\ Args\ \&...args)\ \{}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{getStream}}()\ <<\ \mbox{\hyperlink{class_vernon_1_1_logger_a52257133d731074a967869f51adcb57e}{getLoggingLevelString}}();}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (message\_format\ \&\ \mbox{\hyperlink{logger_8h_a5ac759703f8e861b8c2c566d9d199f4d}{LOGGING\_TIME}})\ \{}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{getStream}}()\ <<\ \mbox{\hyperlink{class_vernon_1_1_logger_a34b79852445636812c5ff4af0e3c6111}{getCurrentTimeString}}()\ <<\ \textcolor{stringliteral}{"{}\ "{}};}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (message\_format\ \&\ \mbox{\hyperlink{logger_8h_ad2f96ed2d61822d18b71b73cbc17a453}{LOGGING\_FUNCTION}})\ \{}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{getStream}}()\ <<\ \textcolor{stringliteral}{"{}in\ "{}}\ <<\ function\ <<\ \textcolor{stringliteral}{"{},\ line:\ "{}}\ <<\ line\ <<\ \textcolor{stringliteral}{"{},\ "{}};}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (message\_format\ \&\ \mbox{\hyperlink{logger_8h_aa6f61fc930e572aa29863dd76ccf85e4}{LOGGING\_MESSAGE}})\ \{}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_utils_ad55d018b874068ddc01837a9320457cb}{Utils::format}}(\mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{getStream}}(),\ message,\ args...);}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{getStream}}()\ <<\ std::endl;}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00076\ \ \ \ \ \}}
+\DoxyCodeLine{00077\ \ \ \ \ std::string\_view\ logger\_name;}
+\DoxyCodeLine{00078\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2}{LoggerLevel}}\ level;}
+\DoxyCodeLine{00079\ \ \ \ \ \textcolor{keywordtype}{int}\ message\_format;}
+\DoxyCodeLine{00080\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931c}{LoggerStreamType}}\ stream\_type;}
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{comment}{//\ could\ retarget\ to\ user-\/defined\ file}}
+\DoxyCodeLine{00082\ \ \ \ \ std::optional<std::string>\ file\_path;}
+\DoxyCodeLine{00083\ \ \ \ \ std::ofstream\ log\_file;}
+\DoxyCodeLine{00084\ \};}
+\DoxyCodeLine{00085\ }
+\DoxyCodeLine{00086\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_logging}{Logging}}\ \{}
+\DoxyCodeLine{00087\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_logging}{Logging}}\ \&\mbox{\hyperlink{class_vernon_1_1_logging_a022d6692db1f067e18068811e53c10d8}{instance}}()\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_logging}{Logging}}\ logging;}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ logging;}
+\DoxyCodeLine{00091\ \ \ \ \ \}}
+\DoxyCodeLine{00092\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logger}{Logger}}\ \&\mbox{\hyperlink{class_vernon_1_1_logging_a46fca5a3675840ec2eec38c9e38f97a2}{getLogger}}(\textcolor{keyword}{const}\ std::string\_view\ \&name)\ \{}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (loggers.find(name)\ !=\ loggers.end())}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *loggers[name];}
+\DoxyCodeLine{00095\ \ \ \ \ \ \ \ \ loggers[name]\ =\ std::make\_unique<Logger>(name);}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *loggers[name];}
+\DoxyCodeLine{00097\ \ \ \ \ \}}
+\DoxyCodeLine{00098\ }
+\DoxyCodeLine{00099\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00100\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_logging}{Logging}}()\ \{\}}
+\DoxyCodeLine{00101\ \ \ \ \ std::unordered\_map<std::string\_view,\ std::unique\_ptr<Logger>>\ loggers;}
+\DoxyCodeLine{00102\ \};}
+\DoxyCodeLine{00103\ }
+\DoxyCodeLine{00104\ \textcolor{preprocessor}{\#define\ VLogging\ Vernon::Logging::instance()}}
+\DoxyCodeLine{00105\ }
+\DoxyCodeLine{00106\ \textcolor{preprocessor}{\#define\ VDebug(message,\ ...)\ debug(message,\ \_\_FUNCTION\_\_,\ \_\_LINE\_\_,\ \#\#\_\_VA\_ARGS\_\_)}}
+\DoxyCodeLine{00107\ \textcolor{preprocessor}{\#define\ VInfo(message,\ ...)\ info(message,\ \_\_FUNCTION\_\_,\ \_\_LINE\_\_,\ \#\#\_\_VA\_ARGS\_\_)}}
+\DoxyCodeLine{00108\ \textcolor{preprocessor}{\#define\ VWarning(message,\ ...)\ warning(message,\ \_\_FUNCTION\_\_,\ \_\_LINE\_\_,\ \#\#\_\_VA\_ARGS\_\_)}}
+\DoxyCodeLine{00109\ \textcolor{preprocessor}{\#define\ VError(message,\ ...)\ error(message,\ \_\_FUNCTION\_\_,\ \_\_LINE\_\_,\ \#\#\_\_VA\_ARGS\_\_)}}
+\DoxyCodeLine{00110\ \textcolor{preprocessor}{\#define\ VFatal(message,\ ...)\ fatal(message,\ \_\_FUNCTION\_\_,\ \_\_LINE\_\_,\ \#\#\_\_VA\_ARGS\_\_)}}
+\DoxyCodeLine{00111\ }
+\DoxyCodeLine{00112\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00113\ }
+\DoxyCodeLine{00114\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

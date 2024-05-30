@@ -1,0 +1,177 @@
+\doxysection{Vernon\+::Render\+::Frame\+Buffer Class Reference}
+\hypertarget{class_vernon_1_1_render_1_1_frame_buffer}{}\label{class_vernon_1_1_render_1_1_frame_buffer}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+
+
+{\ttfamily \#include $<$framebuffer.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a80bf41472b98069aee005be8a3268dec}{Frame\+Buffer}} (int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a24a7dbbcefd0e53ec8e265a48bfe129e}{width}}=1280, int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_aed4ef2147a3ee2b15843f9e8b013f2e7}{height}}=960)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a0995ba1f6b84d8eb5be03f62a70c9d4d}{Frame\+Buffer}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Frame\+Buffer}} \&framebuffer)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Frame\+Buffer}} \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a85d82c37e17c8a2357a4b0172e9810ad}{operator=}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Frame\+Buffer}} \&framebuffer)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_abb77a59759dd600e68a89c07eedf7ba0}{resize}} (int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a24a7dbbcefd0e53ec8e265a48bfe129e}{width}}, int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_aed4ef2147a3ee2b15843f9e8b013f2e7}{height}})
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a24a7dbbcefd0e53ec8e265a48bfe129e}{width}} () const
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_aed4ef2147a3ee2b15843f9e8b013f2e7}{height}} () const
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_af0a4463765a31afe6014187e5d368993}{texture\+Id}} () const
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_ac8ae2a0e87400f207ea136ba8b2044fb}{framebuffer\+Id}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a558f65a6746819f90321c20baf03d8af}{bind}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a21d99b9ae6c4687ede9c733a62b04e41}{unbind}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a1a7e65f29e257cefd5fc5718ed9a7cea}{\texorpdfstring{$\sim$}{\string~}\+Frame\+Buffer}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static void \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a3817c76b7385fb50ba92ae7b18ec29e8}{release\+Resource}} (GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a1975a758f0202e83a8019f8c85fac25c}{framebuffer\+\_\+id}})
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_aca24d05229c7f2d7840dcae672ad096d}{create\+Framebuffer}} (int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a24a7dbbcefd0e53ec8e265a48bfe129e}{width}}, int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_aed4ef2147a3ee2b15843f9e8b013f2e7}{height}})
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_af0cd0cce3575c7841e38dc437af16368}{\+\_\+width}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a645a89ca0d5e3051e9d6c225acf61e3d}{\+\_\+height}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a859b53ce57146cbc50e44225f392b09d}{texture\+\_\+id}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_a1975a758f0202e83a8019f8c85fac25c}{framebuffer\+\_\+id}}
+\item 
+GLuint \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer_af9be66c00d863ee40b8d68c766c2dceb}{renderbuffer\+\_\+id}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a80bf41472b98069aee005be8a3268dec}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!FrameBuffer@{FrameBuffer}}
+\index{FrameBuffer@{FrameBuffer}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{FrameBuffer()}{FrameBuffer()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a80bf41472b98069aee005be8a3268dec} 
+Vernon\+::\+Render\+::\+Frame\+Buffer\+::\+Frame\+Buffer (\begin{DoxyParamCaption}\item[{int}]{width}{ = {\ttfamily 1280}, }\item[{int}]{height}{ = {\ttfamily 960}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a0995ba1f6b84d8eb5be03f62a70c9d4d}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!FrameBuffer@{FrameBuffer}}
+\index{FrameBuffer@{FrameBuffer}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{FrameBuffer()}{FrameBuffer()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a0995ba1f6b84d8eb5be03f62a70c9d4d} 
+Vernon\+::\+Render\+::\+Frame\+Buffer\+::\+Frame\+Buffer (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Frame\+Buffer}} \&}]{framebuffer}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a1a7e65f29e257cefd5fc5718ed9a7cea}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!````~FrameBuffer@{\texorpdfstring{$\sim$}{\string~}FrameBuffer}}
+\index{````~FrameBuffer@{\texorpdfstring{$\sim$}{\string~}FrameBuffer}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}FrameBuffer()}{\string~FrameBuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a1a7e65f29e257cefd5fc5718ed9a7cea} 
+Vernon\+::\+Render\+::\+Frame\+Buffer\+::\texorpdfstring{$\sim$}{\string~}\+Frame\+Buffer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a558f65a6746819f90321c20baf03d8af}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!bind@{bind}}
+\index{bind@{bind}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{bind()}{bind()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a558f65a6746819f90321c20baf03d8af} 
+void Vernon\+::\+Render\+::\+Frame\+Buffer\+::bind (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_aca24d05229c7f2d7840dcae672ad096d}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!createFramebuffer@{createFramebuffer}}
+\index{createFramebuffer@{createFramebuffer}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{createFramebuffer()}{createFramebuffer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_aca24d05229c7f2d7840dcae672ad096d} 
+void Vernon\+::\+Render\+::\+Frame\+Buffer\+::create\+Framebuffer (\begin{DoxyParamCaption}\item[{int}]{width}{, }\item[{int}]{height}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_ac8ae2a0e87400f207ea136ba8b2044fb}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!framebufferId@{framebufferId}}
+\index{framebufferId@{framebufferId}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{framebufferId()}{framebufferId()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_ac8ae2a0e87400f207ea136ba8b2044fb} 
+GLuint Vernon\+::\+Render\+::\+Frame\+Buffer\+::framebuffer\+Id (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_aed4ef2147a3ee2b15843f9e8b013f2e7}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!height@{height}}
+\index{height@{height}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{height()}{height()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_aed4ef2147a3ee2b15843f9e8b013f2e7} 
+int Vernon\+::\+Render\+::\+Frame\+Buffer\+::height (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a85d82c37e17c8a2357a4b0172e9810ad}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!operator=@{operator=}}
+\index{operator=@{operator=}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{operator=()}{operator=()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a85d82c37e17c8a2357a4b0172e9810ad} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Frame\+Buffer}} \& Vernon\+::\+Render\+::\+Frame\+Buffer\+::operator= (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Frame\+Buffer}} \&}]{framebuffer}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a3817c76b7385fb50ba92ae7b18ec29e8}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!releaseResource@{releaseResource}}
+\index{releaseResource@{releaseResource}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{releaseResource()}{releaseResource()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a3817c76b7385fb50ba92ae7b18ec29e8} 
+void Vernon\+::\+Render\+::\+Frame\+Buffer\+::release\+Resource (\begin{DoxyParamCaption}\item[{GLuint}]{framebuffer\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_abb77a59759dd600e68a89c07eedf7ba0}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!resize@{resize}}
+\index{resize@{resize}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{resize()}{resize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_abb77a59759dd600e68a89c07eedf7ba0} 
+void Vernon\+::\+Render\+::\+Frame\+Buffer\+::resize (\begin{DoxyParamCaption}\item[{int}]{width}{, }\item[{int}]{height}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_af0a4463765a31afe6014187e5d368993}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!textureId@{textureId}}
+\index{textureId@{textureId}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{textureId()}{textureId()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_af0a4463765a31afe6014187e5d368993} 
+GLuint Vernon\+::\+Render\+::\+Frame\+Buffer\+::texture\+Id (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a21d99b9ae6c4687ede9c733a62b04e41}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!unbind@{unbind}}
+\index{unbind@{unbind}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{unbind()}{unbind()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a21d99b9ae6c4687ede9c733a62b04e41} 
+void Vernon\+::\+Render\+::\+Frame\+Buffer\+::unbind (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a24a7dbbcefd0e53ec8e265a48bfe129e}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!width@{width}}
+\index{width@{width}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{width()}{width()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a24a7dbbcefd0e53ec8e265a48bfe129e} 
+int Vernon\+::\+Render\+::\+Frame\+Buffer\+::width (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a645a89ca0d5e3051e9d6c225acf61e3d}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!\_height@{\_height}}
+\index{\_height@{\_height}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{\_height}{\_height}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a645a89ca0d5e3051e9d6c225acf61e3d} 
+int Vernon\+::\+Render\+::\+Frame\+Buffer\+::\+\_\+height\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_af0cd0cce3575c7841e38dc437af16368}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!\_width@{\_width}}
+\index{\_width@{\_width}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{\_width}{\_width}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_af0cd0cce3575c7841e38dc437af16368} 
+int Vernon\+::\+Render\+::\+Frame\+Buffer\+::\+\_\+width\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a1975a758f0202e83a8019f8c85fac25c}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!framebuffer\_id@{framebuffer\_id}}
+\index{framebuffer\_id@{framebuffer\_id}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{framebuffer\_id}{framebuffer\_id}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a1975a758f0202e83a8019f8c85fac25c} 
+GLuint Vernon\+::\+Render\+::\+Frame\+Buffer\+::framebuffer\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_af9be66c00d863ee40b8d68c766c2dceb}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!renderbuffer\_id@{renderbuffer\_id}}
+\index{renderbuffer\_id@{renderbuffer\_id}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{renderbuffer\_id}{renderbuffer\_id}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_af9be66c00d863ee40b8d68c766c2dceb} 
+GLuint Vernon\+::\+Render\+::\+Frame\+Buffer\+::renderbuffer\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_frame_buffer_a859b53ce57146cbc50e44225f392b09d}\index{Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}!texture\_id@{texture\_id}}
+\index{texture\_id@{texture\_id}!Vernon::Render::FrameBuffer@{Vernon::Render::FrameBuffer}}
+\doxysubsubsection{\texorpdfstring{texture\_id}{texture\_id}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_frame_buffer_a859b53ce57146cbc50e44225f392b09d} 
+GLuint Vernon\+::\+Render\+::\+Frame\+Buffer\+::texture\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/render/\mbox{\hyperlink{framebuffer_8h}{framebuffer.\+h}}\item 
+Vernon/render/\mbox{\hyperlink{framebuffer_8cpp}{framebuffer.\+cpp}}\end{DoxyCompactItemize}

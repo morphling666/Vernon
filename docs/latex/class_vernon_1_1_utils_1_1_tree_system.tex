@@ -1,0 +1,176 @@
+\doxysection{Vernon\+::Utils\+::Tree\+System\texorpdfstring{$<$}{<} Data\+Type, Attr\+Type \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_utils_1_1_tree_system}{}\label{class_vernon_1_1_utils_1_1_tree_system}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+
+
+{\ttfamily \#include $<$tree\+\_\+system.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a07d2355cc65c5b6ea2f59b6e37401b41}{Tree\+System}} ()
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ad4fb6868ec8dfcd3e097c432a9ba7dc9}{build\+Node}} (Data\+Type \texorpdfstring{$\ast$}{*}\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a0648cf6d6557b7cee4213708a1e6c135}{node}}, int parent\+\_\+id=-\/1, const Attr\+Type \&attr=Attr\+Type\{\})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a6157f940a7ecdc06b553ff2d934a92e7}{delete\+Node}} (int node\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a65df3aaab0821d02378bd85885710a2e}{delete\+Sub\+Tree}} (int node\+\_\+id)
+\item 
+const std\+::unordered\+\_\+set$<$ int $>$ \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a812f10219ef6513a2f44adbd11aefe12}{children}} (int node\+\_\+id) const
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ac5d303291d8173039148e4f0b8b8447a}{parent}} (int node\+\_\+id) const
+\item 
+Data\+Type \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a0648cf6d6557b7cee4213708a1e6c135}{node}} (int node\+\_\+id)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a6de19ac36809992b19c8ca1d00bdb36b}{node\+Id}} (Data\+Type \texorpdfstring{$\ast$}{*}data)
+\item 
+Attr\+Type \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ac678a55ab0a40e8bfb83fa7068400a1b}{attribute}} (int node\+\_\+id)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ int, Data\+Type \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a247d2e590d295be2589409ec906e4e94}{id\+\_\+to\+\_\+node}}
+\item 
+std\+::unordered\+\_\+map$<$ Data\+Type \texorpdfstring{$\ast$}{*}, int $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a2e72252a306a1d51f83e06098d8f1170}{node\+\_\+to\+\_\+id}}
+\item 
+std\+::unordered\+\_\+map$<$ int, Attr\+Type $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_afa11199d65b3b0418957b4d716f6af94}{id\+\_\+to\+\_\+attr}}
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::unordered\+\_\+set$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_aca009e143cba197afbb5a74cb27bc654}{\+\_\+children}}
+\item 
+std\+::unordered\+\_\+map$<$ int, int $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a3129a52efa6f09e5e19d7a8678d8f619}{\+\_\+parent}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_identifier_manager}{Identifier\+Manager}} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_aba718cca9f46232d4793bf7a67c8bf8d}{manager}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Friends}
+\begin{DoxyCompactItemize}
+\item 
+std\+::ostream \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ad48b26dfef0639e6825363a7f672f192}{operator$<$$<$}} (std\+::ostream \&o, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Tree\+System}} \&tree)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a07d2355cc65c5b6ea2f59b6e37401b41}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!TreeSystem@{TreeSystem}}
+\index{TreeSystem@{TreeSystem}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{TreeSystem()}{TreeSystem()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a07d2355cc65c5b6ea2f59b6e37401b41} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::\+Tree\+System (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_ac678a55ab0a40e8bfb83fa7068400a1b}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!attribute@{attribute}}
+\index{attribute@{attribute}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{attribute()}{attribute()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_ac678a55ab0a40e8bfb83fa7068400a1b} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+Attr\+Type \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::attribute (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_ad4fb6868ec8dfcd3e097c432a9ba7dc9}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!buildNode@{buildNode}}
+\index{buildNode@{buildNode}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{buildNode()}{buildNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_ad4fb6868ec8dfcd3e097c432a9ba7dc9} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::build\+Node (\begin{DoxyParamCaption}\item[{Data\+Type \texorpdfstring{$\ast$}{*}}]{node}{, }\item[{int}]{parent\+\_\+id}{ = {\ttfamily -\/1}, }\item[{const Attr\+Type \&}]{attr}{ = {\ttfamily AttrType\{\}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a812f10219ef6513a2f44adbd11aefe12}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!children@{children}}
+\index{children@{children}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{children()}{children()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a812f10219ef6513a2f44adbd11aefe12} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+const std\+::unordered\+\_\+set$<$ int $>$ \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::children (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a6157f940a7ecdc06b553ff2d934a92e7}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!deleteNode@{deleteNode}}
+\index{deleteNode@{deleteNode}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{deleteNode()}{deleteNode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a6157f940a7ecdc06b553ff2d934a92e7} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::delete\+Node (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a65df3aaab0821d02378bd85885710a2e}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!deleteSubTree@{deleteSubTree}}
+\index{deleteSubTree@{deleteSubTree}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{deleteSubTree()}{deleteSubTree()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a65df3aaab0821d02378bd85885710a2e} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::delete\+Sub\+Tree (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a0648cf6d6557b7cee4213708a1e6c135}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!node@{node}}
+\index{node@{node}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{node()}{node()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a0648cf6d6557b7cee4213708a1e6c135} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+Data\+Type \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::node (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a6de19ac36809992b19c8ca1d00bdb36b}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!nodeId@{nodeId}}
+\index{nodeId@{nodeId}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{nodeId()}{nodeId()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a6de19ac36809992b19c8ca1d00bdb36b} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::node\+Id (\begin{DoxyParamCaption}\item[{Data\+Type \texorpdfstring{$\ast$}{*}}]{data}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_ac5d303291d8173039148e4f0b8b8447a}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!parent@{parent}}
+\index{parent@{parent}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{parent()}{parent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_ac5d303291d8173039148e4f0b8b8447a} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::parent (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Friends And Related Symbol Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_ad48b26dfef0639e6825363a7f672f192}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$}{operator<<}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_ad48b26dfef0639e6825363a7f672f192} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+std\+::ostream \& operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::ostream \&}]{o}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Tree\+System}}$<$ Data\+Type, Attr\+Type $>$ \&}]{tree}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [friend]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_aca009e143cba197afbb5a74cb27bc654}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!\_children@{\_children}}
+\index{\_children@{\_children}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{\_children}{\_children}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_aca009e143cba197afbb5a74cb27bc654} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$int, std\+::unordered\+\_\+set$<$int$>$ $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::\+\_\+children\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a3129a52efa6f09e5e19d7a8678d8f619}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!\_parent@{\_parent}}
+\index{\_parent@{\_parent}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{\_parent}{\_parent}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a3129a52efa6f09e5e19d7a8678d8f619} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$int, int$>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::\+\_\+parent\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_afa11199d65b3b0418957b4d716f6af94}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!id\_to\_attr@{id\_to\_attr}}
+\index{id\_to\_attr@{id\_to\_attr}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{id\_to\_attr}{id\_to\_attr}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_afa11199d65b3b0418957b4d716f6af94} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$int, Attr\+Type$>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::id\+\_\+to\+\_\+attr\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a247d2e590d295be2589409ec906e4e94}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!id\_to\_node@{id\_to\_node}}
+\index{id\_to\_node@{id\_to\_node}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{id\_to\_node}{id\_to\_node}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a247d2e590d295be2589409ec906e4e94} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$int, Data\+Type \texorpdfstring{$\ast$}{*}$>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::id\+\_\+to\+\_\+node\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_aba718cca9f46232d4793bf7a67c8bf8d}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!manager@{manager}}
+\index{manager@{manager}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{manager}{manager}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_aba718cca9f46232d4793bf7a67c8bf8d} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_identifier_manager}{Identifier\+Manager}} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::manager\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tree_system_a2e72252a306a1d51f83e06098d8f1170}\index{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}!node\_to\_id@{node\_to\_id}}
+\index{node\_to\_id@{node\_to\_id}!Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$@{Vernon::Utils::TreeSystem$<$ DataType, AttrType $>$}}
+\doxysubsubsection{\texorpdfstring{node\_to\_id}{node\_to\_id}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tree_system_a2e72252a306a1d51f83e06098d8f1170} 
+template$<$typename Data\+Type , typename Attr\+Type  = int$>$ \\
+std\+::unordered\+\_\+map$<$Data\+Type \texorpdfstring{$\ast$}{*}, int$>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System}}$<$ Data\+Type, Attr\+Type $>$\+::node\+\_\+to\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{tree__system_8h}{tree\+\_\+system.\+h}}\end{DoxyCompactItemize}

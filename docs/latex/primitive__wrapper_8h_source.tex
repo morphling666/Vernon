@@ -1,0 +1,42 @@
+\doxysection{primitive\+\_\+wrapper.\+h}
+\hypertarget{primitive__wrapper_8h_source}{}\label{primitive__wrapper_8h_source}\index{Vernon/wrapper/rust/primitive\_wrapper.h@{Vernon/wrapper/rust/primitive\_wrapper.h}}
+\mbox{\hyperlink{primitive__wrapper_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ PRIMITIVE\_WRAPPER\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ PRIMITIVE\_WRAPPER\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{common_8h}{common.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{class\ }Primitive;}
+\DoxyCodeLine{00011\ \}}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_primitive_wrapper}{PrimitiveWrapper}}\ \{}
+\DoxyCodeLine{00014\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a4180d1ad83e1de52ceb232ea92bd134b}{PrimitiveWrapper}}(std::uint32\_t\ ptype);}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a33cba8c0bfbe066f003866a58e753b9f}{set\_plane}}(\textcolor{keywordtype}{float}\ width,\ \textcolor{keywordtype}{float}\ height)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_ad3b7c5825dd32fe8b4e0b47da8cb2d50}{set\_cube}}(\textcolor{keywordtype}{float}\ width,\ \textcolor{keywordtype}{float}\ height,\ \textcolor{keywordtype}{float}\ depth)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a6880012a44a01a969c0b9790687502af}{set\_sphere}}(\textcolor{keywordtype}{float}\ radius)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a40bfb3d153aa59bca178449e78557fd4}{translate}}(\textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ *translation)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a9bd6f1d0cca14b19d9d26135a633dc4e}{rotate}}(\textcolor{keywordtype}{float}\ angle,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ *axis)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_acd3057a5d437d7e9f2bfdbc1c19b9685}{scale}}(\textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ *sc)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a7d8ce6bc4529f0f5548487b19b3a218a}{add\_vertex}}(std::int32\_t\ vid,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ *pos)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00023\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a04edb69b965a52effc10349880aa2592}{add\_face}}(std::int32\_t\ fid,\ rust::Slice<const\ std::int32\_t>\ orient\_vertex\_seq)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a8dec43ce55053934bf4d1cfc04626025}{finalize}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00025\ \ \ \ \ std::shared\_ptr<Geometry::Primitive>\ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_aa3e3ba5a18250d0843da88269f9b7eaa}{get\_primitive}}();}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00027\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_1_1_primitive_wrapper_impl}{PrimitiveWrapperImpl}};}
+\DoxyCodeLine{00029\ \ \ \ \ std::shared\_ptr<PrimitiveWrapperImpl>\ \_impl;}
+\DoxyCodeLine{00030\ \};}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ std::unique\_ptr<PrimitiveWrapper>\ \mbox{\hyperlink{namespace_vernon_aa3b1367d94b43487c8cf62bffd738122}{new\_primitive}}(std::uint32\_t\ ptype);}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00035\ }
+\DoxyCodeLine{00036\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

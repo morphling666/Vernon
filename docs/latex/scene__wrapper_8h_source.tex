@@ -1,0 +1,29 @@
+\doxysection{scene\+\_\+wrapper.\+h}
+\hypertarget{scene__wrapper_8h_source}{}\label{scene__wrapper_8h_source}\index{Vernon/wrapper/rust/scene\_wrapper.h@{Vernon/wrapper/rust/scene\_wrapper.h}}
+\mbox{\hyperlink{scene__wrapper_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ SCENE\_WRAPPER\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ SCENE\_WRAPPER\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{common_8h}{common.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{class\ }ObjectWrapper;}
+\DoxyCodeLine{00010\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_scene_wrapper}{SceneWrapper}}\ \{}
+\DoxyCodeLine{00011\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00012\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_scene_wrapper_a4764c6dfb473763564f3ff22412e0c29}{SceneWrapper}}();}
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{class_vernon_1_1_scene_wrapper_ab6080a2e3e5e31e0c4ae65e0f622fa74}{add\_object}}(\textcolor{keyword}{const}\ std::unique\_ptr<ObjectWrapper>\ \&\textcolor{keywordtype}{object})\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_scene_wrapper_1_1_scene_wrapper_impl}{SceneWrapperImpl}};}
+\DoxyCodeLine{00017\ \ \ \ \ std::shared\_ptr<SceneWrapperImpl>\ \_impl;}
+\DoxyCodeLine{00018\ \};}
+\DoxyCodeLine{00019\ }
+\DoxyCodeLine{00020\ std::unique\_ptr<SceneWrapper>\ \mbox{\hyperlink{namespace_vernon_a965af33465235dccb0172fae1fbc18cf}{new\_scene}}();}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00022\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00023\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

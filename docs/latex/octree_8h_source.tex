@@ -1,0 +1,60 @@
+\doxysection{octree.\+h}
+\hypertarget{octree_8h_source}{}\label{octree_8h_source}\index{Vernon/utils/octree.h@{Vernon/utils/octree.h}}
+\mbox{\hyperlink{octree_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ OCTREE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ OCTREE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{boundbox_8h}{geometry/common/boundbox.h}}"{}}}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }Utils\ \{}
+\DoxyCodeLine{00011\ \textcolor{comment}{//\ TODO:\ use\ template\ to\ generalize\ value\ type}}
+\DoxyCodeLine{00012\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node}{OctreeNode}}\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_acc5141a1e914e3909be9b7a43a2fe71b}{OctreeNode}}()\ \{\}}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_ad1441d65f6bf2d7d4d5096f4f5a95457}{OctreeNode}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry::BoundBox3f}}\ \&bb)\ \{}
+\DoxyCodeLine{00015\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_ac33e4f589c4a2a1666bfc20dea55d5e1}{box}}\ =\ bb;}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_ad7ad4f8f753ed495ded3219a193ca125}{x\_range}}\ =\ \{bb.\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box_a86dba76f3bf0a5b9a2d1f0ada905d0c4}{minVertex}}().x(),\ bb.\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box_acd20b64ceea29d086e7d12d7a6aaed64}{maxVertex}}().x()\};}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a148401e58edc05f100620922d477bca4}{y\_range}}\ =\ \{bb.\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box_a86dba76f3bf0a5b9a2d1f0ada905d0c4}{minVertex}}().y(),\ bb.\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box_acd20b64ceea29d086e7d12d7a6aaed64}{maxVertex}}().y()\};}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a55daf1981c8a2f321f3a40ff612903be}{z\_range}}\ =\ \{bb.\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box_a86dba76f3bf0a5b9a2d1f0ada905d0c4}{minVertex}}().z(),\ bb.\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box_acd20b64ceea29d086e7d12d7a6aaed64}{maxVertex}}().z()\};}
+\DoxyCodeLine{00019\ \ \ \ \ \}}
+\DoxyCodeLine{00020\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_abaa2b6fb2c60eb93f2cb43d37b1099eb}{OctreeNode}}(std::pair<float,\ float>\ \&x,\ std::pair<float,\ float>\ \&y,\ std::pair<float,\ float>\ \&z)\ \{}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_ad7ad4f8f753ed495ded3219a193ca125}{x\_range}}\ =\ x;}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a148401e58edc05f100620922d477bca4}{y\_range}}\ =\ y;}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a55daf1981c8a2f321f3a40ff612903be}{z\_range}}\ =\ z;}
+\DoxyCodeLine{00024\ \ \ \ \ \}}
+\DoxyCodeLine{00025\ \ \ \ \ \textcolor{comment}{//\ std::vector<HalfEdgeVertex\ *>\ points\_set;}}
+\DoxyCodeLine{00026\ \ \ \ \ std::vector<OctreeNode\ *>\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a66a2ca0e07fd2e49f26cb7f65b7fc525}{nodeList}};}
+\DoxyCodeLine{00027\ \ \ \ \ std::pair<float,\ float>\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_ad7ad4f8f753ed495ded3219a193ca125}{x\_range}};}
+\DoxyCodeLine{00028\ \ \ \ \ std::pair<float,\ float>\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a148401e58edc05f100620922d477bca4}{y\_range}};}
+\DoxyCodeLine{00029\ \ \ \ \ std::pair<float,\ float>\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a55daf1981c8a2f321f3a40ff612903be}{z\_range}};}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry::BoundBox3f}}\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_ac33e4f589c4a2a1666bfc20dea55d5e1}{box}};}
+\DoxyCodeLine{00031\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node_a3a35ae6cfa4e53b95642cf32ca2f0568}{value}};}
+\DoxyCodeLine{00032\ \};}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree}{Octree}}\ \{}
+\DoxyCodeLine{00035\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00036\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_abe30afb549251702f686812a42c62083}{Octree}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry::BoundBox3f}}\ \&box,\ \textcolor{keywordtype}{int}\ dep);}
+\DoxyCodeLine{00037\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_abe30afb549251702f686812a42c62083}{Octree}}(\textcolor{keywordtype}{size\_t}\ dep);}
+\DoxyCodeLine{00038\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_abe30afb549251702f686812a42c62083}{Octree}}();}
+\DoxyCodeLine{00039\ \ \ \ \ std::vector<OctreeNode\ *>\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_a2b88e8a3ef37360f958bcbf2e6a6a7f9}{getLeefNode}}();}
+\DoxyCodeLine{00040\ \ \ \ \ std::vector<Geometry::BoundBox3f>\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_ac919788bf2159d83e50974c601a882ff}{getChildrenNode}}(\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node}{OctreeNode}}\ *node);}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_a79333a5ff89a637331a2bd1aab6b8b97}{buildHierarchy}}(std::vector<Eigen::Vector3f>\ \&points,\ \textcolor{keywordtype}{int}\ max\_level\ =\ 4);}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_ab118564bbeed6bf3830cc4adbc6db634}{deleteNode}}(\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node}{OctreeNode}}\ *node);}
+\DoxyCodeLine{00043\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_octree_a9ceaa24f8c9e4c2a72ca4f1c303f0683}{\string~Octree}}();}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{void}\ generateTree();}
+\DoxyCodeLine{00047\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_octree_node}{OctreeNode}}\ *root;}
+\DoxyCodeLine{00048\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ depth;}
+\DoxyCodeLine{00049\ \};}
+\DoxyCodeLine{00050\ }
+\DoxyCodeLine{00051\ \}\ \textcolor{comment}{//\ namespace\ Utils}}
+\DoxyCodeLine{00052\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00053\ }
+\DoxyCodeLine{00054\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

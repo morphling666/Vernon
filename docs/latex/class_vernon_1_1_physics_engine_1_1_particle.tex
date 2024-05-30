@@ -1,0 +1,169 @@
+\doxysection{Vernon\+::Physics\+Engine\+::Particle Class Reference}
+\hypertarget{class_vernon_1_1_physics_engine_1_1_particle}{}\label{class_vernon_1_1_physics_engine_1_1_particle}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+
+
+{\ttfamily \#include $<$particle.\+h$>$}
+
+Inheritance diagram for Vernon\+::Physics\+Engine\+::Particle\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_physics_engine_1_1_particle}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aa2dd3b225f8e81b6fd31bff887b4cfff}{Particle}} ()
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a40c3123d0ae62398726dc46a19bb979c}{clone}} () const override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_adea21ef756456c3eb3db9a30ff703ff9}{update}} (float delta\+\_\+t) override
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a78db0a4b6ed99b28d43bb1b0d89764c0}{mass}} () const
+\item 
+float \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a2c76efc630189e2668014ea5751016eb}{mass}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a095f16684b35b2c76ec694979a7cea30}{add\+Force}} (const Eigen\+::\+Vector3f \&force)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aafc3f31f16991ce8b2d95c2a0c277f0f}{set\+Force}} (const Eigen\+::\+Vector3f \&force)
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_aa6cd20fad0ec30cc1b07f848105438cc}{Physics\+Material}} ()
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}{Physics\+Material\+Type}} \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a1b7eb7c90938c02328f5f9565ceef0f5}{type}} () const
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a4191f0dff0ea10044077a3557c63a3d5}{colidable}} ()
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a5b71bf68e907acd773e6ae9a527ed444}{freeze}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_aa8e1a917ce9e26a91d88163276dded7d}{prepare}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_ac7b56ad0e66d3fa91ab59a9979fb86bd}{reset}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a35c1b35e70a1a5891da9cb215924126a}{collide}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&event, \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} \&physics\+\_\+material)
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a06539ffd38a1d9567ad56ce0f42b928d}{collide}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&event, \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_rigid_body}{Rigid\+Body}} \&rigid\+\_\+body)
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a7e505a189db29b7d3481ff582eda21f0}{collide}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&event, \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_cloth}{Cloth}} \&cloth)
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_adeba77cca423b4e177cd850bca979df5}{\texorpdfstring{$\sim$}{\string~}\+Physics\+Material}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aabfe62051155e71b3cbf4285e32e53e7}{\+\_\+mass}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a1e9e38c1a7152b512b248604bbc5fbb6}{\+\_\+position}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a944768ce88fdc65c6995bb1aa9b7f81a}{\+\_\+velocity}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a90f59d395c7ed67d9b4486454d1fde69}{\+\_\+accelerate}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a18ca8d72963e5d0bafd9e19718745c15}{\+\_\+force}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}{Physics\+Material\+Type}} \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_ab4bf8d0155446e8c6ee28cdba0a1c9aa}{\+\_\+type}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a67d239f29efd9b9665bdae5ada5079a9}{\+\_\+colidable}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_abd12988c610ba28ba056e1c327ff9dca}{\+\_\+freeze}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_aa2dd3b225f8e81b6fd31bff887b4cfff}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!Particle@{Particle}}
+\index{Particle@{Particle}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{Particle()}{Particle()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_aa2dd3b225f8e81b6fd31bff887b4cfff} 
+Vernon\+::\+Physics\+Engine\+::\+Particle\+::\+Particle (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a095f16684b35b2c76ec694979a7cea30}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!addForce@{addForce}}
+\index{addForce@{addForce}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{addForce()}{addForce()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a095f16684b35b2c76ec694979a7cea30} 
+void Vernon\+::\+Physics\+Engine\+::\+Particle\+::add\+Force (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector3f \&}]{force}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a40c3123d0ae62398726dc46a19bb979c}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!clone@{clone}}
+\index{clone@{clone}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{clone()}{clone()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a40c3123d0ae62398726dc46a19bb979c} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} $>$ Vernon\+::\+Physics\+Engine\+::\+Particle\+::clone (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a11c44b485c74799bb6f65dd0290d2976}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a2c76efc630189e2668014ea5751016eb}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!mass@{mass}}
+\index{mass@{mass}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{mass()}{mass()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a2c76efc630189e2668014ea5751016eb} 
+float \& Vernon\+::\+Physics\+Engine\+::\+Particle\+::mass (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a78db0a4b6ed99b28d43bb1b0d89764c0}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!mass@{mass}}
+\index{mass@{mass}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{mass()}{mass()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a78db0a4b6ed99b28d43bb1b0d89764c0} 
+float Vernon\+::\+Physics\+Engine\+::\+Particle\+::mass (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_aafc3f31f16991ce8b2d95c2a0c277f0f}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!setForce@{setForce}}
+\index{setForce@{setForce}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{setForce()}{setForce()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_aafc3f31f16991ce8b2d95c2a0c277f0f} 
+void Vernon\+::\+Physics\+Engine\+::\+Particle\+::set\+Force (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector3f \&}]{force}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_adea21ef756456c3eb3db9a30ff703ff9}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!update@{update}}
+\index{update@{update}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{update()}{update()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_adea21ef756456c3eb3db9a30ff703ff9} 
+void Vernon\+::\+Physics\+Engine\+::\+Particle\+::update (\begin{DoxyParamCaption}\item[{float}]{delta\+\_\+t}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a965f1cc62b07cb9e24d4b26a7a5ad39b}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a90f59d395c7ed67d9b4486454d1fde69}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!\_accelerate@{\_accelerate}}
+\index{\_accelerate@{\_accelerate}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{\_accelerate}{\_accelerate}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a90f59d395c7ed67d9b4486454d1fde69} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Particle\+::\+\_\+accelerate\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a18ca8d72963e5d0bafd9e19718745c15}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!\_force@{\_force}}
+\index{\_force@{\_force}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{\_force}{\_force}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a18ca8d72963e5d0bafd9e19718745c15} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Particle\+::\+\_\+force\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_aabfe62051155e71b3cbf4285e32e53e7}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!\_mass@{\_mass}}
+\index{\_mass@{\_mass}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{\_mass}{\_mass}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_aabfe62051155e71b3cbf4285e32e53e7} 
+float Vernon\+::\+Physics\+Engine\+::\+Particle\+::\+\_\+mass\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a1e9e38c1a7152b512b248604bbc5fbb6}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!\_position@{\_position}}
+\index{\_position@{\_position}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{\_position}{\_position}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a1e9e38c1a7152b512b248604bbc5fbb6} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Particle\+::\+\_\+position\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_particle_a944768ce88fdc65c6995bb1aa9b7f81a}\index{Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}!\_velocity@{\_velocity}}
+\index{\_velocity@{\_velocity}!Vernon::PhysicsEngine::Particle@{Vernon::PhysicsEngine::Particle}}
+\doxysubsubsection{\texorpdfstring{\_velocity}{\_velocity}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_particle_a944768ce88fdc65c6995bb1aa9b7f81a} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Particle\+::\+\_\+velocity\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/physics\+\_\+engine/\mbox{\hyperlink{particle_8h}{particle.\+h}}\item 
+Vernon/physics\+\_\+engine/\mbox{\hyperlink{particle_8cpp}{particle.\+cpp}}\end{DoxyCompactItemize}

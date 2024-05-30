@@ -1,0 +1,91 @@
+\doxysection{Vernon\+::Thread\+Pool Class Reference}
+\hypertarget{class_vernon_1_1_thread_pool}{}\label{class_vernon_1_1_thread_pool}\index{Vernon::ThreadPool@{Vernon::ThreadPool}}
+
+
+{\ttfamily \#include $<$thread\+\_\+pool.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_thread_pool_a5d9d07e61851715e00bb55cae745da4b}{Thread\+Pool}} (uint32\+\_\+t thread\+\_\+size=4)
+\item 
+{\footnotesize template$<$typename F , typename... Args$>$ }\\auto \mbox{\hyperlink{class_vernon_1_1_thread_pool_abebe46e342bf8c89ad00e1cd7f9cb04a}{submit}} (F \&\&f, Args \&\&...args) -\/$>$ std\+::future$<$ decltype(f(args...))$>$
+\item 
+\mbox{\hyperlink{class_vernon_1_1_thread_pool_a43321fb1f6c4ed459d8b431bf0b6100d}{\texorpdfstring{$\sim$}{\string~}\+Thread\+Pool}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ std\+::thread $>$ \mbox{\hyperlink{class_vernon_1_1_thread_pool_a596a3a2af248331686c75b936181025d}{workers}}
+\item 
+std\+::queue$<$ Task $>$ \mbox{\hyperlink{class_vernon_1_1_thread_pool_a2971187d33acf9bd146a74ce4f7c3b34}{tasks}}
+\item 
+std\+::mutex \mbox{\hyperlink{class_vernon_1_1_thread_pool_aebd957dc86d280c458a9e05f9f2c9942}{lock}}
+\item 
+std\+::condition\+\_\+variable \mbox{\hyperlink{class_vernon_1_1_thread_pool_a8269ec6263ec84194dd579b8e9ac9682}{task\+\_\+condition}}
+\item 
+std\+::atomic$<$ bool $>$ \mbox{\hyperlink{class_vernon_1_1_thread_pool_ac71784fc8abff6ea34eac05c184c34a7}{is\+\_\+run}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_thread_pool_a5d9d07e61851715e00bb55cae745da4b}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!ThreadPool@{ThreadPool}}
+\index{ThreadPool@{ThreadPool}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{ThreadPool()}{ThreadPool()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_a5d9d07e61851715e00bb55cae745da4b} 
+Vernon\+::\+Thread\+Pool\+::\+Thread\+Pool (\begin{DoxyParamCaption}\item[{uint32\+\_\+t}]{thread\+\_\+size}{ = {\ttfamily 4}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_thread_pool_a43321fb1f6c4ed459d8b431bf0b6100d}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!````~ThreadPool@{\texorpdfstring{$\sim$}{\string~}ThreadPool}}
+\index{````~ThreadPool@{\texorpdfstring{$\sim$}{\string~}ThreadPool}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}ThreadPool()}{\string~ThreadPool()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_a43321fb1f6c4ed459d8b431bf0b6100d} 
+Vernon\+::\+Thread\+Pool\+::\texorpdfstring{$\sim$}{\string~}\+Thread\+Pool (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_thread_pool_abebe46e342bf8c89ad00e1cd7f9cb04a}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!submit@{submit}}
+\index{submit@{submit}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{submit()}{submit()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_abebe46e342bf8c89ad00e1cd7f9cb04a} 
+template$<$typename F , typename... Args$>$ \\
+auto Vernon\+::\+Thread\+Pool\+::submit (\begin{DoxyParamCaption}\item[{F \&\&}]{f}{, }\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption}) -\/$>$ std\+::future$<$decltype(f(args...))$>$ \hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_thread_pool_ac71784fc8abff6ea34eac05c184c34a7}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!is\_run@{is\_run}}
+\index{is\_run@{is\_run}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{is\_run}{is\_run}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_ac71784fc8abff6ea34eac05c184c34a7} 
+std\+::atomic$<$bool$>$ Vernon\+::\+Thread\+Pool\+::is\+\_\+run\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_thread_pool_aebd957dc86d280c458a9e05f9f2c9942}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!lock@{lock}}
+\index{lock@{lock}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{lock}{lock}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_aebd957dc86d280c458a9e05f9f2c9942} 
+std\+::mutex Vernon\+::\+Thread\+Pool\+::lock\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_thread_pool_a8269ec6263ec84194dd579b8e9ac9682}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!task\_condition@{task\_condition}}
+\index{task\_condition@{task\_condition}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{task\_condition}{task\_condition}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_a8269ec6263ec84194dd579b8e9ac9682} 
+std\+::condition\+\_\+variable Vernon\+::\+Thread\+Pool\+::task\+\_\+condition\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_thread_pool_a2971187d33acf9bd146a74ce4f7c3b34}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!tasks@{tasks}}
+\index{tasks@{tasks}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{tasks}{tasks}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_a2971187d33acf9bd146a74ce4f7c3b34} 
+std\+::queue$<$Task$>$ Vernon\+::\+Thread\+Pool\+::tasks\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_thread_pool_a596a3a2af248331686c75b936181025d}\index{Vernon::ThreadPool@{Vernon::ThreadPool}!workers@{workers}}
+\index{workers@{workers}!Vernon::ThreadPool@{Vernon::ThreadPool}}
+\doxysubsubsection{\texorpdfstring{workers}{workers}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_thread_pool_a596a3a2af248331686c75b936181025d} 
+std\+::vector$<$std\+::thread$>$ Vernon\+::\+Thread\+Pool\+::workers\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{thread__pool_8h}{thread\+\_\+pool.\+h}}\end{DoxyCompactItemize}

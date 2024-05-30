@@ -1,0 +1,257 @@
+\doxysection{gltf.\+h}
+\hypertarget{gltf_8h_source}{}\label{gltf_8h_source}\index{Vernon/scene/gltf.h@{Vernon/scene/gltf.h}}
+\mbox{\hyperlink{gltf_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ GLTF\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ GLTF\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{scene_8h}{scene/scene.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <fstream>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <json/json.h>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene}{GLTFScene}}\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene_a77c4833c0841fd1002cf64927418c9e3}{GLTFScene}}();}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene_a77c4833c0841fd1002cf64927418c9e3}{GLTFScene}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene}{GLTFScene}}\ \&gs);}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene}{GLTFScene}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene_a3a1a7f054a04ee0da669b667c5ae72db}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene}{GLTFScene}}\ \&gs);}
+\DoxyCodeLine{00016\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene_a0eed414b1446488d12b39f302c620c0b}{name}};}
+\DoxyCodeLine{00017\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_scene_a45bb4b3bdba2416300f2affbfaaa86c7}{nodes\_index}};}
+\DoxyCodeLine{00018\ \};}
+\DoxyCodeLine{00019\ }
+\DoxyCodeLine{00020\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{GLTFNode}}\ \{}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_abd1f408d5460e11dd1d4b73ae8ed5342}{GLTFNode}}();}
+\DoxyCodeLine{00022\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_abd1f408d5460e11dd1d4b73ae8ed5342}{GLTFNode}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{GLTFNode}}\ \&sn);}
+\DoxyCodeLine{00023\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{GLTFNode}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_ae55a8375d6af4472190ca59ae5d85e2e}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{GLTFNode}}\ \&sn);}
+\DoxyCodeLine{00024\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_a93404678042ce90d19cc0d92d76a34eb}{name}};}
+\DoxyCodeLine{00025\ \ \ \ \ Eigen::Quaterniond\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_ac56820faa9cbdf8fd63b1c8e5638c4f1}{rotation}};}
+\DoxyCodeLine{00026\ \ \ \ \ Eigen::Vector3d\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_acdfd4ef707c48997767ed29bb1ac1c0c}{translation}};}
+\DoxyCodeLine{00027\ \ \ \ \ Eigen::Vector3d\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_a4440461cdfe1616027587e02fefd2c21}{scale}};}
+\DoxyCodeLine{00028\ \ \ \ \ Eigen::Matrix4d\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_a6d3446e80913ca3de02b480f27f9f057}{transform}};}
+\DoxyCodeLine{00029\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_a143e27f246ed746727e4b893197bdd7a}{children}};}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_a073828eabf130d2dd3228b6d36bd5c51}{mesh\_index}}\ =\ -\/1;}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node_abc473eb0ec6d080b02671fd6f9d5c009}{skin}}\ =\ -\/1;}
+\DoxyCodeLine{00032\ \};}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_texture_info}{TextureInfo}}\ \{}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_texture_info_a2a7ac656ba0fc5d2a52fcc9b236b44d7}{index}}\ =\ -\/1;}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_texture_info_aac0d203a8721c5588a0017e9b10d1e2e}{texCoord}}\ =\ 0;}
+\DoxyCodeLine{00037\ \};}
+\DoxyCodeLine{00038\ }
+\DoxyCodeLine{00039\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness}{PBRMetallicRoughness}}\ \{}
+\DoxyCodeLine{00040\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_a327ed010938b456c460d5d8a3c1d4169}{PBRMetallicRoughness}}();}
+\DoxyCodeLine{00041\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_a327ed010938b456c460d5d8a3c1d4169}{PBRMetallicRoughness}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness}{PBRMetallicRoughness}}\ \&pmr);}
+\DoxyCodeLine{00042\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness}{PBRMetallicRoughness}}\ \&\mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_af58d042e7e751b801de9aeb10632138f}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness}{PBRMetallicRoughness}}\ \&pmr);}
+\DoxyCodeLine{00043\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_texture_info}{TextureInfo}}\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_abe930514fa1d827fc3cc7b96c98c29f4}{baseColorTexture}};}
+\DoxyCodeLine{00044\ \ \ \ \ Eigen::Vector4f\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_abec8a8a751a607f53270db12403954a7}{baseColorFactor}};}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_a764253e08ebb801133d6a943646ff6e3}{metallicFactor}}\ =\ 1.0;}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_a9af784145b016cd012e668c596443d6a}{roughnessFactor}}\ =\ 1.0;}
+\DoxyCodeLine{00047\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_texture_info}{TextureInfo}}\ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness_a2e8438d9fbde26fdaab7a4c55c214f7f}{metallicRoughnessTexture}};}
+\DoxyCodeLine{00048\ \};}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_normal_texture_info}{NormalTextureInfo}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_texture_info}{TextureInfo}}\ \{}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_normal_texture_info_a3fd59f4e6f489f93856c0b50f30d7061}{scale}}\ =\ 1.0;}
+\DoxyCodeLine{00052\ \};}
+\DoxyCodeLine{00053\ }
+\DoxyCodeLine{00054\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_occlusion_texture_info}{OcclusionTextureInfo}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_texture_info}{TextureInfo}}\ \{}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_occlusion_texture_info_a3886cb69887f50d1566b8a3643ae9b0e}{strength}}\ =\ 1.0;}
+\DoxyCodeLine{00056\ \};}
+\DoxyCodeLine{00057\ }
+\DoxyCodeLine{00058\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84e}{AlphaModeType}}\ \{\ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84eaf053313c457682a6fd004f116d7b6a41}{OPAQUE\_MODE}},\ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84eaef20da5e5b2f1fe938a4a3f3e70d0518}{MASK\_MODE}},\ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84ea90b5e2b11bb386705c12d748a6bd0363}{BLEND\_MODE}}\ \};}
+\DoxyCodeLine{00059\ }
+\DoxyCodeLine{00060\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material}{GLTFMaterial}}\ \{}
+\DoxyCodeLine{00061\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_ace766417267d7dda984fd9f72c3de3a0}{GLTFMaterial}}();}
+\DoxyCodeLine{00062\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_ace766417267d7dda984fd9f72c3de3a0}{GLTFMaterial}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material}{GLTFMaterial}}\ \&gm);}
+\DoxyCodeLine{00063\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material}{GLTFMaterial}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_ad848cef7f991c45ea63415844c737f27}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material}{GLTFMaterial}}\ \&gm);}
+\DoxyCodeLine{00064\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a00f1945fd440d68111cef85a26cb7ec9}{name}};}
+\DoxyCodeLine{00065\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_p_b_r_metallic_roughness}{PBRMetallicRoughness}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a2fbddc8fee30ee75a702b28aae496417}{pbrMetallicRoughness}};}
+\DoxyCodeLine{00066\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_normal_texture_info}{NormalTextureInfo}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a201616b20c1714c8f4e28b477a64af56}{normalTexture}};}
+\DoxyCodeLine{00067\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_occlusion_texture_info}{OcclusionTextureInfo}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a44b3d27232c1bd0e9d460387fb9aabe8}{occlusionTexture}};}
+\DoxyCodeLine{00068\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_texture_info}{TextureInfo}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_afc113b0da79ff6aca83867624dbb631e}{emissiveTexture}};}
+\DoxyCodeLine{00069\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a711215e3a95eeb4451b828322c35d9d6}{emissiveFactor}};}
+\DoxyCodeLine{00070\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84e}{AlphaModeType}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a91da261e563e1d9620eebbab3d7df5d8}{alphaMode}}\ =\ \mbox{\hyperlink{namespace_vernon_a94a21a558a352ff34d2000cbcde1d84eaf053313c457682a6fd004f116d7b6a41}{OPAQUE\_MODE}};}
+\DoxyCodeLine{00071\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a32624d9b3750ed72c5823d95b84964e0}{alphaCutoff}}\ =\ 0.5;}
+\DoxyCodeLine{00072\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_material_a5ac49f3bf5ce0a2f97624b1f04b6a376}{doubleSided}}\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00073\ \};}
+\DoxyCodeLine{00074\ }
+\DoxyCodeLine{00075\ \textcolor{preprocessor}{\#define\ MAX\_ATTR\_NUM\ 4}}
+\DoxyCodeLine{00076\ }
+\DoxyCodeLine{00077\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_attribute}{Attribute}}\ \{}
+\DoxyCodeLine{00078\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a90ca7dc23bcfca59a573779f209e712c}{POSITION}};}
+\DoxyCodeLine{00079\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a07dedc694b4e4ba319681e09c1040ded}{NORMAL}}\ =\ -\/1;}
+\DoxyCodeLine{00080\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a5145d09fef753daa875e14c812409a13}{TANGENT}}\ =\ -\/1;}
+\DoxyCodeLine{00081\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a6327984f7d94f6703d5f9cd061f48093}{TEXCOORD}};}
+\DoxyCodeLine{00082\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a20515ee851984f6d54409305b8091113}{COLOR}};}
+\DoxyCodeLine{00083\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a7176866113ac83db3635b9f6b70faeaa}{JOINTS}};}
+\DoxyCodeLine{00084\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_attribute_a46032163dc6c57519427247f0af28f2c}{WEIGHTS}};}
+\DoxyCodeLine{00085\ \};}
+\DoxyCodeLine{00086\ }
+\DoxyCodeLine{00087\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_primitive}{GLTFPrimitive}}\ \{}
+\DoxyCodeLine{00088\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_attribute}{Attribute}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_primitive_a74b0f574ecb56a9fc702562b80131dce}{attributes}};}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_primitive_a20c632ee053fcc897b400d61acb59e3a}{indices}};}
+\DoxyCodeLine{00090\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_primitive_a8ec41cc9e6d25b774360f34242529a1d}{material}}\ =\ -\/1;}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{comment}{/*\ smae\ as\ OpenGL\ Draw}}
+\DoxyCodeLine{00092\ \textcolor{comment}{\ \ \ \ \ 0\ POINTS}}
+\DoxyCodeLine{00093\ \textcolor{comment}{\ \ \ \ \ 1\ LINES}}
+\DoxyCodeLine{00094\ \textcolor{comment}{\ \ \ \ \ 2\ LINE\_LOOP}}
+\DoxyCodeLine{00095\ \textcolor{comment}{\ \ \ \ \ 3\ LINE\_STRIP}}
+\DoxyCodeLine{00096\ \textcolor{comment}{\ \ \ \ \ 4\ TRIANGLES}}
+\DoxyCodeLine{00097\ \textcolor{comment}{\ \ \ \ \ 5\ TRIANGLE\_STRIP}}
+\DoxyCodeLine{00098\ \textcolor{comment}{\ \ \ \ \ 6\ TRIANGLE\_FAN\ */}}
+\DoxyCodeLine{00099\ \ \ \ \ GLenum\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_primitive_ac9b784dc32fbef6b75a22ebc9f531476}{mode}};}
+\DoxyCodeLine{00100\ \};}
+\DoxyCodeLine{00101\ }
+\DoxyCodeLine{00102\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh}{GLTFMesh}}\ \{}
+\DoxyCodeLine{00103\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh_a0cbe2568770225382649b0c5994ca536}{GLTFMesh}}();}
+\DoxyCodeLine{00104\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh_a0cbe2568770225382649b0c5994ca536}{GLTFMesh}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh}{GLTFMesh}}\ \&gm);}
+\DoxyCodeLine{00105\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh}{GLTFMesh}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh_a18c459b05921f4904ee0405e0d2e76ed}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh}{GLTFMesh}}\ \&gm);}
+\DoxyCodeLine{00106\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh_a91223e76e4641f3102584e8634fc91eb}{name}};}
+\DoxyCodeLine{00107\ \ \ \ \ std::vector<GLTFPrimitive>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh_a7d62886a88201ee570798b53fd4e301f}{primitives}};}
+\DoxyCodeLine{00108\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_mesh_a136d2c795eea436605f7c4c2c07791da}{weights}};}
+\DoxyCodeLine{00109\ \};}
+\DoxyCodeLine{00110\ }
+\DoxyCodeLine{00111\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture}{GLTFTexture}}\ \{}
+\DoxyCodeLine{00112\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture_ac56066cf7bfb05102d16e3ebb6d78ece}{GLTFTexture}}();}
+\DoxyCodeLine{00113\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture_ac56066cf7bfb05102d16e3ebb6d78ece}{GLTFTexture}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture}{GLTFTexture}}\ \&gt);}
+\DoxyCodeLine{00114\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture}{GLTFTexture}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture_aad607bda3bbaa805e17bc0d0f5191fbb}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture}{GLTFTexture}}\ \&gt);}
+\DoxyCodeLine{00115\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture_a5a9187be37ead7f96028bbdbea1e7220}{sampler}};}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_texture_a96773fce5288041a833b0992da3dbbb0}{source}};}
+\DoxyCodeLine{00117\ \};}
+\DoxyCodeLine{00118\ }
+\DoxyCodeLine{00119\ \textcolor{comment}{//\ enum\ ImageType\ \{\ IMAGE\_JPEG,\ IMAGE\_PNG\ \};}}
+\DoxyCodeLine{00120\ }
+\DoxyCodeLine{00121\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_image}{GLTFImage}}\ \{}
+\DoxyCodeLine{00122\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_image_a21c999f88f702522fcd3834c52098172}{bufferView}}\ =\ -\/1;}
+\DoxyCodeLine{00123\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_render_a9da40d3e605c9c8b5ea8788d15882480}{Render::ImageType}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_image_a5977ee9cc47426f1add3e459bb71c00b}{mimeType}};}
+\DoxyCodeLine{00124\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_image_a06bf5b59f03166fc6d9cbd17dd41b407}{name}};}
+\DoxyCodeLine{00125\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_image_a404ddfb4d4573425511a580e0b65e579}{uri}}\ =\ \textcolor{stringliteral}{"{}"{}};}
+\DoxyCodeLine{00126\ \};}
+\DoxyCodeLine{00127\ }
+\DoxyCodeLine{00128\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1}{AccessorDataType}}\ \{\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a4388d30d15acbcada3a42986664b7388}{SCALAR}},\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a47907e04f03454cce17a7901e6802b67}{VEC2}},\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a72b0719a9b53303cb890713196282870}{VEC3}},\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1aa137c3e59e017a8693981dd7950fb728}{VEC4}},\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a1fc08dbfb6a04e54fcff4f78c3fc705d}{MAT2}},\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a413afab1cd7926a86ad673c506a3c0cb}{MAT3}},\ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1a6294c9830007f022893ad3f256ea8a9f}{MAT4}}\ \};}
+\DoxyCodeLine{00129\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053}{AccessorComponentType}}\ \{\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a33aac74ebd357f1708ff388768ae7f2d}{BYTE}},\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a44dd3ab7a21e51c61f617164cf6f1721}{UNSIGNED\_BYTE}},\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a21a145ef83ad1a4a4cc7425bb5c34135}{SHORT}},\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a0db5aa4c97420ea4ae3e062dd8e1cbca}{UNSIGNED\_SHORT}},\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053a592eed7459a8da22df4eccd1288a73f3}{UNSIGNED\_INT}},\ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053aea45315964ddf3227e11e72be98fc00f}{FLOAT}}\ \};}
+\DoxyCodeLine{00130\ }
+\DoxyCodeLine{00131\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor}{GLTFAccessor}}\ \{}
+\DoxyCodeLine{00132\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_a97e5e4dd16f072d7f404fc4e0e3cac25}{GLTFAccessor}}();}
+\DoxyCodeLine{00133\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_a97e5e4dd16f072d7f404fc4e0e3cac25}{GLTFAccessor}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor}{GLTFAccessor}}\ \&ga);}
+\DoxyCodeLine{00134\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor}{GLTFAccessor}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_a4fa09df7aff0a4e47bacf1c77e15dcc8}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor}{GLTFAccessor}}\ \&ga);}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_aa47868b87219bc4344a3201b7bad75f0}{bufferView}};}
+\DoxyCodeLine{00136\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a4caa6e05327f159dbeccd3f388199053}{AccessorComponentType}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_afb3844fbc56fcdcfb0fcfe9443d096a9}{componentType}};}
+\DoxyCodeLine{00137\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_aaad00b43cbb4d16f5ef74ac03998aa74}{count}};}
+\DoxyCodeLine{00138\ \ \ \ \ Eigen::MatrixXd\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_ab0f6b5b323d888625f06d292faea5919}{max\_value}};}
+\DoxyCodeLine{00139\ \ \ \ \ Eigen::MatrixXd\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_a397033860f1dec84c4a1e53e41118929}{min\_value}};}
+\DoxyCodeLine{00140\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_a53bce133165aa7d6a451ec768c126140}{byteOffset}}\ =\ 0;}
+\DoxyCodeLine{00141\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a2eba1a617f3a25f0f8956424a38314c1}{AccessorDataType}}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_accessor_a9498ded0ff6365bff5e3aed245317e47}{type}};}
+\DoxyCodeLine{00142\ \};}
+\DoxyCodeLine{00143\ }
+\DoxyCodeLine{00144\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_buffer_view}{GLTFBufferView}}\ \{}
+\DoxyCodeLine{00145\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_buffer_view_a0470e588f09b3add241091c2dab707e4}{buffer}};}
+\DoxyCodeLine{00146\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_buffer_view_a926b052185022523a31e1048686a5643}{byteLength}};}
+\DoxyCodeLine{00147\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_buffer_view_aa2374640ab9e80bbd5d81103fa164979}{byteOffset}}\ =\ 0;}
+\DoxyCodeLine{00148\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_buffer_view_a46f68ea45deca069920538f16d5299d4}{byteStride}}\ =\ -\/1;\ \textcolor{comment}{//-\/1\ means\ tighly\ pack}}
+\DoxyCodeLine{00149\ \};}
+\DoxyCodeLine{00150\ }
+\DoxyCodeLine{00151\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler}{GLTFSampler}}\ \{}
+\DoxyCodeLine{00152\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler_a39a23f2da96d60b470443b14d08cde65}{GLTFSampler}}();}
+\DoxyCodeLine{00153\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler_a39a23f2da96d60b470443b14d08cde65}{GLTFSampler}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler}{GLTFSampler}}\ \&gs);}
+\DoxyCodeLine{00154\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler}{GLTFSampler}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler_aab5ddb75867d23ecff77ca41c8f4d779}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler}{GLTFSampler}}\ \&gs);}
+\DoxyCodeLine{00155\ \ \ \ \ std::vector<Render::GLTextureParameter>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_sampler_a3357b2dd2c74b1f0ffbb5fe4522c70eb}{texParams}};}
+\DoxyCodeLine{00156\ \};}
+\DoxyCodeLine{00157\ }
+\DoxyCodeLine{00158\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin}{GLTFSkin}}\ \{}
+\DoxyCodeLine{00159\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin_aba324f800e0a527bda9fcd49915f2704}{GLTFSkin}}();}
+\DoxyCodeLine{00160\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin_aba324f800e0a527bda9fcd49915f2704}{GLTFSkin}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin}{GLTFSkin}}\ \&gs);}
+\DoxyCodeLine{00161\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin}{GLTFSkin}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin_a1462922d34f5fc115f36527488e8d503}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin}{GLTFSkin}}\ \&gs);}
+\DoxyCodeLine{00162\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin_ad9d6414b574c23ddac63989f456422f5}{inverseBindMatrices}};}
+\DoxyCodeLine{00163\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin_ac39ac0f5aa6ec805907fb8688c4df996}{joints}};}
+\DoxyCodeLine{00164\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_skin_ae3b467b5f6a884f8a490088392d2982e}{skeleton}}\ =\ -\/1;}
+\DoxyCodeLine{00165\ \};}
+\DoxyCodeLine{00166\ }
+\DoxyCodeLine{00167\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_animation_channel}{AnimationChannel}}\ \{}
+\DoxyCodeLine{00168\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_animation_channel_a2f0162db5d44ab33fa6c0ec9ccaa2ae1}{sampler}};}
+\DoxyCodeLine{00169\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_animation_channel_a01c6fdbcb1aee03b959355145ec8eac2}{node}}\ =\ -\/1;}
+\DoxyCodeLine{00170\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_animation_channel_a00b70f778d825dcfa05e2e6c35378816}{path}};}
+\DoxyCodeLine{00171\ \};}
+\DoxyCodeLine{00172\ }
+\DoxyCodeLine{00173\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_animation_sampler}{AnimationSampler}}\ \{}
+\DoxyCodeLine{00174\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_animation_sampler_ae8749b2e8ec583a0dab703a3a46fa2d1}{input}};}
+\DoxyCodeLine{00175\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a461cc8e1c30962d0b687f57636a6cf29}{InterpolationType}}\ \mbox{\hyperlink{struct_vernon_1_1_animation_sampler_a518f154eef0052902fee38f8d86d0ff0}{interpolation}}\ =\ \mbox{\hyperlink{namespace_vernon_a461cc8e1c30962d0b687f57636a6cf29a0c6796c65dec5ad8431eb6a3c31a5c17}{LINEAR}};}
+\DoxyCodeLine{00176\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_animation_sampler_af2c0d8db6e30e6e65f63c424a4d00440}{output}};}
+\DoxyCodeLine{00177\ \};}
+\DoxyCodeLine{00178\ }
+\DoxyCodeLine{00179\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation}{GLTFAnimation}}\ \{}
+\DoxyCodeLine{00180\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation_aa4d051ad1748428aff285fcf21ec87c4}{GLTFAnimation}}();}
+\DoxyCodeLine{00181\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation_aa4d051ad1748428aff285fcf21ec87c4}{GLTFAnimation}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation}{GLTFAnimation}}\ \&ga);}
+\DoxyCodeLine{00182\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation}{GLTFAnimation}}\ \&\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation_a2bf7fd25d13202b5cf32b03dbcb5bae4}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation}{GLTFAnimation}}\ \&ga);}
+\DoxyCodeLine{00183\ \ \ \ \ std::vector<AnimationChannel>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation_adb257449bfe3efe99b7e8f5e1780cb8e}{channels}};}
+\DoxyCodeLine{00184\ \ \ \ \ std::vector<AnimationSampler>\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation_af98abb17618e424c097cccd4d9269f02}{samplers}};}
+\DoxyCodeLine{00185\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_animation_a97bac40542452cd310f36ffee71a1a1a}{name}};}
+\DoxyCodeLine{00186\ \};}
+\DoxyCodeLine{00187\ }
+\DoxyCodeLine{00188\ \textcolor{comment}{//\ gltf\ format\ details\ see}}
+\DoxyCodeLine{00189\ \textcolor{comment}{//\ https://www.khronos.org/registry/glTF/specs/2.0/glTF-\/2.0.html\#glb-\/file-\/format-\/specification}}
+\DoxyCodeLine{00190\ }
+\DoxyCodeLine{00191\ \textcolor{preprocessor}{\#define\ GLTF\_MAGIC\_NUMBER\ 0x46546C67\ }\textcolor{comment}{//\ ascii\ "{}glTF"{}}}
+\DoxyCodeLine{00192\ \textcolor{preprocessor}{\#define\ GLTF\_CHUNK\_JSON\_TYPE\ 0x4E4F534A}}
+\DoxyCodeLine{00193\ \textcolor{preprocessor}{\#define\ GLTF\_CHUNK\_BIN\_TYPE\ 0x004E4942}}
+\DoxyCodeLine{00194\ }
+\DoxyCodeLine{00195\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_header}{GLTFHeader}}\ \{}
+\DoxyCodeLine{00196\ \ \ \ \ uint32\_t\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_header_a98dc23aee59933a81a0f348b4bafe8b7}{magic}};}
+\DoxyCodeLine{00197\ \ \ \ \ uint32\_t\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_header_a643498e2cc7ef2b3a95ac457d32fc4f6}{version}};}
+\DoxyCodeLine{00198\ \ \ \ \ uint32\_t\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_header_a61e0f533d99337540c99f41a6880da0d}{length}};}
+\DoxyCodeLine{00199\ \};}
+\DoxyCodeLine{00200\ }
+\DoxyCodeLine{00201\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_chunk}{GLTFChunk}}\ \{}
+\DoxyCodeLine{00202\ \ \ \ \ uint32\_t\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_chunk_a61f9994238c6b4267d07cd2fdee5e0ea}{chunkLength}};}
+\DoxyCodeLine{00203\ \ \ \ \ uint32\_t\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_chunk_a7513ededaa692e481adcacadf2c13e38}{chunkType}};}
+\DoxyCodeLine{00204\ \ \ \ \ uint8\_t\ *\mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_chunk_a70015134be46672df21a55028c9a3c8f}{chunkData}};}
+\DoxyCodeLine{00205\ \};}
+\DoxyCodeLine{00206\ }
+\DoxyCodeLine{00207\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_g_l_t_f}{GLTF}}\ \{}
+\DoxyCodeLine{00208\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00209\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_acdfd2600ac7c2e28e8621a1d0974dab0}{GLTF}}();}
+\DoxyCodeLine{00210\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_afbb52bfe9feb94406046b1250e377998}{loadGLTF}}(std::string\ \&filename);}
+\DoxyCodeLine{00211\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a60decfa3c9bbc229eaeac6bb857cae90}{parserBinaryFormat}}(std::string\ \&filename,\ std::fstream\ \&gltf);}
+\DoxyCodeLine{00212\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_aed848c5401368b7ba196f48bc2184998}{addToScene}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00213\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a557cf44353790e4600fc2063b10c73d8}{jsonParser}}(std::string\ \&filename,\ Json::Value\ \&root);}
+\DoxyCodeLine{00214\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a8fc63c03f44066ce0df7e0a1203477ef}{recursiveGLTFNodeHandle}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc,\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{GLTFNode}}\ \&nodes,\ Eigen::Matrix4f\ \&parent\_trans);}
+\DoxyCodeLine{00215\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ade156d06246c57e2ea2ee83be9288cce}{recursiveBuildSkeleton}}(std::vector<Joint\ *>\ \&children,\ \textcolor{keywordtype}{int}\ node\_index,\ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_node}{GLTFNode}}\ \&node,}
+\DoxyCodeLine{00216\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Matrix4f\ \&parent\_trans);}
+\DoxyCodeLine{00217\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_aeb2b09f106746e369ba3f5eb809ff064}{fillPositionData}}(\textcolor{keywordtype}{int}\ pos\_idx,\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj,\ \textcolor{keywordtype}{int}\ primitive\_id);}
+\DoxyCodeLine{00218\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ab0409c05f2b5596f1e5cdd1fe4f09c4b}{fillFaceIndex}}(\textcolor{keywordtype}{int}\ indices\_idx,\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj,\ \textcolor{keywordtype}{int}\ primitive\_id);}
+\DoxyCodeLine{00219\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a1f21dfbdef30c9dcb8964c349ee2ae68}{fillJointData}}(std::vector<int>\ \&joint\_idx,\ \textcolor{keywordtype}{int}\ skin\_idx,\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj);}
+\DoxyCodeLine{00220\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_acb98b7db8297a3d55e910a3073a8063a}{fillTexCoordData}}(std::vector<int>\ \&tex\_idx,\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj);}
+\DoxyCodeLine{00221\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a88307495ea0148f87450822f44a03e59}{fillNormalData}}(\textcolor{keywordtype}{int}\ norm\_idx,\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj);}
+\DoxyCodeLine{00222\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_af5ec7d57b572d6c24cd23a0926d2725d}{fillWeightData}}(std::vector<int>\ \&weight\_idx,\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj);}
+\DoxyCodeLine{00223\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a90c97052871c5dd2e7e73af049a0307b}{fillSkinData}}(\textcolor{keywordtype}{int}\ skin\_idx);}
+\DoxyCodeLine{00224\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ac08b2c14582b2e85b86d5eb440084238}{fillAnimationSamperInputData}}(\textcolor{keywordtype}{int}\ input\_idx,\ \mbox{\hyperlink{struct_vernon_1_1_key_frame}{KeyFrame}}\ \&keyFrame);}
+\DoxyCodeLine{00225\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ac8983ae204716f816d84f9b44d642fd8}{fillAnimationSamperOutputData}}(\textcolor{keywordtype}{int}\ output\_idx,\ \mbox{\hyperlink{struct_vernon_1_1_key_frame}{KeyFrame}}\ \&keyFrame);}
+\DoxyCodeLine{00226\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Render::Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a9d7ca9058b51ac37490499a1389976ef}{texture}};}
+\DoxyCodeLine{00227\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_g_l_t_f_header}{GLTFHeader}}\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a342ef2dde09b7c80ffa9b8cebc29d5d4}{header}};}
+\DoxyCodeLine{00228\ \ \ \ \ std::vector<GLTFScene>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a22635ff21fe9a8809b1606948822dac0}{gltfScene}};}
+\DoxyCodeLine{00229\ \ \ \ \ std::vector<GLTFNode>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ad76ae9ae31b874259294a01cf8632dcb}{gltfNode}};}
+\DoxyCodeLine{00230\ \ \ \ \ std::vector<GLTFMaterial>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_acc4162c1f81f966f3e5951abadfb7d2e}{gltfMaterial}};}
+\DoxyCodeLine{00231\ \ \ \ \ std::vector<GLTFMesh>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_aab69aa3e4daecab41e2507ca7cf5f2df}{gltfMesh}};}
+\DoxyCodeLine{00232\ \ \ \ \ std::vector<GLTFAccessor>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a1f51ea64d1e9154fdb370a2d30335989}{gltfAccessor}};}
+\DoxyCodeLine{00233\ \ \ \ \ std::vector<GLTFTexture>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a7db34e7678bb3fa8f8e5f1f0187c7629}{gltfTexture}};}
+\DoxyCodeLine{00234\ \ \ \ \ std::vector<GLTFImage>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a16472e65ee52b6522701ac5111c8dd72}{gltfImage}};}
+\DoxyCodeLine{00235\ \ \ \ \ std::vector<GLTFSampler>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a1c421dd103a66a5bc8f271d198b473fa}{gltfSampler}};}
+\DoxyCodeLine{00236\ \ \ \ \ std::vector<GLTFSkin>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a1adf5c28e7b0fb2256718a8ca5c45c8a}{gltfSkin}};}
+\DoxyCodeLine{00237\ \ \ \ \ std::vector<std::unordered\_map<int,\ Joint\ *>>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ac19a25f38603eb9778deb8872f1dd8b2}{gltfJoint}};}
+\DoxyCodeLine{00238\ \ \ \ \ std::unordered\_map<int,\ Joint\ *>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_adb649b780a04243433cfe321609f9a79}{joints}};}
+\DoxyCodeLine{00239\ \ \ \ \ std::unique\_ptr<Skeleton>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a0526238aefe1420ee0675c0d3406718d}{skeleton}};}
+\DoxyCodeLine{00240\ \ \ \ \ std::vector<std::unique\_ptr<Skeleton>>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a4fb552831aa456843282dbb09239d91f}{gltfSkeleton}};}
+\DoxyCodeLine{00241\ \ \ \ \ std::vector<GLTFAnimation>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a208f21f12f2f48dbf94d628dfe849f15}{gltfAnimation}};}
+\DoxyCodeLine{00242\ \ \ \ \ std::vector<KeyFrame>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ae65e0552af012d26fab0d4075a4bd40e}{gltfKeyFrame}};}
+\DoxyCodeLine{00243\ \ \ \ \ std::vector<GLTFBufferView>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_aa80e81cf652843809404f173ac94ea23}{gltfBufferView}};}
+\DoxyCodeLine{00244\ \ \ \ \ std::vector<std::unique\_ptr<std::vector<uint8\_t>>>\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a0e36b55e73d0fdc174bf2a432cd2caf6}{gltfBufferData}};}
+\DoxyCodeLine{00245\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_ad0ff0e418fe81d83dd0419c0a66fcbd2}{generator}};}
+\DoxyCodeLine{00246\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_g_l_t_f_a5f92ea3304c9b111489135c87ae2e2e7}{version}};}
+\DoxyCodeLine{00247\ \};}
+\DoxyCodeLine{00248\ }
+\DoxyCodeLine{00249\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00250\ }
+\DoxyCodeLine{00251\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

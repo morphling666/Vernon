@@ -1,0 +1,65 @@
+\doxysection{Vernon/types/types.h File Reference}
+\hypertarget{types_8h}{}\label{types_8h}\index{Vernon/types/types.h@{Vernon/types/types.h}}
+{\ttfamily \#include "{}reflection/reflection.\+h"{}}\newline
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$memory$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_type_info_3_01_eigen_1_1_vector_3_01_t_00_012_01_4_01_4}{Vernon\+::\+Type\+Info$<$ Eigen\+::\+Vector$<$ T, 2 $>$ $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_type_info_3_01_eigen_1_1_vector_3_01_t_00_013_01_4_01_4}{Vernon\+::\+Type\+Info$<$ Eigen\+::\+Vector$<$ T, 3 $>$ $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_type_info_3_01_eigen_1_1_vector_3_01_t_00_014_01_4_01_4}{Vernon\+::\+Type\+Info$<$ Eigen\+::\+Vector$<$ T, 4 $>$ $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_type_info_3_01_eigen_1_1_quaternion_3_01_t_01_4_01_4}{Vernon\+::\+Type\+Info$<$ Eigen\+::\+Quaternion$<$ T $>$ $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_type_info_3_01std_1_1string_01_4}{Vernon\+::\+Type\+Info$<$ std\+::string $>$}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{types_8h_af0456c472cac8b25ee4eaa13643c7ca3}{TO\+\_\+\+STRING}}(name)~\#name
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Typedefs}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{namespace_vernon_a93997754cd31264c3203dd668e80d2d8}{Vernon\+::\+Vernon\+Matrix2}} = Eigen\+::\+Matrix2f
+\item 
+using \mbox{\hyperlink{namespace_vernon_af885819df323e4058123a29e672b01bd}{Vernon\+::\+Vernon\+Matrix3}} = Eigen\+::\+Matrix3f
+\item 
+using \mbox{\hyperlink{namespace_vernon_a56e00edb486859576dd8fd99e6d2e520}{Vernon\+::\+Vernon\+Matrix4}} = Eigen\+::\+Matrix4f
+\item 
+using \mbox{\hyperlink{namespace_vernon_a6cb0664741392a0d0756bc04838e367d}{Vernon\+::\+Vernon\+MatrixX}} = Eigen\+::\+Matrix\+Xf
+\item 
+using \mbox{\hyperlink{namespace_vernon_a3a1410a60ca10f198cc29f65fdd13298}{Vernon\+::\+Vernon\+Vector2}} = Eigen\+::\+Vector2f
+\item 
+using \mbox{\hyperlink{namespace_vernon_acbc23d2c8874ae91133aed5c7b8c2e2e}{Vernon\+::\+Vernon\+Vector3}} = Eigen\+::\+Vector3f
+\item 
+using \mbox{\hyperlink{namespace_vernon_a446871b695ccd5691a92cfd4ecbb192c}{Vernon\+::\+Vernon\+Vector4}} = Eigen\+::\+Vector4f
+\item 
+using \mbox{\hyperlink{namespace_vernon_a652d2fc42d109990883b3937da08b514}{Vernon\+::\+Vernon\+VectorX}} = Eigen\+::\+Vector\+Xf
+\item 
+using \mbox{\hyperlink{namespace_vernon_a9077f966709636b56be9dc709a60dd6e}{Vernon\+::\+Vernon\+Quaternion}} = Eigen\+::\+Quaternionf
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_a8ecb825b02186321ef8a473568e4fee6}{Vernon\+::\+Vernon\+Result}} \{ \mbox{\hyperlink{namespace_vernon_a8ecb825b02186321ef8a473568e4fee6a2db88032d23c44193ce7e8b5ee051f0c}{Vernon\+::\+VERNON\+\_\+\+SUCCESS}}
+, \mbox{\hyperlink{namespace_vernon_a8ecb825b02186321ef8a473568e4fee6a3e3ee41f7bc336a5dd34783544751e35}{Vernon\+::\+VERNON\+\_\+\+ERROR}}
+ \}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{types_8h_af0456c472cac8b25ee4eaa13643c7ca3}\index{types.h@{types.h}!TO\_STRING@{TO\_STRING}}
+\index{TO\_STRING@{TO\_STRING}!types.h@{types.h}}
+\doxysubsubsection{\texorpdfstring{TO\_STRING}{TO\_STRING}}
+{\footnotesize\ttfamily \label{types_8h_af0456c472cac8b25ee4eaa13643c7ca3} 
+\#define TO\+\_\+\+STRING(\begin{DoxyParamCaption}\item[{}]{name}{}\end{DoxyParamCaption})~\#name}
+

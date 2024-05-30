@@ -1,0 +1,130 @@
+\doxysection{Vernon\+::Logger Class Reference}
+\hypertarget{class_vernon_1_1_logger}{}\label{class_vernon_1_1_logger}\index{Vernon::Logger@{Vernon::Logger}}
+
+
+{\ttfamily \#include $<$logger.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_logger_a69fc3e075e0e20ce3b323411e6605910}{Logger}} (const std\+::string\+\_\+view \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_logger_a0ea4e575df5bbff967a069213c7dedbf}{set\+Level}} (\mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2}{Logger\+Level}} l)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_logger_acfbe524a29db7b3324b405b7899e48ad}{set\+Stream}} (\mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931c}{Logger\+Stream\+Type}} type, const std\+::string \&filename="{}"{})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_logger_a1ccef324bbecf9acc9c83a6b9b5ff310}{set\+Format}} (int format)
+\item 
+{\footnotesize template$<$typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_logger_a13a2f6700b1786eeb0813d4adb6a1baa}{debug}} (const std\+::string \&message, const std\+::string \&function, int line, const Args \&...args)
+\item 
+{\footnotesize template$<$typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_logger_a74f795215e0dc5db6a66e756977cdeb1}{info}} (const std\+::string \&message, const std\+::string \&function, int line, const Args \&...args)
+\item 
+{\footnotesize template$<$typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_logger_ab60a6049f41f07f9e5fca5fdb4ec6e75}{warning}} (const std\+::string \&message, const std\+::string \&function, int line, const Args \&...args)
+\item 
+{\footnotesize template$<$typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_logger_aa57fb2b46168b4b6a41503c3a502d03a}{error}} (const std\+::string \&message, const std\+::string \&function, int line, const Args \&...args)
+\item 
+{\footnotesize template$<$typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_logger_a394f97da6b90a83dd4d18769395ee980}{fatal}} (const std\+::string \&message, const std\+::string \&function, int line, const Args \&...args)
+\item 
+std\+::ostream \& \mbox{\hyperlink{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}{get\+Stream}} ()
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_logger_a34b79852445636812c5ff4af0e3c6111}{get\+Current\+Time\+String}} ()
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_logger_a52257133d731074a967869f51adcb57e}{get\+Logging\+Level\+String}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_logger_a7706f8755374ef008bef0bf26be0e735}{\texorpdfstring{$\sim$}{\string~}\+Logger}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_logger_a69fc3e075e0e20ce3b323411e6605910}\index{Vernon::Logger@{Vernon::Logger}!Logger@{Logger}}
+\index{Logger@{Logger}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{Logger()}{Logger()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a69fc3e075e0e20ce3b323411e6605910} 
+Vernon\+::\+Logger\+::\+Logger (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_logger_a7706f8755374ef008bef0bf26be0e735}\index{Vernon::Logger@{Vernon::Logger}!````~Logger@{\texorpdfstring{$\sim$}{\string~}Logger}}
+\index{````~Logger@{\texorpdfstring{$\sim$}{\string~}Logger}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Logger()}{\string~Logger()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a7706f8755374ef008bef0bf26be0e735} 
+Vernon\+::\+Logger\+::\texorpdfstring{$\sim$}{\string~}\+Logger (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_logger_a13a2f6700b1786eeb0813d4adb6a1baa}\index{Vernon::Logger@{Vernon::Logger}!debug@{debug}}
+\index{debug@{debug}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{debug()}{debug()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a13a2f6700b1786eeb0813d4adb6a1baa} 
+template$<$typename... Args$>$ \\
+void Vernon\+::\+Logger\+::debug (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{message}{, }\item[{const std\+::string \&}]{function}{, }\item[{int}]{line}{, }\item[{const Args \&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_logger_aa57fb2b46168b4b6a41503c3a502d03a}\index{Vernon::Logger@{Vernon::Logger}!error@{error}}
+\index{error@{error}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{error()}{error()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_aa57fb2b46168b4b6a41503c3a502d03a} 
+template$<$typename... Args$>$ \\
+void Vernon\+::\+Logger\+::error (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{message}{, }\item[{const std\+::string \&}]{function}{, }\item[{int}]{line}{, }\item[{const Args \&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_logger_a394f97da6b90a83dd4d18769395ee980}\index{Vernon::Logger@{Vernon::Logger}!fatal@{fatal}}
+\index{fatal@{fatal}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{fatal()}{fatal()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a394f97da6b90a83dd4d18769395ee980} 
+template$<$typename... Args$>$ \\
+void Vernon\+::\+Logger\+::fatal (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{message}{, }\item[{const std\+::string \&}]{function}{, }\item[{int}]{line}{, }\item[{const Args \&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_logger_a34b79852445636812c5ff4af0e3c6111}\index{Vernon::Logger@{Vernon::Logger}!getCurrentTimeString@{getCurrentTimeString}}
+\index{getCurrentTimeString@{getCurrentTimeString}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{getCurrentTimeString()}{getCurrentTimeString()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a34b79852445636812c5ff4af0e3c6111} 
+std\+::string Vernon\+::\+Logger\+::get\+Current\+Time\+String (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_logger_a52257133d731074a967869f51adcb57e}\index{Vernon::Logger@{Vernon::Logger}!getLoggingLevelString@{getLoggingLevelString}}
+\index{getLoggingLevelString@{getLoggingLevelString}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{getLoggingLevelString()}{getLoggingLevelString()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a52257133d731074a967869f51adcb57e} 
+std\+::string Vernon\+::\+Logger\+::get\+Logging\+Level\+String (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d}\index{Vernon::Logger@{Vernon::Logger}!getStream@{getStream}}
+\index{getStream@{getStream}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{getStream()}{getStream()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_ac3547c8d5259ab8dbc70cd848d18579d} 
+std\+::ostream \& Vernon\+::\+Logger\+::get\+Stream (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_logger_a74f795215e0dc5db6a66e756977cdeb1}\index{Vernon::Logger@{Vernon::Logger}!info@{info}}
+\index{info@{info}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{info()}{info()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a74f795215e0dc5db6a66e756977cdeb1} 
+template$<$typename... Args$>$ \\
+void Vernon\+::\+Logger\+::info (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{message}{, }\item[{const std\+::string \&}]{function}{, }\item[{int}]{line}{, }\item[{const Args \&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_logger_a1ccef324bbecf9acc9c83a6b9b5ff310}\index{Vernon::Logger@{Vernon::Logger}!setFormat@{setFormat}}
+\index{setFormat@{setFormat}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{setFormat()}{setFormat()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a1ccef324bbecf9acc9c83a6b9b5ff310} 
+void Vernon\+::\+Logger\+::set\+Format (\begin{DoxyParamCaption}\item[{int}]{format}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_logger_a0ea4e575df5bbff967a069213c7dedbf}\index{Vernon::Logger@{Vernon::Logger}!setLevel@{setLevel}}
+\index{setLevel@{setLevel}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{setLevel()}{setLevel()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_a0ea4e575df5bbff967a069213c7dedbf} 
+void Vernon\+::\+Logger\+::set\+Level (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2}{Logger\+Level}}}]{l}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_logger_acfbe524a29db7b3324b405b7899e48ad}\index{Vernon::Logger@{Vernon::Logger}!setStream@{setStream}}
+\index{setStream@{setStream}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{setStream()}{setStream()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_acfbe524a29db7b3324b405b7899e48ad} 
+void Vernon\+::\+Logger\+::set\+Stream (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931c}{Logger\+Stream\+Type}}}]{type}{, }\item[{const std\+::string \&}]{filename}{ = {\ttfamily "{}"{}}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_logger_ab60a6049f41f07f9e5fca5fdb4ec6e75}\index{Vernon::Logger@{Vernon::Logger}!warning@{warning}}
+\index{warning@{warning}!Vernon::Logger@{Vernon::Logger}}
+\doxysubsubsection{\texorpdfstring{warning()}{warning()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_logger_ab60a6049f41f07f9e5fca5fdb4ec6e75} 
+template$<$typename... Args$>$ \\
+void Vernon\+::\+Logger\+::warning (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{message}{, }\item[{const std\+::string \&}]{function}{, }\item[{int}]{line}{, }\item[{const Args \&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/logger/\mbox{\hyperlink{logger_8h}{logger.\+h}}\item 
+Vernon/logger/\mbox{\hyperlink{logger_8cpp}{logger.\+cpp}}\end{DoxyCompactItemize}

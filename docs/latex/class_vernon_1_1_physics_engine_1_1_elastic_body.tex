@@ -1,0 +1,262 @@
+\doxysection{Vernon\+::Physics\+Engine\+::Elastic\+Body Class Reference}
+\hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body}{}\label{class_vernon_1_1_physics_engine_1_1_elastic_body}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+
+
+{\ttfamily \#include $<$elastic\+\_\+body.\+h$>$}
+
+Inheritance diagram for Vernon\+::Physics\+Engine\+::Elastic\+Body\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_physics_engine_1_1_elastic_body}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a848bde909c8dd816aa188bf495f7a911}{Elastic\+Body}} ()
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_ae6e4cb81d2b858be10a39a539c409b83}{clone}} () const override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_af70c98f03c36fb0199cca6996e6cf2ed}{postprocess\+Status}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a103774c3445dde84883427ade3081dfa}{prepare}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a36782d8d86675fda6cb1407b40193441}{update}} (float delta\+\_\+t) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_aeb4acc7f02988375bd1924223c0adb93}{reset}} () override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a897fc7da1237300bcdce3ccce5a1699c}{collide}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&event, \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} \&physics\+\_\+material) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a34e5a8751262e120c51ebcc22cec6ca4}{collide}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&event, \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_rigid_body}{Rigid\+Body}} \&rigid\+\_\+body) override
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_ac7b6727b80cbbf4d4119781e89fc093a}{collide}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&event, \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_cloth}{Cloth}} \&cloth) override
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_ad9d01d70821db5f79a3d6e12f0620a61}{\texorpdfstring{$\sim$}{\string~}\+Elastic\+Body}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_aa6cd20fad0ec30cc1b07f848105438cc}{Physics\+Material}} ()
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}{Physics\+Material\+Type}} \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a1b7eb7c90938c02328f5f9565ceef0f5}{type}} () const
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a4191f0dff0ea10044077a3557c63a3d5}{colidable}} ()
+\item 
+bool \& \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a5b71bf68e907acd773e6ae9a527ed444}{freeze}} ()
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_adeba77cca423b4e177cd850bca979df5}{\texorpdfstring{$\sim$}{\string~}\+Physics\+Material}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a2a2b8425d157e6c17c53b04fc36d4671}{St\+VKSolver}} (float delta\+\_\+t)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a048ac5cf0da313faa1646c18932f8dc8}{\+\_\+mass}}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a58135f549fae11a2ecc7925df2153be6}{\+\_\+gravity}} = 9.\+8f
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2}{FEMBasic\+Element}} \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_af06630fff0407cd36a35b65ef6bd6f69}{basic\+\_\+elem}}
+\item 
+std\+::vector$<$ std\+::vector$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_ad15cccb45700cc403e12d8f037bdf069}{faces\+\_\+index}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a1f09ab61d3ee3ba74521edadedc12cee}{A\+\_\+ref}}
+\item 
+std\+::vector$<$ Eigen\+::\+Matrix\+Xf $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_aaaa6ca52da1bf1ff004af27dd4ba07be}{dim\+\_\+inv}}
+\item 
+std\+::vector$<$ Eigen\+::\+Matrix\+Xf $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_af83785fdac3acdc8b0a0d0ece0ba0bae}{X\+\_\+ref}}
+\item 
+std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a025aa8d97726920ddcc44e5988039267}{force}}
+\item 
+std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a3fe3a3f1d25a18bd2f8369129b284eec}{velocity}}
+\item 
+std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_a0e4c8f887edfc34fce1c119d7e56daf8}{particle}}
+\item 
+std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_elastic_body_aa4584657b16f273af6f4b76ea2da0aa9}{init\+\_\+particle}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a73945e671a7f35b11a0933db7f3d82d0}{Physics\+Material\+Type}} \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_ab4bf8d0155446e8c6ee28cdba0a1c9aa}{\+\_\+type}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a67d239f29efd9b9665bdae5ada5079a9}{\+\_\+colidable}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_abd12988c610ba28ba056e1c327ff9dca}{\+\_\+freeze}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a848bde909c8dd816aa188bf495f7a911}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!ElasticBody@{ElasticBody}}
+\index{ElasticBody@{ElasticBody}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{ElasticBody()}{ElasticBody()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a848bde909c8dd816aa188bf495f7a911} 
+Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\+Elastic\+Body (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_ad9d01d70821db5f79a3d6e12f0620a61}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!````~ElasticBody@{\texorpdfstring{$\sim$}{\string~}ElasticBody}}
+\index{````~ElasticBody@{\texorpdfstring{$\sim$}{\string~}ElasticBody}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}ElasticBody()}{\string~ElasticBody()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_ad9d01d70821db5f79a3d6e12f0620a61} 
+Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\texorpdfstring{$\sim$}{\string~}\+Elastic\+Body (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_ae6e4cb81d2b858be10a39a539c409b83}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!clone@{clone}}
+\index{clone@{clone}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{clone()}{clone()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_ae6e4cb81d2b858be10a39a539c409b83} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} $>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::clone (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a11c44b485c74799bb6f65dd0290d2976}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_ac7b6727b80cbbf4d4119781e89fc093a}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!collide@{collide}}
+\index{collide@{collide}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{collide()}{collide()}\hspace{0.1cm}{\footnotesize\ttfamily [1/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_ac7b6727b80cbbf4d4119781e89fc093a} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::collide (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&}]{event}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_cloth}{Cloth}} \&}]{cloth}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a7e505a189db29b7d3481ff582eda21f0}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a897fc7da1237300bcdce3ccce5a1699c}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!collide@{collide}}
+\index{collide@{collide}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{collide()}{collide()}\hspace{0.1cm}{\footnotesize\ttfamily [2/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a897fc7da1237300bcdce3ccce5a1699c} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::collide (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&}]{event}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{Physics\+Material}} \&}]{physics\+\_\+material}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a35c1b35e70a1a5891da9cb215924126a}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a34e5a8751262e120c51ebcc22cec6ca4}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!collide@{collide}}
+\index{collide@{collide}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{collide()}{collide()}\hspace{0.1cm}{\footnotesize\ttfamily [3/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a34e5a8751262e120c51ebcc22cec6ca4} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::collide (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_collision_event}{Collision\+Event}} \&}]{event}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_rigid_body}{Rigid\+Body}} \&}]{rigid\+\_\+body}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a06539ffd38a1d9567ad56ce0f42b928d}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_af70c98f03c36fb0199cca6996e6cf2ed}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!postprocessStatus@{postprocessStatus}}
+\index{postprocessStatus@{postprocessStatus}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{postprocessStatus()}{postprocessStatus()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_af70c98f03c36fb0199cca6996e6cf2ed} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::postprocess\+Status (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a103774c3445dde84883427ade3081dfa}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!prepare@{prepare}}
+\index{prepare@{prepare}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{prepare()}{prepare()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a103774c3445dde84883427ade3081dfa} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::prepare (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_aa8e1a917ce9e26a91d88163276dded7d}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_aeb4acc7f02988375bd1924223c0adb93}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!reset@{reset}}
+\index{reset@{reset}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{reset()}{reset()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_aeb4acc7f02988375bd1924223c0adb93} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::reset (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_ac7b56ad0e66d3fa91ab59a9979fb86bd}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a2a2b8425d157e6c17c53b04fc36d4671}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!StVKSolver@{StVKSolver}}
+\index{StVKSolver@{StVKSolver}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{StVKSolver()}{StVKSolver()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a2a2b8425d157e6c17c53b04fc36d4671} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\+St\+VKSolver (\begin{DoxyParamCaption}\item[{float}]{delta\+\_\+t}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a36782d8d86675fda6cb1407b40193441}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!update@{update}}
+\index{update@{update}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{update()}{update()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a36782d8d86675fda6cb1407b40193441} 
+void Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::update (\begin{DoxyParamCaption}\item[{float}]{delta\+\_\+t}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material_a965f1cc62b07cb9e24d4b26a7a5ad39b}{Vernon\+::\+Physics\+Engine\+::\+Physics\+Material}}.
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a58135f549fae11a2ecc7925df2153be6}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!\_gravity@{\_gravity}}
+\index{\_gravity@{\_gravity}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{\_gravity}{\_gravity}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a58135f549fae11a2ecc7925df2153be6} 
+float Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\+\_\+gravity = 9.\+8f\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a048ac5cf0da313faa1646c18932f8dc8}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!\_mass@{\_mass}}
+\index{\_mass@{\_mass}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{\_mass}{\_mass}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a048ac5cf0da313faa1646c18932f8dc8} 
+float Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\+\_\+mass\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a1f09ab61d3ee3ba74521edadedc12cee}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!A\_ref@{A\_ref}}
+\index{A\_ref@{A\_ref}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{A\_ref}{A\_ref}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a1f09ab61d3ee3ba74521edadedc12cee} 
+std\+::vector$<$float$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\+A\+\_\+ref\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_af06630fff0407cd36a35b65ef6bd6f69}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!basic\_elem@{basic\_elem}}
+\index{basic\_elem@{basic\_elem}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{basic\_elem}{basic\_elem}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_af06630fff0407cd36a35b65ef6bd6f69} 
+\mbox{\hyperlink{namespace_vernon_1_1_physics_engine_a0c4a86ca012498f9c1ac48c69835fac2}{FEMBasic\+Element}} Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::basic\+\_\+elem\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_aaaa6ca52da1bf1ff004af27dd4ba07be}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!dim\_inv@{dim\_inv}}
+\index{dim\_inv@{dim\_inv}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{dim\_inv}{dim\_inv}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_aaaa6ca52da1bf1ff004af27dd4ba07be} 
+std\+::vector$<$Eigen\+::\+Matrix\+Xf$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::dim\+\_\+inv\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_ad15cccb45700cc403e12d8f037bdf069}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!faces\_index@{faces\_index}}
+\index{faces\_index@{faces\_index}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{faces\_index}{faces\_index}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_ad15cccb45700cc403e12d8f037bdf069} 
+std\+::vector$<$std\+::vector$<$int$>$ $>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::faces\+\_\+index\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a025aa8d97726920ddcc44e5988039267}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!force@{force}}
+\index{force@{force}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{force}{force}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a025aa8d97726920ddcc44e5988039267} 
+std\+::unordered\+\_\+map$<$int, Eigen\+::\+Vector3f$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::force\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_aa4584657b16f273af6f4b76ea2da0aa9}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!init\_particle@{init\_particle}}
+\index{init\_particle@{init\_particle}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{init\_particle}{init\_particle}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_aa4584657b16f273af6f4b76ea2da0aa9} 
+std\+::unordered\+\_\+map$<$int, Eigen\+::\+Vector3f$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::init\+\_\+particle\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a0e4c8f887edfc34fce1c119d7e56daf8}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!particle@{particle}}
+\index{particle@{particle}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{particle}{particle}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a0e4c8f887edfc34fce1c119d7e56daf8} 
+std\+::unordered\+\_\+map$<$int, Eigen\+::\+Vector3f$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::particle\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_a3fe3a3f1d25a18bd2f8369129b284eec}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!velocity@{velocity}}
+\index{velocity@{velocity}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{velocity}{velocity}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_a3fe3a3f1d25a18bd2f8369129b284eec} 
+std\+::unordered\+\_\+map$<$int, Eigen\+::\+Vector3f$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::velocity\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_physics_engine_1_1_elastic_body_af83785fdac3acdc8b0a0d0ece0ba0bae}\index{Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}!X\_ref@{X\_ref}}
+\index{X\_ref@{X\_ref}!Vernon::PhysicsEngine::ElasticBody@{Vernon::PhysicsEngine::ElasticBody}}
+\doxysubsubsection{\texorpdfstring{X\_ref}{X\_ref}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_physics_engine_1_1_elastic_body_af83785fdac3acdc8b0a0d0ece0ba0bae} 
+std\+::vector$<$Eigen\+::\+Matrix\+Xf$>$ Vernon\+::\+Physics\+Engine\+::\+Elastic\+Body\+::\+X\+\_\+ref\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/physics\+\_\+engine/\mbox{\hyperlink{elastic__body_8h}{elastic\+\_\+body.\+h}}\item 
+Vernon/physics\+\_\+engine/\mbox{\hyperlink{elastic__body_8cpp}{elastic\+\_\+body.\+cpp}}\end{DoxyCompactItemize}

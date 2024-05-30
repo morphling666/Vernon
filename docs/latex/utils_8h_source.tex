@@ -1,0 +1,108 @@
+\doxysection{utils.\+h}
+\hypertarget{utils_8h_source}{}\label{utils_8h_source}\index{Vernon/utils/utils.h@{Vernon/utils/utils.h}}
+\mbox{\hyperlink{utils_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ UTILS\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ UTILS\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <opencv2/imgcodecs.hpp>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <opencv2/opencv.hpp>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }Utils\ \{}
+\DoxyCodeLine{00014\ Eigen::MatrixXf\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a572a18ee236560a99fa6d4edb27a5c05}{pinv}}(Eigen::MatrixXf\ \&A);}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00020\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a6da609b05e452b6db61a4e7a238a84a8}{LinearEquationSolver}}(Eigen::MatrixXf\ \&A,\ Eigen::MatrixXf\ \&X,\ Eigen::MatrixXf\ \&b);}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00025\ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_affce06c5ab56673ae08dc44422136243}{sign}}(\textcolor{keywordtype}{float}\ x);}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00030\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_aa984303fc6df8bee8ece7288c37b07d1}{downSampling}}(std::vector<T>\ \&data,\ \textcolor{keywordtype}{float}\ freq)\ \{}
+\DoxyCodeLine{00031\ \ \ \ \ assert(freq\ >\ 0);}
+\DoxyCodeLine{00032\ \ \ \ \ std::vector<T>\ tmp;}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keywordtype}{int}\ data\_size\ =\ data.size();}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{int}\ stride\ =\ std::max(1,\ \textcolor{keyword}{static\_cast<}\textcolor{keywordtype}{int}\textcolor{keyword}{>}(data\_size\ *\ freq));}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ data\_size;\ i\ +=\ stride)\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ tmp.emplace\_back(data[i]);}
+\DoxyCodeLine{00037\ \ \ \ \ \}}
+\DoxyCodeLine{00038\ \ \ \ \ data\ =\ tmp;}
+\DoxyCodeLine{00039\ \}}
+\DoxyCodeLine{00040\ }
+\DoxyCodeLine{00046\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ T\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a0da9767e4c297c079715feb177e504f6}{lerp}}(T\ a,\ T\ b,\ T\ t)\ \{\ \textcolor{keywordflow}{return}\ a\ +\ t\ *\ (b\ -\/\ a);\ \}}
+\DoxyCodeLine{00047\ }
+\DoxyCodeLine{00054\ Eigen::Vector3f\ \mbox{\hyperlink{namespace_vernon_1_1_utils_acc92fdf84b0620d6ad5869e072c28405}{rotateWithAxis}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&vec,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&axis,\ \textcolor{keywordtype}{float}\ sin\_theta,}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ cos\_theta);}
+\DoxyCodeLine{00056\ }
+\DoxyCodeLine{00061\ Eigen::Vector3f\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a014221c6b427e564e6a5d0f77eaa853b}{projection}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&normal,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&dir);}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00068\ \textcolor{keyword}{template}\ <\textcolor{keywordtype}{int}\ Dynamic>}
+\DoxyCodeLine{00069\ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_ad41429cab3d8138239d980c0ab7f19a5}{triangleArea}}(Eigen::Matrix<float,\ Dynamic,\ 1>\ \&v1,\ Eigen::Matrix<float,\ Dynamic,\ 1>\ \&v2,}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Matrix<float,\ Dynamic,\ 1>\ \&v3)\ \{}
+\DoxyCodeLine{00071\ \ \ \ \ \textcolor{keywordflow}{return}\ ((v2\ -\/\ v1).cross(v3\ -\/\ v1)).norm()\ /\ 2.0;}
+\DoxyCodeLine{00072\ \}}
+\DoxyCodeLine{00073\ }
+\DoxyCodeLine{00074\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a4a8a167d0e954ef3e6e3daa48929b7de}{dumpPixelToFile}}(\textcolor{keyword}{const}\ std::string\ \&filename,\ \textcolor{keywordtype}{int}\ width,\ \textcolor{keywordtype}{int}\ height,\ \textcolor{keywordtype}{void}\ *pixels);}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a172aa1e5a6c7e7089a628f1236d58619}{firstMissingPositive}}(std::vector<int>\ \&nums);}
+\DoxyCodeLine{00077\ }
+\DoxyCodeLine{00078\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_aaba3d72394fe44b9cd30422c1e1abbf4}{firstMissingNonNegative}}(std::unordered\_set<int>\ \&nums);}
+\DoxyCodeLine{00079\ }
+\DoxyCodeLine{00080\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>}
+\DoxyCodeLine{00081\ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a2a741219416a5e8bd187b06970aa7ad5}{pointDistanceToLineSegment}}(\textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&v,\ \textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&a,\ \textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&b)\ \{}
+\DoxyCodeLine{00082\ \ \ \ \ Eigen::Vector3<T>\ ab\ =\ b\ -\/\ a;}
+\DoxyCodeLine{00083\ \ \ \ \ Eigen::Vector3<T>\ av\ =\ v\ -\/\ a;}
+\DoxyCodeLine{00084\ \ \ \ \ T\ sin\_theta\ =\ ab.normalized().cross(av.normalized()).norm();}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordflow}{return}\ sin\_theta\ *\ av.norm();}
+\DoxyCodeLine{00086\ \}}
+\DoxyCodeLine{00087\ }
+\DoxyCodeLine{00088\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a12526be37d846f8c9aaab97874b4a2d2}{lineSegmentIntersect2D}}(\textcolor{keywordtype}{double}\ x1,\ \textcolor{keywordtype}{double}\ y1,\ \textcolor{keywordtype}{double}\ x2,\ \textcolor{keywordtype}{double}\ y2,\ \textcolor{keywordtype}{double}\ x3,\ \textcolor{keywordtype}{double}\ y3,\ \textcolor{keywordtype}{double}\ x4,\ \textcolor{keywordtype}{double}\ y4,}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ *x,\ \textcolor{keywordtype}{double}\ *y);}
+\DoxyCodeLine{00090\ }
+\DoxyCodeLine{00091\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_aea923f38084614d3d9933be6bb7b78e1}{lineSegmentIntersectWithTriangle2D}}(\textcolor{keyword}{const}\ Eigen::Vector2f\ \&x1,\ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&x2,\ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&x3,}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&p1,\ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&p2);}
+\DoxyCodeLine{00093\ }
+\DoxyCodeLine{00094\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}\ GetValue>}
+\DoxyCodeLine{00095\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a7d36aa02f93cd480420507d93ab55b4e}{radixSort}}(std::vector<T>\ \&numbers,\ uint32\_t\ total\_bits,\ uint32\_t\ bits\_per\_pass,\ GetValue\ func)\ \{}
+\DoxyCodeLine{00096\ \ \ \ \ uint32\_t\ size\ =\ numbers.size();}
+\DoxyCodeLine{00097\ \ \ \ \ std::vector<T>\ tmp\_morton(size);}
+\DoxyCodeLine{00098\ \ \ \ \ uint32\_t\ total\_pass\ =\ total\_bits\ /\ bits\_per\_pass;}
+\DoxyCodeLine{00099\ \ \ \ \ uint32\_t\ bucket\_size\ =\ 1\ <<\ bits\_per\_pass;}
+\DoxyCodeLine{00100\ \ \ \ \ \textcolor{keywordflow}{for}\ (uint32\_t\ pass\ =\ 0;\ pass\ <\ total\_pass;\ ++pass)\ \{}
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ uint32\_t\ shift\ =\ pass\ *\ bits\_per\_pass;}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ uint32\_t\ mask\ =\ bucket\_size\ -\/\ 1;}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ std::vector<T>\ \&in\_morton\ =\ (pass\ \&\ 1)\ ?\ tmp\_morton\ :\ numbers;}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ std::vector<T>\ \&out\_morton\ =\ (pass\ \&\ 1)\ ?\ numbers\ :\ tmp\_morton;}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ std::vector<std::vector<T>>\ bucket(bucket\_size,\ std::vector<T>());}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ (int)size;\ ++i)\ \{}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \ \ \ \ bucket[(func(in\_morton.begin()\ +\ i)\ >>\ shift)\ \&\ mask].emplace\_back(in\_morton[i]);}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00109\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ index\ =\ 0;}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&b\ :\ bucket)\ \{}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&m\ :\ b)\ \{}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ out\_morton[index++]\ =\ m;}
+\DoxyCodeLine{00113\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00115\ \ \ \ \ \}}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordflow}{if}\ (total\_pass\ \&\ 1)}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ std::swap(numbers,\ tmp\_morton);}
+\DoxyCodeLine{00118\ \}}
+\DoxyCodeLine{00119\ }
+\DoxyCodeLine{00120\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a7d36aa02f93cd480420507d93ab55b4e}{radixSort}}(std::vector<T>\ \&numbers,\ uint32\_t\ total\_bits,\ uint32\_t\ bits\_per\_pass)\ \{}
+\DoxyCodeLine{00121\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_utils_a7d36aa02f93cd480420507d93ab55b4e}{radixSort}}(numbers,\ total\_bits,\ bits\_per\_pass,\ [](\textcolor{keyword}{auto}\ it)\ \{\ \textcolor{keywordflow}{return}\ *it;\ \});}
+\DoxyCodeLine{00122\ \}}
+\DoxyCodeLine{00123\ }
+\DoxyCodeLine{00124\ std::vector<int>\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a638c8aa8e21a90816d4d1a99b2fb2756}{canonPermutation}}(std::vector<int>\ v);}
+\DoxyCodeLine{00125\ }
+\DoxyCodeLine{00126\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ Eigen::Matrix3<T>\ \mbox{\hyperlink{namespace_vernon_1_1_utils_a24a35c2d90c4351b16561f09ceed3c8a}{euclideanCross}}(\textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&r)\ \{}
+\DoxyCodeLine{00127\ \ \ \ \ Eigen::Matrix3<T>\ res;}
+\DoxyCodeLine{00128\ \ \ \ \ res\ <<\ 0,\ -\/r[2],\ r[1],\ r[2],\ 0,\ -\/r[0],\ -\/r[1],\ r[0],\ 0;}
+\DoxyCodeLine{00129\ \ \ \ \ \textcolor{keywordflow}{return}\ res;}
+\DoxyCodeLine{00130\ \}}
+\DoxyCodeLine{00131\ }
+\DoxyCodeLine{00132\ \}\ \textcolor{comment}{//\ namespace\ Utils}}
+\DoxyCodeLine{00133\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00134\ }
+\DoxyCodeLine{00135\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

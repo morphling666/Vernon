@@ -1,0 +1,49 @@
+\doxysection{quick\+\_\+hull.\+h}
+\hypertarget{quick__hull_8h_source}{}\label{quick__hull_8h_source}\index{Vernon/geometry/algorithm/quick\_hull.h@{Vernon/geometry/algorithm/quick\_hull.h}}
+\mbox{\hyperlink{quick__hull_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ QUICK\_HULL\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ QUICK\_HULL\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{base_8h}{geometry/algorithm/base.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{comment}{//\ reference\ https://www.cise.ufl.edu/\string~ungor/courses/fall06/papers/QuickHull.pdf}}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_quick_hull}{QuickHull}}\ \{}
+\DoxyCodeLine{00013\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_quick_hull_a729f132b2d994918926419d64523fc9a}{QuickHull}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ *mesh)\ \{}
+\DoxyCodeLine{00015\ \ \ \ \ \ \ \ \ std::unordered\_map<int,\ HalfEdgeVertex\ *>\ \&vert\ =\ mesh-\/>\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh_ad6ffb1923bb9cf7030066fed7521316f}{getVertices}}();}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ vert.begin();\ it\ !=\ vert.end();\ ++it)\ \{}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ \&pos\ =\ it-\/>second-\/>position;}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \ \ \ \ vertices[it-\/>first]\ =\ Eigen::Vector3d(pos.x(),\ pos.y(),\ pos.z());}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \ \ \ \ unassigned\_points.insert(it-\/>first);}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00021\ \ \ \ \ \}}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ IteratorType>}
+\DoxyCodeLine{00023\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_quick_hull_a87b4a6eacdf6adaaa96a0e73210bab8c}{QuickHull}}(IteratorType\ begin,\ IteratorType\ end,\ \textcolor{keyword}{const}\ std::function<Eigen::Vector3d(IteratorType)>\ \&func)\ \{}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ i\ =\ 0;}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ begin;\ it\ !=\ end;\ ++it,\ ++i)\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \ \ \ \ vertices[i]\ =\ func(it);}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \ \ \ \ unassigned\_points.insert(i);}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00029\ \ \ \ \ \}}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ *\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_quick_hull_adec841791ea8a8712a626a7cdfe7c31f}{generate}}();}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keywordtype}{bool}\ aboveFace(\textcolor{keywordtype}{int}\ v\_id,\ \textcolor{keyword}{const}\ std::vector<int>\ \&face);}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{int}\ furthestPoint(std::unordered\_map<\textcolor{keywordtype}{int},\ std::vector<int>>\ \&convex\_faces,\ \textcolor{keywordtype}{int}\ face\_id);}
+\DoxyCodeLine{00035\ \ \ \ \ std::unordered\_set<int>\ unassigned\_points;}
+\DoxyCodeLine{00036\ \ \ \ \ std::unordered\_map<int,\ std::unordered\_set<int>>\ outside\_set;}
+\DoxyCodeLine{00037\ \ \ \ \ std::unordered\_map<int,\ Eigen::Vector3d>\ vertices;}
+\DoxyCodeLine{00038\ \};}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00041\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00042\ }
+\DoxyCodeLine{00043\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

@@ -1,0 +1,118 @@
+\doxysection{Vernon\+::Texture\+Wrapper Class Reference}
+\hypertarget{class_vernon_1_1_texture_wrapper}{}\label{class_vernon_1_1_texture_wrapper}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+
+
+{\ttfamily \#include $<$texture\+\_\+wrapper.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_texture_wrapper_ae771c949c2dfd81fabaee7578aa18d5b}{Texture\+Wrapper}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_ac0c8391473e4d42b01e21e171fba1b8f}{instantiate\+\_\+texture2d}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a4c199b43a37ea164430267fd547dfb48}{instantiate\+\_\+texturecubemap}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a144f086506ff9a3561138a451d2f1d90}{clone\+\_\+texture2d}} (const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_texture_wrapper}{Texture\+Wrapper}} $>$ \&other) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a3647829cb439c3e3694a6ef3fe0de3cf}{clone\+\_\+texturecubemap}} (const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_texture_wrapper}{Texture\+Wrapper}} $>$ \&other) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a1b67bd16a62b3ca8962803090d1f8eb1}{create\+\_\+texture2d\+\_\+from\+\_\+image}} (rust\+::\+Str img\+\_\+path) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_aeb6980955a640f281674a2dd3252120d}{create\+\_\+texturecubemap\+\_\+from\+\_\+image}} (rust\+::\+Str pos\+\_\+x, rust\+::\+Str neg\+\_\+x, rust\+::\+Str pos\+\_\+y, rust\+::\+Str neg\+\_\+y, rust\+::\+Str pos\+\_\+z, rust\+::\+Str neg\+\_\+z) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_acbe929ef6523281e2e13a4ecf3452afa}{bind\+\_\+texture2d}} (uint32\+\_\+t sampler\+\_\+id) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_af96b90cd847dd36a84aca2aebb697fb7}{bind\+\_\+texturecubemap}} (uint32\+\_\+t sampler\+\_\+id) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a875665466dbb9badabcbdb79340c9712}{unbind\+\_\+texture2d}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a713ee524ccb9430bb29b1561963232e0}{unbind\+\_\+texturecubemap}} () const
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_texture_wrapper_a4761b6755490a709707f9f2898896423}{cast}} () const
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_texture_wrapper_ae771c949c2dfd81fabaee7578aa18d5b}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!TextureWrapper@{TextureWrapper}}
+\index{TextureWrapper@{TextureWrapper}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{TextureWrapper()}{TextureWrapper()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_ae771c949c2dfd81fabaee7578aa18d5b} 
+Vernon\+::\+Texture\+Wrapper\+::\+Texture\+Wrapper (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_texture_wrapper_acbe929ef6523281e2e13a4ecf3452afa}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!bind\_texture2d@{bind\_texture2d}}
+\index{bind\_texture2d@{bind\_texture2d}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{bind\_texture2d()}{bind\_texture2d()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_acbe929ef6523281e2e13a4ecf3452afa} 
+void Vernon\+::\+Texture\+Wrapper\+::bind\+\_\+texture2d (\begin{DoxyParamCaption}\item[{uint32\+\_\+t}]{sampler\+\_\+id}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_af96b90cd847dd36a84aca2aebb697fb7}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!bind\_texturecubemap@{bind\_texturecubemap}}
+\index{bind\_texturecubemap@{bind\_texturecubemap}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{bind\_texturecubemap()}{bind\_texturecubemap()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_af96b90cd847dd36a84aca2aebb697fb7} 
+void Vernon\+::\+Texture\+Wrapper\+::bind\+\_\+texturecubemap (\begin{DoxyParamCaption}\item[{uint32\+\_\+t}]{sampler\+\_\+id}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a4761b6755490a709707f9f2898896423}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!cast@{cast}}
+\index{cast@{cast}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{cast()}{cast()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a4761b6755490a709707f9f2898896423} 
+template$<$typename T $>$ \\
+T \texorpdfstring{$\ast$}{*} Vernon\+::\+Texture\+Wrapper\+::cast (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a144f086506ff9a3561138a451d2f1d90}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!clone\_texture2d@{clone\_texture2d}}
+\index{clone\_texture2d@{clone\_texture2d}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{clone\_texture2d()}{clone\_texture2d()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a144f086506ff9a3561138a451d2f1d90} 
+void Vernon\+::\+Texture\+Wrapper\+::clone\+\_\+texture2d (\begin{DoxyParamCaption}\item[{const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_texture_wrapper}{Texture\+Wrapper}} $>$ \&}]{other}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a3647829cb439c3e3694a6ef3fe0de3cf}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!clone\_texturecubemap@{clone\_texturecubemap}}
+\index{clone\_texturecubemap@{clone\_texturecubemap}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{clone\_texturecubemap()}{clone\_texturecubemap()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a3647829cb439c3e3694a6ef3fe0de3cf} 
+void Vernon\+::\+Texture\+Wrapper\+::clone\+\_\+texturecubemap (\begin{DoxyParamCaption}\item[{const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_texture_wrapper}{Texture\+Wrapper}} $>$ \&}]{other}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a1b67bd16a62b3ca8962803090d1f8eb1}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!create\_texture2d\_from\_image@{create\_texture2d\_from\_image}}
+\index{create\_texture2d\_from\_image@{create\_texture2d\_from\_image}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{create\_texture2d\_from\_image()}{create\_texture2d\_from\_image()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a1b67bd16a62b3ca8962803090d1f8eb1} 
+void Vernon\+::\+Texture\+Wrapper\+::create\+\_\+texture2d\+\_\+from\+\_\+image (\begin{DoxyParamCaption}\item[{rust\+::\+Str}]{img\+\_\+path}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_aeb6980955a640f281674a2dd3252120d}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!create\_texturecubemap\_from\_image@{create\_texturecubemap\_from\_image}}
+\index{create\_texturecubemap\_from\_image@{create\_texturecubemap\_from\_image}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{create\_texturecubemap\_from\_image()}{create\_texturecubemap\_from\_image()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_aeb6980955a640f281674a2dd3252120d} 
+void Vernon\+::\+Texture\+Wrapper\+::create\+\_\+texturecubemap\+\_\+from\+\_\+image (\begin{DoxyParamCaption}\item[{rust\+::\+Str}]{pos\+\_\+x}{, }\item[{rust\+::\+Str}]{neg\+\_\+x}{, }\item[{rust\+::\+Str}]{pos\+\_\+y}{, }\item[{rust\+::\+Str}]{neg\+\_\+y}{, }\item[{rust\+::\+Str}]{pos\+\_\+z}{, }\item[{rust\+::\+Str}]{neg\+\_\+z}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_ac0c8391473e4d42b01e21e171fba1b8f}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!instantiate\_texture2d@{instantiate\_texture2d}}
+\index{instantiate\_texture2d@{instantiate\_texture2d}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{instantiate\_texture2d()}{instantiate\_texture2d()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_ac0c8391473e4d42b01e21e171fba1b8f} 
+void Vernon\+::\+Texture\+Wrapper\+::instantiate\+\_\+texture2d (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a4c199b43a37ea164430267fd547dfb48}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!instantiate\_texturecubemap@{instantiate\_texturecubemap}}
+\index{instantiate\_texturecubemap@{instantiate\_texturecubemap}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{instantiate\_texturecubemap()}{instantiate\_texturecubemap()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a4c199b43a37ea164430267fd547dfb48} 
+void Vernon\+::\+Texture\+Wrapper\+::instantiate\+\_\+texturecubemap (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a875665466dbb9badabcbdb79340c9712}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!unbind\_texture2d@{unbind\_texture2d}}
+\index{unbind\_texture2d@{unbind\_texture2d}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{unbind\_texture2d()}{unbind\_texture2d()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a875665466dbb9badabcbdb79340c9712} 
+void Vernon\+::\+Texture\+Wrapper\+::unbind\+\_\+texture2d (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_texture_wrapper_a713ee524ccb9430bb29b1561963232e0}\index{Vernon::TextureWrapper@{Vernon::TextureWrapper}!unbind\_texturecubemap@{unbind\_texturecubemap}}
+\index{unbind\_texturecubemap@{unbind\_texturecubemap}!Vernon::TextureWrapper@{Vernon::TextureWrapper}}
+\doxysubsubsection{\texorpdfstring{unbind\_texturecubemap()}{unbind\_texturecubemap()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_texture_wrapper_a713ee524ccb9430bb29b1561963232e0} 
+void Vernon\+::\+Texture\+Wrapper\+::unbind\+\_\+texturecubemap (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{texture__wrapper_8h}{texture\+\_\+wrapper.\+h}}\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{texture__wrapper_8cpp}{texture\+\_\+wrapper.\+cpp}}\end{DoxyCompactItemize}

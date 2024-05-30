@@ -1,0 +1,77 @@
+\doxysection{base.\+h}
+\hypertarget{base_8h_source}{}\label{base_8h_source}\index{Vernon/geometry/algorithm/base.h@{Vernon/geometry/algorithm/base.h}}
+\mbox{\hyperlink{base_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ GEOMETRY\_BASE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ GEOMETRY\_BASE\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00007\ \textcolor{comment}{//\ compute\ tan(<abc)}}
+\DoxyCodeLine{00008\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ T\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a70d80d1e99829f307a052f631054ffba}{cotangent}}(\textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&a,\ \textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&b,\ \textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&c)\ \{}
+\DoxyCodeLine{00009\ \ \ \ \ Eigen::Vector3<T>\ e1\ =\ a\ -\/\ b;}
+\DoxyCodeLine{00010\ \ \ \ \ Eigen::Vector3<T>\ e2\ =\ c\ -\/\ b;}
+\DoxyCodeLine{00011\ \ \ \ \ T\ cosine\ =\ e1.dot(e2)\ /\ (e1.norm()\ *\ e2.norm());}
+\DoxyCodeLine{00012\ \ \ \ \ \textcolor{keywordflow}{return}\ cosine\ /\ \mbox{\hyperlink{namespacestd_a99767f5fc446be2af04e0a513496fbab}{std::sqrt}}(1\ -\/\ cosine\ *\ cosine);}
+\DoxyCodeLine{00013\ \}}
+\DoxyCodeLine{00014\ \textcolor{comment}{//\ compute\ n\ side\ convex\ polygon\ baycentric}}
+\DoxyCodeLine{00015\ \textcolor{comment}{//\ p\ =\ w0*q0\ +\ ...\ +\ wn\ *\ qn}}
+\DoxyCodeLine{00016\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>}
+\DoxyCodeLine{00017\ Eigen::VectorX<T>\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a124c96a46f768840d99ddb6110dcaf39}{computeBaycentric}}(\textcolor{keyword}{const}\ std::vector<Eigen::Vector3<T>>\ \&polygon\_vertex,\ \textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&p)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{int}\ n\ =\ polygon\_vertex.size();}
+\DoxyCodeLine{00019\ \ \ \ \ Eigen::VectorX<T>\ weight(n);}
+\DoxyCodeLine{00020\ \ \ \ \ T\ sum\ =\ 0;}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ n;\ ++i)\ \{}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ prev\_idx\ =\ (i\ +\ n\ -\/\ 1)\ \%\ n;}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ next\_idx\ =\ (i\ +\ 1)\ \%\ n;}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ weight(i)\ =\ (\mbox{\hyperlink{namespace_vernon_1_1_geometry_a70d80d1e99829f307a052f631054ffba}{cotangent}}(p,\ polygon\_vertex[i],\ polygon\_vertex[prev\_idx])\ +}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a70d80d1e99829f307a052f631054ffba}{cotangent}}(p,\ polygon\_vertex[i],\ polygon\_vertex[next\_idx]))\ /}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ (p\ -\/\ polygon\_vertex[i]).squareNorm();}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ sum\ +=\ weight(i);}
+\DoxyCodeLine{00028\ \ \ \ \ \}}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordflow}{return}\ weight\ /\ sum;}
+\DoxyCodeLine{00030\ \}}
+\DoxyCodeLine{00031\ \textcolor{comment}{//\ judge\ whether\ a\ point\ in\ n\ side\ convex\ polygon}}
+\DoxyCodeLine{00032\ \textcolor{comment}{//\ w0,w1,\ ...,wn-\/1\ >\ 0,\ wn\ <\ 1}}
+\DoxyCodeLine{00033\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>}
+\DoxyCodeLine{00034\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a40ea2cc5f0745805a464cf8ec1e71855}{isInPolygon}}(\textcolor{keyword}{const}\ std::vector<Eigen::Vector3<T>>\ \&polygon\_vertex,\ \textcolor{keyword}{const}\ Eigen::Vector3<T>\ \&p)\ \{}
+\DoxyCodeLine{00035\ \ \ \ \ Eigen::VectorX<T>\ weight\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a124c96a46f768840d99ddb6110dcaf39}{computeBaycentric}}(polygon\_vertex,\ p);}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ weight.size();\ ++i)\ \{}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (weight(i)\ <\ 0)}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00039\ \ \ \ \ \}}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00041\ \}}
+\DoxyCodeLine{00042\ }
+\DoxyCodeLine{00043\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keywordtype}{int}\ DIM>\ T\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_aefbb8ec0c477225fd11d9ceaef5a1884}{orientND}}(\textcolor{keyword}{const}\ std::array<Eigen::Vector<T,\ DIM>,\ DIM\ +\ 1>\ \&vertex)\ \{}
+\DoxyCodeLine{00044\ \ \ \ \ Eigen::Matrix<T,\ DIM,\ DIM>\ A;}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ DIM;\ ++i)\ \{}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ j\ =\ 0;\ j\ <\ DIM;\ ++j)\ \{}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \ \ \ \ A(i,\ j)\ =\ vertex[i](j)\ -\/\ vertex[DIM](j);}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00049\ \ \ \ \ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordflow}{return}\ A.determinant();}
+\DoxyCodeLine{00051\ \}}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keywordtype}{int}\ DIM>}
+\DoxyCodeLine{00054\ T\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a7d35087febe55dca21e65f35c03d666c}{inHyperSphereND}}(\textcolor{keyword}{const}\ std::array<Eigen::Vector<T,\ DIM>,\ DIM\ +\ 1>\ \&vertex,\ \textcolor{keyword}{const}\ Eigen::Vector<T,\ DIM>\ \&test\_vertex)\ \{}
+\DoxyCodeLine{00055\ \ \ \ \ Eigen::Matrix<T,\ DIM\ +\ 1,\ DIM\ +\ 1>\ A;}
+\DoxyCodeLine{00056\ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ DIM\ +\ 1;\ ++i)\ \{}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ T\ square\_sum\ =\ 0;}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ j\ =\ 0;\ j\ <\ DIM\ +\ 1;\ ++j)\ \{}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (j\ <\ DIM)\ \{}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ A(i,\ j)\ =\ vertex[i](j)\ -\/\ test\_vertex(j);}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ square\_sum\ +=\ A(i,\ j)\ *\ A(i,\ j);}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ A(i,\ j)\ =\ square\_sum;}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00065\ \ \ \ \ \}}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordflow}{return}\ A.determinant();}
+\DoxyCodeLine{00067\ \}}
+\DoxyCodeLine{00068\ }
+\DoxyCodeLine{00069\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00070\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00071\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

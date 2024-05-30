@@ -1,0 +1,124 @@
+\doxysection{application.\+h}
+\hypertarget{application_8h_source}{}\label{application_8h_source}\index{Vernon/arch/ui\_system/application.h@{Vernon/arch/ui\_system/application.h}}
+\mbox{\hyperlink{application_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ VERNON\_APPLICATION\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ VERNON\_APPLICATION\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{button_8h}{button.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{cursor_8h}{cursor.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{menu__bar_8h}{menu\_bar.h}}"{}}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{text_8h}{text.h}}"{}}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{tree__view_8h}{tree\_view.h}}"{}}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{window_8h}{window.h}}"{}}}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <thread>}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00013\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_application}{Application}}\ \{}
+\DoxyCodeLine{00016\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}};}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_window}{Window}};}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_main_window}{MainWindow}};}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_widget}{Widget}};}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_button}{Button}};}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_text}{Text}};}
+\DoxyCodeLine{00023\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_dock_space}{DockSpace}};}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_tree_view}{TreeView}};}
+\DoxyCodeLine{00025\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_tree_node}{TreeNode}};}
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{keyword}{friend}\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_menu_bar}{MenuBar}};}
+\DoxyCodeLine{00027\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_application_a8d4e22ec4725e035bc73cd8b3e184778}{Application}}(\textcolor{keyword}{const}\ std::string\ name,\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_application_a06ece04ed4273ef6c62cbe4bcf0dc39f}{width}},\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_application_a74e50bc443d2f34603f6a7718e28f96e}{height}});}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_a69165cfefd8522bae5d294c55e143d0f}{addUILoader}}(std::function<\textcolor{keywordtype}{void}()>\ ui\_loader);}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_a7f3d0e649136828c474316997ff8f15a}{reloadToggle}}()\ \{\ reload\ =\ \string~reload;\ \}}
+\DoxyCodeLine{00031\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ \mbox{\hyperlink{class_vernon_1_1_application_a1ac6ede2fb9d50e7e4e8fc54a3323b1d}{buildDockSpace}}(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ window\_handle\ =\ -\/1)\ \{}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ buildElement(std::make\_shared<DockSpace>());}
+\DoxyCodeLine{00033\ \ \ \ \ \}}
+\DoxyCodeLine{00035\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ \mbox{\hyperlink{class_vernon_1_1_application_ab78c781f7dd4af088a79b5a55cd3147a}{buildWindow}}(\textcolor{keyword}{const}\ std::shared\_ptr<Window>\ \&window,\ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ dock\_id\ =\ -\/1)\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ buildElement(window,\ dock\_id);}
+\DoxyCodeLine{00037\ \ \ \ \ \}}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ std::shared\_ptr<T>\ \mbox{\hyperlink{class_vernon_1_1_application_ac8c5da46f61d24e27c19408685beee9e}{getElement}}(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ handle)\ \{}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (element\_map.count(handle))}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::dynamic\_pointer\_cast<T>(element\_map[handle]);}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00042\ \ \ \ \ \}}
+\DoxyCodeLine{00043\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ *\mbox{\hyperlink{class_vernon_1_1_application_a690fd8657911e13d7e1f215cbc0d2c24}{parent}}(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ handle)\ \{}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!parent\_element.count(handle))}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ element\_map[parent\_element[handle]].get();}
+\DoxyCodeLine{00047\ \ \ \ \ \}}
+\DoxyCodeLine{00048\ \ \ \ \ std::vector<UIElement\ *>\ \mbox{\hyperlink{class_vernon_1_1_application_a3da44631da2dd94adb73cdc2793d9f23}{chilren}}(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ handle)\ \{}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ std::vector<UIElement\ *>\ child;}
+\DoxyCodeLine{00050\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&node\ :\ children\_element[handle])\ \{}
+\DoxyCodeLine{00051\ \ \ \ \ \ \ \ \ \ \ \ \ child.emplace\_back(element\_map[node].get());}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ child;}
+\DoxyCodeLine{00054\ \ \ \ \ \}}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_application_a06ece04ed4273ef6c62cbe4bcf0dc39f}{width}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00056\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_application_a74e50bc443d2f34603f6a7718e28f96e}{height}}()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00057\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_ad68ad72396da93e24c86da70d326694c}{addPresentSystem}}(std::function<\textcolor{keywordtype}{void}()>\ present\_func)\ \{\ present\_pass\ =\ present\_func;\ \}}
+\DoxyCodeLine{00058\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_a767b297b3bae2579b5043409dbb0eaa4}{run}}();}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_ae271454cc02486cf12c9435c2d2c6c71}{destroy}}(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ cur\_handle);}
+\DoxyCodeLine{00060\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_a4c7eb88dcbcb2c4539505b9ca893d383}{update}}(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ cur\_handle);}
+\DoxyCodeLine{00061\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_application_ae271454cc02486cf12c9435c2d2c6c71}{destroy}}();}
+\DoxyCodeLine{00062\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_application_ad3e2cc1309198000778c7eec1dd95abb}{\string~Application}}();}
+\DoxyCodeLine{00063\ }
+\DoxyCodeLine{00064\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_mouse_cursor}{MouseCursor}}\ \mbox{\hyperlink{class_vernon_1_1_application_aa7258c6883ac9bce0c57c87960840ba8}{mouse\_cursor}};}
+\DoxyCodeLine{00065\ }
+\DoxyCodeLine{00066\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00067\ \ \ \ \ \textcolor{keywordtype}{void}\ push\_closed\_element(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ handle)\ \{\ closed\_elem.push\_back(handle);\ \}}
+\DoxyCodeLine{00068\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ buildElement(\textcolor{keyword}{const}\ std::shared\_ptr<UIElement>\ \&element,\ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ parent\_handle\ =\ -\/1)\ \{}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ handle\ =\ max\_alloc\_handle++;}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ element\_map[handle]\ =\ element;}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ element\_map[handle]-\/>setTopApplication(\textcolor{keyword}{this});}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ element\_map[handle]-\/>handle()\ =\ handle;}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ if\ (parent\_handle\ !=\ -\/1)\ \{}}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ children\_element[parent\_handle].emplace\_back(handle);}}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ parent\_element[handle]\ =\ parent\_handle;}}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ children\_element[parent\_handle].emplace\_back(handle);}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ parent\_element[handle]\ =\ parent\_handle;}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ handle;}
+\DoxyCodeLine{00080\ \ \ \ \ \}}
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{keywordtype}{void}\ buildDependency(\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ handle,\ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ parent\_handle)\ \{}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (element\_map.count(handle)\ \&\&\ element\_map.count(parent\_handle))\ \{}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ old\_parent\ =\ parent\_element[handle];}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ no\ need\ to\ add\ dependency}}
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (old\_parent\ ==\ parent\_handle)}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return};}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \ \ \ \ std::list<UIElementHandle>\ \&chld\ =\ children\_element[old\_parent];}
+\DoxyCodeLine{00088\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ chld.begin();\ it\ !=\ chld.end();\ ++it)\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (*it\ ==\ handle)\ \{}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ it\ =\ chld.erase(it);}
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{break};}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ children\_element[parent\_handle].emplace\_back(handle);}
+\DoxyCodeLine{00095\ \ \ \ \ \ \ \ \ \ \ \ \ parent\_element[handle]\ =\ parent\_handle;}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00097\ \ \ \ \ \}}
+\DoxyCodeLine{00098\ }
+\DoxyCodeLine{00099\ \ \ \ \ \textcolor{comment}{//\ Utils::TreeSystem<UIElement>\ tree\_system;}}
+\DoxyCodeLine{00100\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ max\_alloc\_handle;}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{comment}{//\ children\ window\ of\ one\ window}}
+\DoxyCodeLine{00102\ \ \ \ \ std::unordered\_map<UIElementHandle,\ std::list<UIElementHandle>>\ children\_element;}
+\DoxyCodeLine{00103\ \ \ \ \ \textcolor{comment}{//\ parent\ window\ of\ one\ window}}
+\DoxyCodeLine{00104\ \ \ \ \ std::unordered\_map<UIElementHandle,\ UIElementHandle>\ parent\_element;}
+\DoxyCodeLine{00105\ \ \ \ \ std::unordered\_map<UIElementHandle,\ std::shared\_ptr<UIElement>>\ element\_map;}
+\DoxyCodeLine{00106\ }
+\DoxyCodeLine{00107\ \ \ \ \ std::unordered\_map<UIElementHandle,\ std::shared\_ptr<UIElement>>\ element\_map\_immutable;}
+\DoxyCodeLine{00108\ \ \ \ \ std::unordered\_map<UIElementHandle,\ std::list<UIElementHandle>>\ children\_element\_immutable;}
+\DoxyCodeLine{00109\ }
+\DoxyCodeLine{00110\ \ \ \ \ std::shared\_ptr<MainWindow>\ main\_window;}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{comment}{//\ closed\ element\ vector}}
+\DoxyCodeLine{00112\ \ \ \ \ std::vector<UIElementHandle>\ closed\_elem;}
+\DoxyCodeLine{00113\ \ \ \ \ std::function<void()>\ ui\_elem\_loader;}
+\DoxyCodeLine{00114\ \ \ \ \ std::function<void()>\ present\_pass;}
+\DoxyCodeLine{00115\ \ \ \ \ std::atomic<bool>\ reload;}
+\DoxyCodeLine{00116\ \};}
+\DoxyCodeLine{00117\ }
+\DoxyCodeLine{00118\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00119\ }
+\DoxyCodeLine{00120\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

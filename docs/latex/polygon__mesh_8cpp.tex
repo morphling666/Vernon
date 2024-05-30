@@ -1,0 +1,59 @@
+\doxysection{Vernon/geometry/mesh/polygon\+\_\+mesh.cpp File Reference}
+\hypertarget{polygon__mesh_8cpp}{}\label{polygon__mesh_8cpp}\index{Vernon/geometry/mesh/polygon\_mesh.cpp@{Vernon/geometry/mesh/polygon\_mesh.cpp}}
+{\ttfamily \#include "{}polygon\+\_\+mesh.\+h"{}}\newline
+{\ttfamily \#include "{}geometry/algorithm/marching\+\_\+cubes.\+h"{}}\newline
+{\ttfamily \#include "{}logger/logger.\+h"{}}\newline
+{\ttfamily \#include "{}macro.\+h"{}}\newline
+{\ttfamily \#include "{}mesh\+\_\+loader.\+h"{}}\newline
+{\ttfamily \#include "{}render/mesh\+\_\+render\+\_\+pass.\+h"{}}\newline
+{\ttfamily \#include "{}scene/scene.\+h"{}}\newline
+{\ttfamily \#include "{}utils/kdtree.\+h"{}}\newline
+{\ttfamily \#include $<$fstream$>$}\newline
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_geometry}{Vernon\+::\+Geometry}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{polygon__mesh_8cpp_a333a1d2eee75220d5161fdb0e778867d}{NO\+\_\+\+EDGE}}~0
+\item 
+\#define \mbox{\hyperlink{polygon__mesh_8cpp_af0e7446d68b9d86d07f88c8d95581488}{HAVE\+\_\+\+EDGE}}~1
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{namespace_vernon_1_1_geometry_a44b3eb41af48cd8ba7e6f4ec0affa19b}{Vernon\+::\+Geometry\+::\+Compute\+Normal}} (Eigen\+::\+Vector3f \&p, const std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \&edge\+\_\+set)
+\item 
+float \mbox{\hyperlink{namespace_vernon_1_1_geometry_a2ce871cdb37658112962854e787cd0e3}{Vernon\+::\+Geometry\+::voronoi\+Area\+Compute}} (const std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*} $>$ \&edge\+\_\+set, Eigen\+::\+Vector3f \&p)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_geometry_a28f63c2ecc5ae1627c6c917f94f3d30e}{Vernon\+::\+Geometry\+::generate\+Grid}} (size\+\_\+t x, size\+\_\+t y, size\+\_\+t z, float grid\+\_\+len, \mbox{\hyperlink{struct_vernon_1_1_grid}{Grid}} \&grids)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_geometry_a19da1bf7b419f092bc1107730f7f1cd0}{Vernon\+::\+Geometry\+::generate\+Grids}} (\mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Bound\+Box3f}} \&bb, \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_implicit_surface}{Implicit\+Surface}} \texorpdfstring{$\ast$}{*}surface, float grid\+\_\+len, std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_grid}{Grid}} $>$ \&grids)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_geometry_aecf50b3dc655464fd748bdc6f27a5a2c}{Vernon\+::\+Geometry\+::\+Down\+Sample}} (std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&points, std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&normals, float grid\+\_\+len)
+\item 
+size\+\_\+t \mbox{\hyperlink{namespace_vernon_1_1_geometry_a76f5fd401f1ecb78efcd44a363d2ff1e}{Vernon\+::\+Geometry\+::get\+Nearest\+Node\+ID}} (Eigen\+::\+Vector3f \&v, std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&points, std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&normals)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{namespace_vernon_1_1_geometry_ac31f5e5a2c48e07d22a8f0dbac33de4d}{Vernon\+::\+Geometry\+::get\+End\+Edge}} (\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_edge}{Half\+Edge\+Edge}} \texorpdfstring{$\ast$}{*}edge)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_geometry_a6f2961b6343e4836094c9e10ead5589e}{Vernon\+::\+Geometry\+::circle}} (Eigen\+::\+Vector3f \&a, Eigen\+::\+Vector3f \&b, Eigen\+::\+Vector3f \&c, Eigen\+::\+Vector3f \&o)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{polygon__mesh_8cpp_af0e7446d68b9d86d07f88c8d95581488}\index{polygon\_mesh.cpp@{polygon\_mesh.cpp}!HAVE\_EDGE@{HAVE\_EDGE}}
+\index{HAVE\_EDGE@{HAVE\_EDGE}!polygon\_mesh.cpp@{polygon\_mesh.cpp}}
+\doxysubsubsection{\texorpdfstring{HAVE\_EDGE}{HAVE\_EDGE}}
+{\footnotesize\ttfamily \label{polygon__mesh_8cpp_af0e7446d68b9d86d07f88c8d95581488} 
+\#define HAVE\+\_\+\+EDGE~1}
+
+\Hypertarget{polygon__mesh_8cpp_a333a1d2eee75220d5161fdb0e778867d}\index{polygon\_mesh.cpp@{polygon\_mesh.cpp}!NO\_EDGE@{NO\_EDGE}}
+\index{NO\_EDGE@{NO\_EDGE}!polygon\_mesh.cpp@{polygon\_mesh.cpp}}
+\doxysubsubsection{\texorpdfstring{NO\_EDGE}{NO\_EDGE}}
+{\footnotesize\ttfamily \label{polygon__mesh_8cpp_a333a1d2eee75220d5161fdb0e778867d} 
+\#define NO\+\_\+\+EDGE~0}
+

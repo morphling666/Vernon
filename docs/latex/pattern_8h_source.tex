@@ -1,0 +1,72 @@
+\doxysection{pattern.\+h}
+\hypertarget{pattern_8h_source}{}\label{pattern_8h_source}\index{Vernon/math/pattern.h@{Vernon/math/pattern.h}}
+\mbox{\hyperlink{pattern_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ PATTERN\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ PATTERN\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{expression_8h}{expression.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }Symbolic\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_pattern_info}{PatternInfo}}\ \{}
+\DoxyCodeLine{00010\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_pattern_info_a74a7acef5b773c2432b66b1541387866}{coeff}};}
+\DoxyCodeLine{00011\ \ \ \ \ std::list<Expression>::const\_iterator\ \mbox{\hyperlink{struct_vernon_1_1_symbolic_1_1_pattern_info_addf0ad6cd5e865b7147309ba374be74b}{iter}};}
+\DoxyCodeLine{00012\ \};}
+\DoxyCodeLine{00013\ }
+\DoxyCodeLine{00014\ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}\ placeholder\_1(\textcolor{stringliteral}{"{}\_1"{}});}
+\DoxyCodeLine{00015\ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}\ placeholder\_2(\textcolor{stringliteral}{"{}\_2"{}});}
+\DoxyCodeLine{00016\ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}\ placeholder\_3(\textcolor{stringliteral}{"{}\_3"{}});}
+\DoxyCodeLine{00017\ \textcolor{keyword}{static}\ std::vector<Symbol>\ syms\{placeholder\_1,\ placeholder\_2,\ placeholder\_3\};}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern}{Pattern}}\ \{}
+\DoxyCodeLine{00020\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a63ed3bdea48be7bee03118f65c9afe5c}{Pattern}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&\_pattern);}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a0971c4962969aacf4c2bce81fbbb8449}{applyPattern}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&expr)\ \{}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_ac860b220a839fe4553215dfe7914b5bf}{lhs}}.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{AddExpr}}))\ \{}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{AddExpr}}\ p\ =\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_ac860b220a839fe4553215dfe7914b5bf}{lhs}}.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_aa41ba525752ca20aa407f9cba7931e69}{get}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{AddExpr}}>();}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<std::vector<PatternInfo>>\ matches(p.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a6b2fb4c520375d70facc6b9f37ac38fe}{summands}}().size());}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ i\ =\ 0;}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&term\ :\ p.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a6b2fb4c520375d70facc6b9f37ac38fe}{summands}}())\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a3aa306497c44dca609b4dcf60aec6b4c}{matchPattern}}(term,\ expr,\ matches[i++]);}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00030\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00031\ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<PatternInfo>\ p;}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a3aa306497c44dca609b4dcf60aec6b4c}{matchPattern}}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_ac860b220a839fe4553215dfe7914b5bf}{lhs}},\ expr,\ p);}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00034\ \ \ \ \ \}}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a3aa306497c44dca609b4dcf60aec6b4c}{matchPattern}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&pattern,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&expr,\ std::vector<PatternInfo>\ \&matchs)\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{AddExpr}}))\ \{}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{AddExpr}}\ p\ =\ expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_aa41ba525752ca20aa407f9cba7931e69}{get}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr}{AddExpr}}>();}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&term\ :\ p.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a6b2fb4c520375d70facc6b9f37ac38fe}{summands}}())\ \{}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a3aa306497c44dca609b4dcf60aec6b4c}{matchPattern}}(term,\ expr,\ matchs);}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ (expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_product_expr}{ProductExpr}}))\ \{}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_product_expr}{ProductExpr}}\ p\ =\ expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_aa41ba525752ca20aa407f9cba7931e69}{get}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_product_expr}{ProductExpr}}>();}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&term\ :\ p.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_product_expr_a11741ba6cd7ab745b1f0050198c73a93}{factors}}())\ \{}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a3aa306497c44dca609b4dcf60aec6b4c}{matchPattern}}(term,\ expr,\ matchs);}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (pattern.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}()\ !=\ expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}())}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return};}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \}}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a2b6f701f62bcfd36869e62b751f3f616}{is\_placeholder}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&expr)\ \{}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_a1ecd50d255dbd85ab1a760b65f8b66a8}{type}}()\ ==\ \textcolor{keyword}{typeid}(\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}))\ \{}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (std::find(syms.begin(),\ syms.end(),\ expr.\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression_aa41ba525752ca20aa407f9cba7931e69}{get}}<\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}}>())\ !=\ syms.end())\ \{}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00058\ \ \ \ \ \}}
+\DoxyCodeLine{00059\ \ \ \ \ std::function<std::vector<PatternInfo>(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \&)>\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a2b9d06cc24b80e3daec1c7747227c592}{match\_func}};}
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_ac860b220a839fe4553215dfe7914b5bf}{lhs}};}
+\DoxyCodeLine{00061\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}\ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_pattern_a44daa59042dd64e07057aba89bbe1118}{rhs}};}
+\DoxyCodeLine{00062\ \};}
+\DoxyCodeLine{00063\ }
+\DoxyCodeLine{00064\ \}\ \textcolor{comment}{//\ namespace\ Symbolic}}
+\DoxyCodeLine{00065\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00066\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

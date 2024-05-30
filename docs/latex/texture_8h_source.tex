@@ -1,0 +1,306 @@
+\doxysection{texture.\+h}
+\hypertarget{texture_8h_source}{}\label{texture_8h_source}\index{Vernon/render/texture.h@{Vernon/render/texture.h}}
+\mbox{\hyperlink{texture_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ TEXTURE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ TEXTURE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{opengl__impl_8h}{backends/OpenGL/opengl\_impl.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <opencv2/imgcodecs.hpp>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <opencv2/opencv.hpp>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00013\ \textcolor{keyword}{namespace\ }Render\ \{}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_render_a9da40d3e605c9c8b5ea8788d15882480}{ImageType}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_render_a9da40d3e605c9c8b5ea8788d15882480aef8797aafabc83c538ed841138101151}{IMAGE\_RAW}},\ \mbox{\hyperlink{namespace_vernon_1_1_render_a9da40d3e605c9c8b5ea8788d15882480a0f045e7665e00fe11168980efbccfe2d}{IMAGE\_JPEG}},\ \mbox{\hyperlink{namespace_vernon_1_1_render_a9da40d3e605c9c8b5ea8788d15882480a628fe99017acfec58a116c0cb224729a}{IMAGE\_PNG}}\ \};}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter}{GLTextureParameter}}\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{comment}{//\ GLTextureParameter()\ :\ parameter\_name(GL\_TEXTURE\_WRAP\_S),\ parameter(GL\_REPEAT)\ \{\}}}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{comment}{//\ GLTextureParameter(GLenum\ pname,\ GLint\ param)\ :\ parameter\_name(pname),\ parameter(param)\ \{\}}}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{comment}{//\ GLTextureParameter(const\ GLTextureParameter\ \&param)\ \{}}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ parameter\_name\ =\ param.parameter\_name;}}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ parameter\ =\ param.parameter;}}
+\DoxyCodeLine{00023\ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{comment}{//\ GLTextureParameter\ \&operator=(const\ GLTextureParameter\ \&param)\ \{}}
+\DoxyCodeLine{00025\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ parameter\_name\ =\ param.parameter\_name;}}
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ parameter\ =\ param.parameter;}}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ return\ *this;}}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00029\ \ \ \ \ GLenum\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter_aef2f6d9a4905b0e8e0980ec0b04e5c4c}{parameter\_name}};}
+\DoxyCodeLine{00030\ \ \ \ \ GLint\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_l_texture_parameter_a62b6b4e9a10949965e5acdee8c5decc5}{parameter}};}
+\DoxyCodeLine{00031\ \};}
+\DoxyCodeLine{00032\ }
+\DoxyCodeLine{00033\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture}{VirtualTexture}}\ \{}
+\DoxyCodeLine{00034\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture}{VirtualTexture}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{instance}}()\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture}{VirtualTexture}}\ vt;}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ vt;}
+\DoxyCodeLine{00038\ \ \ \ \ \}}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(GLuint\ texture\_id);}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ada265477a9f28eb649b234dea84d134a}{decreaseTextureRef}}(GLuint\ texture\_id);}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_aea96e7dc671345a84dd7217f2dcd3645}{deallocateAllTexture}}();}
+\DoxyCodeLine{00042\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a844fc11b3c42281adfd11db4ca68189d}{\string~VirtualTexture}}();}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{void}\ deallocateTexture(GLuint\ texture\_id);}
+\DoxyCodeLine{00046\ \ \ \ \ std::unordered\_map<GLuint,\ int>\ texture\_page\_table;}
+\DoxyCodeLine{00047\ \};}
+\DoxyCodeLine{00048\ }
+\DoxyCodeLine{00049\ \textcolor{keyword}{template}\ <\textcolor{keywordtype}{int}\ DIM\ =\ 2>\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}}\ \{}
+\DoxyCodeLine{00050\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00051\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a1ecb11f89f2b0b1c6a4b3ff6130f11f9}{Texture}}()\ :\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}(false)\ \{}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ \textcolor{keyword}{constexpr}\ (DIM\ ==\ 1)\ \{}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ \{\{GL\_TEXTURE\_WRAP\_S,\ GL\_REPEAT\},}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_MIN\_FILTER,\ GL\_LINEAR\_MIPMAP\_LINEAR\},}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_MAG\_FILTER,\ GL\_LINEAR\}\};}
+\DoxyCodeLine{00056\ \textcolor{preprocessor}{\#if\ defined(VERNON\_OPENGL\_ES3)}}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ GL\_TEXTURE\_2D;}
+\DoxyCodeLine{00058\ \textcolor{preprocessor}{\#else}}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ GL\_TEXTURE\_1D;}
+\DoxyCodeLine{00060\ \textcolor{preprocessor}{\#endif}}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \ \ \ \ create\_texture\ =\ [\textcolor{keyword}{this}](GLsizei\ size[DIM],\ \textcolor{keywordtype}{void}\ *texture\_data)\ \{}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glGenTextures(1,\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00064\ }
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&param\ :\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}})\ \{}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glTexParameteri(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ param.parameter\_name,\ param.parameter);}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00068\ }
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glTexImage1D(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ 0,\ data\_format,\ size[0],\ 0,\ data\_format,\ data\_type,}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ texture\_data);}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glGenerateMipmap(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}});}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ restore\ texture\ status}}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ 0);}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \ \ \ \ \};}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ \textcolor{keyword}{constexpr}\ (DIM\ ==\ 2)\ \{}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ \{\{GL\_TEXTURE\_WRAP\_S,\ GL\_REPEAT\},}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_WRAP\_T,\ GL\_REPEAT\},}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_MIN\_FILTER,\ GL\_LINEAR\_MIPMAP\_LINEAR\},}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_MAG\_FILTER,\ GL\_LINEAR\}\};}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ GL\_TEXTURE\_2D;}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \ \ \ \ create\_texture\ =\ [\textcolor{keyword}{this}](GLsizei\ size[DIM],\ \textcolor{keywordtype}{void}\ *texture\_data)\ \{}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glGenTextures(1,\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00084\ }
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&param\ :\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}})\ \{}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glTexParameteri(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ param.parameter\_name,\ param.parameter);}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00088\ }
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glTexImage2D(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ 0,\ GL\_RGBA,\ size[0],\ size[1],\ 0,\ data\_format,}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ data\_type,\ texture\_data);}
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glGenerateMipmap(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}});}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ restore\ texture\ status}}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ 0);}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ \};}
+\DoxyCodeLine{00095\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ \textcolor{keyword}{constexpr}\ (DIM\ ==\ 3)\ \{}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ \{\{GL\_TEXTURE\_WRAP\_S,\ GL\_REPEAT\},}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_WRAP\_T,\ GL\_REPEAT\},}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_WRAP\_R,\ GL\_REPEAT\},}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_MIN\_FILTER,\ GL\_LINEAR\_MIPMAP\_LINEAR\},}
+\DoxyCodeLine{00100\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \{GL\_TEXTURE\_MAG\_FILTER,\ GL\_LINEAR\}\};}
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ GL\_TEXTURE\_3D;}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \ \ \ \ create\_texture\ =\ [\textcolor{keyword}{this}](GLsizei\ size[DIM],\ \textcolor{keywordtype}{void}\ *texture\_data)\ \{}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glGenTextures(1,\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00105\ }
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&param\ :\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}})\ \{}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glTexParameteri(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ param.parameter\_name,\ param.parameter);}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00109\ }
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glTexImage3D(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ 0,\ data\_format,\ size[0],\ size[1],\ size[2],\ 0,}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ data\_format,\ data\_type,\ texture\_data);}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glGenerateMipmap(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}});}
+\DoxyCodeLine{00113\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ restore\ texture\ status}}
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ 0);}
+\DoxyCodeLine{00115\ \ \ \ \ \ \ \ \ \ \ \ \ \};}
+\DoxyCodeLine{00116\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00117\ \ \ \ \ \}}
+\DoxyCodeLine{00118\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a18f18a3a68cdcec9201a3a56ff408797}{Texture}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}}\ \&texture)\ :\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}(false)\ \{\ *\textcolor{keyword}{this}\ =\ texture;\ \}}
+\DoxyCodeLine{00119\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a62a653745635d09859bc0b1f84c6eae1}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture}}\ \&texture)\ \{}
+\DoxyCodeLine{00120\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\textcolor{keyword}{this}\ ==\ \&texture)\ \{}
+\DoxyCodeLine{00121\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ if\ the\ same\ object}}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}};}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}};}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}};}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ create\_texture\ =\ texture.create\_texture;}
+\DoxyCodeLine{00129\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}};}
+\DoxyCodeLine{00130\ \ \ \ \ \ \ \ \ data\_format\ =\ texture.data\_format;}
+\DoxyCodeLine{00131\ \ \ \ \ \ \ \ \ data\_type\ =\ texture.data\_type;}
+\DoxyCodeLine{00132\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}})}
+\DoxyCodeLine{00133\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00135\ \ \ \ \ \}}
+\DoxyCodeLine{00136\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(GLsizei\ texture\_size[DIM])\ \{}
+\DoxyCodeLine{00137\ \ \ \ \ \ \ \ \ data\_format\ =\ GL\_RGB;}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ data\_type\ =\ GL\_UNSIGNED\_BYTE;}
+\DoxyCodeLine{00139\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ create\_texture(texture\_size,\ NULL);}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00143\ \ \ \ \ \}}
+\DoxyCodeLine{00144\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a9de427edee1b0e5ca1633f2100aef114}{createTexture}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&color)\ \{}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ uint8\_t\ single\_color[4]\ =\ \{\textcolor{keyword}{static\_cast<}uint8\_t\textcolor{keyword}{>}(color.x()\ *\ 255),\ \textcolor{keyword}{static\_cast<}uint8\_t\textcolor{keyword}{>}(color.y()\ *\ 255),}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{static\_cast<}uint8\_t\textcolor{keyword}{>}(color.z()\ *\ 255),\ 255\};}
+\DoxyCodeLine{00147\ }
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ cv::Mat\ img\ =\ cv::Mat(1,\ 1,\ CV\_8U,\ single\_color);}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ GLsizei\ size[DIM]\ =\ \{1,\ 1\};}
+\DoxyCodeLine{00150\ \ \ \ \ \ \ \ \ data\_format\ =\ GL\_RGB;}
+\DoxyCodeLine{00151\ \ \ \ \ \ \ \ \ data\_type\ =\ GL\_UNSIGNED\_BYTE;}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ create\_texture(size,\ img.data);}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00156\ \ \ \ \ \}}
+\DoxyCodeLine{00157\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ac609565f38c09ae390b64ba1c6a615d8}{createTexture}}(\textcolor{keyword}{const}\ std::string\ \&texture\_path,\ GLenum\ format,\ GLenum\ type)\ \{}
+\DoxyCodeLine{00158\ \ \ \ \ \ \ \ \ cv::Mat\ img\ =\ imread(texture\_path,\ cv::IMREAD\_UNCHANGED);}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (img.channels()\ ==\ 3)\ \{}
+\DoxyCodeLine{00160\ \ \ \ \ \ \ \ \ \ \ \ \ format\ =\ GL\_BGR;}
+\DoxyCodeLine{00161\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ (img.channels()\ ==\ 4)\ \{}
+\DoxyCodeLine{00162\ \ \ \ \ \ \ \ \ \ \ \ \ format\ =\ GL\_BGRA;}
+\DoxyCodeLine{00163\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00164\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ cv::cvtColor(img,\ img,\ cv::COLOR\_BGRA2RGBA);}}
+\DoxyCodeLine{00165\ \ \ \ \ \ \ \ \ GLsizei\ width\ =\ img.cols;}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ GLsizei\ height\ =\ img.rows;}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ GLsizei\ size[DIM]\ =\ \{width,\ height\};}
+\DoxyCodeLine{00168\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ for\ (int\ i\ =\ 0;\ i\ <\ height\ /\ 2;\ ++i)\ \{}}
+\DoxyCodeLine{00169\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ cv::Mat\ tmp\ =\ img.row(i).clone();}}
+\DoxyCodeLine{00170\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ img.row(i)\ =\ img.row(height\ -\/\ 1\ -\/\ i)\ +\ 0;}}
+\DoxyCodeLine{00171\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ img.row(height\ -\/\ 1\ -\/\ i)\ =\ tmp\ +\ 0;}}
+\DoxyCodeLine{00172\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00173\ \ \ \ \ \ \ \ \ data\_format\ =\ format;}
+\DoxyCodeLine{00174\ \ \ \ \ \ \ \ \ data\_type\ =\ type;}
+\DoxyCodeLine{00175\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00176\ \ \ \ \ \ \ \ \ create\_texture(size,\ img.data);}
+\DoxyCodeLine{00177\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00178\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00179\ \ \ \ \ \}}
+\DoxyCodeLine{00180\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a981f6fd73f06b8da3a3a5673a5c6e743}{createTexture}}(uint8\_t\ *data,\ \textcolor{keywordtype}{size\_t}\ data\_bytes,\ GLenum\ format,\ GLenum\ type)\ \{}
+\DoxyCodeLine{00181\ \ \ \ \ \ \ \ \ std::vector<uint8\_t>\ img\_data(data,\ data\ +\ data\_bytes);}
+\DoxyCodeLine{00182\ \ \ \ \ \ \ \ \ cv::Mat\ img\ =\ cv::imdecode(cv::Mat(img\_data),\ cv::IMREAD\_COLOR);}
+\DoxyCodeLine{00183\ \ \ \ \ \ \ \ \ cvtColor(img,\ img,\ cv::COLOR\_BGR2RGB);}
+\DoxyCodeLine{00184\ \ \ \ \ \ \ \ \ GLsizei\ width\ =\ img.cols;}
+\DoxyCodeLine{00185\ \ \ \ \ \ \ \ \ GLsizei\ height\ =\ img.rows;}
+\DoxyCodeLine{00186\ \ \ \ \ \ \ \ \ GLsizei\ size[DIM]\ =\ \{width,\ height\};}
+\DoxyCodeLine{00187\ \ \ \ \ \ \ \ \ data\_format\ =\ format;}
+\DoxyCodeLine{00188\ \ \ \ \ \ \ \ \ data\_type\ =\ type;}
+\DoxyCodeLine{00189\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00190\ \ \ \ \ \ \ \ \ create\_texture(size,\ img.data);}
+\DoxyCodeLine{00191\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00192\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00193\ \ \ \ \ \}}
+\DoxyCodeLine{00194\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af543ddeab620debb0c8e9102e3d02cef}{createTexture}}(\textcolor{keyword}{const}\ cv::Mat\ \&img)\ \{}
+\DoxyCodeLine{00195\ \ \ \ \ \ \ \ \ GLenum\ format;}
+\DoxyCodeLine{00196\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (img.channels()\ ==\ 3)\ \{}
+\DoxyCodeLine{00197\ \ \ \ \ \ \ \ \ \ \ \ \ format\ =\ GL\_BGR;}
+\DoxyCodeLine{00198\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ (img.channels()\ ==\ 4)\ \{}
+\DoxyCodeLine{00199\ \ \ \ \ \ \ \ \ \ \ \ \ format\ =\ GL\_BGRA;}
+\DoxyCodeLine{00200\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00201\ \ \ \ \ \ \ \ \ GLsizei\ width\ =\ img.cols;}
+\DoxyCodeLine{00202\ \ \ \ \ \ \ \ \ GLsizei\ height\ =\ img.rows;}
+\DoxyCodeLine{00203\ \ \ \ \ \ \ \ \ GLsizei\ size[DIM]\ =\ \{width,\ height\};}
+\DoxyCodeLine{00204\ \ \ \ \ \ \ \ \ data\_format\ =\ format;}
+\DoxyCodeLine{00205\ \ \ \ \ \ \ \ \ data\_type\ =\ GL\_UNSIGNED\_BYTE;}
+\DoxyCodeLine{00206\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00207\ \ \ \ \ \ \ \ \ create\_texture(size,\ img.data);}
+\DoxyCodeLine{00208\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00209\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00210\ \ \ \ \ \}}
+\DoxyCodeLine{00211\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_adce2b110a9ab1a4b246a5fc770e15ae5}{createTexture}}(\textcolor{keyword}{const}\ std::string\ \&texture\_path,\ GLenum\ format,\ GLenum\ type,}
+\DoxyCodeLine{00212\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<GLTextureParameter>\ \&params)\ \{}
+\DoxyCodeLine{00213\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ params;}
+\DoxyCodeLine{00214\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(texture\_path,\ format,\ type);}
+\DoxyCodeLine{00215\ \ \ \ \ \}}
+\DoxyCodeLine{00216\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae6ec20628a5430ef6157f5404fefa625}{createTexture}}(uint8\_t\ *data,\ \textcolor{keywordtype}{size\_t}\ data\_bytes,\ GLenum\ format,\ GLenum\ type,}
+\DoxyCodeLine{00217\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<GLTextureParameter>\ \&params)\ \{}
+\DoxyCodeLine{00218\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ params;}
+\DoxyCodeLine{00219\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(data,\ data\_bytes,\ format,\ type);}
+\DoxyCodeLine{00220\ \ \ \ \ \}}
+\DoxyCodeLine{00221\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa404719e46a021a567c5c23f51323c11}{bindTexture}}(GLenum\ sampler\_targe)\ \{}
+\DoxyCodeLine{00222\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}})\ \{}
+\DoxyCodeLine{00223\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ printf("{}bind\ texture\ id\ \%d\(\backslash\)n"{},\ texture\_id);}}
+\DoxyCodeLine{00224\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glActiveTexture(sampler\_targe);}
+\DoxyCodeLine{00225\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}},\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00226\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00227\ \ \ \ \ \}}
+\DoxyCodeLine{00228\ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a623c615fd5ff0dfbc6f04978593ac8a1}{bindTexture}}(GLenum\ target,\ GLenum\ targeType,\ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb}{textureId}})\ \{}
+\DoxyCodeLine{00229\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glActiveTexture(target);}
+\DoxyCodeLine{00230\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glBindTexture(targeType,\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb}{textureId}});}
+\DoxyCodeLine{00231\ \ \ \ \ \}}
+\DoxyCodeLine{00232\ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_adf6dc78558a2022c65852974b113d351}{releaseResource}}(GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}})\ \{\ \mbox{\hyperlink{opengl__impl_8h_ac8e38821ffdd5d2c5dba876fd963b457}{VernonOpenGLBackend}}.glDeleteTextures(1,\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});\ \}}
+\DoxyCodeLine{00233\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}()\ \{}
+\DoxyCodeLine{00234\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}})\ \{}
+\DoxyCodeLine{00235\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ada265477a9f28eb649b234dea84d134a}{decreaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00236\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00237\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00238\ \ \ \ \ \}}
+\DoxyCodeLine{00239\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af32fc5aa0a68eebe92600b14de6604ef}{valid}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}};\ \}}
+\DoxyCodeLine{00240\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a42669ab1b933cc77ae7668d8153716eb}{textureId}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}};\ \}}
+\DoxyCodeLine{00241\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae1091c50af8d2cff9153ea3093f3d5f4}{\string~Texture}}()\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();\ \}}
+\DoxyCodeLine{00242\ }
+\DoxyCodeLine{00243\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00244\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}};}
+\DoxyCodeLine{00245\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}};}
+\DoxyCodeLine{00246\ \ \ \ \ GLenum\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}};}
+\DoxyCodeLine{00247\ \ \ \ \ std::vector<GLTextureParameter>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}};}
+\DoxyCodeLine{00248\ }
+\DoxyCodeLine{00249\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00250\ \ \ \ \ std::function<void(GLsizei[DIM],\ \textcolor{keywordtype}{void}\ *)>\ create\_texture;}
+\DoxyCodeLine{00251\ \ \ \ \ GLenum\ data\_format;}
+\DoxyCodeLine{00252\ \ \ \ \ GLenum\ data\_type;}
+\DoxyCodeLine{00253\ \};}
+\DoxyCodeLine{00254\ }
+\DoxyCodeLine{00255\ \textcolor{keyword}{using\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture1D}}\ =\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture<1>}};}
+\DoxyCodeLine{00256\ \textcolor{keyword}{using\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ =\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture<2>}};}
+\DoxyCodeLine{00257\ \textcolor{keyword}{using\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture3D}}\ =\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture<3>}};}
+\DoxyCodeLine{00258\ }
+\DoxyCodeLine{00259\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map}{TextureCubeMap}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \{}
+\DoxyCodeLine{00260\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00261\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map_a21d1e4480a7452b439f7b72376db88c7}{TextureCubeMap}}();}
+\DoxyCodeLine{00262\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map_a09b973af028bf1baa35fbeeb5bcbebb1}{TextureCubeMap}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map}{TextureCubeMap}}\ \&texture)\ \{}
+\DoxyCodeLine{00263\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00264\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}};}
+\DoxyCodeLine{00265\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}};}
+\DoxyCodeLine{00266\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}};}
+\DoxyCodeLine{00267\ \ \ \ \ \ \ \ \ create\_texture\ =\ texture.create\_texture;}
+\DoxyCodeLine{00268\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}};}
+\DoxyCodeLine{00269\ \ \ \ \ \ \ \ \ std::memmove(data\_format,\ texture.data\_format,\ \textcolor{keyword}{sizeof}(data\_format));}
+\DoxyCodeLine{00270\ \ \ \ \ \ \ \ \ std::memmove(data\_type,\ texture.data\_type,\ \textcolor{keyword}{sizeof}(data\_type));}
+\DoxyCodeLine{00271\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}})}
+\DoxyCodeLine{00272\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00273\ \ \ \ \ \}}
+\DoxyCodeLine{00274\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map}{TextureCubeMap}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map_a32940c9b5cff570e894b0ca369e54ff3}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map}{TextureCubeMap}}\ \&texture)\ \{}
+\DoxyCodeLine{00275\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_af109b5a0bd6b831ee34830feab2c3467}{releaseTexture}}();}
+\DoxyCodeLine{00276\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}};}
+\DoxyCodeLine{00277\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}};}
+\DoxyCodeLine{00278\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a3f69ff1d99a6c00d49b5c0110bd9611f}{texture\_target}};}
+\DoxyCodeLine{00279\ \ \ \ \ \ \ \ \ create\_texture\ =\ texture.create\_texture;}
+\DoxyCodeLine{00280\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}}\ =\ texture.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aa146e601a1633b1d4857f80e58fbf73b}{param\_list}};}
+\DoxyCodeLine{00281\ \ \ \ \ \ \ \ \ std::memmove(data\_format,\ texture.data\_format,\ \textcolor{keyword}{sizeof}(data\_format));}
+\DoxyCodeLine{00282\ \ \ \ \ \ \ \ \ std::memmove(data\_type,\ texture.data\_type,\ \textcolor{keyword}{sizeof}(data\_type));}
+\DoxyCodeLine{00283\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_aecd60bf3cef3d64e59b58c50733478bc}{\_valid}})}
+\DoxyCodeLine{00284\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_a3c6b8ccb1b6019b749edc871cdf440c7}{VirtualTexture::instance}}().\mbox{\hyperlink{class_vernon_1_1_render_1_1_virtual_texture_ac27160abcd8c7af89ccf3bd7a24105ba}{increaseTextureRef}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_ae367d72ae43a9a4f00dd9898ddf0dca3}{texture\_id}});}
+\DoxyCodeLine{00285\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00286\ \ \ \ \ \}}
+\DoxyCodeLine{00287\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map_a8a07147f52bd5fb60474b7dc3d708aa2}{createTexture}}(\textcolor{keyword}{const}\ std::vector<std::string>\ \&cube\_map);}
+\DoxyCodeLine{00288\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_cube_map_a3ce907963f9669a872648ca03a1ee72b}{loadCubeMapPixels}}(\textcolor{keyword}{const}\ std::vector<std::string>\ \&cube\_map,\ std::pair<int,\ int>\ \&wh,}
+\DoxyCodeLine{00289\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<Eigen::Vector3f>\ \&pixels);}
+\DoxyCodeLine{00290\ }
+\DoxyCodeLine{00291\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00292\ \ \ \ \ std::function<void(\textcolor{keyword}{const}\ std::vector<std::string>\ \&)>\ create\_texture;}
+\DoxyCodeLine{00293\ \ \ \ \ GLenum\ data\_format[6];}
+\DoxyCodeLine{00294\ \ \ \ \ GLenum\ data\_type[6];}
+\DoxyCodeLine{00295\ \};}
+\DoxyCodeLine{00296\ }
+\DoxyCodeLine{00297\ \}\ \textcolor{comment}{//\ namespace\ Render}}
+\DoxyCodeLine{00298\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00299\ }
+\DoxyCodeLine{00300\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

@@ -1,0 +1,61 @@
+\doxysection{job.\+h}
+\hypertarget{job_8h_source}{}\label{job_8h_source}\index{Vernon/arch/job\_system/job.h@{Vernon/arch/job\_system/job.h}}
+\mbox{\hyperlink{job_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ JOB\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ JOB\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{graph_8h}{utils/graph.h}}"{}}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{thread__pool_8h}{utils/thread\_pool.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{typedef}\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}};}
+\DoxyCodeLine{00010\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_job}{Job}};}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_job_system}{JobSystem}}\ \{}
+\DoxyCodeLine{00013\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_system_ac306a666f372fe3d2ed3a16e3c6e3302}{JobSystem}}()\ :\ \mbox{\hyperlink{class_vernon_1_1_job_system_ae2b98e29892380ec8108a5ee63a23099}{thread\_pool}}()\ \{\}}
+\DoxyCodeLine{00015\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_job_system_a8fb5c44a00daec489922db9c2b3c0285}{commitJob}}(\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ handle,\ \mbox{\hyperlink{class_vernon_1_1_job}{Job}}\ *job);}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_job_system_a0b074bb7ff6f36b81b17c70c254731f3}{addDependency}}(\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ depender,\ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ dependee)\ \{\ \mbox{\hyperlink{class_vernon_1_1_job_system_a5cff125fa8a9a58e17e7d56ec9d2f87c}{job\_dependency}}.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph_a6db2d54db060aef44765387217a9747b}{addEdge}}(depender,\ dependee);\ \}}
+\DoxyCodeLine{00017\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ \mbox{\hyperlink{class_vernon_1_1_job_system_a0e93011a128fe6302c64f1a656de46d1}{allocateHandle}}();}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_job_system_a65fdd85c4835d60d243196b2fe845179}{wait}}(\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ handle);}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_job_system_ade091ebfddd431f48e1837465397d971}{erase}}(\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ handle);}
+\DoxyCodeLine{00020\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_job_system}{JobSystem}}\ \&\mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{instance}}()\ \{}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_job_system}{JobSystem}}\ job\_system;}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ job\_system;}
+\DoxyCodeLine{00023\ \ \ \ \ \}}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00026\ \ \ \ \ std::unordered\_set<JobHandle>\ \mbox{\hyperlink{class_vernon_1_1_job_system_af40fe6e368af1adb587b7c87dd3ffa0f}{handles}};}
+\DoxyCodeLine{00027\ \ \ \ \ std::unordered\_map<JobHandle,\ std::future<bool>>\ \mbox{\hyperlink{class_vernon_1_1_job_system_aac398311279352677666d9028056f6cb}{futures}};}
+\DoxyCodeLine{00028\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_thread_pool}{ThreadPool}}\ \mbox{\hyperlink{class_vernon_1_1_job_system_ae2b98e29892380ec8108a5ee63a23099}{thread\_pool}};}
+\DoxyCodeLine{00029\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils::DirectedGraph<JobHandle>}}\ \mbox{\hyperlink{class_vernon_1_1_job_system_a5cff125fa8a9a58e17e7d56ec9d2f87c}{job\_dependency}};}
+\DoxyCodeLine{00030\ \};}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_job}{Job}}\ \{}
+\DoxyCodeLine{00033\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00034\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_a78c581140e001164b0a2c2a9286a22a5}{Job}}()\ :\ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}}(-\/1)\ \{\}}
+\DoxyCodeLine{00035\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ \mbox{\hyperlink{class_vernon_1_1_job_af3b3085c4d150d215f10ddb5d824f82d}{schedule}}(\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ dep\_handle)\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}}\ =\ \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{JobSystem::instance}}().\mbox{\hyperlink{class_vernon_1_1_job_system_a0e93011a128fe6302c64f1a656de46d1}{allocateHandle}}();}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{JobSystem::instance}}().\mbox{\hyperlink{class_vernon_1_1_job_system_a0b074bb7ff6f36b81b17c70c254731f3}{addDependency}}(dep\_handle,\ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}});}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{JobSystem::instance}}().\mbox{\hyperlink{class_vernon_1_1_job_system_a8fb5c44a00daec489922db9c2b3c0285}{commitJob}}(\mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}},\ \textcolor{keyword}{this});}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}};}
+\DoxyCodeLine{00040\ \ \ \ \ \}}
+\DoxyCodeLine{00041\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ \mbox{\hyperlink{class_vernon_1_1_job_a3c9fd2ab1d50b354a07cb7d6f72830d4}{schedule}}()\ \{}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}}\ =\ \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{JobSystem::instance}}().\mbox{\hyperlink{class_vernon_1_1_job_system_a0e93011a128fe6302c64f1a656de46d1}{allocateHandle}}();}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{JobSystem::instance}}().\mbox{\hyperlink{class_vernon_1_1_job_system_a8fb5c44a00daec489922db9c2b3c0285}{commitJob}}(\mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}},\ \textcolor{keyword}{this});}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}};}
+\DoxyCodeLine{00045\ \ \ \ \ \}}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_job_acf104c26b769fab5834bf45219395cd5}{execute}}()\ \{\}}
+\DoxyCodeLine{00047\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_job_ac47c9b76ecf95d972e36de482fa22a14}{complete}}()\ \{\ \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{JobSystem::instance}}().\mbox{\hyperlink{class_vernon_1_1_job_system_a65fdd85c4835d60d243196b2fe845179}{wait}}(\mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}});\ \}}
+\DoxyCodeLine{00048\ }
+\DoxyCodeLine{00049\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00050\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{JobHandle}}\ \mbox{\hyperlink{class_vernon_1_1_job_acc95059cede7697c198b8f30e095a44a}{handle}};}
+\DoxyCodeLine{00051\ \};}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00054\ }
+\DoxyCodeLine{00055\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

@@ -1,0 +1,114 @@
+\doxysection{Vernon\+::Primitive\+Wrapper Class Reference}
+\hypertarget{class_vernon_1_1_primitive_wrapper}{}\label{class_vernon_1_1_primitive_wrapper}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+
+
+{\ttfamily \#include $<$primitive\+\_\+wrapper.\+h$>$}
+
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_1_1_primitive_wrapper_impl}{Primitive\+Wrapper\+Impl}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a4180d1ad83e1de52ceb232ea92bd134b}{Primitive\+Wrapper}} (std\+::uint32\+\_\+t ptype)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a33cba8c0bfbe066f003866a58e753b9f}{set\+\_\+plane}} (float width, float height) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_ad3b7c5825dd32fe8b4e0b47da8cb2d50}{set\+\_\+cube}} (float width, float height, float depth) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a6880012a44a01a969c0b9790687502af}{set\+\_\+sphere}} (float radius) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a40bfb3d153aa59bca178449e78557fd4}{translate}} (const float \texorpdfstring{$\ast$}{*}translation) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a9bd6f1d0cca14b19d9d26135a633dc4e}{rotate}} (float angle, const float \texorpdfstring{$\ast$}{*}axis) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_acd3057a5d437d7e9f2bfdbc1c19b9685}{scale}} (const float \texorpdfstring{$\ast$}{*}sc) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a7d8ce6bc4529f0f5548487b19b3a218a}{add\+\_\+vertex}} (std\+::int32\+\_\+t vid, const float \texorpdfstring{$\ast$}{*}pos) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a04edb69b965a52effc10349880aa2592}{add\+\_\+face}} (std\+::int32\+\_\+t fid, rust\+::\+Slice$<$ const std\+::int32\+\_\+t $>$ orient\+\_\+vertex\+\_\+seq) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_a8dec43ce55053934bf4d1cfc04626025}{finalize}} () const
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Geometry\+::\+Primitive}} $>$ \mbox{\hyperlink{class_vernon_1_1_primitive_wrapper_aa3e3ba5a18250d0843da88269f9b7eaa}{get\+\_\+primitive}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a4180d1ad83e1de52ceb232ea92bd134b}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!PrimitiveWrapper@{PrimitiveWrapper}}
+\index{PrimitiveWrapper@{PrimitiveWrapper}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{PrimitiveWrapper()}{PrimitiveWrapper()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a4180d1ad83e1de52ceb232ea92bd134b} 
+Vernon\+::\+Primitive\+Wrapper\+::\+Primitive\+Wrapper (\begin{DoxyParamCaption}\item[{std\+::uint32\+\_\+t}]{ptype}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a04edb69b965a52effc10349880aa2592}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!add\_face@{add\_face}}
+\index{add\_face@{add\_face}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{add\_face()}{add\_face()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a04edb69b965a52effc10349880aa2592} 
+void Vernon\+::\+Primitive\+Wrapper\+::add\+\_\+face (\begin{DoxyParamCaption}\item[{std\+::int32\+\_\+t}]{fid}{, }\item[{rust\+::\+Slice$<$ const std\+::int32\+\_\+t $>$}]{orient\+\_\+vertex\+\_\+seq}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a7d8ce6bc4529f0f5548487b19b3a218a}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!add\_vertex@{add\_vertex}}
+\index{add\_vertex@{add\_vertex}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{add\_vertex()}{add\_vertex()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a7d8ce6bc4529f0f5548487b19b3a218a} 
+void Vernon\+::\+Primitive\+Wrapper\+::add\+\_\+vertex (\begin{DoxyParamCaption}\item[{std\+::int32\+\_\+t}]{vid}{, }\item[{const float \texorpdfstring{$\ast$}{*}}]{pos}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a8dec43ce55053934bf4d1cfc04626025}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!finalize@{finalize}}
+\index{finalize@{finalize}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{finalize()}{finalize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a8dec43ce55053934bf4d1cfc04626025} 
+void Vernon\+::\+Primitive\+Wrapper\+::finalize (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_aa3e3ba5a18250d0843da88269f9b7eaa}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!get\_primitive@{get\_primitive}}
+\index{get\_primitive@{get\_primitive}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{get\_primitive()}{get\_primitive()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_aa3e3ba5a18250d0843da88269f9b7eaa} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_primitive}{Geometry\+::\+Primitive}} $>$ Vernon\+::\+Primitive\+Wrapper\+::get\+\_\+primitive (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a9bd6f1d0cca14b19d9d26135a633dc4e}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!rotate@{rotate}}
+\index{rotate@{rotate}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{rotate()}{rotate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a9bd6f1d0cca14b19d9d26135a633dc4e} 
+void Vernon\+::\+Primitive\+Wrapper\+::rotate (\begin{DoxyParamCaption}\item[{float}]{angle}{, }\item[{const float \texorpdfstring{$\ast$}{*}}]{axis}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_acd3057a5d437d7e9f2bfdbc1c19b9685}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!scale@{scale}}
+\index{scale@{scale}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{scale()}{scale()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_acd3057a5d437d7e9f2bfdbc1c19b9685} 
+void Vernon\+::\+Primitive\+Wrapper\+::scale (\begin{DoxyParamCaption}\item[{const float \texorpdfstring{$\ast$}{*}}]{sc}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_ad3b7c5825dd32fe8b4e0b47da8cb2d50}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!set\_cube@{set\_cube}}
+\index{set\_cube@{set\_cube}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{set\_cube()}{set\_cube()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_ad3b7c5825dd32fe8b4e0b47da8cb2d50} 
+void Vernon\+::\+Primitive\+Wrapper\+::set\+\_\+cube (\begin{DoxyParamCaption}\item[{float}]{width}{, }\item[{float}]{height}{, }\item[{float}]{depth}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a33cba8c0bfbe066f003866a58e753b9f}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!set\_plane@{set\_plane}}
+\index{set\_plane@{set\_plane}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{set\_plane()}{set\_plane()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a33cba8c0bfbe066f003866a58e753b9f} 
+void Vernon\+::\+Primitive\+Wrapper\+::set\+\_\+plane (\begin{DoxyParamCaption}\item[{float}]{width}{, }\item[{float}]{height}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a6880012a44a01a969c0b9790687502af}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!set\_sphere@{set\_sphere}}
+\index{set\_sphere@{set\_sphere}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{set\_sphere()}{set\_sphere()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a6880012a44a01a969c0b9790687502af} 
+void Vernon\+::\+Primitive\+Wrapper\+::set\+\_\+sphere (\begin{DoxyParamCaption}\item[{float}]{radius}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_primitive_wrapper_a40bfb3d153aa59bca178449e78557fd4}\index{Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}!translate@{translate}}
+\index{translate@{translate}!Vernon::PrimitiveWrapper@{Vernon::PrimitiveWrapper}}
+\doxysubsubsection{\texorpdfstring{translate()}{translate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_primitive_wrapper_a40bfb3d153aa59bca178449e78557fd4} 
+void Vernon\+::\+Primitive\+Wrapper\+::translate (\begin{DoxyParamCaption}\item[{const float \texorpdfstring{$\ast$}{*}}]{translation}{}\end{DoxyParamCaption}) const}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{primitive__wrapper_8h}{primitive\+\_\+wrapper.\+h}}\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{primitive__wrapper_8cpp}{primitive\+\_\+wrapper.\+cpp}}\end{DoxyCompactItemize}
