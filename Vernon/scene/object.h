@@ -1,16 +1,13 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
+#include "geometry/primitive.h"
 #include "physics_engine/physics_material.h"
-#include "primitive.h"
 namespace Vernon {
-
-enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
 
 namespace Geometry {
 
 enum BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
-enum SubdivisionType { LOOP_SUBDIVISION, CATNULLCLARK_SUBDIVISION };
 
 class Coordinator;
 class Cube;

@@ -1,8 +1,10 @@
 #include "logger/logger.h"
+#include <gtest/gtest.h>
+
 using namespace std;
 using namespace Vernon;
 
-int main() {
+TEST(LoggerTest, LevelAndFormat) {
     std::string str("ssss");
     int a = 10;
     VLogging.getLogger("test_logger").VError("test error str={}", str);
@@ -17,5 +19,4 @@ int main() {
     VLogging.getLogger("test_logger").VError("test error str={}, a", str);
     VLogging.getLogger("test_logger").VError("test error str={}, a={}", str);
     VLogging.getLogger("test_logger").VError("test error str={}, a", str, a, str, a);
-    return 0;
 }

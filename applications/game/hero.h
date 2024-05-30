@@ -1,6 +1,6 @@
 #ifndef HERO_H
 #define HERO_H
-#include "geometry/object.h"
+#include "scene/object.h"
 #include <any>
 #include <string>
 #include <typeindex>
@@ -9,12 +9,12 @@ using namespace Vernon;
 
 class EventHandler {
 public:
-    template <typename EventType> void addEventHandler(std::function<void(EventType &)> handler) {
-        event_handler[std::type_index(typeid(EventType))] = [handler](std::any &event) {
-            handler(std::any_cast<EventType &>(event));
+    template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
+        event_handler[std::type_index(typeid(EventType))] = [handler](const std::any &event) {
+            handler(std::any_cast<const EventType &>(event));
         };
     }
-    template <typename EventType> void handleEvent(EventType &event) {
+    template <typename EventType> void handleEvent(const EventType &event) {
         auto tid = std::type_index(typeid(EventType));
         if (event_handler.count(tid)) {
             event_handler[tid](event);
@@ -22,7 +22,7 @@ public:
     }
 
 protected:
-    std::unordered_map<std::type_index, std::function<void(std::any &)>> event_handler;
+    std::unordered_map<std::type_index, std::function<void(const std::any &)>> event_handler;
 };
 
 class Actor : public Geometry::Object, public EventHandler {

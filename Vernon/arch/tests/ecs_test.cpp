@@ -1,130 +1,79 @@
-#include "arch/ecs_old/entity_manager.h"
+#include "arch/ecs/entity_manager.h"
+#include <gtest/gtest.h>
 #include <iostream>
 
-struct A : public Vernon::ECS::Component {
-    A() {
-        a = 5;
-        k = new int(2);
-        std::cout << "ctor A" << std::endl;
-    }
-    A(const A &obj) { *this = obj; }
-    A &operator=(const A &obj) {
-        a = obj.a;
-        if (k)
-            free(k);
-        k = NULL;
-        if (obj.k) {
-            k = new int(*obj.k);
-        }
-        return *this;
-    }
-    friend std::ostream &operator<<(std::ostream &o, const A &obj) {
-        o << "A: " << obj.a << " " << *obj.k;
-        return o;
-    }
-    ~A() {
-        std::cout << "dtor A" << std::endl;
-        delete k;
-    }
-    int a = 0;
-    int *k = NULL;
-};
-struct B : public Vernon::ECS::Component {
-    B() { std::cout << "ctor B" << std::endl; }
-    friend std::ostream &operator<<(std::ostream &o, const B &obj) {
-        o << "B: " << obj.b;
-        return o;
-    }
-    ~B() { std::cout << "dtor B" << std::endl; }
-    int b = 0;
-};
-struct C : public Vernon::ECS::Component {
-    C() { std::cout << "ctor C" << std::endl; }
-    friend std::ostream &operator<<(std::ostream &o, const C &obj) {
-        o << "C: " << obj.c;
-        return o;
-    }
-    ~C() { std::cout << "dtor C" << std::endl; }
-    int c = 0;
-};
+using namespace Vernon::ECS;
 
-using ArcheTypeOne = Vernon::ECS::ArcheType<A, B>;
-using ArcheTypeTwo = Vernon::ECS::ArcheType<B, C>;
-
-class MyClass {
+class A {
 public:
-    MyClass(int value) : data(value) {}
-    int getData() const { return data; }
-    ~MyClass() {}
+    A() {}
+    A(int a) : _a(a) {
+        // std::cout<<"ctor a:"<<_a<<std::endl;
+    }
+    friend std::ostream &operator<<(std::ostream &o, const A &a) {
+        o << "a=" << a._a << std::endl;
+        return o;
+    }
 
 private:
-    int data;
+    int _a;
 };
 
-void traverseTest() {
-    Vernon::ECS::EntityManager manager;
-    std::vector<Vernon::ECS::Entity> entities = manager.createEntity<ArcheTypeOne>(10);
-    manager.forEach(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
-        manager.getComponent<A>(entity).a = 2 * entity;
-        manager.getComponent<B>(entity).b = 3 * entity;
-    });
-    for (auto &entity : entities) {
-        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
+class B {
+public:
+    B() : _b(0) {}
+    B(float b) : _b(b) {}
+    friend std::ostream &operator<<(std::ostream &o, const B &b) {
+        o << "b=" << b._b << std::endl;
+        return o;
     }
-    manager.hasAllComponent<A, B>(entities.begin(), entities.end(), [](A &a, B &b) {
-        a = A();
-        b = B();
-    });
-    for (auto &entity : entities) {
-        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
-    }
-    manager.hasAnyComponent<B, C>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
-        manager.getComponent<A>(entity).a = 3 * entity;
-        manager.getComponent<B>(entity).b = 4 * entity;
-    });
-    for (auto &entity : entities) {
-        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
-    }
-    manager.hasNoneComponent<C, MyClass>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
-        manager.getComponent<A>(entity).a = 4 * entity;
-        manager.getComponent<B>(entity).b = 5 * entity;
-    });
-    for (auto &entity : entities) {
-        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
-    }
-    manager.hasNoneComponent<A, B>(entities.begin(), entities.end(), [&manager](Vernon::ECS::Entity entity) {
-        manager.getComponent<A>(entity).a = 10 * entity;
-        manager.getComponent<B>(entity).b = 12 * entity;
-    });
-    for (auto &entity : entities) {
-        std::cout << "A=" << manager.getComponent<A>(entity) << ", B=" << manager.getComponent<B>(entity) << std::endl;
-    }
-}
 
-void basicTest() {
-    Vernon::ECS::EntityManager manager;
-    std::cout << "create entity" << std::endl;
-    Vernon::ECS::Entity p1 = manager.createEntity<ArcheTypeOne>();
-    Vernon::ECS::Entity p2 = manager.createEntity<ArcheTypeTwo>();
-    std::cout << "component test" << std::endl;
-    manager.getComponent<A>(p1).a = 1;
-    manager.getComponent<B>(p1).b = 2;
-    std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1) << std::endl;
-    manager.addComponent<C>(p1);
-    manager.getComponent<C>(p1).c = 10;
-    std::cout << "p1 A=" << manager.getComponent<A>(p1) << ",p1 B=" << manager.getComponent<B>(p1)
-              << ",p1 C=" << manager.getComponent<C>(p1) << std::endl;
-    manager.removeComponent<A>(p1);
-    std::cout << "p1 B=" << manager.getComponent<B>(p1) << ",p1 C=" << manager.getComponent<C>(p1) << std::endl;
-    manager.getComponent<B>(p2).b = 3;
-    manager.getComponent<C>(p2).c = 4;
-    std::cout << "p2 B=" << manager.getComponent<B>(p2) << ",p2 C=" << manager.getComponent<C>(p2) << std::endl;
-    manager.deleteEntity(p1);
-    manager.deleteEntity(p2);
-}
+private:
+    float _b;
+};
 
-int main() {
-    basicTest();
-    traverseTest();
-    return 0;
+class C {
+public:
+    C() : _name("") {}
+    C(const std::string &name) : _name(name) {}
+    friend std::ostream &operator<<(std::ostream &o, const C &c) {
+        o << "c=" << c._name << std::endl;
+        return o;
+    }
+
+private:
+    std::string _name;
+};
+
+using Object = ArcheType<A, B>;
+
+TEST(ECSTest, ComponentOperation) {
+    Entity entity = Entity::createEntity<Object>().initComponent<B>(2.0).build();
+    std::cout << "create end" << std::endl;
+    entity.setComponent<A>(10);
+    std::cout << "A:" << entity.getComponent<A>() << std::endl;
+    entity.addComponent<C>("abc");
+    std::vector<Entity> v;
+    v.emplace_back(entity);
+    // v.push_back(entity);
+    Query<const B &, C &>::withAll<A>(v.begin(), v.end(), [](const B &b, C &c) {
+        std::cout << "will all: ";
+        std::cout << "B:" << b;
+        std::cout << "C:" << c;
+    });
+    Query<B &>::withAny<A, C>(v.begin(), v.end(), [](B &b) {
+        std::cout << "will any: ";
+        std::cout << "B:" << b;
+    });
+    Query<A &, B &>::withNone<int>(v.begin(), v.end(), [](A &a, B &b) {
+        std::cout << "will none: ";
+        std::cout << "A:" << a;
+        std::cout << "B:" << b;
+    });
+    entity.removeComponent<A>();
+    std::cout << "has A:" << entity.hasComponent<A>() << std::endl;
+
+    Entity centity = entity.clone();
+    std::cout << "B:" << centity.getComponent<B>() << std::endl;
+    std::cout << "C:" << centity.getComponent<C>() << std::endl;
 }

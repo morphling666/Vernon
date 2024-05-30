@@ -1,8 +1,10 @@
 #include "utils/parallel.h"
 #include "utils/thread_pool.h"
+#include <gtest/gtest.h>
 #include <iostream>
 #include <omp.h>
 using namespace std;
+using namespace Vernon;
 int g = 0;
 std::mutex m;
 
@@ -17,11 +19,15 @@ auto parallelForEach(F &&f, Args &&...args) -> std::future<decltype(f(args...))>
     return std::async(f, args...);
 }
 
-std::vector<int> nums;
+class ParallelTest : public testing::Test {
+protected:
+    // You can remove any or all of the following functions if their bodies would
+    // be empty.
 
-void setValue(int i) { nums[i] = i; }
+    ParallelTest() {}
+};
 
-int main() {
+TEST_F(ParallelTest, ParallelBasic) {
     int concurrency = std::thread::hardware_concurrency();
     std::cout << "core num=" << concurrency << std::endl;
     std::future<int> f1 = parallelForEach(test_func, 20);
@@ -30,9 +36,10 @@ int main() {
     int res2 = f2.get();
     std::cout << "f1 result=" << res1 << std::endl;
     std::cout << "f2 result=" << res2 << std::endl;
+    EXPECT_EQ(g, 2);
     const int elem_size = 100000;
-    nums.resize(elem_size, 0);
-    Vernon::parallel::parallelFor(0, elem_size, [](int i) { nums[i] = i; });
+    std::vector<int> nums(elem_size, 0);
+    Vernon::Parallel::parallelFor(0, elem_size, [&nums](int i) { nums[i] = i; });
     //#pragma omp parallel for
     //    for (int i = 0; i < elem_size; ++i) {
     //        nums[i] = i;
@@ -40,10 +47,6 @@ int main() {
     //        std::endl;
     //    }
     for (size_t i = 0; i < nums.size(); ++i) {
-        // std::cout << i << " ";
-        if (nums[i] != i)
-            std::cout << i << " ";
+        EXPECT_EQ(nums[i], i);
     }
-    std::cout << std::endl;
-    return 0;
 }

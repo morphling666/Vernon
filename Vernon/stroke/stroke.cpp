@@ -1,7 +1,7 @@
 #include "stroke.h"
 #include "logger/logger.h"
 #include "macro.h"
-#include "scene.h"
+#include "scene/scene.h"
 
 using namespace Eigen;
 using namespace std;

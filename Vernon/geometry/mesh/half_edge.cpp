@@ -1,5 +1,6 @@
 #include "logger/logger.h"
 #include "polygon_mesh.h"
+#include "scene/object.h"
 
 namespace Vernon {
 namespace Geometry {

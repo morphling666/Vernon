@@ -1,7 +1,7 @@
 #include "simulator.h"
 #include "particle.h"
 #include "rigid_body.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include <chrono>
 
 namespace Vernon {

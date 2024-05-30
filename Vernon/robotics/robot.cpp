@@ -1,6 +1,6 @@
 #include "controller/controller.h"
 #include "physics_engine/kinematics/joint.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include "urdf_loader.h"
 
 namespace Vernon {

@@ -1,6 +1,6 @@
 #include "draw.h"
 #include "geometry/arrow.h"
-#include "scene.h"
+#include "scene/scene.h"
 
 namespace Vernon {
 

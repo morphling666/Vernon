@@ -1,15 +1,10 @@
 #include "geometry/common/boundbox.h"
+#include <gtest/gtest.h>
 #include <iostream>
 using namespace Vernon::Geometry;
 using namespace std;
-class TestImpl {
-public:
-    ~TestImpl() { dtor(); }
-    void *ptr;
-    std::function<void()> dtor;
-};
 
-int main() {
+TEST(BoundTest, AxisAlignedBoxAndSphereBox) {
     // vector test
     std::vector<Eigen::Vector3f> vertices(3, Eigen::Vector3f::Zero());
     vertices[0] = Eigen::Vector3f::Zero();
@@ -30,9 +25,4 @@ int main() {
     std::cout << "aabb maxvertex=" << aabb_for_map.maxVertex() << std::endl;
     SphereBoundBox3f sbb_for_map(vertice_map.begin(), vertice_map.end(), [](auto it) { return it->second; });
     std::cout << "sbb radius=" << sbb_for_map.radius() << std::endl;
-    std::unique_ptr<TestImpl> impl = std::make_unique<TestImpl>();
-    BoundBox3f *aabb3f = new BoundBox3f(vertices.begin(), vertices.end());
-    impl->ptr = aabb3f;
-    impl->dtor = [aabb3f]() { delete aabb3f; };
-    return 0;
 }
