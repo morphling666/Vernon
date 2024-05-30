@@ -1,0 +1,228 @@
+\doxysection{Material\+Node\+Widget Class Reference}
+\hypertarget{class_material_node_widget}{}\label{class_material_node_widget}\index{MaterialNodeWidget@{MaterialNodeWidget}}
+
+
+{\ttfamily \#include $<$editor\+\_\+widget.\+h$>$}
+
+Inheritance diagram for Material\+Node\+Widget\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_material_node_widget}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_material_node_widget_a4e2c23fc3f518be6d22295f530302b30}{Material\+Node\+Widget}} (const QString \&tile, \mbox{\hyperlink{class_vernon_1_1_material_node}{Vernon\+::\+Material\+Node}} \texorpdfstring{$\ast$}{*}node, QWidget \texorpdfstring{$\ast$}{*}parent=nullptr)
+\item 
+void \mbox{\hyperlink{class_material_node_widget_ad059ea704553e14bdb6cccd0f7472752}{init\+Connector\+Response\+Handle}} ()
+\item 
+void \mbox{\hyperlink{class_material_node_widget_a453fefff750c821111e90b28d2720c13}{paint\+Connector}} ()
+\item 
+void \mbox{\hyperlink{class_material_node_widget_a00169f636063fb1d55a37b26a27b347f}{add\+Input\+Connector}} (const std\+::string \&cname, bool expand)
+\item 
+void \mbox{\hyperlink{class_material_node_widget_a13bf0070a2ca304422b98bcee10e65f6}{add\+Output\+Connector}} (const std\+::string \&cname, bool expand)
+\item 
+void \mbox{\hyperlink{class_material_node_widget_ad38fdeac6194e62470eefdb8ac98651d}{mouse\+Press\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_node_widget_aa0e07545bc21a09eea651c0504e0d088}{mouse\+Release\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_node_widget_aad062d1d78bd6be73acae4c6bb19417a}{mouse\+Move\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_node_widget_abbb518b5b9d94ee97158a6e1ca1ed15a}{paint\+Event}} (QPaint\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+\mbox{\hyperlink{class_material_node_widget_a54b9a0e0d9d0d5cabfcfe6548ec0df8b}{\texorpdfstring{$\sim$}{\string~}\+Material\+Node\+Widget}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_material_node_widget_a8bd4572ef8f0e26e8943a0bca09eb9da}{name}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_material_node}{Vernon\+::\+Material\+Node}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_material_node_widget_a9dae104b4267c8ce5b2265b47ec208f3}{material\+\_\+node}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_material_node_widget_a4d1d28485c1a027b1f80b2df4f3a687d}{input\+\_\+connectors}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_material_node_widget_a2d5866bbbbbaf2c55bdf62b6c3063891}{output\+\_\+connectors}}
+\item 
+QPoint \mbox{\hyperlink{class_material_node_widget_a4bed9aa21901547799d829ec02c35963}{topleft\+\_\+point}}
+\item 
+int \mbox{\hyperlink{class_material_node_widget_a7ee33d2232434de963eb77066a7a4d0c}{height\+\_\+dim}}
+\item 
+int \mbox{\hyperlink{class_material_node_widget_a354bcf4372feab722f8a541eaa3b7481}{width\+\_\+dim}}
+\item 
+int \mbox{\hyperlink{class_material_node_widget_ac2ce6ab6c03abff3c07ad28a3ff81b00}{input\+\_\+width}} = 0
+\item 
+int \mbox{\hyperlink{class_material_node_widget_a8dba730396e462f8d67f55ebc86e0ebc}{output\+\_\+width}} = 0
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+bool \mbox{\hyperlink{class_material_node_widget_afb55b6687608663c4cd5026e109a63e5}{can\+\_\+be\+\_\+expand}}
+\item 
+QRect \mbox{\hyperlink{class_material_node_widget_a1ef83ecf40c4427b6890d57c359eacd0}{expander\+\_\+region}}
+\item 
+bool \mbox{\hyperlink{class_material_node_widget_a8aa0b33ec8858e7f76f841d5483ae3fc}{is\+\_\+expand}}
+\item 
+bool \mbox{\hyperlink{class_material_node_widget_ab3c892ca632b9327f1a0c933c601674b}{is\+\_\+draged}}
+\item 
+QPoint \mbox{\hyperlink{class_material_node_widget_a5f0c62fbd7b26cc5c3e8c1e33da88b40}{mouse\+\_\+start\+\_\+point}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_material_node_widget_a4e2c23fc3f518be6d22295f530302b30}\index{MaterialNodeWidget@{MaterialNodeWidget}!MaterialNodeWidget@{MaterialNodeWidget}}
+\index{MaterialNodeWidget@{MaterialNodeWidget}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{MaterialNodeWidget()}{MaterialNodeWidget()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a4e2c23fc3f518be6d22295f530302b30} 
+Material\+Node\+Widget\+::\+Material\+Node\+Widget (\begin{DoxyParamCaption}\item[{const QString \&}]{tile}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_material_node}{Vernon\+::\+Material\+Node}} \texorpdfstring{$\ast$}{*}}]{node}{, }\item[{QWidget \texorpdfstring{$\ast$}{*}}]{parent}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [explicit]}}
+
+\Hypertarget{class_material_node_widget_a54b9a0e0d9d0d5cabfcfe6548ec0df8b}\index{MaterialNodeWidget@{MaterialNodeWidget}!````~MaterialNodeWidget@{\texorpdfstring{$\sim$}{\string~}MaterialNodeWidget}}
+\index{````~MaterialNodeWidget@{\texorpdfstring{$\sim$}{\string~}MaterialNodeWidget}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}MaterialNodeWidget()}{\string~MaterialNodeWidget()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a54b9a0e0d9d0d5cabfcfe6548ec0df8b} 
+Material\+Node\+Widget\+::\texorpdfstring{$\sim$}{\string~}\+Material\+Node\+Widget (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_material_node_widget_a00169f636063fb1d55a37b26a27b347f}\index{MaterialNodeWidget@{MaterialNodeWidget}!addInputConnector@{addInputConnector}}
+\index{addInputConnector@{addInputConnector}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{addInputConnector()}{addInputConnector()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a00169f636063fb1d55a37b26a27b347f} 
+void Material\+Node\+Widget\+::add\+Input\+Connector (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{cname}{, }\item[{bool}]{expand}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_material_node_widget_a13bf0070a2ca304422b98bcee10e65f6}\index{MaterialNodeWidget@{MaterialNodeWidget}!addOutputConnector@{addOutputConnector}}
+\index{addOutputConnector@{addOutputConnector}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{addOutputConnector()}{addOutputConnector()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a13bf0070a2ca304422b98bcee10e65f6} 
+void Material\+Node\+Widget\+::add\+Output\+Connector (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{cname}{, }\item[{bool}]{expand}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_material_node_widget_ad059ea704553e14bdb6cccd0f7472752}\index{MaterialNodeWidget@{MaterialNodeWidget}!initConnectorResponseHandle@{initConnectorResponseHandle}}
+\index{initConnectorResponseHandle@{initConnectorResponseHandle}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{initConnectorResponseHandle()}{initConnectorResponseHandle()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_ad059ea704553e14bdb6cccd0f7472752} 
+void Material\+Node\+Widget\+::init\+Connector\+Response\+Handle (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_material_node_widget_aad062d1d78bd6be73acae4c6bb19417a}\index{MaterialNodeWidget@{MaterialNodeWidget}!mouseMoveEvent@{mouseMoveEvent}}
+\index{mouseMoveEvent@{mouseMoveEvent}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{mouseMoveEvent()}{mouseMoveEvent()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_aad062d1d78bd6be73acae4c6bb19417a} 
+void Material\+Node\+Widget\+::mouse\+Move\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_node_widget_ad38fdeac6194e62470eefdb8ac98651d}\index{MaterialNodeWidget@{MaterialNodeWidget}!mousePressEvent@{mousePressEvent}}
+\index{mousePressEvent@{mousePressEvent}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{mousePressEvent()}{mousePressEvent()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_ad38fdeac6194e62470eefdb8ac98651d} 
+void Material\+Node\+Widget\+::mouse\+Press\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_node_widget_aa0e07545bc21a09eea651c0504e0d088}\index{MaterialNodeWidget@{MaterialNodeWidget}!mouseReleaseEvent@{mouseReleaseEvent}}
+\index{mouseReleaseEvent@{mouseReleaseEvent}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{mouseReleaseEvent()}{mouseReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_aa0e07545bc21a09eea651c0504e0d088} 
+void Material\+Node\+Widget\+::mouse\+Release\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_node_widget_a453fefff750c821111e90b28d2720c13}\index{MaterialNodeWidget@{MaterialNodeWidget}!paintConnector@{paintConnector}}
+\index{paintConnector@{paintConnector}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{paintConnector()}{paintConnector()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a453fefff750c821111e90b28d2720c13} 
+void Material\+Node\+Widget\+::paint\+Connector (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_material_node_widget_abbb518b5b9d94ee97158a6e1ca1ed15a}\index{MaterialNodeWidget@{MaterialNodeWidget}!paintEvent@{paintEvent}}
+\index{paintEvent@{paintEvent}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{paintEvent()}{paintEvent()}}
+{\footnotesize\ttfamily \label{class_material_node_widget_abbb518b5b9d94ee97158a6e1ca1ed15a} 
+void Material\+Node\+Widget\+::paint\+Event (\begin{DoxyParamCaption}\item[{QPaint\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_material_node_widget_afb55b6687608663c4cd5026e109a63e5}\index{MaterialNodeWidget@{MaterialNodeWidget}!can\_be\_expand@{can\_be\_expand}}
+\index{can\_be\_expand@{can\_be\_expand}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{can\_be\_expand}{can\_be\_expand}}
+{\footnotesize\ttfamily \label{class_material_node_widget_afb55b6687608663c4cd5026e109a63e5} 
+bool Material\+Node\+Widget\+::can\+\_\+be\+\_\+expand\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_node_widget_a1ef83ecf40c4427b6890d57c359eacd0}\index{MaterialNodeWidget@{MaterialNodeWidget}!expander\_region@{expander\_region}}
+\index{expander\_region@{expander\_region}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{expander\_region}{expander\_region}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a1ef83ecf40c4427b6890d57c359eacd0} 
+QRect Material\+Node\+Widget\+::expander\+\_\+region\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_node_widget_a7ee33d2232434de963eb77066a7a4d0c}\index{MaterialNodeWidget@{MaterialNodeWidget}!height\_dim@{height\_dim}}
+\index{height\_dim@{height\_dim}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{height\_dim}{height\_dim}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a7ee33d2232434de963eb77066a7a4d0c} 
+int Material\+Node\+Widget\+::height\+\_\+dim}
+
+\Hypertarget{class_material_node_widget_a4d1d28485c1a027b1f80b2df4f3a687d}\index{MaterialNodeWidget@{MaterialNodeWidget}!input\_connectors@{input\_connectors}}
+\index{input\_connectors@{input\_connectors}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{input\_connectors}{input\_connectors}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a4d1d28485c1a027b1f80b2df4f3a687d} 
+std\+::unordered\+\_\+map$<$std\+::string, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}$>$ Material\+Node\+Widget\+::input\+\_\+connectors}
+
+\Hypertarget{class_material_node_widget_ac2ce6ab6c03abff3c07ad28a3ff81b00}\index{MaterialNodeWidget@{MaterialNodeWidget}!input\_width@{input\_width}}
+\index{input\_width@{input\_width}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{input\_width}{input\_width}}
+{\footnotesize\ttfamily \label{class_material_node_widget_ac2ce6ab6c03abff3c07ad28a3ff81b00} 
+int Material\+Node\+Widget\+::input\+\_\+width = 0}
+
+\Hypertarget{class_material_node_widget_ab3c892ca632b9327f1a0c933c601674b}\index{MaterialNodeWidget@{MaterialNodeWidget}!is\_draged@{is\_draged}}
+\index{is\_draged@{is\_draged}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{is\_draged}{is\_draged}}
+{\footnotesize\ttfamily \label{class_material_node_widget_ab3c892ca632b9327f1a0c933c601674b} 
+bool Material\+Node\+Widget\+::is\+\_\+draged\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_node_widget_a8aa0b33ec8858e7f76f841d5483ae3fc}\index{MaterialNodeWidget@{MaterialNodeWidget}!is\_expand@{is\_expand}}
+\index{is\_expand@{is\_expand}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{is\_expand}{is\_expand}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a8aa0b33ec8858e7f76f841d5483ae3fc} 
+bool Material\+Node\+Widget\+::is\+\_\+expand\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_node_widget_a9dae104b4267c8ce5b2265b47ec208f3}\index{MaterialNodeWidget@{MaterialNodeWidget}!material\_node@{material\_node}}
+\index{material\_node@{material\_node}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{material\_node}{material\_node}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a9dae104b4267c8ce5b2265b47ec208f3} 
+\mbox{\hyperlink{class_vernon_1_1_material_node}{Vernon\+::\+Material\+Node}}\texorpdfstring{$\ast$}{*} Material\+Node\+Widget\+::material\+\_\+node}
+
+\Hypertarget{class_material_node_widget_a5f0c62fbd7b26cc5c3e8c1e33da88b40}\index{MaterialNodeWidget@{MaterialNodeWidget}!mouse\_start\_point@{mouse\_start\_point}}
+\index{mouse\_start\_point@{mouse\_start\_point}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{mouse\_start\_point}{mouse\_start\_point}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a5f0c62fbd7b26cc5c3e8c1e33da88b40} 
+QPoint Material\+Node\+Widget\+::mouse\+\_\+start\+\_\+point\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_node_widget_a8bd4572ef8f0e26e8943a0bca09eb9da}\index{MaterialNodeWidget@{MaterialNodeWidget}!name@{name}}
+\index{name@{name}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{name}{name}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a8bd4572ef8f0e26e8943a0bca09eb9da} 
+std\+::string Material\+Node\+Widget\+::name}
+
+\Hypertarget{class_material_node_widget_a2d5866bbbbbaf2c55bdf62b6c3063891}\index{MaterialNodeWidget@{MaterialNodeWidget}!output\_connectors@{output\_connectors}}
+\index{output\_connectors@{output\_connectors}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{output\_connectors}{output\_connectors}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a2d5866bbbbbaf2c55bdf62b6c3063891} 
+std\+::unordered\+\_\+map$<$std\+::string, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}$>$ Material\+Node\+Widget\+::output\+\_\+connectors}
+
+\Hypertarget{class_material_node_widget_a8dba730396e462f8d67f55ebc86e0ebc}\index{MaterialNodeWidget@{MaterialNodeWidget}!output\_width@{output\_width}}
+\index{output\_width@{output\_width}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{output\_width}{output\_width}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a8dba730396e462f8d67f55ebc86e0ebc} 
+int Material\+Node\+Widget\+::output\+\_\+width = 0}
+
+\Hypertarget{class_material_node_widget_a4bed9aa21901547799d829ec02c35963}\index{MaterialNodeWidget@{MaterialNodeWidget}!topleft\_point@{topleft\_point}}
+\index{topleft\_point@{topleft\_point}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{topleft\_point}{topleft\_point}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a4bed9aa21901547799d829ec02c35963} 
+QPoint Material\+Node\+Widget\+::topleft\+\_\+point}
+
+\Hypertarget{class_material_node_widget_a354bcf4372feab722f8a541eaa3b7481}\index{MaterialNodeWidget@{MaterialNodeWidget}!width\_dim@{width\_dim}}
+\index{width\_dim@{width\_dim}!MaterialNodeWidget@{MaterialNodeWidget}}
+\doxysubsubsection{\texorpdfstring{width\_dim}{width\_dim}}
+{\footnotesize\ttfamily \label{class_material_node_widget_a354bcf4372feab722f8a541eaa3b7481} 
+int Material\+Node\+Widget\+::width\+\_\+dim}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{editor__widget_8h}{editor\+\_\+widget.\+h}}\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{editor__widget_8cpp}{editor\+\_\+widget.\+cpp}}\end{DoxyCompactItemize}

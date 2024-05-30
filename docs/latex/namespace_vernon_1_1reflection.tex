@@ -1,0 +1,74 @@
+\doxysection{Vernon\+::reflection Namespace Reference}
+\hypertarget{namespace_vernon_1_1reflection}{}\label{namespace_vernon_1_1reflection}\index{Vernon::reflection@{Vernon::reflection}}
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base}{Base}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base_list}{Base\+List}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_elem_list}{Elem\+List}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field}{Field}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field_list}{Field\+List}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_key_value}{Key\+Value}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property}{Property}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property_list}{Property\+List}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Type\+Info\+Base}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename L , typename Func , typename R $>$ }\\constexpr auto \mbox{\hyperlink{namespace_vernon_1_1reflection_a667b4f7d8ca8a78e31fe14f45fdae0a3}{Acc}} (const L \&, Func \&\&, R r, std\+::index\+\_\+sequence$<$$>$)
+\item 
+{\footnotesize template$<$typename L , typename Func , typename R , std\+::size\+\_\+t N0, std\+::size\+\_\+t... Ns$>$ }\\constexpr auto \mbox{\hyperlink{namespace_vernon_1_1reflection_a8e126a58928d529a2bc509590d1cc180}{Acc}} (const L \&l, Func \&\&f, R r, std\+::index\+\_\+sequence$<$ N0, Ns... $>$)
+\item 
+{\footnotesize template$<$std\+::size\+\_\+t D, typename T , typename R , typename F $>$ }\\constexpr auto \mbox{\hyperlink{namespace_vernon_1_1reflection_a07a1361848ddda972d97b9df09de7730}{DFS\+\_\+\+Acc}} (T t, F \&\&f, R r)
+\item 
+{\footnotesize template$<$typename T , typename U , typename F $>$ }\\constexpr void \mbox{\hyperlink{namespace_vernon_1_1reflection_a7063c793afb97317f43ba5c95c30691b}{for\+Each\+Non\+Virtual\+Var}} (T, U \&\&u, F \&\&f)
+\item 
+{\footnotesize template$<$typename T , typename F $>$ }\\constexpr void \mbox{\hyperlink{namespace_vernon_1_1reflection_a6d60affcfa98ad87c0ba72034c8aea4c}{for\+Each\+Non\+Virtual\+Member}} (T, F \&\&f)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Function Documentation}
+\Hypertarget{namespace_vernon_1_1reflection_a667b4f7d8ca8a78e31fe14f45fdae0a3}\index{Vernon::reflection@{Vernon::reflection}!Acc@{Acc}}
+\index{Acc@{Acc}!Vernon::reflection@{Vernon::reflection}}
+\doxysubsubsection{\texorpdfstring{Acc()}{Acc()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1reflection_a667b4f7d8ca8a78e31fe14f45fdae0a3} 
+template$<$typename L , typename Func , typename R $>$ \\
+auto Vernon\+::reflection\+::\+Acc (\begin{DoxyParamCaption}\item[{const L \&}]{}{, }\item[{Func \&\&}]{}{, }\item[{R}]{r}{, }\item[{std\+::index\+\_\+sequence$<$$>$}]{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [constexpr]}}
+
+\Hypertarget{namespace_vernon_1_1reflection_a8e126a58928d529a2bc509590d1cc180}\index{Vernon::reflection@{Vernon::reflection}!Acc@{Acc}}
+\index{Acc@{Acc}!Vernon::reflection@{Vernon::reflection}}
+\doxysubsubsection{\texorpdfstring{Acc()}{Acc()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1reflection_a8e126a58928d529a2bc509590d1cc180} 
+template$<$typename L , typename Func , typename R , std\+::size\+\_\+t N0, std\+::size\+\_\+t... Ns$>$ \\
+auto Vernon\+::reflection\+::\+Acc (\begin{DoxyParamCaption}\item[{const L \&}]{l}{, }\item[{Func \&\&}]{f}{, }\item[{R}]{r}{, }\item[{std\+::index\+\_\+sequence$<$ N0, Ns... $>$}]{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [constexpr]}}
+
+\Hypertarget{namespace_vernon_1_1reflection_a07a1361848ddda972d97b9df09de7730}\index{Vernon::reflection@{Vernon::reflection}!DFS\_Acc@{DFS\_Acc}}
+\index{DFS\_Acc@{DFS\_Acc}!Vernon::reflection@{Vernon::reflection}}
+\doxysubsubsection{\texorpdfstring{DFS\_Acc()}{DFS\_Acc()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1reflection_a07a1361848ddda972d97b9df09de7730} 
+template$<$std\+::size\+\_\+t D, typename T , typename R , typename F $>$ \\
+auto Vernon\+::reflection\+::\+DFS\+\_\+\+Acc (\begin{DoxyParamCaption}\item[{T}]{t}{, }\item[{F \&\&}]{f}{, }\item[{R}]{r}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [constexpr]}}
+
+\Hypertarget{namespace_vernon_1_1reflection_a6d60affcfa98ad87c0ba72034c8aea4c}\index{Vernon::reflection@{Vernon::reflection}!forEachNonVirtualMember@{forEachNonVirtualMember}}
+\index{forEachNonVirtualMember@{forEachNonVirtualMember}!Vernon::reflection@{Vernon::reflection}}
+\doxysubsubsection{\texorpdfstring{forEachNonVirtualMember()}{forEachNonVirtualMember()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1reflection_a6d60affcfa98ad87c0ba72034c8aea4c} 
+template$<$typename T , typename F $>$ \\
+void Vernon\+::reflection\+::for\+Each\+Non\+Virtual\+Member (\begin{DoxyParamCaption}\item[{T}]{}{, }\item[{F \&\&}]{f}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [constexpr]}}
+
+\Hypertarget{namespace_vernon_1_1reflection_a7063c793afb97317f43ba5c95c30691b}\index{Vernon::reflection@{Vernon::reflection}!forEachNonVirtualVar@{forEachNonVirtualVar}}
+\index{forEachNonVirtualVar@{forEachNonVirtualVar}!Vernon::reflection@{Vernon::reflection}}
+\doxysubsubsection{\texorpdfstring{forEachNonVirtualVar()}{forEachNonVirtualVar()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1reflection_a7063c793afb97317f43ba5c95c30691b} 
+template$<$typename T , typename U , typename F $>$ \\
+void Vernon\+::reflection\+::for\+Each\+Non\+Virtual\+Var (\begin{DoxyParamCaption}\item[{T}]{}{, }\item[{U \&\&}]{u}{, }\item[{F \&\&}]{f}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [constexpr]}}
+

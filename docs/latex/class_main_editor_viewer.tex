@@ -1,0 +1,457 @@
+\doxysection{Main\+Editor\+Viewer Class Reference}
+\hypertarget{class_main_editor_viewer}{}\label{class_main_editor_viewer}\index{MainEditorViewer@{MainEditorViewer}}
+
+
+{\ttfamily \#include $<$main\+\_\+editor\+\_\+viewer.\+h$>$}
+
+Inheritance diagram for Main\+Editor\+Viewer\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_main_editor_viewer}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_main_editor_viewer_a8825adc5c38308057c28f65bccec58cf}{Main\+Editor\+Viewer}} (\mbox{\hyperlink{class_vernon_1_1_main_editor_proxy}{Vernon\+::\+Main\+Editor\+Proxy}} \&proxy\+\_\+, QWidget \texorpdfstring{$\ast$}{*}parent=nullptr)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a6d21486b1f93c90204f9ebbc175069ee}{initialize\+GL}} () override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_aa7b0bf4e7754f98dab8106b69cffc5bb}{paint\+GL}} () override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a1ef8dd0be59d3db18f287ccc130fcf88}{resize\+GL}} (int w, int h) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_aec20641f7af85979a01e8617b1155c6a}{mouse\+Press\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a6de91cabc244398649352e59e3abe44f}{mouse\+Release\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_adf31dcbf61d47c043d07cef706455aa3}{mouse\+Move\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a9cfb05b609fc16256c568d771c6d6b4d}{wheel\+Event}} (QWheel\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a62206cb3494fd0700fde0ae18ece4278}{key\+Press\+Event}} (QKey\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_abc25b350670da5c376e710a1eafb1a33}{key\+Release\+Event}} (QKey\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_ac961977b097e4d4e45e486ee5c1910b5}{paint\+Event}} (QPaint\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a9104b74f6129d97a747c39a36797e93b}{context\+Menu\+Event}} (QContext\+Menu\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Vernon\+::\+Geometry\+::\+Object}} $>$ $>$ \& \mbox{\hyperlink{class_main_editor_viewer_afc3efc5012165c38ef7abf4a4642c035}{get\+Objects}} ()
+\item 
+virtual \mbox{\hyperlink{class_main_editor_viewer_a7cd5fb863697bfee434183b6654a1edb}{\texorpdfstring{$\sim$}{\string~}\+Main\+Editor\+Viewer}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a2d32989c0b5d93089252603861307ad9}{load\+Object}} (std\+::string \&filename)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_aaa57ebc50408c35380c78d56c98a4913}{set\+Render\+Mode}} (int mode)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_aa2094960c81f34e1b18116938f169086}{reconstruct\+\_\+mesh}} (std\+::string \&points\+\_\+cloud\+\_\+file)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a97d51febfd5dc135a71f758f2a4ff484}{load\+\_\+gltf}} (std\+::string \&gltf\+\_\+file)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a94c2015279274e7b13c6a1464d0947bd}{get\+\_\+uvmap}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_ae0c939a054073c01f69115f133601b4f}{set\+\_\+delaunay}} (bool is\+\_\+displayed)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a7a9a3fd0929ee1b458b44a6e8d36e11a}{set\+\_\+voronoi}} (bool is\+\_\+displayed)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a52d20abc04fb66636e094d2f93453e3f}{set\+\_\+points\+\_\+count}} (int count)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a811d8716b7516a212f0f833ba3c174ae}{set\+\_\+smooth\+\_\+level}} (int level, bool is\+\_\+global)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a91890774b1c3a75827bf0d604bbdab89}{set\+\_\+subdivision\+\_\+level}} (int level)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_ab82aa4e34394e0307a0d4f9f7fec3c7b}{set\+\_\+level\+\_\+of\+\_\+detail}} (int level)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a3955947c865da94f40cf15ddfafa81d7}{generate\+\_\+sphere}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a55157cfad7c7b6726f7b7ded4394f58c}{generate\+\_\+cube}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_aa5d73b080688067fe4760b2194fa2467}{generate\+\_\+plane}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_af551e3690f5774034c3bdbdc7989069f}{status\+\_\+update}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a742b60e83ed216c176a461060b72bc6e}{simulation\+\_\+start}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a2cb9de3120aa57da08c14c57724c23ef}{simulation\+\_\+reset}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a685de9631d5b3bb376b2be1937cad929}{material\+\_\+apply}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_ab274dea40fec701ad44bfb76c72141d3}{material\+\_\+reset}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_ae3a8cddd482a956c774cd43b940549cf}{property\+\_\+apply}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_afa363393bd10a18d2869e58a29b0c304}{property\+\_\+reset}} ()
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_ad4295d3eeba32f5b744891cefec7974c}{set\+\_\+render\+\_\+option}} (bool enable\+\_\+\+GI)
+\item 
+void \mbox{\hyperlink{class_main_editor_viewer_a1b16ea7265058a865b1719980c0ebb90}{active\+\_\+stroke}} (\mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142}{Vernon\+::\+Stroke\+Type}} type)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_main_editor_proxy}{Vernon\+::\+Main\+Editor\+Proxy}} \& \mbox{\hyperlink{class_main_editor_viewer_acc55da9edc383c7eb6a2eedf3dd7d5b2}{proxy}}
+\item 
+bool \mbox{\hyperlink{class_main_editor_viewer_ad94de2e3a7f1076a29c3d5de15f85775}{active}} = false
+\item 
+unsigned long long \mbox{\hyperlink{class_main_editor_viewer_aa84a3570a19283ea0e4dd0eb55292fa9}{timestamp}} = 0
+\item 
+float \mbox{\hyperlink{class_main_editor_viewer_a09e43ea21cc4de7308856e0684334385}{time\+\_\+stamp}} = 0.\+0f
+\item 
+unsigned long long \mbox{\hyperlink{class_main_editor_viewer_ae4ec000546a3e516a904d3e91586215b}{prev\+\_\+timpstamp}} = 0
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi}{Vernon\+::\+Geometry\+::\+Voronoi}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_main_editor_viewer_a4760e50bd0b83c2b2f91c1487bd1d5d6}{voro}}
+\item 
+QPointF \mbox{\hyperlink{class_main_editor_viewer_a14999bfe79532abce44ecc0b0d8202fc}{press\+\_\+pos}}
+\item 
+QPointF \mbox{\hyperlink{class_main_editor_viewer_aa4f2a4df5d48c78063c3cf50a8cf771e}{move\+\_\+pos}}
+\item 
+QPointF \mbox{\hyperlink{class_main_editor_viewer_ae5653a82b74d9fb7f2bd316ff8e145d0}{release\+\_\+pos}}
+\item 
+bool \mbox{\hyperlink{class_main_editor_viewer_aa86b53393b32f0bb05e9784afef6bc58}{left\+\_\+drag}} = false
+\item 
+bool \mbox{\hyperlink{class_main_editor_viewer_ad1400c240c48cb2500bb982ff30b6bf9}{right\+\_\+drag}} = false
+\item 
+bool \mbox{\hyperlink{class_main_editor_viewer_a33a24df1230ea5673443b365083422da}{left\+\_\+right\+\_\+drag}} = false
+\item 
+QTimer \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_main_editor_viewer_a68cb4db40c2d331dd5b38c19b30be15a}{timer}}
+\item 
+\mbox{\hyperlink{class_render_thread}{Render\+Thread}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_main_editor_viewer_af5812fedcc5ca8a0e89ea5b1005d5e33}{render\+\_\+thread}}
+\item 
+QMenu \mbox{\hyperlink{class_main_editor_viewer_a48012e0004c21b6547c9447a085e7dc0}{menu}}
+\item 
+bool \mbox{\hyperlink{class_main_editor_viewer_a5c0879780ec72692f26397e3ab0c441a}{is\+\_\+run}} = false
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_main_editor_viewer_a8825adc5c38308057c28f65bccec58cf}\index{MainEditorViewer@{MainEditorViewer}!MainEditorViewer@{MainEditorViewer}}
+\index{MainEditorViewer@{MainEditorViewer}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{MainEditorViewer()}{MainEditorViewer()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a8825adc5c38308057c28f65bccec58cf} 
+Main\+Editor\+Viewer\+::\+Main\+Editor\+Viewer (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_main_editor_proxy}{Vernon\+::\+Main\+Editor\+Proxy}} \&}]{proxy\+\_\+}{, }\item[{QWidget \texorpdfstring{$\ast$}{*}}]{parent}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [explicit]}}
+
+\Hypertarget{class_main_editor_viewer_a7cd5fb863697bfee434183b6654a1edb}\index{MainEditorViewer@{MainEditorViewer}!````~MainEditorViewer@{\texorpdfstring{$\sim$}{\string~}MainEditorViewer}}
+\index{````~MainEditorViewer@{\texorpdfstring{$\sim$}{\string~}MainEditorViewer}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}MainEditorViewer()}{\string~MainEditorViewer()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a7cd5fb863697bfee434183b6654a1edb} 
+Main\+Editor\+Viewer\+::\texorpdfstring{$\sim$}{\string~}\+Main\+Editor\+Viewer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_main_editor_viewer_a1b16ea7265058a865b1719980c0ebb90}\index{MainEditorViewer@{MainEditorViewer}!active\_stroke@{active\_stroke}}
+\index{active\_stroke@{active\_stroke}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{active\_stroke()}{active\_stroke()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a1b16ea7265058a865b1719980c0ebb90} 
+void Main\+Editor\+Viewer\+::active\+\_\+stroke (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142}{Vernon\+::\+Stroke\+Type}}}]{type}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a9104b74f6129d97a747c39a36797e93b}\index{MainEditorViewer@{MainEditorViewer}!contextMenuEvent@{contextMenuEvent}}
+\index{contextMenuEvent@{contextMenuEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{contextMenuEvent()}{contextMenuEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a9104b74f6129d97a747c39a36797e93b} 
+void Main\+Editor\+Viewer\+::context\+Menu\+Event (\begin{DoxyParamCaption}\item[{QContext\+Menu\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_a55157cfad7c7b6726f7b7ded4394f58c}\index{MainEditorViewer@{MainEditorViewer}!generate\_cube@{generate\_cube}}
+\index{generate\_cube@{generate\_cube}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{generate\_cube()}{generate\_cube()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a55157cfad7c7b6726f7b7ded4394f58c} 
+void Main\+Editor\+Viewer\+::generate\+\_\+cube (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_aa5d73b080688067fe4760b2194fa2467}\index{MainEditorViewer@{MainEditorViewer}!generate\_plane@{generate\_plane}}
+\index{generate\_plane@{generate\_plane}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{generate\_plane()}{generate\_plane()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aa5d73b080688067fe4760b2194fa2467} 
+void Main\+Editor\+Viewer\+::generate\+\_\+plane (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a3955947c865da94f40cf15ddfafa81d7}\index{MainEditorViewer@{MainEditorViewer}!generate\_sphere@{generate\_sphere}}
+\index{generate\_sphere@{generate\_sphere}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{generate\_sphere()}{generate\_sphere()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a3955947c865da94f40cf15ddfafa81d7} 
+void Main\+Editor\+Viewer\+::generate\+\_\+sphere (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a94c2015279274e7b13c6a1464d0947bd}\index{MainEditorViewer@{MainEditorViewer}!get\_uvmap@{get\_uvmap}}
+\index{get\_uvmap@{get\_uvmap}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{get\_uvmap()}{get\_uvmap()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a94c2015279274e7b13c6a1464d0947bd} 
+void Main\+Editor\+Viewer\+::get\+\_\+uvmap (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_afc3efc5012165c38ef7abf4a4642c035}\index{MainEditorViewer@{MainEditorViewer}!getObjects@{getObjects}}
+\index{getObjects@{getObjects}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{getObjects()}{getObjects()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_afc3efc5012165c38ef7abf4a4642c035} 
+std\+::unordered\+\_\+map$<$ int, std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Vernon\+::\+Geometry\+::\+Object}} $>$ $>$ \& Main\+Editor\+Viewer\+::get\+Objects (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_main_editor_viewer_a6d21486b1f93c90204f9ebbc175069ee}\index{MainEditorViewer@{MainEditorViewer}!initializeGL@{initializeGL}}
+\index{initializeGL@{initializeGL}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{initializeGL()}{initializeGL()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a6d21486b1f93c90204f9ebbc175069ee} 
+void Main\+Editor\+Viewer\+::initialize\+GL (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_a62206cb3494fd0700fde0ae18ece4278}\index{MainEditorViewer@{MainEditorViewer}!keyPressEvent@{keyPressEvent}}
+\index{keyPressEvent@{keyPressEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{keyPressEvent()}{keyPressEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a62206cb3494fd0700fde0ae18ece4278} 
+void Main\+Editor\+Viewer\+::key\+Press\+Event (\begin{DoxyParamCaption}\item[{QKey\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_abc25b350670da5c376e710a1eafb1a33}\index{MainEditorViewer@{MainEditorViewer}!keyReleaseEvent@{keyReleaseEvent}}
+\index{keyReleaseEvent@{keyReleaseEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{keyReleaseEvent()}{keyReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_abc25b350670da5c376e710a1eafb1a33} 
+void Main\+Editor\+Viewer\+::key\+Release\+Event (\begin{DoxyParamCaption}\item[{QKey\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_a97d51febfd5dc135a71f758f2a4ff484}\index{MainEditorViewer@{MainEditorViewer}!load\_gltf@{load\_gltf}}
+\index{load\_gltf@{load\_gltf}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{load\_gltf()}{load\_gltf()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a97d51febfd5dc135a71f758f2a4ff484} 
+void Main\+Editor\+Viewer\+::load\+\_\+gltf (\begin{DoxyParamCaption}\item[{std\+::string \&}]{gltf\+\_\+file}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a2d32989c0b5d93089252603861307ad9}\index{MainEditorViewer@{MainEditorViewer}!loadObject@{loadObject}}
+\index{loadObject@{loadObject}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{loadObject()}{loadObject()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a2d32989c0b5d93089252603861307ad9} 
+void Main\+Editor\+Viewer\+::load\+Object (\begin{DoxyParamCaption}\item[{std\+::string \&}]{filename}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a685de9631d5b3bb376b2be1937cad929}\index{MainEditorViewer@{MainEditorViewer}!material\_apply@{material\_apply}}
+\index{material\_apply@{material\_apply}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{material\_apply()}{material\_apply()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a685de9631d5b3bb376b2be1937cad929} 
+void Main\+Editor\+Viewer\+::material\+\_\+apply (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_ab274dea40fec701ad44bfb76c72141d3}\index{MainEditorViewer@{MainEditorViewer}!material\_reset@{material\_reset}}
+\index{material\_reset@{material\_reset}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{material\_reset()}{material\_reset()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ab274dea40fec701ad44bfb76c72141d3} 
+void Main\+Editor\+Viewer\+::material\+\_\+reset (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_adf31dcbf61d47c043d07cef706455aa3}\index{MainEditorViewer@{MainEditorViewer}!mouseMoveEvent@{mouseMoveEvent}}
+\index{mouseMoveEvent@{mouseMoveEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{mouseMoveEvent()}{mouseMoveEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_adf31dcbf61d47c043d07cef706455aa3} 
+void Main\+Editor\+Viewer\+::mouse\+Move\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_aec20641f7af85979a01e8617b1155c6a}\index{MainEditorViewer@{MainEditorViewer}!mousePressEvent@{mousePressEvent}}
+\index{mousePressEvent@{mousePressEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{mousePressEvent()}{mousePressEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aec20641f7af85979a01e8617b1155c6a} 
+void Main\+Editor\+Viewer\+::mouse\+Press\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_a6de91cabc244398649352e59e3abe44f}\index{MainEditorViewer@{MainEditorViewer}!mouseReleaseEvent@{mouseReleaseEvent}}
+\index{mouseReleaseEvent@{mouseReleaseEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{mouseReleaseEvent()}{mouseReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a6de91cabc244398649352e59e3abe44f} 
+void Main\+Editor\+Viewer\+::mouse\+Release\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_ac961977b097e4d4e45e486ee5c1910b5}\index{MainEditorViewer@{MainEditorViewer}!paintEvent@{paintEvent}}
+\index{paintEvent@{paintEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{paintEvent()}{paintEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ac961977b097e4d4e45e486ee5c1910b5} 
+void Main\+Editor\+Viewer\+::paint\+Event (\begin{DoxyParamCaption}\item[{QPaint\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_aa7b0bf4e7754f98dab8106b69cffc5bb}\index{MainEditorViewer@{MainEditorViewer}!paintGL@{paintGL}}
+\index{paintGL@{paintGL}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{paintGL()}{paintGL()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aa7b0bf4e7754f98dab8106b69cffc5bb} 
+void Main\+Editor\+Viewer\+::paint\+GL (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_ae3a8cddd482a956c774cd43b940549cf}\index{MainEditorViewer@{MainEditorViewer}!property\_apply@{property\_apply}}
+\index{property\_apply@{property\_apply}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{property\_apply()}{property\_apply()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ae3a8cddd482a956c774cd43b940549cf} 
+void Main\+Editor\+Viewer\+::property\+\_\+apply (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_afa363393bd10a18d2869e58a29b0c304}\index{MainEditorViewer@{MainEditorViewer}!property\_reset@{property\_reset}}
+\index{property\_reset@{property\_reset}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{property\_reset()}{property\_reset()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_afa363393bd10a18d2869e58a29b0c304} 
+void Main\+Editor\+Viewer\+::property\+\_\+reset (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_aa2094960c81f34e1b18116938f169086}\index{MainEditorViewer@{MainEditorViewer}!reconstruct\_mesh@{reconstruct\_mesh}}
+\index{reconstruct\_mesh@{reconstruct\_mesh}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{reconstruct\_mesh()}{reconstruct\_mesh()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aa2094960c81f34e1b18116938f169086} 
+void Main\+Editor\+Viewer\+::reconstruct\+\_\+mesh (\begin{DoxyParamCaption}\item[{std\+::string \&}]{points\+\_\+cloud\+\_\+file}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a1ef8dd0be59d3db18f287ccc130fcf88}\index{MainEditorViewer@{MainEditorViewer}!resizeGL@{resizeGL}}
+\index{resizeGL@{resizeGL}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{resizeGL()}{resizeGL()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a1ef8dd0be59d3db18f287ccc130fcf88} 
+void Main\+Editor\+Viewer\+::resize\+GL (\begin{DoxyParamCaption}\item[{int}]{w}{, }\item[{int}]{h}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_main_editor_viewer_ae0c939a054073c01f69115f133601b4f}\index{MainEditorViewer@{MainEditorViewer}!set\_delaunay@{set\_delaunay}}
+\index{set\_delaunay@{set\_delaunay}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_delaunay()}{set\_delaunay()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ae0c939a054073c01f69115f133601b4f} 
+void Main\+Editor\+Viewer\+::set\+\_\+delaunay (\begin{DoxyParamCaption}\item[{bool}]{is\+\_\+displayed}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_ab82aa4e34394e0307a0d4f9f7fec3c7b}\index{MainEditorViewer@{MainEditorViewer}!set\_level\_of\_detail@{set\_level\_of\_detail}}
+\index{set\_level\_of\_detail@{set\_level\_of\_detail}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_level\_of\_detail()}{set\_level\_of\_detail()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ab82aa4e34394e0307a0d4f9f7fec3c7b} 
+void Main\+Editor\+Viewer\+::set\+\_\+level\+\_\+of\+\_\+detail (\begin{DoxyParamCaption}\item[{int}]{level}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a52d20abc04fb66636e094d2f93453e3f}\index{MainEditorViewer@{MainEditorViewer}!set\_points\_count@{set\_points\_count}}
+\index{set\_points\_count@{set\_points\_count}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_points\_count()}{set\_points\_count()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a52d20abc04fb66636e094d2f93453e3f} 
+void Main\+Editor\+Viewer\+::set\+\_\+points\+\_\+count (\begin{DoxyParamCaption}\item[{int}]{count}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_ad4295d3eeba32f5b744891cefec7974c}\index{MainEditorViewer@{MainEditorViewer}!set\_render\_option@{set\_render\_option}}
+\index{set\_render\_option@{set\_render\_option}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_render\_option()}{set\_render\_option()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ad4295d3eeba32f5b744891cefec7974c} 
+void Main\+Editor\+Viewer\+::set\+\_\+render\+\_\+option (\begin{DoxyParamCaption}\item[{bool}]{enable\+\_\+\+GI}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a811d8716b7516a212f0f833ba3c174ae}\index{MainEditorViewer@{MainEditorViewer}!set\_smooth\_level@{set\_smooth\_level}}
+\index{set\_smooth\_level@{set\_smooth\_level}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_smooth\_level()}{set\_smooth\_level()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a811d8716b7516a212f0f833ba3c174ae} 
+void Main\+Editor\+Viewer\+::set\+\_\+smooth\+\_\+level (\begin{DoxyParamCaption}\item[{int}]{level}{, }\item[{bool}]{is\+\_\+global}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a91890774b1c3a75827bf0d604bbdab89}\index{MainEditorViewer@{MainEditorViewer}!set\_subdivision\_level@{set\_subdivision\_level}}
+\index{set\_subdivision\_level@{set\_subdivision\_level}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_subdivision\_level()}{set\_subdivision\_level()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a91890774b1c3a75827bf0d604bbdab89} 
+void Main\+Editor\+Viewer\+::set\+\_\+subdivision\+\_\+level (\begin{DoxyParamCaption}\item[{int}]{level}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a7a9a3fd0929ee1b458b44a6e8d36e11a}\index{MainEditorViewer@{MainEditorViewer}!set\_voronoi@{set\_voronoi}}
+\index{set\_voronoi@{set\_voronoi}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{set\_voronoi()}{set\_voronoi()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a7a9a3fd0929ee1b458b44a6e8d36e11a} 
+void Main\+Editor\+Viewer\+::set\+\_\+voronoi (\begin{DoxyParamCaption}\item[{bool}]{is\+\_\+displayed}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_aaa57ebc50408c35380c78d56c98a4913}\index{MainEditorViewer@{MainEditorViewer}!setRenderMode@{setRenderMode}}
+\index{setRenderMode@{setRenderMode}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{setRenderMode()}{setRenderMode()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aaa57ebc50408c35380c78d56c98a4913} 
+void Main\+Editor\+Viewer\+::set\+Render\+Mode (\begin{DoxyParamCaption}\item[{int}]{mode}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a2cb9de3120aa57da08c14c57724c23ef}\index{MainEditorViewer@{MainEditorViewer}!simulation\_reset@{simulation\_reset}}
+\index{simulation\_reset@{simulation\_reset}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{simulation\_reset()}{simulation\_reset()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a2cb9de3120aa57da08c14c57724c23ef} 
+void Main\+Editor\+Viewer\+::simulation\+\_\+reset (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a742b60e83ed216c176a461060b72bc6e}\index{MainEditorViewer@{MainEditorViewer}!simulation\_start@{simulation\_start}}
+\index{simulation\_start@{simulation\_start}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{simulation\_start()}{simulation\_start()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a742b60e83ed216c176a461060b72bc6e} 
+void Main\+Editor\+Viewer\+::simulation\+\_\+start (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_af551e3690f5774034c3bdbdc7989069f}\index{MainEditorViewer@{MainEditorViewer}!status\_update@{status\_update}}
+\index{status\_update@{status\_update}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{status\_update()}{status\_update()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_af551e3690f5774034c3bdbdc7989069f} 
+void Main\+Editor\+Viewer\+::status\+\_\+update (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_main_editor_viewer_a9cfb05b609fc16256c568d771c6d6b4d}\index{MainEditorViewer@{MainEditorViewer}!wheelEvent@{wheelEvent}}
+\index{wheelEvent@{wheelEvent}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{wheelEvent()}{wheelEvent()}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a9cfb05b609fc16256c568d771c6d6b4d} 
+void Main\+Editor\+Viewer\+::wheel\+Event (\begin{DoxyParamCaption}\item[{QWheel\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_main_editor_viewer_ad94de2e3a7f1076a29c3d5de15f85775}\index{MainEditorViewer@{MainEditorViewer}!active@{active}}
+\index{active@{active}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{active}{active}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ad94de2e3a7f1076a29c3d5de15f85775} 
+bool Main\+Editor\+Viewer\+::active = false}
+
+\Hypertarget{class_main_editor_viewer_a5c0879780ec72692f26397e3ab0c441a}\index{MainEditorViewer@{MainEditorViewer}!is\_run@{is\_run}}
+\index{is\_run@{is\_run}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{is\_run}{is\_run}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a5c0879780ec72692f26397e3ab0c441a} 
+bool Main\+Editor\+Viewer\+::is\+\_\+run = false}
+
+\Hypertarget{class_main_editor_viewer_aa86b53393b32f0bb05e9784afef6bc58}\index{MainEditorViewer@{MainEditorViewer}!left\_drag@{left\_drag}}
+\index{left\_drag@{left\_drag}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{left\_drag}{left\_drag}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aa86b53393b32f0bb05e9784afef6bc58} 
+bool Main\+Editor\+Viewer\+::left\+\_\+drag = false}
+
+\Hypertarget{class_main_editor_viewer_a33a24df1230ea5673443b365083422da}\index{MainEditorViewer@{MainEditorViewer}!left\_right\_drag@{left\_right\_drag}}
+\index{left\_right\_drag@{left\_right\_drag}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{left\_right\_drag}{left\_right\_drag}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a33a24df1230ea5673443b365083422da} 
+bool Main\+Editor\+Viewer\+::left\+\_\+right\+\_\+drag = false}
+
+\Hypertarget{class_main_editor_viewer_a48012e0004c21b6547c9447a085e7dc0}\index{MainEditorViewer@{MainEditorViewer}!menu@{menu}}
+\index{menu@{menu}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{menu}{menu}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a48012e0004c21b6547c9447a085e7dc0} 
+QMenu Main\+Editor\+Viewer\+::menu}
+
+\Hypertarget{class_main_editor_viewer_aa4f2a4df5d48c78063c3cf50a8cf771e}\index{MainEditorViewer@{MainEditorViewer}!move\_pos@{move\_pos}}
+\index{move\_pos@{move\_pos}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{move\_pos}{move\_pos}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aa4f2a4df5d48c78063c3cf50a8cf771e} 
+QPointF Main\+Editor\+Viewer\+::move\+\_\+pos}
+
+\Hypertarget{class_main_editor_viewer_a14999bfe79532abce44ecc0b0d8202fc}\index{MainEditorViewer@{MainEditorViewer}!press\_pos@{press\_pos}}
+\index{press\_pos@{press\_pos}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{press\_pos}{press\_pos}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a14999bfe79532abce44ecc0b0d8202fc} 
+QPointF Main\+Editor\+Viewer\+::press\+\_\+pos}
+
+\Hypertarget{class_main_editor_viewer_ae4ec000546a3e516a904d3e91586215b}\index{MainEditorViewer@{MainEditorViewer}!prev\_timpstamp@{prev\_timpstamp}}
+\index{prev\_timpstamp@{prev\_timpstamp}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{prev\_timpstamp}{prev\_timpstamp}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ae4ec000546a3e516a904d3e91586215b} 
+unsigned long long Main\+Editor\+Viewer\+::prev\+\_\+timpstamp = 0}
+
+\Hypertarget{class_main_editor_viewer_acc55da9edc383c7eb6a2eedf3dd7d5b2}\index{MainEditorViewer@{MainEditorViewer}!proxy@{proxy}}
+\index{proxy@{proxy}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{proxy}{proxy}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_acc55da9edc383c7eb6a2eedf3dd7d5b2} 
+\mbox{\hyperlink{class_vernon_1_1_main_editor_proxy}{Vernon\+::\+Main\+Editor\+Proxy}}\& Main\+Editor\+Viewer\+::proxy}
+
+\Hypertarget{class_main_editor_viewer_ae5653a82b74d9fb7f2bd316ff8e145d0}\index{MainEditorViewer@{MainEditorViewer}!release\_pos@{release\_pos}}
+\index{release\_pos@{release\_pos}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{release\_pos}{release\_pos}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ae5653a82b74d9fb7f2bd316ff8e145d0} 
+QPointF Main\+Editor\+Viewer\+::release\+\_\+pos}
+
+\Hypertarget{class_main_editor_viewer_af5812fedcc5ca8a0e89ea5b1005d5e33}\index{MainEditorViewer@{MainEditorViewer}!render\_thread@{render\_thread}}
+\index{render\_thread@{render\_thread}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{render\_thread}{render\_thread}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_af5812fedcc5ca8a0e89ea5b1005d5e33} 
+\mbox{\hyperlink{class_render_thread}{Render\+Thread}}\texorpdfstring{$\ast$}{*} Main\+Editor\+Viewer\+::render\+\_\+thread}
+
+\Hypertarget{class_main_editor_viewer_ad1400c240c48cb2500bb982ff30b6bf9}\index{MainEditorViewer@{MainEditorViewer}!right\_drag@{right\_drag}}
+\index{right\_drag@{right\_drag}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{right\_drag}{right\_drag}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_ad1400c240c48cb2500bb982ff30b6bf9} 
+bool Main\+Editor\+Viewer\+::right\+\_\+drag = false}
+
+\Hypertarget{class_main_editor_viewer_a09e43ea21cc4de7308856e0684334385}\index{MainEditorViewer@{MainEditorViewer}!time\_stamp@{time\_stamp}}
+\index{time\_stamp@{time\_stamp}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{time\_stamp}{time\_stamp}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a09e43ea21cc4de7308856e0684334385} 
+float Main\+Editor\+Viewer\+::time\+\_\+stamp = 0.\+0f}
+
+\Hypertarget{class_main_editor_viewer_a68cb4db40c2d331dd5b38c19b30be15a}\index{MainEditorViewer@{MainEditorViewer}!timer@{timer}}
+\index{timer@{timer}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{timer}{timer}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a68cb4db40c2d331dd5b38c19b30be15a} 
+QTimer\texorpdfstring{$\ast$}{*} Main\+Editor\+Viewer\+::timer}
+
+\Hypertarget{class_main_editor_viewer_aa84a3570a19283ea0e4dd0eb55292fa9}\index{MainEditorViewer@{MainEditorViewer}!timestamp@{timestamp}}
+\index{timestamp@{timestamp}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{timestamp}{timestamp}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_aa84a3570a19283ea0e4dd0eb55292fa9} 
+unsigned long long Main\+Editor\+Viewer\+::timestamp = 0}
+
+\Hypertarget{class_main_editor_viewer_a4760e50bd0b83c2b2f91c1487bd1d5d6}\index{MainEditorViewer@{MainEditorViewer}!voro@{voro}}
+\index{voro@{voro}!MainEditorViewer@{MainEditorViewer}}
+\doxysubsubsection{\texorpdfstring{voro}{voro}}
+{\footnotesize\ttfamily \label{class_main_editor_viewer_a4760e50bd0b83c2b2f91c1487bd1d5d6} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi}{Vernon\+::\+Geometry\+::\+Voronoi}}\texorpdfstring{$\ast$}{*} Main\+Editor\+Viewer\+::voro}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/editor/\mbox{\hyperlink{main__editor__viewer_8h}{main\+\_\+editor\+\_\+viewer.\+h}}\item 
+Vernon/editor/\mbox{\hyperlink{main__editor__viewer_8cpp}{main\+\_\+editor\+\_\+viewer.\+cpp}}\end{DoxyCompactItemize}

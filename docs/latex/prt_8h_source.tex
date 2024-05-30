@@ -1,0 +1,437 @@
+\doxysection{prt.\+h}
+\hypertarget{prt_8h_source}{}\label{prt_8h_source}\index{Vernon/render/prt.h@{Vernon/render/prt.h}}
+\mbox{\hyperlink{prt_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ PRT\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ PRT\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{half__edge_8h}{geometry/mesh/half\_edge.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{macro_8h}{macro.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{struct\ }BRDF;}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{keyword}{namespace\ }Render\ \{}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{namespace_vernon_1_1_render_a007c90812c3207ceb7669b8b0fdd5d48}{kHardCodedOrderLimit}}\ =\ 4;}
+\DoxyCodeLine{00016\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}}\ =\ 16;}
+\DoxyCodeLine{00017\ }
+\DoxyCodeLine{00018\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics}{SphericalHarmonics}}\ \{}
+\DoxyCodeLine{00019\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00020\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a37c9b6fb30d556b05ae51605ef52856b}{SphericalHarmonics}}()\ \{\}}
+\DoxyCodeLine{00021\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ac28dbee85e63a8926c01629a2588853a}{HardcodedSH00}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.5\ *\ sqrt(1/pi)}}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.282095;}
+\DoxyCodeLine{00024\ \ \ \ \ \}}
+\DoxyCodeLine{00025\ }
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a498c2f3998b27b3a2b4babe4a5ba9ac9}{HardcodedSH1n1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/sqrt(3/(4pi))\ *\ y}}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.488603\ *\ d.y();}
+\DoxyCodeLine{00029\ \ \ \ \ \}}
+\DoxyCodeLine{00030\ }
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a2c5af13a52c7d97c5e8a368871ba3b4c}{HardcodedSH10}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ sqrt(3/(4pi))\ *\ z}}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.488603\ *\ d.z();}
+\DoxyCodeLine{00034\ \ \ \ \ \}}
+\DoxyCodeLine{00035\ }
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_abcc6267776304616e1cba3d9b4aba687}{HardcodedSH1p1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00037\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/sqrt(3/(4pi))\ *\ x}}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.488603\ *\ d.x();}
+\DoxyCodeLine{00039\ \ \ \ \ \}}
+\DoxyCodeLine{00040\ }
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0d704d544ffe936994b7aefa622df5c2}{HardcodedSH2n2}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.5\ *\ sqrt(15/pi)\ *\ x\ *\ y}}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 1.092548\ *\ d.x()\ *\ d.y();}
+\DoxyCodeLine{00044\ \ \ \ \ \}}
+\DoxyCodeLine{00045\ }
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a367de821832a019879edb675b6ddd010}{HardcodedSH2n1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.5\ *\ sqrt(15/pi)\ *\ y\ *\ z}}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1.092548\ *\ d.y()\ *\ d.z();}
+\DoxyCodeLine{00049\ \ \ \ \ \}}
+\DoxyCodeLine{00050\ }
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a11f838b3aefacd9ace803d1411661270}{HardcodedSH20}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.25\ *\ sqrt(5/pi)\ *\ (-\/x\string^2-\/y\string^2+2z\string^2)}}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.315392\ *\ (-\/d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y()\ +\ 2.0\ *\ d.z()\ *\ d.z());}
+\DoxyCodeLine{00054\ \ \ \ \ \}}
+\DoxyCodeLine{00055\ }
+\DoxyCodeLine{00056\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8fcd945cdde020c50df02f64d09ff559}{HardcodedSH2p1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.5\ *\ sqrt(15/pi)\ *\ x\ *\ z}}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1.092548\ *\ d.x()\ *\ d.z();}
+\DoxyCodeLine{00059\ \ \ \ \ \}}
+\DoxyCodeLine{00060\ }
+\DoxyCodeLine{00061\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ae6e168ffda3e5e2e768ff6e15c2129e3}{HardcodedSH2p2}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.25\ *\ sqrt(15/pi)\ *\ (x\string^2\ -\/\ y\string^2)}}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.546274\ *\ (d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00064\ \ \ \ \ \}}
+\DoxyCodeLine{00065\ }
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a1dc90541d5e38bee47765c64dfdee21b}{HardcodedSH3n3}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.25\ *\ sqrt(35/(2pi))\ *\ y\ *\ (3x\string^2\ -\/\ y\string^2)}}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.590044\ *\ d.y()\ *\ (3.0\ *\ d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00069\ \ \ \ \ \}}
+\DoxyCodeLine{00070\ }
+\DoxyCodeLine{00071\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aaa557fdb0ceee6f9c0316b3fb4283197}{HardcodedSH3n2}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.5\ *\ sqrt(105/pi)\ *\ x\ *\ y\ *\ z}}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 2.890611\ *\ d.x()\ *\ d.y()\ *\ d.z();}
+\DoxyCodeLine{00074\ \ \ \ \ \}}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ad3ad0c7935f7a53c5cf18f08a0c5da16}{HardcodedSH3n1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.25\ *\ sqrt(21/(2pi))\ *\ y\ *\ (4z\string^2-\/x\string^2-\/y\string^2)}}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.457046\ *\ d.y()\ *\ (4.0\ *\ d.z()\ *\ d.z()\ -\/\ d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00079\ \ \ \ \ \}}
+\DoxyCodeLine{00080\ }
+\DoxyCodeLine{00081\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a19ae4b7830a2bc52fa9140241f4b47de}{HardcodedSH30}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.25\ *\ sqrt(7/pi)\ *\ z\ *\ (2z\string^2\ -\/\ 3x\string^2\ -\/\ 3y\string^2)}}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.373176\ *\ d.z()\ *\ (2.0\ *\ d.z()\ *\ d.z()\ -\/\ 3.0\ *\ d.x()\ *\ d.x()\ -\/\ 3.0\ *\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00084\ \ \ \ \ \}}
+\DoxyCodeLine{00085\ }
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a86a6847623f655a18574aa061d406cee}{HardcodedSH3p1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.25\ *\ sqrt(21/(2pi))\ *\ x\ *\ (4z\string^2-\/x\string^2-\/y\string^2)}}
+\DoxyCodeLine{00088\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.457046\ *\ d.x()\ *\ (4.0\ *\ d.z()\ *\ d.z()\ -\/\ d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00089\ \ \ \ \ \}}
+\DoxyCodeLine{00090\ }
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0c05aee126b9aa013a591e6f4e3a28a6}{HardcodedSH3p2}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.25\ *\ sqrt(105/pi)\ *\ z\ *\ (x\string^2\ -\/\ y\string^2)}}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 1.445306\ *\ d.z()\ *\ (d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00094\ \ \ \ \ \}}
+\DoxyCodeLine{00095\ }
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8edd76d50077a25cae8fa24ea30b6c91}{HardcodedSH3p3}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.25\ *\ sqrt(35/(2pi))\ *\ x\ *\ (x\string^2-\/3y\string^2)}}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.590044\ *\ d.x()\ *\ (d.x()\ *\ d.x()\ -\/\ 3.0\ *\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00099\ \ \ \ \ \}}
+\DoxyCodeLine{00100\ }
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_afe06964673bc2a9a16ce69ce2e3215bc}{HardcodedSH4n4}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.75\ *\ sqrt(35/pi)\ *\ x\ *\ y\ *\ (x\string^2-\/y\string^2)}}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 2.503343\ *\ d.x()\ *\ d.y()\ *\ (d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00104\ \ \ \ \ \}}
+\DoxyCodeLine{00105\ }
+\DoxyCodeLine{00106\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a116f34a3e520ba32b043bd465fc1da6e}{HardcodedSH4n3}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.75\ *\ sqrt(35/(2pi))\ *\ y\ *\ z\ *\ (3x\string^2-\/y\string^2)}}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1.770131\ *\ d.y()\ *\ d.z()\ *\ (3.0\ *\ d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00109\ \ \ \ \ \}}
+\DoxyCodeLine{00110\ }
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8dadfb59a7687ad298519b2988f6d87b}{HardcodedSH4n2}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 0.75\ *\ sqrt(5/pi)\ *\ x\ *\ y\ *\ (7z\string^2-\/1)}}
+\DoxyCodeLine{00113\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.946175\ *\ d.x()\ *\ d.y()\ *\ (7.0\ *\ d.z()\ *\ d.z()\ -\/\ 1.0);}
+\DoxyCodeLine{00114\ \ \ \ \ \}}
+\DoxyCodeLine{00115\ }
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a54b35496fb64be709bdc3939b0b4f7bf}{HardcodedSH4n1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.75\ *\ sqrt(5/(2pi))\ *\ y\ *\ z\ *\ (7z\string^2-\/3)}}
+\DoxyCodeLine{00118\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.669047\ *\ d.y()\ *\ d.z()\ *\ (7.0\ *\ d.z()\ *\ d.z()\ -\/\ 3.0);}
+\DoxyCodeLine{00119\ \ \ \ \ \}}
+\DoxyCodeLine{00120\ }
+\DoxyCodeLine{00121\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_abc724555ed161fd3064466b5cbeffc30}{HardcodedSH40}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 3/16\ *\ sqrt(1/pi)\ *\ (35z\string^4-\/30z\string^2+3)}}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ z2\ =\ d.z()\ *\ d.z();}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.105786\ *\ (35.0\ *\ z2\ *\ z2\ -\/\ 30.0\ *\ z2\ +\ 3.0);}
+\DoxyCodeLine{00125\ \ \ \ \ \}}
+\DoxyCodeLine{00126\ }
+\DoxyCodeLine{00127\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aada4917c629caf82d84cc4b7e6c46861}{HardcodedSH4p1}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.75\ *\ sqrt(5/(2pi))\ *\ x\ *\ z\ *\ (7z\string^2-\/3)}}
+\DoxyCodeLine{00129\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/0.669047\ *\ d.x()\ *\ d.z()\ *\ (7.0\ *\ d.z()\ *\ d.z()\ -\/\ 3.0);}
+\DoxyCodeLine{00130\ \ \ \ \ \}}
+\DoxyCodeLine{00131\ }
+\DoxyCodeLine{00132\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_afdf48ae4a7db50cb2b417bcc5e6b96db}{HardcodedSH4p2}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00133\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 3/8\ *\ sqrt(5/pi)\ *\ (x\string^2\ -\/\ y\string^2)\ *\ (7z\string^2\ -\/\ 1)}}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.473087\ *\ (d.x()\ *\ d.x()\ -\/\ d.y()\ *\ d.y())\ *\ (7.0\ *\ d.z()\ *\ d.z()\ -\/\ 1.0);}
+\DoxyCodeLine{00135\ \ \ \ \ \}}
+\DoxyCodeLine{00136\ }
+\DoxyCodeLine{00137\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aab2c4d8c3decbb8d7d1cf5d52ca8e91c}{HardcodedSH4p3}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ -\/0.75\ *\ sqrt(35/(2pi))\ *\ x\ *\ z\ *\ (x\string^2\ -\/\ 3y\string^2)}}
+\DoxyCodeLine{00139\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ -\/1.770131\ *\ d.x()\ *\ d.z()\ *\ (d.x()\ *\ d.x()\ -\/\ 3.0\ *\ d.y()\ *\ d.y());}
+\DoxyCodeLine{00140\ \ \ \ \ \}}
+\DoxyCodeLine{00141\ }
+\DoxyCodeLine{00142\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a27cfaab5e7d79a40f2f528768d5996e6}{HardcodedSH4p4}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&d)\ \{}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 3/16*sqrt(35/pi)\ *\ (x\string^2\ *\ (x\string^2\ -\/\ 3y\string^2)\ -\/\ y\string^2\ *\ (3x\string^2\ -\/\ y\string^2))}}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ x2\ =\ d.x()\ *\ d.x();}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ y2\ =\ d.y()\ *\ d.y();}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.625836\ *\ (x2\ *\ (x2\ -\/\ 3.0\ *\ y2)\ -\/\ y2\ *\ (3.0\ *\ x2\ -\/\ y2));}
+\DoxyCodeLine{00147\ \ \ \ \ \}}
+\DoxyCodeLine{00148\ \ \ \ \ Eigen::Vector3d\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a5b87a5ebb64174aac0589c604d611405}{ToVector}}(\textcolor{keywordtype}{double}\ phi,\ \textcolor{keywordtype}{double}\ theta)\ \{}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ r\ =\ sin(theta);}
+\DoxyCodeLine{00150\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ Eigen::Vector3d(r\ *\ cos(phi),\ r\ *\ sin(phi),\ cos(theta));}
+\DoxyCodeLine{00151\ \ \ \ \ \}}
+\DoxyCodeLine{00152\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a28c262d6f0583f71ad8502240c4c5969}{Clamp}}(\textcolor{keywordtype}{double}\ val,\ \textcolor{keywordtype}{double}\ min,\ \textcolor{keywordtype}{double}\ max)\ \{}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (val\ <\ min)\ \{}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \ \ \ \ val\ =\ min;}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (val\ >\ max)\ \{}
+\DoxyCodeLine{00157\ \ \ \ \ \ \ \ \ \ \ \ \ val\ =\ max;}
+\DoxyCodeLine{00158\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ val;}
+\DoxyCodeLine{00160\ \ \ \ \ \}}
+\DoxyCodeLine{00161\ }
+\DoxyCodeLine{00162\ \ \ \ \ \textcolor{comment}{//\ Return\ true\ if\ the\ first\ value\ is\ within\ epsilon\ of\ the\ second\ value.}}
+\DoxyCodeLine{00163\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_afe37b1bcd255598b7d90fecffd3e8486}{NearByMargin}}(\textcolor{keywordtype}{double}\ actual,\ \textcolor{keywordtype}{double}\ expected)\ \{}
+\DoxyCodeLine{00164\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ diff\ =\ actual\ -\/\ expected;}
+\DoxyCodeLine{00165\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (diff\ <\ 0.0)\ \{}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ \ \ \ \ diff\ =\ -\/diff;}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00168\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 5\ bits\ of\ error\ in\ mantissa\ (source\ of\ '32\ *')}}
+\DoxyCodeLine{00169\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ diff\ <\ 32\ *\ std::numeric\_limits<double>::epsilon();}
+\DoxyCodeLine{00170\ \ \ \ \ \}}
+\DoxyCodeLine{00171\ }
+\DoxyCodeLine{00172\ \ \ \ \ \textcolor{comment}{//\ Return\ floating\ mod\ x\ \%\ m.}}
+\DoxyCodeLine{00173\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8cbd3a12ab44d7ddee700339ad575f19}{FastFMod}}(\textcolor{keywordtype}{double}\ x,\ \textcolor{keywordtype}{double}\ m)\ \{\ \textcolor{keywordflow}{return}\ x\ -\/\ (m\ *\ floor(x\ /\ m));\ \}}
+\DoxyCodeLine{00174\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aada6853bcb196c34898d06fb76efb1a4}{ToSphericalCoords}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&dir,\ \textcolor{keywordtype}{double}\ *phi,\ \textcolor{keywordtype}{double}\ *theta)\ \{}
+\DoxyCodeLine{00175\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ CHECK(NearByMargin(dir.squaredNorm(),\ 1.0),\ "{}dir\ is\ not\ unit"{});}}
+\DoxyCodeLine{00176\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Explicitly\ clamp\ the\ z\ coordinate\ so\ that\ numeric\ errors\ don't\ cause}}
+\DoxyCodeLine{00177\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ it\ to\ fall\ just\ outside\ of\ acos'\ domain.}}
+\DoxyCodeLine{00178\ \ \ \ \ \ \ \ \ *theta\ =\ acos(\mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a28c262d6f0583f71ad8502240c4c5969}{Clamp}}(dir.z(),\ -\/1.0,\ 1.0));}
+\DoxyCodeLine{00179\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ We\ don't\ need\ to\ divide\ dir.y()\ or\ dir.x()\ by\ sin(theta)\ since\ they}}
+\DoxyCodeLine{00180\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ are\ both\ scaled\ by\ it\ and\ atan2\ will\ handle\ it\ appropriately.}}
+\DoxyCodeLine{00181\ \ \ \ \ \ \ \ \ *phi\ =\ atan2(dir.y(),\ dir.x());}
+\DoxyCodeLine{00182\ \ \ \ \ \}}
+\DoxyCodeLine{00183\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a15dd9c49bb3c7d1215e902fdd2635e4b}{EvalSHSlow}}(\textcolor{keywordtype}{int}\ l,\ \textcolor{keywordtype}{int}\ m,\ \textcolor{keyword}{const}\ Eigen::Vector3d\ \&dir)\ \{}
+\DoxyCodeLine{00184\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ phi,\ theta;}
+\DoxyCodeLine{00185\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aada6853bcb196c34898d06fb76efb1a4}{ToSphericalCoords}}(dir,\ \&phi,\ \&theta);}
+\DoxyCodeLine{00186\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a43acf7d9904bdcea3d05d63ea512cae1}{EvalSH}}(l,\ m,\ phi,\ theta);}
+\DoxyCodeLine{00187\ \ \ \ \ \}}
+\DoxyCodeLine{00188\ }
+\DoxyCodeLine{00189\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a43acf7d9904bdcea3d05d63ea512cae1}{EvalSH}}(\textcolor{keywordtype}{int}\ l,\ \textcolor{keywordtype}{int}\ m,\ \textcolor{keywordtype}{double}\ phi,\ \textcolor{keywordtype}{double}\ theta)\ \{}
+\DoxyCodeLine{00190\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ If\ using\ the\ hardcoded\ functions,\ switch\ to\ cartesian}}
+\DoxyCodeLine{00191\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (l\ <=\ \mbox{\hyperlink{namespace_vernon_1_1_render_a007c90812c3207ceb7669b8b0fdd5d48}{kHardCodedOrderLimit}})\ \{}
+\DoxyCodeLine{00192\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a43acf7d9904bdcea3d05d63ea512cae1}{EvalSH}}(l,\ m,\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a5b87a5ebb64174aac0589c604d611405}{ToVector}}(phi,\ theta));}
+\DoxyCodeLine{00193\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00194\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Stay\ in\ spherical\ coordinates\ since\ that's\ what\ the\ recurrence}}
+\DoxyCodeLine{00195\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ version\ is\ implemented\ in}}
+\DoxyCodeLine{00196\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a15dd9c49bb3c7d1215e902fdd2635e4b}{EvalSHSlow}}(l,\ m,\ phi,\ theta);}
+\DoxyCodeLine{00197\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00198\ \ \ \ \ \}}
+\DoxyCodeLine{00199\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a38b5a4b77be6254f72112d825413ae1a}{Factorial}}(\textcolor{keywordtype}{int}\ x)\ \{}
+\DoxyCodeLine{00200\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{double}\ factorial\_cache[\mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}}]\ =\ \{}
+\DoxyCodeLine{00201\ \ \ \ \ \ \ \ \ \ \ \ \ 1,\ \ \ \ \ 1,\ \ \ \ \ \ 2,\ \ \ \ \ \ \ 6,\ \ \ \ \ \ \ \ 24,\ \ \ \ \ \ \ \ 120,\ \ \ \ \ \ \ \ 720,\ \ \ \ \ \ \ \ \ 5040,}
+\DoxyCodeLine{00202\ \ \ \ \ \ \ \ \ \ \ \ \ 40320,\ 362880,\ 3628800,\ 39916800,\ 479001600,\ 6227020800,\ 87178291200,\ 1307674368000\};}
+\DoxyCodeLine{00203\ }
+\DoxyCodeLine{00204\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (x\ <\ \mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}})\ \{}
+\DoxyCodeLine{00205\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ factorial\_cache[x];}
+\DoxyCodeLine{00206\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00207\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ s\ =\ factorial\_cache[\mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}}\ -\/\ 1];}
+\DoxyCodeLine{00208\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ n\ =\ \mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}};\ n\ <=\ x;\ n++)\ \{}
+\DoxyCodeLine{00209\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ s\ *=\ n;}
+\DoxyCodeLine{00210\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00211\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ s;}
+\DoxyCodeLine{00212\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00213\ \ \ \ \ \}}
+\DoxyCodeLine{00214\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a722b929799774f4d424e8371898911b6}{DoubleFactorial}}(\textcolor{keywordtype}{int}\ x)\ \{}
+\DoxyCodeLine{00215\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{double}\ dbl\_factorial\_cache[\mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}}]\ =\ \{1,\ \ \ 1,\ \ \ 2,\ \ \ \ 3,\ \ \ \ \ 8,\ \ \ \ \ 15,\ \ \ \ \ 48,\ \ \ \ \ 105,}
+\DoxyCodeLine{00216\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ 384,\ 945,\ 3840,\ 10395,\ 46080,\ 135135,\ 645120,\ 2027025\};}
+\DoxyCodeLine{00217\ }
+\DoxyCodeLine{00218\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (x\ <\ \mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}})\ \{}
+\DoxyCodeLine{00219\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ dbl\_factorial\_cache[x];}
+\DoxyCodeLine{00220\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00221\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ s\ =\ dbl\_factorial\_cache[\mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}}\ -\/\ (x\ \%\ 2\ ==\ 0\ ?\ 2\ :\ 1)];}
+\DoxyCodeLine{00222\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ n\ =\ x;}
+\DoxyCodeLine{00223\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (n\ >=\ \mbox{\hyperlink{namespace_vernon_1_1_render_adcd5af088b57e55427c679c53e783353}{kCacheSize}})\ \{}
+\DoxyCodeLine{00224\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ s\ *=\ n;}
+\DoxyCodeLine{00225\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ n\ -\/=\ 2.0;}
+\DoxyCodeLine{00226\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00227\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ s;}
+\DoxyCodeLine{00228\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00229\ \ \ \ \ \}}
+\DoxyCodeLine{00230\ }
+\DoxyCodeLine{00231\ \ \ \ \ \textcolor{comment}{//\ Evaluate\ the\ associated\ Legendre\ polynomial\ of\ degree\ @l\ and\ order\ @m\ at}}
+\DoxyCodeLine{00232\ \ \ \ \ \textcolor{comment}{//\ coordinate\ @x.\ The\ inputs\ must\ satisfy:}}
+\DoxyCodeLine{00233\ \ \ \ \ \textcolor{comment}{//\ 1.\ l\ >=\ 0}}
+\DoxyCodeLine{00234\ \ \ \ \ \textcolor{comment}{//\ 2.\ 0\ <=\ m\ <=\ l}}
+\DoxyCodeLine{00235\ \ \ \ \ \textcolor{comment}{//\ 3.\ -\/1\ <=\ x\ <=\ 1}}
+\DoxyCodeLine{00236\ \ \ \ \ \textcolor{comment}{//\ See\ http://en.wikipedia.org/wiki/Associated\_Legendre\_polynomials}}
+\DoxyCodeLine{00237\ \ \ \ \ \textcolor{comment}{//}}
+\DoxyCodeLine{00238\ \ \ \ \ \textcolor{comment}{//\ This\ implementation\ is\ based\ off\ the\ approach\ described\ in\ [1],}}
+\DoxyCodeLine{00239\ \ \ \ \ \textcolor{comment}{//\ instead\ of\ computing\ Pml(x)\ directly,\ Pmm(x)\ is\ computed.\ Pmm\ can\ be}}
+\DoxyCodeLine{00240\ \ \ \ \ \textcolor{comment}{//\ lifted\ to\ Pmm+1\ recursively\ until\ Pml\ is\ found}}
+\DoxyCodeLine{00241\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0c0ef3c848de96b7745e698c77dca6ca}{EvalLegendrePolynomial}}(\textcolor{keywordtype}{int}\ l,\ \textcolor{keywordtype}{int}\ m,\ \textcolor{keywordtype}{double}\ x)\ \{}
+\DoxyCodeLine{00242\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Compute\ Pmm(x)\ =\ (-\/1)\string^m(2m\ -\/\ 1)!!(1\ -\/\ x\string^2)\string^(m/2),\ where\ !!\ is\ the}}
+\DoxyCodeLine{00243\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ double\ factorial.}}
+\DoxyCodeLine{00244\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ pmm\ =\ 1.0;}
+\DoxyCodeLine{00245\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ P00\ is\ defined\ as\ 1.0,\ do\ don't\ evaluate\ Pmm\ unless\ we\ know\ m\ >\ 0}}
+\DoxyCodeLine{00246\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (m\ >\ 0)\ \{}
+\DoxyCodeLine{00247\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ sign\ =\ (m\ \%\ 2\ ==\ 0\ ?\ 1\ :\ -\/1);}
+\DoxyCodeLine{00248\ \ \ \ \ \ \ \ \ \ \ \ \ pmm\ =\ sign\ *\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a722b929799774f4d424e8371898911b6}{DoubleFactorial}}(2\ *\ m\ -\/\ 1)\ *\ pow(1\ -\/\ x\ *\ x,\ m\ /\ 2.0);}
+\DoxyCodeLine{00249\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00250\ }
+\DoxyCodeLine{00251\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (l\ ==\ m)\ \{}
+\DoxyCodeLine{00252\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Pml\ is\ the\ same\ as\ Pmm\ so\ there's\ no\ lifting\ to\ higher\ bands}}
+\DoxyCodeLine{00253\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ needed}}
+\DoxyCodeLine{00254\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ pmm;}
+\DoxyCodeLine{00255\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00256\ }
+\DoxyCodeLine{00257\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Compute\ Pmm+1(x)\ =\ x(2m\ +\ 1)Pmm(x)}}
+\DoxyCodeLine{00258\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ pmm1\ =\ x\ *\ (2\ *\ m\ +\ 1)\ *\ pmm;}
+\DoxyCodeLine{00259\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (l\ ==\ m\ +\ 1)\ \{}
+\DoxyCodeLine{00260\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Pml\ is\ the\ same\ as\ Pmm+1\ so\ we\ are\ done\ as\ well}}
+\DoxyCodeLine{00261\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ pmm1;}
+\DoxyCodeLine{00262\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00263\ }
+\DoxyCodeLine{00264\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Use\ the\ last\ two\ computed\ bands\ to\ lift\ up\ to\ the\ next\ band\ until\ l}}
+\DoxyCodeLine{00265\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ is\ reached,\ using\ the\ recurrence\ relationship:\ Pml(x)\ =\ (x(2l\ -\/}}
+\DoxyCodeLine{00266\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ 1)Pml-\/1\ -\/\ (l\ +\ m\ -\/\ 1)Pml-\/2)\ /\ (l\ -\/\ m)}}
+\DoxyCodeLine{00267\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ n\ =\ m\ +\ 2;\ n\ <=\ l;\ n++)\ \{}
+\DoxyCodeLine{00268\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ pmn\ =\ (x\ *\ (2\ *\ n\ -\/\ 1)\ *\ pmm1\ -\/\ (n\ +\ m\ -\/\ 1)\ *\ pmm)\ /\ (n\ -\/\ m);}
+\DoxyCodeLine{00269\ \ \ \ \ \ \ \ \ \ \ \ \ pmm\ =\ pmm1;}
+\DoxyCodeLine{00270\ \ \ \ \ \ \ \ \ \ \ \ \ pmm1\ =\ pmn;}
+\DoxyCodeLine{00271\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00272\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Pmm1\ at\ the\ end\ of\ the\ above\ loop\ is\ equal\ to\ Pml}}
+\DoxyCodeLine{00273\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ pmm1;}
+\DoxyCodeLine{00274\ \ \ \ \ \}}
+\DoxyCodeLine{00275\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a59c22ade41519d36e78867de95496016}{EvalSHSlow}}(\textcolor{keywordtype}{int}\ l,\ \textcolor{keywordtype}{int}\ m,\ \textcolor{keywordtype}{double}\ phi,\ \textcolor{keywordtype}{double}\ theta)\ \{}
+\DoxyCodeLine{00276\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ CHECK(l\ >=\ 0,\ "{}l\ must\ be\ at\ least\ 0."{});}}
+\DoxyCodeLine{00277\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ CHECK(-\/l\ <=\ m\ \&\&\ m\ <=\ l,\ "{}m\ must\ be\ between\ -\/l\ and\ l."{});}}
+\DoxyCodeLine{00278\ }
+\DoxyCodeLine{00279\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ kml\ =\ sqrt((2.0\ *\ l\ +\ 1)\ *\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a38b5a4b77be6254f72112d825413ae1a}{Factorial}}(l\ -\/\ abs(m))\ /\ (4.0\ *\ \mbox{\hyperlink{macro_8h_ae71449b1cc6e6250b91f539153a7a0d3}{M\_PI}}\ *\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a38b5a4b77be6254f72112d825413ae1a}{Factorial}}(l\ +\ abs(m))));}
+\DoxyCodeLine{00280\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (m\ >\ 0)\ \{}
+\DoxyCodeLine{00281\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ sqrt(2.0)\ *\ kml\ *\ cos(m\ *\ phi)\ *\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0c0ef3c848de96b7745e698c77dca6ca}{EvalLegendrePolynomial}}(l,\ m,\ cos(theta));}
+\DoxyCodeLine{00282\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ (m\ <\ 0)\ \{}
+\DoxyCodeLine{00283\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ sqrt(2.0)\ *\ kml\ *\ sin(-\/m\ *\ phi)\ *\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0c0ef3c848de96b7745e698c77dca6ca}{EvalLegendrePolynomial}}(l,\ -\/m,\ cos(theta));}
+\DoxyCodeLine{00284\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00285\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ kml\ *\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0c0ef3c848de96b7745e698c77dca6ca}{EvalLegendrePolynomial}}(l,\ 0,\ cos(theta));}
+\DoxyCodeLine{00286\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00287\ \ \ \ \ \}}
+\DoxyCodeLine{00288\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ad9f42ea3cf6607e154bc9f49b5dd183f}{EvalSH}}(\textcolor{keywordtype}{int}\ l,\ \textcolor{keywordtype}{int}\ m,\ \textcolor{keyword}{const}\ Eigen::Vector3d\ \&dir)\ \{}
+\DoxyCodeLine{00289\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (l\ <=\ \mbox{\hyperlink{namespace_vernon_1_1_render_a007c90812c3207ceb7669b8b0fdd5d48}{kHardCodedOrderLimit}})\ \{}
+\DoxyCodeLine{00290\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Validate\ l\ and\ m\ here\ (don't\ do\ it\ generally\ since\ EvalSHSlow}}
+\DoxyCodeLine{00291\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ also\ checks\ it\ if\ we\ delegate\ to\ that\ function).}}
+\DoxyCodeLine{00292\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ CHECK(l\ >=\ 0,\ "{}l\ must\ be\ at\ least\ 0."{});}}
+\DoxyCodeLine{00293\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ CHECK(-\/l\ <=\ m\ \&\&\ m\ <=\ l,\ "{}m\ must\ be\ between\ -\/l\ and\ l."{});}}
+\DoxyCodeLine{00294\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ CHECK(NearByMargin(dir.squaredNorm(),\ 1.0),\ "{}dir\ is\ not}}
+\DoxyCodeLine{00295\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ unit."{});}}
+\DoxyCodeLine{00296\ }
+\DoxyCodeLine{00297\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{switch}\ (l)\ \{}
+\DoxyCodeLine{00298\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 0:}
+\DoxyCodeLine{00299\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ac28dbee85e63a8926c01629a2588853a}{HardcodedSH00}}(dir);}
+\DoxyCodeLine{00300\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 1:}
+\DoxyCodeLine{00301\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{switch}\ (m)\ \{}
+\DoxyCodeLine{00302\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/1:}
+\DoxyCodeLine{00303\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a498c2f3998b27b3a2b4babe4a5ba9ac9}{HardcodedSH1n1}}(dir);}
+\DoxyCodeLine{00304\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 0:}
+\DoxyCodeLine{00305\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a2c5af13a52c7d97c5e8a368871ba3b4c}{HardcodedSH10}}(dir);}
+\DoxyCodeLine{00306\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 1:}
+\DoxyCodeLine{00307\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_abcc6267776304616e1cba3d9b4aba687}{HardcodedSH1p1}}(dir);}
+\DoxyCodeLine{00308\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00309\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 2:}
+\DoxyCodeLine{00310\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{switch}\ (m)\ \{}
+\DoxyCodeLine{00311\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/2:}
+\DoxyCodeLine{00312\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0d704d544ffe936994b7aefa622df5c2}{HardcodedSH2n2}}(dir);}
+\DoxyCodeLine{00313\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/1:}
+\DoxyCodeLine{00314\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a367de821832a019879edb675b6ddd010}{HardcodedSH2n1}}(dir);}
+\DoxyCodeLine{00315\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 0:}
+\DoxyCodeLine{00316\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a11f838b3aefacd9ace803d1411661270}{HardcodedSH20}}(dir);}
+\DoxyCodeLine{00317\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 1:}
+\DoxyCodeLine{00318\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8fcd945cdde020c50df02f64d09ff559}{HardcodedSH2p1}}(dir);}
+\DoxyCodeLine{00319\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 2:}
+\DoxyCodeLine{00320\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ae6e168ffda3e5e2e768ff6e15c2129e3}{HardcodedSH2p2}}(dir);}
+\DoxyCodeLine{00321\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00322\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 3:}
+\DoxyCodeLine{00323\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{switch}\ (m)\ \{}
+\DoxyCodeLine{00324\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/3:}
+\DoxyCodeLine{00325\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a1dc90541d5e38bee47765c64dfdee21b}{HardcodedSH3n3}}(dir);}
+\DoxyCodeLine{00326\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/2:}
+\DoxyCodeLine{00327\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aaa557fdb0ceee6f9c0316b3fb4283197}{HardcodedSH3n2}}(dir);}
+\DoxyCodeLine{00328\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/1:}
+\DoxyCodeLine{00329\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_ad3ad0c7935f7a53c5cf18f08a0c5da16}{HardcodedSH3n1}}(dir);}
+\DoxyCodeLine{00330\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 0:}
+\DoxyCodeLine{00331\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a19ae4b7830a2bc52fa9140241f4b47de}{HardcodedSH30}}(dir);}
+\DoxyCodeLine{00332\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 1:}
+\DoxyCodeLine{00333\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a86a6847623f655a18574aa061d406cee}{HardcodedSH3p1}}(dir);}
+\DoxyCodeLine{00334\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 2:}
+\DoxyCodeLine{00335\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a0c05aee126b9aa013a591e6f4e3a28a6}{HardcodedSH3p2}}(dir);}
+\DoxyCodeLine{00336\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 3:}
+\DoxyCodeLine{00337\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8edd76d50077a25cae8fa24ea30b6c91}{HardcodedSH3p3}}(dir);}
+\DoxyCodeLine{00338\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00339\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 4:}
+\DoxyCodeLine{00340\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{switch}\ (m)\ \{}
+\DoxyCodeLine{00341\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/4:}
+\DoxyCodeLine{00342\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_afe06964673bc2a9a16ce69ce2e3215bc}{HardcodedSH4n4}}(dir);}
+\DoxyCodeLine{00343\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/3:}
+\DoxyCodeLine{00344\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a116f34a3e520ba32b043bd465fc1da6e}{HardcodedSH4n3}}(dir);}
+\DoxyCodeLine{00345\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/2:}
+\DoxyCodeLine{00346\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a8dadfb59a7687ad298519b2988f6d87b}{HardcodedSH4n2}}(dir);}
+\DoxyCodeLine{00347\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ -\/1:}
+\DoxyCodeLine{00348\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a54b35496fb64be709bdc3939b0b4f7bf}{HardcodedSH4n1}}(dir);}
+\DoxyCodeLine{00349\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 0:}
+\DoxyCodeLine{00350\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_abc724555ed161fd3064466b5cbeffc30}{HardcodedSH40}}(dir);}
+\DoxyCodeLine{00351\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 1:}
+\DoxyCodeLine{00352\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aada4917c629caf82d84cc4b7e6c46861}{HardcodedSH4p1}}(dir);}
+\DoxyCodeLine{00353\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 2:}
+\DoxyCodeLine{00354\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_afdf48ae4a7db50cb2b417bcc5e6b96db}{HardcodedSH4p2}}(dir);}
+\DoxyCodeLine{00355\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 3:}
+\DoxyCodeLine{00356\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_aab2c4d8c3decbb8d7d1cf5d52ca8e91c}{HardcodedSH4p3}}(dir);}
+\DoxyCodeLine{00357\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{case}\ 4:}
+\DoxyCodeLine{00358\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a27cfaab5e7d79a40f2f528768d5996e6}{HardcodedSH4p4}}(dir);}
+\DoxyCodeLine{00359\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00360\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00361\ }
+\DoxyCodeLine{00362\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ This\ is\ unreachable\ given\ the\ CHECK's\ above\ but\ the\ compiler}}
+\DoxyCodeLine{00363\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ can't\ tell.}}
+\DoxyCodeLine{00364\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0.0;}
+\DoxyCodeLine{00365\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00366\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Not\ hard-\/coded\ so\ use\ the\ recurrence\ relation\ (which\ will\ convert}}
+\DoxyCodeLine{00367\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ this\ to\ spherical\ coordinates).}}
+\DoxyCodeLine{00368\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics_a15dd9c49bb3c7d1215e902fdd2635e4b}{EvalSHSlow}}(l,\ m,\ dir);}
+\DoxyCodeLine{00369\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00370\ \ \ \ \ \}}
+\DoxyCodeLine{00371\ \};}
+\DoxyCodeLine{00372\ }
+\DoxyCodeLine{00373\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_render_a2102049c53e008df5b5cb6041ae3bda3}{AmbientType}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_render_a2102049c53e008df5b5cb6041ae3bda3a2f7bdbb2e3a17ffe8ca73ec1b164f80d}{DIFFUSE}},\ \mbox{\hyperlink{namespace_vernon_1_1_render_a2102049c53e008df5b5cb6041ae3bda3a57f03b00a7b5720a4658f28f1c2f6545}{GLOSSY}}\ \};}
+\DoxyCodeLine{00374\ }
+\DoxyCodeLine{00375\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer}{PrecomputedRadianceTransfer}}\ \{}
+\DoxyCodeLine{00376\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00377\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2b4945d5dd0ada841cf23802d3c488b0}{PrecomputedRadianceTransfer}}();}
+\DoxyCodeLine{00378\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2dadb00dbe223f7b2c4fc27618f6cb03}{init}}(\textcolor{keywordtype}{int}\ \&width,\ \textcolor{keywordtype}{int}\ \&height,\ \textcolor{keywordtype}{int}\ order\ =\ 3);}
+\DoxyCodeLine{00379\ }
+\DoxyCodeLine{00380\ \ \ \ \ std::vector<float>\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a632c5e7798718bde71c63b27e0d790db}{PrecomputeCubemapSH}}(\textcolor{keyword}{const}\ \textcolor{keywordtype}{int}\ \&width,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{int}\ \&height,\ std::vector<Eigen::Vector3f>\ \&pixels);}
+\DoxyCodeLine{00381\ }
+\DoxyCodeLine{00382\ \ \ \ \ std::unordered\_map<int,\ std::vector<float>>\ \&}
+\DoxyCodeLine{00383\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aa082ff0d717a6890246438c881e9078e}{PrecomputeLightTransportSH}}(std::unordered\_map<int,\ Geometry::HalfEdgeVertex\ *>\ \&vertex,\ \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}}\ \&brdf);}
+\DoxyCodeLine{00384\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_adbc9f41cf7908ce98ceeee9d1aaed74d}{PrecomputeGlossyLightTransportSH}}(std::unordered\_map<int,\ Geometry::HalfEdgeVertex\ *>\ \&vertex,\ \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}}\ \&brdf);}
+\DoxyCodeLine{00385\ \ \ \ \ std::unordered\_map<int,\ std::vector<float>>\ \&}
+\DoxyCodeLine{00386\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a64e838aeca48dddf43e9d5e141dee3b3}{evalLightTransport}}(std::unordered\_map<int,\ Geometry::HalfEdgeVertex\ *>\ \&vertex,\ Eigen::Vector3f\ \&view);}
+\DoxyCodeLine{00387\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}{CalcPreArea}}(\textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ \&x,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ \&y)\ \{\ \textcolor{keywordflow}{return}\ std::atan2(x\ *\ y,\ \mbox{\hyperlink{namespacestd_a99767f5fc446be2af04e0a513496fbab}{std::sqrt}}(x\ *\ x\ +\ y\ *\ y\ +\ 1.0));\ \}}
+\DoxyCodeLine{00388\ }
+\DoxyCodeLine{00389\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4142ae0f66029cb4fce7d223a4c5716f}{CalcArea}}(\textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ \&u\_,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{float}\ \&v\_,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{int}\ \&width,\ \textcolor{keyword}{const}\ \textcolor{keywordtype}{int}\ \&height)\ \{}
+\DoxyCodeLine{00390\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ transform\ from\ [0..res\ -\/\ 1]\ to\ [-\/\ (1\ -\/\ 1\ /\ res)\ ..\ (1\ -\/\ 1\ /\ res)]}}
+\DoxyCodeLine{00391\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ (\ 0.5\ is\ for\ texel\ center\ addressing)}}
+\DoxyCodeLine{00392\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ u\ =\ (2.0\ *\ (u\_\ +\ 0.5)\ /\ width)\ -\/\ 1.0;}
+\DoxyCodeLine{00393\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ v\ =\ (2.0\ *\ (v\_\ +\ 0.5)\ /\ height)\ -\/\ 1.0;}
+\DoxyCodeLine{00394\ }
+\DoxyCodeLine{00395\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ shift\ from\ a\ demi\ texel,\ mean\ 1.0\ /\ size\ \ with\ u\ and\ v\ in\ [-\/1..1]}}
+\DoxyCodeLine{00396\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ invResolutionW\ =\ 1.0\ /\ width;}
+\DoxyCodeLine{00397\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ invResolutionH\ =\ 1.0\ /\ height;}
+\DoxyCodeLine{00398\ }
+\DoxyCodeLine{00399\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ u\ and\ v\ are\ the\ -\/1..1\ texture\ coordinate\ on\ the\ current\ face.}}
+\DoxyCodeLine{00400\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ get\ projected\ area\ for\ this\ texel}}
+\DoxyCodeLine{00401\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ x0\ =\ u\ -\/\ invResolutionW;}
+\DoxyCodeLine{00402\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ y0\ =\ v\ -\/\ invResolutionH;}
+\DoxyCodeLine{00403\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ x1\ =\ u\ +\ invResolutionW;}
+\DoxyCodeLine{00404\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ y1\ =\ v\ +\ invResolutionH;}
+\DoxyCodeLine{00405\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ angle\ =\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}{CalcPreArea}}(x0,\ y0)\ -\/\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}{CalcPreArea}}(x0,\ y1)\ -\/\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}{CalcPreArea}}(x1,\ y0)\ +\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}{CalcPreArea}}(x1,\ y1);}
+\DoxyCodeLine{00406\ }
+\DoxyCodeLine{00407\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ angle;}
+\DoxyCodeLine{00408\ \ \ \ \ \}}
+\DoxyCodeLine{00409\ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a50248667bd27c6325d4c00dca96eaf8f}{cubemapFaceDirections}}[6][3]\ =\ \{}
+\DoxyCodeLine{00410\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\{\{0,\ 0,\ 1\},\ \{0,\ -\/1,\ 0\},\ \{-\/1,\ 0,\ 0\}\},\ \ //\ negx}}
+\DoxyCodeLine{00411\ \ \ \ \ \ \ \ \ \{\{0,\ 0,\ 1\},\ \{0,\ -\/1,\ 0\},\ \{1,\ 0,\ 0\}\},\ \ \ \textcolor{comment}{//\ posx}}
+\DoxyCodeLine{00412\ \ \ \ \ \ \ \ \ \{\{0,\ 0,\ 1\},\ \{0,\ -\/1,\ 0\},\ \{-\/1,\ 0,\ 0\}\},\ \ \textcolor{comment}{//\ negx}}
+\DoxyCodeLine{00413\ \ \ \ \ \ \ \ \ \{\{1,\ 0,\ 0\},\ \{0,\ 0,\ -\/1\},\ \{0,\ -\/1,\ 0\}\},\ \ \textcolor{comment}{//\ negy}}
+\DoxyCodeLine{00414\ \ \ \ \ \ \ \ \ \{\{1,\ 0,\ 0\},\ \{0,\ 0,\ 1\},\ \{0,\ 1,\ 0\}\},\ \ \ \ \textcolor{comment}{//\ posy}}
+\DoxyCodeLine{00415\ \ \ \ \ \ \ \ \ \{\{-\/1,\ 0,\ 0\},\ \{0,\ -\/1,\ 0\},\ \{0,\ 0,\ -\/1\}\},\ \textcolor{comment}{//\ negz}}
+\DoxyCodeLine{00416\ \ \ \ \ \ \ \ \ \{\{1,\ 0,\ 0\},\ \{0,\ -\/1,\ 0\},\ \{0,\ 0,\ 1\}\},\ \ \ \textcolor{comment}{//\ posz}}
+\DoxyCodeLine{00417\ \ \ \ \ \};}
+\DoxyCodeLine{00418\ \ \ \ \ std::vector<Eigen::Vector3f>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ae6e7d575fa4f6223238d47690698ebdf}{cubemapDirs}};}
+\DoxyCodeLine{00419\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ac6cc2a49d793207a8cf29b2d11eaa9fd}{light\_coeff}};}
+\DoxyCodeLine{00420\ \ \ \ \ std::unordered\_map<int,\ std::vector<float>>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a57febe8b1e5a5b907a1fb7b2ab52e4dc}{transport\_coeff}};}
+\DoxyCodeLine{00421\ \ \ \ \ std::unordered\_map<int,\ std::vector<std::vector<float>>>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a1a4aa49c4fdde26c076a35848c5a1b82}{glossy\_coeff}};}
+\DoxyCodeLine{00422\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics}{SphericalHarmonics}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ab0b679e4c17e4c282cc4b8389429ac5f}{sh}};}
+\DoxyCodeLine{00423\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aff68fe7d5f227523320acf9705b7044e}{SHOrder}}\ =\ 3;}
+\DoxyCodeLine{00424\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a5bf586d57c14ec818ef30bcc613147f4}{envSamples}}\ =\ 64;}
+\DoxyCodeLine{00425\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4488ee672db37597416e6fb41e8e00b1}{viewSamples}}\ =\ 64;}
+\DoxyCodeLine{00426\ \};}
+\DoxyCodeLine{00427\ }
+\DoxyCodeLine{00428\ \}\ \textcolor{comment}{//\ namespace\ Render}}
+\DoxyCodeLine{00429\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00430\ }
+\DoxyCodeLine{00431\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

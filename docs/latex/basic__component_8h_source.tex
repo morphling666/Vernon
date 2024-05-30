@@ -1,0 +1,264 @@
+\doxysection{basic\+\_\+component.\+h}
+\hypertarget{basic__component_8h_source}{}\label{basic__component_8h_source}\index{Vernon/editor/component/basic\_component.h@{Vernon/editor/component/basic\_component.h}}
+\mbox{\hyperlink{basic__component_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ BASIC\_COMPONENT\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ BASIC\_COMPONENT\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{reflection_8h}{reflection/reflection.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <QCheckBox>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <QComboBox>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <QDoubleSpinBox>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <QGridLayout>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <QGroupBox>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <QLabel>}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <QLineEdit>}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ <QPushButton>}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#include\ <QSlider>}}
+\DoxyCodeLine{00014\ \textcolor{preprocessor}{\#include\ <QSpinBox>}}
+\DoxyCodeLine{00015\ \textcolor{preprocessor}{\#include\ <QStringList>}}
+\DoxyCodeLine{00016\ \textcolor{preprocessor}{\#include\ <QToolButton>}}
+\DoxyCodeLine{00017\ \textcolor{preprocessor}{\#include\ <QWidget>}}
+\DoxyCodeLine{00018\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00019\ \textcolor{preprocessor}{\#include\ <functional>}}
+\DoxyCodeLine{00020\ \textcolor{preprocessor}{\#include\ <iostream>}}
+\DoxyCodeLine{00021\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00022\ }
+\DoxyCodeLine{00023\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850}{VernonWidgetType}}\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a4fb54d5d3ad4c21bb9fa2029990cc24f}{Vernon\_Widget}},}
+\DoxyCodeLine{00027\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a54d41404a25295f33883416089421295}{Vernon\_SpinBox}},}
+\DoxyCodeLine{00028\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a710f602d019dd91f0229b9c24797fe88}{Vernon\_DoubleSpinBox}},}
+\DoxyCodeLine{00029\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850acf63eb99b75c18394d57916bd596d1f8}{Vernon\_LineEdit}},}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a53e8143249a2df68a7a858c8153df007}{Vernon\_ComboBox}},}
+\DoxyCodeLine{00031\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a5375c583d165ef84bde0c5ed20e9f960}{Vernon\_CheckBox}},}
+\DoxyCodeLine{00032\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a0420d0a8128af066f7ec3ba4f9e6eb6b}{Vernon\_HorizontalSlider}},}
+\DoxyCodeLine{00033\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a913166230b7249291953dc465ad4dd6d}{Vernon\_VerticalSlider}}}
+\DoxyCodeLine{00034\ \};}
+\DoxyCodeLine{00035\ }
+\DoxyCodeLine{00036\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_widget}{VernonWidget}}\ :\ \textcolor{keyword}{public}\ QWidget\ \{}
+\DoxyCodeLine{00037\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00038\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_ae84ddc811af643f9dcd62d0e7f23f3e2}{VernonWidget}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00039\ \ \ \ \ std::function<void(QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_aeacd54d073a2f2aeacc3c0ce4174377c}{mouse\_press\_handler}};}
+\DoxyCodeLine{00040\ \ \ \ \ std::function<void(QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_a41b39dee4c2d5bab7356ce8cde156cb4}{mouse\_release\_handler}};}
+\DoxyCodeLine{00041\ \ \ \ \ std::function<void(QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_af52f0e1bca9fa1ca2e38b68cd1bdfeef}{mouse\_move\_handler}};}
+\DoxyCodeLine{00042\ \ \ \ \ std::function<void(QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_af0a7861c40e741f1d9a347a0317e7b25}{key\_press\_handler}};}
+\DoxyCodeLine{00043\ \ \ \ \ std::function<void(QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_a37ad7d6734232634616052651c05b929}{key\_release\_handler}};}
+\DoxyCodeLine{00044\ \ \ \ \ std::function<void(QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_abd881041220c85590ff00e3a232435e1}{wheel\_handler}};}
+\DoxyCodeLine{00045\ \ \ \ \ std::function<void(QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_a6f32048159c4076895e7084abe3895f3}{paint\_handler}};}
+\DoxyCodeLine{00046\ }
+\DoxyCodeLine{00047\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00048\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_a2e0ab549f0b475c9ee58633b44c4305a}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00049\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_aa7524ee3d9960274ab7aff9b9f076ed8}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_a1f5e7b52fcb68d62e03a6e68b79c7df9}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_ade2d29d457ea7a3e02d0d699bef56a04}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_ae46c266671b11610badc0aa9d48b2763}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_af01760c23fd8044d15f622ba62101edb}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_widget_a3bb79e09adfbe0910fc9cb7eb97e8617}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00055\ \};}
+\DoxyCodeLine{00056\ }
+\DoxyCodeLine{00057\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ :\ \textcolor{keyword}{public}\ QSpinBox\ \{}
+\DoxyCodeLine{00058\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00059\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_a60942cbb90db70ec0c059909d9e4bc0b}{VernonSpinBox}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00060\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_a2ed713230bae2f4671532e571ef021f4}{mouse\_press\_handler}};}
+\DoxyCodeLine{00061\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_af5d9f8f6e084051ca25f3a3846a101a3}{mouse\_release\_handler}};}
+\DoxyCodeLine{00062\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_ab874887f7bf1355bfbdb9e4cf4a59e12}{mouse\_move\_handler}};}
+\DoxyCodeLine{00063\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_a7273271a1da620eaf0716d035843be9b}{key\_press\_handler}};}
+\DoxyCodeLine{00064\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_ac9a797e886db0ada1376cbeeb9425b27}{key\_release\_handler}};}
+\DoxyCodeLine{00065\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_affc247e2ec3203f6bf4d0d389f07d2f2}{wheel\_handler}};}
+\DoxyCodeLine{00066\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_spin_box}{VernonSpinBox}}\ *,\ QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_a255acb551aaa291690e40ebd4302bd48}{paint\_handler}};}
+\DoxyCodeLine{00067\ }
+\DoxyCodeLine{00068\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00069\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_a45af5a4c4b94abfd16fc837ae2b77a98}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00070\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_afab0eeae92bc1159cbe2b9227b2febfa}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00071\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_acd859c5ada42b10ae7bfacb3d6b0c775}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00072\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_aa3de50abfa1e22bd679534d2f3e2cc8e}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00073\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_ac293162deabd4867cffc5de1be92fc70}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00074\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_a39ae0636c260798d606cc62c218ced02}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00075\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_spin_box_ad62ffe129164407a1329f6dac9172352}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00076\ \};}
+\DoxyCodeLine{00077\ }
+\DoxyCodeLine{00078\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ :\ \textcolor{keyword}{public}\ QDoubleSpinBox\ \{}
+\DoxyCodeLine{00079\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00080\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a4a77c25ac3fed29e02266e207b22f3a9}{VernonDoubleSpinBox}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00081\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a01505db790c838b75972a219461171e8}{mouse\_press\_handler}};}
+\DoxyCodeLine{00082\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_af48b2ccf60d1d0b84e9f3ddf5c8fec40}{mouse\_release\_handler}};}
+\DoxyCodeLine{00083\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_ab6c7716dc07693386c20d1e06ca5822c}{mouse\_move\_handler}};}
+\DoxyCodeLine{00084\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a3153733ba43e277f16233f131a320cb8}{key\_press\_handler}};}
+\DoxyCodeLine{00085\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_aba38f96c2c6b0f7a97be8f2e8e441925}{key\_release\_handler}};}
+\DoxyCodeLine{00086\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_adc8b66af9da0b65d3278ffc123b09d7c}{wheel\_handler}};}
+\DoxyCodeLine{00087\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *,\ QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_ab31c12a73f6cf6ef1ec5d5671c873a9d}{paint\_handler}};}
+\DoxyCodeLine{00088\ }
+\DoxyCodeLine{00089\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00090\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a87f3b9e6b6889ac06f382a5b4626482c}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_acc88f7cc338d3e3f63da94e927cbbb45}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a9ddffc92192b04669739166b58aee77c}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00093\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_aa0792b43b8bcc6e269ef81d798fcba60}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a5745744aa08b9e3a79a444289f2cd4fb}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_ad9239787fca295a0305bd16fb33e8d51}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box_a6ffe74dba51655114ec63ae1d53d1d25}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00097\ \};}
+\DoxyCodeLine{00098\ }
+\DoxyCodeLine{00099\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ :\ \textcolor{keyword}{public}\ QLineEdit\ \{}
+\DoxyCodeLine{00100\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00101\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a52f0fed47e4b1e5537eb135ce7d7f72d}{VernonLineEdit}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00102\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a5abae6186cc0ee90095a6fc66c584f66}{mouse\_press\_handler}};}
+\DoxyCodeLine{00103\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_ae93c2d98c490a3c9d44b0a27ab6dc404}{mouse\_release\_handler}};}
+\DoxyCodeLine{00104\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a2b661c8223075cc03380a4a534b8d698}{mouse\_move\_handler}};}
+\DoxyCodeLine{00105\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a6f59181fd62ab3074e6dfb9714e639a9}{key\_press\_handler}};}
+\DoxyCodeLine{00106\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a7990c59b40531fc057e3a7f6aae5f015}{key\_release\_handler}};}
+\DoxyCodeLine{00107\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_abbf7f9bb0ae1f3bce08437f0e0e33d12}{wheel\_handler}};}
+\DoxyCodeLine{00108\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *,\ QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a50bf9f6daacce8899d1fc252168eba32}{paint\_handler}};}
+\DoxyCodeLine{00109\ }
+\DoxyCodeLine{00110\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a3e6f2bf84c51faeb04469313d14a3b8b}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00112\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_ae398cc7fe6af582dbf68329d1214afd6}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00113\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_aa6b8f8c70e06323ce227480ae9d37c9b}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_acc99bd681528fff05692a41dfb450d54}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00115\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_afda0228798974831a8172114ae451aac}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a7c0fa633211908b10b45f1504e2c6aec}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00117\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit_a53d1b24246dab6548c7be89f55854593}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00118\ \};}
+\DoxyCodeLine{00119\ }
+\DoxyCodeLine{00120\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ :\ \textcolor{keyword}{public}\ QComboBox\ \{}
+\DoxyCodeLine{00121\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00122\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_abd0031290c24d2330f6ae6f168f3c57f}{VernonComboBox}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00123\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_ac8d3da7fbca185f15b67fc28ea2914bb}{mouse\_press\_handler}};}
+\DoxyCodeLine{00124\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_aa307d2c2805d2514a2229d6f0cc13a16}{mouse\_release\_handler}};}
+\DoxyCodeLine{00125\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_a3d6258285bcf1699affbd3a93f0173d6}{mouse\_move\_handler}};}
+\DoxyCodeLine{00126\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_aead26774c130dea66ec2c219d0702a73}{key\_press\_handler}};}
+\DoxyCodeLine{00127\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_abc6a77ef2de5e79dca7c82e1ebe23e60}{key\_release\_handler}};}
+\DoxyCodeLine{00128\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_a314cda95143efad5f3d2c9c2cf5f45d1}{wheel\_handler}};}
+\DoxyCodeLine{00129\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *,\ QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_af82fe047b33972e56b73e1e469de4d12}{paint\_handler}};}
+\DoxyCodeLine{00130\ }
+\DoxyCodeLine{00131\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00132\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_ac2ef1dc30383cde04bc24f6e44eac8de}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00133\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_a6a9aedad2db6db0d0baeec5aff54dc5d}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00134\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_ae44364f5d2a894b2830c1d4ee5e3bf77}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_ae2a9c764f2a4162f9f4fc31b96cb2f07}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00136\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_a74dd3d17461f32ddbabbbbeea48ad284}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00137\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_a8698656bad0b6e7c2fd0ce237a8e9c98}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00138\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box_a56741ed763855382ce2fcad479edd60e}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00139\ \};}
+\DoxyCodeLine{00140\ }
+\DoxyCodeLine{00141\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ :\ \textcolor{keyword}{public}\ QCheckBox\ \{}
+\DoxyCodeLine{00142\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00143\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a9bffa18b3d5a5f54d2045eba5e1b7a63}{VernonCheckBox}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00144\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a9dad848c99ecfa7ba3b4f8ff4a3a9998}{mouse\_press\_handler}};}
+\DoxyCodeLine{00145\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a2223e0e96e4e723b076480b840cb9188}{mouse\_release\_handler}};}
+\DoxyCodeLine{00146\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_ad2de57a549e4d88fc4ff6972eeaaf940}{mouse\_move\_handler}};}
+\DoxyCodeLine{00147\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_abbba09ced2480bebec66c6e04b58b3a5}{key\_press\_handler}};}
+\DoxyCodeLine{00148\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_ac938d4ba6f31e0d7a0abfc53c6b04c0c}{key\_release\_handler}};}
+\DoxyCodeLine{00149\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a7b33e779e765a7a3420c4492d23484ac}{wheel\_handler}};}
+\DoxyCodeLine{00150\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *,\ QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a566bd66c1b9525c0471505145e86a12d}{paint\_handler}};}
+\DoxyCodeLine{00151\ }
+\DoxyCodeLine{00152\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00153\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a71d539ac019d1a0b5d2f267ee9cb8a69}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00154\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_af85c02d8c713c7b957efbfd0f7fdf1ce}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00155\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a56417496796e68de889cec6b5ef6bd30}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00156\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a804f2f540cee6c55e9cbcf763ba085b8}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00157\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a56214c4bbaef228cf3a9aa2316f7dc74}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00158\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_abed51ab2d5bd48b053ea9de9dc82a2d7}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00159\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box_a22e84b6f31cafaab79d537570e5b61a5}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00160\ \};}
+\DoxyCodeLine{00161\ }
+\DoxyCodeLine{00162\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ :\ \textcolor{keyword}{public}\ QSlider\ \{}
+\DoxyCodeLine{00163\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00164\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_ad474a07dc5eb9bbce702fb6050998dbf}{VernonSlider}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00165\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a485441833b0b448463d55a2acebcaf43}{mouse\_press\_handler}};}
+\DoxyCodeLine{00166\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a9cf75ddf01861b0c462360c6339195ba}{mouse\_release\_handler}};}
+\DoxyCodeLine{00167\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QMouseEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_ad06d99cb2cf62d2e663a47a1724cdbcf}{mouse\_move\_handler}};}
+\DoxyCodeLine{00168\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a862287351f99de89923f7e8ae2760bf3}{key\_press\_handler}};}
+\DoxyCodeLine{00169\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QKeyEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a62268ceebcaa283b3de43fd8610b8927}{key\_release\_handler}};}
+\DoxyCodeLine{00170\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QWheelEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a0840fb8329b1a9ca89325490947fb041}{wheel\_handler}};}
+\DoxyCodeLine{00171\ \ \ \ \ std::function<void(\mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *,\ QPaintEvent\ *)>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a724b225723496acf53796a53a6d93698}{paint\_handler}};}
+\DoxyCodeLine{00172\ \ \ \ \ std::function<void(\textcolor{keywordtype}{int})>\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a61907a427e51a035ed76a04c3d9d21e3}{value\_changed\_handler}};}
+\DoxyCodeLine{00173\ \textcolor{keyword}{public}\ slots:}
+\DoxyCodeLine{00174\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a53030f58f3f8489e263b674c26763ee6}{valueChangedHandler}}();}
+\DoxyCodeLine{00175\ }
+\DoxyCodeLine{00176\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00177\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a7ca7a10659f621b1a902fdd762455785}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00178\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_ac0578c95be5d6a405bafa720bd3ec7fc}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00179\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_af96bda9b77f30819bcd4b8c3e60d7c0c}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00180\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a1e0e41f895a9f5e5a08cb2cc13056a90}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00181\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a088b0570ea99c082d17424d39d36b470}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00182\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a73b286421789bc31dc40a1c21089d6d7}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00183\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider_a2e592311753b107c2c843b4401d9ad68}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00184\ \};}
+\DoxyCodeLine{00185\ }
+\DoxyCodeLine{00186\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_vernon_locker}{VernonLocker}}\ :\ \textcolor{keyword}{public}\ QLabel\ \{}
+\DoxyCodeLine{00187\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00188\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_a67493b24b2bd1b7190ebe14608c225e5}{VernonLocker}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00189\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_a67493b24b2bd1b7190ebe14608c225e5}{VernonLocker}}(\textcolor{keyword}{const}\ std::string\ \&label,\ QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00190\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_a099c55fc9b58272f6f8870f1bbad85a4}{addItem}}(QWidget\ *widget);}
+\DoxyCodeLine{00191\ }
+\DoxyCodeLine{00192\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00193\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_a3290ca45aec76a5e3b44e66b6abf07df}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00194\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_a7455aab51e2550ae994730a36b20a914}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00195\ \ \ \ \ std::vector<QWidget\ *>\ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_aa8a13c766607a65e0b3ee1259654ea78}{items}};}
+\DoxyCodeLine{00196\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_vernon_locker_ab30c87002fd32297ecace4cf3b2bb9c5}{expand}};}
+\DoxyCodeLine{00197\ \};}
+\DoxyCodeLine{00198\ }
+\DoxyCodeLine{00199\ \textcolor{keyword}{inline}\ QLabel\ *\mbox{\hyperlink{namespace_vernon_a334dde8bf74475c85e182cb94de5a1fe}{createLabel}}(QWidget\ *parent,\ std::string\_view\ \&\&name)\ \{}
+\DoxyCodeLine{00200\ \ \ \ \ QLabel\ *label\ =\ \textcolor{keyword}{new}\ QLabel(parent);}
+\DoxyCodeLine{00201\ \ \ \ \ label-\/>setText(QString(std::forward<std::string\_view>(name).data()));}
+\DoxyCodeLine{00202\ \ \ \ \ label-\/>setAlignment(Qt::AlignRight\ |\ Qt::AlignVCenter);}
+\DoxyCodeLine{00203\ \ \ \ \ label-\/>setSizePolicy(QSizePolicy::Expanding,\ QSizePolicy::Expanding);}
+\DoxyCodeLine{00204\ \ \ \ \ \textcolor{keywordflow}{return}\ label;}
+\DoxyCodeLine{00205\ \}}
+\DoxyCodeLine{00206\ }
+\DoxyCodeLine{00207\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ ObjType>}
+\DoxyCodeLine{00208\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_a53f8d221995d961a1da35eb90ff4e277}{createWidgets}}(QWidget\ *parent,\ std::string\_view\ \&\&vname,\ ObjType\ \&\&obj,}
+\DoxyCodeLine{00209\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<std::pair<VernonWidgetType,\ QWidget\ *>>\ \&widgets)\ \{}
+\DoxyCodeLine{00210\ \ \ \ \ \textcolor{keyword}{using\ }T\ =\ std::decay\_t<ObjType>;}
+\DoxyCodeLine{00211\ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::hasProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Text"{}}))\ \{}
+\DoxyCodeLine{00212\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ max\_len\ =\ 0;}
+\DoxyCodeLine{00213\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::getProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Text"{}},\ max\_len);}
+\DoxyCodeLine{00214\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}\ *edit\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_vernon_1_1_vernon_line_edit}{VernonLineEdit}}(parent);}
+\DoxyCodeLine{00215\ \ \ \ \ \ \ \ \ edit-\/>setSizePolicy(QSizePolicy::Expanding,\ QSizePolicy::Expanding);}
+\DoxyCodeLine{00216\ \ \ \ \ \ \ \ \ widgets.emplace\_back(std::pair<VernonWidgetType,\ QWidget\ *>\{\mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850acf63eb99b75c18394d57916bd596d1f8}{Vernon\_LineEdit}},\ edit\});}
+\DoxyCodeLine{00217\ \ \ \ \ \}}
+\DoxyCodeLine{00218\ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::hasProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Selection\ Option"{}}))\ \{}
+\DoxyCodeLine{00219\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_elem_list}{reflection::ElemList<const\ char\ *>}}\ list\{\textcolor{stringliteral}{"{}"{}}\};}
+\DoxyCodeLine{00220\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::getProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Selection\ Option"{}},\ list);}
+\DoxyCodeLine{00221\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}\ *box\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_vernon_1_1_vernon_combo_box}{VernonComboBox}}(parent);}
+\DoxyCodeLine{00222\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}list\ size="{}}\ <<\ list.size\ <<\ std::endl;}
+\DoxyCodeLine{00223\ \ \ \ \ \ \ \ \ box-\/>setSizePolicy(QSizePolicy::Expanding,\ QSizePolicy::Expanding);}
+\DoxyCodeLine{00224\ \ \ \ \ \ \ \ \ widgets.emplace\_back(std::pair<VernonWidgetType,\ QWidget\ *>\{\mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a53e8143249a2df68a7a858c8153df007}{Vernon\_ComboBox}},\ box\});}
+\DoxyCodeLine{00225\ \ \ \ \ \}}
+\DoxyCodeLine{00226\ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::hasProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Check\ Box"{}}))\ \{}
+\DoxyCodeLine{00227\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{bool}\ status\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00228\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::getProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Check\ Box"{}},\ status);}
+\DoxyCodeLine{00229\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}status="{}}\ <<\ status\ <<\ std::endl;}
+\DoxyCodeLine{00230\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}\ *box\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_vernon_1_1_vernon_check_box}{VernonCheckBox}}(parent);}
+\DoxyCodeLine{00231\ \ \ \ \ \ \ \ \ box-\/>setChecked(status);}
+\DoxyCodeLine{00232\ \ \ \ \ \ \ \ \ box-\/>setSizePolicy(QSizePolicy::Expanding,\ QSizePolicy::Expanding);}
+\DoxyCodeLine{00233\ \ \ \ \ \ \ \ \ widgets.emplace\_back(std::pair<VernonWidgetType,\ QWidget\ *>\{\mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a5375c583d165ef84bde0c5ed20e9f960}{Vernon\_CheckBox}},\ box\});}
+\DoxyCodeLine{00234\ \ \ \ \ \}}
+\DoxyCodeLine{00235\ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::hasProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Horizontal\ Slider"{}}))\ \{}
+\DoxyCodeLine{00236\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}\ value\_range;}
+\DoxyCodeLine{00237\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::getProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Horizontal\ Slider"{}},\ value\_range);}
+\DoxyCodeLine{00238\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}slider="{}}\ <<\ value\_range.\mbox{\hyperlink{struct_vernon_1_1_range_aad4778f830860a6f25e8d897f5b577b1}{left}}\ <<\ \textcolor{stringliteral}{"{},\ "{}}\ <<\ value\_range.\mbox{\hyperlink{struct_vernon_1_1_range_a8b16a4c56d9cac702c0ee635522347a2}{right}}\ <<\ std::endl;}
+\DoxyCodeLine{00239\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}\ *box\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_vernon_1_1_vernon_slider}{VernonSlider}}(parent);}
+\DoxyCodeLine{00240\ \ \ \ \ \ \ \ \ box-\/>setOrientation(Qt::Horizontal);}
+\DoxyCodeLine{00241\ \ \ \ \ \ \ \ \ box-\/>setRange(value\_range.\mbox{\hyperlink{struct_vernon_1_1_range_aad4778f830860a6f25e8d897f5b577b1}{left}},\ value\_range.\mbox{\hyperlink{struct_vernon_1_1_range_a8b16a4c56d9cac702c0ee635522347a2}{right}});}
+\DoxyCodeLine{00242\ \ \ \ \ \ \ \ \ box-\/>setSizePolicy(QSizePolicy::Expanding,\ QSizePolicy::Expanding);}
+\DoxyCodeLine{00243\ \ \ \ \ \ \ \ \ widgets.emplace\_back(std::pair<VernonWidgetType,\ QWidget\ *>\{\mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a0420d0a8128af066f7ec3ba4f9e6eb6b}{Vernon\_HorizontalSlider}},\ box\});}
+\DoxyCodeLine{00244\ \ \ \ \ \}}
+\DoxyCodeLine{00245\ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::hasProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Vectorf"{}}))\ \{}
+\DoxyCodeLine{00246\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ len\ =\ 0;}
+\DoxyCodeLine{00247\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_type_info}{TypeInfo<T>::getProperty}}(std::forward<std::string\_view>(vname),\ \textcolor{stringliteral}{"{}Vectorf"{}},\ len);}
+\DoxyCodeLine{00248\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}vec\ len="{}}\ <<\ len\ <<\ std::endl;}
+\DoxyCodeLine{00249\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ len;\ ++i)\ \{}
+\DoxyCodeLine{00250\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}\ *box\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_vernon_1_1_vernon_double_spin_box}{VernonDoubleSpinBox}}(parent);}
+\DoxyCodeLine{00251\ \ \ \ \ \ \ \ \ \ \ \ \ box-\/>setSizePolicy(QSizePolicy::Expanding,\ QSizePolicy::Expanding);}
+\DoxyCodeLine{00252\ \ \ \ \ \ \ \ \ \ \ \ \ widgets.emplace\_back(std::pair<VernonWidgetType,\ QWidget\ *>\{\mbox{\hyperlink{namespace_vernon_a974d52ff4717f577da2b76ada368a850a710f602d019dd91f0229b9c24797fe88}{Vernon\_DoubleSpinBox}},\ box\});}
+\DoxyCodeLine{00253\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00254\ \ \ \ \ \}}
+\DoxyCodeLine{00255\ \}}
+\DoxyCodeLine{00256\ }
+\DoxyCodeLine{00257\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00258\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

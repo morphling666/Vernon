@@ -1,0 +1,144 @@
+\doxysection{static\+\_\+mesh.\+h}
+\hypertarget{static__mesh_8h_source}{}\label{static__mesh_8h_source}\index{Vernon/geometry/static\_mesh.h@{Vernon/geometry/static\_mesh.h}}
+\mbox{\hyperlink{static__mesh_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ STATIC\_MESH\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ STATIC\_MESH\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{comment}{//\ \#include\ "{}geometry/algorithm/base.h"{}}}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00011\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{comment}{//\ struct\ Vertex\ \{}}
+\DoxyCodeLine{00014\ \textcolor{comment}{//\ \ \ \ \ Eigen::Vector3f\ position;}}
+\DoxyCodeLine{00015\ \textcolor{comment}{//\ \ \ \ \ std::unordered\_map<int,\ Eigen::Vector3f>\ each\_triangle\_normal;}}
+\DoxyCodeLine{00016\ \textcolor{comment}{//\ \ \ \ \ //\ if\ obj\ file\ has\ normal\ info,\ directly\ use\ that.\ Otherwise,\ normal\ will\ be\ average\ of\ each\_triangle\_normal}}
+\DoxyCodeLine{00017\ \textcolor{comment}{//\ \ \ \ \ std::optional<Eigen::Vector3f>\ normal;}}
+\DoxyCodeLine{00018\ \textcolor{comment}{//\ \ \ \ \ //\ one\ vertex\ may\ have\ multiple\ uvs(2d/3d\ uv)}}
+\DoxyCodeLine{00019\ \textcolor{comment}{//\ \ \ \ \ std::vector<Eigen::VectorXf>\ uv;}}
+\DoxyCodeLine{00020\ \textcolor{comment}{//\ \};}}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00022\ \textcolor{comment}{//\ struct\ EdgePair\ \{}}
+\DoxyCodeLine{00023\ \textcolor{comment}{//\ \ \ \ \ EdgePair():\ u(-\/1),\ v(-\/1)\ \{\}}}
+\DoxyCodeLine{00024\ \textcolor{comment}{//\ \ \ \ \ EdgePair(int\ v1,\ int\ v2):\ u(v1),\ v(v2)\ \{\}}}
+\DoxyCodeLine{00025\ \textcolor{comment}{//\ \ \ \ \ bool\ operator==(const\ EdgePair\ \&edge)\ const\ \{}}
+\DoxyCodeLine{00026\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ return\ (u\ ==\ edge.u\ \&\&\ v\ ==\ edge.v)\ ||\ (u\ ==\ edge.v\ \&\&\ v\ ==\ edge.u);}}
+\DoxyCodeLine{00027\ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00028\ \textcolor{comment}{//\ \ \ \ \ std::unordered\_map<int,\ Eigen::Vector3f>\ each\_triangle\_normal;}}
+\DoxyCodeLine{00029\ \textcolor{comment}{//\ \ \ \ \ Eigen::Vector3f\ normal;}}
+\DoxyCodeLine{00030\ \textcolor{comment}{//\ \ \ \ \ int\ u,\ v;}}
+\DoxyCodeLine{00031\ \textcolor{comment}{//\ \};}}
+\DoxyCodeLine{00032\ }
+\DoxyCodeLine{00033\ \textcolor{comment}{//\ struct\ EdgePairHash\ \{}}
+\DoxyCodeLine{00034\ \textcolor{comment}{//\ \ \ \ \ size\_t\ operator()(const\ EdgePair\ \&ep)\ const\ \{\ return\ ep.u\ \string^\ ep.v;\ \}}}
+\DoxyCodeLine{00035\ \textcolor{comment}{//\ \};}}
+\DoxyCodeLine{00036\ \textcolor{comment}{//\ struct\ Triangle\ \{}}
+\DoxyCodeLine{00037\ \textcolor{comment}{//\ \ \ \ \ Triangle():\ u(-\/1),\ v(-\/1),\ w(-\/1)\ \{\}}}
+\DoxyCodeLine{00038\ \textcolor{comment}{//\ \ \ \ \ Triangle(int\ v1,\ int\ v2,\ int\ v3):\ u(v1),\ v(v2),\ w(v3)\ \{\}}}
+\DoxyCodeLine{00039\ \textcolor{comment}{//\ \ \ \ \ //\ PlaneSurface\ plane;}}
+\DoxyCodeLine{00040\ \textcolor{comment}{//\ \ \ \ \ Eigen::Vector3f\ normal;}}
+\DoxyCodeLine{00041\ \textcolor{comment}{//\ \ \ \ \ int\ u,\ v,\ w;}}
+\DoxyCodeLine{00042\ \textcolor{comment}{//\ \};}}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{comment}{//\ //\ face\ could\ be\ planar\ or\ non-\/planar}}
+\DoxyCodeLine{00045\ }
+\DoxyCodeLine{00046\ \textcolor{comment}{//\ struct\ Face\ \{}}
+\DoxyCodeLine{00047\ \textcolor{comment}{//\ \ \ \ \ template<typename\ IteratorType>}}
+\DoxyCodeLine{00048\ \textcolor{comment}{//\ \ \ \ \ static\ bool\ isPlanar(IteratorType\ begin,\ IteratorType\ end,\ std::function<Eigen::Vector3f\&(IteratorType)>\ func)\ \{}}
+\DoxyCodeLine{00049\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ std::vector<Eigen::Vector3f>\ triangle;}}
+\DoxyCodeLine{00050\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ for\ (auto\ it\ =\ begin;\ it\ !=\ end;\ ++it)\ \{}}
+\DoxyCodeLine{00051\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\&\ v\ =\ func(it);}}
+\DoxyCodeLine{00052\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ triangle.emplace\_back(v);}}
+\DoxyCodeLine{00053\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ if\ (triangle.size()\ ==\ 3)\ \{}}
+\DoxyCodeLine{00054\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ //\ promise\ not\ degenerate\ case}}
+\DoxyCodeLine{00055\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ e1\ =\ (triangle[1]\ -\/\ triangle[0]).normalized();}}
+\DoxyCodeLine{00056\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ e2\ =\ (triangle[2]\ -\/\ triangle[0]).normalized();}}
+\DoxyCodeLine{00057\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ if\ (e1.cross(e2).norm()\ <\ 1e-\/6)\ \{}}
+\DoxyCodeLine{00058\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ triangle.pop\_back();}}
+\DoxyCodeLine{00059\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00060\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ else\ if\ (triangle.size()\ >\ 3)\ \{}}
+\DoxyCodeLine{00061\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ float\ orient\ =\ orientND(std::array<Eigen::Vector3f,\ 4>\{triangle[0],\ triangle[1],\ triangle[2],}}
+\DoxyCodeLine{00062\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ triangle.back()\});\ if\ (std::abs(orient)\ >\ 1e-\/6)\ \{}}
+\DoxyCodeLine{00063\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ //\ have\ tetrhedron,\ not\ planar}}
+\DoxyCodeLine{00064\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ return\ false;}}
+\DoxyCodeLine{00065\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00066\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00067\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00068\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ if\ (triangle.size()\ <\ 3)\ \{}}
+\DoxyCodeLine{00069\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ //\ all\ points\ on\ a\ line}}
+\DoxyCodeLine{00070\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ return\ false;}}
+\DoxyCodeLine{00071\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00072\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ return\ true;}}
+\DoxyCodeLine{00073\ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00074\ \textcolor{comment}{//\ \ \ \ \ static\ std::vector<Triangle>\ triangulation(const\ std::vector<int>\ \&vertex\_ids,}}
+\DoxyCodeLine{00075\ \textcolor{comment}{//\ \ \ \ \ std::function<Eigen::Vector3f\&(int)>\ func)\ \{}}
+\DoxyCodeLine{00076\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ std::vector<Triangle>\ res;}}
+\DoxyCodeLine{00077\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ //\ TODO:\ FIXME,\ it\ only\ consider\ a\ default\ sequence,\ not\ true\ triangle\ face}}
+\DoxyCodeLine{00078\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ for\ (size\_t\ i\ =\ 1;\ i\ <\ vertex\_ids.size()\ -\/\ 1;\ ++i)\ \{}}
+\DoxyCodeLine{00079\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ int\ u\ =\ vertex\_ids[0];}}
+\DoxyCodeLine{00080\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ int\ v\ =\ vertex\_ids[i];}}
+\DoxyCodeLine{00081\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ int\ w\ =\ vertex\_ids[i\ +\ 1];}}
+\DoxyCodeLine{00082\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ res.emplace\_back(Triangle\{u,\ v,\ w\});}}
+\DoxyCodeLine{00083\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00084\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ return\ std::move(res);}}
+\DoxyCodeLine{00085\ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00086\ \textcolor{comment}{//\ \ \ \ \ std::vector<Triangle>\ triangles;}}
+\DoxyCodeLine{00087\ \textcolor{comment}{//\ \ \ \ \ std::vector<int>\ vertex\_ids;}}
+\DoxyCodeLine{00088\ \textcolor{comment}{//\ \};}}
+\DoxyCodeLine{00089\ }
+\DoxyCodeLine{00090\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_static_mesh}{StaticMesh}}\ \{}
+\DoxyCodeLine{00091\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00092\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_static_mesh_ad03bd9de1657df5ae905078745af7cbb}{StaticMesh}}()\ \{\}}
+\DoxyCodeLine{00093\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_static_mesh_ad03bd9de1657df5ae905078745af7cbb}{StaticMesh}}(\textcolor{keyword}{const}\ std::string\ \&obj\_path);}
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_static_mesh_a8b88b01a42984b99460f8f0aee5df871}{loadFromObjFile}}(\textcolor{keyword}{const}\ std::string\ \&obj\_path);}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ Vertex\ vertex(int\ vertex\_id)\ const\ \{}}
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ if\ (!vertices.count(vertex\_id))\ \{}}
+\DoxyCodeLine{00097\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ //\ VLogging.getLogger("{}geometry"{}).VWarning("{}vertex\ \{\}\ do\ not\ exist!"{},\ vertex\_id);}}
+\DoxyCodeLine{00098\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ return\ Vertex\{\};}}
+\DoxyCodeLine{00099\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00100\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ return\ vertices.at(vertex\_id);}}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00102\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ Vertex\ \&vertex(int\ vertex\_id)\ \{}}
+\DoxyCodeLine{00103\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ return\ vertices[vertex\_id];}}
+\DoxyCodeLine{00104\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ void\ addVertexPosition(int\ vertex\_id,\ const\ Eigen::Vector3f\ \&pos)\ \{}}
+\DoxyCodeLine{00106\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ vertices[vertex\_id].position\ =\ pos;}}
+\DoxyCodeLine{00107\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00108\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ void\ addVertexNormal(int\ vertex\_id,\ const\ Eigen::Vector3f\ \&normal)\ \{}}
+\DoxyCodeLine{00109\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ vertices[vertex\_id].normal\ =\ normal;}}
+\DoxyCodeLine{00110\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ void\ addVertexUV(int\ vertex\_id,\ const\ Eigen::VectorXf\ \&uv)\ \{}}
+\DoxyCodeLine{00112\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ vertices[vertex\_id].uv.emplace\_back(uv);}}
+\DoxyCodeLine{00113\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ //\ add\ planar\ face\ with\ counterclockwise\ vertex\ id}}
+\DoxyCodeLine{00115\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ void\ addFace(int\ face\_id,\ const\ std::vector<int>\ \&vertex\_ids)\ \{}}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ if\ (!face\_indices.count(face\_id))\ \{}}
+\DoxyCodeLine{00117\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ face\_indices[face\_id].vertex\_ids\ =\ vertex\_ids;}}
+\DoxyCodeLine{00118\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ for\ (size\_t\ i\ =\ 0;\ i\ <\ vertex\_ids.size();\ ++i)\ \{}}
+\DoxyCodeLine{00119\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ EdgePair\ ep(vertex\_ids[i],\ vertex\_ids[(i\ +\ 1)\ \%\ vertex\_ids.size()]);}}
+\DoxyCodeLine{00120\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ if\ (!used\_edge\_id.count(ep))\ \{}}
+\DoxyCodeLine{00121\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ used\_edge\_id[ep]\ =\ max\_edge\_idx;}}
+\DoxyCodeLine{00122\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ edge\_indices[max\_edge\_idx]\ =\ ep;}}
+\DoxyCodeLine{00123\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ ++max\_edge\_idx;}}
+\DoxyCodeLine{00124\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00125\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00126\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \}}}
+\DoxyCodeLine{00127\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ \}}}
+\DoxyCodeLine{00128\ \ \ \ \ \textcolor{comment}{//\ protected:}}
+\DoxyCodeLine{00129\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ std::unordered\_map<int,\ Vertex>\ vertices;}}
+\DoxyCodeLine{00130\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ std::unordered\_map<int,\ EdgePair>\ edge\_indices;}}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ std::unordered\_map<int,\ Face>\ face\_indices;}}
+\DoxyCodeLine{00132\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ std::unordered\_map<EdgePair,\ int,\ EdgePairHash>\ used\_edge\_id;}}
+\DoxyCodeLine{00133\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ int\ max\_edge\_idx\ =\ 0;}}
+\DoxyCodeLine{00134\ \};}
+\DoxyCodeLine{00135\ }
+\DoxyCodeLine{00136\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00137\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00138\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

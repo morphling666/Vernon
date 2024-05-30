@@ -1,0 +1,121 @@
+\doxysection{Vernon/geometry/common/boundbox.h File Reference}
+\hypertarget{boundbox_8h}{}\label{boundbox_8h}\index{Vernon/geometry/common/boundbox.h@{Vernon/geometry/common/boundbox.h}}
+{\ttfamily \#include "{}macro.\+h"{}}\newline
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$limits$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+map$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Vernon\+::\+Geometry\+::\+Ray$<$ T, DIM $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Vernon\+::\+Geometry\+::\+Intersection}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collision_result}{Vernon\+::\+Geometry\+::\+Collision\+Result$<$ T, DIM $>$}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Vernon\+::\+Geometry\+::\+Collider$<$ T, DIM $>$}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Vernon\+::\+Geometry\+::\+Collider\+Group$<$ T, DIM $>$}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Vernon\+::\+Geometry\+::\+Bound\+Box$<$ T, DIM $>$}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box$<$ T, DIM $>$}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_geometry}{Vernon\+::\+Geometry}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Typedefs}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a55001d4e0dda00af510d08a0be48ca6a}{Vernon\+::\+Geometry\+::\+Ray2i}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$int, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_aaf8a25fe8c73de2d0d08834a08b2470f}{Vernon\+::\+Geometry\+::\+Ray2f}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$float, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_afd5d5975ca57ce327106a5b3b7af7369}{Vernon\+::\+Geometry\+::\+Ray2d}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$double, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a252718b28404f33bd04b907cdc7cdf41}{Vernon\+::\+Geometry\+::\+Ray3i}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$int, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Vernon\+::\+Geometry\+::\+Ray3f}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$float, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a1b9ea5410e83cd9e77418951cdcf5e4c}{Vernon\+::\+Geometry\+::\+Ray3d}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_ray}{Ray}}$<$double, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a90d955d50c8d0af65e0a49ae5f1cbfa7}{Vernon\+::\+Geometry\+::\+Collision\+Result2f}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collision_result}{Collision\+Result}}$<$float, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_af6e4ef3ed8514f13e92dfd3f2b1fc997}{Vernon\+::\+Geometry\+::\+Collision\+Result2d}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collision_result}{Collision\+Result}}$<$double, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a41fadbcedb889221ee0b22a010154661}{Vernon\+::\+Geometry\+::\+Collision\+Result3f}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collision_result}{Collision\+Result}}$<$float, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_ad77ac23ee67dc1d3398be25ada4d97e5}{Vernon\+::\+Geometry\+::\+Collision\+Result3d}} = \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collision_result}{Collision\+Result}}$<$double, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a10eda4fa919244a6db7eb0842e0ac2da}{Vernon\+::\+Geometry\+::\+Collider2f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$float, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a41de6438fb7d971b2f3e50e97f39cf02}{Vernon\+::\+Geometry\+::\+Collider2d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$double, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_abc606688d3c68aedbc452f717d16fbbe}{Vernon\+::\+Geometry\+::\+Collider3f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$float, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a0b277efa1f3cac981035690db7521e2d}{Vernon\+::\+Geometry\+::\+Collider3d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider}{Collider}}$<$double, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_aa7b343036d40e0c96ad196d72454ce70}{Vernon\+::\+Geometry\+::\+Collider\+Group2f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Collider\+Group}}$<$float, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a44d376061f3b69f73c28fd50b1b92a39}{Vernon\+::\+Geometry\+::\+Collider\+Group2d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Collider\+Group}}$<$double, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a941030862a231a95c485399ea7f6601c}{Vernon\+::\+Geometry\+::\+Collider\+Group3f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Collider\+Group}}$<$float, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a096fd24bc2ad1d322c20f1d722eaccb9}{Vernon\+::\+Geometry\+::\+Collider\+Group3d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_collider_group}{Collider\+Group}}$<$double, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a52a5251ddfe74c6fd8d40e1efebcf1e4}{Vernon\+::\+Geometry\+::\+Ray\+Intersect\+Function}} = std\+::function$<$void(const \mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Ray3f}} \&, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}} \&)$>$
+\item 
+{\footnotesize template$<$typename T $>$ }\\using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a08f5ebe176052f9bc49a1a0eeeca3a94}{Vernon\+::\+Geometry\+::\+Bound\+Box3}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$T, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a3d588186fc73a7cbbf79ffec810c7d22}{Vernon\+::\+Geometry\+::\+Bound\+Box2i}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$int, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a38eb2f5b5ceabf63ecf626e653454a88}{Vernon\+::\+Geometry\+::\+Bound\+Box2f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$float, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a90bff8e0c334099b638adfdcc9436aa7}{Vernon\+::\+Geometry\+::\+Bound\+Box2d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$double, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_ae22db6b42aab4806430b2c088b41af31}{Vernon\+::\+Geometry\+::\+Bound\+Box3i}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$int, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a0717e48a92a46adae613c6178346f774}{Vernon\+::\+Geometry\+::\+Bound\+Box3f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$float, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_aaaba19906f7850e50605b51eee5d7b8c}{Vernon\+::\+Geometry\+::\+Bound\+Box3d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Bound\+Box}}$<$double, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_ab8d196394e204c93199b1e3d0a9c9ecc}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box2i}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Sphere\+Bound\+Box}}$<$int, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_aca9fed74bd33d4db0a08b1db8c93dd1c}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box2f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Sphere\+Bound\+Box}}$<$float, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9ca9d195af6c231195f7f8c10e5aa4c0}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box2d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Sphere\+Bound\+Box}}$<$double, 2$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a1148197262db1b5cfabe01ec691674d9}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box3i}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Sphere\+Bound\+Box}}$<$int, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_afc305561bdf71285ab76cc3af0c56961}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box3f}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Sphere\+Bound\+Box}}$<$float, 3$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_geometry_a36764a30534177c8cccca51672ac3122}{Vernon\+::\+Geometry\+::\+Sphere\+Bound\+Box3d}} = \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_bound_box}{Sphere\+Bound\+Box}}$<$double, 3$>$
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829}{Vernon\+::\+Geometry\+::\+Collider\+Type}} \{ \newline
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829ad47105262aa5f56fb14f1be03e2940bd}{Vernon\+::\+Geometry\+::\+AXIS\+\_\+\+ALIGNED\+\_\+\+BOX}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829a0aca8e06c444ccc14785891ebe62f91f}{Vernon\+::\+Geometry\+::\+SPHERE\+\_\+\+BOX}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829a23230cc3994e43089f960e4e24486b84}{Vernon\+::\+Geometry\+::\+OBB}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829ab06f8e269398421258f3c2feb7ef3f24}{Vernon\+::\+Geometry\+::\+CAPSULE}}
+, \newline
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829a2ae91a06a023f0e310257e2cc3f70a86}{Vernon\+::\+Geometry\+::\+CONVEX\+\_\+\+HULL}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9daeb7648633f07f726a386a68279829aeb7ffbce51749c3ab5f63065ef381601}{Vernon\+::\+Geometry\+::\+COLLIDER\+\_\+\+GROUP}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712}{Vernon\+::\+Geometry\+::\+Intersection\+Type}} \{ \newline
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a99f35db5f97ff5f389f84206328410e7}{Vernon\+::\+Geometry\+::\+BASIC\+\_\+\+INTERSECTION}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a6d71cb92184b89d5ea4518b2f7d567ef}{Vernon\+::\+Geometry\+::\+OBJECT\+\_\+\+INTERSECTION}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712ad06562a7c1ff27f8770577943a8f6aae}{Vernon\+::\+Geometry\+::\+CURVE\+\_\+\+INTERSECTION}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712af76ab735c138bd15ac115c778282c8d1}{Vernon\+::\+Geometry\+::\+MESHFACE\+\_\+\+INTERSECTION}}
+, \newline
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a74eeab1e298964d6e6cc2078bd01c5ef}{Vernon\+::\+Geometry\+::\+MESHEDGE\+\_\+\+INTERSECTION}}
+, \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712acbe90cfecef2983b03a634271c762c06}{Vernon\+::\+Geometry\+::\+MESHVERTEX\+\_\+\+INTERSECTION}}
+ \}
+\end{DoxyCompactItemize}

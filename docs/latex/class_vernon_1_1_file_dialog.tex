@@ -1,0 +1,202 @@
+\doxysection{Vernon\+::File\+Dialog Class Reference}
+\hypertarget{class_vernon_1_1_file_dialog}{}\label{class_vernon_1_1_file_dialog}\index{Vernon::FileDialog@{Vernon::FileDialog}}
+
+
+{\ttfamily \#include $<$dialog.\+h$>$}
+
+Inheritance diagram for Vernon\+::File\+Dialog\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_file_dialog}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_file_dialog_af57ce98bde2d3a3a8ff34d4e076014c0}{File\+Dialog}} (const std\+::string \&name)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_file_dialog_a46e0111bcbc87d579a0f9a0e3e32134a}{set\+Suffix}} (const std\+::string \&suffix)
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_file_dialog_ae5f31ede92b87d71144def057fef8e44}{selected\+File}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_file_dialog_a1b9e9c1912e0024d2db6a2ce61bf41a5}{begin}} () override
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_u_i_element}{Vernon\+::\+UIElement}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_u_i_element_a8092d75d89f92c5ea9cfb5244d82fb19}{UIElement}} ()
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_u_i_element_a88b092aebb89ea0bfac320b74149bbd8}{width}} () const
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_u_i_element_ade2c5297e2171f57f7f38b9b65b26f40}{height}} () const
+\item 
+\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_a4bb8695973bad98c6d4c8f27185c2efb}{handle}} ()
+\item 
+const \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac3b33f7af7e49ad9a5a20a3f21c9418c}{handle}} () const
+\item 
+const Eigen\+::\+Vector2f \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_afe4e2e8c12074be02235bcee9900b69e}{global\+Position}} () const
+\item 
+const Eigen\+::\+Vector2f \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_aeb7b8f468d3f774928d6511764eb3be5}{local\+Position}} () const
+\item 
+const Eigen\+::\+Vector2f \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_a174db9e5418b6c954734e7ef60c2debe}{size}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a452a5fc294c1edea3a37230da8094c21}{set\+Top\+Application}} (\mbox{\hyperlink{class_vernon_1_1_application}{Application}} \texorpdfstring{$\ast$}{*}app)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_application}{Application}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_u_i_element_a377707dfb1ad0c606c2ca96e49c96207}{top\+Application}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_style_sheet}{Style\+Sheet}} \& \mbox{\hyperlink{class_vernon_1_1_u_i_element_a619d6806bf6aef9cc29f3595a14bc499}{style\+Sheet}} ()
+\begin{DoxyCompactList}\small\item\em style sheet \end{DoxyCompactList}\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a67dcb67c166ff5761c3174fe67e07e31}{add\+Event\+Handler}} (std\+::function$<$ void(const Event\+Type \&)$>$ handler)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a57667161d7f628dd91248898780a495c}{add\+Mouse\+Event\+Handler}} (std\+::function$<$ void(const \mbox{\hyperlink{struct_vernon_1_1_mouse_event}{Mouse\+Event}} \&)$>$ handler)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a997419129735e5e2019f2edc2720562d}{add\+Keyboard\+Event\+Handler}} (std\+::function$<$ void(const \mbox{\hyperlink{struct_vernon_1_1_keyboard_event}{Keyboard\+Event}} \&)$>$ handler)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a25ee8841a3300fb7c3aaf4fe8bd69b96}{add\+Wheel\+Event\+Handler}} (std\+::function$<$ void(const \mbox{\hyperlink{struct_vernon_1_1_wheel_event}{Wheel\+Event}} \&)$>$ handler)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_u_i_element_aa6932a421befbb6fbc2c37a9c5d98a19}{emit}} (const Event\+Type \&event)
+\item 
+{\footnotesize template$<$typename Event\+Type $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac58b346fde2ab39000b487cab6c3f074}{emit}} (\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} \texorpdfstring{$\ast$}{*}target, const Event\+Type \&event)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a9dea02cb0663031f2930fc8c6b61c284}{process\+Event}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a561900a8b30b79010ecff86bab1d6088}{push\+Style\+Sheet}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a026e61e4bb7b7417488b034aa8ec9033}{pop\+Style\+Sheet}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a9897b3588c0d97a898098199e2654915}{update\+Element\+Pos}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a6a8c18b5a52e29d5d75ccca12882a3d9}{update\+Element\+Size}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_a74e9c3d280ce6c8393726781a2568398}{end}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac922f7d6a64d3a3fb7665db402502b9d}{close}} ()
+\item 
+virtual void \mbox{\hyperlink{class_vernon_1_1_u_i_element_ad309241b001d0a3c1236158bcaad44ee}{destroy}} ()
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_u_i_element_a34657ada7c5ca5562ed77cf3d6268e4f}{\texorpdfstring{$\sim$}{\string~}\+UIElement}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::function$<$ void(const std\+::string \&)$>$ \mbox{\hyperlink{class_vernon_1_1_file_dialog_a0bb653926f56ac35a6885734b2fe21aa}{select\+\_\+file\+\_\+handler}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_file_dialog_ad95b66decd622cf26d766ff050672a1f}{\+\_\+name}}
+\item 
+std\+::vector$<$ std\+::string $>$ \mbox{\hyperlink{class_vernon_1_1_file_dialog_a2d8b2092da332d23883c7864fe938849}{suffixes}}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_file_dialog_a25aba1cd0071d6fe7fb6067ee44efc37}{current\+\_\+dir}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::string $>$ \mbox{\hyperlink{class_vernon_1_1_file_dialog_a05b57131fc9275425cb0918c126d73cd}{parent\+\_\+path}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::unordered\+\_\+set$<$ std\+::string $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_file_dialog_a213f432c0783bbf69f62c97d7779a399}{child\+\_\+path}}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_file_dialog_a56c3984a853b558bc440dcbb85a7b676}{selected\+\_\+path}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_u_i_element}{Vernon\+::\+UIElement}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_application}{Application}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_u_i_element_a00b0edf60da73dffdb446f112d3adae0}{top\+\_\+application}}
+\item 
+\mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElement\+Handle}} \mbox{\hyperlink{class_vernon_1_1_u_i_element_a19ff81ccef059a359d29bc632d53472f}{\+\_\+handle}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_style_sheet}{Style\+Sheet}} \mbox{\hyperlink{class_vernon_1_1_u_i_element_ac9a187ad60f9ad67125eb2c8b99bce3d}{style\+\_\+sheet}}
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{class_vernon_1_1_u_i_element_a8b6a98b9dcbcf01c9848f3f25d28d8c0}{\+\_\+size}}
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{class_vernon_1_1_u_i_element_a01cc97d87b209554fc1bbef63e1e5302}{global\+\_\+pos}}
+\item 
+Eigen\+::\+Vector2f \mbox{\hyperlink{class_vernon_1_1_u_i_element_adbd971b454ad37745495992a97ad752c}{local\+\_\+pos}}
+\item 
+std\+::unordered\+\_\+map$<$ uint64\+\_\+t, std\+::function$<$ void(const std\+::any \&)$>$ $>$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a053ffedf6bbb47d20398bdbafbc783c2}{event\+\_\+handler}}
+\item 
+std\+::queue$<$ std\+::function$<$ void()$>$ $>$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_a427e4c2dcef69c4cc54122629b43c553}{event\+\_\+queue}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_file_dialog_af57ce98bde2d3a3a8ff34d4e076014c0}\index{Vernon::FileDialog@{Vernon::FileDialog}!FileDialog@{FileDialog}}
+\index{FileDialog@{FileDialog}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{FileDialog()}{FileDialog()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_af57ce98bde2d3a3a8ff34d4e076014c0} 
+Vernon\+::\+File\+Dialog\+::\+File\+Dialog (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_file_dialog_a1b9e9c1912e0024d2db6a2ce61bf41a5}\index{Vernon::FileDialog@{Vernon::FileDialog}!begin@{begin}}
+\index{begin@{begin}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{begin()}{begin()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a1b9e9c1912e0024d2db6a2ce61bf41a5} 
+void Vernon\+::\+File\+Dialog\+::begin (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_u_i_element_a6def3e7acd0b31cd3e28d797b0d5f5da}{Vernon\+::\+UIElement}}.
+
+\Hypertarget{class_vernon_1_1_file_dialog_ae5f31ede92b87d71144def057fef8e44}\index{Vernon::FileDialog@{Vernon::FileDialog}!selectedFile@{selectedFile}}
+\index{selectedFile@{selectedFile}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{selectedFile()}{selectedFile()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_ae5f31ede92b87d71144def057fef8e44} 
+std\+::string Vernon\+::\+File\+Dialog\+::selected\+File (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a46e0111bcbc87d579a0f9a0e3e32134a}\index{Vernon::FileDialog@{Vernon::FileDialog}!setSuffix@{setSuffix}}
+\index{setSuffix@{setSuffix}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{setSuffix()}{setSuffix()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a46e0111bcbc87d579a0f9a0e3e32134a} 
+void Vernon\+::\+File\+Dialog\+::set\+Suffix (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{suffix}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_file_dialog_ad95b66decd622cf26d766ff050672a1f}\index{Vernon::FileDialog@{Vernon::FileDialog}!\_name@{\_name}}
+\index{\_name@{\_name}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{\_name}{\_name}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_ad95b66decd622cf26d766ff050672a1f} 
+std\+::string Vernon\+::\+File\+Dialog\+::\+\_\+name\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a213f432c0783bbf69f62c97d7779a399}\index{Vernon::FileDialog@{Vernon::FileDialog}!child\_path@{child\_path}}
+\index{child\_path@{child\_path}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{child\_path}{child\_path}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a213f432c0783bbf69f62c97d7779a399} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::unordered\+\_\+set$<$std\+::string$>$ $>$ Vernon\+::\+File\+Dialog\+::child\+\_\+path\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a25aba1cd0071d6fe7fb6067ee44efc37}\index{Vernon::FileDialog@{Vernon::FileDialog}!current\_dir@{current\_dir}}
+\index{current\_dir@{current\_dir}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{current\_dir}{current\_dir}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a25aba1cd0071d6fe7fb6067ee44efc37} 
+std\+::string Vernon\+::\+File\+Dialog\+::current\+\_\+dir\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a05b57131fc9275425cb0918c126d73cd}\index{Vernon::FileDialog@{Vernon::FileDialog}!parent\_path@{parent\_path}}
+\index{parent\_path@{parent\_path}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{parent\_path}{parent\_path}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a05b57131fc9275425cb0918c126d73cd} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::string$>$ Vernon\+::\+File\+Dialog\+::parent\+\_\+path\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a0bb653926f56ac35a6885734b2fe21aa}\index{Vernon::FileDialog@{Vernon::FileDialog}!select\_file\_handler@{select\_file\_handler}}
+\index{select\_file\_handler@{select\_file\_handler}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{select\_file\_handler}{select\_file\_handler}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a0bb653926f56ac35a6885734b2fe21aa} 
+std\+::function$<$void(const std\+::string \&)$>$ Vernon\+::\+File\+Dialog\+::select\+\_\+file\+\_\+handler}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a56c3984a853b558bc440dcbb85a7b676}\index{Vernon::FileDialog@{Vernon::FileDialog}!selected\_path@{selected\_path}}
+\index{selected\_path@{selected\_path}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{selected\_path}{selected\_path}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a56c3984a853b558bc440dcbb85a7b676} 
+std\+::string Vernon\+::\+File\+Dialog\+::selected\+\_\+path\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_file_dialog_a2d8b2092da332d23883c7864fe938849}\index{Vernon::FileDialog@{Vernon::FileDialog}!suffixes@{suffixes}}
+\index{suffixes@{suffixes}!Vernon::FileDialog@{Vernon::FileDialog}}
+\doxysubsubsection{\texorpdfstring{suffixes}{suffixes}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_file_dialog_a2d8b2092da332d23883c7864fe938849} 
+std\+::vector$<$std\+::string$>$ Vernon\+::\+File\+Dialog\+::suffixes\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{dialog_8h}{dialog.\+h}}\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{dialog_8cpp}{dialog.\+cpp}}\end{DoxyCompactItemize}

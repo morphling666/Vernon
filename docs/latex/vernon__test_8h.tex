@@ -1,0 +1,51 @@
+\doxysection{Vernon/utils/vernon\+\_\+test.h File Reference}
+\hypertarget{vernon__test_8h}{}\label{vernon__test_8h}\index{Vernon/utils/vernon\_test.h@{Vernon/utils/vernon\_test.h}}
+{\ttfamily \#include "{}logger/logger.\+h"{}}\newline
+{\ttfamily \#include $<$eigen3/\+Eigen/\+Eigen$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+map$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+set$>$}\newline
+{\ttfamily \#include $<$vector$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_vernon_test}{Vernon\+::\+Vernon\+Test}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{vernon__test_8h_abb183adcc1173c6abb5378c00b2efaa5}{VERNON\+\_\+\+CHECK}}(expression)
+\item 
+\#define \mbox{\hyperlink{vernon__test_8h_a9f3d7bb8fe509f6f19842b8fdb173b54}{VERNON\+\_\+\+ASSERT}}(expression,  message)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{vernon__test_8h_a9f3d7bb8fe509f6f19842b8fdb173b54}\index{vernon\_test.h@{vernon\_test.h}!VERNON\_ASSERT@{VERNON\_ASSERT}}
+\index{VERNON\_ASSERT@{VERNON\_ASSERT}!vernon\_test.h@{vernon\_test.h}}
+\doxysubsubsection{\texorpdfstring{VERNON\_ASSERT}{VERNON\_ASSERT}}
+{\footnotesize\ttfamily \label{vernon__test_8h_a9f3d7bb8fe509f6f19842b8fdb173b54} 
+\#define VERNON\+\_\+\+ASSERT(\begin{DoxyParamCaption}\item[{}]{expression}{, }\item[{}]{message}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \textcolor{keywordflow}{if}\ (!(expression))\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \mbox{\hyperlink{logger_8h_a3736fdd7a845f744aaed311fc325975e}{VLogging}}.getLogger(\textcolor{stringliteral}{"{}Check"{}}).VError(\textcolor{stringliteral}{"{}message"{}});}
+
+\end{DoxyCode}
+\Hypertarget{vernon__test_8h_abb183adcc1173c6abb5378c00b2efaa5}\index{vernon\_test.h@{vernon\_test.h}!VERNON\_CHECK@{VERNON\_CHECK}}
+\index{VERNON\_CHECK@{VERNON\_CHECK}!vernon\_test.h@{vernon\_test.h}}
+\doxysubsubsection{\texorpdfstring{VERNON\_CHECK}{VERNON\_CHECK}}
+{\footnotesize\ttfamily \label{vernon__test_8h_abb183adcc1173c6abb5378c00b2efaa5} 
+\#define VERNON\+\_\+\+CHECK(\begin{DoxyParamCaption}\item[{}]{expression}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \textcolor{keywordflow}{if}\ (!(expression))\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \mbox{\hyperlink{logger_8h_a3736fdd7a845f744aaed311fc325975e}{VLogging}}.getLogger(\textcolor{stringliteral}{"{}Check"{}}).VError(\textcolor{stringliteral}{"{}expression\ false"{}});}
+
+\end{DoxyCode}

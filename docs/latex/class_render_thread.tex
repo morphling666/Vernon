@@ -1,0 +1,92 @@
+\doxysection{Render\+Thread Class Reference}
+\hypertarget{class_render_thread}{}\label{class_render_thread}\index{RenderThread@{RenderThread}}
+
+
+{\ttfamily \#include $<$main\+\_\+editor\+\_\+viewer.\+h$>$}
+
+Inheritance diagram for Render\+Thread\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_render_thread}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Slots}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_render_thread_a45c19cc76b22faa2a61cde5b960826b4}{stop\+Execute}} ()
+\item 
+void \mbox{\hyperlink{class_render_thread_a537554ad48df19548900000de0b695e4}{continue\+Execute}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_render_thread_a7fd0bb85e67ac8b65cbad8601d63d396}{Render\+Thread}} (\mbox{\hyperlink{class_main_editor_viewer}{Main\+Editor\+Viewer}} \texorpdfstring{$\ast$}{*}w)
+\item 
+void \mbox{\hyperlink{class_render_thread_a487d5197ce6536604147bcb823b05457}{run}} () override
+\item 
+\mbox{\hyperlink{class_render_thread_ac9a968ad63349a9eb1109d615406afd4}{\texorpdfstring{$\sim$}{\string~}\+Render\+Thread}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::mutex \mbox{\hyperlink{class_render_thread_a82d8ab0fb845bfe0c557ea6d1ccbbb99}{render\+\_\+mutex}}
+\item 
+bool \mbox{\hyperlink{class_render_thread_a02bf167b823efbbc35cfccb16aa6207b}{stop\+\_\+update}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_render_thread_a7fd0bb85e67ac8b65cbad8601d63d396}\index{RenderThread@{RenderThread}!RenderThread@{RenderThread}}
+\index{RenderThread@{RenderThread}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{RenderThread()}{RenderThread()}}
+{\footnotesize\ttfamily \label{class_render_thread_a7fd0bb85e67ac8b65cbad8601d63d396} 
+Render\+Thread\+::\+Render\+Thread (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_main_editor_viewer}{Main\+Editor\+Viewer}} \texorpdfstring{$\ast$}{*}}]{w}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_render_thread_ac9a968ad63349a9eb1109d615406afd4}\index{RenderThread@{RenderThread}!````~RenderThread@{\texorpdfstring{$\sim$}{\string~}RenderThread}}
+\index{````~RenderThread@{\texorpdfstring{$\sim$}{\string~}RenderThread}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}RenderThread()}{\string~RenderThread()}}
+{\footnotesize\ttfamily \label{class_render_thread_ac9a968ad63349a9eb1109d615406afd4} 
+Render\+Thread\+::\texorpdfstring{$\sim$}{\string~}\+Render\+Thread (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_render_thread_a537554ad48df19548900000de0b695e4}\index{RenderThread@{RenderThread}!continueExecute@{continueExecute}}
+\index{continueExecute@{continueExecute}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{continueExecute}{continueExecute}}
+{\footnotesize\ttfamily \label{class_render_thread_a537554ad48df19548900000de0b695e4} 
+void Render\+Thread\+::continue\+Execute (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [slot]}}
+
+\Hypertarget{class_render_thread_a487d5197ce6536604147bcb823b05457}\index{RenderThread@{RenderThread}!run@{run}}
+\index{run@{run}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{run()}{run()}}
+{\footnotesize\ttfamily \label{class_render_thread_a487d5197ce6536604147bcb823b05457} 
+void Render\+Thread\+::run (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_render_thread_a45c19cc76b22faa2a61cde5b960826b4}\index{RenderThread@{RenderThread}!stopExecute@{stopExecute}}
+\index{stopExecute@{stopExecute}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{stopExecute}{stopExecute}}
+{\footnotesize\ttfamily \label{class_render_thread_a45c19cc76b22faa2a61cde5b960826b4} 
+void Render\+Thread\+::stop\+Execute (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [slot]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_render_thread_a82d8ab0fb845bfe0c557ea6d1ccbbb99}\index{RenderThread@{RenderThread}!render\_mutex@{render\_mutex}}
+\index{render\_mutex@{render\_mutex}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{render\_mutex}{render\_mutex}}
+{\footnotesize\ttfamily \label{class_render_thread_a82d8ab0fb845bfe0c557ea6d1ccbbb99} 
+std\+::mutex Render\+Thread\+::render\+\_\+mutex}
+
+\Hypertarget{class_render_thread_a02bf167b823efbbc35cfccb16aa6207b}\index{RenderThread@{RenderThread}!stop\_update@{stop\_update}}
+\index{stop\_update@{stop\_update}!RenderThread@{RenderThread}}
+\doxysubsubsection{\texorpdfstring{stop\_update}{stop\_update}}
+{\footnotesize\ttfamily \label{class_render_thread_a02bf167b823efbbc35cfccb16aa6207b} 
+bool Render\+Thread\+::stop\+\_\+update}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/editor/\mbox{\hyperlink{main__editor__viewer_8h}{main\+\_\+editor\+\_\+viewer.\+h}}\item 
+Vernon/editor/\mbox{\hyperlink{main__editor__viewer_8cpp}{main\+\_\+editor\+\_\+viewer.\+cpp}}\end{DoxyCompactItemize}

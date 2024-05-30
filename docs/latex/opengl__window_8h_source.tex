@@ -1,0 +1,31 @@
+\doxysection{opengl\+\_\+window.\+h}
+\hypertarget{opengl__window_8h_source}{}\label{opengl__window_8h_source}\index{Vernon/backends/OpenGL/opengl\_window.h@{Vernon/backends/OpenGL/opengl\_window.h}}
+\mbox{\hyperlink{opengl__window_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ VERNON\_OPENGL\_WINDOW\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ VERNON\_OPENGL\_WINDOW\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#ifdef\ USE\_QT\_BACKEDN}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <QOpenGLWidget>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#else}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#define\ GL\_SILENCE\_DEPRECATION}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#if\ defined(IMGUI\_IMPL\_OPENGL\_ES2)}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <GLES2/gl2.h>}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#endif}}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#endif}}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{preprocessor}{\#ifdef\ USE\_QT\_BACKEDN}}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{keyword}{typedef}\ QOpenGLWidget\ VisualWindow;}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \textcolor{preprocessor}{\#endif}}
+\DoxyCodeLine{00022\ }
+\DoxyCodeLine{00023\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

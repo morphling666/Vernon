@@ -1,0 +1,115 @@
+\doxysection{Vernon/logger/logger.h File Reference}
+\hypertarget{logger_8h}{}\label{logger_8h}\index{Vernon/logger/logger.h@{Vernon/logger/logger.h}}
+{\ttfamily \#include "{}utils/string\+\_\+utils.\+h"{}}\newline
+{\ttfamily \#include $<$fstream$>$}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$memory$>$}\newline
+{\ttfamily \#include $<$optional$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+map$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_logger}{Vernon\+::\+Logger}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_logging}{Vernon\+::\+Logging}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{logger_8h_aa6f61fc930e572aa29863dd76ccf85e4}{LOGGING\+\_\+\+MESSAGE}}~0x1
+\item 
+\#define \mbox{\hyperlink{logger_8h_ad2f96ed2d61822d18b71b73cbc17a453}{LOGGING\+\_\+\+FUNCTION}}~0x2
+\item 
+\#define \mbox{\hyperlink{logger_8h_a5ac759703f8e861b8c2c566d9d199f4d}{LOGGING\+\_\+\+TIME}}~0x4
+\item 
+\#define \mbox{\hyperlink{logger_8h_a3736fdd7a845f744aaed311fc325975e}{VLogging}}~\mbox{\hyperlink{class_vernon_1_1_logging_a022d6692db1f067e18068811e53c10d8}{Vernon\+::\+Logging\+::instance}}()
+\item 
+\#define \mbox{\hyperlink{logger_8h_aeaa717294204227117dc3c49f1703e57}{VDebug}}(message, ...)~debug(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)
+\item 
+\#define \mbox{\hyperlink{logger_8h_ac1f454f36a41d14de0a3fcefbfea2b28}{VInfo}}(message, ...)~info(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)
+\item 
+\#define \mbox{\hyperlink{logger_8h_abba8d4bad684b83ff7a600e0f2ca659a}{VWarning}}(message, ...)~warning(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)
+\item 
+\#define \mbox{\hyperlink{logger_8h_a19f60e51bdd929af62944351cf7b497d}{VError}}(message, ...)~error(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)
+\item 
+\#define \mbox{\hyperlink{logger_8h_a2acd05123504139f168db1dfd7dcc8d6}{VFatal}}(message, ...)~fatal(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2}{Vernon\+::\+Logger\+Level}} \{ \newline
+\mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2ad90f72866fa27d39dd5069cfc59e26c8}{Vernon\+::\+VERNON\+\_\+\+DEBUG}}
+, \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2ab73136a353922b90fff187722a100f2b}{Vernon\+::\+VERNON\+\_\+\+INFO}}
+, \mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2a67b7195d928dad5e5097476e3de8b289}{Vernon\+::\+VERNON\+\_\+\+WARNING}}
+, \mbox{\hyperlink{namespace_vernon_a8ecb825b02186321ef8a473568e4fee6a3e3ee41f7bc336a5dd34783544751e35}{Vernon\+::\+VERNON\+\_\+\+ERROR}}
+, \newline
+\mbox{\hyperlink{namespace_vernon_ac1fac65586cb88c1ec6526a62b5defc2a37856c2085a5e95ed4504ea566a9fac6}{Vernon\+::\+VERNON\+\_\+\+FATAL}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931c}{Vernon\+::\+Logger\+Stream\+Type}} \{ \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931ca16b7bbfe1c84480d54a9ffea8ef4a7ce}{Vernon\+::\+STANDARD\+\_\+\+OUT}}
+, \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931ca9e7b8e879a6f62047dc4184ec7181348}{Vernon\+::\+STANDARD\+\_\+\+ERR}}
+, \mbox{\hyperlink{namespace_vernon_a84d9e0ce355d0c9a07d78d6fcb42931ca1d5e4e3ecfa32125f5d4a6dd45e16bed}{Vernon\+::\+USER\+\_\+\+FILE}}
+ \}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{logger_8h_ad2f96ed2d61822d18b71b73cbc17a453}\index{logger.h@{logger.h}!LOGGING\_FUNCTION@{LOGGING\_FUNCTION}}
+\index{LOGGING\_FUNCTION@{LOGGING\_FUNCTION}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{LOGGING\_FUNCTION}{LOGGING\_FUNCTION}}
+{\footnotesize\ttfamily \label{logger_8h_ad2f96ed2d61822d18b71b73cbc17a453} 
+\#define LOGGING\+\_\+\+FUNCTION~0x2}
+
+\Hypertarget{logger_8h_aa6f61fc930e572aa29863dd76ccf85e4}\index{logger.h@{logger.h}!LOGGING\_MESSAGE@{LOGGING\_MESSAGE}}
+\index{LOGGING\_MESSAGE@{LOGGING\_MESSAGE}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{LOGGING\_MESSAGE}{LOGGING\_MESSAGE}}
+{\footnotesize\ttfamily \label{logger_8h_aa6f61fc930e572aa29863dd76ccf85e4} 
+\#define LOGGING\+\_\+\+MESSAGE~0x1}
+
+\Hypertarget{logger_8h_a5ac759703f8e861b8c2c566d9d199f4d}\index{logger.h@{logger.h}!LOGGING\_TIME@{LOGGING\_TIME}}
+\index{LOGGING\_TIME@{LOGGING\_TIME}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{LOGGING\_TIME}{LOGGING\_TIME}}
+{\footnotesize\ttfamily \label{logger_8h_a5ac759703f8e861b8c2c566d9d199f4d} 
+\#define LOGGING\+\_\+\+TIME~0x4}
+
+\Hypertarget{logger_8h_aeaa717294204227117dc3c49f1703e57}\index{logger.h@{logger.h}!VDebug@{VDebug}}
+\index{VDebug@{VDebug}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{VDebug}{VDebug}}
+{\footnotesize\ttfamily \label{logger_8h_aeaa717294204227117dc3c49f1703e57} 
+\#define VDebug(\begin{DoxyParamCaption}\item[{}]{message}{, }\item[{}]{}...{}\end{DoxyParamCaption})~debug(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)}
+
+\Hypertarget{logger_8h_a19f60e51bdd929af62944351cf7b497d}\index{logger.h@{logger.h}!VError@{VError}}
+\index{VError@{VError}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{VError}{VError}}
+{\footnotesize\ttfamily \label{logger_8h_a19f60e51bdd929af62944351cf7b497d} 
+\#define VError(\begin{DoxyParamCaption}\item[{}]{message}{, }\item[{}]{}...{}\end{DoxyParamCaption})~error(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)}
+
+\Hypertarget{logger_8h_a2acd05123504139f168db1dfd7dcc8d6}\index{logger.h@{logger.h}!VFatal@{VFatal}}
+\index{VFatal@{VFatal}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{VFatal}{VFatal}}
+{\footnotesize\ttfamily \label{logger_8h_a2acd05123504139f168db1dfd7dcc8d6} 
+\#define VFatal(\begin{DoxyParamCaption}\item[{}]{message}{, }\item[{}]{}...{}\end{DoxyParamCaption})~fatal(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)}
+
+\Hypertarget{logger_8h_ac1f454f36a41d14de0a3fcefbfea2b28}\index{logger.h@{logger.h}!VInfo@{VInfo}}
+\index{VInfo@{VInfo}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{VInfo}{VInfo}}
+{\footnotesize\ttfamily \label{logger_8h_ac1f454f36a41d14de0a3fcefbfea2b28} 
+\#define VInfo(\begin{DoxyParamCaption}\item[{}]{message}{, }\item[{}]{}...{}\end{DoxyParamCaption})~info(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)}
+
+\Hypertarget{logger_8h_a3736fdd7a845f744aaed311fc325975e}\index{logger.h@{logger.h}!VLogging@{VLogging}}
+\index{VLogging@{VLogging}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{VLogging}{VLogging}}
+{\footnotesize\ttfamily \label{logger_8h_a3736fdd7a845f744aaed311fc325975e} 
+\#define VLogging~\mbox{\hyperlink{class_vernon_1_1_logging_a022d6692db1f067e18068811e53c10d8}{Vernon\+::\+Logging\+::instance}}()}
+
+\Hypertarget{logger_8h_abba8d4bad684b83ff7a600e0f2ca659a}\index{logger.h@{logger.h}!VWarning@{VWarning}}
+\index{VWarning@{VWarning}!logger.h@{logger.h}}
+\doxysubsubsection{\texorpdfstring{VWarning}{VWarning}}
+{\footnotesize\ttfamily \label{logger_8h_abba8d4bad684b83ff7a600e0f2ca659a} 
+\#define VWarning(\begin{DoxyParamCaption}\item[{}]{message}{, }\item[{}]{}...{}\end{DoxyParamCaption})~warning(message, \+\_\+\+\_\+\+FUNCTION\+\_\+\+\_\+, \+\_\+\+\_\+\+LINE\+\_\+\+\_\+, \#\#\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+)}
+

@@ -1,0 +1,43 @@
+\doxysection{Vernon\+::Parallel Namespace Reference}
+\hypertarget{namespace_vernon_1_1_parallel}{}\label{namespace_vernon_1_1_parallel}\index{Vernon::Parallel@{Vernon::Parallel}}
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_parallel_1_1_parallel_for}{Parallel\+For}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_parallel_a12d80b181b918498bc5c3ebfc424e7de}{parallel\+For}} (int begin, int end, std\+::function$<$ void(int)$>$ \&\&iter\+\_\+func)
+\item 
+int \mbox{\hyperlink{namespace_vernon_1_1_parallel_a6e87fc32bd3938dc73e0edaab72113ba}{get\+Core\+Num}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Variables}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ std\+::thread $>$ \mbox{\hyperlink{namespace_vernon_1_1_parallel_ac5a572d183affdc946deb69e510125d1}{loop\+\_\+threads}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Function Documentation}
+\Hypertarget{namespace_vernon_1_1_parallel_a6e87fc32bd3938dc73e0edaab72113ba}\index{Vernon::Parallel@{Vernon::Parallel}!getCoreNum@{getCoreNum}}
+\index{getCoreNum@{getCoreNum}!Vernon::Parallel@{Vernon::Parallel}}
+\doxysubsubsection{\texorpdfstring{getCoreNum()}{getCoreNum()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_parallel_a6e87fc32bd3938dc73e0edaab72113ba} 
+int Vernon\+::\+Parallel\+::get\+Core\+Num (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{namespace_vernon_1_1_parallel_a12d80b181b918498bc5c3ebfc424e7de}\index{Vernon::Parallel@{Vernon::Parallel}!parallelFor@{parallelFor}}
+\index{parallelFor@{parallelFor}!Vernon::Parallel@{Vernon::Parallel}}
+\doxysubsubsection{\texorpdfstring{parallelFor()}{parallelFor()}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_parallel_a12d80b181b918498bc5c3ebfc424e7de} 
+void Vernon\+::\+Parallel\+::parallel\+For (\begin{DoxyParamCaption}\item[{int}]{begin}{, }\item[{int}]{end}{, }\item[{std\+::function$<$ void(int)$>$ \&\&}]{iter\+\_\+func}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Variable Documentation}
+\Hypertarget{namespace_vernon_1_1_parallel_ac5a572d183affdc946deb69e510125d1}\index{Vernon::Parallel@{Vernon::Parallel}!loop\_threads@{loop\_threads}}
+\index{loop\_threads@{loop\_threads}!Vernon::Parallel@{Vernon::Parallel}}
+\doxysubsubsection{\texorpdfstring{loop\_threads}{loop\_threads}}
+{\footnotesize\ttfamily \label{namespace_vernon_1_1_parallel_ac5a572d183affdc946deb69e510125d1} 
+std\+::vector$<$ std\+::thread $>$ Vernon\+::\+Parallel\+::loop\+\_\+threads}
+

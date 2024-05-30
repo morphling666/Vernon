@@ -1,0 +1,315 @@
+\doxysection{Vernon\+::Physics\+Engine\+::Wave\+Packet Struct Reference}
+\hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet}{}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+
+
+{\ttfamily \#include $<$liquid.\+h$>$}
+
+\doxysubsubsection*{Public Types}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab}{Wave\+Packet\+Event}} \{ \newline
+\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba5afb676dce396bbe3ba479e48588da91}{No\+\_\+\+Wave\+Event}}
+, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ababed4f2900d7ec6e88eec1dd88eb44b6f}{Reflection}}
+, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba25e79281fcb8d05fe9ffac33d57e8332}{Dispresion}}
+, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600abaf5865e46f46d5f112339fc3d0bb3cda2}{Viscosity}}
+, \newline
+\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba5e3a64ce5a4e917947f4a3b57718774a}{Surface\+\_\+\+Contamination}}
+, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600abaa357c7ed42205418a3e609e1257e7fd4}{Dissipation}}
+ \}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a6fb77c35f21f2c6dcf2d1f2a894b2754}{Wave\+Packet}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a05e1c3fe7f5acfa3bc714e046c8abbb0}{Wave\+Packet}} (const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_rectangle}{Wave\+Rectangle}} \&rec, const Eigen\+::\+Vector3f \&v1, const Eigen\+::\+Vector3f \&v2, float a, float k\+\_\+min, float k\+\_\+max, float delta, float g=9.\+8, float rou=1.\+0)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ac88e0fa969a005bd6a7458f015965717}{angular\+Frequency}} (float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad2bf5e72d1d42f8757bcfc783f79a8a0}{group\+Velocity}} (float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad4ebc6f512ff57f793d5cdfb821a8fd0}{phase\+Velocity}} (float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad2c103e5b0242e92386f86c90d950044}{angular\+Frequency}} (float k, float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a940733e3330340636bb7d2d3886d9d53}{group\+Velocity}} (float k, float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a7827eb025a4bc6a9713b9e044b9260c2}{phase\+Velocity}} (float k, float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_aef1d868c0fb614e87101b4e0826fd1e5}{vertex\+Distance}} ()
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ac738d0f1b8b15a94a5916f10f04d5618}{group\+Velocity\+Distance}} (float h)
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a275326a6ef57373197cc8e4f63348f24}{group\+Velocity\+Angle}} ()
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_acd35cbb9639c6f82df69ca86c7199ed4}{lambda}} ()
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_abd87070b197fc0b6d9201e8a3341fa27}{steepness}} (float h)
+\item 
+std\+::pair$<$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}}, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}} $>$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a66824f4e7be9fe31d963708dce7caf40}{dispersive\+Subdivision}} ()
+\item 
+std\+::pair$<$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}}, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}} $>$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_af4f6b11297f7489a005520db94234398}{geometric\+Subdivision}} ()
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a5f202daa15bb16ddba53f7c7e4d082d5}{map\+To\+Local\+Coord}} (Eigen\+::\+Vector3f \&pos)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a91239563b7742cf6e2171d29d5abbb02}{update\+Packet}} (float delta\+\_\+t, float new\+\_\+height, int N, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab}{Wave\+Packet\+Event}} event=\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba5afb676dce396bbe3ba479e48588da91}{No\+\_\+\+Wave\+Event}})
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ab339c4ef6ed09fbefa61bdf6e81dec4f}{amplitude}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_af38747156b7f3de31f38335fc767a929}{wavenumber}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a78cda7563dd01396db9d110760520c8d}{min\+\_\+wavenumber}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_af9f88d20c57926e93874fcc1e1220e0d}{max\+\_\+wavenumber}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad5e7b0bb69e30556be6c84b12bc558e5}{surface\+\_\+tension}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad98a8c0f7085a19489de15bbd6f1863e}{gravity}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_aa093fb65c2fe658839345a5b96fdc11c}{water\+\_\+density}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_rectangle}{Wave\+Rectangle}} \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_ae728f8078ce4f0f6ae2320c1f02d0a79}{extent}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a4795b957b0b4ffde989fd11308399140}{p1}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a780405cd347cc22b484ede41124fd171}{p2}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a9fd119cfceca8460e6e71286a0ca96be}{Xpg}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a9cc10459dbd6f9d9b1cb58f38d6645cf}{Xg}}
+\item 
+float \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a79d3613537e7828acab4b4d0670486ad}{wave\+\_\+length}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Enumeration Documentation}
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!WavePacketEvent@{WavePacketEvent}}
+\index{WavePacketEvent@{WavePacketEvent}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{WavePacketEvent}{WavePacketEvent}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+enum \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab}{Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::\+Wave\+Packet\+Event}}}
+
+\begin{DoxyEnumFields}{Enumerator}
+\raisebox{\heightof{T}}[0pt][0pt]{\index{No\_WaveEvent@{No\_WaveEvent}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!No\_WaveEvent@{No\_WaveEvent}}}\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba5afb676dce396bbe3ba479e48588da91}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+No\+\_\+\+Wave\+Event&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{Reflection@{Reflection}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Reflection@{Reflection}}}\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ababed4f2900d7ec6e88eec1dd88eb44b6f}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+Reflection&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{Dispresion@{Dispresion}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Dispresion@{Dispresion}}}\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba25e79281fcb8d05fe9ffac33d57e8332}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+Dispresion&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{Viscosity@{Viscosity}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Viscosity@{Viscosity}}}\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600abaf5865e46f46d5f112339fc3d0bb3cda2}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+Viscosity&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{Surface\_Contamination@{Surface\_Contamination}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Surface\_Contamination@{Surface\_Contamination}}}\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba5e3a64ce5a4e917947f4a3b57718774a}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+Surface\+\_\+\+Contamination&\\
+\hline
+
+\raisebox{\heightof{T}}[0pt][0pt]{\index{Dissipation@{Dissipation}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Dissipation@{Dissipation}}}\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600abaa357c7ed42205418a3e609e1257e7fd4}\label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab} 
+Dissipation&\\
+\hline
+
+\end{DoxyEnumFields}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a6fb77c35f21f2c6dcf2d1f2a894b2754}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!WavePacket@{WavePacket}}
+\index{WavePacket@{WavePacket}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{WavePacket()}{WavePacket()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a6fb77c35f21f2c6dcf2d1f2a894b2754} 
+Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::\+Wave\+Packet (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a05e1c3fe7f5acfa3bc714e046c8abbb0}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!WavePacket@{WavePacket}}
+\index{WavePacket@{WavePacket}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{WavePacket()}{WavePacket()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a05e1c3fe7f5acfa3bc714e046c8abbb0} 
+Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::\+Wave\+Packet (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_rectangle}{Wave\+Rectangle}} \&}]{rec}{, }\item[{const Eigen\+::\+Vector3f \&}]{v1}{, }\item[{const Eigen\+::\+Vector3f \&}]{v2}{, }\item[{float}]{a}{, }\item[{float}]{k\+\_\+min}{, }\item[{float}]{k\+\_\+max}{, }\item[{float}]{delta}{, }\item[{float}]{g}{ = {\ttfamily 9.8}, }\item[{float}]{rou}{ = {\ttfamily 1.0}}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ac88e0fa969a005bd6a7458f015965717}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!angularFrequency@{angularFrequency}}
+\index{angularFrequency@{angularFrequency}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{angularFrequency()}{angularFrequency()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ac88e0fa969a005bd6a7458f015965717} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::angular\+Frequency (\begin{DoxyParamCaption}\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad2c103e5b0242e92386f86c90d950044}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!angularFrequency@{angularFrequency}}
+\index{angularFrequency@{angularFrequency}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{angularFrequency()}{angularFrequency()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad2c103e5b0242e92386f86c90d950044} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::angular\+Frequency (\begin{DoxyParamCaption}\item[{float}]{k}{, }\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a66824f4e7be9fe31d963708dce7caf40}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!dispersiveSubdivision@{dispersiveSubdivision}}
+\index{dispersiveSubdivision@{dispersiveSubdivision}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{dispersiveSubdivision()}{dispersiveSubdivision()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a66824f4e7be9fe31d963708dce7caf40} 
+std\+::pair$<$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}}, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}} $>$ Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::dispersive\+Subdivision (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_af4f6b11297f7489a005520db94234398}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!geometricSubdivision@{geometricSubdivision}}
+\index{geometricSubdivision@{geometricSubdivision}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{geometricSubdivision()}{geometricSubdivision()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_af4f6b11297f7489a005520db94234398} 
+std\+::pair$<$ \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}}, \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet}{Wave\+Packet}} $>$ Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::geometric\+Subdivision (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad2bf5e72d1d42f8757bcfc783f79a8a0}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!groupVelocity@{groupVelocity}}
+\index{groupVelocity@{groupVelocity}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{groupVelocity()}{groupVelocity()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad2bf5e72d1d42f8757bcfc783f79a8a0} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::group\+Velocity (\begin{DoxyParamCaption}\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a940733e3330340636bb7d2d3886d9d53}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!groupVelocity@{groupVelocity}}
+\index{groupVelocity@{groupVelocity}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{groupVelocity()}{groupVelocity()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a940733e3330340636bb7d2d3886d9d53} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::group\+Velocity (\begin{DoxyParamCaption}\item[{float}]{k}{, }\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a275326a6ef57373197cc8e4f63348f24}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!groupVelocityAngle@{groupVelocityAngle}}
+\index{groupVelocityAngle@{groupVelocityAngle}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{groupVelocityAngle()}{groupVelocityAngle()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a275326a6ef57373197cc8e4f63348f24} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::group\+Velocity\+Angle (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ac738d0f1b8b15a94a5916f10f04d5618}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!groupVelocityDistance@{groupVelocityDistance}}
+\index{groupVelocityDistance@{groupVelocityDistance}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{groupVelocityDistance()}{groupVelocityDistance()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ac738d0f1b8b15a94a5916f10f04d5618} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::group\+Velocity\+Distance (\begin{DoxyParamCaption}\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_acd35cbb9639c6f82df69ca86c7199ed4}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!lambda@{lambda}}
+\index{lambda@{lambda}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{lambda()}{lambda()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_acd35cbb9639c6f82df69ca86c7199ed4} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::lambda (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a5f202daa15bb16ddba53f7c7e4d082d5}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!mapToLocalCoord@{mapToLocalCoord}}
+\index{mapToLocalCoord@{mapToLocalCoord}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{mapToLocalCoord()}{mapToLocalCoord()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a5f202daa15bb16ddba53f7c7e4d082d5} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::map\+To\+Local\+Coord (\begin{DoxyParamCaption}\item[{Eigen\+::\+Vector3f \&}]{pos}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad4ebc6f512ff57f793d5cdfb821a8fd0}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!phaseVelocity@{phaseVelocity}}
+\index{phaseVelocity@{phaseVelocity}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{phaseVelocity()}{phaseVelocity()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad4ebc6f512ff57f793d5cdfb821a8fd0} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::phase\+Velocity (\begin{DoxyParamCaption}\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a7827eb025a4bc6a9713b9e044b9260c2}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!phaseVelocity@{phaseVelocity}}
+\index{phaseVelocity@{phaseVelocity}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{phaseVelocity()}{phaseVelocity()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a7827eb025a4bc6a9713b9e044b9260c2} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::phase\+Velocity (\begin{DoxyParamCaption}\item[{float}]{k}{, }\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_abd87070b197fc0b6d9201e8a3341fa27}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!steepness@{steepness}}
+\index{steepness@{steepness}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{steepness()}{steepness()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_abd87070b197fc0b6d9201e8a3341fa27} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::steepness (\begin{DoxyParamCaption}\item[{float}]{h}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a91239563b7742cf6e2171d29d5abbb02}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!updatePacket@{updatePacket}}
+\index{updatePacket@{updatePacket}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{updatePacket()}{updatePacket()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a91239563b7742cf6e2171d29d5abbb02} 
+void Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::update\+Packet (\begin{DoxyParamCaption}\item[{float}]{delta\+\_\+t}{, }\item[{float}]{new\+\_\+height}{, }\item[{int}]{N}{, }\item[{\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600ab}{Wave\+Packet\+Event}}}]{event}{ = {\ttfamily \mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_packet_a816f39455ccea14e80757ce3662600aba5afb676dce396bbe3ba479e48588da91}{No\+\_\+\+Wave\+Event}}}}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_aef1d868c0fb614e87101b4e0826fd1e5}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!vertexDistance@{vertexDistance}}
+\index{vertexDistance@{vertexDistance}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{vertexDistance()}{vertexDistance()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_aef1d868c0fb614e87101b4e0826fd1e5} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::vertex\+Distance (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ab339c4ef6ed09fbefa61bdf6e81dec4f}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!amplitude@{amplitude}}
+\index{amplitude@{amplitude}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{amplitude}{amplitude}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ab339c4ef6ed09fbefa61bdf6e81dec4f} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::amplitude}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ae728f8078ce4f0f6ae2320c1f02d0a79}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!extent@{extent}}
+\index{extent@{extent}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{extent}{extent}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ae728f8078ce4f0f6ae2320c1f02d0a79} 
+\mbox{\hyperlink{struct_vernon_1_1_physics_engine_1_1_wave_rectangle}{Wave\+Rectangle}} Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::extent}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad98a8c0f7085a19489de15bbd6f1863e}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!gravity@{gravity}}
+\index{gravity@{gravity}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{gravity}{gravity}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad98a8c0f7085a19489de15bbd6f1863e} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::gravity}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_af9f88d20c57926e93874fcc1e1220e0d}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!max\_wavenumber@{max\_wavenumber}}
+\index{max\_wavenumber@{max\_wavenumber}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{max\_wavenumber}{max\_wavenumber}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_af9f88d20c57926e93874fcc1e1220e0d} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::max\+\_\+wavenumber}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a78cda7563dd01396db9d110760520c8d}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!min\_wavenumber@{min\_wavenumber}}
+\index{min\_wavenumber@{min\_wavenumber}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{min\_wavenumber}{min\_wavenumber}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a78cda7563dd01396db9d110760520c8d} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::min\+\_\+wavenumber}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a4795b957b0b4ffde989fd11308399140}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!p1@{p1}}
+\index{p1@{p1}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{p1}{p1}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a4795b957b0b4ffde989fd11308399140} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::p1}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a780405cd347cc22b484ede41124fd171}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!p2@{p2}}
+\index{p2@{p2}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{p2}{p2}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a780405cd347cc22b484ede41124fd171} 
+Eigen\+::\+Vector3f Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::p2}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad5e7b0bb69e30556be6c84b12bc558e5}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!surface\_tension@{surface\_tension}}
+\index{surface\_tension@{surface\_tension}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{surface\_tension}{surface\_tension}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_ad5e7b0bb69e30556be6c84b12bc558e5} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::surface\+\_\+tension}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_aa093fb65c2fe658839345a5b96fdc11c}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!water\_density@{water\_density}}
+\index{water\_density@{water\_density}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{water\_density}{water\_density}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_aa093fb65c2fe658839345a5b96fdc11c} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::water\+\_\+density}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a79d3613537e7828acab4b4d0670486ad}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!wave\_length@{wave\_length}}
+\index{wave\_length@{wave\_length}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{wave\_length}{wave\_length}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a79d3613537e7828acab4b4d0670486ad} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::wave\+\_\+length}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_af38747156b7f3de31f38335fc767a929}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!wavenumber@{wavenumber}}
+\index{wavenumber@{wavenumber}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{wavenumber}{wavenumber}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_af38747156b7f3de31f38335fc767a929} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::wavenumber}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a9cc10459dbd6f9d9b1cb58f38d6645cf}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Xg@{Xg}}
+\index{Xg@{Xg}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{Xg}{Xg}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a9cc10459dbd6f9d9b1cb58f38d6645cf} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::\+Xg}
+
+\Hypertarget{struct_vernon_1_1_physics_engine_1_1_wave_packet_a9fd119cfceca8460e6e71286a0ca96be}\index{Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}!Xpg@{Xpg}}
+\index{Xpg@{Xpg}!Vernon::PhysicsEngine::WavePacket@{Vernon::PhysicsEngine::WavePacket}}
+\doxysubsubsection{\texorpdfstring{Xpg}{Xpg}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_physics_engine_1_1_wave_packet_a9fd119cfceca8460e6e71286a0ca96be} 
+float Vernon\+::\+Physics\+Engine\+::\+Wave\+Packet\+::\+Xpg}
+
+
+
+The documentation for this struct was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/physics\+\_\+engine/\mbox{\hyperlink{liquid_8h}{liquid.\+h}}\item 
+Vernon/physics\+\_\+engine/\mbox{\hyperlink{liquid_8cpp}{liquid.\+cpp}}\end{DoxyCompactItemize}

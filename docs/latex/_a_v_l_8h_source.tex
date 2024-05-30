@@ -1,0 +1,288 @@
+\doxysection{AVL.\+h}
+\hypertarget{_a_v_l_8h_source}{}\label{_a_v_l_8h_source}\index{Vernon/geometry/voronoi/AVL.h@{Vernon/geometry/voronoi/AVL.h}}
+\mbox{\hyperlink{_a_v_l_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ AVL\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ AVL\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <iostream>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <limits>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#define\ LEFT\_CHILD\ 0}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#define\ RIGHT\_CHILD\ 1}}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_a05bbd4fd1ac0df9b94546f29aebe08fe}{Parabola}}()\ \{\}}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_a1804c263b5f1b9cb0bc32097cd52f8aa}{Parabola}}(Eigen::Vector3f\ \&f,\ \textcolor{keywordtype}{int}\ i)\ :\ \mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}(f),\ \mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}(f),\ \mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}(f),\ \mbox{\hyperlink{struct_vernon_1_1_parabola_ac33fbe2fe0b143230becdb5ad3ed6673}{guideline}}(f.y()),\ \mbox{\hyperlink{struct_vernon_1_1_parabola_ae17d2c083cd49d337c31151378816798}{index}}(i)\ \{\}}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_abb31b108fc601253942b2ff1f2757786}{Parabola}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&p)\ \{}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_ac33fbe2fe0b143230becdb5ad3ed6673}{guideline}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ac33fbe2fe0b143230becdb5ad3ed6673}{guideline}};}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}};}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}};}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_ae17d2c083cd49d337c31151378816798}{index}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ae17d2c083cd49d337c31151378816798}{index}};}
+\DoxyCodeLine{00021\ \ \ \ \ \}}
+\DoxyCodeLine{00022\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&\mbox{\hyperlink{struct_vernon_1_1_parabola_a0ae4b89372e9bdc45c9503d4b61a8adf}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&p)\ \{}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_ac33fbe2fe0b143230becdb5ad3ed6673}{guideline}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ac33fbe2fe0b143230becdb5ad3ed6673}{guideline}};}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}};}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}};}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola_ae17d2c083cd49d337c31151378816798}{index}}\ =\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ae17d2c083cd49d337c31151378816798}{index}};}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00029\ \ \ \ \ \}}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_parabola_a67b2c4573f6b39ebd658f0784b1fe457}{operator==}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&p)\ \{\ \textcolor{keywordflow}{return}\ (\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}\ -\/\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}).norm()\ <\ 1e-\/6;\ \}}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_parabola_a46013ac4b920f19db67bcd7151da74ad}{operator<}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&p)\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ <\ p.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x();\ \}}
+\DoxyCodeLine{00032\ \ \ \ \ \textcolor{comment}{//\ bool\ operator>(Parabola\ \&p)\{}}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ return\ lbreakpoint.x()\ >\ p.rbreakpoint.x();}}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{comment}{//\ bool\ operator!=(Parabola\ \&p)\{}}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ return\ !(*this\ ==\ p);}}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00038\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00039\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}};}
+\DoxyCodeLine{00040\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}};}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_parabola_ac33fbe2fe0b143230becdb5ad3ed6673}{guideline}};}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_parabola_ae17d2c083cd49d337c31151378816798}{index}};}
+\DoxyCodeLine{00043\ \};}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ \{}
+\DoxyCodeLine{00046\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ab3babd859a6cf79ce9beba1d10b2860b}{AVLNode}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&v,\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *p\ =\ \textcolor{keyword}{nullptr},\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *l\ =\ \textcolor{keyword}{nullptr},\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *r\ =\ \textcolor{keyword}{nullptr})\ \{}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}\ =\ v;}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}}\ =\ r;}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}}\ =\ l;}
+\DoxyCodeLine{00050\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}}\ =\ p;}
+\DoxyCodeLine{00051\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}}\ =\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}\ =\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00053\ \ \ \ \ \}}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}{depth}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node)\ \{}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (node\ ==\ \textcolor{keyword}{nullptr})}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 0;}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ 1\ +\ std::max(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}{depth}}(node-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}}),\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}{depth}}(node-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}}));}
+\DoxyCodeLine{00058\ \ \ \ \ \}}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ab6e4619f24a0c7a2e1f2b935e66d5cfa}{ldepth}}()\ \{\ \textcolor{keywordflow}{return}\ 1\ +\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}{depth}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}});\ \}}
+\DoxyCodeLine{00060\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af3eaa1beec7f2db55381d44ea1626f7a}{rdepth}}()\ \{\ \textcolor{keywordflow}{return}\ 1\ +\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ad68a3453cf72f3d669be77cf18a0fc5f}{depth}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}});\ \}}
+\DoxyCodeLine{00061\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a67216129f87139b0272aa613e3fddf1e}{diff}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ab6e4619f24a0c7a2e1f2b935e66d5cfa}{ldepth}}()\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af3eaa1beec7f2db55381d44ea1626f7a}{rdepth}}();\ \}}
+\DoxyCodeLine{00062\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af91d53105a8560c34c7802bf34836f95}{succ}}()\ \{}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}})\ \{}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *tmp\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}};}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (tmp)\ \{}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}})}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ tmp\ =\ tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}};}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{break};}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ tmp;}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}})}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ NULL;}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *tmp\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}};}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *child\ =\ \textcolor{keyword}{this};}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}}\ ==\ child)\ \{}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ child\ =\ tmp;}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ tmp\ =\ tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}};}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!tmp)}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ NULL;}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ tmp;}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00088\ \ \ \ \ \}}
+\DoxyCodeLine{00089\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_ae3f7c6f162dc8ae46971085513d0830c}{prev}}()\ \{}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}})\ \{}
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *tmp\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}};}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (tmp)\ \{}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}})}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ tmp\ =\ tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}};}
+\DoxyCodeLine{00095\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{break};}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ tmp;}
+\DoxyCodeLine{00100\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}})}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ NULL;}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *tmp\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}};}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *child\ =\ \textcolor{keyword}{this};}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}}\ ==\ child)\ \{}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ child\ =\ tmp;}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ tmp\ =\ tmp-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}};}
+\DoxyCodeLine{00109\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!tmp)}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ NULL;}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ tmp;}
+\DoxyCodeLine{00113\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00115\ \ \ \ \ \}}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a1dff2059899b14744f7a695ac22e7a69}{updateBreakpoints}}(\textcolor{keywordtype}{float}\ guideline)\ \{}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}\ \&\&\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}})\ \{}
+\DoxyCodeLine{00118\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}\ ==\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}})\ \{}
+\DoxyCodeLine{00119\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ f\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00120\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp1\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ guideline;}
+\DoxyCodeLine{00121\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp2\ =\ f.y()\ -\/\ guideline;}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(tmp1)\ >\ 1e-\/6\ \&\&\ abs(tmp2)\ >\ 1e-\/6)\ \{}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ a\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ f.y();}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ b\ =\ -\/2.0\ *\ (f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2);}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ c\ =\ f.x()\ *\ f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2\ -\/\ a\ *\ tmp1\ *\ tmp2;}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ delta\ =\ sqrt(b\ *\ b\ -\/\ 4.0\ *\ a\ *\ c);}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}this\ y="{}<<value.focus.y()<<"{},\ f}}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ y="{}<<f.y()<<std::endl;\ std::cout<<"{}delta}}
+\DoxyCodeLine{00129\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ ="{}<<b*b-\/4.0*a*c<<"{},\ a="{}<<a<<"{},}}
+\DoxyCodeLine{00130\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ guide="{}<<guideline<<std::endl;}}
+\DoxyCodeLine{00131\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans1\ =\ (-\/b\ -\/\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00132\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans2\ =\ (-\/b\ +\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00133\ }
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans1\ :\ ans2;}
+\DoxyCodeLine{00135\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans2\ :\ ans1;}
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00137\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}l="{}<<value.lbreakpoint.x()<<std::endl;}}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}r="{}<<value.rbreakpoint.x()<<std::endl;}}
+\DoxyCodeLine{00139\ \ \ \ \ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ f\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp1\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ guideline;}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp2\ =\ f.y()\ -\/\ guideline;}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(tmp1)\ >\ 1e-\/6\ \&\&\ abs(tmp2)\ >\ 1e-\/6)\ \{}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ a\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ f.y();}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ b\ =\ -\/2.0\ *\ (f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2);}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ c\ =\ f.x()\ *\ f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2\ -\/\ a\ *\ tmp1\ *\ tmp2;}
+\DoxyCodeLine{00147\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(a)\ <\ 1e-\/6)}
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ -\/c\ /\ b;}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00150\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ delta\ =\ sqrt(b\ *\ b\ -\/\ 4.0\ *\ a\ *\ c);}
+\DoxyCodeLine{00151\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}this\ y="{}<<value.focus.y()<<"{},\ f}}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ y="{}<<f.y()<<std::endl;\ std::cout<<"{}prev\ delta}}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ ="{}<<b*b-\/4.0*a*c<<"{},\ a="{}<<a<<"{},}}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ guide="{}<<guideline<<std::endl;}}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans1\ =\ (-\/b\ -\/\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans2\ =\ (-\/b\ +\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00157\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ >\ f.y())}
+\DoxyCodeLine{00158\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans2\ :\ ans1;}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}}
+\DoxyCodeLine{00160\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans1\ :\ ans2;}
+\DoxyCodeLine{00161\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00162\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00163\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ f\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00164\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ tmp2\ =\ f.y()\ -\/\ guideline;}
+\DoxyCodeLine{00165\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(tmp1)\ >\ 1e-\/6\ \&\&\ abs(tmp2)\ >\ 1e-\/6)\ \{}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ a\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ f.y();}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ b\ =\ -\/2.0\ *\ (f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2);}
+\DoxyCodeLine{00168\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ c\ =\ f.x()\ *\ f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2\ -\/\ a\ *\ tmp1\ *\ tmp2;}
+\DoxyCodeLine{00169\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(a)\ <\ 1e-\/6)}
+\DoxyCodeLine{00170\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ -\/c\ /\ b;}
+\DoxyCodeLine{00171\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00172\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ delta\ =\ sqrt(b\ *\ b\ -\/\ 4.0\ *\ a\ *\ c);}
+\DoxyCodeLine{00173\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}this\ y="{}<<value.focus.y()<<"{},\ f}}
+\DoxyCodeLine{00174\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ y="{}<<f.y()<<std::endl;\ std::cout<<"{}succ\ delta}}
+\DoxyCodeLine{00175\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ ="{}<<b*b-\/4.0*a*c<<"{},\ a="{}<<a<<"{},}}
+\DoxyCodeLine{00176\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ guide="{}<<guideline<<std::endl;}}
+\DoxyCodeLine{00177\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans1\ =\ (-\/b\ -\/\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00178\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans2\ =\ (-\/b\ +\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00179\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ >\ f.y())}
+\DoxyCodeLine{00180\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans1\ :\ ans2;}
+\DoxyCodeLine{00181\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}}
+\DoxyCodeLine{00182\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans2\ :\ ans1;}
+\DoxyCodeLine{00183\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00184\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00185\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}focus\ diff\ l="{}<<value.lbreakpoint.x()<<std::endl;}}
+\DoxyCodeLine{00186\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}focus\ diff\ r="{}<<value.rbreakpoint.x()<<std::endl;}}
+\DoxyCodeLine{00187\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00188\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}\ \&\&\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}})\ \{}
+\DoxyCodeLine{00189\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ f\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00190\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp1\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ guideline;}
+\DoxyCodeLine{00191\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp2\ =\ f.y()\ -\/\ guideline;}
+\DoxyCodeLine{00192\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(tmp1)\ >\ 1e-\/6\ \&\&\ abs(tmp2)\ >\ 1e-\/6)\ \{}
+\DoxyCodeLine{00193\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ a\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ f.y();}
+\DoxyCodeLine{00194\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ b\ =\ -\/2.0\ *\ (f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2);}
+\DoxyCodeLine{00195\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ c\ =\ f.x()\ *\ f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2\ -\/\ a\ *\ tmp1\ *\ tmp2;}
+\DoxyCodeLine{00196\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(a)\ <\ 1e-\/6)}
+\DoxyCodeLine{00197\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ -\/c\ /\ b;}
+\DoxyCodeLine{00198\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00199\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ delta\ =\ sqrt(b\ *\ b\ -\/\ 4.0\ *\ a\ *\ c);}
+\DoxyCodeLine{00200\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}this\ y="{}<<value.focus.y()<<"{},\ f}}
+\DoxyCodeLine{00201\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ y="{}<<f.y()<<std::endl;\ std::cout<<"{}no\_succ\ delta}}
+\DoxyCodeLine{00202\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ ="{}<<b*b-\/4.0*a*c<<"{},\ a="{}<<a<<"{},}}
+\DoxyCodeLine{00203\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ guide="{}<<guideline<<std::endl;}}
+\DoxyCodeLine{00204\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans1\ =\ (-\/b\ -\/\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00205\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans2\ =\ (-\/b\ +\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00206\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans2\ :\ ans1;}
+\DoxyCodeLine{00207\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00208\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00209\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ std::numeric\_limits<float>::max();\ \textcolor{comment}{//\ FLT\_MAX;}}
+\DoxyCodeLine{00210\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}no\_succ\_l="{}<<value.lbreakpoint.x()<<std::endl;}}
+\DoxyCodeLine{00211\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}\ \&\&\ !\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}})\ \{}
+\DoxyCodeLine{00212\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::Vector3f\ f\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}}-\/>\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}};}
+\DoxyCodeLine{00213\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp1\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ guideline;}
+\DoxyCodeLine{00214\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ tmp2\ =\ f.y()\ -\/\ guideline;}
+\DoxyCodeLine{00215\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(tmp1)\ >\ 1e-\/6\ \&\&\ abs(tmp2)\ >\ 1e-\/6)\ \{}
+\DoxyCodeLine{00216\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ a\ =\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.y()\ -\/\ f.y();}
+\DoxyCodeLine{00217\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ b\ =\ -\/2.0\ *\ (f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2);}
+\DoxyCodeLine{00218\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ c\ =\ f.x()\ *\ f.x()\ *\ tmp1\ -\/\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_ab516b54f8f64cd6d7a6ac6fd155c7b72}{focus}}.x()\ *\ tmp2\ -\/\ a\ *\ tmp1\ *\ tmp2;}
+\DoxyCodeLine{00219\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (abs(a)\ <\ 1e-\/6)}
+\DoxyCodeLine{00220\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ -\/c\ /\ b;}
+\DoxyCodeLine{00221\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00222\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ delta\ =\ sqrt(b\ *\ b\ -\/\ 4.0\ *\ a\ *\ c);}
+\DoxyCodeLine{00223\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}this\ y="{}<<value.focus.y()<<"{},\ f}}
+\DoxyCodeLine{00224\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ y="{}<<f.y()<<std::endl;\ std::cout<<"{}no\_prev\ delta}}
+\DoxyCodeLine{00225\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ ="{}<<b*b-\/4.0*a*c<<"{},\ a="{}<<a<<"{},}}
+\DoxyCodeLine{00226\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ guide="{}<<guideline<<std::endl;}}
+\DoxyCodeLine{00227\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans1\ =\ (-\/b\ -\/\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00228\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ ans2\ =\ (-\/b\ +\ delta)\ /\ (2.0\ *\ a);}
+\DoxyCodeLine{00229\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ (ans1\ <\ ans2)\ ?\ ans1\ :\ ans2;}
+\DoxyCodeLine{00230\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00231\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00232\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ -\/std::numeric\_limits<float>::max();\ \textcolor{comment}{//-\/FLT\_MAX;}}
+\DoxyCodeLine{00233\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}no\_prev\_r="{}<<value.rbreakpoint.x()<<std::endl;}}
+\DoxyCodeLine{00234\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00235\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_acf3da00de4c5f596d49de1095b9595c5}{lbreakpoint}}.x()\ =\ -\/std::numeric\_limits<float>::max();\ \textcolor{comment}{//-\/FLT\_MAX;}}
+\DoxyCodeLine{00236\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}}.\mbox{\hyperlink{struct_vernon_1_1_parabola_a7deeb553cf401936ce461e51c2afec74}{rbreakpoint}}.x()\ =\ std::numeric\_limits<float>::max();\ \ \textcolor{comment}{//\ FLT\_MAX;}}
+\DoxyCodeLine{00237\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ std::cout<<"{}no\_prev\_no\_succ"{}<<std::endl;}}
+\DoxyCodeLine{00238\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00239\ \ \ \ \ \}}
+\DoxyCodeLine{00240\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a006f230fbaa318b801073eab95a5f36a}{value}};}
+\DoxyCodeLine{00241\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a909278a60ecf3de852b96f6245d3426f}{rnode}};}
+\DoxyCodeLine{00242\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_a324fc8f2fda7b7659c435efb873e9087}{lnode}};}
+\DoxyCodeLine{00243\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_aa606e23aa9ce6f0c0efe81a6e29b9218}{parent}};}
+\DoxyCodeLine{00244\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_af0b6b76f74ed1d9ec210c50801ef514b}{prev\_node}};}
+\DoxyCodeLine{00245\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node_abb3382f749a8b82c1958f0a60806159f}{succ\_node}};}
+\DoxyCodeLine{00246\ \};}
+\DoxyCodeLine{00247\ }
+\DoxyCodeLine{00248\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_a_v_l}{AVL}}\ \{}
+\DoxyCodeLine{00249\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00250\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a8c8ade60285774548ebf1bc000c70155}{AVL}}()\ \{\ root\ =\ \textcolor{keyword}{nullptr};\ \}}
+\DoxyCodeLine{00251\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a1b6251bc5ec851d2f5fd879f95dc97b9}{AVL}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&v)\ \{\ root\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}(v);\ \}}
+\DoxyCodeLine{00252\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{class_vernon_1_1_a_v_l_abf2a6bb8d9822cb83f3542bb3d903cde}{insertNode}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&p);}
+\DoxyCodeLine{00253\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{class_vernon_1_1_a_v_l_af0242069536038d77d5049a84196ae59}{insertParabola}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&v);}
+\DoxyCodeLine{00254\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{class_vernon_1_1_a_v_l_ae17a36413e950b3e6618e03b39e62f19}{searchParabola}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&v);}
+\DoxyCodeLine{00255\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_aeeb51f11b42368ad129f854daf776688}{deleteNode}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&p);}
+\DoxyCodeLine{00256\ \ \ \ \ std::pair<AVLNode\ *,\ AVLNode\ *>\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a86b6000046e57bf0e38d8dba217da5ab}{deleteParabola}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00257\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *\mbox{\hyperlink{class_vernon_1_1_a_v_l_ad8a312a62a42a04ea4643d108c493da9}{searchNode}}(\mbox{\hyperlink{struct_vernon_1_1_parabola}{Parabola}}\ \&v);}
+\DoxyCodeLine{00258\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_ae4befaca0392aee9dffdb76d02befc5f}{printTree}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00259\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_ae4befaca0392aee9dffdb76d02befc5f}{printTree}}();}
+\DoxyCodeLine{00260\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a41e9e2c426b1d712b890a839fc334e76}{InorderTraverse}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00261\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a41e9e2c426b1d712b890a839fc334e76}{InorderTraverse}}();}
+\DoxyCodeLine{00262\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a550c8b87d9110b03b26bd92862a8ba0c}{InorderTraverse}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node,\ std::vector<AVLNode\ *>\ *node\_list);}
+\DoxyCodeLine{00263\ \ \ \ \ std::vector<AVLNode\ *>\ \&\mbox{\hyperlink{class_vernon_1_1_a_v_l_a0c0422f63dbf63ca3242f8fbec1073bb}{updateBeachLine}}(\textcolor{keywordtype}{float}\ BeachLine);}
+\DoxyCodeLine{00264\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_a_v_l_a1a241cf1340b153aa02e122bdf6f7a5a}{\string~AVL}}()\ \{}
+\DoxyCodeLine{00265\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{while}\ (root)\ \{}
+\DoxyCodeLine{00266\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_a_v_l_aeeb51f11b42368ad129f854daf776688}{deleteNode}}(root);}
+\DoxyCodeLine{00267\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00268\ \ \ \ \ \}}
+\DoxyCodeLine{00269\ }
+\DoxyCodeLine{00270\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00271\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *llRotate(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00272\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *rrRotate(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00273\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *lrRotate(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00274\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *rlRotate(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00275\ \ \ \ \ \textcolor{keywordtype}{void}\ rotateTree(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *p);}
+\DoxyCodeLine{00276\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_a_v_l_aeeb51f11b42368ad129f854daf776688}{deleteNode}}(\mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *node);}
+\DoxyCodeLine{00277\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_a_v_l_node}{AVLNode}}\ *root;}
+\DoxyCodeLine{00278\ \};}
+\DoxyCodeLine{00279\ }
+\DoxyCodeLine{00280\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00281\ }
+\DoxyCodeLine{00282\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

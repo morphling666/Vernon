@@ -1,0 +1,157 @@
+\doxysection{Vernon\+::Geometry\+::Voronoi Class Reference}
+\hypertarget{class_vernon_1_1_geometry_1_1_voronoi}{}\label{class_vernon_1_1_geometry_1_1_voronoi}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+
+
+{\ttfamily \#include $<$voronoi.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a6d71d3964866b5c253e4508dd9221b88}{Voronoi}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_ad438ba6734975b46f5af570ca7ab4d6c}{random\+Move\+Points}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_acee40550960210ae6f7675d58a969048}{gen\+Random\+Point}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&framebuffer, size\+\_\+t number)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a502e54815d5726ce5a953a3d6f860745}{gen\+Delaunay}} (std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \&points)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_af633d68c68842d487e0c17f66ea19449}{gen\+DVPair}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_ae898c94d34a175dc5fa13c585b43227a}{gen\+DVPair}} (std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&points)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_ab31954354a6996ee41a1be53624ba641}{re\+Triangularize}} (std\+::vector$<$ int $>$ \&index)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_aa4b492dcd2820b47833a2e54b90e9388}{apply\+Constrain\+Edges}} (std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{struct_vernon_1_1_undirected_edge}{Undirected\+Edge}}, \mbox{\hyperlink{struct_vernon_1_1_undirected_edge_1_1_hash}{Undirected\+Edge\+::\+Hash}} $>$ \&constrains\+\_\+edges)
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_ac34661a3265e35284e37f8bd05e525a4}{get\+Delaunay}} ()
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a5e1d97da3b0d8859b3cbd7468b1f3a62}{get\+Voronoi}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a31609d598c390751177227be70b8ca31}{improve\+Mesh}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_abda5681b397e1ed118bda675217e65ae}{generate}} (float guideline)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_ae79146f3eeb5f24612a544f0ba59a9fd}{draw\+Points}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&framebuffer, \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \&shader)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a15c7e18caa57100ea215744e2664022a}{set\+Display}} (bool is\+\_\+displayed, int mode)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a7ab3766509a618ad0ad81f2b709dbf21}{draw}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&framebuffer, \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \&shader)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a29bc478cd2050d55e123ab5ae5897695}{draw\+Beach\+Line}} (const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&framebuffer, \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \&shader)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_voronoi_a3407226bd743fc6a357f48def77cd4d2}{\texorpdfstring{$\sim$}{\string~}\+Voronoi}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a6d71d3964866b5c253e4508dd9221b88}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!Voronoi@{Voronoi}}
+\index{Voronoi@{Voronoi}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{Voronoi()}{Voronoi()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a6d71d3964866b5c253e4508dd9221b88} 
+Vernon\+::\+Geometry\+::\+Voronoi\+::\+Voronoi (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a3407226bd743fc6a357f48def77cd4d2}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!````~Voronoi@{\texorpdfstring{$\sim$}{\string~}Voronoi}}
+\index{````~Voronoi@{\texorpdfstring{$\sim$}{\string~}Voronoi}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Voronoi()}{\string~Voronoi()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a3407226bd743fc6a357f48def77cd4d2} 
+Vernon\+::\+Geometry\+::\+Voronoi\+::\texorpdfstring{$\sim$}{\string~}\+Voronoi (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_aa4b492dcd2820b47833a2e54b90e9388}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!applyConstrainEdges@{applyConstrainEdges}}
+\index{applyConstrainEdges@{applyConstrainEdges}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{applyConstrainEdges()}{applyConstrainEdges()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_aa4b492dcd2820b47833a2e54b90e9388} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::apply\+Constrain\+Edges (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{struct_vernon_1_1_undirected_edge}{Undirected\+Edge}}, \mbox{\hyperlink{struct_vernon_1_1_undirected_edge_1_1_hash}{Undirected\+Edge\+::\+Hash}} $>$ \&}]{constrains\+\_\+edges}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a7ab3766509a618ad0ad81f2b709dbf21}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!draw@{draw}}
+\index{draw@{draw}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{draw()}{draw()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a7ab3766509a618ad0ad81f2b709dbf21} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::draw (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&}]{framebuffer}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \&}]{shader}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a29bc478cd2050d55e123ab5ae5897695}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!drawBeachLine@{drawBeachLine}}
+\index{drawBeachLine@{drawBeachLine}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{drawBeachLine()}{drawBeachLine()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a29bc478cd2050d55e123ab5ae5897695} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::draw\+Beach\+Line (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&}]{framebuffer}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \&}]{shader}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_ae79146f3eeb5f24612a544f0ba59a9fd}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!drawPoints@{drawPoints}}
+\index{drawPoints@{drawPoints}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{drawPoints()}{drawPoints()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_ae79146f3eeb5f24612a544f0ba59a9fd} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::draw\+Points (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&}]{framebuffer}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render\+::\+Shader}} \&}]{shader}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a502e54815d5726ce5a953a3d6f860745}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!genDelaunay@{genDelaunay}}
+\index{genDelaunay@{genDelaunay}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{genDelaunay()}{genDelaunay()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a502e54815d5726ce5a953a3d6f860745} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::gen\+Delaunay (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+map$<$ int, Eigen\+::\+Vector3f $>$ \&}]{points}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_af633d68c68842d487e0c17f66ea19449}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!genDVPair@{genDVPair}}
+\index{genDVPair@{genDVPair}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{genDVPair()}{genDVPair()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_af633d68c68842d487e0c17f66ea19449} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::gen\+DVPair (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_ae898c94d34a175dc5fa13c585b43227a}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!genDVPair@{genDVPair}}
+\index{genDVPair@{genDVPair}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{genDVPair()}{genDVPair()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_ae898c94d34a175dc5fa13c585b43227a} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::gen\+DVPair (\begin{DoxyParamCaption}\item[{std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&}]{points}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_abda5681b397e1ed118bda675217e65ae}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!generate@{generate}}
+\index{generate@{generate}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{generate()}{generate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_abda5681b397e1ed118bda675217e65ae} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::generate (\begin{DoxyParamCaption}\item[{float}]{guideline}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_acee40550960210ae6f7675d58a969048}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!genRandomPoint@{genRandomPoint}}
+\index{genRandomPoint@{genRandomPoint}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{genRandomPoint()}{genRandomPoint()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_acee40550960210ae6f7675d58a969048} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::gen\+Random\+Point (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_render_1_1_frame_buffer}{Render\+::\+Frame\+Buffer}} \&}]{framebuffer}{, }\item[{size\+\_\+t}]{number}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_ac34661a3265e35284e37f8bd05e525a4}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!getDelaunay@{getDelaunay}}
+\index{getDelaunay@{getDelaunay}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{getDelaunay()}{getDelaunay()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_ac34661a3265e35284e37f8bd05e525a4} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} $>$ \& Vernon\+::\+Geometry\+::\+Voronoi\+::get\+Delaunay (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a5e1d97da3b0d8859b3cbd7468b1f3a62}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!getVoronoi@{getVoronoi}}
+\index{getVoronoi@{getVoronoi}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{getVoronoi()}{getVoronoi()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a5e1d97da3b0d8859b3cbd7468b1f3a62} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} $>$ \& Vernon\+::\+Geometry\+::\+Voronoi\+::get\+Voronoi (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a31609d598c390751177227be70b8ca31}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!improveMesh@{improveMesh}}
+\index{improveMesh@{improveMesh}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{improveMesh()}{improveMesh()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a31609d598c390751177227be70b8ca31} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::improve\+Mesh (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_ad438ba6734975b46f5af570ca7ab4d6c}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!randomMovePoints@{randomMovePoints}}
+\index{randomMovePoints@{randomMovePoints}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{randomMovePoints()}{randomMovePoints()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_ad438ba6734975b46f5af570ca7ab4d6c} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::random\+Move\+Points (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_ab31954354a6996ee41a1be53624ba641}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!reTriangularize@{reTriangularize}}
+\index{reTriangularize@{reTriangularize}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{reTriangularize()}{reTriangularize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_ab31954354a6996ee41a1be53624ba641} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::re\+Triangularize (\begin{DoxyParamCaption}\item[{std\+::vector$<$ int $>$ \&}]{index}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_voronoi_a15c7e18caa57100ea215744e2664022a}\index{Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}!setDisplay@{setDisplay}}
+\index{setDisplay@{setDisplay}!Vernon::Geometry::Voronoi@{Vernon::Geometry::Voronoi}}
+\doxysubsubsection{\texorpdfstring{setDisplay()}{setDisplay()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_voronoi_a15c7e18caa57100ea215744e2664022a} 
+void Vernon\+::\+Geometry\+::\+Voronoi\+::set\+Display (\begin{DoxyParamCaption}\item[{bool}]{is\+\_\+displayed}{, }\item[{int}]{mode}{}\end{DoxyParamCaption})}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{voronoi_8h}{voronoi.\+h}}\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{voronoi_8cpp}{voronoi.\+cpp}}\end{DoxyCompactItemize}

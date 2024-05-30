@@ -1,0 +1,84 @@
+\doxysection{Vernon\+::Spatial\+Hashing\texorpdfstring{$<$}{<} T, Obj\+Type, DIM \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_spatial_hashing}{}\label{class_vernon_1_1_spatial_hashing}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+
+
+{\ttfamily \#include $<$spatial\+\_\+hashing.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_spatial_hashing_a25bb310904221ebc57edba97cdb79129}{Spatial\+Hashing}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_spatial_hashing_af42f08c539857c552a2f1666ccff4a57}{Spatial\+Hashing}} (const Grid \&size)
+\item 
+{\footnotesize template$<$typename Iterator\+Type , typename Obj\+Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_spatial_hashing_a6ee3ec852a42e6e4a082aed1899f4a07}{build\+Sptial\+Hashing}} (Iterator\+Type begin, Iterator\+Type end, Obj\+Func \&\&get\+\_\+obj\+\_\+func)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry\+::\+Bound\+Box}}$<$ T, DIM $>$ \mbox{\hyperlink{class_vernon_1_1_spatial_hashing_a9c747eab1f42138690f6d6189672f8ee}{get\+Bound\+Box}} (const Grid\+Index \&grid\+\_\+idx)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_spatial_hashing_aae4110ed68e1a6f3b78bac920a98b22a}{invalidate\+Object}} (int obj\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_spatial_hashing_ab5a7a576cd33f1d6bed9fddcc235532e}{update\+Object}} (int obj\+\_\+id)
+\item 
+std\+::vector$<$ std\+::pair$<$ Obj\+Type \texorpdfstring{$\ast$}{*}, Obj\+Type \texorpdfstring{$\ast$}{*} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_spatial_hashing_a7120e9a438687aa4c7980f403c710af2}{broad\+Phase\+Collision}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_spatial_hashing_a25bb310904221ebc57edba97cdb79129}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!SpatialHashing@{SpatialHashing}}
+\index{SpatialHashing@{SpatialHashing}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{SpatialHashing()}{SpatialHashing()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_a25bb310904221ebc57edba97cdb79129} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::\+Spatial\+Hashing (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_spatial_hashing_af42f08c539857c552a2f1666ccff4a57}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!SpatialHashing@{SpatialHashing}}
+\index{SpatialHashing@{SpatialHashing}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{SpatialHashing()}{SpatialHashing()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_af42f08c539857c552a2f1666ccff4a57} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::\+Spatial\+Hashing (\begin{DoxyParamCaption}\item[{const Grid \&}]{size}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_spatial_hashing_a7120e9a438687aa4c7980f403c710af2}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!broadPhaseCollision@{broadPhaseCollision}}
+\index{broadPhaseCollision@{broadPhaseCollision}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{broadPhaseCollision()}{broadPhaseCollision()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_a7120e9a438687aa4c7980f403c710af2} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+std\+::vector$<$ std\+::pair$<$ Obj\+Type \texorpdfstring{$\ast$}{*}, Obj\+Type \texorpdfstring{$\ast$}{*} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::broad\+Phase\+Collision (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_spatial_hashing_a6ee3ec852a42e6e4a082aed1899f4a07}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!buildSptialHashing@{buildSptialHashing}}
+\index{buildSptialHashing@{buildSptialHashing}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{buildSptialHashing()}{buildSptialHashing()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_a6ee3ec852a42e6e4a082aed1899f4a07} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+template$<$typename Iterator\+Type , typename Obj\+Func $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::build\+Sptial\+Hashing (\begin{DoxyParamCaption}\item[{Iterator\+Type}]{begin}{, }\item[{Iterator\+Type}]{end}{, }\item[{Obj\+Func \&\&}]{get\+\_\+obj\+\_\+func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_spatial_hashing_a9c747eab1f42138690f6d6189672f8ee}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!getBoundBox@{getBoundBox}}
+\index{getBoundBox@{getBoundBox}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{getBoundBox()}{getBoundBox()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_a9c747eab1f42138690f6d6189672f8ee} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry\+::\+Bound\+Box}}$<$ T, DIM $>$ \mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::get\+Bound\+Box (\begin{DoxyParamCaption}\item[{const Grid\+Index \&}]{grid\+\_\+idx}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_spatial_hashing_aae4110ed68e1a6f3b78bac920a98b22a}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!invalidateObject@{invalidateObject}}
+\index{invalidateObject@{invalidateObject}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{invalidateObject()}{invalidateObject()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_aae4110ed68e1a6f3b78bac920a98b22a} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::invalidate\+Object (\begin{DoxyParamCaption}\item[{int}]{obj\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_spatial_hashing_ab5a7a576cd33f1d6bed9fddcc235532e}\index{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}!updateObject@{updateObject}}
+\index{updateObject@{updateObject}!Vernon::SpatialHashing$<$ T, ObjType, DIM $>$@{Vernon::SpatialHashing$<$ T, ObjType, DIM $>$}}
+\doxysubsubsection{\texorpdfstring{updateObject()}{updateObject()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_spatial_hashing_ab5a7a576cd33f1d6bed9fddcc235532e} 
+template$<$typename T , typename Obj\+Type , int DIM = 2$>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_spatial_hashing}{Vernon\+::\+Spatial\+Hashing}}$<$ T, Obj\+Type, DIM $>$\+::update\+Object (\begin{DoxyParamCaption}\item[{int}]{obj\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/common/\mbox{\hyperlink{spatial__hashing_8h}{spatial\+\_\+hashing.\+h}}\end{DoxyCompactItemize}

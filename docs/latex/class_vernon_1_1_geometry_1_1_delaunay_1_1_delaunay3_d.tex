@@ -1,0 +1,96 @@
+\doxysection{Vernon\+::Geometry\+::Delaunay\+::Delaunay3D Class Reference}
+\hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d}{}\label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+
+
+{\ttfamily \#include $<$delaunay3\+D.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_aaea64df13e99175e33693ecf47ae0c69}{Delaunay3D}} ()
+\item 
+{\footnotesize template$<$typename Iterator , typename Get\+Val $>$ }\\\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7e4719afc8139cdd46ee7f743620831c}{Delaunay3D}} (Iterator begin, Iterator end, Get\+Val get\+\_\+val)
+\item 
+{\footnotesize template$<$typename Iterator $>$ }\\\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_acd883eec9e16cee07093c7c6278ff141}{Delaunay3D}} (Iterator begin, Iterator end)
+\item 
+{\footnotesize template$<$typename Iterator , typename Get\+Val $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ab575a9672e91baae8db3d73e80fb1162}{set\+Points}} (Iterator begin, Iterator end, Get\+Val get\+\_\+val)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a52487f51ef90652eee6911895530cc82}{set\+Constrain}} (std\+::vector$<$ std\+::vector$<$ int $>$ $>$ \&facet)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a4ab0973b249054182ae47a29b218c422}{tetrahedralize}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a3da8f457876e6d33ecfb0dca85e08d54}{operator$<$$<$}} (\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&mesh)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7f5ef74967c13544ab685dda5df1bc9c}{render}} (\mbox{\hyperlink{class_vernon_1_1_camera}{Camera}} \texorpdfstring{$\ast$}{*}camera)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ac69ce3ba528c20bcaeb76a705f20d3b1}{refine\+Tetrahedralize}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_aaea64df13e99175e33693ecf47ae0c69}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!Delaunay3D@{Delaunay3D}}
+\index{Delaunay3D@{Delaunay3D}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{Delaunay3D()}{Delaunay3D()}\hspace{0.1cm}{\footnotesize\ttfamily [1/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_aaea64df13e99175e33693ecf47ae0c69} 
+Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::\+Delaunay3D (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7e4719afc8139cdd46ee7f743620831c}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!Delaunay3D@{Delaunay3D}}
+\index{Delaunay3D@{Delaunay3D}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{Delaunay3D()}{Delaunay3D()}\hspace{0.1cm}{\footnotesize\ttfamily [2/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7e4719afc8139cdd46ee7f743620831c} 
+template$<$typename Iterator , typename Get\+Val $>$ \\
+Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::\+Delaunay3D (\begin{DoxyParamCaption}\item[{Iterator}]{begin}{, }\item[{Iterator}]{end}{, }\item[{Get\+Val}]{get\+\_\+val}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_acd883eec9e16cee07093c7c6278ff141}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!Delaunay3D@{Delaunay3D}}
+\index{Delaunay3D@{Delaunay3D}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{Delaunay3D()}{Delaunay3D()}\hspace{0.1cm}{\footnotesize\ttfamily [3/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_acd883eec9e16cee07093c7c6278ff141} 
+template$<$typename Iterator $>$ \\
+Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::\+Delaunay3D (\begin{DoxyParamCaption}\item[{Iterator}]{begin}{, }\item[{Iterator}]{end}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a3da8f457876e6d33ecfb0dca85e08d54}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a3da8f457876e6d33ecfb0dca85e08d54} 
+void Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{Polygon\+Mesh}} \&}]{mesh}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ac69ce3ba528c20bcaeb76a705f20d3b1}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!refineTetrahedralize@{refineTetrahedralize}}
+\index{refineTetrahedralize@{refineTetrahedralize}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{refineTetrahedralize()}{refineTetrahedralize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ac69ce3ba528c20bcaeb76a705f20d3b1} 
+void Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::refine\+Tetrahedralize (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7f5ef74967c13544ab685dda5df1bc9c}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!render@{render}}
+\index{render@{render}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{render()}{render()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a7f5ef74967c13544ab685dda5df1bc9c} 
+void Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::render (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_camera}{Camera}} \texorpdfstring{$\ast$}{*}}]{camera}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a52487f51ef90652eee6911895530cc82}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!setConstrain@{setConstrain}}
+\index{setConstrain@{setConstrain}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{setConstrain()}{setConstrain()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a52487f51ef90652eee6911895530cc82} 
+void Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::set\+Constrain (\begin{DoxyParamCaption}\item[{std\+::vector$<$ std\+::vector$<$ int $>$ $>$ \&}]{facet}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ab575a9672e91baae8db3d73e80fb1162}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!setPoints@{setPoints}}
+\index{setPoints@{setPoints}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{setPoints()}{setPoints()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_ab575a9672e91baae8db3d73e80fb1162} 
+template$<$typename Iterator , typename Get\+Val $>$ \\
+void Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::set\+Points (\begin{DoxyParamCaption}\item[{Iterator}]{begin}{, }\item[{Iterator}]{end}{, }\item[{Get\+Val}]{get\+\_\+val}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a4ab0973b249054182ae47a29b218c422}\index{Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}!tetrahedralize@{tetrahedralize}}
+\index{tetrahedralize@{tetrahedralize}!Vernon::Geometry::Delaunay::Delaunay3D@{Vernon::Geometry::Delaunay::Delaunay3D}}
+\doxysubsubsection{\texorpdfstring{tetrahedralize()}{tetrahedralize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_delaunay_1_1_delaunay3_d_a4ab0973b249054182ae47a29b218c422} 
+void Vernon\+::\+Geometry\+::\+Delaunay\+::\+Delaunay3\+D\+::tetrahedralize (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{delaunay3_d_8h}{delaunay3\+D.\+h}}\item 
+Vernon/geometry/voronoi/\mbox{\hyperlink{delaunay3_d_8cpp}{delaunay3\+D.\+cpp}}\end{DoxyCompactItemize}

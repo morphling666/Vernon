@@ -1,0 +1,84 @@
+\doxysection{Vernon\+::Class\+Factory Class Reference}
+\hypertarget{class_vernon_1_1_class_factory}{}\label{class_vernon_1_1_class_factory}\index{Vernon::ClassFactory@{Vernon::ClassFactory}}
+
+
+{\ttfamily \#include $<$class\+\_\+factory.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_class_factory_a7e422c4bb5efb56f4e2c2c7ed6d8f56e}{register\+Class}} (const std\+::string\+\_\+view \&cls\+\_\+name, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} func)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_class_factory_aec0d36dc45f25bb777a3447a3ea27932}{register\+Class\+To\+Category}} (const std\+::string\+\_\+view \&category\+\_\+name, const std\+::string\+\_\+view \&cls\+\_\+name, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} func)
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_class_factory_acd663b70fe1ae7dc3aef37d1e4140e7f}{make\+Object}} (const std\+::string \&cls\+\_\+name)
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_class_factory_a74bbc9e3b36951b6e90f837ed84429e8}{get\+Category\+Class}} (const std\+::string\+\_\+view \&category\+\_\+name)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_class_factory}{Class\+Factory}} \& \mbox{\hyperlink{class_vernon_1_1_class_factory_ab5c7b71dba1a0094ad9b569630b87add}{instance}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ \mbox{\hyperlink{class_vernon_1_1_class_factory_a0168575b25498ef96e52ec04778a0f4d}{construct\+\_\+map}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_class_factory_a4613159290ea663506c03eb5f06ae893}{category\+\_\+construct\+\_\+map}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_class_factory_a74bbc9e3b36951b6e90f837ed84429e8}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!getCategoryClass@{getCategoryClass}}
+\index{getCategoryClass@{getCategoryClass}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{getCategoryClass()}{getCategoryClass()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_a74bbc9e3b36951b6e90f837ed84429e8} 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ \& Vernon\+::\+Class\+Factory\+::get\+Category\+Class (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{category\+\_\+name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_class_factory_ab5c7b71dba1a0094ad9b569630b87add}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!instance@{instance}}
+\index{instance@{instance}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{instance()}{instance()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_ab5c7b71dba1a0094ad9b569630b87add} 
+static \mbox{\hyperlink{class_vernon_1_1_class_factory}{Class\+Factory}} \& Vernon\+::\+Class\+Factory\+::instance (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_class_factory_acd663b70fe1ae7dc3aef37d1e4140e7f}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!makeObject@{makeObject}}
+\index{makeObject@{makeObject}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{makeObject()}{makeObject()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_acd663b70fe1ae7dc3aef37d1e4140e7f} 
+template$<$typename T $>$ \\
+T \texorpdfstring{$\ast$}{*} Vernon\+::\+Class\+Factory\+::make\+Object (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{cls\+\_\+name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_class_factory_a7e422c4bb5efb56f4e2c2c7ed6d8f56e}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!registerClass@{registerClass}}
+\index{registerClass@{registerClass}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{registerClass()}{registerClass()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_a7e422c4bb5efb56f4e2c2c7ed6d8f56e} 
+void Vernon\+::\+Class\+Factory\+::register\+Class (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{cls\+\_\+name}{, }\item[{\mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}}]{func}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_class_factory_aec0d36dc45f25bb777a3447a3ea27932}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!registerClassToCategory@{registerClassToCategory}}
+\index{registerClassToCategory@{registerClassToCategory}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{registerClassToCategory()}{registerClassToCategory()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_aec0d36dc45f25bb777a3447a3ea27932} 
+void Vernon\+::\+Class\+Factory\+::register\+Class\+To\+Category (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{category\+\_\+name}{, }\item[{const std\+::string\+\_\+view \&}]{cls\+\_\+name}{, }\item[{\mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}}]{func}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_class_factory_a4613159290ea663506c03eb5f06ae893}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!category\_construct\_map@{category\_construct\_map}}
+\index{category\_construct\_map@{category\_construct\_map}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{category\_construct\_map}{category\_construct\_map}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_a4613159290ea663506c03eb5f06ae893} 
+std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}$>$ $>$ Vernon\+::\+Class\+Factory\+::category\+\_\+construct\+\_\+map}
+
+\Hypertarget{class_vernon_1_1_class_factory_a0168575b25498ef96e52ec04778a0f4d}\index{Vernon::ClassFactory@{Vernon::ClassFactory}!construct\_map@{construct\_map}}
+\index{construct\_map@{construct\_map}!Vernon::ClassFactory@{Vernon::ClassFactory}}
+\doxysubsubsection{\texorpdfstring{construct\_map}{construct\_map}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_class_factory_a0168575b25498ef96e52ec04778a0f4d} 
+std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}$>$ Vernon\+::\+Class\+Factory\+::construct\+\_\+map}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/reflection/\mbox{\hyperlink{class__factory_8h}{class\+\_\+factory.\+h}}\item 
+Vernon/reflection/\mbox{\hyperlink{class__factory_8cpp}{class\+\_\+factory.\+cpp}}\end{DoxyCompactItemize}

@@ -1,0 +1,235 @@
+\doxysection{Vernon\+::Symbolic\+::Add\+Expr Class Reference}
+\hypertarget{class_vernon_1_1_symbolic_1_1_add_expr}{}\label{class_vernon_1_1_symbolic_1_1_add_expr}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+
+
+{\ttfamily \#include $<$expression.\+h$>$}
+
+Inheritance diagram for Vernon\+::Symbolic\+::Add\+Expr\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=3.000000cm]{class_vernon_1_1_symbolic_1_1_add_expr}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a1c255606d19b0dd20cf2d8d69b83eaed}{Add\+Expr}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_ab76cf62b5ae8573870aae6699da913cd}{Add\+Expr}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e1, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e2)
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr}{Base\+Expr}} $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_aabbdac3be8fb01fbbac29c1c93772550}{clone}} () const
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_ab6581795747f9c76fa29a2a3ec372e7d}{is\+Equal}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e) const
+\item 
+double \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a0e6f94ab62a1d1f549e05b471d6cb9a4}{eval}} (\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Enviroment}} \&env)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a51c9abc27d3edb304ca88bf10b74a4f0}{coeff}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&e) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a4fb82f060607fbc0b6aac9870281cafa}{substitute}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&x, const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&y, int \&n) const
+\item 
+std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a6b2fb4c520375d70facc6b9f37ac38fe}{summands}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a9139d02d3443e4b2f9cb0bbc0c2aa3c4}{diff}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_ae5a3b09d7ff0d3c4dea3802c306b9457}{integrate}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s) const
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_symbolic_a47372fd2dc5c3d3ff8d199646bb7fbdc}{Pattern\+Matches}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_ace16ad95fdee2cebec37e8a66b4b1341}{match}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&target, const std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \&candidate) const
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_symbolic_a47372fd2dc5c3d3ff8d199646bb7fbdc}{Pattern\+Matches}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_aca9fb5249ab3671f764b29292d57f9be}{match\+\_\+parts}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&target, const std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \&candidate) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_ac3e8aa08158b4f89b4d5d2b0c7ba21b1}{simplify}} () const
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a9ac3124ec3732ab37c01d0f1d1c2198a}{to\+\_\+string}} () const
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a0761cbde7fa3652a84f9e29ad179ce8c}{to\+Latex}} () const
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a68d3f82b28fcd483d5e0f57bddf58f8b}{Base\+Expr}} ()
+\item 
+double \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a20826a534ef3d12096791621d16c9cf7}{eval}} (\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Enviroment}} \&env)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a35cb7ed9659a57935159cc61b16dc3b9}{simplify}} () const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a262c8ce916b35a4301af0b9e277e707e}{diff}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a8ae3e46e99e07c255cf160838f7ecf76}{integrate}} (const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&s) const
+\item 
+virtual const std\+::type\+\_\+info \& \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_acf74e53007f3aee8d1eaaf9d9a57a869}{type}} () const
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a76d8cf245b56dd4fcba5dfa96b35d8aa}{to\+\_\+string}} () const
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a7981fedcef9a008211f6a0ecc32e2432}{to\+Latex}} () const
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_aa0dcbbb2345010c1f691457854a0f304}{\texorpdfstring{$\sim$}{\string~}\+Base\+Expr}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}}
+\begin{DoxyCompactItemize}
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_a919988538c89648db9fd6de8db4b0b64}{\texorpdfstring{$\sim$}{\string~}\+Symbolic\+Interface}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_add_expr_a2b7d4a6cf9f45f074e2c0f5e87271844}{\+\_\+summands}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a1c255606d19b0dd20cf2d8d69b83eaed}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!AddExpr@{AddExpr}}
+\index{AddExpr@{AddExpr}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{AddExpr()}{AddExpr()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a1c255606d19b0dd20cf2d8d69b83eaed} 
+Vernon\+::\+Symbolic\+::\+Add\+Expr\+::\+Add\+Expr (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_ab76cf62b5ae8573870aae6699da913cd}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!AddExpr@{AddExpr}}
+\index{AddExpr@{AddExpr}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{AddExpr()}{AddExpr()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_ab76cf62b5ae8573870aae6699da913cd} 
+Vernon\+::\+Symbolic\+::\+Add\+Expr\+::\+Add\+Expr (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{e1}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{e2}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_aabbdac3be8fb01fbbac29c1c93772550}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!clone@{clone}}
+\index{clone@{clone}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{clone()}{clone()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_aabbdac3be8fb01fbbac29c1c93772550} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr}{Base\+Expr}} $>$ Vernon\+::\+Symbolic\+::\+Add\+Expr\+::clone (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_ab0cbfb4edf894ea735bbbd09266b4aa6}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a51c9abc27d3edb304ca88bf10b74a4f0}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!coeff@{coeff}}
+\index{coeff@{coeff}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{coeff()}{coeff()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a51c9abc27d3edb304ca88bf10b74a4f0} 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::coeff (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{e}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a0d32b5bd5b2bfb3084a2f1318084f2ab}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a9139d02d3443e4b2f9cb0bbc0c2aa3c4}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!diff@{diff}}
+\index{diff@{diff}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{diff()}{diff()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a9139d02d3443e4b2f9cb0bbc0c2aa3c4} 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::diff (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&}]{s}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Implements \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_a06b4bf89835b6a4b9e2b9c83f30459b3}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a0e6f94ab62a1d1f549e05b471d6cb9a4}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!eval@{eval}}
+\index{eval@{eval}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{eval()}{eval()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a0e6f94ab62a1d1f549e05b471d6cb9a4} 
+double Vernon\+::\+Symbolic\+::\+Add\+Expr\+::eval (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_enviroment}{Enviroment}} \&}]{env}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Implements \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_a033b50c87278f7351bd0efa75f71dfe0}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_ae5a3b09d7ff0d3c4dea3802c306b9457}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!integrate@{integrate}}
+\index{integrate@{integrate}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{integrate()}{integrate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_ae5a3b09d7ff0d3c4dea3802c306b9457} 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::integrate (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbol}{Symbol}} \&}]{s}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Implements \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_a9d873893e5785c4ceecc466c1648a3ad}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_ab6581795747f9c76fa29a2a3ec372e7d}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!isEqual@{isEqual}}
+\index{isEqual@{isEqual}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{isEqual()}{isEqual()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_ab6581795747f9c76fa29a2a3ec372e7d} 
+bool Vernon\+::\+Symbolic\+::\+Add\+Expr\+::is\+Equal (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{e}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a84de38f6a8f1176534e124f5f7ccbef6}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_ace16ad95fdee2cebec37e8a66b4b1341}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!match@{match}}
+\index{match@{match}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{match()}{match()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_ace16ad95fdee2cebec37e8a66b4b1341} 
+\mbox{\hyperlink{namespace_vernon_1_1_symbolic_a47372fd2dc5c3d3ff8d199646bb7fbdc}{Pattern\+Matches}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::match (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{target}{, }\item[{const std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \&}]{candidate}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_ae55e306c4a39265974f56d63146db7a2}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_aca9fb5249ab3671f764b29292d57f9be}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!match\_parts@{match\_parts}}
+\index{match\_parts@{match\_parts}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{match\_parts()}{match\_parts()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_aca9fb5249ab3671f764b29292d57f9be} 
+\mbox{\hyperlink{namespace_vernon_1_1_symbolic_a47372fd2dc5c3d3ff8d199646bb7fbdc}{Pattern\+Matches}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::match\+\_\+parts (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{target}{, }\item[{const std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \&}]{candidate}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a204e981635995ba08a8b211db5fa2c67}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_ac3e8aa08158b4f89b4d5d2b0c7ba21b1}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!simplify@{simplify}}
+\index{simplify@{simplify}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{simplify()}{simplify()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_ac3e8aa08158b4f89b4d5d2b0c7ba21b1} 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::simplify (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Implements \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_ac6558271046a21b275790a65dbdf28c6}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a4fb82f060607fbc0b6aac9870281cafa}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!substitute@{substitute}}
+\index{substitute@{substitute}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{substitute()}{substitute()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a4fb82f060607fbc0b6aac9870281cafa} 
+\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} Vernon\+::\+Symbolic\+::\+Add\+Expr\+::substitute (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{x}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} \&}]{y}{, }\item[{int \&}]{n}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_base_expr_a19366a4d49786de48c9ef4cf703fdf43}{Vernon\+::\+Symbolic\+::\+Base\+Expr}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a6b2fb4c520375d70facc6b9f37ac38fe}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!summands@{summands}}
+\index{summands@{summands}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{summands()}{summands()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a6b2fb4c520375d70facc6b9f37ac38fe} 
+std\+::list$<$ \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}} $>$ \& Vernon\+::\+Symbolic\+::\+Add\+Expr\+::summands (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a9ac3124ec3732ab37c01d0f1d1c2198a}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!to\_string@{to\_string}}
+\index{to\_string@{to\_string}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{to\_string()}{to\_string()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a9ac3124ec3732ab37c01d0f1d1c2198a} 
+std\+::string Vernon\+::\+Symbolic\+::\+Add\+Expr\+::to\+\_\+string (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [virtual]}}
+
+
+
+Implements \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_ab251cd90de8294a74d13a4b2299764ee}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}.
+
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a0761cbde7fa3652a84f9e29ad179ce8c}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!toLatex@{toLatex}}
+\index{toLatex@{toLatex}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{toLatex()}{toLatex()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a0761cbde7fa3652a84f9e29ad179ce8c} 
+std\+::string Vernon\+::\+Symbolic\+::\+Add\+Expr\+::to\+Latex (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Implements \mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_symbolic_interface_a0ef2fbbae34cf8fb906274d3a4f55784}{Vernon\+::\+Symbolic\+::\+Symbolic\+Interface}}.
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_symbolic_1_1_add_expr_a2b7d4a6cf9f45f074e2c0f5e87271844}\index{Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}!\_summands@{\_summands}}
+\index{\_summands@{\_summands}!Vernon::Symbolic::AddExpr@{Vernon::Symbolic::AddExpr}}
+\doxysubsubsection{\texorpdfstring{\_summands}{\_summands}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_symbolic_1_1_add_expr_a2b7d4a6cf9f45f074e2c0f5e87271844} 
+std\+::list$<$\mbox{\hyperlink{class_vernon_1_1_symbolic_1_1_expression}{Expression}}$>$ Vernon\+::\+Symbolic\+::\+Add\+Expr\+::\+\_\+summands\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/math/\mbox{\hyperlink{expression_8h}{expression.\+h}}\item 
+Vernon/math/\mbox{\hyperlink{expression_8cpp}{expression.\+cpp}}\end{DoxyCompactItemize}

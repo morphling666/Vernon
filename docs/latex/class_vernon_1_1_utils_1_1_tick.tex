@@ -1,0 +1,122 @@
+\doxysection{Vernon\+::Utils\+::Tick Class Reference}
+\hypertarget{class_vernon_1_1_utils_1_1_tick}{}\label{class_vernon_1_1_utils_1_1_tick}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+
+
+{\ttfamily \#include $<$tick.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_aa79137bd422de7a6641304de9771bf11}{Tick}} (const std\+::chrono\+::duration$<$ double $>$ \&duration)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a3a5ed0e85a3168880714bf84ff5fe8a5}{start}} (std\+::function$<$ bool()$>$ task, std\+::function$<$ void()$>$ end\+\_\+callback)
+\item 
+std\+::chrono\+::duration$<$ double $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a4e3215ff171ae6ecd3a312d9e6eda27f}{elapsed}} () const
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a6f3407afba7983a3bdcc6d6519637af5}{timeout}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a22c13445c1032a02b7c0d7af3ab751ec}{stop}} ()
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a3281aade4fa894d7498c6306ed43656f}{finish}} () const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a3a412f68ab6e3b8d04ac95a86e57c845}{\texorpdfstring{$\sim$}{\string~}\+Tick}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unique\+\_\+ptr$<$ std\+::thread $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_ae2b21a3cd5e16cce6a76cfeaedfa6183}{exec\+\_\+thread}}
+\item 
+std\+::chrono\+::time\+\_\+point$<$ std\+::chrono\+::high\+\_\+resolution\+\_\+clock $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a12d20bf0cd00db78ebcfb1448243f96a}{\+\_\+start}}
+\item 
+std\+::chrono\+::duration$<$ double $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a87e0b9bb976e1c652c8ac269f7abe58e}{\+\_\+duration}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a8bf74c1608754e29e4e65caed9d24ae7}{force\+\_\+stop}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tick_a2826e874222cc9dc9ebf066dd7f0a802}{is\+\_\+stop}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_aa79137bd422de7a6641304de9771bf11}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!Tick@{Tick}}
+\index{Tick@{Tick}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{Tick()}{Tick()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_aa79137bd422de7a6641304de9771bf11} 
+Vernon\+::\+Utils\+::\+Tick\+::\+Tick (\begin{DoxyParamCaption}\item[{const std\+::chrono\+::duration$<$ double $>$ \&}]{duration}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a3a412f68ab6e3b8d04ac95a86e57c845}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!````~Tick@{\texorpdfstring{$\sim$}{\string~}Tick}}
+\index{````~Tick@{\texorpdfstring{$\sim$}{\string~}Tick}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Tick()}{\string~Tick()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a3a412f68ab6e3b8d04ac95a86e57c845} 
+Vernon\+::\+Utils\+::\+Tick\+::\texorpdfstring{$\sim$}{\string~}\+Tick (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a4e3215ff171ae6ecd3a312d9e6eda27f}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!elapsed@{elapsed}}
+\index{elapsed@{elapsed}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{elapsed()}{elapsed()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a4e3215ff171ae6ecd3a312d9e6eda27f} 
+std\+::chrono\+::duration$<$ double $>$ Vernon\+::\+Utils\+::\+Tick\+::elapsed (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a3281aade4fa894d7498c6306ed43656f}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!finish@{finish}}
+\index{finish@{finish}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{finish()}{finish()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a3281aade4fa894d7498c6306ed43656f} 
+bool Vernon\+::\+Utils\+::\+Tick\+::finish (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a3a5ed0e85a3168880714bf84ff5fe8a5}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!start@{start}}
+\index{start@{start}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{start()}{start()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a3a5ed0e85a3168880714bf84ff5fe8a5} 
+void Vernon\+::\+Utils\+::\+Tick\+::start (\begin{DoxyParamCaption}\item[{std\+::function$<$ bool()$>$}]{task}{, }\item[{std\+::function$<$ void()$>$}]{end\+\_\+callback}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a22c13445c1032a02b7c0d7af3ab751ec}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!stop@{stop}}
+\index{stop@{stop}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{stop()}{stop()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a22c13445c1032a02b7c0d7af3ab751ec} 
+void Vernon\+::\+Utils\+::\+Tick\+::stop (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a6f3407afba7983a3bdcc6d6519637af5}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!timeout@{timeout}}
+\index{timeout@{timeout}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{timeout()}{timeout()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a6f3407afba7983a3bdcc6d6519637af5} 
+bool Vernon\+::\+Utils\+::\+Tick\+::timeout (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a87e0b9bb976e1c652c8ac269f7abe58e}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!\_duration@{\_duration}}
+\index{\_duration@{\_duration}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{\_duration}{\_duration}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a87e0b9bb976e1c652c8ac269f7abe58e} 
+std\+::chrono\+::duration$<$double$>$ Vernon\+::\+Utils\+::\+Tick\+::\+\_\+duration\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a12d20bf0cd00db78ebcfb1448243f96a}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!\_start@{\_start}}
+\index{\_start@{\_start}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{\_start}{\_start}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a12d20bf0cd00db78ebcfb1448243f96a} 
+std\+::chrono\+::time\+\_\+point$<$std\+::chrono\+::high\+\_\+resolution\+\_\+clock$>$ Vernon\+::\+Utils\+::\+Tick\+::\+\_\+start\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_ae2b21a3cd5e16cce6a76cfeaedfa6183}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!exec\_thread@{exec\_thread}}
+\index{exec\_thread@{exec\_thread}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{exec\_thread}{exec\_thread}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_ae2b21a3cd5e16cce6a76cfeaedfa6183} 
+std\+::unique\+\_\+ptr$<$std\+::thread$>$ Vernon\+::\+Utils\+::\+Tick\+::exec\+\_\+thread\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a8bf74c1608754e29e4e65caed9d24ae7}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!force\_stop@{force\_stop}}
+\index{force\_stop@{force\_stop}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{force\_stop}{force\_stop}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a8bf74c1608754e29e4e65caed9d24ae7} 
+bool Vernon\+::\+Utils\+::\+Tick\+::force\+\_\+stop\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_tick_a2826e874222cc9dc9ebf066dd7f0a802}\index{Vernon::Utils::Tick@{Vernon::Utils::Tick}!is\_stop@{is\_stop}}
+\index{is\_stop@{is\_stop}!Vernon::Utils::Tick@{Vernon::Utils::Tick}}
+\doxysubsubsection{\texorpdfstring{is\_stop}{is\_stop}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_tick_a2826e874222cc9dc9ebf066dd7f0a802} 
+bool Vernon\+::\+Utils\+::\+Tick\+::is\+\_\+stop\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{tick_8h}{tick.\+h}}\end{DoxyCompactItemize}

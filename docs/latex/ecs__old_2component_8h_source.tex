@@ -1,0 +1,193 @@
+\doxysection{component.\+h}
+\hypertarget{ecs__old_2component_8h_source}{}\label{ecs__old_2component_8h_source}\index{Vernon/arch/ecs\_old/component.h@{Vernon/arch/ecs\_old/component.h}}
+\mbox{\hyperlink{ecs__old_2component_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ }
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <iostream>}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <type\_traits>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <typeindex>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }ECS\ \{}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{extern}\ uint32\_t\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a154f40855d0c3acb7a8a02719b229e08}{current\_comp\_id}};}
+\DoxyCodeLine{00013\ \textcolor{keyword}{extern}\ std::unordered\_map<std::type\_index,\ uint32\_t>\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_abacfb637c38efc589ee66445f50cc2aa}{component\_type\_id}};}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ =\ uint32\_t;}
+\DoxyCodeLine{00016\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ =\ uint32\_t;}
+\DoxyCodeLine{00017\ \textcolor{keyword}{using\ }\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ =\ uint64\_t;}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_component}{Component}}\ \{}
+\DoxyCodeLine{00020\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_component_a538fdf14b7b554236bfbd81b1f244db8}{Component}}()\ \{\}}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_component_aab16bc2fb1edddbf7f0dcdcb3316935c}{\string~Component}}()\ \{\ std::cout\ <<\ \textcolor{stringliteral}{"{}component\ dtor"{}}\ <<\ std::endl;\ \}}
+\DoxyCodeLine{00023\ \};}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keyword}{inline}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID}}()\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_abacfb637c38efc589ee66445f50cc2aa}{component\_type\_id}}.find(std::type\_index(\textcolor{keyword}{typeid}(T)))\ ==\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_abacfb637c38efc589ee66445f50cc2aa}{component\_type\_id}}.end())}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_abacfb637c38efc589ee66445f50cc2aa}{component\_type\_id}}[std::type\_index(\textcolor{keyword}{typeid}(T))]\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a154f40855d0c3acb7a8a02719b229e08}{current\_comp\_id}}++;}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_abacfb637c38efc589ee66445f50cc2aa}{component\_type\_id}}[std::type\_index(\textcolor{keyword}{typeid}(T))];}
+\DoxyCodeLine{00029\ \}}
+\DoxyCodeLine{00030\ }
+\DoxyCodeLine{00031\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a64bd915a102fe89fdef09704056389f0}{allocateArcheID}}(\textcolor{keyword}{const}\ std::unordered\_set<ComponentID>\ \&comp\_set);}
+\DoxyCodeLine{00032\ }
+\DoxyCodeLine{00033\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk}{Chunk}}\ \{}
+\DoxyCodeLine{00034\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_aa056d3a9d25a45727f2255909baf561f}{Chunk}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}}(0)\ \{}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}}\ =\ 1\ <<\ 22;}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ =\ (\textcolor{keywordtype}{char}\ *)std::malloc(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}});}
+\DoxyCodeLine{00037\ \ \ \ \ \}}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a221525829aa471c4ca3a3f2bef3b693d}{setElementSize}}(\textcolor{keywordtype}{size\_t}\ size)\ \{\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}}\ =\ size;\ \}}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a62592b2729f6961a3c823dc662369bd4}{enlargeTo}}(\textcolor{keywordtype}{int}\ offset,\ std::function<\textcolor{keywordtype}{void}(\textcolor{keywordtype}{void}\ *,\ \textcolor{keywordtype}{void}\ *)>\ \&copy\_ctor)\ \{}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (offset\ >=\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}}\ /\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}})\ \{}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{void}\ *new\_data\ =\ std::malloc(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}}\ *\ 2);}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!new\_data)}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::runtime\_error(\textcolor{stringliteral}{"{}can\ not\ reallocate\ memory"{}});}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ reallocate\ and\ copy\ object\ to\ new\ memory}}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ offset;\ ++i)\ \{}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ copy\_ctor((\textcolor{keywordtype}{char}\ *)new\_data\ +\ i\ *\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}},\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ +\ i\ *\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}});}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \ \ \ \ std::free(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}});}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ =\ (\textcolor{keywordtype}{char}\ *)new\_data;}
+\DoxyCodeLine{00050\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}}\ =\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}}\ *\ 2;}
+\DoxyCodeLine{00051\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00052\ \ \ \ \ \}}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ *\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_af22bc968fc38cbaf8e1249b05e004c2e}{getAddress}}(\textcolor{keywordtype}{int}\ offset)\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ +\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}}\ *\ offset;\ \}}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ T\ \&\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a0fbc70152a9c63ea2eec82389320b999}{get}}(\textcolor{keywordtype}{int}\ offset)\ \{\ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{reinterpret\_cast<}T\ *\textcolor{keyword}{>}(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ +\ offset\ *\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}});\ \}}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keywordtype}{void}\ *\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a0801955c842fc4ae109649da5ec209f9}{allocate}}(std::function<\textcolor{keywordtype}{void}\ *(\textcolor{keywordtype}{void}\ *)>\ \&ctor,\ std::function<\textcolor{keywordtype}{void}(\textcolor{keywordtype}{void}\ *,\ \textcolor{keywordtype}{void}\ *)>\ \&copy\_ctor,\ \textcolor{keywordtype}{int}\ offset)\ \{}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a62592b2729f6961a3c823dc662369bd4}{enlargeTo}}(offset,\ copy\_ctor);}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{void}\ *addr\ =\ ctor(\textcolor{keyword}{reinterpret\_cast<}\textcolor{keywordtype}{void}\ *\textcolor{keyword}{>}(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ +\ offset\ *\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}}));}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ addr;}
+\DoxyCodeLine{00059\ \ \ \ \ \}}
+\DoxyCodeLine{00060\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a6494f3e1625a5681e970dc39f2cf632c}{deallocate}}(std::function<\textcolor{keywordtype}{void}(\textcolor{keywordtype}{void}\ *)>\ \&dtor,\ \textcolor{keywordtype}{int}\ offset)\ \{}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ dtor(\textcolor{keyword}{reinterpret\_cast<}\textcolor{keywordtype}{void}\ *\textcolor{keyword}{>}(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}}\ +\ offset\ *\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}}));}
+\DoxyCodeLine{00062\ \ \ \ \ \}}
+\DoxyCodeLine{00063\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ad622e6c1aef1aca61b61a0797ad40835}{\string~Chunk}}()\ \{\ std::free(\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}});\ \}}
+\DoxyCodeLine{00064\ \ \ \ \ \textcolor{keywordtype}{char}\ *\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_ab6743529016fe00c0b4e9d22ecc66a39}{data}};}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a590401fa50aba3fcaf4943fb2a7c5c9f}{buffer\_size}};}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_chunk_a7c21acbc785e1b05cab77531b845d9d3}{elem\_size}};}
+\DoxyCodeLine{00067\ \};}
+\DoxyCodeLine{00068\ }
+\DoxyCodeLine{00069\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Tuple,\ \textcolor{keyword}{typename}\ Func,\ \textcolor{keywordtype}{size\_t}...\ Size>}
+\DoxyCodeLine{00070\ \textcolor{keyword}{constexpr}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a179193979bb1066db5fab61d627cd53a}{forEachTupleImpl}}(Tuple\ \&\&t,\ Func\ \&\&f,\ std::index\_sequence<Size...>)\ \{}
+\DoxyCodeLine{00071\ \ \ \ \ (f(std::get<Size>(std::forward<Tuple>(t))),\ ...);}
+\DoxyCodeLine{00072\ \}}
+\DoxyCodeLine{00073\ }
+\DoxyCodeLine{00074\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Tuple,\ \textcolor{keyword}{typename}\ Func>\ \textcolor{keyword}{constexpr}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a485f021fcae62c12c179df4a91a8f5bf}{forEachTuple}}(Tuple\ \&\&t,\ Func\ \&\&f)\ \{}
+\DoxyCodeLine{00075\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a179193979bb1066db5fab61d627cd53a}{forEachTupleImpl}}(std::forward<Tuple>(t),\ std::forward<Func>(f),}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::make\_index\_sequence<std::tuple\_size\_v<std::decay\_t<Tuple>>>());}
+\DoxyCodeLine{00077\ \}}
+\DoxyCodeLine{00078\ }
+\DoxyCodeLine{00079\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_set_hash}{SetHash}}\ \{}
+\DoxyCodeLine{00080\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_set_hash_a4d4710a3fa8e4f2b8fd349c0cbe5653c}{operator()}}(\textcolor{keyword}{const}\ std::unordered\_set<T>\ \&s)\textcolor{keyword}{\ const\ }\{}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{size\_t}\ hs\ =\ 0;}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&e\ :\ s)\ \{}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \ \ \ \ hs\ \string^=\ std::hash<T>()(e);}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ hs;}
+\DoxyCodeLine{00086\ \ \ \ \ \}}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{comment}{//\ friend\ bool\ operator==(const\ std::set<int>\ \&s1,\ const\ std::set<int>\ \&s2)\ \{}}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{comment}{//\ \ \ \ \ return\ true;}}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{comment}{//\ \}}}
+\DoxyCodeLine{00090\ \};}
+\DoxyCodeLine{00091\ }
+\DoxyCodeLine{00092\ \textcolor{keyword}{extern}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a21f7dd0d5f2f598ae2569a81883d5b22}{arche\_type\_id}};}
+\DoxyCodeLine{00093\ \textcolor{keyword}{extern}\ std::unordered\_map<std::unordered\_set<ComponentID>,\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}},\ SetHash<uint32\_t>>\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ada9968c0799bbb4633c9d73907155180}{arche\_type\_to\_id}};}
+\DoxyCodeLine{00094\ }
+\DoxyCodeLine{00095\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base}{ArcheTypeBase}}\ \{}
+\DoxyCodeLine{00096\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00097\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_abadadc31b78080aace411ae4977858be}{ArcheTypeBase}}()\ :\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a6c01766f831058f104dbba838eb789ae}{max\_offset}}(0)\ \{\}}
+\DoxyCodeLine{00098\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a2ad1be983dfc34647e6c94887b68e248}{constructComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ comp\_id,\ \textcolor{keywordtype}{int}\ offset)\ \{}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{void}\ *addr\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a3e044df9b0b99d06235e467d5d554f14}{chunk}}[comp\_id].allocate(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0baf4e9a73d6047db2c774c636a8163e}{ctors}}[comp\_id],\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a2f3ce356a8964b8889a78e312a6b1fd5}{copy\_ctors}}[comp\_id],\ offset);}
+\DoxyCodeLine{00100\ \ \ \ \ \}}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac7b94eb53e0c5d503679ed69f49cbc9a}{constructEntity}}(\textcolor{keywordtype}{int}\ offset)\ \{}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0baf4e9a73d6047db2c774c636a8163e}{ctors}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0baf4e9a73d6047db2c774c636a8163e}{ctors}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a2ad1be983dfc34647e6c94887b68e248}{constructComponent}}(it-\/>first,\ offset);}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00105\ \ \ \ \ \}}
+\DoxyCodeLine{00106\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a7a5367caebef8cc51ab7d1716ae54b9a}{deconstructComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ comp\_id,\ \textcolor{keywordtype}{int}\ offset)\ \{}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a3e044df9b0b99d06235e467d5d554f14}{chunk}}[comp\_id].deallocate(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4e6db8d5303f87096333a06e074e429e}{dtors}}[comp\_id],\ offset);}
+\DoxyCodeLine{00108\ \ \ \ \ \}}
+\DoxyCodeLine{00109\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a2b4ca7557d7b1862c7e4dbfb0471b5f2}{deconstructEntity}}(\textcolor{keywordtype}{int}\ offset)\ \{}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4e6db8d5303f87096333a06e074e429e}{dtors}}.begin();\ it\ !=\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4e6db8d5303f87096333a06e074e429e}{dtors}}.end();\ ++it)\ \{}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a7a5367caebef8cc51ab7d1716ae54b9a}{deconstructComponent}}(it-\/>first,\ offset);}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00113\ \ \ \ \ \}}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4064789277875e33b60b92e15409786c}{addEntity}}(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ entity,\ \textcolor{keywordtype}{bool}\ call\_ctor\ =\ \textcolor{keyword}{true});}
+\DoxyCodeLine{00115\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a85be9c027793a298f511c580d4c20519}{removeEntity}}(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ entity,\ \textcolor{keywordtype}{bool}\ call\_dtor\ =\ \textcolor{keyword}{true});}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_afc031a78a3f8efbfa19f921eb6349ec8}{hasComponent}}()\ \{}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a66aba5a9527715e4fee530567028caf0}{component\_set}}.find(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}())\ !=\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a66aba5a9527715e4fee530567028caf0}{component\_set}}.end());}
+\DoxyCodeLine{00118\ \ \ \ \ \}}
+\DoxyCodeLine{00119\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ T\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a89889b6eff4a7934374d2a7c419ea821}{getComponent}}(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ entity)\ \{}
+\DoxyCodeLine{00120\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a3e044df9b0b99d06235e467d5d554f14}{chunk}}[\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}()].template\ get<T>(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a333dae723874ea6ef6a1df027f0385c7}{chunk\_offset}}[entity]);}
+\DoxyCodeLine{00121\ \ \ \ \ \}}
+\DoxyCodeLine{00122\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a1dbb4cfa6bfc9aa6a2a62b437af1c1e3}{allocateChunkOffset}}()\ \{}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac7af4a1c021461cf689364e1906889c6}{free\_slots}}.size())\ \{}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a6c01766f831058f104dbba838eb789ae}{max\_offset}}++;}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ offset\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac7af4a1c021461cf689364e1906889c6}{free\_slots}}.back();}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac7af4a1c021461cf689364e1906889c6}{free\_slots}}.pop\_back();}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ offset;}
+\DoxyCodeLine{00129\ \ \ \ \ \}}
+\DoxyCodeLine{00130\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a1ffc667d04381d991900900b13ecf037}{getChunkOffset}}(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ entity)\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a333dae723874ea6ef6a1df027f0385c7}{chunk\_offset}}[entity];\ \}}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Tuple,\ \textcolor{keyword}{typename}\ Func>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a219b0790c2d0bcc2aeac8540951e5da4}{forEach}}(Tuple\ \&\&type\_list,\ Func\ \&\&func)\ \{}
+\DoxyCodeLine{00132\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0faa1adc4b43b1bd8ddabce520a42dac}{forEachImpl}}(std::forward<Tuple>(type\_list),\ std::forward<Func>(func),}
+\DoxyCodeLine{00133\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::make\_index\_sequence<std::tuple\_size\_v<std::decay\_t<Tuple>>>());}
+\DoxyCodeLine{00134\ \ \ \ \ \}}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ Tuple,\ \textcolor{keyword}{typename}\ Func,\ \textcolor{keywordtype}{size\_t}...\ Size>}
+\DoxyCodeLine{00136\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0faa1adc4b43b1bd8ddabce520a42dac}{forEachImpl}}(Tuple\ \&\&type\_list,\ Func\ \&\&func,\ std::index\_sequence<Size...>)\ \{}
+\DoxyCodeLine{00137\ \ \ \ \ \ \ \ \ func(std::get<Size>(type\_list)...);}
+\DoxyCodeLine{00138\ \ \ \ \ \}}
+\DoxyCodeLine{00139\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac91e16495ec4355afcccbecd95ea741d}{\string~ArcheTypeBase}}()\ \{}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&entity\ :\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ad3bdc0e358bf4e545c30c8ed34461075}{entity\_set}})\ \{}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&comp\_id\ :\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a66aba5a9527715e4fee530567028caf0}{component\_set}})\ \{}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a3e044df9b0b99d06235e467d5d554f14}{chunk}}[comp\_id].deallocate(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4e6db8d5303f87096333a06e074e429e}{dtors}}[comp\_id],\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a333dae723874ea6ef6a1df027f0385c7}{chunk\_offset}}[entity]);}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00145\ \ \ \ \ \}}
+\DoxyCodeLine{00146\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_aeb606bfcee7502ed0d4e5e3607c7400d}{arche\_id}};}
+\DoxyCodeLine{00147\ \ \ \ \ std::unordered\_set<Entity>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac91a6afa9b2866949b85f8bcca6ea6ba}{entity\_set}};}
+\DoxyCodeLine{00148\ \ \ \ \ std::unordered\_set<ComponentID>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a66aba5a9527715e4fee530567028caf0}{component\_set}};}
+\DoxyCodeLine{00149\ \ \ \ \ std::unordered\_map<\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}},\ std::function<\textcolor{keywordtype}{void}\ *(\textcolor{keywordtype}{void}\ *)>>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0baf4e9a73d6047db2c774c636a8163e}{ctors}};}
+\DoxyCodeLine{00150\ \ \ \ \ std::unordered\_map<\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}},\ std::function<void(\textcolor{keywordtype}{void}\ *,\ \textcolor{keywordtype}{void}\ *)>>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a2f3ce356a8964b8889a78e312a6b1fd5}{copy\_ctors}};}
+\DoxyCodeLine{00151\ \ \ \ \ std::unordered\_map<\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}},\ std::function<void(\textcolor{keywordtype}{void}\ *)>>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4e6db8d5303f87096333a06e074e429e}{dtors}};}
+\DoxyCodeLine{00152\ \ \ \ \ std::unordered\_map<ComponentID,\ Chunk>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a3e044df9b0b99d06235e467d5d554f14}{chunk}};}
+\DoxyCodeLine{00153\ \ \ \ \ \textcolor{comment}{//\ entity\ compoents\ offset\ in\ chunk}}
+\DoxyCodeLine{00154\ \ \ \ \ std::unordered\_map<Entity,\ int>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a333dae723874ea6ef6a1df027f0385c7}{chunk\_offset}};}
+\DoxyCodeLine{00155\ \ \ \ \ \textcolor{comment}{//\ used\ offset\ in\ chunk}}
+\DoxyCodeLine{00156\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_ac7af4a1c021461cf689364e1906889c6}{free\_slots}};}
+\DoxyCodeLine{00157\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a6c01766f831058f104dbba838eb789ae}{max\_offset}};}
+\DoxyCodeLine{00158\ \};}
+\DoxyCodeLine{00159\ }
+\DoxyCodeLine{00160\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type}{ArcheType}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base}{ArcheTypeBase}}\ \{}
+\DoxyCodeLine{00161\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00162\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_ab6f9b5812c17fc5f7536effd4000b94f}{ArcheType}}()\ :\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base}{ArcheTypeBase}}()\ \{}
+\DoxyCodeLine{00163\ \ \ \ \ \ \ \ \ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_a26647c4ca94123550c306b1db7f5b9f8}{initComponent<Args>}}(),\ ...);}
+\DoxyCodeLine{00164\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_aeb606bfcee7502ed0d4e5e3607c7400d}{arche\_id}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a64bd915a102fe89fdef09704056389f0}{allocateArcheID}}(\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a66aba5a9527715e4fee530567028caf0}{component\_set}});}
+\DoxyCodeLine{00165\ \ \ \ \ \}}
+\DoxyCodeLine{00166\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ CompType>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_a26647c4ca94123550c306b1db7f5b9f8}{initComponent}}()\ \{}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ \textcolor{keyword}{using\ }T\ =\ std::decay\_t<CompType>;}
+\DoxyCodeLine{00168\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ hash\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}();}
+\DoxyCodeLine{00169\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a0baf4e9a73d6047db2c774c636a8163e}{ctors}}[hash]\ =\ [](\textcolor{keywordtype}{void}\ *addr)\ \{\ \textcolor{keywordflow}{return}\ \textcolor{keyword}{new}\ (addr)\ T();\ \};}
+\DoxyCodeLine{00170\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a2f3ce356a8964b8889a78e312a6b1fd5}{copy\_ctors}}[hash]\ =\ [](\textcolor{keywordtype}{void}\ *dst,\ \textcolor{keywordtype}{void}\ *src)\ \{\ \textcolor{keyword}{new}\ (dst)\ T(*\textcolor{keyword}{reinterpret\_cast<}T\ *\textcolor{keyword}{>}(src));\ \};}
+\DoxyCodeLine{00171\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a4e6db8d5303f87096333a06e074e429e}{dtors}}[hash]\ =\ [](\textcolor{keywordtype}{void}\ *addr)\ \{\ \textcolor{keyword}{reinterpret\_cast<}T\ *\textcolor{keyword}{>}(addr)-\/>\string~T();\ \};}
+\DoxyCodeLine{00172\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a3e044df9b0b99d06235e467d5d554f14}{chunk}}[hash].setElementSize(\textcolor{keyword}{sizeof}(T));}
+\DoxyCodeLine{00173\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base_a66aba5a9527715e4fee530567028caf0}{component\_set}}.insert(hash);}
+\DoxyCodeLine{00174\ \ \ \ \ \}}
+\DoxyCodeLine{00175\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_ae2963da80ab62aaff82b31eb46d38ce4}{archeTypeID}}()\ \{}
+\DoxyCodeLine{00176\ \ \ \ \ \ \ \ \ std::unordered\_set<ComponentID>\ comp\_set;}
+\DoxyCodeLine{00177\ \ \ \ \ \ \ \ \ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_ad8753f525ad6e290cffb50b35f6ce505}{collectComponent<Args>}}(comp\_set),\ ...);}
+\DoxyCodeLine{00178\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a64bd915a102fe89fdef09704056389f0}{allocateArcheID}}(comp\_set);}
+\DoxyCodeLine{00179\ \ \ \ \ \}}
+\DoxyCodeLine{00180\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ CompType>\ \textcolor{keyword}{static}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_ad8753f525ad6e290cffb50b35f6ce505}{collectComponent}}(std::unordered\_set<ComponentID>\ \&comp\_set)\ \{}
+\DoxyCodeLine{00181\ \ \ \ \ \ \ \ \ \textcolor{keyword}{using\ }T\ =\ std::decay\_t<CompType>;}
+\DoxyCodeLine{00182\ \ \ \ \ \ \ \ \ comp\_set.insert(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}());}
+\DoxyCodeLine{00183\ \ \ \ \ \}}
+\DoxyCodeLine{00184\ \};}
+\DoxyCodeLine{00185\ }
+\DoxyCodeLine{00186\ \}\ \textcolor{comment}{//\ namespace\ ECS}}
+\DoxyCodeLine{00187\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+
+\end{DoxyCode}

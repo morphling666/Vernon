@@ -1,0 +1,127 @@
+\doxysection{Vernon\+::Skin\+Animation Class Reference}
+\hypertarget{class_vernon_1_1_skin_animation}{}\label{class_vernon_1_1_skin_animation}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+
+
+{\ttfamily \#include $<$animation.\+h$>$}
+
+Inheritance diagram for Vernon\+::Skin\+Animation\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_skin_animation}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_skin_animation_aca10c60e7a52e02f80c3339f7b2f41f0}{Skin\+Animation}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_skin_animation_a86bad4a4a21ae4a1152e79fd057335b1}{load\+Skeleton}} (std\+::vector$<$ std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_skeleton}{Skeleton}} $>$ $>$ \&skeleton)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_skin_animation_a3917475a967e8bf5ade7f93d4e323fe9}{load\+Skin\+Animation}} (std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_key_frame}{Key\+Frame}} $>$ \&key\+Frame, std\+::vector$<$ std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*} $>$ $>$ \&joint)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_skin_animation_aab4f866e8488b0e895777830df479029}{update}} (float time\+\_\+stamp)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_skin_animation_acb30500f6344cb9e9f7d0a6e1610568e}{reset}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_skin_animation_ad200dbd5926453d93498ea1774952f60}{\texorpdfstring{$\sim$}{\string~}\+Skin\+Animation}} ()
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_animation}{Vernon\+::\+Animation}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_animation_a9378d357f7cd7a8cd0314f7369d47a63}{Animation}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_animation_a8e5d14b973d7379fcfd7a294d1636322}{set\+Frame}} (float frame)
+\item 
+virtual \mbox{\hyperlink{class_vernon_1_1_animation_ae077ad6d307e31cdbbb4d119f6fc26c8}{\texorpdfstring{$\sim$}{\string~}\+Animation}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_skeleton}{Skeleton}} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_skin_animation_a97721f7afaf1649af3b2b4a4931ad569}{skeletons}}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_key_frame}{Key\+Frame}} $>$ \mbox{\hyperlink{class_vernon_1_1_skin_animation_a331a2c16b03ea32d2bb634b54aa89a4c}{key\+Frames}}
+\item 
+std\+::vector$<$ std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_skin_animation_abe540097149240bf5dc545ca7ba46fd0}{joints}}
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_animation}{Vernon\+::\+Animation}}}
+\begin{DoxyCompactItemize}
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_animation_afb46b68b7f62cf8a7a53fbb47c8d059e}{interval}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_skin_animation_aca10c60e7a52e02f80c3339f7b2f41f0}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!SkinAnimation@{SkinAnimation}}
+\index{SkinAnimation@{SkinAnimation}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{SkinAnimation()}{SkinAnimation()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_aca10c60e7a52e02f80c3339f7b2f41f0} 
+Vernon\+::\+Skin\+Animation\+::\+Skin\+Animation (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_skin_animation_ad200dbd5926453d93498ea1774952f60}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!````~SkinAnimation@{\texorpdfstring{$\sim$}{\string~}SkinAnimation}}
+\index{````~SkinAnimation@{\texorpdfstring{$\sim$}{\string~}SkinAnimation}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}SkinAnimation()}{\string~SkinAnimation()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_ad200dbd5926453d93498ea1774952f60} 
+Vernon\+::\+Skin\+Animation\+::\texorpdfstring{$\sim$}{\string~}\+Skin\+Animation (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_skin_animation_a86bad4a4a21ae4a1152e79fd057335b1}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!loadSkeleton@{loadSkeleton}}
+\index{loadSkeleton@{loadSkeleton}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{loadSkeleton()}{loadSkeleton()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_a86bad4a4a21ae4a1152e79fd057335b1} 
+void Vernon\+::\+Skin\+Animation\+::load\+Skeleton (\begin{DoxyParamCaption}\item[{std\+::vector$<$ std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_skeleton}{Skeleton}} $>$ $>$ \&}]{skeleton}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_skin_animation_a3917475a967e8bf5ade7f93d4e323fe9}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!loadSkinAnimation@{loadSkinAnimation}}
+\index{loadSkinAnimation@{loadSkinAnimation}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{loadSkinAnimation()}{loadSkinAnimation()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_a3917475a967e8bf5ade7f93d4e323fe9} 
+void Vernon\+::\+Skin\+Animation\+::load\+Skin\+Animation (\begin{DoxyParamCaption}\item[{std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_key_frame}{Key\+Frame}} $>$ \&}]{key\+Frame}{, }\item[{std\+::vector$<$ std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*} $>$ $>$ \&}]{joint}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_skin_animation_acb30500f6344cb9e9f7d0a6e1610568e}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!reset@{reset}}
+\index{reset@{reset}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{reset()}{reset()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_acb30500f6344cb9e9f7d0a6e1610568e} 
+void Vernon\+::\+Skin\+Animation\+::reset (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_animation_a0a119d1e3b3794eb6c2e77eb2a52109a}{Vernon\+::\+Animation}}.
+
+\Hypertarget{class_vernon_1_1_skin_animation_aab4f866e8488b0e895777830df479029}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!update@{update}}
+\index{update@{update}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{update()}{update()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_aab4f866e8488b0e895777830df479029} 
+void Vernon\+::\+Skin\+Animation\+::update (\begin{DoxyParamCaption}\item[{float}]{time\+\_\+stamp}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [virtual]}}
+
+
+
+Reimplemented from \mbox{\hyperlink{class_vernon_1_1_animation_aa0e4bbc9a03407f1f8e0418e937b9fe4}{Vernon\+::\+Animation}}.
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_skin_animation_abe540097149240bf5dc545ca7ba46fd0}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!joints@{joints}}
+\index{joints@{joints}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{joints}{joints}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_abe540097149240bf5dc545ca7ba46fd0} 
+std\+::vector$<$std\+::unordered\+\_\+map$<$int, \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*}$>$ $>$ Vernon\+::\+Skin\+Animation\+::joints}
+
+\Hypertarget{class_vernon_1_1_skin_animation_a331a2c16b03ea32d2bb634b54aa89a4c}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!keyFrames@{keyFrames}}
+\index{keyFrames@{keyFrames}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{keyFrames}{keyFrames}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_a331a2c16b03ea32d2bb634b54aa89a4c} 
+std\+::vector$<$\mbox{\hyperlink{struct_vernon_1_1_key_frame}{Key\+Frame}}$>$ Vernon\+::\+Skin\+Animation\+::key\+Frames}
+
+\Hypertarget{class_vernon_1_1_skin_animation_a97721f7afaf1649af3b2b4a4931ad569}\index{Vernon::SkinAnimation@{Vernon::SkinAnimation}!skeletons@{skeletons}}
+\index{skeletons@{skeletons}!Vernon::SkinAnimation@{Vernon::SkinAnimation}}
+\doxysubsubsection{\texorpdfstring{skeletons}{skeletons}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_skin_animation_a97721f7afaf1649af3b2b4a4931ad569} 
+std\+::vector$<$std\+::unique\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_skeleton}{Skeleton}}$>$ $>$ Vernon\+::\+Skin\+Animation\+::skeletons}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/animation/\mbox{\hyperlink{animation_8h}{animation.\+h}}\item 
+Vernon/animation/\mbox{\hyperlink{animation_8cpp}{animation.\+cpp}}\end{DoxyCompactItemize}

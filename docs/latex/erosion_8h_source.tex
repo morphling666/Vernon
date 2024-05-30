@@ -1,0 +1,34 @@
+\doxysection{erosion.\+h}
+\hypertarget{erosion_8h_source}{}\label{erosion_8h_source}\index{Vernon/procedual\_generator/erosion.h@{Vernon/procedual\_generator/erosion.h}}
+\mbox{\hyperlink{erosion_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ EROSION\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ EROSION\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_erosion}{Erosion}}\ \{}
+\DoxyCodeLine{00009\ \ \ \ \ \textcolor{keyword}{enum}\ ErosionType\ \{\ THERMAL\_EROSION\ =\ 0,\ HYDRAULIC\_EROSION\ =\ 1\ \};}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00012\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_erosion_ab5c8dc2ad3dede89d0892f017f0aa4a4}{Erosion}}(std::shared\_ptr<Geometry::PolygonMesh>\ \&m,\ std::vector<float>\ \&h,\ std::vector<Eigen::Vector3f>\ \&pos,}
+\DoxyCodeLine{00013\ \ \ \ \ \ \ \ \ \ \ \ \ std::vector<float>\ \&lift,\ \textcolor{keywordtype}{int}\ sim\_step);}
+\DoxyCodeLine{00014\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_erosion_a1def8d3a4dabd7db688d454eb7d1bc8b}{run}}();}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_erosion_a26f3d719aba1637958ccd8c613fcdf8c}{thermalErosion}}(\textcolor{keywordtype}{int}\ node\_index);}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_erosion_a357e71997cbebd3a7634925f7100af4d}{hydraulicErosion}}(\textcolor{keywordtype}{int}\ node\_index);}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_erosion_a6c554866d9e0b8f07d215f239181c2af}{step}};}
+\DoxyCodeLine{00020\ \ \ \ \ std::shared\_ptr<Geometry::PolygonMesh>\ \mbox{\hyperlink{class_vernon_1_1_erosion_af363d969e06650193e8ee74e9841427e}{mesh}};}
+\DoxyCodeLine{00021\ \ \ \ \ std::vector<Eigen::Vector3f>\ \mbox{\hyperlink{class_vernon_1_1_erosion_a0aba8f8c5530ef30d318a28d0e98400f}{nodes\_position}};}
+\DoxyCodeLine{00022\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_erosion_a551f2c452b37119ae4f4130a73095e5e}{water\_volume}};}
+\DoxyCodeLine{00023\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_erosion_ad540243b91ca78a5672d19f523006f9a}{sediment}};}
+\DoxyCodeLine{00024\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_erosion_a60ed0ea910d1efa59e2ff5f77e373a1e}{uplift}};}
+\DoxyCodeLine{00025\ \};}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00027\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00028\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

@@ -1,0 +1,72 @@
+\doxysection{object.\+h}
+\hypertarget{object_8h_source}{}\label{object_8h_source}\index{Vernon/scene/object.h@{Vernon/scene/object.h}}
+\mbox{\hyperlink{object_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ OBJECT\_HEADER}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ OBJECT\_HEADER}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{primitive_8h}{geometry/primitive.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{physics__material_8h}{physics\_engine/physics\_material.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abae19e36f707153e2f48588c603e16da}{BasicObjectType}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abae19e36f707153e2f48588c603e16daacdda5774a546dda69dc6e4e90439d9c4}{MeshPlane}},\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abae19e36f707153e2f48588c603e16daae1764c5f505030a106e7cec932fdfa7b}{MeshCube}},\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abae19e36f707153e2f48588c603e16daae5919df45403ba438dc403f3a78dd009}{MeshSphere}},\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abae19e36f707153e2f48588c603e16daa75302a892cfb37a3facea2b06a82f1f7}{MeshCylinder}},\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_abae19e36f707153e2f48588c603e16daaf2a56f34474204622b1fb8e97c70b291}{MeshCone}}\ \};}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{class\ }Coordinator;}
+\DoxyCodeLine{00013\ \textcolor{keyword}{class\ }\mbox{\hyperlink{namespace_vernon_a8ce1e01819169d2f005a4681f70ffa7caa296104f0c61a9cf39f4824d05315e12}{Cube}};}
+\DoxyCodeLine{00014\ \textcolor{keyword}{class\ }Rotator;}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_object_intersection}{ObjectIntersection}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}}\ \{}
+\DoxyCodeLine{00017\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_object_intersection_a845bb2134bc61c87bc1839f9b1c6fb7e}{ObjectIntersection}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a6d71cb92184b89d5ea4518b2f7d567ef}{OBJECT\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_object_intersection_a51305d989799d39966609c42a8911c55}{ObjectIntersection}}(\textcolor{keywordtype}{bool}\ hit\_,\ \textcolor{keywordtype}{float}\ step)\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection}{Intersection}}(hit\_,\ step)\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_intersection_a046ef6ce5a7a618a03e2a08a041e5f94}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a9eefb08ce001b86b4b096ab8b8995712a6d71cb92184b89d5ea4518b2f7d567ef}{OBJECT\_INTERSECTION}};\ \}}
+\DoxyCodeLine{00019\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_object_intersection_a5f9f5d990b7de99cf619a31680ff7515}{obj\_name}};}
+\DoxyCodeLine{00020\ \};}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00022\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_object_relation}{SurfaceObjectRelation}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation}{SurfaceRelation}}\ \{}
+\DoxyCodeLine{00023\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_object_relation_a220f4a61a614c73ac86acf31df0370ff}{SurfaceObjectRelation}}()\ :\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation}{SurfaceRelation}}()\ \{\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_relation_ab6716f6e9708706f7ee27b32973784b3}{type}}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_geometry_ae663821237f5027f643603428ab40dc4a822f46ff376786ddf3db667033583b05}{OBJECT\_RELATION}};\ \}}
+\DoxyCodeLine{00024\ \ \ \ \ std::vector<std::string>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_surface_object_relation_ac207d711c1c8498862a48ae8d9462f08}{obj\_name}};}
+\DoxyCodeLine{00025\ \};}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00027\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}}\ \{}
+\DoxyCodeLine{00028\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00029\ \ \ \ \ \mbox{\hyperlink{reflection_8h_aa2eb5675cb224b16e105c2d85baf8b0f}{ENABLE\_ALL\_REFLECTION}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}})}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a754a360d3ef17ec35c538d28bd5e9905}{Object}}(\textcolor{keyword}{const}\ std::shared\_ptr<Primitive>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aae95310f351dd0f65dccbadda00e182d}{shape}}\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00031\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a754a360d3ef17ec35c538d28bd5e9905}{Object}}(\textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}},\ \textcolor{keyword}{const}\ std::shared\_ptr<Primitive>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aae95310f351dd0f65dccbadda00e182d}{shape}}\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00032\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a754a360d3ef17ec35c538d28bd5e9905}{Object}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}}\ \&obj);}
+\DoxyCodeLine{00033\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}}\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_ac49cb607588489feecff165eac31c90e}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Object}}\ \&obj);}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aa29dbbff1d3845528671fdd971fe92b9}{render}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00035\ \ \ \ \ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_abed9c86fc236df57095dcf7f547e5953}{name}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a9540bc5a8907b406611fc752cc47f083}{\_name}};\ \}}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a4413dece423e13c7fd6182581f673bb7}{name}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a9540bc5a8907b406611fc752cc47f083}{\_name}};\ \}}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{keywordtype}{bool}\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_af3583b438b852dc0c0541ea4d113b0b1}{colidable}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a3ea9fd6b82740c545f273f3efe3c28cf}{\_colidable}};\ \}}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{keywordtype}{bool}\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a886db7b4838ed98f3cf6af3f1f3660ea}{freeze}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aea2d42d5c2e6fa45f2d02da521dc7ee7}{\_freeze}};\ \}}
+\DoxyCodeLine{00039\ \ \ \ \ std::shared\_ptr<Primitive>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aae95310f351dd0f65dccbadda00e182d}{shape}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a403fd677bd8263e44723311916c361f8}{\_shape}};\ \}}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keyword}{const}\ std::shared\_ptr<Primitive>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_af7255d360a61a34fa51f0f0ac3a746d3}{shape}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a403fd677bd8263e44723311916c361f8}{\_shape}};\ \}}
+\DoxyCodeLine{00041\ \ \ \ \ std::shared\_ptr<Collider3f>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a445f387c1ac5516348dd9cc82eb42000}{collider}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a1bbae00e9b496a18d01c8aebf7a928de}{\_collider}};\ \}}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{keyword}{const}\ std::shared\_ptr<Collider3f>\ \&\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a41f8adead5b1e42fec74f91db6e034e5}{collider}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a1bbae00e9b496a18d01c8aebf7a928de}{\_collider}};\ \}}
+\DoxyCodeLine{00043\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a862551b61e53536db60f8c42c87b28d2}{\string~Object}}()\ \{\}}
+\DoxyCodeLine{00044\ }
+\DoxyCodeLine{00045\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00046\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a9540bc5a8907b406611fc752cc47f083}{\_name}};}
+\DoxyCodeLine{00047\ \ \ \ \ std::shared\_ptr<Primitive>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a403fd677bd8263e44723311916c361f8}{\_shape}};}
+\DoxyCodeLine{00048\ \ \ \ \ std::shared\_ptr<PhysicsEngine::PhysicsMaterial>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a2e689dad88b004183bdaa7c8be4b04fe}{physics\_material}};}
+\DoxyCodeLine{00049\ \ \ \ \ std::shared\_ptr<Collider3f>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a1bbae00e9b496a18d01c8aebf7a928de}{\_collider}};}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_a3ea9fd6b82740c545f273f3efe3c28cf}{\_colidable}};}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object_aea2d42d5c2e6fa45f2d02da521dc7ee7}{\_freeze}};}
+\DoxyCodeLine{00052\ \};}
+\DoxyCodeLine{00053\ }
+\DoxyCodeLine{00054\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00055\ }
+\DoxyCodeLine{00056\ \mbox{\hyperlink{reflection_8h_af776aee5bdea411495be84e2c0c50f94}{CLASS\_REFLECTION}}(\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Geometry::Object}})}
+\DoxyCodeLine{00057\ \mbox{\hyperlink{reflection_8h_a88b9bc56599627216eb609617736b9c7}{FIELD\_BEGIN}}(Object)}
+\DoxyCodeLine{00058\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(\_name,\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_object}{Geometry::Object}},\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}(\textcolor{stringliteral}{"{}Hint"{}},\ \textcolor{stringliteral}{"{}Name"{}}))}
+\DoxyCodeLine{00059\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(\_colidable,\ Geometry::Object,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}Colidable"{}),\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Check\ Box"{},\ false))}
+\DoxyCodeLine{00060\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(\_freeze,\ Geometry::Object,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}Freeze"{}),\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Check\ Box"{},\ false))}
+\DoxyCodeLine{00061\ \mbox{\hyperlink{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}{FIELD\_END}}\ \mbox{\hyperlink{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}{CLASS\_REFLECTION\_END}}}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00063\ \textcolor{comment}{//\ FIELD(transparency,\ Geometry::Object,\ PROPERTY("{}Hint"{},\ "{}Transparency"{}),\ PROPERTY("{}Horizontal\ Slider"{},\ Range(0,\ 255)))}}
+\DoxyCodeLine{00064\ }
+\DoxyCodeLine{00065\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00066\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

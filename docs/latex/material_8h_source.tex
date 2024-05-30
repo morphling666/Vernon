@@ -1,0 +1,218 @@
+\doxysection{material.\+h}
+\hypertarget{material_8h_source}{}\label{material_8h_source}\index{Vernon/render/material/material.h@{Vernon/render/material/material.h}}
+\mbox{\hyperlink{material_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ MATERIAL\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ MATERIAL\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{macro_8h}{macro.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{reflection_8h}{reflection/reflection.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{render__pass_8h}{render/render\_pass.h}}"{}}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{texture_8h}{render/texture.h}}"{}}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{sample__algorithm_8h}{utils/sample\_algorithm.h}}"{}}}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }Render\ \{}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_render_1_1_normal_distribution_function}{NormalDistributionFunction}}\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_normal_distribution_function_aa111c7d580174e9bde090c46e8316a5e}{compute}}(Eigen::Vector3f\ \&n,\ Eigen::Vector3f\ \&h,\ \textcolor{keywordtype}{double}\ rough)\ =\ 0;}
+\DoxyCodeLine{00014\ \};}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_g_x}{GGX}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_normal_distribution_function}{NormalDistributionFunction}}\ \{}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_g_x_adeee898bca670f2b4ea0369d006f6ba0}{compute}}(Eigen::Vector3f\ \&n,\ Eigen::Vector3f\ \&h,\ \textcolor{keywordtype}{double}\ rough)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ alpha\_2\ =\ pow(rough,\ 4);}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ n\_dot\_h\ =\ std::max(n.dot(h),\ 0.0f);}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ alpha\_2\ /\ std::max(\mbox{\hyperlink{macro_8h_ae71449b1cc6e6250b91f539153a7a0d3}{M\_PI}}\ *\ pow(pow(n\_dot\_h,\ 2)\ *\ (alpha\_2\ -\/\ 1)\ +\ 1,\ 2),\ 0.0001);}
+\DoxyCodeLine{00021\ \ \ \ \ \}}
+\DoxyCodeLine{00022\ \};}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f}{MicrofacetBRDF}}\ \{}
+\DoxyCodeLine{00025\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00026\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_a2c662fcb8d8f0bb45bdd7ec23ffdd44b}{MicrofacetBRDF}}();}
+\DoxyCodeLine{00027\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_a2c662fcb8d8f0bb45bdd7ec23ffdd44b}{MicrofacetBRDF}}(\textcolor{keywordtype}{double}\ rough,\ \textcolor{keywordtype}{double}\ metal,\ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_normal_distribution_function}{NormalDistributionFunction}}\ *f);}
+\DoxyCodeLine{00028\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_a778aa975807abe980126f67b4dff2b24}{computeBRDF}}(Eigen::Vector3f\ \&incident,\ Eigen::Vector3f\ \&outgoing,\ Eigen::Vector3f\ \&normal);}
+\DoxyCodeLine{00029\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_adc22ab27cabacfd2c7888bbce51f265b}{computeFresnelTerm}}(\textcolor{keywordtype}{double}\ h\_dot\_n);}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_ab253fe57e23fa38f6d878582695e13d8}{computeShadowMaskingTerm}}(\textcolor{keywordtype}{double}\ l\_dot\_n,\ \textcolor{keywordtype}{double}\ v\_dot\_n);}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_ae78b89e726cf0e0a0cddcee3ae6b4cfe}{computeNormalDistribution}}(Eigen::Vector3f\ \&n,\ Eigen::Vector3f\ \&h);}
+\DoxyCodeLine{00032\ }
+\DoxyCodeLine{00033\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_aa2559301875cd5b081919b7a67d1f533}{metallic}}\ =\ 0.0;}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_a73b9f3030e0ddfb6c7fabee5beb120ef}{roughness}}\ =\ 1.0;}
+\DoxyCodeLine{00036\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_acd30d006de36b39e78c6feacd0298c39}{F0}};}
+\DoxyCodeLine{00037\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_render_1_1_normal_distribution_function}{NormalDistributionFunction}}\ *\mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f_a82c157c3f292d52341c4a9ec80c2f30a}{NDF}};}
+\DoxyCodeLine{00038\ \};}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_disney_b_r_d_f}{DisneyBRDF}}\ \{\};}
+\DoxyCodeLine{00041\ }
+\DoxyCodeLine{00042\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9}{MaterialType}}\ \{\ \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9a17dd7700482ca669de3c13dfac18a2b8}{GENERIC\_MATERIAL}},\ \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9a577607f76ad8b8037bc0031390a2e5b6}{BLINPHONG\_MATERIAL}},\ \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9a1a8e9d6b277c309bb6712d3b1aece081}{PBR\_MATERIAL}}\ \};}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Material}}\ \{}
+\DoxyCodeLine{00045\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00046\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_acb164fa62c526f99d9485fdc3a6b8ada}{Material}}();}
+\DoxyCodeLine{00047\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_acb164fa62c526f99d9485fdc3a6b8ada}{Material}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Material}}\ \&material);}
+\DoxyCodeLine{00048\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Material}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a5a2510500b43c21b54fcf92fc3b97685}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Material}}\ \&material);}
+\DoxyCodeLine{00049\ \ \ \ \ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a7f81ded1068af8831f62144666014be8}{name}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a20642b03a8fc6594af8e4f84ac29790c}{material\_name}};\ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keyword}{const}\ std::string\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_material_ab109e584b9fca1832ee5f814f958959f}{name}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a20642b03a8fc6594af8e4f84ac29790c}{material\_name}};\ \}}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a667041218a0c174423cf90b902193248}{setShader}}(\textcolor{keyword}{const}\ std::string\ \&mat\_shader);}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a8db4fc716a3accc729497322d470a8c4}{releaseShader}}()\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a073bdb241cd2d592ec8905e59d4255b6}{shader}}.\mbox{\hyperlink{class_vernon_1_1_render_1_1_shader_a924478bfa3f566354a980c5ad51d846e}{shaderDelete}}();\ \}}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a22038eb79432735a03823e42fb5361a5}{loadUniformData}}();}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a3bd75136e166a020e365569455526cce}{\string~Material}}();}
+\DoxyCodeLine{00055\ }
+\DoxyCodeLine{00056\ \ \ \ \ Eigen::Vector4f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_abbe52be5ad447631154f465ffb0f64c3}{base\_color\_factor}};}
+\DoxyCodeLine{00057\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a013ded1c295b22f791e268d7f9ed7251}{emissive\_factor}};}
+\DoxyCodeLine{00058\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_ac89eaa39a442f263a378853fd0888d46}{strength}}\ =\ 1.0;}
+\DoxyCodeLine{00059\ }
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a8d0dafd3b214fbbbcefacdc2f1a5480c}{diffuseTexture}};}
+\DoxyCodeLine{00061\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_aa136183d3ced6cf48cdda822e5515d13}{normalTexture}};}
+\DoxyCodeLine{00062\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a90a7e49211dd97fc44210de89b1420d1}{emissiveTexture}};}
+\DoxyCodeLine{00063\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a877f49ff3cfbebf8eee5dfec41e436ef}{occlusionTexture}};}
+\DoxyCodeLine{00064\ }
+\DoxyCodeLine{00065\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9}{MaterialType}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_aa3cc0e30df99e5ba18a3ea1a3c463b30}{type}};}
+\DoxyCodeLine{00066\ }
+\DoxyCodeLine{00067\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Shader}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a073bdb241cd2d592ec8905e59d4255b6}{shader}};}
+\DoxyCodeLine{00068\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a20642b03a8fc6594af8e4f84ac29790c}{material\_name}};}
+\DoxyCodeLine{00069\ \ \ \ \ std::vector<UniformAttribute>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a8429a8361c41fdd6d050fac88d51f3b9}{uniform\_attrs}};}
+\DoxyCodeLine{00070\ }
+\DoxyCodeLine{00071\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_aac12b53434c6b39b162d1b0fec2a3880}{basicEmuTexture}};}
+\DoxyCodeLine{00072\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a9e5ab7cb2045a39dbf6a070da12fe3df}{basicEavgTexture}};}
+\DoxyCodeLine{00073\ \};}
+\DoxyCodeLine{00074\ }
+\DoxyCodeLine{00075\ \textcolor{comment}{//\ see\ http://devernay.free.fr/cours/opengl/materials.html\ get\ information}}
+\DoxyCodeLine{00076\ }
+\DoxyCodeLine{00077\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material}{BlinnPhongMaterial}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Material}}\ \{}
+\DoxyCodeLine{00078\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00079\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a9cb9c8c48a7c85ea9e17044eff4b0bbf}{BlinnPhongMaterial}}();}
+\DoxyCodeLine{00080\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a9cb9c8c48a7c85ea9e17044eff4b0bbf}{BlinnPhongMaterial}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&ambient,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&diffuse,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&specular);}
+\DoxyCodeLine{00081\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a9cb9c8c48a7c85ea9e17044eff4b0bbf}{BlinnPhongMaterial}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material}{BlinnPhongMaterial}}\ \&material);}
+\DoxyCodeLine{00082\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material}{BlinnPhongMaterial}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_ac7418cacba5495212ca24ff58535338b}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material}{BlinnPhongMaterial}}\ \&material);}
+\DoxyCodeLine{00083\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_aafba65d85ecea6d9716c4c0c6aac60d3}{loadUniformData}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00084\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a3e2e0cdd0193ee99a56ab32fc44de645}{setShininess}}(\textcolor{keywordtype}{float}\ ns)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a52ff7315b329897ade3e5c01fb6a0b91}{shininess}}\ =\ ns;\ \}}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a00be60242cd3e3277dacccd7363408e2}{setNi}}(\textcolor{keywordtype}{float}\ ni)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a4391484b43ff5cfaaf3b49229c11911e}{Ni}}\ =\ ni;\ \}}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_ad93d88b746b710f1a9fb1a77e8eba9db}{setAmbientColor}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&Ka);}
+\DoxyCodeLine{00087\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_ac2ebb19b03d54ff4b98749fd98ba1407}{setDiffuseColor}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&Kd);}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_ab4282614cacffa7a59376e3e7d932373}{setSpecularColor}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&Ks);}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a4f7817b9d528bd5e5911b22e38c1f6ff}{setEmissiveColor}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&Ke);}
+\DoxyCodeLine{00090\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a0fd7dcf2bb5c3b9ccacfc0b7dbf4bb6a}{setTransparency}}(\textcolor{keywordtype}{float}\ alpha)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a0245ff559a255e8d01cd66c2f06b7ee5}{d}}\ =\ alpha;\ \}}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_af566f850826299c8e59d91ba925f9dfb}{setIllumModel}}(\textcolor{keywordtype}{int}\ illumin)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a139e15dc4dae9aeb1f75a4371f5dcc52}{illum}}\ =\ illumin;\ \}}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a07b0bf14ca6ca675e765180e22678757}{setDiffuseMap}}(\textcolor{keyword}{const}\ std::string\ \&filename)\ \{}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a7af60c44247a810130eb34cbf809b33a}{map\_Kd}}\ =\ filename;}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a8d0dafd3b214fbbbcefacdc2f1a5480c}{diffuseTexture}}.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a7af60c44247a810130eb34cbf809b33a}{map\_Kd}},\ GL\_RGB,\ GL\_UNSIGNED\_BYTE);}
+\DoxyCodeLine{00095\ \ \ \ \ \}}
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_afbb18929840434e07901ba114d54bd66}{setSpecularMap}}(\textcolor{keyword}{const}\ std::string\ \&filename)\ \{}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_afeb7caa3869732a0a58a54c5c6773a23}{map\_Ks}}\ =\ filename;}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a1664bd956b310290d622848ee0a44143}{specularTexture}}.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_afeb7caa3869732a0a58a54c5c6773a23}{map\_Ks}},\ GL\_RGB,\ GL\_UNSIGNED\_BYTE);}
+\DoxyCodeLine{00099\ \ \ \ \ \}}
+\DoxyCodeLine{00100\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a14cfaefe14262f4f69e8c52c2765512d}{\string~BlinnPhongMaterial}}()\ \{\}}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{comment}{//\ color\ of\ the\ surface\ under\ diffuse\ lighting.}}
+\DoxyCodeLine{00102\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a3b0c4e002b03a3aa555f82709b72a730}{diffuse\_color}};}
+\DoxyCodeLine{00103\ \ \ \ \ \textcolor{comment}{//\ color\ of\ the\ specular\ highlight\ on\ the\ surface}}
+\DoxyCodeLine{00104\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a7281898692353aeeb047795284e9d970}{specular\_color}};}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{comment}{//\ color\ of\ the\ surface\ reflects\ under\ ambient\ lighting}}
+\DoxyCodeLine{00106\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a54a0cf2a0b0e5ac180de0f2d78ffcf73}{ambient\_color}};}
+\DoxyCodeLine{00107\ \ \ \ \ \textcolor{comment}{//\ color\ of\ the\ emissive\ around\ the\ surface}}
+\DoxyCodeLine{00108\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_ac9100c127f3b0e31b7e1f25be0dc5946}{emissive\_color}};}
+\DoxyCodeLine{00109\ \ \ \ \ \textcolor{comment}{/*\ optical\ density\ (aka\ index\ of\ refraction)\ in\ the\ current\ material.\ The}}
+\DoxyCodeLine{00110\ \textcolor{comment}{\ \ \ \ values\ can\ range}}
+\DoxyCodeLine{00111\ \textcolor{comment}{\ \ \ \ from\ 0.001\ to\ 10.\ A\ value\ of\ 1.0\ means\ that\ light\ does\ not\ bend\ as\ it\ passes}}
+\DoxyCodeLine{00112\ \textcolor{comment}{\ \ \ \ through\ an\ object.*/}}
+\DoxyCodeLine{00113\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a4391484b43ff5cfaaf3b49229c11911e}{Ni}};}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{comment}{/*\ focus\ of\ specular\ highlights\ in\ the\ material.\ Ns\ values\ normally\ range}}
+\DoxyCodeLine{00115\ \textcolor{comment}{\ \ \ \ from\ 0\ to\ 1000,\ with\ a\ high\ value\ resulting\ in\ a\ tight,\ concentrated}}
+\DoxyCodeLine{00116\ \textcolor{comment}{\ \ \ \ highlight.\ */}}
+\DoxyCodeLine{00117\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a52ff7315b329897ade3e5c01fb6a0b91}{shininess}};}
+\DoxyCodeLine{00118\ \ \ \ \ \textcolor{comment}{/*\ factor\ for\ dissolve,\ how\ much\ this\ material\ dissolves\ into\ the}}
+\DoxyCodeLine{00119\ \textcolor{comment}{\ \ \ \ background.\ A\ factor\ of\ 1.0\ is\ fully\ opaque.\ A\ factor\ of\ 0.0\ is\ completely}}
+\DoxyCodeLine{00120\ \textcolor{comment}{\ \ \ \ transparent.\ \ \ \ */}}
+\DoxyCodeLine{00121\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a0245ff559a255e8d01cd66c2f06b7ee5}{d}};}
+\DoxyCodeLine{00122\ \ \ \ \ \textcolor{comment}{/*\ illum\ model}}
+\DoxyCodeLine{00123\ \textcolor{comment}{\ \ \ \ 0.\ Color\ on\ and\ Ambient\ off}}
+\DoxyCodeLine{00124\ \textcolor{comment}{\ \ \ \ 1.\ Color\ on\ and\ Ambient\ on}}
+\DoxyCodeLine{00125\ \textcolor{comment}{\ \ \ \ 2.\ Highlight\ on}}
+\DoxyCodeLine{00126\ \textcolor{comment}{\ \ \ \ 3.\ Reflection\ on\ and\ Ray\ trace\ on}}
+\DoxyCodeLine{00127\ \textcolor{comment}{\ \ \ \ 4.\ Transparency:\ Glass\ on,\ Reflection:\ Ray\ trace\ on}}
+\DoxyCodeLine{00128\ \textcolor{comment}{\ \ \ \ 5.\ Reflection:\ Fresnel\ on\ and\ Ray\ trace\ on}}
+\DoxyCodeLine{00129\ \textcolor{comment}{\ \ \ \ 6.\ Transparency:\ Refraction\ on,\ Reflection:\ Fresnel\ off\ and\ Ray\ trace\ on}}
+\DoxyCodeLine{00130\ \textcolor{comment}{\ \ \ \ 7.\ Transparency:\ Refraction\ on,\ Reflection:\ Fresnel\ on\ and\ Ray\ trace\ on}}
+\DoxyCodeLine{00131\ \textcolor{comment}{\ \ \ \ 8.\ Reflection\ on\ and\ Ray\ trace\ off}}
+\DoxyCodeLine{00132\ \textcolor{comment}{\ \ \ \ 9.\ Transparency:\ Glass\ on,\ Reflection:\ Ray\ trace\ off}}
+\DoxyCodeLine{00133\ \textcolor{comment}{\ \ \ \ 10.\ Casts\ shadows\ onto\ invisible\ surfaces\ */}}
+\DoxyCodeLine{00134\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a139e15dc4dae9aeb1f75a4371f5dcc52}{illum}};}
+\DoxyCodeLine{00135\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a7af60c44247a810130eb34cbf809b33a}{map\_Kd}};\ \textcolor{comment}{//\ color\ texture\ file\ to\ be\ applied\ to\ the\ diffuse}}
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ reflectivity\ of\ the\ material}}
+\DoxyCodeLine{00137\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_afeb7caa3869732a0a58a54c5c6773a23}{map\_Ks}};\ \textcolor{comment}{//\ color\ texture\ file\ to\ be\ applied\ to\ the\ specular}}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ reflectivity\ of\ the\ material}}
+\DoxyCodeLine{00139\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a1664bd956b310290d622848ee0a44143}{specularTexture}};}
+\DoxyCodeLine{00140\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material_a30c1dc6989ade0267c97150f5655d1f0}{ambientTexture}};}
+\DoxyCodeLine{00141\ \};}
+\DoxyCodeLine{00142\ }
+\DoxyCodeLine{00143\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material}{PBRMaterial}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Material}}\ \{}
+\DoxyCodeLine{00144\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00145\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_ae0e2db42d355b240d9494b71f4a75d05}{PBRMaterial}}();}
+\DoxyCodeLine{00146\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_ae0e2db42d355b240d9494b71f4a75d05}{PBRMaterial}}(\textcolor{keywordtype}{float}\ rough,\ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_adbdbc201fdaafcbe1863115810320b3f}{metallic}});}
+\DoxyCodeLine{00147\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_ae0e2db42d355b240d9494b71f4a75d05}{PBRMaterial}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material}{PBRMaterial}}\ \&material);}
+\DoxyCodeLine{00148\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material}{PBRMaterial}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a344357c4e529461a612b34ee47f6b46b}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material}{PBRMaterial}}\ \&material);}
+\DoxyCodeLine{00149\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a613ba546427790cfec1bd0cfc449a50b}{loadUniformData}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00150\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a7a8a5e0396fb47b44d6474a421cd4f5b}{setAlbedoMap}}(\textcolor{keyword}{const}\ std::string\ \&filename)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_a8d0dafd3b214fbbbcefacdc2f1a5480c}{diffuseTexture}}.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(filename,\ GL\_RGB,\ GL\_UNSIGNED\_BYTE);\ \}}
+\DoxyCodeLine{00151\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_ab6e0739e4ad0660d471cc53b419ab467}{setNormalMap}}(\textcolor{keyword}{const}\ std::string\ \&filename)\ \{\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_aa136183d3ced6cf48cdda822e5515d13}{normalTexture}}.\mbox{\hyperlink{class_vernon_1_1_render_1_1_texture_a6667903340b4a0aa21485fe52a2f52f7}{createTexture}}(filename,\ GL\_RGB,\ GL\_UNSIGNED\_BYTE);\ \}}
+\DoxyCodeLine{00152\ \ \ \ \ \textcolor{keywordtype}{float}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a618e4ad018408a00f17f25021f2d4cb8}{getRoughness}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a12c3ab8c7f50e166cbb80cf1a27449c5}{roughness}};\ \}}
+\DoxyCodeLine{00153\ \ \ \ \ \textcolor{keywordtype}{float}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a16fbfc847fec754b3fb71ce3a65b6587}{getMetallic}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_adbdbc201fdaafcbe1863115810320b3f}{metallic}};\ \}}
+\DoxyCodeLine{00154\ }
+\DoxyCodeLine{00155\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_ac687241154527d0702dd5a67e752cbba}{\string~PBRMaterial}}()\ \{\}}
+\DoxyCodeLine{00156\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a12c3ab8c7f50e166cbb80cf1a27449c5}{roughness}};}
+\DoxyCodeLine{00157\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_adbdbc201fdaafcbe1863115810320b3f}{metallic}};}
+\DoxyCodeLine{00158\ }
+\DoxyCodeLine{00159\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a41dfb9b03d76b6c59060414fb65b6439}{EmuTexture}};}
+\DoxyCodeLine{00160\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material_a63622b89138e3949e0e1d3b5cda7559a}{EavgTexture}};}
+\DoxyCodeLine{00161\ \};}
+\DoxyCodeLine{00162\ }
+\DoxyCodeLine{00163\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library}{MaterialLibrary}}\ \{}
+\DoxyCodeLine{00164\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00165\ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library}{MaterialLibrary}}\ \&\mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_aed42a638518dd8844d570be3f6c44f7d}{instance}}()\ \{}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library}{MaterialLibrary}}\ ml;}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ ml;}
+\DoxyCodeLine{00168\ \ \ \ \ \}}
+\DoxyCodeLine{00169\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_a6b662ac24ae80e1a376faf08d33a19f8}{initMaterialLibrary}}();}
+\DoxyCodeLine{00170\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_a57a62e959219a200b0844fa6a7993f64}{registerMaterial}}(\textcolor{keyword}{const}\ std::string\ \&name,\ \textcolor{keyword}{const}\ std::shared\_ptr<Material>\ \&material);}
+\DoxyCodeLine{00171\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_a4761f0ce137ead2b1e39a32c9891e551}{printMaterials}}();}
+\DoxyCodeLine{00172\ \ \ \ \ std::shared\_ptr<Material>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_ae6321e688902b79e37eb836f462d0563}{getMaterial}}(\textcolor{keyword}{const}\ std::string\ \&name);}
+\DoxyCodeLine{00173\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_a2b5ffb1092ce1bed666bf78ca2f26c3a}{clearMaterialLibrary}}();}
+\DoxyCodeLine{00174\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library_a09b08fdccf46ca3bfe9ea49b1824bf5e}{\string~MaterialLibrary}}();}
+\DoxyCodeLine{00175\ }
+\DoxyCodeLine{00176\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00177\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library}{MaterialLibrary}}();}
+\DoxyCodeLine{00178\ \ \ \ \ std::unordered\_map<std::string,\ std::shared\_ptr<Material>>\ material\_library;}
+\DoxyCodeLine{00179\ \};}
+\DoxyCodeLine{00180\ \}\ \textcolor{comment}{//\ namespace\ Render}}
+\DoxyCodeLine{00181\ \mbox{\hyperlink{reflection_8h_af776aee5bdea411495be84e2c0c50f94}{CLASS\_REFLECTION}}(Render::BlinnPhongMaterial)}
+\DoxyCodeLine{00182\ \mbox{\hyperlink{reflection_8h_a88b9bc56599627216eb609617736b9c7}{FIELD\_BEGIN}}(Render::BlinnPhongMaterial)}
+\DoxyCodeLine{00183\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(diffuse\_color,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}(\textcolor{stringliteral}{"{}Hint"{}},\ \textcolor{stringliteral}{"{}diffuse\ color"{}}))}
+\DoxyCodeLine{00184\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(specular\_color,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}specular\ color"{}))}
+\DoxyCodeLine{00185\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(ambient\_color,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}ambient\ color"{}))}
+\DoxyCodeLine{00186\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(emissive\_color,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}emissive\ color"{}))}
+\DoxyCodeLine{00187\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(Ni,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}\mbox{\hyperlink{struct_vernon_1_1_range}{Range}}\ Value"{},\ \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.001,\ 10.0)),\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}optical\ density"{}))}
+\DoxyCodeLine{00188\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(shininess,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}\mbox{\hyperlink{struct_vernon_1_1_range}{Range}}\ value"{},\ \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.0,\ 1000.0)),}
+\DoxyCodeLine{00189\ \ \ \ \ \ \ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}focus\ of\ specular"{}))}
+\DoxyCodeLine{00190\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(d,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}\mbox{\hyperlink{struct_vernon_1_1_range}{Range}}\ value"{},\ \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.0,\ 1.0)),\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}dissolve\ factor"{}))}
+\DoxyCodeLine{00191\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(illum,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}List\ value"{},\ \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.0,\ 1.0)),\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}illum\ model"{}))}
+\DoxyCodeLine{00192\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(base\_color\_factor,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}base\ color\ factor"{}))}
+\DoxyCodeLine{00193\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(emissive\_factor,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}emissive\ factor"{}))}
+\DoxyCodeLine{00194\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(strength,\ Render::BlinnPhongMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}strength"{}))}
+\DoxyCodeLine{00195\ \mbox{\hyperlink{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}{FIELD\_END}}}
+\DoxyCodeLine{00196\ \mbox{\hyperlink{reflection_8h_a9594a7305d710071440a302b33fafc8e}{REGISTER\_TO\_F}}(\mbox{\hyperlink{class_vernon_1_1_class_factory}{ClassFactory}})}
+\DoxyCodeLine{00197\ \mbox{\hyperlink{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}{CLASS\_REFLECTION\_END}}}
+\DoxyCodeLine{00198\ }
+\DoxyCodeLine{00199\ \mbox{\hyperlink{reflection_8h_af776aee5bdea411495be84e2c0c50f94}{CLASS\_REFLECTION}}(Render::PBRMaterial)}
+\DoxyCodeLine{00200\ \mbox{\hyperlink{reflection_8h_a88b9bc56599627216eb609617736b9c7}{FIELD\_BEGIN}}(Render::PBRMaterial)}
+\DoxyCodeLine{00201\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(roughness,\ Render::PBRMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}rouphness"{}))}
+\DoxyCodeLine{00202\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(metallic,\ Render::PBRMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}metallic"{}))}
+\DoxyCodeLine{00203\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(base\_color\_factor,\ Render::PBRMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}base\ color\ factor"{}))}
+\DoxyCodeLine{00204\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(emissive\_factor,\ Render::PBRMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}emissive\ factor"{}))}
+\DoxyCodeLine{00205\ \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(strength,\ Render::PBRMaterial,\ \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}("{}Hint"{},\ "{}strength"{}))}
+\DoxyCodeLine{00206\ \mbox{\hyperlink{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}{FIELD\_END}}}
+\DoxyCodeLine{00207\ \mbox{\hyperlink{reflection_8h_a9594a7305d710071440a302b33fafc8e}{REGISTER\_TO\_F}}(\mbox{\hyperlink{class_vernon_1_1_class_factory}{ClassFactory}})}
+\DoxyCodeLine{00208\ \mbox{\hyperlink{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}{CLASS\_REFLECTION\_END}}}
+\DoxyCodeLine{00209\ }
+\DoxyCodeLine{00210\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00211\ }
+\DoxyCodeLine{00212\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

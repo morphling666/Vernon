@@ -1,0 +1,62 @@
+\doxysection{render\+\_\+graph.\+h}
+\hypertarget{render__graph_8h_source}{}\label{render__graph_8h_source}\index{Vernon/render/render\_graph.h@{Vernon/render/render\_graph.h}}
+\mbox{\hyperlink{render__graph_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ RENDER\_GRAPH\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ RENDER\_GRAPH\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{mesh__render__pass_8h}{mesh\_render\_pass.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{render__pass_8h}{render\_pass.h}}"{}}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{graph_8h}{utils/graph.h}}"{}}}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }Render\ \{}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph}{RenderGraph}}\ \{}
+\DoxyCodeLine{00013\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a30fc0f7509e524b626e69c24c9f027fa}{RenderGraph}}();}
+\DoxyCodeLine{00015\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_ae266ae958e16ce9c1b28c3813419844d}{setFixedThreadNumber}}(\textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0b829371eda834157ac2f84c6e7f301f}{thread\_num}});}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keyword}{inline}\ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{RenderPassHandle}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aec9f82e32b1f81ee9e998b26a58a010c}{allocateHandle}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_utils_aaba3d72394fe44b9cd30422c1e1abbf4}{Utils::firstMissingNonNegative}}(\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a37a21c2efa7fcca19b3123319d0803c1}{used\_handles}});\ \}}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{RenderPassHandle}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a1982b92db27ae3a2033a969dd955f222}{buildPass}}(Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{RenderPassHandle}}\ handle\ =\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aec9f82e32b1f81ee9e998b26a58a010c}{allocateHandle}}();}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}{render\_pass\_map}}[handle]\ =\ std::make\_shared<T>(std::forward<Args>(args)...);}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0675c65fc31e09bba3fa964d79065171}{render\_graph}}.\mbox{\hyperlink{class_vernon_1_1_utils_1_1_graph_ad3ac0cf9daefa3622f11352502f29bf7}{addNode}}(handle);}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a37a21c2efa7fcca19b3123319d0803c1}{used\_handles}}.insert(handle);}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ handle;}
+\DoxyCodeLine{00023\ \ \ \ \ \}}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ std::shared\_ptr<T>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a66363faa82df0f727affd11074654852}{getPass}}(\textcolor{keyword}{const}\ std::string\_view\ \&name)\ \{}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3e7677da2c0d16fec1c2909e23e12832}{name\_to\_handle}}.count(name))\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \ \ \ \ printf(\textcolor{stringliteral}{"{}not\ find\ render\ pass\(\backslash\)n"{}});}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::dynamic\_pointer\_cast<T>(\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}{render\_pass\_map}}[\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3e7677da2c0d16fec1c2909e23e12832}{name\_to\_handle}}[name]]);}
+\DoxyCodeLine{00030\ \ \ \ \ \}}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ std::shared\_ptr<T>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_abc7f3571bafe9e8e1ae82be63c55545e}{getPass}}(\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{RenderPassHandle}}\ handle)\ \{}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}{render\_pass\_map}}.count(handle))\ \{}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \ \ \ \ printf(\textcolor{stringliteral}{"{}not\ find\ render\ pass\(\backslash\)n"{}});}
+\DoxyCodeLine{00034\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{nullptr};}
+\DoxyCodeLine{00035\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00036\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::dynamic\_pointer\_cast<T>(\mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}{render\_pass\_map}}[handle]);}
+\DoxyCodeLine{00037\ \ \ \ \ \}}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aec2e3f90d3758fa8e28b8f1d7d19f165}{addDependency}}(\mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{RenderPassHandle}}\ depender,\ \mbox{\hyperlink{namespace_vernon_1_1_render_a3c8ab0e3556448d038edfd95dfd03659}{RenderPassHandle}}\ dependee);}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a2bcce495333f4b7f2b48057a1d4f6508}{clear}}();}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_afab648f9498ed4690e6af483aa178ea7}{finalize}}();}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0a27a9d7551a3efcb365798ebb6536cf}{render}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *scene);}
+\DoxyCodeLine{00042\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_aaae893e4d45d73ec6fdfa0a7c4dfe676}{\string~RenderGraph}}();}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0b829371eda834157ac2f84c6e7f301f}{thread\_num}};}
+\DoxyCodeLine{00046\ \ \ \ \ std::vector<RenderPassHandle>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_ad92547ad9be5dd1405a3c7f33687749a}{render\_sequence}};}
+\DoxyCodeLine{00047\ \ \ \ \ std::unordered\_map<std::string\_view,\ RenderPassHandle>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3e7677da2c0d16fec1c2909e23e12832}{name\_to\_handle}};}
+\DoxyCodeLine{00048\ \ \ \ \ std::unordered\_set<RenderPassHandle>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a37a21c2efa7fcca19b3123319d0803c1}{used\_handles}};}
+\DoxyCodeLine{00049\ \ \ \ \ std::unordered\_map<RenderPassHandle,\ std::shared\_ptr<RenderPass>>\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a3981ff3c853a246a1bd2252246824833}{render\_pass\_map}};}
+\DoxyCodeLine{00050\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils::DirectedGraph<RenderPassHandle>}}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_render_graph_a0675c65fc31e09bba3fa964d79065171}{render\_graph}};}
+\DoxyCodeLine{00051\ \};}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \}\ \textcolor{comment}{//\ namespace\ Render}}
+\DoxyCodeLine{00054\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00055\ }
+\DoxyCodeLine{00056\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

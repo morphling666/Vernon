@@ -1,0 +1,279 @@
+\doxysection{Connector Class Reference}
+\hypertarget{class_connector}{}\label{class_connector}\index{Connector@{Connector}}
+
+
+{\ttfamily \#include $<$editor\+\_\+widget.\+h$>$}
+
+Inheritance diagram for Connector\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_connector}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_connector_ac00af57100b5de0eb92d2e8f0eae84dc}{Connector}} (const QString \&tile, bool expand=false, QWidget \texorpdfstring{$\ast$}{*}parent=nullptr, bool hide=false, bool reverse=false)
+\item 
+void \mbox{\hyperlink{class_connector_ae88d0e2abe41ee56b504be864cd0f32c}{register\+Connector\+Response\+Handle}} (const std\+::string \&property\+\_\+name, std\+::any \&value)
+\item 
+void \mbox{\hyperlink{class_connector_a93dd63f7baaee0aae5214aa37e69e9fc}{set\+Position}} (int x, int y)
+\item 
+void \mbox{\hyperlink{class_connector_aa779aa96833433bed98cd1849851f8eb}{set\+Size}} (int cwidth, int cheight)
+\item 
+void \mbox{\hyperlink{class_connector_a22f3a16668d1c0a9c8ffe9efe49b9d2e}{set\+Hide}} (bool hide)
+\item 
+void \mbox{\hyperlink{class_connector_abe3b42a8aefdd60a23c8cd1fe2880948}{set\+Reverse}} (bool reverse)
+\item 
+void \mbox{\hyperlink{class_connector_a8ad407ee3f5cb3f76855aa48e92f1c9e}{mouse\+Press\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_connector_a4e7062be712140cc8c768d0bc490d2a0}{mouse\+Release\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_connector_a7ae9afc95353c4f26606c7b638976986}{mouse\+Move\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_connector_acc2f34bcbc51505d01875b605e3c5334}{mouse\+Double\+Click\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+bool \mbox{\hyperlink{class_connector_a894856b525cf850a0c695803f2e45d2c}{seach\+Hit\+Pos}} (const QPoint \&pos, \mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}\&ret)
+\item 
+QPoint \mbox{\hyperlink{class_connector_ad8a79a55a238cd5ad3a499b448c708d3}{map\+To\+Editor\+Widget}} ()
+\item 
+\mbox{\hyperlink{class_connector_a0f084edc18ed6e3a25314689d5bf9244}{\texorpdfstring{$\sim$}{\string~}\+Connector}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::string \mbox{\hyperlink{class_connector_ae2879316a3a8bfb067555957f33fe46d}{name}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::any $>$ \mbox{\hyperlink{class_connector_a70b0c0ce11f5490ec2056eff3a044b5a}{properties}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::any $>$ \mbox{\hyperlink{class_connector_ab59f9a1eeffc31bafbebb610063b2b08}{property\+\_\+values}}
+\item 
+int \mbox{\hyperlink{class_connector_a0a3f91900463d468db59a628fe64af56}{connector\+\_\+width}}
+\item 
+int \mbox{\hyperlink{class_connector_aa05f16e68fde483046de96588a916eec}{connector\+\_\+height}}
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{struct_display_region}{Display\+Region}} $>$ \mbox{\hyperlink{class_connector_a5945a018fb6209943d9896b2eb1e5fa5}{display\+\_\+region}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_connector_a9b052d07ca4ec2d34ba4e07d2498ab96}{paint\+Event}} (QPaint\+Event \texorpdfstring{$\ast$}{*}event) override
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+bool \mbox{\hyperlink{class_connector_aadf990733e3335e975fa065646c96dbb}{is\+\_\+hit}}
+\item 
+bool \mbox{\hyperlink{class_connector_a6a57e4a5837b58884c1c17d6500c7472}{is\+\_\+connected}}
+\item 
+bool \mbox{\hyperlink{class_connector_a5d95008e1c3af6a3f9b543dcbfd03d1b}{hide\+\_\+name}}
+\item 
+bool \mbox{\hyperlink{class_connector_a4c4f36f8a30033327794396b83d6eaa9}{reverse\+\_\+display}}
+\item 
+bool \mbox{\hyperlink{class_connector_ad68f7a9b28a4c6f4de351bb9a7581bd8}{is\+\_\+expand}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string, std\+::function$<$ void(QMouse\+Event \texorpdfstring{$\ast$}{*})$>$ $>$ \mbox{\hyperlink{class_connector_a37246eacfdc129a88b35d05cd6c2d480}{double\+\_\+click\+\_\+handle}}
+\item 
+QPoint \mbox{\hyperlink{class_connector_a29676e9f3d1780017b12b1776aacd9d8}{connector\+\_\+pos}}
+\item 
+QPoint \mbox{\hyperlink{class_connector_aeac1dabd842cbc741c87eadf5c7fd41b}{mouse\+\_\+move\+\_\+point}}
+\item 
+QPixmap \mbox{\hyperlink{class_connector_af05d0b641807ae14844be8d19abc60bc}{hit\+\_\+pic}}
+\item 
+QPixmap \mbox{\hyperlink{class_connector_a9de6fb2099dc9cb2d087ec152da20ee5}{non\+\_\+hit\+\_\+pic}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_connector_ac00af57100b5de0eb92d2e8f0eae84dc}\index{Connector@{Connector}!Connector@{Connector}}
+\index{Connector@{Connector}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{Connector()}{Connector()}}
+{\footnotesize\ttfamily \label{class_connector_ac00af57100b5de0eb92d2e8f0eae84dc} 
+Connector\+::\+Connector (\begin{DoxyParamCaption}\item[{const QString \&}]{tile}{, }\item[{bool}]{expand}{ = {\ttfamily false}, }\item[{QWidget \texorpdfstring{$\ast$}{*}}]{parent}{ = {\ttfamily nullptr}, }\item[{bool}]{hide}{ = {\ttfamily false}, }\item[{bool}]{reverse}{ = {\ttfamily false}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [explicit]}}
+
+\Hypertarget{class_connector_a0f084edc18ed6e3a25314689d5bf9244}\index{Connector@{Connector}!````~Connector@{\texorpdfstring{$\sim$}{\string~}Connector}}
+\index{````~Connector@{\texorpdfstring{$\sim$}{\string~}Connector}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}Connector()}{\string~Connector()}}
+{\footnotesize\ttfamily \label{class_connector_a0f084edc18ed6e3a25314689d5bf9244} 
+Connector\+::\texorpdfstring{$\sim$}{\string~}\+Connector (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_connector_ad8a79a55a238cd5ad3a499b448c708d3}\index{Connector@{Connector}!mapToEditorWidget@{mapToEditorWidget}}
+\index{mapToEditorWidget@{mapToEditorWidget}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{mapToEditorWidget()}{mapToEditorWidget()}}
+{\footnotesize\ttfamily \label{class_connector_ad8a79a55a238cd5ad3a499b448c708d3} 
+QPoint Connector\+::map\+To\+Editor\+Widget (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_connector_acc2f34bcbc51505d01875b605e3c5334}\index{Connector@{Connector}!mouseDoubleClickEvent@{mouseDoubleClickEvent}}
+\index{mouseDoubleClickEvent@{mouseDoubleClickEvent}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{mouseDoubleClickEvent()}{mouseDoubleClickEvent()}}
+{\footnotesize\ttfamily \label{class_connector_acc2f34bcbc51505d01875b605e3c5334} 
+void Connector\+::mouse\+Double\+Click\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_connector_a7ae9afc95353c4f26606c7b638976986}\index{Connector@{Connector}!mouseMoveEvent@{mouseMoveEvent}}
+\index{mouseMoveEvent@{mouseMoveEvent}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{mouseMoveEvent()}{mouseMoveEvent()}}
+{\footnotesize\ttfamily \label{class_connector_a7ae9afc95353c4f26606c7b638976986} 
+void Connector\+::mouse\+Move\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_connector_a8ad407ee3f5cb3f76855aa48e92f1c9e}\index{Connector@{Connector}!mousePressEvent@{mousePressEvent}}
+\index{mousePressEvent@{mousePressEvent}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{mousePressEvent()}{mousePressEvent()}}
+{\footnotesize\ttfamily \label{class_connector_a8ad407ee3f5cb3f76855aa48e92f1c9e} 
+void Connector\+::mouse\+Press\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_connector_a4e7062be712140cc8c768d0bc490d2a0}\index{Connector@{Connector}!mouseReleaseEvent@{mouseReleaseEvent}}
+\index{mouseReleaseEvent@{mouseReleaseEvent}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{mouseReleaseEvent()}{mouseReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_connector_a4e7062be712140cc8c768d0bc490d2a0} 
+void Connector\+::mouse\+Release\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_connector_a9b052d07ca4ec2d34ba4e07d2498ab96}\index{Connector@{Connector}!paintEvent@{paintEvent}}
+\index{paintEvent@{paintEvent}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{paintEvent()}{paintEvent()}}
+{\footnotesize\ttfamily \label{class_connector_a9b052d07ca4ec2d34ba4e07d2498ab96} 
+void Connector\+::paint\+Event (\begin{DoxyParamCaption}\item[{QPaint\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_connector_ae88d0e2abe41ee56b504be864cd0f32c}\index{Connector@{Connector}!registerConnectorResponseHandle@{registerConnectorResponseHandle}}
+\index{registerConnectorResponseHandle@{registerConnectorResponseHandle}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{registerConnectorResponseHandle()}{registerConnectorResponseHandle()}}
+{\footnotesize\ttfamily \label{class_connector_ae88d0e2abe41ee56b504be864cd0f32c} 
+void Connector\+::register\+Connector\+Response\+Handle (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{property\+\_\+name}{, }\item[{std\+::any \&}]{value}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_connector_a894856b525cf850a0c695803f2e45d2c}\index{Connector@{Connector}!seachHitPos@{seachHitPos}}
+\index{seachHitPos@{seachHitPos}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{seachHitPos()}{seachHitPos()}}
+{\footnotesize\ttfamily \label{class_connector_a894856b525cf850a0c695803f2e45d2c} 
+bool Connector\+::seach\+Hit\+Pos (\begin{DoxyParamCaption}\item[{const QPoint \&}]{pos}{, }\item[{\mbox{\hyperlink{class_connector}{Connector}} \texorpdfstring{$\ast$}{*}\&}]{ret}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_connector_a22f3a16668d1c0a9c8ffe9efe49b9d2e}\index{Connector@{Connector}!setHide@{setHide}}
+\index{setHide@{setHide}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{setHide()}{setHide()}}
+{\footnotesize\ttfamily \label{class_connector_a22f3a16668d1c0a9c8ffe9efe49b9d2e} 
+void Connector\+::set\+Hide (\begin{DoxyParamCaption}\item[{bool}]{hide}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_connector_a93dd63f7baaee0aae5214aa37e69e9fc}\index{Connector@{Connector}!setPosition@{setPosition}}
+\index{setPosition@{setPosition}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{setPosition()}{setPosition()}}
+{\footnotesize\ttfamily \label{class_connector_a93dd63f7baaee0aae5214aa37e69e9fc} 
+void Connector\+::set\+Position (\begin{DoxyParamCaption}\item[{int}]{x}{, }\item[{int}]{y}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_connector_abe3b42a8aefdd60a23c8cd1fe2880948}\index{Connector@{Connector}!setReverse@{setReverse}}
+\index{setReverse@{setReverse}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{setReverse()}{setReverse()}}
+{\footnotesize\ttfamily \label{class_connector_abe3b42a8aefdd60a23c8cd1fe2880948} 
+void Connector\+::set\+Reverse (\begin{DoxyParamCaption}\item[{bool}]{reverse}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_connector_aa779aa96833433bed98cd1849851f8eb}\index{Connector@{Connector}!setSize@{setSize}}
+\index{setSize@{setSize}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{setSize()}{setSize()}}
+{\footnotesize\ttfamily \label{class_connector_aa779aa96833433bed98cd1849851f8eb} 
+void Connector\+::set\+Size (\begin{DoxyParamCaption}\item[{int}]{cwidth}{, }\item[{int}]{cheight}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_connector_aa05f16e68fde483046de96588a916eec}\index{Connector@{Connector}!connector\_height@{connector\_height}}
+\index{connector\_height@{connector\_height}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{connector\_height}{connector\_height}}
+{\footnotesize\ttfamily \label{class_connector_aa05f16e68fde483046de96588a916eec} 
+int Connector\+::connector\+\_\+height}
+
+\Hypertarget{class_connector_a29676e9f3d1780017b12b1776aacd9d8}\index{Connector@{Connector}!connector\_pos@{connector\_pos}}
+\index{connector\_pos@{connector\_pos}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{connector\_pos}{connector\_pos}}
+{\footnotesize\ttfamily \label{class_connector_a29676e9f3d1780017b12b1776aacd9d8} 
+QPoint Connector\+::connector\+\_\+pos\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_a0a3f91900463d468db59a628fe64af56}\index{Connector@{Connector}!connector\_width@{connector\_width}}
+\index{connector\_width@{connector\_width}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{connector\_width}{connector\_width}}
+{\footnotesize\ttfamily \label{class_connector_a0a3f91900463d468db59a628fe64af56} 
+int Connector\+::connector\+\_\+width}
+
+\Hypertarget{class_connector_a5945a018fb6209943d9896b2eb1e5fa5}\index{Connector@{Connector}!display\_region@{display\_region}}
+\index{display\_region@{display\_region}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{display\_region}{display\_region}}
+{\footnotesize\ttfamily \label{class_connector_a5945a018fb6209943d9896b2eb1e5fa5} 
+std\+::unique\+\_\+ptr$<$\mbox{\hyperlink{struct_display_region}{Display\+Region}}$>$ Connector\+::display\+\_\+region}
+
+\Hypertarget{class_connector_a37246eacfdc129a88b35d05cd6c2d480}\index{Connector@{Connector}!double\_click\_handle@{double\_click\_handle}}
+\index{double\_click\_handle@{double\_click\_handle}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{double\_click\_handle}{double\_click\_handle}}
+{\footnotesize\ttfamily \label{class_connector_a37246eacfdc129a88b35d05cd6c2d480} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::function$<$void(QMouse\+Event \texorpdfstring{$\ast$}{*})$>$ $>$ Connector\+::double\+\_\+click\+\_\+handle\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_a5d95008e1c3af6a3f9b543dcbfd03d1b}\index{Connector@{Connector}!hide\_name@{hide\_name}}
+\index{hide\_name@{hide\_name}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{hide\_name}{hide\_name}}
+{\footnotesize\ttfamily \label{class_connector_a5d95008e1c3af6a3f9b543dcbfd03d1b} 
+bool Connector\+::hide\+\_\+name\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_af05d0b641807ae14844be8d19abc60bc}\index{Connector@{Connector}!hit\_pic@{hit\_pic}}
+\index{hit\_pic@{hit\_pic}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{hit\_pic}{hit\_pic}}
+{\footnotesize\ttfamily \label{class_connector_af05d0b641807ae14844be8d19abc60bc} 
+QPixmap Connector\+::hit\+\_\+pic\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_a6a57e4a5837b58884c1c17d6500c7472}\index{Connector@{Connector}!is\_connected@{is\_connected}}
+\index{is\_connected@{is\_connected}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{is\_connected}{is\_connected}}
+{\footnotesize\ttfamily \label{class_connector_a6a57e4a5837b58884c1c17d6500c7472} 
+bool Connector\+::is\+\_\+connected\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_ad68f7a9b28a4c6f4de351bb9a7581bd8}\index{Connector@{Connector}!is\_expand@{is\_expand}}
+\index{is\_expand@{is\_expand}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{is\_expand}{is\_expand}}
+{\footnotesize\ttfamily \label{class_connector_ad68f7a9b28a4c6f4de351bb9a7581bd8} 
+bool Connector\+::is\+\_\+expand\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_aadf990733e3335e975fa065646c96dbb}\index{Connector@{Connector}!is\_hit@{is\_hit}}
+\index{is\_hit@{is\_hit}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{is\_hit}{is\_hit}}
+{\footnotesize\ttfamily \label{class_connector_aadf990733e3335e975fa065646c96dbb} 
+bool Connector\+::is\+\_\+hit\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_aeac1dabd842cbc741c87eadf5c7fd41b}\index{Connector@{Connector}!mouse\_move\_point@{mouse\_move\_point}}
+\index{mouse\_move\_point@{mouse\_move\_point}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{mouse\_move\_point}{mouse\_move\_point}}
+{\footnotesize\ttfamily \label{class_connector_aeac1dabd842cbc741c87eadf5c7fd41b} 
+QPoint Connector\+::mouse\+\_\+move\+\_\+point\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_ae2879316a3a8bfb067555957f33fe46d}\index{Connector@{Connector}!name@{name}}
+\index{name@{name}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{name}{name}}
+{\footnotesize\ttfamily \label{class_connector_ae2879316a3a8bfb067555957f33fe46d} 
+std\+::string Connector\+::name}
+
+\Hypertarget{class_connector_a9de6fb2099dc9cb2d087ec152da20ee5}\index{Connector@{Connector}!non\_hit\_pic@{non\_hit\_pic}}
+\index{non\_hit\_pic@{non\_hit\_pic}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{non\_hit\_pic}{non\_hit\_pic}}
+{\footnotesize\ttfamily \label{class_connector_a9de6fb2099dc9cb2d087ec152da20ee5} 
+QPixmap Connector\+::non\+\_\+hit\+\_\+pic\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_connector_a70b0c0ce11f5490ec2056eff3a044b5a}\index{Connector@{Connector}!properties@{properties}}
+\index{properties@{properties}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{properties}{properties}}
+{\footnotesize\ttfamily \label{class_connector_a70b0c0ce11f5490ec2056eff3a044b5a} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::any$>$ Connector\+::properties}
+
+\Hypertarget{class_connector_ab59f9a1eeffc31bafbebb610063b2b08}\index{Connector@{Connector}!property\_values@{property\_values}}
+\index{property\_values@{property\_values}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{property\_values}{property\_values}}
+{\footnotesize\ttfamily \label{class_connector_ab59f9a1eeffc31bafbebb610063b2b08} 
+std\+::unordered\+\_\+map$<$std\+::string, std\+::any$>$ Connector\+::property\+\_\+values}
+
+\Hypertarget{class_connector_a4c4f36f8a30033327794396b83d6eaa9}\index{Connector@{Connector}!reverse\_display@{reverse\_display}}
+\index{reverse\_display@{reverse\_display}!Connector@{Connector}}
+\doxysubsubsection{\texorpdfstring{reverse\_display}{reverse\_display}}
+{\footnotesize\ttfamily \label{class_connector_a4c4f36f8a30033327794396b83d6eaa9} 
+bool Connector\+::reverse\+\_\+display\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{editor__widget_8h}{editor\+\_\+widget.\+h}}\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{editor__widget_8cpp}{editor\+\_\+widget.\+cpp}}\end{DoxyCompactItemize}

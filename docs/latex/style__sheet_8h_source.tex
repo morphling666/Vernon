@@ -1,0 +1,146 @@
+\doxysection{style\+\_\+sheet.\+h}
+\hypertarget{style__sheet_8h_source}{}\label{style__sheet_8h_source}\index{Vernon/arch/ui\_system/style\_sheet.h@{Vernon/arch/ui\_system/style\_sheet.h}}
+\mbox{\hyperlink{style__sheet_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ STYLE\_SHEET\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ STYLE\_SHEET\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{boundbox_8h}{geometry/common/boundbox.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{framebuffer_8h}{render/framebuffer.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <functional>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <optional>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <queue>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <variant>}}
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00013\ }
+\DoxyCodeLine{00014\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{template}\ <\textcolor{keywordtype}{int}\ Dim>\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_a40a4ac7d289473670e7660530fddae81}{Color}}\ =\ Eigen::Vector<int,\ Dim>;}
+\DoxyCodeLine{00017\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_rectangle_a2034eababc1c9266fd8a4cd1d2a882a4}{Rectangle}}(\textcolor{keyword}{const}\ Eigen::Vector2f\ \&v\_min\ =\ Eigen::Vector2f(0,\ 0),}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{const}\ Eigen::Vector2f\ \&v\_max\ =\ Eigen::Vector2f(1,\ 1),\ \textcolor{keywordtype}{float}\ round\ =\ 0.f)}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ :\ \mbox{\hyperlink{struct_vernon_1_1_rectangle_a2707e58784a3b849d5055a92722b1649}{aabb}}(v\_min,\ v\_max),\ \mbox{\hyperlink{struct_vernon_1_1_rectangle_af3c237890acb9f8ea581c2776bcaf6a8}{rounding}}(round)\ \{\}}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_bound_box}{Geometry::BoundBox2f}}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle_a2707e58784a3b849d5055a92722b1649}{aabb}};}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle_af3c237890acb9f8ea581c2776bcaf6a8}{rounding}};}
+\DoxyCodeLine{00023\ \};}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_a8f7588e0165ff35478b06311d6a96cb0}{ScaleFactor}}\ =\ Eigen::Vector2f;}
+\DoxyCodeLine{00026\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_adea6a3817b331cf9433e501cf9abc3ac}{Position}}\ =\ Eigen::Vector2f;}
+\DoxyCodeLine{00027\ }
+\DoxyCodeLine{00028\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_afec959ec6e412d47b9b772573999a2f6}{Color3}}\ =\ \mbox{\hyperlink{namespace_vernon_a40a4ac7d289473670e7660530fddae81}{Color<3>}};}
+\DoxyCodeLine{00029\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ =\ \mbox{\hyperlink{namespace_vernon_a40a4ac7d289473670e7660530fddae81}{Color<4>}};}
+\DoxyCodeLine{00030\ }
+\DoxyCodeLine{00031\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_multi_color}{MultiColor}}\ \{}
+\DoxyCodeLine{00032\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ \mbox{\hyperlink{struct_vernon_1_1_multi_color_a8c11fcb2dcd4567475e76d7599f0f08f}{up\_left}};}
+\DoxyCodeLine{00033\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ \mbox{\hyperlink{struct_vernon_1_1_multi_color_a9451bb8f621178a542dc9f26e0a634de}{up\_right}};}
+\DoxyCodeLine{00034\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ \mbox{\hyperlink{struct_vernon_1_1_multi_color_a4f77bbdc8926f7edf785b5baecb8c979}{bot\_right}};}
+\DoxyCodeLine{00035\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ \mbox{\hyperlink{struct_vernon_1_1_multi_color_a1c9a8f6940798f8b3e7c79d846cbf325}{bot\_left}};}
+\DoxyCodeLine{00036\ \};}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_frame_animation}{FrameAnimation}}\ \{}
+\DoxyCodeLine{00039\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00040\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_frame_animation_a33da45938d19fb8ae5e90ea683759c1a}{FrameAnimation}}()\ \{\}}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_frame_animation_a00ab00c507e3b2bf2346551c98a7a402}{start}}()\ \{\}}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_frame_animation_a7042df2a975e782614e6b3591aebb4e9}{stop}}()\ \{\}}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00045\ \ \ \ \ std::queue<Render::Texture2D>\ \mbox{\hyperlink{class_vernon_1_1_frame_animation_a063049b51fdb041acdf4e4933c0a8789}{frame\_texture}};}
+\DoxyCodeLine{00046\ \};}
+\DoxyCodeLine{00047\ }
+\DoxyCodeLine{00048\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_uri}{Uri}}\ \{}
+\DoxyCodeLine{00049\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_uri_a15a06c2086762982d7eb5697be0961f8}{path}};}
+\DoxyCodeLine{00050\ \};}
+\DoxyCodeLine{00051\ }
+\DoxyCodeLine{00052\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_a9d1de945d4c2d1a2b39a24725426f595}{Image}}\ =\ std::variant<Uri,\ Render::Texture2D>;}
+\DoxyCodeLine{00053\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_plain_text}{PlainText}}\ \{}
+\DoxyCodeLine{00054\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_plain_text_a2c3a6ccf0438c649b530e703e7b7b03c}{content}};}
+\DoxyCodeLine{00055\ \};}
+\DoxyCodeLine{00056\ }
+\DoxyCodeLine{00057\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}};}
+\DoxyCodeLine{00058\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_painter}{Painter}}\ \{}
+\DoxyCodeLine{00059\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00060\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_painter_ad5b900cab4098af3b4f463ddedec807e}{Painter}}();}
+\DoxyCodeLine{00061\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_painter_ad5b900cab4098af3b4f463ddedec807e}{Painter}}(\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ *elem);}
+\DoxyCodeLine{00062\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_painter_a35571616d736a694ca8a965f199165c4}{fillRectColor}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ \&color)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00063\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_painter_a57d56ca7a7bc2287cc909aa082a1bfc4}{fillRectMultiColor}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_multi_color}{MultiColor}}\ \&multicolor)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00064\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_painter_a80af49abbb25ea997aa3063b96bf49a0}{fillRectImage}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Render::Texture2D}}\ \&image)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_painter_ab0d04013111c2f8c5431410d8f7142e2}{fillRectTexture}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect,\ GLuint\ texture\_id)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_painter_afe79b300d0b3d28cfbc7d7b8190bb354}{fillRectText}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect,\ \textcolor{keyword}{const}\ std::string\ \&text)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00067\ }
+\DoxyCodeLine{00068\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00069\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \mbox{\hyperlink{class_vernon_1_1_painter_ae6454639f455eefef675e3d3292bd230}{calcGlobalRectSize}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect)\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00070\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ *\mbox{\hyperlink{class_vernon_1_1_painter_ae7019d4d46d48ee8a0ebf3529b6b2635}{\_element}};}
+\DoxyCodeLine{00071\ \};}
+\DoxyCodeLine{00072\ }
+\DoxyCodeLine{00073\ \textcolor{keyword}{using\ }\mbox{\hyperlink{namespace_vernon_a669769e9c1da7360839e09c46d9a6cd8}{VisualEffectCallback}}\ =\ std::function<void(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_painter}{Painter}}\ \&painter)>;}
+\DoxyCodeLine{00074\ }
+\DoxyCodeLine{00075\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer}{VisualEffectLayer}}\ \{}
+\DoxyCodeLine{00076\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>}
+\DoxyCodeLine{00077\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer_a7c2e9def55310c878734704346473199}{VisualEffectLayer}}(\textcolor{keyword}{const}\ T\ \&layer,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect\ =\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}())\ :\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer_a02b2da40c5cc844baa6602b8e78d2c44}{visual}}(layer),\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer_a52d5804b4862272399e16b331db07a3d}{region}}(rect)\ \{\}}
+\DoxyCodeLine{00078\ \ \ \ \ std::variant<Color4,\ MultiColor,\ Render::Texture2D,\ PlainText,\ VisualEffectCallback>\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer_a02b2da40c5cc844baa6602b8e78d2c44}{visual}};}
+\DoxyCodeLine{00079\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_layer_a52d5804b4862272399e16b331db07a3d}{region}};}
+\DoxyCodeLine{00080\ \};}
+\DoxyCodeLine{00081\ }
+\DoxyCodeLine{00082\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_visual_effect}{VisualEffect}}\ \{}
+\DoxyCodeLine{00083\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00084\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_visual_effect_af965003bfef5cd7a9e4125e0753356d7}{VisualEffect}}()\ \{\}}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a226cf6e8a2a89d57e289f7b3df1b6232}{addColor}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}}\ \&color,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect\ =\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(),\ \textcolor{keywordtype}{int}\ z\_index\ =\ -\/1)\ \{}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_aec7b937c4970f7e9dc8424a678c4d251}{addVisualEffectLayer}}(color,\ rect,\ z\_index);}
+\DoxyCodeLine{00087\ \ \ \ \ \}}
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_accf09027a68c5040ee40e28cd9d80da5}{addMultiColor}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_multi_color}{MultiColor}}\ \&color,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect\ =\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(),\ \textcolor{keywordtype}{int}\ z\_index\ =\ -\/1)\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_aec7b937c4970f7e9dc8424a678c4d251}{addVisualEffectLayer}}(color,\ rect,\ z\_index);}
+\DoxyCodeLine{00090\ \ \ \ \ \}}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_acc4f6705a5abbbdde5d57c9a1b0268e5}{addImage}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{namespace_vernon_a9d1de945d4c2d1a2b39a24725426f595}{Image}}\ \&image,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect\ =\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(),\ \textcolor{keywordtype}{int}\ z\_index\ =\ -\/1);}
+\DoxyCodeLine{00092\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a56ec9579867771ccf52daa0cf8445c47}{addText}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_plain_text}{PlainText}}\ \&text,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect\ =\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(),\ \textcolor{keywordtype}{int}\ z\_index\ =\ -\/1);}
+\DoxyCodeLine{00093\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a42525ac952d2249cb3d7c219f219d184}{addVisualCallback}}(\mbox{\hyperlink{namespace_vernon_a669769e9c1da7360839e09c46d9a6cd8}{VisualEffectCallback}}\ callback,\ \textcolor{keywordtype}{int}\ z\_index\ =\ -\/1);}
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a1ee415d8cca2cf09c69c6062abde2885}{mask}}(\textcolor{keywordtype}{int}\ layer\_id);}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a1eac9a02b374e562c519da1bfc7dc4dd}{unmask}}(\textcolor{keywordtype}{int}\ layer\_id);}
+\DoxyCodeLine{00096\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a87769e6616c336df1ea8168092917b87}{paint}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_painter}{Painter}}\ \&painter);}
+\DoxyCodeLine{00097\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_acfc78d847f60c63e7d6ba22f0447d80d}{clear}}();}
+\DoxyCodeLine{00098\ }
+\DoxyCodeLine{00099\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00100\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_aec7b937c4970f7e9dc8424a678c4d251}{addVisualEffectLayer}}(\textcolor{keyword}{const}\ T\ \&layer,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}\ \&rect\ =\ \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}}(),\ \textcolor{keywordtype}{int}\ z\_index\ =\ -\/1)\ \{}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ layer\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae0000402fc2782642030a50b8eb3a784}{layers}}.size();}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae0000402fc2782642030a50b8eb3a784}{layers}}.emplace\_back(layer,\ rect);}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e}{layer\_depth}}.emplace\_back(\mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{LayerDepth}}\{layer\_id,\ z\_index\});}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae149e6d8d5e641d39aceea4b8c31fbdb}{enabled\_layer}}.emplace\_back(\textcolor{keyword}{true});}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ std::stable\_sort(\mbox{\hyperlink{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e}{layer\_depth}}.begin(),\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e}{layer\_depth}}.end(),}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ [](\textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{LayerDepth}}\ \&left,\ \textcolor{keyword}{const}\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{LayerDepth}}\ \&right)\ \{\ return\ left.depth\ <\ right.depth;\ \});}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ layer\_id;}
+\DoxyCodeLine{00109\ \ \ \ \ \}}
+\DoxyCodeLine{00110\ \ \ \ \ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth}{LayerDepth}}\ \{}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth_ae0c2af1f1188f7d24e26eeedc7d7b447}{layer\_id}};}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_visual_effect_1_1_layer_depth_a6ec90cc69b4ba163d21cc99edc3a5709}{depth}};}
+\DoxyCodeLine{00113\ \ \ \ \ \};}
+\DoxyCodeLine{00114\ \ \ \ \ std::vector<VisualEffectLayer>\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae0000402fc2782642030a50b8eb3a784}{layers}};}
+\DoxyCodeLine{00115\ \ \ \ \ std::vector<LayerDepth>\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_a9582c25f87b5ed35c856681a583ebd5e}{layer\_depth}};}
+\DoxyCodeLine{00116\ \ \ \ \ std::vector<bool>\ \mbox{\hyperlink{class_vernon_1_1_visual_effect_ae149e6d8d5e641d39aceea4b8c31fbdb}{enabled\_layer}};}
+\DoxyCodeLine{00117\ \};}
+\DoxyCodeLine{00118\ }
+\DoxyCodeLine{00119\ \textcolor{keyword}{enum\ class}\ \mbox{\hyperlink{namespace_vernon_a7db3e085be9bfc6a56e8715a101774b6}{SizePolicy}}\ \{\ \mbox{\hyperlink{namespace_vernon_a7db3e085be9bfc6a56e8715a101774b6a4457d440870ad6d42bab9082d9bf9b61}{Fixed}},\ \mbox{\hyperlink{namespace_vernon_a7db3e085be9bfc6a56e8715a101774b6a2ca9469819fb0fb61ff98e914a7ccca0}{Relative}},\ \mbox{\hyperlink{namespace_vernon_a7db3e085be9bfc6a56e8715a101774b6a8098b34f582537833b36b58273c3545b}{Expand}}\ \};}
+\DoxyCodeLine{00120\ }
+\DoxyCodeLine{00121\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_style_sheet}{StyleSheet}}\ \{}
+\DoxyCodeLine{00122\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a6b089e8b2bd259838d859d0e672406d9}{StyleSheet}}()\ \{}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_aa6f66e46c1b5d7ff4061cee3823be5e1}{size\_policy}}\ =\ \mbox{\hyperlink{namespace_vernon_a7db3e085be9bfc6a56e8715a101774b6a2ca9469819fb0fb61ff98e914a7ccca0}{SizePolicy::Relative}};}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a5fb36c56b2f05607c73417d03949f142}{rounding}}\ =\ 0.0;}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a0f049bed2bbce3230e1cd466eefe0a25}{border\_width}}\ =\ 1.0;}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_abef60304ee5507683d8588b4074d7f52}{visible}}\ =\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00127\ \ \ \ \ \}}
+\DoxyCodeLine{00129\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_visual_effect}{VisualEffect}}\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a11a22ef80e34133a26e1e7dffd6a3d8f}{visual}};}
+\DoxyCodeLine{00130\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a7db3e085be9bfc6a56e8715a101774b6}{SizePolicy}}\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_aa6f66e46c1b5d7ff4061cee3823be5e1}{size\_policy}};}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{comment}{//\ customize\ position\ and\ size\ according\ to\ parent\ window}}
+\DoxyCodeLine{00132\ \ \ \ \ std::optional<Eigen::Vector2f>\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a6b4584108e65e711c4e045d0fe34ce42}{position}};}
+\DoxyCodeLine{00133\ \ \ \ \ std::optional<Eigen::Vector2f>\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a774c5746496939e1012d182074a3d33f}{size}};}
+\DoxyCodeLine{00134\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a5fb36c56b2f05607c73417d03949f142}{rounding}};}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_a0f049bed2bbce3230e1cd466eefe0a25}{border\_width}};}
+\DoxyCodeLine{00136\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_style_sheet_abef60304ee5507683d8588b4074d7f52}{visible}};}
+\DoxyCodeLine{00137\ \};}
+\DoxyCodeLine{00138\ }
+\DoxyCodeLine{00139\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00140\ }
+\DoxyCodeLine{00141\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

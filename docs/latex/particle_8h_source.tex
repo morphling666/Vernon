@@ -1,0 +1,38 @@
+\doxysection{particle.\+h}
+\hypertarget{particle_8h_source}{}\label{particle_8h_source}\index{Vernon/physics\_engine/particle.h@{Vernon/physics\_engine/particle.h}}
+\mbox{\hyperlink{particle_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ PARTICLE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ PARTICLE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{physics__material_8h}{physics\_material.h}}"{}}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }PhysicsEngine\ \{}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle}{Particle}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_physics_material}{PhysicsMaterial}}\ \{}
+\DoxyCodeLine{00012\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00013\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aa2dd3b225f8e81b6fd31bff887b4cfff}{Particle}}();}
+\DoxyCodeLine{00014\ \ \ \ \ std::shared\_ptr<PhysicsMaterial>\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a40c3123d0ae62398726dc46a19bb979c}{clone}}()\textcolor{keyword}{\ const\ override\ }\{\ \textcolor{keywordflow}{return}\ std::make\_shared<Particle>(*\textcolor{keyword}{this});\ \}}
+\DoxyCodeLine{00015\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_adea21ef756456c3eb3db9a30ff703ff9}{update}}(\textcolor{keywordtype}{float}\ delta\_t)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a78db0a4b6ed99b28d43bb1b0d89764c0}{mass}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aabfe62051155e71b3cbf4285e32e53e7}{\_mass}};\ \}}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{float}\ \&\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a2c76efc630189e2668014ea5751016eb}{mass}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aabfe62051155e71b3cbf4285e32e53e7}{\_mass}};\ \}}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a095f16684b35b2c76ec694979a7cea30}{addForce}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&force)\ \{\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a18ca8d72963e5d0bafd9e19718745c15}{\_force}}\ +=\ force;\ \}}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aafc3f31f16991ce8b2d95c2a0c277f0f}{setForce}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&force)\ \{\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a18ca8d72963e5d0bafd9e19718745c15}{\_force}}\ =\ force;\ \}}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_aabfe62051155e71b3cbf4285e32e53e7}{\_mass}};}
+\DoxyCodeLine{00023\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a1e9e38c1a7152b512b248604bbc5fbb6}{\_position}};}
+\DoxyCodeLine{00024\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a944768ce88fdc65c6995bb1aa9b7f81a}{\_velocity}};}
+\DoxyCodeLine{00025\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a90f59d395c7ed67d9b4486454d1fde69}{\_accelerate}};}
+\DoxyCodeLine{00026\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_particle_a18ca8d72963e5d0bafd9e19718745c15}{\_force}};}
+\DoxyCodeLine{00027\ \};}
+\DoxyCodeLine{00028\ }
+\DoxyCodeLine{00029\ \}\ \textcolor{comment}{//\ namespace\ PhysicsEngine}}
+\DoxyCodeLine{00030\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

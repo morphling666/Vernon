@@ -1,0 +1,172 @@
+\doxysection{ui\+\_\+material\+\_\+editor.\+h}
+\hypertarget{ui__material__editor_8h_source}{}\label{ui__material__editor_8h_source}\index{Vernon/ui\_material\_editor.h@{Vernon/ui\_material\_editor.h}}
+\mbox{\hyperlink{ui__material__editor_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{comment}{/********************************************************************************}}
+\DoxyCodeLine{00002\ \textcolor{comment}{**\ Form\ generated\ from\ reading\ UI\ file\ 'material\_editor.ui'}}
+\DoxyCodeLine{00003\ \textcolor{comment}{**}}
+\DoxyCodeLine{00004\ \textcolor{comment}{**\ Created\ by:\ Qt\ User\ Interface\ Compiler\ version\ 6.5.2}}
+\DoxyCodeLine{00005\ \textcolor{comment}{**}}
+\DoxyCodeLine{00006\ \textcolor{comment}{**\ WARNING!\ All\ changes\ made\ in\ this\ file\ will\ be\ lost\ when\ recompiling\ UI\ file!}}
+\DoxyCodeLine{00007\ \textcolor{comment}{********************************************************************************/}}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#ifndef\ UI\_MATERIAL\_EDITOR\_H}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#define\ UI\_MATERIAL\_EDITOR\_H}}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{editor__widget_8h}{editor/material\_editor/editor\_widget.h}}"{}}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{material__widget_8h}{editor/material\_editor/material\_widget.h}}"{}}}
+\DoxyCodeLine{00014\ \textcolor{preprocessor}{\#include\ <QtCore/QVariant>}}
+\DoxyCodeLine{00015\ \textcolor{preprocessor}{\#include\ <QtGui/QAction>}}
+\DoxyCodeLine{00016\ \textcolor{preprocessor}{\#include\ <QtWidgets/QApplication>}}
+\DoxyCodeLine{00017\ \textcolor{preprocessor}{\#include\ <QtWidgets/QGridLayout>}}
+\DoxyCodeLine{00018\ \textcolor{preprocessor}{\#include\ <QtWidgets/QMainWindow>}}
+\DoxyCodeLine{00019\ \textcolor{preprocessor}{\#include\ <QtWidgets/QMenu>}}
+\DoxyCodeLine{00020\ \textcolor{preprocessor}{\#include\ <QtWidgets/QMenuBar>}}
+\DoxyCodeLine{00021\ \textcolor{preprocessor}{\#include\ <QtWidgets/QStatusBar>}}
+\DoxyCodeLine{00022\ \textcolor{preprocessor}{\#include\ <QtWidgets/QTabWidget>}}
+\DoxyCodeLine{00023\ \textcolor{preprocessor}{\#include\ <QtWidgets/QToolBar>}}
+\DoxyCodeLine{00024\ \textcolor{preprocessor}{\#include\ <QtWidgets/QWidget>}}
+\DoxyCodeLine{00025\ }
+\DoxyCodeLine{00026\ QT\_BEGIN\_NAMESPACE}
+\DoxyCodeLine{00027\ }
+\DoxyCodeLine{00028\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_ui___material_editor}{Ui\_MaterialEditor}}\ \{}
+\DoxyCodeLine{00029\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00030\ \ \ \ \ QAction\ *\mbox{\hyperlink{class_ui___material_editor_a9c6e0c52f82449c774990bd845e82fb5}{actionsave}};}
+\DoxyCodeLine{00031\ \ \ \ \ QAction\ *\mbox{\hyperlink{class_ui___material_editor_a8dcef399853b9bd922e93dc9032d5678}{actionpreview}};}
+\DoxyCodeLine{00032\ \ \ \ \ QAction\ *\mbox{\hyperlink{class_ui___material_editor_ab22ba2ead6bb29dce4453cd7d5f44c08}{actionOpen}};}
+\DoxyCodeLine{00033\ \ \ \ \ QAction\ *\mbox{\hyperlink{class_ui___material_editor_aaf0d508124c5b4474bda54ae56c77a35}{actioncompile}};}
+\DoxyCodeLine{00034\ \ \ \ \ QWidget\ *\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}};}
+\DoxyCodeLine{00035\ \ \ \ \ QGridLayout\ *\mbox{\hyperlink{class_ui___material_editor_a2805ca323fbf1788f61f089b860636c8}{gridLayout\_2}};}
+\DoxyCodeLine{00036\ \ \ \ \ QGridLayout\ *\mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}};}
+\DoxyCodeLine{00037\ \ \ \ \ \mbox{\hyperlink{class_material_widget}{MaterialWidget}}\ *\mbox{\hyperlink{class_ui___material_editor_a7032b90cc0499ab9bc511a989e1f7c2f}{dispaly\_panel}};}
+\DoxyCodeLine{00038\ \ \ \ \ QTabWidget\ *\mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}};}
+\DoxyCodeLine{00039\ \ \ \ \ QWidget\ *\mbox{\hyperlink{class_ui___material_editor_ae6c4172e20a587c847cfde9f507b0964}{tab\_1}};}
+\DoxyCodeLine{00040\ \ \ \ \ QWidget\ *\mbox{\hyperlink{class_ui___material_editor_af2f58612227fa35a535cd6aa486da976}{tab\_2}};}
+\DoxyCodeLine{00041\ \ \ \ \ \mbox{\hyperlink{class_editor_widget}{EditorWidget}}\ *\mbox{\hyperlink{class_ui___material_editor_a18d37db3612dc9836da7690f1d1dedb7}{edit\_panel}};}
+\DoxyCodeLine{00042\ \ \ \ \ QTabWidget\ *\mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}};}
+\DoxyCodeLine{00043\ \ \ \ \ QWidget\ *\mbox{\hyperlink{class_ui___material_editor_a0e30b289ea8ca53f1ab73c242897fc43}{tab\_3}};}
+\DoxyCodeLine{00044\ \ \ \ \ QWidget\ *\mbox{\hyperlink{class_ui___material_editor_a3389f8baf9ea5b7716438cadf1e9e7f8}{tab\_4}};}
+\DoxyCodeLine{00045\ \ \ \ \ QMenuBar\ *\mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}};}
+\DoxyCodeLine{00046\ \ \ \ \ QMenu\ *\mbox{\hyperlink{class_ui___material_editor_adfeccdc70521a49839d31632006821c5}{menuFile}};}
+\DoxyCodeLine{00047\ \ \ \ \ QStatusBar\ *\mbox{\hyperlink{class_ui___material_editor_a41104e23eb0b012e56f1ba01987f11e5}{statusbar}};}
+\DoxyCodeLine{00048\ \ \ \ \ QToolBar\ *\mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}};}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_ui___material_editor_aa6e15a095ae9a39ac2b000723916a5cd}{setupUi}}(QMainWindow\ *\mbox{\hyperlink{class_material_editor}{MaterialEditor}})\ \{}
+\DoxyCodeLine{00051\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>objectName().isEmpty())}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>setObjectName(\textcolor{stringliteral}{"{}MaterialEditor"{}});}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>resize(899,\ 600);}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a9c6e0c52f82449c774990bd845e82fb5}{actionsave}}\ =\ \textcolor{keyword}{new}\ QAction(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a9c6e0c52f82449c774990bd845e82fb5}{actionsave}}-\/>setObjectName(\textcolor{stringliteral}{"{}actionsave"{}});}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a8dcef399853b9bd922e93dc9032d5678}{actionpreview}}\ =\ \textcolor{keyword}{new}\ QAction(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a8dcef399853b9bd922e93dc9032d5678}{actionpreview}}-\/>setObjectName(\textcolor{stringliteral}{"{}actionpreview"{}});}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ab22ba2ead6bb29dce4453cd7d5f44c08}{actionOpen}}\ =\ \textcolor{keyword}{new}\ QAction(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ab22ba2ead6bb29dce4453cd7d5f44c08}{actionOpen}}-\/>setObjectName(\textcolor{stringliteral}{"{}actionOpen"{}});}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaf0d508124c5b4474bda54ae56c77a35}{actioncompile}}\ =\ \textcolor{keyword}{new}\ QAction(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaf0d508124c5b4474bda54ae56c77a35}{actioncompile}}-\/>setObjectName(\textcolor{stringliteral}{"{}actioncompile"{}});}
+\DoxyCodeLine{00062\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}}\ =\ \textcolor{keyword}{new}\ QWidget(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00063\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}}-\/>setObjectName(\textcolor{stringliteral}{"{}centralwidget"{}});}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a2805ca323fbf1788f61f089b860636c8}{gridLayout\_2}}\ =\ \textcolor{keyword}{new}\ QGridLayout(\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}});}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a2805ca323fbf1788f61f089b860636c8}{gridLayout\_2}}-\/>setObjectName(\textcolor{stringliteral}{"{}gridLayout\_2"{}});}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}}\ =\ \textcolor{keyword}{new}\ QGridLayout();}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}}-\/>setObjectName(\textcolor{stringliteral}{"{}gridLayout"{}});}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a7032b90cc0499ab9bc511a989e1f7c2f}{dispaly\_panel}}\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_material_widget}{MaterialWidget}}(\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}});}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a7032b90cc0499ab9bc511a989e1f7c2f}{dispaly\_panel}}-\/>setObjectName(\textcolor{stringliteral}{"{}dispaly\_panel"{}});}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ QSizePolicy\ sizePolicy(QSizePolicy::Preferred,\ QSizePolicy::Preferred);}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ sizePolicy.setHorizontalStretch(1);}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ sizePolicy.setVerticalStretch(0);}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ sizePolicy.setHeightForWidth(\mbox{\hyperlink{class_ui___material_editor_a7032b90cc0499ab9bc511a989e1f7c2f}{dispaly\_panel}}-\/>sizePolicy().hasHeightForWidth());}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a7032b90cc0499ab9bc511a989e1f7c2f}{dispaly\_panel}}-\/>setSizePolicy(sizePolicy);}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}}-\/>addWidget(\mbox{\hyperlink{class_ui___material_editor_a7032b90cc0499ab9bc511a989e1f7c2f}{dispaly\_panel}},\ 0,\ 0,\ 1,\ 1);}
+\DoxyCodeLine{00077\ }
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}\ =\ \textcolor{keyword}{new}\ QTabWidget(\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}});}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>setObjectName(\textcolor{stringliteral}{"{}property\_panel"{}});}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ sizePolicy.setHeightForWidth(\mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>sizePolicy().hasHeightForWidth());}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>setSizePolicy(sizePolicy);}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ae6c4172e20a587c847cfde9f507b0964}{tab\_1}}\ =\ \textcolor{keyword}{new}\ QWidget();}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ae6c4172e20a587c847cfde9f507b0964}{tab\_1}}-\/>setObjectName(\textcolor{stringliteral}{"{}tab\_1"{}});}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>addTab(\mbox{\hyperlink{class_ui___material_editor_ae6c4172e20a587c847cfde9f507b0964}{tab\_1}},\ QString());}
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_af2f58612227fa35a535cd6aa486da976}{tab\_2}}\ =\ \textcolor{keyword}{new}\ QWidget();}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_af2f58612227fa35a535cd6aa486da976}{tab\_2}}-\/>setObjectName(\textcolor{stringliteral}{"{}tab\_2"{}});}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>addTab(\mbox{\hyperlink{class_ui___material_editor_af2f58612227fa35a535cd6aa486da976}{tab\_2}},\ QString());}
+\DoxyCodeLine{00088\ }
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}}-\/>addWidget(\mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}},\ 1,\ 0,\ 1,\ 1);}
+\DoxyCodeLine{00090\ }
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a18d37db3612dc9836da7690f1d1dedb7}{edit\_panel}}\ =\ \textcolor{keyword}{new}\ \mbox{\hyperlink{class_editor_widget}{EditorWidget}}(\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}});}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a18d37db3612dc9836da7690f1d1dedb7}{edit\_panel}}-\/>setObjectName(\textcolor{stringliteral}{"{}edit\_panel"{}});}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ QSizePolicy\ sizePolicy1(QSizePolicy::Preferred,\ QSizePolicy::Preferred);}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ sizePolicy1.setHorizontalStretch(3);}
+\DoxyCodeLine{00095\ \ \ \ \ \ \ \ \ sizePolicy1.setVerticalStretch(0);}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ sizePolicy1.setHeightForWidth(\mbox{\hyperlink{class_ui___material_editor_a18d37db3612dc9836da7690f1d1dedb7}{edit\_panel}}-\/>sizePolicy().hasHeightForWidth());}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a18d37db3612dc9836da7690f1d1dedb7}{edit\_panel}}-\/>setSizePolicy(sizePolicy1);}
+\DoxyCodeLine{00098\ }
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}}-\/>addWidget(\mbox{\hyperlink{class_ui___material_editor_a18d37db3612dc9836da7690f1d1dedb7}{edit\_panel}},\ 0,\ 1,\ 2,\ 1);}
+\DoxyCodeLine{00100\ }
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}\ =\ \textcolor{keyword}{new}\ QTabWidget(\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}});}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>setObjectName(\textcolor{stringliteral}{"{}control\_panel"{}});}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ sizePolicy.setHeightForWidth(\mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>sizePolicy().hasHeightForWidth());}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>setSizePolicy(sizePolicy);}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a0e30b289ea8ca53f1ab73c242897fc43}{tab\_3}}\ =\ \textcolor{keyword}{new}\ QWidget();}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a0e30b289ea8ca53f1ab73c242897fc43}{tab\_3}}-\/>setObjectName(\textcolor{stringliteral}{"{}tab\_3"{}});}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>addTab(\mbox{\hyperlink{class_ui___material_editor_a0e30b289ea8ca53f1ab73c242897fc43}{tab\_3}},\ QString());}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a3389f8baf9ea5b7716438cadf1e9e7f8}{tab\_4}}\ =\ \textcolor{keyword}{new}\ QWidget();}
+\DoxyCodeLine{00109\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a3389f8baf9ea5b7716438cadf1e9e7f8}{tab\_4}}-\/>setObjectName(\textcolor{stringliteral}{"{}tab\_4"{}});}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>addTab(\mbox{\hyperlink{class_ui___material_editor_a3389f8baf9ea5b7716438cadf1e9e7f8}{tab\_4}},\ QString());}
+\DoxyCodeLine{00111\ }
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}}-\/>addWidget(\mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}},\ 0,\ 2,\ 2,\ 1);}
+\DoxyCodeLine{00113\ }
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a2805ca323fbf1788f61f089b860636c8}{gridLayout\_2}}-\/>addLayout(\mbox{\hyperlink{class_ui___material_editor_a64af84808ff4c7bf65d06f35ade74099}{gridLayout}},\ 0,\ 0,\ 1,\ 1);}
+\DoxyCodeLine{00115\ }
+\DoxyCodeLine{00116\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>setCentralWidget(\mbox{\hyperlink{class_ui___material_editor_af0728f99eca70c4e32335e984dce474c}{centralwidget}});}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}}\ =\ \textcolor{keyword}{new}\ QMenuBar(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00118\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}}-\/>setObjectName(\textcolor{stringliteral}{"{}menubar"{}});}
+\DoxyCodeLine{00119\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}}-\/>setGeometry(QRect(0,\ 0,\ 899,\ 24));}
+\DoxyCodeLine{00120\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_adfeccdc70521a49839d31632006821c5}{menuFile}}\ =\ \textcolor{keyword}{new}\ QMenu(\mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}});}
+\DoxyCodeLine{00121\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_adfeccdc70521a49839d31632006821c5}{menuFile}}-\/>setObjectName(\textcolor{stringliteral}{"{}menuFile"{}});}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>setMenuBar(\mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}});}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a41104e23eb0b012e56f1ba01987f11e5}{statusbar}}\ =\ \textcolor{keyword}{new}\ QStatusBar(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a41104e23eb0b012e56f1ba01987f11e5}{statusbar}}-\/>setObjectName(\textcolor{stringliteral}{"{}statusbar"{}});}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>setStatusBar(\mbox{\hyperlink{class_ui___material_editor_a41104e23eb0b012e56f1ba01987f11e5}{statusbar}});}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}}\ =\ \textcolor{keyword}{new}\ QToolBar(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}}-\/>setObjectName(\textcolor{stringliteral}{"{}toolBar"{}});}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>addToolBar(Qt::TopToolBarArea,\ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}});}
+\DoxyCodeLine{00129\ }
+\DoxyCodeLine{00130\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ace9dcd69a5c3883b683b9868d9c4d752}{menubar}}-\/>addAction(\mbox{\hyperlink{class_ui___material_editor_adfeccdc70521a49839d31632006821c5}{menuFile}}-\/>menuAction());}
+\DoxyCodeLine{00131\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_adfeccdc70521a49839d31632006821c5}{menuFile}}-\/>addAction(\mbox{\hyperlink{class_ui___material_editor_ab22ba2ead6bb29dce4453cd7d5f44c08}{actionOpen}});}
+\DoxyCodeLine{00132\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}}-\/>addAction(\mbox{\hyperlink{class_ui___material_editor_a9c6e0c52f82449c774990bd845e82fb5}{actionsave}});}
+\DoxyCodeLine{00133\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}}-\/>addAction(\mbox{\hyperlink{class_ui___material_editor_a8dcef399853b9bd922e93dc9032d5678}{actionpreview}});}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}}-\/>addAction(\mbox{\hyperlink{class_ui___material_editor_aaf0d508124c5b4474bda54ae56c77a35}{actioncompile}});}
+\DoxyCodeLine{00135\ }
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a16b8fa115d0f629ca01224b45a593735}{retranslateUi}}(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00137\ }
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ QMetaObject::connectSlotsByName(\mbox{\hyperlink{class_material_editor}{MaterialEditor}});}
+\DoxyCodeLine{00139\ \ \ \ \ \}\ \textcolor{comment}{//\ setupUi}}
+\DoxyCodeLine{00140\ }
+\DoxyCodeLine{00141\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_ui___material_editor_a16b8fa115d0f629ca01224b45a593735}{retranslateUi}}(QMainWindow\ *\mbox{\hyperlink{class_material_editor}{MaterialEditor}})\ \{}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_material_editor}{MaterialEditor}}-\/>setWindowTitle(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}Material\ Editor"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a9c6e0c52f82449c774990bd845e82fb5}{actionsave}}-\/>setText(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}save"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a8dcef399853b9bd922e93dc9032d5678}{actionpreview}}-\/>setText(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}preview"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_ab22ba2ead6bb29dce4453cd7d5f44c08}{actionOpen}}-\/>setText(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}Open"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaf0d508124c5b4474bda54ae56c77a35}{actioncompile}}-\/>setText(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}compile"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00147\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>setTabText(\mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>indexOf(\mbox{\hyperlink{class_ui___material_editor_ae6c4172e20a587c847cfde9f507b0964}{tab\_1}}),}
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}Tab\ 1"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>setTabText(\mbox{\hyperlink{class_ui___material_editor_abc8bc522fe887560d401a62a8e5449a4}{property\_panel}}-\/>indexOf(\mbox{\hyperlink{class_ui___material_editor_af2f58612227fa35a535cd6aa486da976}{tab\_2}}),}
+\DoxyCodeLine{00150\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}Tab\ 2"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00151\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>setTabText(\mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>indexOf(\mbox{\hyperlink{class_ui___material_editor_a0e30b289ea8ca53f1ab73c242897fc43}{tab\_3}}),}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}Tab\ 1"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>setTabText(\mbox{\hyperlink{class_ui___material_editor_a69d2156af14dc28a9bd8f05dc4a912f3}{control\_panel}}-\/>indexOf(\mbox{\hyperlink{class_ui___material_editor_a3389f8baf9ea5b7716438cadf1e9e7f8}{tab\_4}}),}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}Tab\ 2"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_adfeccdc70521a49839d31632006821c5}{menuFile}}-\/>setTitle(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}File"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_ui___material_editor_aaa6afdd100f474bbc87efa8265eb0aa3}{toolBar}}-\/>setWindowTitle(QCoreApplication::translate(\textcolor{stringliteral}{"{}MaterialEditor"{}},\ \textcolor{stringliteral}{"{}toolBar"{}},\ \textcolor{keyword}{nullptr}));}
+\DoxyCodeLine{00157\ \ \ \ \ \}\ \textcolor{comment}{//\ retranslateUi}}
+\DoxyCodeLine{00158\ \};}
+\DoxyCodeLine{00159\ }
+\DoxyCodeLine{00160\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_ui}{Ui}}\ \{}
+\DoxyCodeLine{00161\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_ui_1_1_material_editor}{MaterialEditor}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_ui___material_editor}{Ui\_MaterialEditor}}\ \{\};}
+\DoxyCodeLine{00162\ \}\ \textcolor{comment}{//\ namespace\ Ui}}
+\DoxyCodeLine{00163\ }
+\DoxyCodeLine{00164\ QT\_END\_NAMESPACE}
+\DoxyCodeLine{00165\ }
+\DoxyCodeLine{00166\ \textcolor{preprocessor}{\#endif\ }\textcolor{comment}{//\ UI\_MATERIAL\_EDITOR\_H}}
+
+\end{DoxyCode}

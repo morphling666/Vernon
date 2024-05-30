@@ -1,0 +1,56 @@
+\doxysection{Vernon/render/material/material.h File Reference}
+\hypertarget{material_8h}{}\label{material_8h}\index{Vernon/render/material/material.h@{Vernon/render/material/material.h}}
+{\ttfamily \#include "{}macro.\+h"{}}\newline
+{\ttfamily \#include "{}reflection/reflection.\+h"{}}\newline
+{\ttfamily \#include "{}render/render\+\_\+pass.\+h"{}}\newline
+{\ttfamily \#include "{}render/texture.\+h"{}}\newline
+{\ttfamily \#include "{}utils/sample\+\_\+algorithm.\+h"{}}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_render_1_1_normal_distribution_function}{Vernon\+::\+Render\+::\+Normal\+Distribution\+Function}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_render_1_1_g_g_x}{Vernon\+::\+Render\+::\+GGX}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_microfacet_b_r_d_f}{Vernon\+::\+Render\+::\+Microfacet\+BRDF}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_disney_b_r_d_f}{Vernon\+::\+Render\+::\+Disney\+BRDF}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Vernon\+::\+Render\+::\+Material}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material}{Vernon\+::\+Render\+::\+Blinn\+Phong\+Material}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_p_b_r_material}{Vernon\+::\+Render\+::\+PBRMaterial}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_material_library}{Vernon\+::\+Render\+::\+Material\+Library}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_render}{Vernon\+::\+Render}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9}{Vernon\+::\+Render\+::\+Material\+Type}} \{ \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9a17dd7700482ca669de3c13dfac18a2b8}{Vernon\+::\+Render\+::\+GENERIC\+\_\+\+MATERIAL}}
+, \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9a577607f76ad8b8037bc0031390a2e5b6}{Vernon\+::\+Render\+::\+BLINPHONG\+\_\+\+MATERIAL}}
+, \mbox{\hyperlink{namespace_vernon_1_1_render_aa062fe4bdc6f8ddcc5fb4ec4c70c86c9a1a8e9d6b277c309bb6712d3b1aece081}{Vernon\+::\+Render\+::\+PBR\+\_\+\+MATERIAL}}
+ \}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{namespace_vernon_a1cebbfa48e0f4e5939ec18a41923a03a}{Vernon\+::\+FIELD}} (Ni, \mbox{\hyperlink{class_vernon_1_1_render_1_1_blinn_phong_material}{Render\+::\+Blinn\+Phong\+Material}}, \mbox{\hyperlink{namespace_vernon_a4dd724bd696d59de536b55c19291eca7}{PROPERTY}}("{}Range Value"{}, \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.\+001, 10.\+0)), \mbox{\hyperlink{namespace_vernon_a4dd724bd696d59de536b55c19291eca7}{PROPERTY}}("{}Hint"{}, "{}optical density"{})) FIELD(shininess
+\item 
+\mbox{\hyperlink{namespace_vernon_ab149fb7945c6e2471dc62ebf93e3f38b}{Vernon\+::\+PROPERTY}} ("{}Range value"{}, \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.\+0, 1000.\+0))
+\item 
+\mbox{\hyperlink{namespace_vernon_af8f60f1ca44928accc3b8a8da2c87418}{Vernon\+::\+PROPERTY}} ("{}Hint"{}, "{}focus of specular"{})) \mbox{\hyperlink{namespace_vernon_a8caf44e15379bc1ffa540c01973ced3f}{FIELD}}(d
+\item 
+\mbox{\hyperlink{namespace_vernon_afc45a4aa0fc4df29829981730f983770}{Vernon\+::\+PROPERTY}} ("{}Range value"{}, \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.\+0, 1.\+0))
+\item 
+\mbox{\hyperlink{namespace_vernon_a1f17363232686ce7bfb79928d2e16a4f}{Vernon\+::\+PROPERTY}} ("{}Hint"{}, "{}dissolve factor"{})) \mbox{\hyperlink{namespace_vernon_a8caf44e15379bc1ffa540c01973ced3f}{FIELD}}(illum
+\item 
+\mbox{\hyperlink{namespace_vernon_ac647070a120285d0851615d8a6a43c7c}{Vernon\+::\+PROPERTY}} ("{}List value"{}, \mbox{\hyperlink{struct_vernon_1_1_range}{Range}}(0.\+0, 1.\+0))
+\end{DoxyCompactItemize}

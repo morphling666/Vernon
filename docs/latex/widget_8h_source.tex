@@ -1,0 +1,28 @@
+\doxysection{widget.\+h}
+\hypertarget{widget_8h_source}{}\label{widget_8h_source}\index{Vernon/arch/ui\_system/widget.h@{Vernon/arch/ui\_system/widget.h}}
+\mbox{\hyperlink{widget_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ WIDGET\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ WIDGET\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{ui__element_8h}{ui\_element.h}}"{}}}
+\DoxyCodeLine{00005\ }
+\DoxyCodeLine{00006\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_widget}{Widget}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00010\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_widget_a2d5201be9e47a9132b813c037db8f374}{Widget}}(\textcolor{keyword}{const}\ std::string\ \&name);}
+\DoxyCodeLine{00011\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a561376bdb931ef063895c420b05a4211}{UIElementHandle}}\ \mbox{\hyperlink{class_vernon_1_1_widget_a8b68df88bfd76f4b0ebe9e1cea79efa5}{buildChildElement}}(\textcolor{keyword}{const}\ std::shared\_ptr<UIElement>\ \&element);}
+\DoxyCodeLine{00012\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_widget_a384770a6b81d58cfcd6b51f332ae8557}{begin}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_widget_a6c4fe3cf999712edad0a3dacab675ef7}{end}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00014\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_widget_a6503cf7891a57310e158ec01e655972c}{closeChildren}}();}
+\DoxyCodeLine{00015\ }
+\DoxyCodeLine{00016\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00017\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_widget_aeb2fb233659b06a9985a6550aece1fe2}{\_name}};}
+\DoxyCodeLine{00018\ \};}
+\DoxyCodeLine{00019\ }
+\DoxyCodeLine{00020\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00022\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}
