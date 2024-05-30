@@ -120,9 +120,6 @@ if (${EDITOR})
         target_link_libraries(Editor PRIVATE VCore)
         qt_finalize_executable(Editor)
     endif()
-# elseif(APPLE)
-#     target_link_libraries(Vernon PUBLIC ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw)
-    # message("${OpenGLLIB}, ${CocoaLIB}, ${IOKitLIB}, ${CoreVideoLIB}")
 endif()
 
 if (WIN32)
@@ -130,7 +127,6 @@ if (WIN32)
                         opencv_features2d4 opencv_flann4 opencv_highgui4 opencv_imgcodecs4
                         opencv_imgproc4 opencv_ml4 opencv_objdetect4 opencv_photo4
                         opencv_stitching4 opencv_video4 opencv_videoio4
-                        external arch wrapper render geometry physics_engine robotics
     )
     # set_target_properties(Vernon PROPERTIES WIN32_EXECUTABLE TRUE)
     set_target_properties(VCore PROPERTIES
@@ -139,9 +135,6 @@ if (WIN32)
         VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     )
 elseif(APPLE)
-    # target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
-    #                     external arch wrapper render geometry physics_engine robotics
-    # )
     target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
@@ -157,7 +150,7 @@ add_subdirectory(applications/game)
 # add_subdirectory(applications/robot_simulator)
 
 # create target for Makefile, eg. make lib, make game and etc.
-add_custom_target(lib DEPENDS VCore)
+add_custom_target(lib DEPENDS VCore jsoncpp_lib jsoncpp_static jsoncpp_object)
 add_custom_target(game DEPENDS Game)
 # add_custom_target(robot_sim DEPENDS robot_simulator)
 
@@ -172,5 +165,6 @@ add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
+add_custom_target(tests DEPENDS jsontestrunner_exe xmltest jsoncpp_test UtilsUnitTests ReflectionUnitTests
+    LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
 
