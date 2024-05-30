@@ -241,7 +241,7 @@ void MainWindow::destroy() {
 DockSpace::DockSpace() : UIElement() {}
 
 void DockSpace::begin() {
-    dock_id = ImGui::DockSpaceOverViewport(ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+    dock_id = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
     // ImGui::DockSpace(ImGui::GetID("Test"), ImVec2(0, 0), ImGuiDockNodeFlags_PassthruCentralNode);
     updateElementPos();
     updateElementSize();
