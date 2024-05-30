@@ -1,0 +1,219 @@
+\doxysection{Vernon\+::Joint Struct Reference}
+\hypertarget{struct_vernon_1_1_joint}{}\label{struct_vernon_1_1_joint}\index{Vernon::Joint@{Vernon::Joint}}
+
+
+{\ttfamily \#include $<$skin.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_joint_a49e92c04ccb13748c18b945f35b43d97}{Joint}} ()
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_joint_a6173633e294e69bd4e9108edc3edae1e}{Joint}} (int index, const Eigen\+::\+Matrix4f \&mat)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_joint_ad942d181af11c726681a623c7c923177}{Joint}} (int index, const Eigen\+::\+Matrix4f \&mat, const Eigen\+::\+Matrix4f \&invmat)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_joint_af6a80cb67b80ca2ad1a790a04d3695bc}{Joint}} (const \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \&joint)
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \& \mbox{\hyperlink{struct_vernon_1_1_joint_a30b0a807dc53ca24586bcba776f8eed7}{operator=}} (const \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \&joint)
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_a026e788e6e21b6c19e80e8526502a898}{TRS}} ()
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_a95f538207978691f8542c40ad2805d76}{set\+Scale}} (const Eigen\+::\+Matrix4f \&s)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_a2f27cfb4a0c1db1b6595bad6c52f6096}{set\+Translation}} (const Eigen\+::\+Matrix4f \&t)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_a5f3d563751d816de6d88171c96c83c82}{set\+Rotation}} (const Eigen\+::\+Matrix4f \&r)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_a8ef755acbf3f9610e0553e5d40283381}{set\+Transform}} (const Eigen\+::\+Matrix4f \&trans, \mbox{\hyperlink{namespace_vernon_a2f08a000c3baf9bf8b89dc8bb1631a86}{Transform\+Type}} type)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_aeec9413baceaacb9695aaa52edfae1e7}{Scale}} (const Eigen\+::\+Matrix4f \&s)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_a9c29cb14220ff6343f2ab16326f88ff0}{Translation}} (const Eigen\+::\+Matrix4f \&t)
+\item 
+void \mbox{\hyperlink{struct_vernon_1_1_joint_ad831abba40b53585c47f7ce8fa4cd1fd}{Rotation}} (const Eigen\+::\+Matrix4f \&r)
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_ad6039b38246c5e903d5ded822aa7d86a}{calc\+Joint\+Matrix}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::vector$<$ \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{struct_vernon_1_1_joint_aba5432325c047c8027c2895b06bcc14d}{children}}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1_joint_a2cbea6a8b58cf738986bc4e3658326d0}{parent}}
+\item 
+int \mbox{\hyperlink{struct_vernon_1_1_joint_a2b4c11ea3a63c060248d025fdcfeab61}{node\+\_\+index}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_af271ada295cf28790c20f4c15ad2e29d}{translation}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_a9592cb1efe33c914c49efaae05c15db2}{rotation}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_af0d7cf38c0f37d08fb2a3c339675c051}{scale}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_a98cb7fa31ab1eaa01ada788fa448333d}{transform}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_a5a1cb14aeb20e12a77ee12cd957c4c68}{joint\+Matrix}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_a222cdbe132be20a6fccdd830cc5be06f}{bind\+Matrix}}
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{struct_vernon_1_1_joint_a9b66f74e13427f2ccd70df42106898aa}{inv\+Bind\+Matrix}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{struct_vernon_1_1_joint_a49e92c04ccb13748c18b945f35b43d97}\index{Vernon::Joint@{Vernon::Joint}!Joint@{Joint}}
+\index{Joint@{Joint}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Joint()}{Joint()}\hspace{0.1cm}{\footnotesize\ttfamily [1/4]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a49e92c04ccb13748c18b945f35b43d97} 
+Vernon\+::\+Joint\+::\+Joint (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a6173633e294e69bd4e9108edc3edae1e}\index{Vernon::Joint@{Vernon::Joint}!Joint@{Joint}}
+\index{Joint@{Joint}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Joint()}{Joint()}\hspace{0.1cm}{\footnotesize\ttfamily [2/4]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a6173633e294e69bd4e9108edc3edae1e} 
+Vernon\+::\+Joint\+::\+Joint (\begin{DoxyParamCaption}\item[{int}]{index}{, }\item[{const Eigen\+::\+Matrix4f \&}]{mat}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_ad942d181af11c726681a623c7c923177}\index{Vernon::Joint@{Vernon::Joint}!Joint@{Joint}}
+\index{Joint@{Joint}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Joint()}{Joint()}\hspace{0.1cm}{\footnotesize\ttfamily [3/4]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_ad942d181af11c726681a623c7c923177} 
+Vernon\+::\+Joint\+::\+Joint (\begin{DoxyParamCaption}\item[{int}]{index}{, }\item[{const Eigen\+::\+Matrix4f \&}]{mat}{, }\item[{const Eigen\+::\+Matrix4f \&}]{invmat}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_af6a80cb67b80ca2ad1a790a04d3695bc}\index{Vernon::Joint@{Vernon::Joint}!Joint@{Joint}}
+\index{Joint@{Joint}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Joint()}{Joint()}\hspace{0.1cm}{\footnotesize\ttfamily [4/4]}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_af6a80cb67b80ca2ad1a790a04d3695bc} 
+Vernon\+::\+Joint\+::\+Joint (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \&}]{joint}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{struct_vernon_1_1_joint_ad6039b38246c5e903d5ded822aa7d86a}\index{Vernon::Joint@{Vernon::Joint}!calcJointMatrix@{calcJointMatrix}}
+\index{calcJointMatrix@{calcJointMatrix}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{calcJointMatrix()}{calcJointMatrix()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_ad6039b38246c5e903d5ded822aa7d86a} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::calc\+Joint\+Matrix (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a30b0a807dc53ca24586bcba776f8eed7}\index{Vernon::Joint@{Vernon::Joint}!operator=@{operator=}}
+\index{operator=@{operator=}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{operator=()}{operator=()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a30b0a807dc53ca24586bcba776f8eed7} 
+\mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \& Vernon\+::\+Joint\+::operator= (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \&}]{joint}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_ad831abba40b53585c47f7ce8fa4cd1fd}\index{Vernon::Joint@{Vernon::Joint}!Rotation@{Rotation}}
+\index{Rotation@{Rotation}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Rotation()}{Rotation()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_ad831abba40b53585c47f7ce8fa4cd1fd} 
+void Vernon\+::\+Joint\+::\+Rotation (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{r}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_aeec9413baceaacb9695aaa52edfae1e7}\index{Vernon::Joint@{Vernon::Joint}!Scale@{Scale}}
+\index{Scale@{Scale}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Scale()}{Scale()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_aeec9413baceaacb9695aaa52edfae1e7} 
+void Vernon\+::\+Joint\+::\+Scale (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{s}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a5f3d563751d816de6d88171c96c83c82}\index{Vernon::Joint@{Vernon::Joint}!setRotation@{setRotation}}
+\index{setRotation@{setRotation}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{setRotation()}{setRotation()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a5f3d563751d816de6d88171c96c83c82} 
+void Vernon\+::\+Joint\+::set\+Rotation (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{r}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a95f538207978691f8542c40ad2805d76}\index{Vernon::Joint@{Vernon::Joint}!setScale@{setScale}}
+\index{setScale@{setScale}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{setScale()}{setScale()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a95f538207978691f8542c40ad2805d76} 
+void Vernon\+::\+Joint\+::set\+Scale (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{s}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a8ef755acbf3f9610e0553e5d40283381}\index{Vernon::Joint@{Vernon::Joint}!setTransform@{setTransform}}
+\index{setTransform@{setTransform}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{setTransform()}{setTransform()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a8ef755acbf3f9610e0553e5d40283381} 
+void Vernon\+::\+Joint\+::set\+Transform (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{trans}{, }\item[{\mbox{\hyperlink{namespace_vernon_a2f08a000c3baf9bf8b89dc8bb1631a86}{Transform\+Type}}}]{type}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a2f27cfb4a0c1db1b6595bad6c52f6096}\index{Vernon::Joint@{Vernon::Joint}!setTranslation@{setTranslation}}
+\index{setTranslation@{setTranslation}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{setTranslation()}{setTranslation()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a2f27cfb4a0c1db1b6595bad6c52f6096} 
+void Vernon\+::\+Joint\+::set\+Translation (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{t}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a9c29cb14220ff6343f2ab16326f88ff0}\index{Vernon::Joint@{Vernon::Joint}!Translation@{Translation}}
+\index{Translation@{Translation}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{Translation()}{Translation()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a9c29cb14220ff6343f2ab16326f88ff0} 
+void Vernon\+::\+Joint\+::\+Translation (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Matrix4f \&}]{t}{}\end{DoxyParamCaption})}
+
+\Hypertarget{struct_vernon_1_1_joint_a026e788e6e21b6c19e80e8526502a898}\index{Vernon::Joint@{Vernon::Joint}!TRS@{TRS}}
+\index{TRS@{TRS}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{TRS()}{TRS()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a026e788e6e21b6c19e80e8526502a898} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::\+TRS (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1_joint_a222cdbe132be20a6fccdd830cc5be06f}\index{Vernon::Joint@{Vernon::Joint}!bindMatrix@{bindMatrix}}
+\index{bindMatrix@{bindMatrix}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{bindMatrix}{bindMatrix}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a222cdbe132be20a6fccdd830cc5be06f} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::bind\+Matrix}
+
+\Hypertarget{struct_vernon_1_1_joint_aba5432325c047c8027c2895b06bcc14d}\index{Vernon::Joint@{Vernon::Joint}!children@{children}}
+\index{children@{children}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{children}{children}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_aba5432325c047c8027c2895b06bcc14d} 
+std\+::vector$<$\mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}} \texorpdfstring{$\ast$}{*}$>$ Vernon\+::\+Joint\+::children}
+
+\Hypertarget{struct_vernon_1_1_joint_a9b66f74e13427f2ccd70df42106898aa}\index{Vernon::Joint@{Vernon::Joint}!invBindMatrix@{invBindMatrix}}
+\index{invBindMatrix@{invBindMatrix}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{invBindMatrix}{invBindMatrix}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a9b66f74e13427f2ccd70df42106898aa} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::inv\+Bind\+Matrix}
+
+\Hypertarget{struct_vernon_1_1_joint_a5a1cb14aeb20e12a77ee12cd957c4c68}\index{Vernon::Joint@{Vernon::Joint}!jointMatrix@{jointMatrix}}
+\index{jointMatrix@{jointMatrix}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{jointMatrix}{jointMatrix}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a5a1cb14aeb20e12a77ee12cd957c4c68} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::joint\+Matrix}
+
+\Hypertarget{struct_vernon_1_1_joint_a2b4c11ea3a63c060248d025fdcfeab61}\index{Vernon::Joint@{Vernon::Joint}!node\_index@{node\_index}}
+\index{node\_index@{node\_index}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{node\_index}{node\_index}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a2b4c11ea3a63c060248d025fdcfeab61} 
+int Vernon\+::\+Joint\+::node\+\_\+index}
+
+\Hypertarget{struct_vernon_1_1_joint_a2cbea6a8b58cf738986bc4e3658326d0}\index{Vernon::Joint@{Vernon::Joint}!parent@{parent}}
+\index{parent@{parent}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{parent}{parent}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a2cbea6a8b58cf738986bc4e3658326d0} 
+\mbox{\hyperlink{struct_vernon_1_1_joint}{Joint}}\texorpdfstring{$\ast$}{*} Vernon\+::\+Joint\+::parent}
+
+\Hypertarget{struct_vernon_1_1_joint_a9592cb1efe33c914c49efaae05c15db2}\index{Vernon::Joint@{Vernon::Joint}!rotation@{rotation}}
+\index{rotation@{rotation}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{rotation}{rotation}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a9592cb1efe33c914c49efaae05c15db2} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::rotation}
+
+\Hypertarget{struct_vernon_1_1_joint_af0d7cf38c0f37d08fb2a3c339675c051}\index{Vernon::Joint@{Vernon::Joint}!scale@{scale}}
+\index{scale@{scale}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{scale}{scale}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_af0d7cf38c0f37d08fb2a3c339675c051} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::scale}
+
+\Hypertarget{struct_vernon_1_1_joint_a98cb7fa31ab1eaa01ada788fa448333d}\index{Vernon::Joint@{Vernon::Joint}!transform@{transform}}
+\index{transform@{transform}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{transform}{transform}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_a98cb7fa31ab1eaa01ada788fa448333d} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::transform}
+
+\Hypertarget{struct_vernon_1_1_joint_af271ada295cf28790c20f4c15ad2e29d}\index{Vernon::Joint@{Vernon::Joint}!translation@{translation}}
+\index{translation@{translation}!Vernon::Joint@{Vernon::Joint}}
+\doxysubsubsection{\texorpdfstring{translation}{translation}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1_joint_af271ada295cf28790c20f4c15ad2e29d} 
+Eigen\+::\+Matrix4f Vernon\+::\+Joint\+::translation}
+
+
+
+The documentation for this struct was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/mesh/\mbox{\hyperlink{skin_8h}{skin.\+h}}\item 
+Vernon/geometry/mesh/\mbox{\hyperlink{skin_8cpp}{skin.\+cpp}}\end{DoxyCompactItemize}

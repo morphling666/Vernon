@@ -1,0 +1,347 @@
+\doxysection{Vernon\+::Coordinate\+Componentor Class Reference}
+\hypertarget{class_vernon_1_1_coordinate_componentor}{}\label{class_vernon_1_1_coordinate_componentor}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+
+
+{\ttfamily \#include $<$coordinate.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a719a0239db43720af32d215003ae80d9}{Coordinate\+Componentor}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}sc=nullptr)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a6a01516224c7719b1b53434152423c71}{set\+Transform}} (const \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \&transform, bool fixed)
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ade247d21ae628efa7aee21e67d9a29a4}{get\+Transform}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_aa2d2dc436ce9173a9936d099bb052ed2}{update\+Origin}} (const Eigen\+::\+Vector3f \&o)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a6bfe65b705babc5d3d125d2f3e0f87c3}{add\+To\+Scene}} (\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}sc)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab83aa81cc9ae7351ff2c043840312ba0}{render}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a110978a7cd18bfc3a5e1ac818e3eee18}{highlight\+Hit\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&ray)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a5aab89c7eb8b6de4061c641477e63baa}{reset\+Status}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_aec0b3b19b2cb58204c75dc04206ed0db}{reset\+Coordinate}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7a728d281292852a6c0dfaf51bea6be7}{switch\+Component\+Mode}} (\mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{Coordinate\+Mode}} mod)
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a2c2c29ec09647927173b5e5b45594513}{to\+Rotation\+Matrix}} ()
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a574ff736808e4c8f576811175328968d}{update\+Move}} (const Eigen\+::\+Vector2f \&screen\+\_\+offset)
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a9b7ad16c13e00e0f69a0642e61c35ac6}{update\+Scale}} (const Eigen\+::\+Vector2f \&screen\+\_\+offset)
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a92e582d68792c206964cd5e36fb8fdd9}{update\+Rotate}} (const Eigen\+::\+Vector2f \&screen\+\_\+offset)
+\item 
+Eigen\+::\+Matrix4f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_aee0ba33e4ad3e7520116fd8283aad2ad}{update\+Position}} (const Eigen\+::\+Vector2f \&screen\+\_\+offset)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a4d993990525dde400a512ea1a4fdf618}{update\+Active\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&ray)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ac478e38b07880f3c23db9a7ff655f097}{cube\+\_\+center}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a66cf2038dd448b33f037296865af64ac}{cube\+\_\+x}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab987807fcbf92cc12ee314867dbf7e63}{cube\+\_\+y}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a44538c7c83e7159ef9cfc533fed4e1dc}{cube\+\_\+z}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a69f959c34d2c68b4dfdd8886c2d8466a}{scale\+\_\+x}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a935890755c7048fc699fc3ed687d1fbb}{scale\+\_\+y}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a6e138554f72d2e0c1d49b169986129b2}{scale\+\_\+z}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry\+::\+Coordinate\+Mover}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a96144955369f4d57120da4587a6cc038}{move\+\_\+x}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry\+::\+Coordinate\+Mover}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab1c87bdacb9a88f76484f60b98002447}{move\+\_\+y}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry\+::\+Coordinate\+Mover}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abbf0572d3c0a4f4852bde5c4574c2d00}{move\+\_\+z}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry\+::\+Coordinate\+Rotator}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ac27d84e2a05b0be5c40c1469ca7f8385}{rotate\+\_\+x}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry\+::\+Coordinate\+Rotator}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a3ba4c7b87b025a7dfca5196258949921}{rotate\+\_\+y}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry\+::\+Coordinate\+Rotator}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ad779d82b3288933b1ad82588042de773}{rotate\+\_\+z}}
+\item 
+\mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{Coordinate\+Mode}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a43a7ee56f05ffe0cac061e3862b54d5f}{mode}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a949038841708e4854ac03884a5f644aa}{ref\+\_\+coord}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abffd974882e555b0993ec4891f187b94}{origin}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_abd26eb83ffbb19e0cd1f4af93c817f8f}{coord\+\_\+x}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ab33e1a651f9db232d276df7a990e8dc7}{coord\+\_\+y}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7378dbaaf168a504536e61146f96d193}{coord\+\_\+z}}
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a4ff2ced6d0a63872757520484438d316}{is\+\_\+fixed}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a7d8960e50565b1e82b9c394a8ac0da2b}{scene}} = NULL
+\item 
+\mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{Coordinate\+Active\+Component}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a41e7c3315e99c9c635a1b59280e30103}{active\+\_\+component}} = \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\+\_\+\+NONE}}
+\item 
+\mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{Coordinate\+Active\+Component}} \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_ae3976734574f1a82de4eb3caebc478fb}{hit\+\_\+component}} = \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\+\_\+\+NONE}}
+\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_coordinate_componentor_a87d50697418e84e2220fc525c139bb86}{coord\+\_\+scale\+\_\+vec}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a719a0239db43720af32d215003ae80d9}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!CoordinateComponentor@{CoordinateComponentor}}
+\index{CoordinateComponentor@{CoordinateComponentor}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{CoordinateComponentor()}{CoordinateComponentor()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a719a0239db43720af32d215003ae80d9} 
+Vernon\+::\+Coordinate\+Componentor\+::\+Coordinate\+Componentor (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{sc}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a6bfe65b705babc5d3d125d2f3e0f87c3}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!addToScene@{addToScene}}
+\index{addToScene@{addToScene}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{addToScene()}{addToScene()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a6bfe65b705babc5d3d125d2f3e0f87c3} 
+void Vernon\+::\+Coordinate\+Componentor\+::add\+To\+Scene (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}} \texorpdfstring{$\ast$}{*}}]{sc}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ade247d21ae628efa7aee21e67d9a29a4}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!getTransform@{getTransform}}
+\index{getTransform@{getTransform}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{getTransform()}{getTransform()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ade247d21ae628efa7aee21e67d9a29a4} 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} Vernon\+::\+Coordinate\+Componentor\+::get\+Transform (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a110978a7cd18bfc3a5e1ac818e3eee18}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!highlightHitComponent@{highlightHitComponent}}
+\index{highlightHitComponent@{highlightHitComponent}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{highlightHitComponent()}{highlightHitComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a110978a7cd18bfc3a5e1ac818e3eee18} 
+void Vernon\+::\+Coordinate\+Componentor\+::highlight\+Hit\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&}]{ray}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ab83aa81cc9ae7351ff2c043840312ba0}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!render@{render}}
+\index{render@{render}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{render()}{render()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ab83aa81cc9ae7351ff2c043840312ba0} 
+void Vernon\+::\+Coordinate\+Componentor\+::render (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_aec0b3b19b2cb58204c75dc04206ed0db}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!resetCoordinate@{resetCoordinate}}
+\index{resetCoordinate@{resetCoordinate}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{resetCoordinate()}{resetCoordinate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_aec0b3b19b2cb58204c75dc04206ed0db} 
+void Vernon\+::\+Coordinate\+Componentor\+::reset\+Coordinate (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a5aab89c7eb8b6de4061c641477e63baa}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!resetStatus@{resetStatus}}
+\index{resetStatus@{resetStatus}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{resetStatus()}{resetStatus()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a5aab89c7eb8b6de4061c641477e63baa} 
+void Vernon\+::\+Coordinate\+Componentor\+::reset\+Status (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a6a01516224c7719b1b53434152423c71}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!setTransform@{setTransform}}
+\index{setTransform@{setTransform}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{setTransform()}{setTransform()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a6a01516224c7719b1b53434152423c71} 
+void Vernon\+::\+Coordinate\+Componentor\+::set\+Transform (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} \&}]{transform}{, }\item[{bool}]{fixed}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a7a728d281292852a6c0dfaf51bea6be7}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!switchComponentMode@{switchComponentMode}}
+\index{switchComponentMode@{switchComponentMode}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{switchComponentMode()}{switchComponentMode()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a7a728d281292852a6c0dfaf51bea6be7} 
+void Vernon\+::\+Coordinate\+Componentor\+::switch\+Component\+Mode (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{Coordinate\+Mode}}}]{mod}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a2c2c29ec09647927173b5e5b45594513}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!toRotationMatrix@{toRotationMatrix}}
+\index{toRotationMatrix@{toRotationMatrix}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{toRotationMatrix()}{toRotationMatrix()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a2c2c29ec09647927173b5e5b45594513} 
+Eigen\+::\+Matrix4f Vernon\+::\+Coordinate\+Componentor\+::to\+Rotation\+Matrix (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a4d993990525dde400a512ea1a4fdf618}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!updateActiveComponent@{updateActiveComponent}}
+\index{updateActiveComponent@{updateActiveComponent}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{updateActiveComponent()}{updateActiveComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a4d993990525dde400a512ea1a4fdf618} 
+void Vernon\+::\+Coordinate\+Componentor\+::update\+Active\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_geometry_a30ba8839d9626c4df7e77ad4563599d7}{Geometry\+::\+Ray3f}} \&}]{ray}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a574ff736808e4c8f576811175328968d}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!updateMove@{updateMove}}
+\index{updateMove@{updateMove}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{updateMove()}{updateMove()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a574ff736808e4c8f576811175328968d} 
+Eigen\+::\+Matrix4f Vernon\+::\+Coordinate\+Componentor\+::update\+Move (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector2f \&}]{screen\+\_\+offset}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_aa2d2dc436ce9173a9936d099bb052ed2}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!updateOrigin@{updateOrigin}}
+\index{updateOrigin@{updateOrigin}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{updateOrigin()}{updateOrigin()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_aa2d2dc436ce9173a9936d099bb052ed2} 
+void Vernon\+::\+Coordinate\+Componentor\+::update\+Origin (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector3f \&}]{o}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_aee0ba33e4ad3e7520116fd8283aad2ad}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!updatePosition@{updatePosition}}
+\index{updatePosition@{updatePosition}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{updatePosition()}{updatePosition()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_aee0ba33e4ad3e7520116fd8283aad2ad} 
+Eigen\+::\+Matrix4f Vernon\+::\+Coordinate\+Componentor\+::update\+Position (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector2f \&}]{screen\+\_\+offset}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a92e582d68792c206964cd5e36fb8fdd9}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!updateRotate@{updateRotate}}
+\index{updateRotate@{updateRotate}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{updateRotate()}{updateRotate()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a92e582d68792c206964cd5e36fb8fdd9} 
+Eigen\+::\+Matrix4f Vernon\+::\+Coordinate\+Componentor\+::update\+Rotate (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector2f \&}]{screen\+\_\+offset}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a9b7ad16c13e00e0f69a0642e61c35ac6}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!updateScale@{updateScale}}
+\index{updateScale@{updateScale}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{updateScale()}{updateScale()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a9b7ad16c13e00e0f69a0642e61c35ac6} 
+Eigen\+::\+Matrix4f Vernon\+::\+Coordinate\+Componentor\+::update\+Scale (\begin{DoxyParamCaption}\item[{const Eigen\+::\+Vector2f \&}]{screen\+\_\+offset}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a41e7c3315e99c9c635a1b59280e30103}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!active\_component@{active\_component}}
+\index{active\_component@{active\_component}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{active\_component}{active\_component}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a41e7c3315e99c9c635a1b59280e30103} 
+\mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{Coordinate\+Active\+Component}} Vernon\+::\+Coordinate\+Componentor\+::active\+\_\+component = \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\+\_\+\+NONE}}}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a87d50697418e84e2220fc525c139bb86}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!coord\_scale\_vec@{coord\_scale\_vec}}
+\index{coord\_scale\_vec@{coord\_scale\_vec}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{coord\_scale\_vec}{coord\_scale\_vec}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a87d50697418e84e2220fc525c139bb86} 
+Eigen\+::\+Vector3f Vernon\+::\+Coordinate\+Componentor\+::coord\+\_\+scale\+\_\+vec}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_abd26eb83ffbb19e0cd1f4af93c817f8f}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!coord\_x@{coord\_x}}
+\index{coord\_x@{coord\_x}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{coord\_x}{coord\_x}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_abd26eb83ffbb19e0cd1f4af93c817f8f} 
+Eigen\+::\+Vector3f Vernon\+::\+Coordinate\+Componentor\+::coord\+\_\+x}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ab33e1a651f9db232d276df7a990e8dc7}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!coord\_y@{coord\_y}}
+\index{coord\_y@{coord\_y}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{coord\_y}{coord\_y}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ab33e1a651f9db232d276df7a990e8dc7} 
+Eigen\+::\+Vector3f Vernon\+::\+Coordinate\+Componentor\+::coord\+\_\+y}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a7378dbaaf168a504536e61146f96d193}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!coord\_z@{coord\_z}}
+\index{coord\_z@{coord\_z}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{coord\_z}{coord\_z}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a7378dbaaf168a504536e61146f96d193} 
+Eigen\+::\+Vector3f Vernon\+::\+Coordinate\+Componentor\+::coord\+\_\+z}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ac478e38b07880f3c23db9a7ff655f097}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!cube\_center@{cube\_center}}
+\index{cube\_center@{cube\_center}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{cube\_center}{cube\_center}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ac478e38b07880f3c23db9a7ff655f097} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::cube\+\_\+center}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a66cf2038dd448b33f037296865af64ac}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!cube\_x@{cube\_x}}
+\index{cube\_x@{cube\_x}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{cube\_x}{cube\_x}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a66cf2038dd448b33f037296865af64ac} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::cube\+\_\+x}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ab987807fcbf92cc12ee314867dbf7e63}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!cube\_y@{cube\_y}}
+\index{cube\_y@{cube\_y}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{cube\_y}{cube\_y}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ab987807fcbf92cc12ee314867dbf7e63} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::cube\+\_\+y}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a44538c7c83e7159ef9cfc533fed4e1dc}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!cube\_z@{cube\_z}}
+\index{cube\_z@{cube\_z}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{cube\_z}{cube\_z}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a44538c7c83e7159ef9cfc533fed4e1dc} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::cube\+\_\+z}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ae3976734574f1a82de4eb3caebc478fb}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!hit\_component@{hit\_component}}
+\index{hit\_component@{hit\_component}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{hit\_component}{hit\_component}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ae3976734574f1a82de4eb3caebc478fb} 
+\mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72}{Coordinate\+Active\+Component}} Vernon\+::\+Coordinate\+Componentor\+::hit\+\_\+component = \mbox{\hyperlink{namespace_vernon_a1ebbc4c41c4f30cbc1a320aa45ee4c72a1b09bcb82428fdbac5debe49e2bfe8df}{COMPONENT\+\_\+\+NONE}}}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a4ff2ced6d0a63872757520484438d316}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!is\_fixed@{is\_fixed}}
+\index{is\_fixed@{is\_fixed}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{is\_fixed}{is\_fixed}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a4ff2ced6d0a63872757520484438d316} 
+bool Vernon\+::\+Coordinate\+Componentor\+::is\+\_\+fixed}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a43a7ee56f05ffe0cac061e3862b54d5f}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!mode@{mode}}
+\index{mode@{mode}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{mode}{mode}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a43a7ee56f05ffe0cac061e3862b54d5f} 
+\mbox{\hyperlink{namespace_vernon_a1ca799df6435445805cfd912b63ca2d4}{Coordinate\+Mode}} Vernon\+::\+Coordinate\+Componentor\+::mode}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a96144955369f4d57120da4587a6cc038}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!move\_x@{move\_x}}
+\index{move\_x@{move\_x}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{move\_x}{move\_x}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a96144955369f4d57120da4587a6cc038} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry\+::\+Coordinate\+Mover}} Vernon\+::\+Coordinate\+Componentor\+::move\+\_\+x}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ab1c87bdacb9a88f76484f60b98002447}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!move\_y@{move\_y}}
+\index{move\_y@{move\_y}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{move\_y}{move\_y}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ab1c87bdacb9a88f76484f60b98002447} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry\+::\+Coordinate\+Mover}} Vernon\+::\+Coordinate\+Componentor\+::move\+\_\+y}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_abbf0572d3c0a4f4852bde5c4574c2d00}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!move\_z@{move\_z}}
+\index{move\_z@{move\_z}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{move\_z}{move\_z}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_abbf0572d3c0a4f4852bde5c4574c2d00} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_mover}{Geometry\+::\+Coordinate\+Mover}} Vernon\+::\+Coordinate\+Componentor\+::move\+\_\+z}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_abffd974882e555b0993ec4891f187b94}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!origin@{origin}}
+\index{origin@{origin}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{origin}{origin}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_abffd974882e555b0993ec4891f187b94} 
+Eigen\+::\+Vector3f Vernon\+::\+Coordinate\+Componentor\+::origin}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a949038841708e4854ac03884a5f644aa}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!ref\_coord@{ref\_coord}}
+\index{ref\_coord@{ref\_coord}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{ref\_coord}{ref\_coord}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a949038841708e4854ac03884a5f644aa} 
+\mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Utils\+::\+Transformf}} Vernon\+::\+Coordinate\+Componentor\+::ref\+\_\+coord}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ac27d84e2a05b0be5c40c1469ca7f8385}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!rotate\_x@{rotate\_x}}
+\index{rotate\_x@{rotate\_x}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{rotate\_x}{rotate\_x}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ac27d84e2a05b0be5c40c1469ca7f8385} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry\+::\+Coordinate\+Rotator}} Vernon\+::\+Coordinate\+Componentor\+::rotate\+\_\+x}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a3ba4c7b87b025a7dfca5196258949921}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!rotate\_y@{rotate\_y}}
+\index{rotate\_y@{rotate\_y}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{rotate\_y}{rotate\_y}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a3ba4c7b87b025a7dfca5196258949921} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry\+::\+Coordinate\+Rotator}} Vernon\+::\+Coordinate\+Componentor\+::rotate\+\_\+y}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_ad779d82b3288933b1ad82588042de773}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!rotate\_z@{rotate\_z}}
+\index{rotate\_z@{rotate\_z}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{rotate\_z}{rotate\_z}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_ad779d82b3288933b1ad82588042de773} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_rotator}{Geometry\+::\+Coordinate\+Rotator}} Vernon\+::\+Coordinate\+Componentor\+::rotate\+\_\+z}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a69f959c34d2c68b4dfdd8886c2d8466a}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!scale\_x@{scale\_x}}
+\index{scale\_x@{scale\_x}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{scale\_x}{scale\_x}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a69f959c34d2c68b4dfdd8886c2d8466a} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::scale\+\_\+x}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a935890755c7048fc699fc3ed687d1fbb}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!scale\_y@{scale\_y}}
+\index{scale\_y@{scale\_y}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{scale\_y}{scale\_y}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a935890755c7048fc699fc3ed687d1fbb} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::scale\+\_\+y}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a6e138554f72d2e0c1d49b169986129b2}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!scale\_z@{scale\_z}}
+\index{scale\_z@{scale\_z}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{scale\_z}{scale\_z}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a6e138554f72d2e0c1d49b169986129b2} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_coordinate_scaler}{Geometry\+::\+Coordinate\+Scaler}} Vernon\+::\+Coordinate\+Componentor\+::scale\+\_\+z}
+
+\Hypertarget{class_vernon_1_1_coordinate_componentor_a7d8960e50565b1e82b9c394a8ac0da2b}\index{Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}!scene@{scene}}
+\index{scene@{scene}!Vernon::CoordinateComponentor@{Vernon::CoordinateComponentor}}
+\doxysubsubsection{\texorpdfstring{scene}{scene}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_coordinate_componentor_a7d8960e50565b1e82b9c394a8ac0da2b} 
+\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\texorpdfstring{$\ast$}{*} Vernon\+::\+Coordinate\+Componentor\+::scene = NULL}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/\mbox{\hyperlink{coordinate_8h}{coordinate.\+h}}\item 
+Vernon/geometry/\mbox{\hyperlink{coordinate_8cpp}{coordinate.\+cpp}}\end{DoxyCompactItemize}

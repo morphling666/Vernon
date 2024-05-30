@@ -1,0 +1,135 @@
+\doxysection{opengl\+\_\+wrapper.\+h}
+\hypertarget{opengl__wrapper_8h_source}{}\label{opengl__wrapper_8h_source}\index{Vernon/wrapper/rust/opengl\_wrapper.h@{Vernon/wrapper/rust/opengl\_wrapper.h}}
+\mbox{\hyperlink{opengl__wrapper_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ OPENGL\_WRAPPER\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ OPENGL\_WRAPPER\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{common_8h}{common.h}}"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{comment}{//\ void\ glGenBuffers(GLsizei\ n,\ GLuint\ *buffers);}}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{comment}{//\ void\ glBufferData(GLenum\ target,\ GLsizeiptr\ size,\ void\ *data,\ GLenum\ usage);}}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{comment}{//\ void\ glBindBuffer(GLenum\ target,\ GLuint\ buffer);}}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{comment}{//\ void\ glDeleteBuffers(GLsizei\ n,\ const\ GLuint\ *buffers);}}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{comment}{//\ void\ glGenVertexArrays(GLsizei\ n,\ GLuint\ *arrays);}}
+\DoxyCodeLine{00018\ }
+\DoxyCodeLine{00019\ \textcolor{comment}{//\ void\ glBindVertexArray(GLuint\ array);}}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \textcolor{comment}{//\ void\ glVertexAttribPointer(GLuint\ index,\ GLint\ size,\ GLenum\ type,\ GLboolean\ normalized,\ GLsizei\ stride,}}
+\DoxyCodeLine{00022\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ const\ GLvoid\ *pointer);}}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \textcolor{comment}{//\ void\ glEnableVertexAttribArray(GLuint\ index);}}
+\DoxyCodeLine{00025\ }
+\DoxyCodeLine{00026\ \textcolor{comment}{//\ void\ glDeleteVertexArrays(GLsizei\ n,\ const\ GLuint\ *arrays);}}
+\DoxyCodeLine{00027\ }
+\DoxyCodeLine{00028\ \textcolor{comment}{//\ void\ glDrawBuffers(GLsizei\ n,\ const\ GLenum\ *bufs);}}
+\DoxyCodeLine{00029\ }
+\DoxyCodeLine{00030\ \textcolor{comment}{//\ void\ glDrawArrays(GLenum\ mode,\ GLint\ first,\ GLsizei\ count);}}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{comment}{//\ void\ glDrawElements(GLenum\ mode,\ GLsizei\ count,\ GLenum\ type,\ const\ GLvoid\ *indices);}}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{comment}{//\ void\ glGenFramebuffers(GLsizei\ n,\ GLuint\ *framebuffers);}}
+\DoxyCodeLine{00035\ }
+\DoxyCodeLine{00036\ \textcolor{comment}{//\ void\ glBindFramebuffer(GLenum\ target,\ GLuint\ framebuffer);}}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ \textcolor{comment}{//\ void\ glFramebufferTexture(GLenum\ target,\ GLenum\ attachment,\ GLuint\ texture,\ GLint\ level);}}
+\DoxyCodeLine{00039\ }
+\DoxyCodeLine{00040\ \textcolor{comment}{//\ GLenum\ glCheckFramebufferStatus(GLenum\ target);}}
+\DoxyCodeLine{00041\ }
+\DoxyCodeLine{00042\ \textcolor{comment}{//\ void\ glDeleteFramebuffers(GLsizei\ n,\ const\ GLuint\ *framebuffers);}}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{comment}{//\ void\ glGenRenderbuffers(GLsizei\ n,\ GLuint\ *renderbuffers);}}
+\DoxyCodeLine{00045\ }
+\DoxyCodeLine{00046\ \textcolor{comment}{//\ void\ glBindRenderbuffer(GLenum\ target,\ GLuint\ renderbuffer);}}
+\DoxyCodeLine{00047\ }
+\DoxyCodeLine{00048\ \textcolor{comment}{//\ void\ glRenderbufferStorage(GLenum\ target,\ GLenum\ internalformat,\ GLsizei\ width,\ GLsizei\ height);}}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \textcolor{comment}{//\ void\ glFramebufferRenderbuffer(GLenum\ target,\ GLenum\ attachment,\ GLenum\ renderbuffertarget,}}
+\DoxyCodeLine{00051\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ GLuint\ renderbuffer);}}
+\DoxyCodeLine{00052\ }
+\DoxyCodeLine{00053\ \textcolor{comment}{//\ void\ glDeleteRenderbuffers(GLsizei\ n,\ const\ GLuint\ *renderbuffers);}}
+\DoxyCodeLine{00054\ }
+\DoxyCodeLine{00055\ \textcolor{comment}{//\ void\ glGenerateMipmap(GLenum\ target);}}
+\DoxyCodeLine{00056\ }
+\DoxyCodeLine{00057\ \textcolor{comment}{//\ void\ glGenTextures(GLsizei\ n,\ GLuint\ *textures);}}
+\DoxyCodeLine{00058\ }
+\DoxyCodeLine{00059\ \textcolor{comment}{//\ void\ glDeleteTextures(GLsizei\ n,\ const\ GLuint\ *textures);}}
+\DoxyCodeLine{00060\ }
+\DoxyCodeLine{00061\ \textcolor{comment}{//\ void\ glActiveTexture(GLenum\ texture);}}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00063\ \textcolor{comment}{//\ void\ glBindTexture(GLenum\ target,\ GLuint\ texture);}}
+\DoxyCodeLine{00064\ }
+\DoxyCodeLine{00065\ \textcolor{comment}{//\ void\ glTexImage1D(GLenum\ target,\ GLint\ level,\ GLint\ internalformat,\ GLsizei\ width,\ GLint\ border,}}
+\DoxyCodeLine{00066\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ GLenum\ format,\ GLenum\ type,\ const\ GLvoid\ *pixels);}}
+\DoxyCodeLine{00067\ }
+\DoxyCodeLine{00068\ \textcolor{comment}{//\ void\ glTexImage2D(GLenum\ target,\ GLint\ level,\ GLint\ internalformat,\ GLsizei\ width,\ GLsizei\ height,}}
+\DoxyCodeLine{00069\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ GLint\ border,\ GLenum\ format,\ GLenum\ type,\ const\ GLvoid\ *pixels);}}
+\DoxyCodeLine{00070\ }
+\DoxyCodeLine{00071\ \textcolor{comment}{//\ void\ glTexImage3D(GLenum\ target,\ GLint\ level,\ GLint\ internalformat,\ GLsizei\ width,\ GLsizei\ height,}}
+\DoxyCodeLine{00072\ \textcolor{comment}{//\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ GLsizei\ depth,\ GLint\ border,\ GLenum\ format,\ GLenum\ type,\ const\ GLvoid\ *pixels);}}
+\DoxyCodeLine{00073\ }
+\DoxyCodeLine{00074\ \textcolor{comment}{//\ void\ glTexParameteri(GLenum\ target,\ GLenum\ pname,\ GLint\ param);}}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \textcolor{comment}{//\ void\ glViewport(GLint\ x,\ GLint\ y,\ GLsizei\ width,\ GLsizei\ height);}}
+\DoxyCodeLine{00077\ }
+\DoxyCodeLine{00078\ \textcolor{comment}{//\ GLint\ glGetUniformLocation(GLuint\ program,\ const\ GLchar\ *name);}}
+\DoxyCodeLine{00079\ }
+\DoxyCodeLine{00080\ \textcolor{comment}{//\ void\ glUniformMatrix4fv(GLint\ location,\ GLsizei\ count,\ GLboolean\ transpose,\ const\ GLfloat\ *value);}}
+\DoxyCodeLine{00081\ }
+\DoxyCodeLine{00082\ \textcolor{comment}{//\ GLuint\ glGetUniformBlockIndex(GLuint\ program,\ const\ GLchar\ *uniformBlockName);}}
+\DoxyCodeLine{00083\ }
+\DoxyCodeLine{00084\ \textcolor{comment}{//\ void\ glUniformBlockBinding(GLuint\ program,\ GLuint\ uniformBlockIndex,\ GLuint\ uniformBlockBinding);}}
+\DoxyCodeLine{00085\ }
+\DoxyCodeLine{00086\ \textcolor{comment}{//\ void\ glUniform4fv(GLint\ location,\ GLsizei\ count,\ const\ GLfloat\ *value);}}
+\DoxyCodeLine{00087\ }
+\DoxyCodeLine{00088\ \textcolor{comment}{//\ void\ glUniform3fv(GLint\ location,\ GLsizei\ count,\ const\ GLfloat\ *value);}}
+\DoxyCodeLine{00089\ }
+\DoxyCodeLine{00090\ \textcolor{comment}{//\ void\ glUniform2fv(GLint\ location,\ GLsizei\ count,\ const\ GLfloat\ *value);}}
+\DoxyCodeLine{00091\ }
+\DoxyCodeLine{00092\ \textcolor{comment}{//\ void\ glUniform1fv(GLint\ location,\ GLsizei\ count,\ const\ GLfloat\ *value);}}
+\DoxyCodeLine{00093\ }
+\DoxyCodeLine{00094\ \textcolor{comment}{//\ void\ glUniform1iv(GLint\ location,\ GLsizei\ count,\ const\ GLint\ *value);}}
+\DoxyCodeLine{00095\ }
+\DoxyCodeLine{00096\ \textcolor{comment}{//\ void\ glBlendFunc(GLenum\ sfactor,\ GLenum\ dfactor);}}
+\DoxyCodeLine{00097\ }
+\DoxyCodeLine{00098\ \textcolor{comment}{//\ void\ glDepthFunc(GLenum\ func);}}
+\DoxyCodeLine{00099\ }
+\DoxyCodeLine{00100\ \textcolor{comment}{//\ void\ glClearColor(GLfloat\ red,\ GLfloat\ green,\ GLfloat\ blue,\ GLfloat\ alpha);}}
+\DoxyCodeLine{00101\ }
+\DoxyCodeLine{00102\ \textcolor{comment}{//\ void\ glClear(GLbitfield\ mask);}}
+\DoxyCodeLine{00103\ }
+\DoxyCodeLine{00104\ \textcolor{comment}{//\ void\ glEnable(GLenum\ cap);}}
+\DoxyCodeLine{00105\ }
+\DoxyCodeLine{00106\ \textcolor{comment}{//\ GLuint\ glCreateShader(GLenum\ type);}}
+\DoxyCodeLine{00107\ }
+\DoxyCodeLine{00108\ \textcolor{comment}{//\ void\ glShaderSource(GLuint\ shader,\ GLsizei\ count,\ const\ GLchar\ *const\ *string,\ const\ GLint\ *length);}}
+\DoxyCodeLine{00109\ }
+\DoxyCodeLine{00110\ \textcolor{comment}{//\ void\ glCompileShader(GLuint\ shader);}}
+\DoxyCodeLine{00111\ }
+\DoxyCodeLine{00112\ \textcolor{comment}{//\ void\ glGetShaderiv(GLuint\ shader,\ GLenum\ pname,\ GLint\ *params);}}
+\DoxyCodeLine{00113\ }
+\DoxyCodeLine{00114\ \textcolor{comment}{//\ void\ glGetShaderInfoLog(GLuint\ shader,\ GLsizei\ bufSize,\ GLsizei\ *length,\ GLchar\ *infoLog);}}
+\DoxyCodeLine{00115\ }
+\DoxyCodeLine{00116\ \textcolor{comment}{//\ GLuint\ glCreateProgram();}}
+\DoxyCodeLine{00117\ }
+\DoxyCodeLine{00118\ \textcolor{comment}{//\ void\ glAttachShader(GLuint\ program,\ GLuint\ shader);}}
+\DoxyCodeLine{00119\ }
+\DoxyCodeLine{00120\ \textcolor{comment}{//\ void\ glLinkProgram(GLuint\ program);}}
+\DoxyCodeLine{00121\ \textcolor{comment}{//\ //\ check\ for\ linking\ errors}}
+\DoxyCodeLine{00122\ \textcolor{comment}{//\ void\ glGetProgramiv(GLuint\ program,\ GLenum\ pname,\ GLint\ *param);}}
+\DoxyCodeLine{00123\ }
+\DoxyCodeLine{00124\ \textcolor{comment}{//\ void\ glGetProgramInfoLog(GLuint\ program,\ GLsizei\ bufSize,\ GLsizei\ *length,\ GLchar\ *infoLog);}}
+\DoxyCodeLine{00125\ }
+\DoxyCodeLine{00126\ \textcolor{comment}{//\ void\ glDeleteShader(GLuint\ shader);}}
+\DoxyCodeLine{00127\ }
+\DoxyCodeLine{00128\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00129\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

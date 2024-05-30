@@ -1,0 +1,85 @@
+\doxysection{Vernon/render/mesh\+\_\+render\+\_\+pass.h File Reference}
+\hypertarget{mesh__render__pass_8h}{}\label{mesh__render__pass_8h}\index{Vernon/render/mesh\_render\_pass.h@{Vernon/render/mesh\_render\_pass.h}}
+{\ttfamily \#include "{}geometry/mesh/polygon\+\_\+mesh.\+h"{}}\newline
+{\ttfamily \#include "{}render\+\_\+pass.\+h"{}}\newline
+{\ttfamily \#include $<$functional$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_render_1_1_render_group}{Vernon\+::\+Render\+::\+Render\+Group}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_unified_mesh_render_pass}{Vernon\+::\+Render\+::\+Unified\+Mesh\+Render\+Pass}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_mesh_render_pass}{Vernon\+::\+Render\+::\+Mesh\+Render\+Pass}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_render_1_1_screen_space_reflection_pass}{Vernon\+::\+Render\+::\+Screen\+Space\+Reflection\+Pass}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_render}{Vernon\+::\+Render}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_a6fb2fc8f64e44e560e3a283781641122}{MESH\+\_\+\+RENDER\+\_\+H}}
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_a1a700ed897a8b81bc525e84e6d7172d6}{ENABLE\+\_\+\+COORD}}~0x00000001
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}{ENABLE\+\_\+\+FACE}}~0x00000002
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_ae4ce5e6d6c13b4a89f12c95441b92ad4}{ENABLE\+\_\+\+EDGE}}~0x00000004
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_a52e8191132637c102257e828507ed85f}{ENABLE\+\_\+\+NORMAL}}~0x00000008
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_aa169f1f0034e8d1f7464829e51a87fbc}{ENABLE\+\_\+\+VERTEX}}~0x00000010
+\item 
+\#define \mbox{\hyperlink{mesh__render__pass_8h_a2e6a92968f18c7a4364157817fe3ea3f}{ENABLE\+\_\+\+GEODESIC}}~0x00000020
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{mesh__render__pass_8h_a1a700ed897a8b81bc525e84e6d7172d6}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!ENABLE\_COORD@{ENABLE\_COORD}}
+\index{ENABLE\_COORD@{ENABLE\_COORD}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_COORD}{ENABLE\_COORD}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_a1a700ed897a8b81bc525e84e6d7172d6} 
+\#define ENABLE\+\_\+\+COORD~0x00000001}
+
+\Hypertarget{mesh__render__pass_8h_ae4ce5e6d6c13b4a89f12c95441b92ad4}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!ENABLE\_EDGE@{ENABLE\_EDGE}}
+\index{ENABLE\_EDGE@{ENABLE\_EDGE}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_EDGE}{ENABLE\_EDGE}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_ae4ce5e6d6c13b4a89f12c95441b92ad4} 
+\#define ENABLE\+\_\+\+EDGE~0x00000004}
+
+\Hypertarget{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!ENABLE\_FACE@{ENABLE\_FACE}}
+\index{ENABLE\_FACE@{ENABLE\_FACE}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_FACE}{ENABLE\_FACE}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_abb54bad9915e063a74b7bc56c002c4bf} 
+\#define ENABLE\+\_\+\+FACE~0x00000002}
+
+\Hypertarget{mesh__render__pass_8h_a2e6a92968f18c7a4364157817fe3ea3f}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!ENABLE\_GEODESIC@{ENABLE\_GEODESIC}}
+\index{ENABLE\_GEODESIC@{ENABLE\_GEODESIC}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_GEODESIC}{ENABLE\_GEODESIC}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_a2e6a92968f18c7a4364157817fe3ea3f} 
+\#define ENABLE\+\_\+\+GEODESIC~0x00000020}
+
+\Hypertarget{mesh__render__pass_8h_a52e8191132637c102257e828507ed85f}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!ENABLE\_NORMAL@{ENABLE\_NORMAL}}
+\index{ENABLE\_NORMAL@{ENABLE\_NORMAL}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_NORMAL}{ENABLE\_NORMAL}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_a52e8191132637c102257e828507ed85f} 
+\#define ENABLE\+\_\+\+NORMAL~0x00000008}
+
+\Hypertarget{mesh__render__pass_8h_aa169f1f0034e8d1f7464829e51a87fbc}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!ENABLE\_VERTEX@{ENABLE\_VERTEX}}
+\index{ENABLE\_VERTEX@{ENABLE\_VERTEX}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_VERTEX}{ENABLE\_VERTEX}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_aa169f1f0034e8d1f7464829e51a87fbc} 
+\#define ENABLE\+\_\+\+VERTEX~0x00000010}
+
+\Hypertarget{mesh__render__pass_8h_a6fb2fc8f64e44e560e3a283781641122}\index{mesh\_render\_pass.h@{mesh\_render\_pass.h}!MESH\_RENDER\_H@{MESH\_RENDER\_H}}
+\index{MESH\_RENDER\_H@{MESH\_RENDER\_H}!mesh\_render\_pass.h@{mesh\_render\_pass.h}}
+\doxysubsubsection{\texorpdfstring{MESH\_RENDER\_H}{MESH\_RENDER\_H}}
+{\footnotesize\ttfamily \label{mesh__render__pass_8h_a6fb2fc8f64e44e560e3a283781641122} 
+\#define MESH\+\_\+\+RENDER\+\_\+H}
+

@@ -1,0 +1,47 @@
+\doxysection{sphere.\+h}
+\hypertarget{sphere_8h_source}{}\label{sphere_8h_source}\index{Vernon/geometry/sphere.h@{Vernon/geometry/sphere.h}}
+\mbox{\hyperlink{sphere_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ SPHERE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ SPHERE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{implicit__surface_8h}{common/implicit\_surface.h}}"{}}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00011\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_surface}{SphereSurface}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_implicit_surface}{ImplicitSurface}}\ \{}
+\DoxyCodeLine{00012\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00013\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_surface_a783745c38ad97fa4b06362fb1db351ff}{SphereSurface}}()\ \{\ radius\ =\ 0.5f;\ \}}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_surface_ab4393aa09bcc60f5e28300812645a354}{SphereSurface}}(\textcolor{keywordtype}{float}\ r)\ \{\ radius\ =\ r;\ \}}
+\DoxyCodeLine{00015\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_surface_a501d6cd8807e0059ff5b31448b071504}{compute}}(\textcolor{keyword}{const}\ Eigen::Vector3f\ \&v)\ \{}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{float}\ value\ =\ pow(v.x(),\ 2)\ +\ pow(v.y(),\ 2)\ +\ pow(v.z(),\ 2)\ -\/\ radius\ *\ radius;}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ value;}
+\DoxyCodeLine{00018\ \ \ \ \ \}}
+\DoxyCodeLine{00019\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_surface_ab26fac1d6f703f6e842fbb04168d49cd}{\string~SphereSurface}}()\ \{\}}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00022\ \ \ \ \ \textcolor{keywordtype}{float}\ radius;}
+\DoxyCodeLine{00023\ \};}
+\DoxyCodeLine{00024\ }
+\DoxyCodeLine{00025\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere}{Sphere}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_polygon_mesh}{PolygonMesh}}\ \{}
+\DoxyCodeLine{00026\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00027\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_a7564126701d5e6f68e593153f47b5c60}{Sphere}}();}
+\DoxyCodeLine{00028\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_a7564126701d5e6f68e593153f47b5c60}{Sphere}}(\textcolor{keywordtype}{float}\ r,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&origin\ =\ Eigen::Vector3f::Zero());}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_aae6b8644014ba16f5752551401d76281}{generateShpere}}();}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_sphere_a58a497204a14a34719f1ab4bdd1c6e01}{\string~Sphere}}()\ \{\}}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keywordtype}{int}\ latitude\_level;}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{int}\ longitude\_level;}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{float}\ radius;}
+\DoxyCodeLine{00036\ \};}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00039\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00040\ }
+\DoxyCodeLine{00041\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

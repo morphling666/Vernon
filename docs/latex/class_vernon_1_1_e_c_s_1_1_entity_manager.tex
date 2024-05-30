@@ -1,0 +1,334 @@
+\doxysection{Vernon\+::ECS\+::Entity\+Manager Class Reference}
+\hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager}{}\label{class_vernon_1_1_e_c_s_1_1_entity_manager}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+
+
+{\ttfamily \#include $<$entity\+\_\+manager.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87}{Entity\+Manager}} ()
+\item 
+{\footnotesize template$<$typename AType $>$ }\\\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab9203cedf6982e002ae3ac4cba59c361}{create\+Entity}} ()
+\item 
+{\footnotesize template$<$typename T , typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a1d2d7ae75fc78dd6408acac8439482e3}{init\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id, Args \&\&...args)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a26d3c38712a278f1178abe3e0613f79c}{build\+Entity}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id)
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a94c359791d7d7d6f508ad5647040fe11}{clone\+From\+Entity}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id)
+\item 
+{\footnotesize template$<$typename T $>$ }\\bool \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a16fa223eb77bc86d6b0833bfd9525632}{has\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id) const
+\item 
+{\footnotesize template$<$typename T $>$ }\\const T \& \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aec15de309140cf8179764a6c0f07c4b8}{get\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id) const
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \& \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a56d794c595c6d106712536da6107f911}{get\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id)
+\item 
+{\footnotesize template$<$typename T , typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa89b708dda4abcbfa9a6992335772f9e}{set\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id, Args \&\&...args)
+\item 
+{\footnotesize template$<$typename T , typename... Args$>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_afb76b17bff3f85978d930cc0038ef41c}{add\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id, Args \&\&...args)
+\item 
+{\footnotesize template$<$typename T $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac81b13f119b0a9921e55bbb68ee54518}{remove\+Component}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab253233c79d1185e0bbb914cf5df97e7}{decrease\+Reference}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8d0268e20b131b975ec5d4db2f24313}{increase\+Reference}} (\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} id)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b}{\texorpdfstring{$\sim$}{\string~}\+Entity\+Manager}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87}{Entity\+Manager}} ()
+\item 
+{\footnotesize template$<$typename AType $>$ }\\\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ad5ae4151c5d69a815829470679646ad4}{create\+Entity}} ()
+\item 
+{\footnotesize template$<$typename AType $>$ }\\std\+::vector$<$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} $>$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8feffe340f5dccc183cbbf69b442a59}{create\+Entity}} (size\+\_\+t num)
+\item 
+{\footnotesize template$<$typename T $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a9374af61c72bb9d4fef04ec5bd5021d3}{add\+Component}} (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} entity)
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \& \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac059ff587bc578faa9258ef8ab4b13eb}{get\+Component}} (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} entity)
+\item 
+{\footnotesize template$<$typename T $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a908cb2fc7419212c4c7298dfc2b84dc6}{remove\+Component}} (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} entity)
+\item 
+{\footnotesize template$<$typename T $>$ }\\bool \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a73fc19087f2abd043177c680695d184b}{has\+Component}} (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} entity)
+\item 
+{\footnotesize template$<$typename Iter\+Type , typename Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab73d8bdbb41e9812b8b3b9212fc1ec67}{for\+Each}} (Iter\+Type begin, Iter\+Type end, Func \&\&func)
+\item 
+{\footnotesize template$<$typename Iter\+Type , typename Func , typename Filter $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ad39c994a049928a499e162f60ec5eb50}{for\+Each}} (Iter\+Type begin, Iter\+Type end, Func \&\&func, Filter \&\&filter)
+\item 
+{\footnotesize template$<$typename... Args, typename Iter\+Type , typename Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aad2a6fe65e6151475975e63084a82eae}{has\+All\+Component}} (Iter\+Type begin, Iter\+Type end, Func \&\&func)
+\item 
+{\footnotesize template$<$typename... Args, typename Iter\+Type , typename Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2f5ad6b9067554c647743c635cf8100c}{has\+Any\+Component}} (Iter\+Type begin, Iter\+Type end, Func \&\&func)
+\item 
+{\footnotesize template$<$typename... Args, typename Iter\+Type , typename Func $>$ }\\void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab674b1ef6134f2d5e5c88f74671f9172}{has\+None\+Component}} (Iter\+Type begin, Iter\+Type end, Func \&\&func)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_afc059f9419e9e4a2c7e6a0d46ac9d472}{get\+Entity\+ID}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a9f61eaff23c32ceb98f5d6943cb76734}{delete\+Entity}} (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} entity)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b}{\texorpdfstring{$\sim$}{\string~}\+Entity\+Manager}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}, \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}} $>$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\+\_\+to\+\_\+arche\+\_\+id}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}}, std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base}{Arche\+Type\+Base}} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\+\_\+id\+\_\+to\+\_\+arche}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}, std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{Component\+ID}}, int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\+\_\+refcount}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}, int $>$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\+\_\+refcounter}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\+\_\+id}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}, \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}} $>$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a8a459c269c8e25f91cd11ddc1e06aa6d}{entity\+\_\+to\+\_\+arche\+\_\+id}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a5a921b2b1526f23ffbcaad9e5bea7921}{current\+\_\+idx}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!EntityManager@{EntityManager}}
+\index{EntityManager@{EntityManager}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{EntityManager()}{EntityManager()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87} 
+Vernon\+::\+ECS\+::\+Entity\+Manager\+::\+Entity\+Manager (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!````~EntityManager@{\texorpdfstring{$\sim$}{\string~}EntityManager}}
+\index{````~EntityManager@{\texorpdfstring{$\sim$}{\string~}EntityManager}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}EntityManager()}{\string~EntityManager()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b} 
+Vernon\+::\+ECS\+::\+Entity\+Manager\+::\texorpdfstring{$\sim$}{\string~}\+Entity\+Manager (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!EntityManager@{EntityManager}}
+\index{EntityManager@{EntityManager}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{EntityManager()}{EntityManager()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87} 
+Vernon\+::\+ECS\+::\+Entity\+Manager\+::\+Entity\+Manager (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!````~EntityManager@{\texorpdfstring{$\sim$}{\string~}EntityManager}}
+\index{````~EntityManager@{\texorpdfstring{$\sim$}{\string~}EntityManager}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}EntityManager()}{\string~EntityManager()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b} 
+Vernon\+::\+ECS\+::\+Entity\+Manager\+::\texorpdfstring{$\sim$}{\string~}\+Entity\+Manager (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a9374af61c72bb9d4fef04ec5bd5021d3}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!addComponent@{addComponent}}
+\index{addComponent@{addComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{addComponent()}{addComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a9374af61c72bb9d4fef04ec5bd5021d3} 
+template$<$typename T $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::add\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}}]{entity}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_afb76b17bff3f85978d930cc0038ef41c}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!addComponent@{addComponent}}
+\index{addComponent@{addComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{addComponent()}{addComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_afb76b17bff3f85978d930cc0038ef41c} 
+template$<$typename T , typename... Args$>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::add\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{, }\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a26d3c38712a278f1178abe3e0613f79c}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!buildEntity@{buildEntity}}
+\index{buildEntity@{buildEntity}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{buildEntity()}{buildEntity()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a26d3c38712a278f1178abe3e0613f79c} 
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::build\+Entity (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a94c359791d7d7d6f508ad5647040fe11}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!cloneFromEntity@{cloneFromEntity}}
+\index{cloneFromEntity@{cloneFromEntity}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{cloneFromEntity()}{cloneFromEntity()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a94c359791d7d7d6f508ad5647040fe11} 
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} Vernon\+::\+ECS\+::\+Entity\+Manager\+::clone\+From\+Entity (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ab9203cedf6982e002ae3ac4cba59c361}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!createEntity@{createEntity}}
+\index{createEntity@{createEntity}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{createEntity()}{createEntity()}\hspace{0.1cm}{\footnotesize\ttfamily [1/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ab9203cedf6982e002ae3ac4cba59c361} 
+template$<$typename AType $>$ \\
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} Vernon\+::\+ECS\+::\+Entity\+Manager\+::create\+Entity (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ad5ae4151c5d69a815829470679646ad4}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!createEntity@{createEntity}}
+\index{createEntity@{createEntity}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{createEntity()}{createEntity()}\hspace{0.1cm}{\footnotesize\ttfamily [2/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ad5ae4151c5d69a815829470679646ad4} 
+template$<$typename AType $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} Vernon\+::\+ECS\+::\+Entity\+Manager\+::create\+Entity (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8feffe340f5dccc183cbbf69b442a59}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!createEntity@{createEntity}}
+\index{createEntity@{createEntity}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{createEntity()}{createEntity()}\hspace{0.1cm}{\footnotesize\ttfamily [3/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8feffe340f5dccc183cbbf69b442a59} 
+template$<$typename AType $>$ \\
+std\+::vector$<$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} $>$ Vernon\+::\+ECS\+::\+Entity\+Manager\+::create\+Entity (\begin{DoxyParamCaption}\item[{size\+\_\+t}]{num}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ab253233c79d1185e0bbb914cf5df97e7}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!decreaseReference@{decreaseReference}}
+\index{decreaseReference@{decreaseReference}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{decreaseReference()}{decreaseReference()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ab253233c79d1185e0bbb914cf5df97e7} 
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::decrease\+Reference (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a9f61eaff23c32ceb98f5d6943cb76734}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!deleteEntity@{deleteEntity}}
+\index{deleteEntity@{deleteEntity}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{deleteEntity()}{deleteEntity()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a9f61eaff23c32ceb98f5d6943cb76734} 
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::delete\+Entity (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}}]{entity}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ab73d8bdbb41e9812b8b3b9212fc1ec67}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!forEach@{forEach}}
+\index{forEach@{forEach}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{forEach()}{forEach()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ab73d8bdbb41e9812b8b3b9212fc1ec67} 
+template$<$typename Iter\+Type , typename Func $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::for\+Each (\begin{DoxyParamCaption}\item[{Iter\+Type}]{begin}{, }\item[{Iter\+Type}]{end}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ad39c994a049928a499e162f60ec5eb50}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!forEach@{forEach}}
+\index{forEach@{forEach}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{forEach()}{forEach()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ad39c994a049928a499e162f60ec5eb50} 
+template$<$typename Iter\+Type , typename Func , typename Filter $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::for\+Each (\begin{DoxyParamCaption}\item[{Iter\+Type}]{begin}{, }\item[{Iter\+Type}]{end}{, }\item[{Func \&\&}]{func}{, }\item[{Filter \&\&}]{filter}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ac059ff587bc578faa9258ef8ab4b13eb}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!getComponent@{getComponent}}
+\index{getComponent@{getComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{getComponent()}{getComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [1/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ac059ff587bc578faa9258ef8ab4b13eb} 
+template$<$typename T $>$ \\
+T \& Vernon\+::\+ECS\+::\+Entity\+Manager\+::get\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}}]{entity}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a56d794c595c6d106712536da6107f911}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!getComponent@{getComponent}}
+\index{getComponent@{getComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{getComponent()}{getComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [2/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a56d794c595c6d106712536da6107f911} 
+template$<$typename T $>$ \\
+T \& Vernon\+::\+ECS\+::\+Entity\+Manager\+::get\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_aec15de309140cf8179764a6c0f07c4b8}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!getComponent@{getComponent}}
+\index{getComponent@{getComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{getComponent()}{getComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [3/3]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_aec15de309140cf8179764a6c0f07c4b8} 
+template$<$typename T $>$ \\
+const T \& Vernon\+::\+ECS\+::\+Entity\+Manager\+::get\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_afc059f9419e9e4a2c7e6a0d46ac9d472}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!getEntityID@{getEntityID}}
+\index{getEntityID@{getEntityID}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{getEntityID()}{getEntityID()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_afc059f9419e9e4a2c7e6a0d46ac9d472} 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} Vernon\+::\+ECS\+::\+Entity\+Manager\+::get\+Entity\+ID (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_aad2a6fe65e6151475975e63084a82eae}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!hasAllComponent@{hasAllComponent}}
+\index{hasAllComponent@{hasAllComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{hasAllComponent()}{hasAllComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_aad2a6fe65e6151475975e63084a82eae} 
+template$<$typename... Args, typename Iter\+Type , typename Func $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::has\+All\+Component (\begin{DoxyParamCaption}\item[{Iter\+Type}]{begin}{, }\item[{Iter\+Type}]{end}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a2f5ad6b9067554c647743c635cf8100c}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!hasAnyComponent@{hasAnyComponent}}
+\index{hasAnyComponent@{hasAnyComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{hasAnyComponent()}{hasAnyComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a2f5ad6b9067554c647743c635cf8100c} 
+template$<$typename... Args, typename Iter\+Type , typename Func $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::has\+Any\+Component (\begin{DoxyParamCaption}\item[{Iter\+Type}]{begin}{, }\item[{Iter\+Type}]{end}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a73fc19087f2abd043177c680695d184b}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!hasComponent@{hasComponent}}
+\index{hasComponent@{hasComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{hasComponent()}{hasComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a73fc19087f2abd043177c680695d184b} 
+template$<$typename T $>$ \\
+bool Vernon\+::\+ECS\+::\+Entity\+Manager\+::has\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}}]{entity}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a16fa223eb77bc86d6b0833bfd9525632}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!hasComponent@{hasComponent}}
+\index{hasComponent@{hasComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{hasComponent()}{hasComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a16fa223eb77bc86d6b0833bfd9525632} 
+template$<$typename T $>$ \\
+bool Vernon\+::\+ECS\+::\+Entity\+Manager\+::has\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ab674b1ef6134f2d5e5c88f74671f9172}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!hasNoneComponent@{hasNoneComponent}}
+\index{hasNoneComponent@{hasNoneComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{hasNoneComponent()}{hasNoneComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ab674b1ef6134f2d5e5c88f74671f9172} 
+template$<$typename... Args, typename Iter\+Type , typename Func $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::has\+None\+Component (\begin{DoxyParamCaption}\item[{Iter\+Type}]{begin}{, }\item[{Iter\+Type}]{end}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8d0268e20b131b975ec5d4db2f24313}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!increaseReference@{increaseReference}}
+\index{increaseReference@{increaseReference}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{increaseReference()}{increaseReference()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8d0268e20b131b975ec5d4db2f24313} 
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::increase\+Reference (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a1d2d7ae75fc78dd6408acac8439482e3}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!initComponent@{initComponent}}
+\index{initComponent@{initComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{initComponent()}{initComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a1d2d7ae75fc78dd6408acac8439482e3} 
+template$<$typename T , typename... Args$>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::init\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{, }\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a908cb2fc7419212c4c7298dfc2b84dc6}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!removeComponent@{removeComponent}}
+\index{removeComponent@{removeComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{removeComponent()}{removeComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a908cb2fc7419212c4c7298dfc2b84dc6} 
+template$<$typename T $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::remove\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}}]{entity}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ac81b13f119b0a9921e55bbb68ee54518}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!removeComponent@{removeComponent}}
+\index{removeComponent@{removeComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{removeComponent()}{removeComponent()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ac81b13f119b0a9921e55bbb68ee54518} 
+template$<$typename T $>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::remove\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_aa89b708dda4abcbfa9a6992335772f9e}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!setComponent@{setComponent}}
+\index{setComponent@{setComponent}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{setComponent()}{setComponent()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_aa89b708dda4abcbfa9a6992335772f9e} 
+template$<$typename T , typename... Args$>$ \\
+void Vernon\+::\+ECS\+::\+Entity\+Manager\+::set\+Component (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}}]{id}{, }\item[{Args \&\&...}]{args}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!arche\_id\_to\_arche@{arche\_id\_to\_arche}}
+\index{arche\_id\_to\_arche@{arche\_id\_to\_arche}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{arche\_id\_to\_arche}{arche\_id\_to\_arche}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6} 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}}, std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base}{Arche\+Type\+Base}} $>$ $>$ Vernon\+::\+ECS\+::\+Entity\+Manager\+::arche\+\_\+id\+\_\+to\+\_\+arche\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!component\_refcount@{component\_refcount}}
+\index{component\_refcount@{component\_refcount}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{component\_refcount}{component\_refcount}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0} 
+std\+::unordered\+\_\+map$<$\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}, std\+::unordered\+\_\+map$<$\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{Component\+ID}}, int$>$ $>$ Vernon\+::\+ECS\+::\+Entity\+Manager\+::component\+\_\+refcount\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a5a921b2b1526f23ffbcaad9e5bea7921}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!current\_idx@{current\_idx}}
+\index{current\_idx@{current\_idx}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{current\_idx}{current\_idx}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a5a921b2b1526f23ffbcaad9e5bea7921} 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}} Vernon\+::\+ECS\+::\+Entity\+Manager\+::current\+\_\+idx\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!entity\_refcounter@{entity\_refcounter}}
+\index{entity\_refcounter@{entity\_refcounter}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{entity\_refcounter}{entity\_refcounter}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d} 
+std\+::unordered\+\_\+map$<$\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}, int$>$ Vernon\+::\+ECS\+::\+Entity\+Manager\+::entity\+\_\+refcounter\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!entity\_to\_arche\_id@{entity\_to\_arche\_id}}
+\index{entity\_to\_arche\_id@{entity\_to\_arche\_id}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{entity\_to\_arche\_id}{entity\_to\_arche\_id}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91} 
+std\+::unordered\+\_\+map$<$\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}}, \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}}$>$ Vernon\+::\+ECS\+::\+Entity\+Manager\+::entity\+\_\+to\+\_\+arche\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_a8a459c269c8e25f91cd11ddc1e06aa6d}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!entity\_to\_arche\_id@{entity\_to\_arche\_id}}
+\index{entity\_to\_arche\_id@{entity\_to\_arche\_id}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{entity\_to\_arche\_id}{entity\_to\_arche\_id}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_a8a459c269c8e25f91cd11ddc1e06aa6d} 
+std\+::unordered\+\_\+map$<$\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}, \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}}$>$ Vernon\+::\+ECS\+::\+Entity\+Manager\+::entity\+\_\+to\+\_\+arche\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}\index{Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}!next\_id@{next\_id}}
+\index{next\_id@{next\_id}!Vernon::ECS::EntityManager@{Vernon::ECS::EntityManager}}
+\doxysubsubsection{\texorpdfstring{next\_id}{next\_id}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6} 
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Entity\+ID}} Vernon\+::\+ECS\+::\+Entity\+Manager\+::next\+\_\+id\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/arch/ecs/\mbox{\hyperlink{ecs_2entity__manager_8h}{entity\+\_\+manager.\+h}}\item 
+Vernon/arch/ecs\+\_\+old/\mbox{\hyperlink{ecs__old_2entity__manager_8h}{entity\+\_\+manager.\+h}}\end{DoxyCompactItemize}

@@ -1,0 +1,47 @@
+\doxysection{kdtree.\+h}
+\hypertarget{kdtree_8h_source}{}\label{kdtree_8h_source}\index{Vernon/utils/kdtree.h@{Vernon/utils/kdtree.h}}
+\mbox{\hyperlink{kdtree_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ KDTREE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ KDTREE\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <queue>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }Utils\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ \{}
+\DoxyCodeLine{00011\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_ae7b97f557275fd58ee7df7ec0dda9fc6}{KdTreeNode}}(Eigen::Vector3f\ \&v,\ \textcolor{keywordtype}{int}\ idx,\ \textcolor{keywordtype}{int}\ sp)\ \{}
+\DoxyCodeLine{00012\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_abd7ed5d3657889387be48e06924060ed}{value}}\ =\ v;}
+\DoxyCodeLine{00013\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_a37dc8dd7e311d0f0ca1877a8727c856b}{index}}\ =\ idx;}
+\DoxyCodeLine{00014\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_a4639262cbc4fad8db25bd84fa2a5420d}{split}}\ =\ sp;}
+\DoxyCodeLine{00015\ \ \ \ \ \}}
+\DoxyCodeLine{00016\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_abd7ed5d3657889387be48e06924060ed}{value}};}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_a37dc8dd7e311d0f0ca1877a8727c856b}{index}};}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_a4639262cbc4fad8db25bd84fa2a5420d}{split}};}
+\DoxyCodeLine{00019\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_a517e62b224723c755d718810163a400b}{left}};}
+\DoxyCodeLine{00020\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_aedc26bf2afd4de5de7366c57713ce627}{right}};}
+\DoxyCodeLine{00021\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ *\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node_a8704a19780edd973bf1c99de0934c566}{parent}};}
+\DoxyCodeLine{00022\ \};}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree}{KdTree}}\ \{}
+\DoxyCodeLine{00025\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00026\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_aec78eaa3298a08b9600e2dcbb0c33e4c}{KdTree}}()\ \{\}}
+\DoxyCodeLine{00027\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_ad7a81942553f57b84638e8c541e88387}{KdTree}}(std::vector<Eigen::Vector3f>\ \&points);}
+\DoxyCodeLine{00028\ \ \ \ \ std::vector<int>\ *\mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_a8aae5dac07ca7ce84b02dbbfae4fd680}{kNN}}(\textcolor{keywordtype}{float}\ radius,\ \textcolor{keywordtype}{int}\ k,\ Eigen::Vector3f\ \&v);}
+\DoxyCodeLine{00029\ \ \ \ \ std::vector<int>\ *\mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_afa6485022a7c9eab6fc1954bb62f8cb2}{verify}}(\textcolor{keywordtype}{float}\ radius,\ \textcolor{keywordtype}{int}\ k,\ std::vector<Eigen::Vector3f>\ \&points,\ Eigen::Vector3f\ \&v);}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_kd_tree_a3941192ac31f35f971760890aa3250bf}{printNode}}();}
+\DoxyCodeLine{00031\ }
+\DoxyCodeLine{00032\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00033\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ *generateNode(\mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ *parent,\ std::vector<Eigen::Vector3f>\ \&points,\ \textcolor{keywordtype}{int}\ left,\ \textcolor{keywordtype}{int}\ right,\ \textcolor{keywordtype}{int}\ split);}
+\DoxyCodeLine{00034\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_utils_1_1_kd_tree_node}{KdTreeNode}}\ *root;}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ size;}
+\DoxyCodeLine{00036\ \};}
+\DoxyCodeLine{00037\ }
+\DoxyCodeLine{00038\ \}\ \textcolor{comment}{//\ namespace\ Utils}}
+\DoxyCodeLine{00039\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00040\ }
+\DoxyCodeLine{00041\ \textcolor{preprocessor}{\#endif\ }\textcolor{comment}{//\ KDTREE\_H}}
+
+\end{DoxyCode}

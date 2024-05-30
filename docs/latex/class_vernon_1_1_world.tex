@@ -1,0 +1,97 @@
+\doxysection{Vernon\+::World Class Reference}
+\hypertarget{class_vernon_1_1_world}{}\label{class_vernon_1_1_world}\index{Vernon::World@{Vernon::World}}
+
+
+{\ttfamily \#include $<$env.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager}{ECS\+::\+Entity\+Manager}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_world_a57e66df1771d1dbe492f104086daca1b}{manager}} ()
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_world_a03abe9aae4bde3b63e450606449ee459}{name}} () const
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static void \mbox{\hyperlink{class_vernon_1_1_world_a872354903139e50883ada71d2907cebe}{create\+World}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_world_a03abe9aae4bde3b63e450606449ee459}{name}})
+\item 
+static void \mbox{\hyperlink{class_vernon_1_1_world_ac054ac376acecdca2bc74102a08ee55d}{make\+Current\+World}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_world_a03abe9aae4bde3b63e450606449ee459}{name}})
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_world}{World}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_world_abb52364f1213305313dc6aa103d0fda4}{current\+World}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_world_a4213a233d06998d532bff14a1a9df976}{World}} (const std\+::string \&\mbox{\hyperlink{class_vernon_1_1_world_a03abe9aae4bde3b63e450606449ee459}{name}})
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager}{ECS\+::\+Entity\+Manager}} $>$ \mbox{\hyperlink{class_vernon_1_1_world_a50319ff49baadaaea3fad4b5de27d326}{\+\_\+manager}}
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_world_a8f6e1871547406315e6f333dade40683}{\+\_\+name}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_world_a4213a233d06998d532bff14a1a9df976}\index{Vernon::World@{Vernon::World}!World@{World}}
+\index{World@{World}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{World()}{World()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_a4213a233d06998d532bff14a1a9df976} 
+Vernon\+::\+World\+::\+World (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_world_a872354903139e50883ada71d2907cebe}\index{Vernon::World@{Vernon::World}!createWorld@{createWorld}}
+\index{createWorld@{createWorld}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{createWorld()}{createWorld()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_a872354903139e50883ada71d2907cebe} 
+void Vernon\+::\+World\+::create\+World (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_world_abb52364f1213305313dc6aa103d0fda4}\index{Vernon::World@{Vernon::World}!currentWorld@{currentWorld}}
+\index{currentWorld@{currentWorld}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{currentWorld()}{currentWorld()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_abb52364f1213305313dc6aa103d0fda4} 
+\mbox{\hyperlink{class_vernon_1_1_world}{World}} \texorpdfstring{$\ast$}{*} Vernon\+::\+World\+::current\+World (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_world_ac054ac376acecdca2bc74102a08ee55d}\index{Vernon::World@{Vernon::World}!makeCurrentWorld@{makeCurrentWorld}}
+\index{makeCurrentWorld@{makeCurrentWorld}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{makeCurrentWorld()}{makeCurrentWorld()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_ac054ac376acecdca2bc74102a08ee55d} 
+void Vernon\+::\+World\+::make\+Current\+World (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_world_a57e66df1771d1dbe492f104086daca1b}\index{Vernon::World@{Vernon::World}!manager@{manager}}
+\index{manager@{manager}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{manager()}{manager()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_a57e66df1771d1dbe492f104086daca1b} 
+\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager}{ECS\+::\+Entity\+Manager}} \texorpdfstring{$\ast$}{*} Vernon\+::\+World\+::manager (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_world_a03abe9aae4bde3b63e450606449ee459}\index{Vernon::World@{Vernon::World}!name@{name}}
+\index{name@{name}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{name()}{name()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_a03abe9aae4bde3b63e450606449ee459} 
+std\+::string Vernon\+::\+World\+::name (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_world_a50319ff49baadaaea3fad4b5de27d326}\index{Vernon::World@{Vernon::World}!\_manager@{\_manager}}
+\index{\_manager@{\_manager}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{\_manager}{\_manager}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_a50319ff49baadaaea3fad4b5de27d326} 
+std\+::unique\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager}{ECS\+::\+Entity\+Manager}}$>$ Vernon\+::\+World\+::\+\_\+manager\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_world_a8f6e1871547406315e6f333dade40683}\index{Vernon::World@{Vernon::World}!\_name@{\_name}}
+\index{\_name@{\_name}!Vernon::World@{Vernon::World}}
+\doxysubsubsection{\texorpdfstring{\_name}{\_name}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_world_a8f6e1871547406315e6f333dade40683} 
+std\+::string Vernon\+::\+World\+::\+\_\+name\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/\mbox{\hyperlink{env_8h}{env.\+h}}\item 
+Vernon/\mbox{\hyperlink{env_8cpp}{env.\+cpp}}\end{DoxyCompactItemize}

@@ -1,0 +1,36 @@
+\doxysection{Vernon/utils/utils.cpp File Reference}
+\hypertarget{utils_8cpp}{}\label{utils_8cpp}\index{Vernon/utils/utils.cpp@{Vernon/utils/utils.cpp}}
+{\ttfamily \#include "{}utils.\+h"{}}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_utils}{Vernon\+::\+Utils}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+Matrix\+Xf \mbox{\hyperlink{namespace_vernon_1_1_utils_a572a18ee236560a99fa6d4edb27a5c05}{Vernon\+::\+Utils\+::pinv}} (Matrix\+Xf \&A)
+\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_utils_a6da609b05e452b6db61a4e7a238a84a8}{Vernon\+::\+Utils\+::\+Linear\+Equation\+Solver}} (Eigen\+::\+Matrix\+Xf \&A, Eigen\+::\+Matrix\+Xf \&X, Eigen\+::\+Matrix\+Xf \&b)
+\begin{DoxyCompactList}\small\item\em solve AX = b \end{DoxyCompactList}\item 
+float \mbox{\hyperlink{namespace_vernon_1_1_utils_affce06c5ab56673ae08dc44422136243}{Vernon\+::\+Utils\+::sign}} (float x)
+\begin{DoxyCompactList}\small\item\em sign function, if x == 0, equal 0, if x \texorpdfstring{$>$}{>} 0, equal 1, if x \texorpdfstring{$<$}{<} 0, equal -\/1. \end{DoxyCompactList}\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{namespace_vernon_1_1_utils_acc92fdf84b0620d6ad5869e072c28405}{Vernon\+::\+Utils\+::rotate\+With\+Axis}} (const Eigen\+::\+Vector3f \&vec, const Eigen\+::\+Vector3f \&axis, float sin\+\_\+theta, float cos\+\_\+theta)
+\begin{DoxyCompactList}\small\item\em get the vector rotated along axis with theta in right-\/hand coord \end{DoxyCompactList}\item 
+Eigen\+::\+Vector3f \mbox{\hyperlink{namespace_vernon_1_1_utils_a014221c6b427e564e6a5d0f77eaa853b}{Vernon\+::\+Utils\+::projection}} (const Eigen\+::\+Vector3f \&normal, const Eigen\+::\+Vector3f \&dir)
+\begin{DoxyCompactList}\small\item\em get the vector projection to the plane with normal \end{DoxyCompactList}\item 
+void \mbox{\hyperlink{namespace_vernon_1_1_utils_a4a8a167d0e954ef3e6e3daa48929b7de}{Vernon\+::\+Utils\+::dump\+Pixel\+To\+File}} (const std\+::string \&filename, int width, int height, void \texorpdfstring{$\ast$}{*}pixels)
+\item 
+int \mbox{\hyperlink{namespace_vernon_1_1_utils_a172aa1e5a6c7e7089a628f1236d58619}{Vernon\+::\+Utils\+::first\+Missing\+Positive}} (vector$<$ int $>$ \&nums)
+\item 
+int \mbox{\hyperlink{namespace_vernon_1_1_utils_aaba3d72394fe44b9cd30422c1e1abbf4}{Vernon\+::\+Utils\+::first\+Missing\+Non\+Negative}} (std\+::unordered\+\_\+set$<$ int $>$ \&nums)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_a12526be37d846f8c9aaab97874b4a2d2}{Vernon\+::\+Utils\+::line\+Segment\+Intersect2D}} (double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, double \texorpdfstring{$\ast$}{*}x, double \texorpdfstring{$\ast$}{*}y)
+\item 
+bool \mbox{\hyperlink{namespace_vernon_1_1_utils_aea923f38084614d3d9933be6bb7b78e1}{Vernon\+::\+Utils\+::line\+Segment\+Intersect\+With\+Triangle2D}} (const Vector2f \&x1, const Vector2f \&x2, const Vector2f \&x3, const Vector2f \&p1, const Vector2f \&p2)
+\item 
+std\+::vector$<$ int $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a638c8aa8e21a90816d4d1a99b2fb2756}{Vernon\+::\+Utils\+::canon\+Permutation}} (std\+::vector$<$ int $>$ v)
+\end{DoxyCompactItemize}

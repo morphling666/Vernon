@@ -1,0 +1,155 @@
+\doxysection{editor\+\_\+widget.\+h}
+\hypertarget{editor__widget_8h_source}{}\label{editor__widget_8h_source}\index{Vernon/editor/material\_editor/editor\_widget.h@{Vernon/editor/material\_editor/editor\_widget.h}}
+\mbox{\hyperlink{editor__widget_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ EDITORWIDGET\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ EDITORWIDGET\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <QGridLayout>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <QGroupBox>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <QMenu>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <QRadioButton>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <QWidget>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{material__node_8h}{material\_node.h}}"{}}}
+\DoxyCodeLine{00013\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{graph_8h}{utils/graph.h}}"{}}}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_connector}{Connector}};}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{editor__widget_8h_a18c0cbeece6bcb1c64d7463ce253ff50}{DisplayType}}\ \{\ \mbox{\hyperlink{editor__widget_8h_a18c0cbeece6bcb1c64d7463ce253ff50a2b6a3015434c78ec9bcf2615c8a51e82}{DISPLAY\_PICTURE}},\ \mbox{\hyperlink{editor__widget_8h_a18c0cbeece6bcb1c64d7463ce253ff50a61d5f7dcd2accf620368cfd2ce1072e7}{DISPLAY\_COLOR}}\ \};}
+\DoxyCodeLine{00018\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_display_region}{DisplayRegion}}\ :\ \textcolor{keyword}{public}\ QWidget\ \{}
+\DoxyCodeLine{00019\ \ \ \ \ \mbox{\hyperlink{struct_display_region_a327d59523ded4be0a9327d6af109e398}{DisplayRegion}}(\mbox{\hyperlink{editor__widget_8h_a18c0cbeece6bcb1c64d7463ce253ff50}{DisplayType}}\ type\_,\ \mbox{\hyperlink{class_connector}{Connector}}\ *owner\_,\ QWidget\ *parent\_\ =\ \textcolor{keyword}{nullptr})\ :\ QWidget(parent\_)\ \{}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_display_region_af5bdde4998f176ae5a97dfa5970a3cb8}{owner}}\ =\ owner\_;}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_display_region_a86c10c645343bb5509c393e11b2f7e48}{type}}\ =\ type\_;}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_display_region_a7dfa986626a90a5e20905fedd74a2263}{load\_result}}\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00023\ \ \ \ \ \}}
+\DoxyCodeLine{00024\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_display_region_a3fcb15d89a8e6811ea0972d972c032e9}{setPosition}}(\textcolor{keywordtype}{int}\ x,\ \textcolor{keywordtype}{int}\ y)\ \{\ setGeometry(x,\ y,\ \mbox{\hyperlink{struct_display_region_af854503c470ee7f6cb36dff23336ac03}{region\_width}},\ \mbox{\hyperlink{struct_display_region_ac05e70a6ea29eef1725185fda014eebc}{region\_height}});\ \}}
+\DoxyCodeLine{00025\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_display_region_a377156511fbffc3fa4c1acf16046c398}{setSize}}(\textcolor{keywordtype}{int}\ rwidth,\ \textcolor{keywordtype}{int}\ rheight)\ \{}
+\DoxyCodeLine{00026\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_display_region_af854503c470ee7f6cb36dff23336ac03}{region\_width}}\ =\ rwidth;}
+\DoxyCodeLine{00027\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_display_region_ac05e70a6ea29eef1725185fda014eebc}{region\_height}}\ =\ rheight;}
+\DoxyCodeLine{00028\ \ \ \ \ \}}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_display_region_aa4a72873ad167e2074cffe208284a245}{mouseDoubleClickEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00030\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{struct_display_region_a1908689ad9756f5c887d2784b48a8343}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00031\ \ \ \ \ \mbox{\hyperlink{editor__widget_8h_a18c0cbeece6bcb1c64d7463ce253ff50}{DisplayType}}\ \mbox{\hyperlink{struct_display_region_a86c10c645343bb5509c393e11b2f7e48}{type}};}
+\DoxyCodeLine{00032\ \ \ \ \ QPixmap\ \mbox{\hyperlink{struct_display_region_af85fde55009214fa59576b3e6583c882}{img\_path}};}
+\DoxyCodeLine{00033\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_display_region_a7dfa986626a90a5e20905fedd74a2263}{load\_result}};}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_display_region_af854503c470ee7f6cb36dff23336ac03}{region\_width}};}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_display_region_ac05e70a6ea29eef1725185fda014eebc}{region\_height}};}
+\DoxyCodeLine{00036\ \ \ \ \ \mbox{\hyperlink{class_connector}{Connector}}\ *\mbox{\hyperlink{struct_display_region_af5bdde4998f176ae5a97dfa5970a3cb8}{owner}};}
+\DoxyCodeLine{00037\ \};}
+\DoxyCodeLine{00038\ }
+\DoxyCodeLine{00039\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_connector}{Connector}}\ :\ \textcolor{keyword}{public}\ QWidget\ \{}
+\DoxyCodeLine{00040\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00041\ \ \ \ \ \textcolor{keyword}{explicit}\ \mbox{\hyperlink{class_connector_ac00af57100b5de0eb92d2e8f0eae84dc}{Connector}}(\textcolor{keyword}{const}\ QString\ \&tile,\ \textcolor{keywordtype}{bool}\ expand\ =\ \textcolor{keyword}{false},\ QWidget\ *parent\ =\ \textcolor{keyword}{nullptr},\ \textcolor{keywordtype}{bool}\ hide\ =\ \textcolor{keyword}{false},}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{bool}\ reverse\ =\ \textcolor{keyword}{false});}
+\DoxyCodeLine{00043\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_ae88d0e2abe41ee56b504be864cd0f32c}{registerConnectorResponseHandle}}(\textcolor{keyword}{const}\ std::string\ \&property\_name,\ std::any\ \&value);}
+\DoxyCodeLine{00044\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_a93dd63f7baaee0aae5214aa37e69e9fc}{setPosition}}(\textcolor{keywordtype}{int}\ x,\ \textcolor{keywordtype}{int}\ y);}
+\DoxyCodeLine{00045\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_aa779aa96833433bed98cd1849851f8eb}{setSize}}(\textcolor{keywordtype}{int}\ cwidth,\ \textcolor{keywordtype}{int}\ cheight);}
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_a22f3a16668d1c0a9c8ffe9efe49b9d2e}{setHide}}(\textcolor{keywordtype}{bool}\ hide)\ \{\ \mbox{\hyperlink{class_connector_a5d95008e1c3af6a3f9b543dcbfd03d1b}{hide\_name}}\ =\ hide;\ \}}
+\DoxyCodeLine{00047\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_abe3b42a8aefdd60a23c8cd1fe2880948}{setReverse}}(\textcolor{keywordtype}{bool}\ reverse)\ \{\ \mbox{\hyperlink{class_connector_a4c4f36f8a30033327794396b83d6eaa9}{reverse\_display}}\ =\ reverse;\ \}}
+\DoxyCodeLine{00048\ }
+\DoxyCodeLine{00049\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_a8ad407ee3f5cb3f76855aa48e92f1c9e}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00050\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_a4e7062be712140cc8c768d0bc490d2a0}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_a7ae9afc95353c4f26606c7b638976986}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00052\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_acc2f34bcbc51505d01875b605e3c5334}{mouseDoubleClickEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_connector_a894856b525cf850a0c695803f2e45d2c}{seachHitPos}}(\textcolor{keyword}{const}\ QPoint\ \&pos,\ \mbox{\hyperlink{class_connector}{Connector}}\ *\&ret);}
+\DoxyCodeLine{00054\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_connector_ad8a79a55a238cd5ad3a499b448c708d3}{mapToEditorWidget}}();}
+\DoxyCodeLine{00055\ \ \ \ \ \mbox{\hyperlink{class_connector_a0f084edc18ed6e3a25314689d5bf9244}{\string~Connector}}();}
+\DoxyCodeLine{00056\ \ \ \ \ std::string\ \mbox{\hyperlink{class_connector_ae2879316a3a8bfb067555957f33fe46d}{name}};}
+\DoxyCodeLine{00057\ \ \ \ \ std::unordered\_map<std::string,\ std::any>\ \mbox{\hyperlink{class_connector_a70b0c0ce11f5490ec2056eff3a044b5a}{properties}};}
+\DoxyCodeLine{00058\ \ \ \ \ std::unordered\_map<std::string,\ std::any>\ \mbox{\hyperlink{class_connector_ab59f9a1eeffc31bafbebb610063b2b08}{property\_values}};}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_connector_a0a3f91900463d468db59a628fe64af56}{connector\_width}};}
+\DoxyCodeLine{00060\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_connector_aa05f16e68fde483046de96588a916eec}{connector\_height}};}
+\DoxyCodeLine{00061\ }
+\DoxyCodeLine{00062\ \ \ \ \ std::unique\_ptr<DisplayRegion>\ \mbox{\hyperlink{class_connector_a5945a018fb6209943d9896b2eb1e5fa5}{display\_region}};}
+\DoxyCodeLine{00063\ }
+\DoxyCodeLine{00064\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00065\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_connector_a9b052d07ca4ec2d34ba4e07d2498ab96}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_connector_aadf990733e3335e975fa065646c96dbb}{is\_hit}};}
+\DoxyCodeLine{00067\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_connector_a6a57e4a5837b58884c1c17d6500c7472}{is\_connected}};}
+\DoxyCodeLine{00068\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_connector_a5d95008e1c3af6a3f9b543dcbfd03d1b}{hide\_name}};}
+\DoxyCodeLine{00069\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_connector_a4c4f36f8a30033327794396b83d6eaa9}{reverse\_display}};}
+\DoxyCodeLine{00070\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_connector_ad68f7a9b28a4c6f4de351bb9a7581bd8}{is\_expand}};}
+\DoxyCodeLine{00071\ \ \ \ \ std::unordered\_map<std::string,\ std::function<void(QMouseEvent\ *)>>\ \mbox{\hyperlink{class_connector_a37246eacfdc129a88b35d05cd6c2d480}{double\_click\_handle}};}
+\DoxyCodeLine{00072\ \ \ \ \ \textcolor{comment}{//\ QString\ name;}}
+\DoxyCodeLine{00073\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_connector_a29676e9f3d1780017b12b1776aacd9d8}{connector\_pos}};}
+\DoxyCodeLine{00074\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_connector_aeac1dabd842cbc741c87eadf5c7fd41b}{mouse\_move\_point}};}
+\DoxyCodeLine{00075\ }
+\DoxyCodeLine{00076\ \ \ \ \ QPixmap\ \mbox{\hyperlink{class_connector_af05d0b641807ae14844be8d19abc60bc}{hit\_pic}};}
+\DoxyCodeLine{00077\ \ \ \ \ QPixmap\ \mbox{\hyperlink{class_connector_a9de6fb2099dc9cb2d087ec152da20ee5}{non\_hit\_pic}};}
+\DoxyCodeLine{00078\ \};}
+\DoxyCodeLine{00079\ }
+\DoxyCodeLine{00080\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_material_node_widget}{MaterialNodeWidget}}\ :\ \textcolor{keyword}{public}\ QGroupBox\ \{}
+\DoxyCodeLine{00081\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00082\ \ \ \ \ \textcolor{keyword}{explicit}\ \mbox{\hyperlink{class_material_node_widget_a4e2c23fc3f518be6d22295f530302b30}{MaterialNodeWidget}}(\textcolor{keyword}{const}\ QString\ \&tile,\ \mbox{\hyperlink{class_vernon_1_1_material_node}{Vernon::MaterialNode}}\ *node,\ QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00083\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_ad059ea704553e14bdb6cccd0f7472752}{initConnectorResponseHandle}}();}
+\DoxyCodeLine{00084\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_a453fefff750c821111e90b28d2720c13}{paintConnector}}();}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_a00169f636063fb1d55a37b26a27b347f}{addInputConnector}}(\textcolor{keyword}{const}\ std::string\ \&cname,\ \textcolor{keywordtype}{bool}\ expand);}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_a13bf0070a2ca304422b98bcee10e65f6}{addOutputConnector}}(\textcolor{keyword}{const}\ std::string\ \&cname,\ \textcolor{keywordtype}{bool}\ expand);}
+\DoxyCodeLine{00087\ }
+\DoxyCodeLine{00088\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_ad38fdeac6194e62470eefdb8ac98651d}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00089\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_aa0e07545bc21a09eea651c0504e0d088}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00090\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_aad062d1d78bd6be73acae4c6bb19417a}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00091\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_material_node_widget_abbb518b5b9d94ee97158a6e1ca1ed15a}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00092\ \ \ \ \ \mbox{\hyperlink{class_material_node_widget_a54b9a0e0d9d0d5cabfcfe6548ec0df8b}{\string~MaterialNodeWidget}}();}
+\DoxyCodeLine{00093\ \ \ \ \ std::string\ \mbox{\hyperlink{class_material_node_widget_a8bd4572ef8f0e26e8943a0bca09eb9da}{name}};}
+\DoxyCodeLine{00094\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_material_node}{Vernon::MaterialNode}}\ *\mbox{\hyperlink{class_material_node_widget_a9dae104b4267c8ce5b2265b47ec208f3}{material\_node}};}
+\DoxyCodeLine{00095\ \ \ \ \ std::unordered\_map<std::string,\ Connector\ *>\ \mbox{\hyperlink{class_material_node_widget_a4d1d28485c1a027b1f80b2df4f3a687d}{input\_connectors}};}
+\DoxyCodeLine{00096\ \ \ \ \ std::unordered\_map<std::string,\ Connector\ *>\ \mbox{\hyperlink{class_material_node_widget_a2d5866bbbbbaf2c55bdf62b6c3063891}{output\_connectors}};}
+\DoxyCodeLine{00097\ }
+\DoxyCodeLine{00098\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_material_node_widget_a4bed9aa21901547799d829ec02c35963}{topleft\_point}};}
+\DoxyCodeLine{00099\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_material_node_widget_a7ee33d2232434de963eb77066a7a4d0c}{height\_dim}};}
+\DoxyCodeLine{00100\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_material_node_widget_a354bcf4372feab722f8a541eaa3b7481}{width\_dim}};}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_material_node_widget_ac2ce6ab6c03abff3c07ad28a3ff81b00}{input\_width}}\ =\ 0;}
+\DoxyCodeLine{00102\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_material_node_widget_a8dba730396e462f8d67f55ebc86e0ebc}{output\_width}}\ =\ 0;}
+\DoxyCodeLine{00103\ }
+\DoxyCodeLine{00104\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_material_node_widget_afb55b6687608663c4cd5026e109a63e5}{can\_be\_expand}};}
+\DoxyCodeLine{00106\ \ \ \ \ QRect\ \mbox{\hyperlink{class_material_node_widget_a1ef83ecf40c4427b6890d57c359eacd0}{expander\_region}};}
+\DoxyCodeLine{00107\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_material_node_widget_a8aa0b33ec8858e7f76f841d5483ae3fc}{is\_expand}};}
+\DoxyCodeLine{00108\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_material_node_widget_ab3c892ca632b9327f1a0c933c601674b}{is\_draged}};}
+\DoxyCodeLine{00109\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_material_node_widget_a5f0c62fbd7b26cc5c3e8c1e33da88b40}{mouse\_start\_point}};}
+\DoxyCodeLine{00110\ \};}
+\DoxyCodeLine{00111\ }
+\DoxyCodeLine{00112\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_editor_widget}{EditorWidget}}\ :\ \textcolor{keyword}{public}\ QWidget\ \{}
+\DoxyCodeLine{00113\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{keyword}{explicit}\ \mbox{\hyperlink{class_editor_widget_afec934fcb9e05300f07b7baf6d968fb0}{EditorWidget}}(QWidget\ *parent\ =\ \textcolor{keyword}{nullptr});}
+\DoxyCodeLine{00115\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a1124e943684e6d989a222b1d6c20abf4}{mousePressEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00116\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a881dbf1661802f8a9978a795f39f7e0e}{mouseReleaseEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00117\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a2b78b6652040af78e227090aa005fbde}{mouseMoveEvent}}(QMouseEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00118\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_ad62752bfe3b16807d1c4def13bafdc7a}{wheelEvent}}(QWheelEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00119\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a8f5592b3bcdfbdafbf33bf6438afc503}{keyPressEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00120\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_abf8036e27731e661cd73851156009888}{keyReleaseEvent}}(QKeyEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00121\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a2afe74776e0e8cfde5d1f767c24415e9}{createNode}}(\textcolor{keyword}{const}\ QString\ \&name,\ \textcolor{keyword}{const}\ QPoint\ \&rel\_pos);}
+\DoxyCodeLine{00122\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a4ba236f00b7a0e94b914766afe3754ed}{deleteNode}}(\textcolor{keyword}{const}\ QString\ \&name);}
+\DoxyCodeLine{00123\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_editor_widget_a464c5598f0c85310ac05be984cb74db1}{searchConnectorHitPos}}(\textcolor{keyword}{const}\ QPoint\ \&pos,\ \mbox{\hyperlink{class_connector}{Connector}}\ *\&ret);}
+\DoxyCodeLine{00124\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_ad2b254e8be2b03791b4c3b9c3047651f}{updateConnection}}(\mbox{\hyperlink{class_connector}{Connector}}\ *src,\ \mbox{\hyperlink{class_connector}{Connector}}\ *dst);}
+\DoxyCodeLine{00125\ \ \ \ \ std::shared\_ptr<Vernon::Render::Material>\ \mbox{\hyperlink{class_editor_widget_aa9024e36b04c9403a48d6d5e4686a2fa}{compile}}(\textcolor{keyword}{const}\ std::string\ \&mat\_name);}
+\DoxyCodeLine{00126\ \ \ \ \ \mbox{\hyperlink{class_editor_widget_a243744fab5937d0e2b97b1393daa6a9a}{\string~EditorWidget}}();}
+\DoxyCodeLine{00127\ }
+\DoxyCodeLine{00128\ \ \ \ \ QMenu\ \mbox{\hyperlink{class_editor_widget_a61518537af8fd18223125ce23e457a29}{menu}};}
+\DoxyCodeLine{00129\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_editor_widget_a03c83e585bfe2324860100b2c5dc2418}{is\_connecting}};}
+\DoxyCodeLine{00130\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_editor_widget_a048be2f1ecfda5dd1001dca0ef7678a1}{mouse\_start\_point}};}
+\DoxyCodeLine{00131\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_editor_widget_a9a0c617e96feac079dc90967bb917c26}{mouse\_move\_point}};}
+\DoxyCodeLine{00132\ \ \ \ \ std::pair<float,\ float>\ \mbox{\hyperlink{class_editor_widget_abf795dcaaf5ac315a796a8fc9a8f1750}{grid\_size}};}
+\DoxyCodeLine{00133\ }
+\DoxyCodeLine{00134\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{class_editor_widget_a3bcc424b0c8553d5f75b41e3fc9f40cb}{allocateNodeID}}();}
+\DoxyCodeLine{00136\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_editor_widget_a3f62b8a22db0e8fb363ab98d24253576}{paintEvent}}(QPaintEvent\ *event)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00137\ \ \ \ \ QPointF\ \mbox{\hyperlink{class_editor_widget_aaa3132ca53ede32b6b93f5f09b695b4c}{press\_pos}};}
+\DoxyCodeLine{00138\ \ \ \ \ std::unordered\_map<std::string,\ int>\ \mbox{\hyperlink{class_editor_widget_a9c627c84ce9e4dcbad3e2badddfb7751}{name\_to\_index}};}
+\DoxyCodeLine{00139\ \ \ \ \ std::unordered\_map<int,\ MaterialNodeWidget\ *>\ \mbox{\hyperlink{class_editor_widget_a3687df6667d9f3a44c510ccacde9906b}{nodes}};}
+\DoxyCodeLine{00140\ \ \ \ \ std::unordered\_set<int>\ \mbox{\hyperlink{class_editor_widget_a3088bdbc92a3b464a0d99d39733a78c5}{nodes\_index}};}
+\DoxyCodeLine{00141\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_graph}{Vernon::Graph}}\ \mbox{\hyperlink{class_editor_widget_a5832fca7ede6f1f7d978c4e186164119}{material\_graph}};}
+\DoxyCodeLine{00142\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_editor_widget_aa5d066cb4aec640bf5b857cff1c28168}{is\_moving}};}
+\DoxyCodeLine{00143\ \ \ \ \ QPoint\ \mbox{\hyperlink{class_editor_widget_a973e668cc9421e14b31b67198d6d9bd7}{scale\_factor}};}
+\DoxyCodeLine{00144\ \ \ \ \ \textcolor{comment}{//\ \ \ \ QPoint\ mouse\_start\_point;}}
+\DoxyCodeLine{00145\ \ \ \ \ \textcolor{comment}{//\ \ \ \ QPoint\ mouse\_move\_point;}}
+\DoxyCodeLine{00146\ \ \ \ \ \textcolor{comment}{//\ \ \ \ std::list<std::pair<QPoint,\ QPoint>>\ lines;}}
+\DoxyCodeLine{00147\ \};}
+\DoxyCodeLine{00148\ }
+\DoxyCodeLine{00149\ \textcolor{preprocessor}{\#endif\ }\textcolor{comment}{//\ EDITORWIDGET\_H}}
+
+\end{DoxyCode}

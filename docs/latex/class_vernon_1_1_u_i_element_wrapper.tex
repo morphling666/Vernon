@@ -1,0 +1,122 @@
+\doxysection{Vernon\+::UIElement\+Wrapper Class Reference}
+\hypertarget{class_vernon_1_1_u_i_element_wrapper}{}\label{class_vernon_1_1_u_i_element_wrapper}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+
+
+{\ttfamily \#include $<$ui\+\_\+element\+\_\+wrapper.\+h$>$}
+
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_1_1_u_i_element_impl}{UIElement\+Impl}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_aac7f58bc59d0b657d7b28719ecf25798}{UIElement\+Wrapper}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a96994855ed97ca060ec298d52a6bc872}{new\+\_\+window}} (rust\+::\+Str name) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a593840a96106cc49a7cdfdc93a6b4a40}{new\+\_\+button}} (rust\+::\+Str name) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_ac81acad198efc87c613858d4a06cf94f}{appy\+\_\+style\+\_\+sheet}} (const Shared\+Style\+Sheet \&style\+\_\+sheet) const
+\item 
+std\+::int32\+\_\+t \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a9cccebeca5ab1cc864832a37ab58d480}{build\+\_\+child\+\_\+element}} (const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper}{UIElement\+Wrapper}} $>$ \&elem) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a2ca32aec27582d711bdf171fca7a717f}{close}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a90f8080e36280a865092fc3b4b0d6f4c}{close\+\_\+children}} () const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a7eb9af62150827768392b75d6043bbea}{add\+\_\+mouse\+\_\+event\+\_\+handler}} (char \texorpdfstring{$\ast$}{*}obj, rust\+::\+Fn$<$ void(char \texorpdfstring{$\ast$}{*}, const Shared\+Mouse\+Event \&event)$>$ handler) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_aacf4bcd4e9b8763de02bf2646af6b4e3}{add\+\_\+keyboard\+\_\+event\+\_\+handler}} (char \texorpdfstring{$\ast$}{*}obj, rust\+::\+Fn$<$ void(char \texorpdfstring{$\ast$}{*}, const Shared\+Key\+Board\+Event \&event)$>$ handler) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a283ce48f2afccae923ede6e947dce73c}{add\+\_\+wheel\+\_\+event\+\_\+handler}} (char \texorpdfstring{$\ast$}{*}obj, rust\+::\+Fn$<$ void(char \texorpdfstring{$\ast$}{*}, const Shared\+Wheel\+Event \&event)$>$ handler) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_acca1f30c32584127a96e91c6e669ffa8}{paint\+\_\+image}} (rust\+::\+Str img\+\_\+path, const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_bound_wrapper}{Bound\+Wrapper}} $>$ \&bound, int z\+\_\+index) const
+\item 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} $>$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper_a0ce1ade32788cd0e5fcd230d95bffc8b}{get\+\_\+element}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_aac7f58bc59d0b657d7b28719ecf25798}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!UIElementWrapper@{UIElementWrapper}}
+\index{UIElementWrapper@{UIElementWrapper}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{UIElementWrapper()}{UIElementWrapper()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_aac7f58bc59d0b657d7b28719ecf25798} 
+Vernon\+::\+UIElement\+Wrapper\+::\+UIElement\+Wrapper (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_aacf4bcd4e9b8763de02bf2646af6b4e3}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!add\_keyboard\_event\_handler@{add\_keyboard\_event\_handler}}
+\index{add\_keyboard\_event\_handler@{add\_keyboard\_event\_handler}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{add\_keyboard\_event\_handler()}{add\_keyboard\_event\_handler()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_aacf4bcd4e9b8763de02bf2646af6b4e3} 
+void Vernon\+::\+UIElement\+Wrapper\+::add\+\_\+keyboard\+\_\+event\+\_\+handler (\begin{DoxyParamCaption}\item[{char \texorpdfstring{$\ast$}{*}}]{obj}{, }\item[{rust\+::\+Fn$<$ void(char \texorpdfstring{$\ast$}{*}, const Shared\+Key\+Board\+Event \&event)$>$}]{handler}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a7eb9af62150827768392b75d6043bbea}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!add\_mouse\_event\_handler@{add\_mouse\_event\_handler}}
+\index{add\_mouse\_event\_handler@{add\_mouse\_event\_handler}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{add\_mouse\_event\_handler()}{add\_mouse\_event\_handler()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a7eb9af62150827768392b75d6043bbea} 
+void Vernon\+::\+UIElement\+Wrapper\+::add\+\_\+mouse\+\_\+event\+\_\+handler (\begin{DoxyParamCaption}\item[{char \texorpdfstring{$\ast$}{*}}]{obj}{, }\item[{rust\+::\+Fn$<$ void(char \texorpdfstring{$\ast$}{*}, const Shared\+Mouse\+Event \&event)$>$}]{handler}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a283ce48f2afccae923ede6e947dce73c}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!add\_wheel\_event\_handler@{add\_wheel\_event\_handler}}
+\index{add\_wheel\_event\_handler@{add\_wheel\_event\_handler}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{add\_wheel\_event\_handler()}{add\_wheel\_event\_handler()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a283ce48f2afccae923ede6e947dce73c} 
+void Vernon\+::\+UIElement\+Wrapper\+::add\+\_\+wheel\+\_\+event\+\_\+handler (\begin{DoxyParamCaption}\item[{char \texorpdfstring{$\ast$}{*}}]{obj}{, }\item[{rust\+::\+Fn$<$ void(char \texorpdfstring{$\ast$}{*}, const Shared\+Wheel\+Event \&event)$>$}]{handler}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_ac81acad198efc87c613858d4a06cf94f}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!appy\_style\_sheet@{appy\_style\_sheet}}
+\index{appy\_style\_sheet@{appy\_style\_sheet}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{appy\_style\_sheet()}{appy\_style\_sheet()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_ac81acad198efc87c613858d4a06cf94f} 
+void Vernon\+::\+UIElement\+Wrapper\+::appy\+\_\+style\+\_\+sheet (\begin{DoxyParamCaption}\item[{const Shared\+Style\+Sheet \&}]{style\+\_\+sheet}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a9cccebeca5ab1cc864832a37ab58d480}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!build\_child\_element@{build\_child\_element}}
+\index{build\_child\_element@{build\_child\_element}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{build\_child\_element()}{build\_child\_element()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a9cccebeca5ab1cc864832a37ab58d480} 
+std\+::int32\+\_\+t Vernon\+::\+UIElement\+Wrapper\+::build\+\_\+child\+\_\+element (\begin{DoxyParamCaption}\item[{const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element_wrapper}{UIElement\+Wrapper}} $>$ \&}]{elem}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a2ca32aec27582d711bdf171fca7a717f}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!close@{close}}
+\index{close@{close}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{close()}{close()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a2ca32aec27582d711bdf171fca7a717f} 
+void Vernon\+::\+UIElement\+Wrapper\+::close (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a90f8080e36280a865092fc3b4b0d6f4c}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!close\_children@{close\_children}}
+\index{close\_children@{close\_children}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{close\_children()}{close\_children()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a90f8080e36280a865092fc3b4b0d6f4c} 
+void Vernon\+::\+UIElement\+Wrapper\+::close\+\_\+children (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a0ce1ade32788cd0e5fcd230d95bffc8b}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!get\_element@{get\_element}}
+\index{get\_element@{get\_element}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{get\_element()}{get\_element()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a0ce1ade32788cd0e5fcd230d95bffc8b} 
+std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} $>$ Vernon\+::\+UIElement\+Wrapper\+::get\+\_\+element (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a593840a96106cc49a7cdfdc93a6b4a40}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!new\_button@{new\_button}}
+\index{new\_button@{new\_button}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{new\_button()}{new\_button()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a593840a96106cc49a7cdfdc93a6b4a40} 
+void Vernon\+::\+UIElement\+Wrapper\+::new\+\_\+button (\begin{DoxyParamCaption}\item[{rust\+::\+Str}]{name}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_a96994855ed97ca060ec298d52a6bc872}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!new\_window@{new\_window}}
+\index{new\_window@{new\_window}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{new\_window()}{new\_window()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_a96994855ed97ca060ec298d52a6bc872} 
+void Vernon\+::\+UIElement\+Wrapper\+::new\+\_\+window (\begin{DoxyParamCaption}\item[{rust\+::\+Str}]{name}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_u_i_element_wrapper_acca1f30c32584127a96e91c6e669ffa8}\index{Vernon::UIElementWrapper@{Vernon::UIElementWrapper}!paint\_image@{paint\_image}}
+\index{paint\_image@{paint\_image}!Vernon::UIElementWrapper@{Vernon::UIElementWrapper}}
+\doxysubsubsection{\texorpdfstring{paint\_image()}{paint\_image()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_u_i_element_wrapper_acca1f30c32584127a96e91c6e669ffa8} 
+void Vernon\+::\+UIElement\+Wrapper\+::paint\+\_\+image (\begin{DoxyParamCaption}\item[{rust\+::\+Str}]{img\+\_\+path}{, }\item[{const std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_bound_wrapper}{Bound\+Wrapper}} $>$ \&}]{bound}{, }\item[{int}]{z\+\_\+index}{}\end{DoxyParamCaption}) const}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{ui__element__wrapper_8h}{ui\+\_\+element\+\_\+wrapper.\+h}}\item 
+Vernon/wrapper/rust/\mbox{\hyperlink{ui__element__wrapper_8cpp}{ui\+\_\+element\+\_\+wrapper.\+cpp}}\end{DoxyCompactItemize}

@@ -1,0 +1,180 @@
+\doxysection{GJK.\+h}
+\hypertarget{_g_j_k_8h_source}{}\label{_g_j_k_8h_source}\index{Vernon/geometry/algorithm/GJK.h@{Vernon/geometry/algorithm/GJK.h}}
+\mbox{\hyperlink{_g_j_k_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ GJK\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ GJK\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{base_8h}{base.h}}"{}}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <iostream>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <unordered\_set>}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }Geometry\ \{}
+\DoxyCodeLine{00010\ }
+\DoxyCodeLine{00011\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points}{ConvexPoints}}\ \{}
+\DoxyCodeLine{00012\ \ \ \ \ \textcolor{keywordtype}{int}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_ae87ce09b04b8e02d8ccc2d374817836f}{supportVertexIndex}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&v)\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ max\_support\ =\ std::numeric\_limits<double>::lowest();}
+\DoxyCodeLine{00014\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ idx\ =\ -\/1;}
+\DoxyCodeLine{00015\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}}.size();\ ++i)\ \{}
+\DoxyCodeLine{00016\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{double}\ dot\_val\ =\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}}[i].dot(v);}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (dot\_val\ >\ max\_support)\ \{}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ max\_support\ =\ dot\_val;}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ idx\ =\ i;}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ idx;}
+\DoxyCodeLine{00023\ \ \ \ \ \}}
+\DoxyCodeLine{00024\ \ \ \ \ std::vector<Eigen::Vector3d>\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}};}
+\DoxyCodeLine{00025\ \};}
+\DoxyCodeLine{00026\ }
+\DoxyCodeLine{00027\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result}{CollsionResult}}\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result_a55c9a2fd20db079a5c19ea79e8596c4c}{collide}}\ =\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00029\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result_ae341afc966515196a39e5094f86c99f0}{distance}}\ =\ 0;}
+\DoxyCodeLine{00030\ \ \ \ \ Eigen::Vector3d\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result_a619caf2eef26f7bbfdf96d20b366f6e4}{witness\_a}}\ =\ Eigen::Vector3d::Zero();}
+\DoxyCodeLine{00031\ \ \ \ \ Eigen::Vector3d\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result_ae938e82ff29d6a9d31a67f8a2a1e5b0b}{witness\_b}}\ =\ Eigen::Vector3d::Zero();}
+\DoxyCodeLine{00032\ \};}
+\DoxyCodeLine{00033\ }
+\DoxyCodeLine{00034\ \textcolor{comment}{//\ https://graphics.stanford.edu/courses/cs448b-\/00-\/winter/papers/gilbert.pdf}}
+\DoxyCodeLine{00035\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k}{GJK}}\ \{}
+\DoxyCodeLine{00036\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_g_j_k_1_1_pair_hash}{PairHash}}\ \{}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_g_j_k_1_1_pair_hash_ae382029e4125fcf18e2ddb9bd22dcf1c}{operator()}}(\textcolor{keyword}{const}\ std::pair<int,\ int>\ \&p)\textcolor{keyword}{\ const\ }\{}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::hash<int>()(p.first)\ \string^\ std::hash<int>()(p.second);}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00041\ \ \ \ \ \};}
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_g_j_k_1_1_set_hash}{SetHash}}\ \{}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{size\_t}\ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_g_j_k_1_1_set_hash_a9f8f8fd9e3af3ff5ac7960bff3063bb4}{operator()}}(\textcolor{keyword}{const}\ std::unordered\_set<int>\ \&p)\textcolor{keyword}{\ const\ }\{}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{size\_t}\ val\ =\ 0;}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&v\ :\ p)\ \{}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ val\ \string^=\ std::hash<int>()(v);}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ val;}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00050\ \ \ \ \ \};}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ IteratorType,\ \textcolor{keyword}{typename}\ VertexFetchFunc>}
+\DoxyCodeLine{00052\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_aa829b90b7b820ce52f5acbe08e482916}{GJK}}(IteratorType\ convex\_a\_begin,\ IteratorType\ convex\_a\_end,\ IteratorType\ convex\_b\_begin,\ IteratorType\ convex\_b\_end,}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ VertexFetchFunc\ \&\&vertex\_fetch\_func)\ \{}
+\DoxyCodeLine{00054\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ fill\ shape\ a}}
+\DoxyCodeLine{00055\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ convex\_a\_begin;\ it\ !=\ convex\_a\_end;\ ++it)\ \{}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \ \ \ \ shape\_a.\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}}.emplace\_back(std::forward<VertexFetchFunc>(vertex\_fetch\_func)(it));}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00058\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ fill\ shape\ b}}
+\DoxyCodeLine{00059\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ convex\_b\_begin;\ it\ !=\ convex\_b\_end;\ ++it)\ \{}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \ \ \ \ shape\_b.\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}}.emplace\_back(std::forward<VertexFetchFunc>(vertex\_fetch\_func)(it));}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00062\ \ \ \ \ \}}
+\DoxyCodeLine{00063\ \ \ \ \ std::vector<std::unordered\_set<int>>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a1318f2dbf2712569971520e793bde2f0}{allSubSet}}(\textcolor{keywordtype}{int}\ left,\ \textcolor{keywordtype}{int}\ right)\ \{}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ std::vector<std::unordered\_set<int>>\ res;}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ std::vector<int>\ A;}
+\DoxyCodeLine{00066\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ left;\ i\ <\ right;\ ++i)\ \{}
+\DoxyCodeLine{00067\ \ \ \ \ \ \ \ \ \ \ \ \ A.emplace\_back(i);}
+\DoxyCodeLine{00068\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ std::vector<std::vector<int>>\ all\_set\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a99c30a1e57ec49550bed5553e8d8e231}{subsets}}(A);}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ std::sort(all\_set.begin(),\ all\_set.end(),\ [](\textcolor{keyword}{auto}\ a,\ \textcolor{keyword}{auto}\ b)\ \{\ return\ a.size()\ <\ b.size();\ \});}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&set\ :\ all\_set)\ \{}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (set.size())\ \{}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::unordered\_set<int>\ tmp;}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&elem\ :\ set)\ \{}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ tmp.insert(elem);}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ res.emplace\_back(tmp);}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ res;}
+\DoxyCodeLine{00081\ \ \ \ \ \}}
+\DoxyCodeLine{00082\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_ad69ce3150a55d58b6497ce978113c64b}{calcSubset}}(std::vector<int>\ \&A,\ std::vector<std::vector<int>>\ \&res,\ std::vector<int>\ \&subset,\ \textcolor{keywordtype}{int}\ index)\ \{}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Add\ the\ current\ subset\ to\ the\ result\ list}}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ res.push\_back(subset);}
+\DoxyCodeLine{00085\ }
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Generate\ subsets\ by\ recursively\ including\ and}}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ excluding\ elements}}
+\DoxyCodeLine{00088\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ index;\ i\ <\ A.size();\ i++)\ \{}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Include\ the\ current\ element\ in\ the\ subset}}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \ \ \ \ subset.push\_back(A[i]);}
+\DoxyCodeLine{00091\ }
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Recursively\ generate\ subsets\ with\ the\ current}}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ element\ included}}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_ad69ce3150a55d58b6497ce978113c64b}{calcSubset}}(A,\ res,\ subset,\ i\ +\ 1);}
+\DoxyCodeLine{00095\ }
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ Exclude\ the\ current\ element\ from\ the\ subset}}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ (backtracking)}}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \ \ \ \ subset.pop\_back();}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00100\ \ \ \ \ \}}
+\DoxyCodeLine{00101\ }
+\DoxyCodeLine{00102\ \ \ \ \ std::vector<std::vector<int>>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a99c30a1e57ec49550bed5553e8d8e231}{subsets}}(std::vector<int>\ \&A)\ \{}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ std::vector<int>\ subset;}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ std::vector<std::vector<int>>\ res;}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ index\ =\ 0;}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_ad69ce3150a55d58b6497ce978113c64b}{calcSubset}}(A,\ res,\ subset,\ index);}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ res;}
+\DoxyCodeLine{00108\ \ \ \ \ \}}
+\DoxyCodeLine{00109\ \ \ \ \ std::unordered\_set<int>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_ad7e8edb129e37d9e8993cc5a15cf4f56}{setSubtract}}(\textcolor{keyword}{const}\ std::unordered\_set<int>\ \&a,\ \textcolor{keyword}{const}\ std::unordered\_set<int>\ \&b)\ \{}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ std::unordered\_set<int>\ res\ =\ a;}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ b.begin();\ it\ !=\ b.end();\ ++it)\ \{}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (res.find(*it)\ !=\ res.end())}
+\DoxyCodeLine{00113\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ res.erase(*it);}
+\DoxyCodeLine{00114\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00115\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ res;}
+\DoxyCodeLine{00116\ \ \ \ \ \}}
+\DoxyCodeLine{00117\ \ \ \ \ Eigen::Vector3d\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_ac874c947cad0743f0e8fcc7c48328393}{minDistanceOfOrigin}}(std::unordered\_map<int,\ Eigen::Vector3d>\ \&V,}
+\DoxyCodeLine{00118\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::unordered\_map<int,\ double>\ \&lambda);}
+\DoxyCodeLine{00119\ }
+\DoxyCodeLine{00120\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_af6e4e64c1a6cd8496fe329e8e3682449}{gk}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&x)\ \{\ \textcolor{keywordflow}{return}\ x.squaredNorm()\ +\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a79dcffa3004e1c38304151e5e6b959e3}{supportFunction}}(-\/x);\ \}}
+\DoxyCodeLine{00121\ \ \ \ \ \textcolor{keyword}{inline}\ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a79dcffa3004e1c38304151e5e6b959e3}{supportFunction}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&v)\ \{}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ std::pair<int,\ int>\ vert\_pair\ =\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a0562b5526bdc193a82a3335dc5e9f940}{supportVertexIndex}}(v);}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ (shape\_a.\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}}[vert\_pair.first]\ -\/\ shape\_b.\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_a226259578af0ab771e17a5e8e8d684e6}{points}}[vert\_pair.second]).dot(v);}
+\DoxyCodeLine{00124\ \ \ \ \ \}}
+\DoxyCodeLine{00125\ \ \ \ \ \textcolor{keyword}{inline}\ std::pair<int,\ int>\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a0562b5526bdc193a82a3335dc5e9f940}{supportVertexIndex}}(\textcolor{keyword}{const}\ Eigen::Vector3d\ \&v)\ \{}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ a\ =\ shape\_a.\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_ae87ce09b04b8e02d8ccc2d374817836f}{supportVertexIndex}}(v);}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ b\ =\ shape\_b.\mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points_ae87ce09b04b8e02d8ccc2d374817836f}{supportVertexIndex}}(-\/v);}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ std::pair<int,\ int>\{a,\ b\};}
+\DoxyCodeLine{00129\ \ \ \ \ \}}
+\DoxyCodeLine{00130\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result}{CollsionResult}}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a3880836e78c932e09a193a83288dd5f6}{convexDistance}}();}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{comment}{//\ EPA\ algorithm}}
+\DoxyCodeLine{00132\ \ \ \ \ \textcolor{comment}{//\ https://graphics.stanford.edu/courses/cs468-\/01-\/fall/Papers/van-\/den-\/bergen.pdf}}
+\DoxyCodeLine{00133\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_collsion_result}{CollsionResult}}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_aaa41c7262ef80dfb14e7a991c7508dc3}{minPenetrationDepth}}(\textcolor{keyword}{const}\ std::unordered\_map<int,\ double>\ \&lambda,}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::unordered\_map<int,\ Eigen::Vector3d>\ \&V);}
+\DoxyCodeLine{00135\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_g_j_k_a843257494e60027ffca4010bbe1a3a94}{containOrigin}}(std::unordered\_map<int,\ Eigen::Vector3d>\ \&V)\ \{}
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ size\ =\ V.size();}
+\DoxyCodeLine{00137\ \ \ \ \ \ \ \ \ Eigen::MatrixXd\ A(4,\ size);}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ Eigen::VectorXd\ b(4);}
+\DoxyCodeLine{00139\ \ \ \ \ \ \ \ \ b\ <<\ 1,\ 0,\ 0,\ 0;}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{int}\ idx\ =\ 0;}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ V.begin();\ it\ !=\ V.end();\ ++it,\ ++idx)\ \{}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \ \ \ \ A(0,\ idx)\ =\ 1;}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \ \ \ \ A.block(1,\ idx,\ 3,\ 1)\ =\ it-\/>second;}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ Eigen::JacobiSVD<Eigen::MatrixXd>\ jaco\ =\ A.jacobiSvd(Eigen::ComputeThinU\ |\ Eigen::ComputeThinV);}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (jaco.rank()\ ==\ std::min(A.rows(),\ A.cols()))\ \{}
+\DoxyCodeLine{00147\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::VectorXd\ lambda\ =\ jaco.solve(b);}
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ \ \ \ \ Eigen::VectorXd\ error\ =\ A\ *\ lambda\ -\/\ b;}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ size;\ ++i)\ \{}
+\DoxyCodeLine{00150\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (lambda(i)\ <\ -\/1e-\/8)}
+\DoxyCodeLine{00151\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keywordtype}{int}\ i\ =\ 0;\ i\ <\ 4;\ ++i)\ \{}
+\DoxyCodeLine{00154\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (std::abs(error(i))\ >\ 1e-\/6)}
+\DoxyCodeLine{00155\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00157\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{true};}
+\DoxyCodeLine{00158\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \textcolor{keyword}{false};}
+\DoxyCodeLine{00160\ \ \ \ \ \}}
+\DoxyCodeLine{00161\ }
+\DoxyCodeLine{00162\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00163\ \ \ \ \ \textcolor{comment}{//\ shape\_a.points[a]\ -\/\ shape\_b.points[b]\ =\ K[c]}}
+\DoxyCodeLine{00164\ \ \ \ \ \textcolor{comment}{//\ <\{a,\ b\},\ c>}}
+\DoxyCodeLine{00165\ \ \ \ \ std::unordered\_map<std::pair<int,\ int>,\ int,\ PairHash>\ vertex\_index;}
+\DoxyCodeLine{00166\ \ \ \ \ std::unordered\_map<int,\ std::pair<int,\ int>>\ minkov\_to\_shape;}
+\DoxyCodeLine{00167\ \ \ \ \ \textcolor{keywordtype}{int}\ minkov\_idx\ =\ 0;}
+\DoxyCodeLine{00168\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points}{ConvexPoints}}\ shape\_a;}
+\DoxyCodeLine{00169\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_convex_points}{ConvexPoints}}\ shape\_b;}
+\DoxyCodeLine{00170\ \};}
+\DoxyCodeLine{00171\ }
+\DoxyCodeLine{00172\ \}\ \textcolor{comment}{//\ namespace\ Geometry}}
+\DoxyCodeLine{00173\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00174\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

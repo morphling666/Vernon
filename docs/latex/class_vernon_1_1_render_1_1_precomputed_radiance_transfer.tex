@@ -1,0 +1,176 @@
+\doxysection{Vernon\+::Render\+::Precomputed\+Radiance\+Transfer Class Reference}
+\hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer}{}\label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+
+
+{\ttfamily \#include $<$prt.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2b4945d5dd0ada841cf23802d3c488b0}{Precomputed\+Radiance\+Transfer}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2dadb00dbe223f7b2c4fc27618f6cb03}{init}} (int \&width, int \&height, int order=3)
+\item 
+std\+::vector$<$ float $>$ \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a632c5e7798718bde71c63b27e0d790db}{Precompute\+Cubemap\+SH}} (const int \&width, const int \&height, std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&pixels)
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::vector$<$ float $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aa082ff0d717a6890246438c881e9078e}{Precompute\+Light\+Transport\+SH}} (std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Geometry\+::\+Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&vertex, \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}} \&brdf)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_adbc9f41cf7908ce98ceeee9d1aaed74d}{Precompute\+Glossy\+Light\+Transport\+SH}} (std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Geometry\+::\+Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&vertex, \mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}} \&brdf)
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::vector$<$ float $>$ $>$ \& \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a64e838aeca48dddf43e9d5e141dee3b3}{eval\+Light\+Transport}} (std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Geometry\+::\+Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&vertex, Eigen\+::\+Vector3f \&view)
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}{Calc\+Pre\+Area}} (const float \&x, const float \&y)
+\item 
+float \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4142ae0f66029cb4fce7d223a4c5716f}{Calc\+Area}} (const float \&u\+\_\+, const float \&v\+\_\+, const int \&width, const int \&height)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+const Eigen\+::\+Vector3f \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a50248667bd27c6325d4c00dca96eaf8f}{cubemap\+Face\+Directions}} \mbox{[}6\mbox{]}\mbox{[}3\mbox{]}
+\item 
+std\+::vector$<$ Eigen\+::\+Vector3f $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ae6e7d575fa4f6223238d47690698ebdf}{cubemap\+Dirs}}
+\item 
+std\+::vector$<$ float $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ac6cc2a49d793207a8cf29b2d11eaa9fd}{light\+\_\+coeff}}
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::vector$<$ float $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a57febe8b1e5a5b907a1fb7b2ab52e4dc}{transport\+\_\+coeff}}
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::vector$<$ std\+::vector$<$ float $>$ $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a1a4aa49c4fdde26c076a35848c5a1b82}{glossy\+\_\+coeff}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics}{Spherical\+Harmonics}} \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ab0b679e4c17e4c282cc4b8389429ac5f}{sh}}
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aff68fe7d5f227523320acf9705b7044e}{SHOrder}} = 3
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a5bf586d57c14ec818ef30bcc613147f4}{env\+Samples}} = 64
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4488ee672db37597416e6fb41e8e00b1}{view\+Samples}} = 64
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2b4945d5dd0ada841cf23802d3c488b0}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!PrecomputedRadianceTransfer@{PrecomputedRadianceTransfer}}
+\index{PrecomputedRadianceTransfer@{PrecomputedRadianceTransfer}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{PrecomputedRadianceTransfer()}{PrecomputedRadianceTransfer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2b4945d5dd0ada841cf23802d3c488b0} 
+Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+Precomputed\+Radiance\+Transfer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4142ae0f66029cb4fce7d223a4c5716f}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!CalcArea@{CalcArea}}
+\index{CalcArea@{CalcArea}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{CalcArea()}{CalcArea()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4142ae0f66029cb4fce7d223a4c5716f} 
+float Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+Calc\+Area (\begin{DoxyParamCaption}\item[{const float \&}]{u\+\_\+}{, }\item[{const float \&}]{v\+\_\+}{, }\item[{const int \&}]{width}{, }\item[{const int \&}]{height}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!CalcPreArea@{CalcPreArea}}
+\index{CalcPreArea@{CalcPreArea}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{CalcPreArea()}{CalcPreArea()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aee30c00bc8abfc56db54a5b4952344ae} 
+float Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+Calc\+Pre\+Area (\begin{DoxyParamCaption}\item[{const float \&}]{x}{, }\item[{const float \&}]{y}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a64e838aeca48dddf43e9d5e141dee3b3}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!evalLightTransport@{evalLightTransport}}
+\index{evalLightTransport@{evalLightTransport}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{evalLightTransport()}{evalLightTransport()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a64e838aeca48dddf43e9d5e141dee3b3} 
+std\+::unordered\+\_\+map$<$ int, std\+::vector$<$ float $>$ $>$ \& Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::eval\+Light\+Transport (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Geometry\+::\+Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&}]{vertex}{, }\item[{Eigen\+::\+Vector3f \&}]{view}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2dadb00dbe223f7b2c4fc27618f6cb03}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!init@{init}}
+\index{init@{init}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{init()}{init()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a2dadb00dbe223f7b2c4fc27618f6cb03} 
+void Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::init (\begin{DoxyParamCaption}\item[{int \&}]{width}{, }\item[{int \&}]{height}{, }\item[{int}]{order}{ = {\ttfamily 3}}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a632c5e7798718bde71c63b27e0d790db}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!PrecomputeCubemapSH@{PrecomputeCubemapSH}}
+\index{PrecomputeCubemapSH@{PrecomputeCubemapSH}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{PrecomputeCubemapSH()}{PrecomputeCubemapSH()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a632c5e7798718bde71c63b27e0d790db} 
+std\+::vector$<$ float $>$ \& Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+Precompute\+Cubemap\+SH (\begin{DoxyParamCaption}\item[{const int \&}]{width}{, }\item[{const int \&}]{height}{, }\item[{std\+::vector$<$ Eigen\+::\+Vector3f $>$ \&}]{pixels}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_adbc9f41cf7908ce98ceeee9d1aaed74d}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!PrecomputeGlossyLightTransportSH@{PrecomputeGlossyLightTransportSH}}
+\index{PrecomputeGlossyLightTransportSH@{PrecomputeGlossyLightTransportSH}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{PrecomputeGlossyLightTransportSH()}{PrecomputeGlossyLightTransportSH()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_adbc9f41cf7908ce98ceeee9d1aaed74d} 
+void Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+Precompute\+Glossy\+Light\+Transport\+SH (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Geometry\+::\+Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&}]{vertex}{, }\item[{\mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}} \&}]{brdf}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aa082ff0d717a6890246438c881e9078e}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!PrecomputeLightTransportSH@{PrecomputeLightTransportSH}}
+\index{PrecomputeLightTransportSH@{PrecomputeLightTransportSH}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{PrecomputeLightTransportSH()}{PrecomputeLightTransportSH()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aa082ff0d717a6890246438c881e9078e} 
+std\+::unordered\+\_\+map$<$ int, std\+::vector$<$ float $>$ $>$ \& Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+Precompute\+Light\+Transport\+SH (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_half_edge_vertex}{Geometry\+::\+Half\+Edge\+Vertex}} \texorpdfstring{$\ast$}{*} $>$ \&}]{vertex}{, }\item[{\mbox{\hyperlink{struct_vernon_1_1_b_r_d_f}{BRDF}} \&}]{brdf}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ae6e7d575fa4f6223238d47690698ebdf}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!cubemapDirs@{cubemapDirs}}
+\index{cubemapDirs@{cubemapDirs}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{cubemapDirs}{cubemapDirs}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ae6e7d575fa4f6223238d47690698ebdf} 
+std\+::vector$<$Eigen\+::\+Vector3f$>$ Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::cubemap\+Dirs}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a50248667bd27c6325d4c00dca96eaf8f}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!cubemapFaceDirections@{cubemapFaceDirections}}
+\index{cubemapFaceDirections@{cubemapFaceDirections}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{cubemapFaceDirections}{cubemapFaceDirections}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a50248667bd27c6325d4c00dca96eaf8f} 
+const Eigen\+::\+Vector3f Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::cubemap\+Face\+Directions\mbox{[}6\mbox{]}\mbox{[}3\mbox{]}}
+
+{\bfseries Initial value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{=\ \{}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ }
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \{\{0,\ 0,\ 1\},\ \{0,\ -\/1,\ 0\},\ \{1,\ 0,\ 0\}\},\ \ \ }
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \{\{0,\ 0,\ 1\},\ \{0,\ -\/1,\ 0\},\ \{-\/1,\ 0,\ 0\}\},\ \ }
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \{\{1,\ 0,\ 0\},\ \{0,\ 0,\ -\/1\},\ \{0,\ -\/1,\ 0\}\},\ \ }
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \{\{1,\ 0,\ 0\},\ \{0,\ 0,\ 1\},\ \{0,\ 1,\ 0\}\},\ \ \ \ }
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \{\{-\/1,\ 0,\ 0\},\ \{0,\ -\/1,\ 0\},\ \{0,\ 0,\ -\/1\}\},\ }
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \{\{1,\ 0,\ 0\},\ \{0,\ -\/1,\ 0\},\ \{0,\ 0,\ 1\}\},\ \ \ }
+\DoxyCodeLine{\ \ \ \ \}}
+
+\end{DoxyCode}
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a5bf586d57c14ec818ef30bcc613147f4}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!envSamples@{envSamples}}
+\index{envSamples@{envSamples}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{envSamples}{envSamples}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a5bf586d57c14ec818ef30bcc613147f4} 
+int Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::env\+Samples = 64}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a1a4aa49c4fdde26c076a35848c5a1b82}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!glossy\_coeff@{glossy\_coeff}}
+\index{glossy\_coeff@{glossy\_coeff}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{glossy\_coeff}{glossy\_coeff}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a1a4aa49c4fdde26c076a35848c5a1b82} 
+std\+::unordered\+\_\+map$<$int, std\+::vector$<$std\+::vector$<$float$>$ $>$ $>$ Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::glossy\+\_\+coeff}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ac6cc2a49d793207a8cf29b2d11eaa9fd}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!light\_coeff@{light\_coeff}}
+\index{light\_coeff@{light\_coeff}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{light\_coeff}{light\_coeff}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ac6cc2a49d793207a8cf29b2d11eaa9fd} 
+std\+::vector$<$float$>$ Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::light\+\_\+coeff}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ab0b679e4c17e4c282cc4b8389429ac5f}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!sh@{sh}}
+\index{sh@{sh}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{sh}{sh}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_ab0b679e4c17e4c282cc4b8389429ac5f} 
+\mbox{\hyperlink{class_vernon_1_1_render_1_1_spherical_harmonics}{Spherical\+Harmonics}} Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::sh}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aff68fe7d5f227523320acf9705b7044e}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!SHOrder@{SHOrder}}
+\index{SHOrder@{SHOrder}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{SHOrder}{SHOrder}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_aff68fe7d5f227523320acf9705b7044e} 
+int Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::\+SHOrder = 3}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a57febe8b1e5a5b907a1fb7b2ab52e4dc}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!transport\_coeff@{transport\_coeff}}
+\index{transport\_coeff@{transport\_coeff}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{transport\_coeff}{transport\_coeff}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a57febe8b1e5a5b907a1fb7b2ab52e4dc} 
+std\+::unordered\+\_\+map$<$int, std\+::vector$<$float$>$ $>$ Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::transport\+\_\+coeff}
+
+\Hypertarget{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4488ee672db37597416e6fb41e8e00b1}\index{Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}!viewSamples@{viewSamples}}
+\index{viewSamples@{viewSamples}!Vernon::Render::PrecomputedRadianceTransfer@{Vernon::Render::PrecomputedRadianceTransfer}}
+\doxysubsubsection{\texorpdfstring{viewSamples}{viewSamples}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_render_1_1_precomputed_radiance_transfer_a4488ee672db37597416e6fb41e8e00b1} 
+int Vernon\+::\+Render\+::\+Precomputed\+Radiance\+Transfer\+::view\+Samples = 64}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/render/\mbox{\hyperlink{prt_8h}{prt.\+h}}\item 
+Vernon/render/\mbox{\hyperlink{prt_8cpp}{prt.\+cpp}}\end{DoxyCompactItemize}

@@ -1,0 +1,290 @@
+\doxysection{entity\+\_\+manager.\+h}
+\hypertarget{ecs_2entity__manager_8h_source}{}\label{ecs_2entity__manager_8h_source}\index{Vernon/arch/ecs/entity\_manager.h@{Vernon/arch/ecs/entity\_manager.h}}
+\mbox{\hyperlink{ecs_2entity__manager_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ }
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{ecs_2component_8h}{component.h}}"{}}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <type\_traits>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <typeindex>}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00008\ }
+\DoxyCodeLine{00009\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00010\ \textcolor{keyword}{namespace\ }ECS\ \{}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{class\ }EntityManager\ \{}
+\DoxyCodeLine{00013\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a991a1ff5998aff216585551a38b31f87}{EntityManager}}()\ :\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\_id}}(0)\ \{\}}
+\DoxyCodeLine{00015\ \ \ \ \ \textcolor{comment}{//\ builder\ pattern\ to\ initialize\ entity}}
+\DoxyCodeLine{00016\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ AType>\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab9203cedf6982e002ae3ac4cba59c361}{createEntity}}()\ \{}
+\DoxyCodeLine{00017\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ AType::archeTypeID();}
+\DoxyCodeLine{00018\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id}\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\_id}};}
+\DoxyCodeLine{00019\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.count(archetype\_id))\ \{}
+\DoxyCodeLine{00020\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[archetype\_id]\ =\ std::make\_shared<AType>();}
+\DoxyCodeLine{00021\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00022\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}[id]\ =\ archetype\_id;}
+\DoxyCodeLine{00023\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ arche\_id\_to\_arche[archetype\_id]-\/>addEntity(id);}}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\_id}}\ +=\ 1;}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ id;}
+\DoxyCodeLine{00026\ \ \ \ \ \}}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a1d2d7ae75fc78dd6408acac8439482e3}{initComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id},\ Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00028\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00029\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[archetype\_id]-\/>initComponent<T,\ Args...>(id,\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00030\ \ \ \ \ \}}
+\DoxyCodeLine{00031\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a26d3c38712a278f1178abe3e0613f79c}{buildEntity}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\ \{}
+\DoxyCodeLine{00032\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00033\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\_refcounter}}[id]\ =\ 1;}
+\DoxyCodeLine{00034\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[archetype\_id]-\/>addEntity(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00035\ \ \ \ \ \}}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{comment}{//\ builder\ pattern\ to\ initialize\ entity}}
+\DoxyCodeLine{00037\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a94c359791d7d7d6f508ad5647040fe11}{cloneFromEntity}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\ \{}
+\DoxyCodeLine{00038\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00039\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ new\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\_id}};}
+\DoxyCodeLine{00040\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}[new\_id]\ =\ archetype\_id;}
+\DoxyCodeLine{00041\ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ archetype\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[archetype\_id];}
+\DoxyCodeLine{00042\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ clone\ pointer\ address\ from\ old\ to\ new}}
+\DoxyCodeLine{00043\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&comp\ :\ archetype-\/>component\_addr[id])\ \{}
+\DoxyCodeLine{00044\ \ \ \ \ \ \ \ \ \ \ \ \ archetype-\/>component\_addr[new\_id][comp.first]\ =\ archetype-\/>ctors[comp.first](comp.second);}
+\DoxyCodeLine{00045\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00046\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\_refcounter}}[new\_id]\ =\ 1;}
+\DoxyCodeLine{00047\ \ \ \ \ \ \ \ \ archetype-\/>addEntity(new\_id,\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00048\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\_id}}\ +=\ 1;}
+\DoxyCodeLine{00049\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ new\_id;}
+\DoxyCodeLine{00050\ \ \ \ \ \}}
+\DoxyCodeLine{00051\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a16fa223eb77bc86d6b0833bfd9525632}{hasComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\textcolor{keyword}{\ const\ }\{}
+\DoxyCodeLine{00052\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00053\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>hasComponent<T>();}
+\DoxyCodeLine{00054\ \ \ \ \ \}}
+\DoxyCodeLine{00055\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keyword}{const}\ T\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aec15de309140cf8179764a6c0f07c4b8}{getComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\textcolor{keyword}{\ const\ }\{}
+\DoxyCodeLine{00056\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00057\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>getComponent<T>(id);}
+\DoxyCodeLine{00058\ \ \ \ \ \}}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ T\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a56d794c595c6d106712536da6107f911}{getComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\ \{}
+\DoxyCodeLine{00060\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00061\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>getComponent<T>(id);}
+\DoxyCodeLine{00062\ \ \ \ \ \}}
+\DoxyCodeLine{00063\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa89b708dda4abcbfa9a6992335772f9e}{setComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id},\ Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00064\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00065\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>setComponent<T>(id,\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00066\ \ \ \ \ \}}
+\DoxyCodeLine{00067\ \ \ \ \ \textcolor{comment}{//\ create\ new\ entity\ id,\ release\ previous\ one}}
+\DoxyCodeLine{00068\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_afb76b17bff3f85978d930cc0038ef41c}{addComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id},\ Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00069\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00070\ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ archetype\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id);}
+\DoxyCodeLine{00071\ \ \ \ \ \ \ \ \ std::unordered\_set<ComponentID>\ new\_comp\_set\ =\ archetype-\/>component\_set;}
+\DoxyCodeLine{00072\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ hash\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}();}
+\DoxyCodeLine{00073\ \ \ \ \ \ \ \ \ new\_comp\_set.insert(hash);}
+\DoxyCodeLine{00074\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ new\_archetype\_id\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a64bd915a102fe89fdef09704056389f0}{allocateArcheID}}(new\_comp\_set);}
+\DoxyCodeLine{00075\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.count(new\_archetype\_id))\ \{}
+\DoxyCodeLine{00076\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ archetype\ already\ exist}}
+\DoxyCodeLine{00077\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ new\_arche\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[new\_archetype\_id];}
+\DoxyCodeLine{00078\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ copy\ pointer\ address\ from\ old\ to\ new}}
+\DoxyCodeLine{00079\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&comp\ :\ archetype-\/>component\_addr[id])\ \{}
+\DoxyCodeLine{00080\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>component\_addr[id][comp.first]\ =\ comp.second;}
+\DoxyCodeLine{00081\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00082\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>initComponent<T>(id,\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00083\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ update\ refcount}}
+\DoxyCodeLine{00084\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>addEntity(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00085\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00086\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ not\ exist,\ create\ archetype}}
+\DoxyCodeLine{00087\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[new\_archetype\_id]\ =\ std::make\_shared<ArcheTypeBase>();}
+\DoxyCodeLine{00088\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ new\_arche\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[new\_archetype\_id];}
+\DoxyCodeLine{00089\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>arche\_id\ =\ new\_archetype\_id;}
+\DoxyCodeLine{00090\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>component\_set\ =\ new\_comp\_set;}
+\DoxyCodeLine{00091\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>ctors\ =\ archetype-\/>ctors;}
+\DoxyCodeLine{00092\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>dtors\ =\ archetype-\/>dtors;}
+\DoxyCodeLine{00093\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>ctors[hash]\ =\ [](\textcolor{keywordtype}{void}\ *src)\ -\/>\ \textcolor{keywordtype}{void}\ *\ \{}
+\DoxyCodeLine{00094\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ (!src)\ ?\ \textcolor{keyword}{new}\ T\ :\ \textcolor{keyword}{new}\ T(*\textcolor{keyword}{reinterpret\_cast<}T\ *\textcolor{keyword}{>}(src));}
+\DoxyCodeLine{00095\ \ \ \ \ \ \ \ \ \ \ \ \ \};}
+\DoxyCodeLine{00096\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>dtors[hash]\ =\ [](\textcolor{keywordtype}{void}\ *addr)\ \{}
+\DoxyCodeLine{00097\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}dtor="{}}\ <<\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}()\ <<\ std::endl;}
+\DoxyCodeLine{00098\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{delete}\ \textcolor{keyword}{reinterpret\_cast<}T\ *\textcolor{keyword}{>}(addr);}
+\DoxyCodeLine{00099\ \ \ \ \ \ \ \ \ \ \ \ \ \};}
+\DoxyCodeLine{00100\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ copy\ pointer\ address\ from\ old\ to\ new}}
+\DoxyCodeLine{00101\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&comp\ :\ archetype-\/>component\_addr[id])\ \{}
+\DoxyCodeLine{00102\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>component\_addr[id][comp.first]\ =\ comp.second;}
+\DoxyCodeLine{00103\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00104\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>initComponent<T>(id,\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00105\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ update\ refcount}}
+\DoxyCodeLine{00106\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>addEntity(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00107\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00108\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}[id]\ =\ new\_archetype\_id;}
+\DoxyCodeLine{00109\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ release\ original\ entity\ id}}
+\DoxyCodeLine{00110\ \ \ \ \ \ \ \ \ archetype-\/>decreaseReference(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00111\ \ \ \ \ \ \ \ \ archetype-\/>removeEntity(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00112\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ decreaseReference(id);}}
+\DoxyCodeLine{00113\ \ \ \ \ \}}
+\DoxyCodeLine{00114\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac81b13f119b0a9921e55bbb68ee54518}{removeComponent}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\ \{}
+\DoxyCodeLine{00115\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00116\ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ archetype\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id);}
+\DoxyCodeLine{00117\ \ \ \ \ \ \ \ \ std::unordered\_set<ComponentID>\ new\_comp\_set\ =\ archetype-\/>component\_set;}
+\DoxyCodeLine{00118\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{ComponentID}}\ hash\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{getComponentID<T>}}();}
+\DoxyCodeLine{00119\ \ \ \ \ \ \ \ \ new\_comp\_set.erase(hash);}
+\DoxyCodeLine{00120\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ new\_archetype\_id\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a64bd915a102fe89fdef09704056389f0}{allocateArcheID}}(new\_comp\_set);}
+\DoxyCodeLine{00121\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.count(new\_archetype\_id))\ \{}
+\DoxyCodeLine{00122\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ archetype\ already\ exist}}
+\DoxyCodeLine{00123\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ new\_arche\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[new\_archetype\_id];}
+\DoxyCodeLine{00124\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ copy\ pointer\ address\ from\ old\ to\ new}}
+\DoxyCodeLine{00125\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&comp\ :\ archetype-\/>component\_addr[id])\ \{}
+\DoxyCodeLine{00126\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (comp.first\ !=\ hash)}
+\DoxyCodeLine{00127\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>component\_addr[id][comp.first]\ =\ comp.second;}
+\DoxyCodeLine{00128\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00129\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ update\ refcount}}
+\DoxyCodeLine{00130\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>addEntity(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00131\ \ \ \ \ \ \ \ \ \}\ \textcolor{keywordflow}{else}\ \{}
+\DoxyCodeLine{00132\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ not\ exist,\ create\ archetype}}
+\DoxyCodeLine{00133\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[new\_archetype\_id]\ =\ std::make\_shared<ArcheTypeBase>();}
+\DoxyCodeLine{00134\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keyword}{auto}\ new\_arche\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[new\_archetype\_id];}
+\DoxyCodeLine{00135\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>arche\_id\ =\ new\_archetype\_id;}
+\DoxyCodeLine{00136\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>component\_set\ =\ new\_comp\_set;}
+\DoxyCodeLine{00137\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>ctors\ =\ archetype-\/>ctors;}
+\DoxyCodeLine{00138\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>dtors\ =\ archetype-\/>dtors;}
+\DoxyCodeLine{00139\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>ctors.erase(hash);}
+\DoxyCodeLine{00140\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>dtors.erase(hash);}
+\DoxyCodeLine{00141\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ copy\ pointer\ address\ from\ old\ to\ new}}
+\DoxyCodeLine{00142\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&comp\ :\ archetype-\/>component\_addr[id])\ \{}
+\DoxyCodeLine{00143\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (comp.first\ !=\ hash)}
+\DoxyCodeLine{00144\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>component\_addr[id][comp.first]\ =\ comp.second;}
+\DoxyCodeLine{00145\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00146\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ update\ refcount}}
+\DoxyCodeLine{00147\ \ \ \ \ \ \ \ \ \ \ \ \ new\_arche-\/>addEntity(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00148\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00149\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}[id]\ =\ new\_archetype\_id;}
+\DoxyCodeLine{00150\ \ \ \ \ \ \ \ \ archetype-\/>decreaseReference(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00151\ \ \ \ \ \ \ \ \ archetype-\/>clearComponent(\textcolor{keywordtype}{id},\ hash,\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00152\ \ \ \ \ \ \ \ \ archetype-\/>removeEntity(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00153\ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ decreaseReference(id);}}
+\DoxyCodeLine{00154\ \ \ \ \ \}}
+\DoxyCodeLine{00155\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab253233c79d1185e0bbb914cf5df97e7}{decreaseReference}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\ \{}
+\DoxyCodeLine{00156\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00157\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>decreaseReference(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00158\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\_refcounter}}[id]\ -\/=\ 1;}
+\DoxyCodeLine{00159\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (!\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\_refcounter}}[\textcolor{keywordtype}{id}])\ \{}
+\DoxyCodeLine{00160\ \ \ \ \ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}release\ entity"{}}\ <<\ \textcolor{keywordtype}{id}\ <<\ std::endl;}
+\DoxyCodeLine{00161\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>removeEntity(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00162\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.erase(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00163\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00164\ \ \ \ \ \}}
+\DoxyCodeLine{00165\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8d0268e20b131b975ec5d4db2f24313}{increaseReference}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id})\ \{}
+\DoxyCodeLine{00166\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{ArhceTypeID}}\ archetype\_id\ =\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}}.at(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00167\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\_refcounter}}[id]\ +=\ 1;}
+\DoxyCodeLine{00168\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}.at(archetype\_id)-\/>increaseReference(\textcolor{keywordtype}{id},\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00169\ \ \ \ \ \}}
+\DoxyCodeLine{00170\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a90581857c3d7a72544a7167f3b49b80b}{\string~EntityManager}}()\ \{}
+\DoxyCodeLine{00171\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ \&entity\ :\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}})\ \{}
+\DoxyCodeLine{00172\ \ \ \ \ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}manager\ has\ some\ entity\ counter\ >\ 1"{}}\ <<\ std::endl;}
+\DoxyCodeLine{00173\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}}[entity.second]-\/>clear(entity.first,\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}});}
+\DoxyCodeLine{00174\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00175\ \ \ \ \ \}}
+\DoxyCodeLine{00176\ }
+\DoxyCodeLine{00177\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00178\ \ \ \ \ std::unordered\_map<EntityID,\ ArhceTypeID>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a42ac2031c6c810fbc23d5cb87b221e91}{entity\_to\_arche\_id}};}
+\DoxyCodeLine{00179\ \ \ \ \ std::unordered\_map<ArhceTypeID,\ std::shared\_ptr<ArcheTypeBase>>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a2023e27174f36a1eb0587e4da0cd5da6}{arche\_id\_to\_arche}};}
+\DoxyCodeLine{00180\ \ \ \ \ std::unordered\_map<EntityID,\ std::unordered\_map<ComponentID,\ int>>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_acd0a269a8f0b7c551cf41a56387428b0}{component\_refcount}};}
+\DoxyCodeLine{00181\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_map<ComponentID,\ int>\ component\_refcount;}}
+\DoxyCodeLine{00182\ \ \ \ \ std::unordered\_map<EntityID,\ int>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a137c3c36ba33ce3d71e3f9361773772d}{entity\_refcounter}};}
+\DoxyCodeLine{00183\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac57529d751ddd387426fb071472cecc6}{next\_id}};}
+\DoxyCodeLine{00184\ \};}
+\DoxyCodeLine{00185\ }
+\DoxyCodeLine{00186\ \textcolor{keyword}{inline}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager}{EntityManager}}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}};}
+\DoxyCodeLine{00187\ }
+\DoxyCodeLine{00188\ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ CompType>\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_query}{Query}}\ \{}
+\DoxyCodeLine{00189\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00190\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ FilterCompType,\ \textcolor{keyword}{typename}\ EntityIterType>}
+\DoxyCodeLine{00191\ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_query_a2bf1c69e3356710e54b3d459dd9b50c2}{withAll}}(EntityIterType\ begin,\ EntityIterType\ end,\ std::function<\textcolor{keywordtype}{void}(CompType...)>\ func)\ \{}
+\DoxyCodeLine{00192\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ begin;\ it\ !=\ end;\ ++it)\ \{}
+\DoxyCodeLine{00193\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{bool}\ has\_all\ =\ (it-\/>template\ hasComponent<FilterCompType>()\ \&\&\ ...);}
+\DoxyCodeLine{00194\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (has\_all)\ \{}
+\DoxyCodeLine{00195\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ func(it-\/>template\ getComponent<std::decay\_t<CompType>>()...);}
+\DoxyCodeLine{00196\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00197\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00198\ \ \ \ \ \}}
+\DoxyCodeLine{00199\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ FilterCompType,\ \textcolor{keyword}{typename}\ EntityIterType>}
+\DoxyCodeLine{00200\ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_query_aa7226b783d94f06bb7f6f3218ab6d6d7}{withNone}}(EntityIterType\ begin,\ EntityIterType\ end,\ std::function<\textcolor{keywordtype}{void}(CompType...)>\ func)\ \{}
+\DoxyCodeLine{00201\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ begin;\ it\ !=\ end;\ ++it)\ \{}
+\DoxyCodeLine{00202\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{bool}\ has\_none\ =\ (!it-\/>template\ hasComponent<FilterCompType>()\ \&\&\ ...);}
+\DoxyCodeLine{00203\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (has\_none)\ \{}
+\DoxyCodeLine{00204\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ func(it-\/>template\ getComponent<std::decay\_t<CompType>>()...);}
+\DoxyCodeLine{00205\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00206\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00207\ \ \ \ \ \}}
+\DoxyCodeLine{00208\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ FilterCompType,\ \textcolor{keyword}{typename}\ EntityIterType>}
+\DoxyCodeLine{00209\ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_query_afba8a2b8ecb0b46b7657ecdd2b293e60}{withAny}}(EntityIterType\ begin,\ EntityIterType\ end,\ std::function<\textcolor{keywordtype}{void}(CompType...)>\ func)\ \{}
+\DoxyCodeLine{00210\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{for}\ (\textcolor{keyword}{auto}\ it\ =\ begin;\ it\ !=\ end;\ ++it)\ \{}
+\DoxyCodeLine{00211\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{bool}\ has\_any\ =\ (it-\/>template\ hasComponent<FilterCompType>()\ ||\ ...);}
+\DoxyCodeLine{00212\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (has\_any)\ \{}
+\DoxyCodeLine{00213\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ func(it-\/>template\ getComponent<std::decay\_t<CompType>>()...);}
+\DoxyCodeLine{00214\ \ \ \ \ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00215\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00216\ \ \ \ \ \}}
+\DoxyCodeLine{00217\ \};}
+\DoxyCodeLine{00218\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \{}
+\DoxyCodeLine{00219\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00220\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ AType>\ \textcolor{keyword}{static}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a8e85b179d76ce41ac6beca0bfd22ee85}{createEntity}}()\ \{}
+\DoxyCodeLine{00221\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ \textcolor{keywordtype}{id}\ =\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab9203cedf6982e002ae3ac4cba59c361}{createEntity}}<AType>();}
+\DoxyCodeLine{00222\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a4cd4d4a2b75c45b98debe6ca1e2cb0b9}{Entity}}(\textcolor{keywordtype}{id});}
+\DoxyCodeLine{00223\ \ \ \ \ \}}
+\DoxyCodeLine{00224\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_aec0d1a7844a0721a733f9774d168fced}{initComponent}}(Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00225\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a1d2d7ae75fc78dd6408acac8439482e3}{initComponent}}<T,\ Args...>(\textcolor{keywordtype}{id}.value(),\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00226\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00227\ \ \ \ \ \}}
+\DoxyCodeLine{00228\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a09da7763cc3c1c3b969d1e82bdba6d61}{build}}()\ \{}
+\DoxyCodeLine{00229\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a26d3c38712a278f1178abe3e0613f79c}{buildEntity}}(\textcolor{keywordtype}{id}.value());}
+\DoxyCodeLine{00230\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00231\ \ \ \ \ \}}
+\DoxyCodeLine{00232\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a62f50ede42dad9f12ef34b1da5a2d32a}{Entity}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \&entity)\ \{\ *\textcolor{keyword}{this}\ =\ entity;\ \}}
+\DoxyCodeLine{00233\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a291fc867ac260141bff6284e1ffee3cc}{operator=}}(\textcolor{keyword}{const}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \&entity)\ \{}
+\DoxyCodeLine{00234\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}assign"{}}\ <<\ std::endl;}
+\DoxyCodeLine{00235\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (entity.id\ ==\ \textcolor{keywordtype}{id})\ \{\ \textcolor{comment}{//\ direct\ return\ if\ self}}
+\DoxyCodeLine{00236\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00237\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00238\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\textcolor{keywordtype}{id}.has\_value())\ \{}
+\DoxyCodeLine{00239\ \ \ \ \ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}has\ value="{}}\ <<\ \textcolor{keywordtype}{id}.value()\ <<\ std::endl;}
+\DoxyCodeLine{00240\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ entity\_manager.removeEntity(id.value());}}
+\DoxyCodeLine{00241\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab253233c79d1185e0bbb914cf5df97e7}{decreaseReference}}(\textcolor{keywordtype}{id}.value());}
+\DoxyCodeLine{00242\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00243\ \ \ \ \ \ \ \ \ \textcolor{keywordtype}{id}\ =\ entity.id;}
+\DoxyCodeLine{00244\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}increase\ value="{}}\ <<\ \textcolor{keywordtype}{id}.value()\ <<\ std::endl;}
+\DoxyCodeLine{00245\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa8d0268e20b131b975ec5d4db2f24313}{increaseReference}}(\textcolor{keywordtype}{id}.value());}
+\DoxyCodeLine{00246\ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}end\ increase="{}}\ <<\ \textcolor{keywordtype}{id}.value()\ <<\ std::endl;}
+\DoxyCodeLine{00247\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ *\textcolor{keyword}{this};}
+\DoxyCodeLine{00248\ \ \ \ \ \}}
+\DoxyCodeLine{00249\ \ \ \ \ \textcolor{comment}{//\ Entity(Entity\&\&\ entity)\ =\ delete;}}
+\DoxyCodeLine{00250\ \ \ \ \ \textcolor{comment}{//\ Entity\ \&operator=(Entity\&\&\ entity)\ =\ delete;}}
+\DoxyCodeLine{00251\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity}{Entity}}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a2c63cfd075e66d585f883eb8737138ae}{clone}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a4cd4d4a2b75c45b98debe6ca1e2cb0b9}{Entity}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a94c359791d7d7d6f508ad5647040fe11}{cloneFromEntity}}(\textcolor{keywordtype}{id}.value()));\ \}}
+\DoxyCodeLine{00252\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_ac73a3d222662439c29e94d4cef9ebde1}{hasComponent}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_a16fa223eb77bc86d6b0833bfd9525632}{hasComponent}}<T>(\textcolor{keywordtype}{id}.value());\ \}}
+\DoxyCodeLine{00253\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_ae50709ee130ccdcb01881e415031995c}{hasComponents}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_ac73a3d222662439c29e94d4cef9ebde1}{hasComponent<Args>}}()\ \&\&\ ...);\ \}}
+\DoxyCodeLine{00254\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keyword}{const}\ T\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a037ae647938b2ea006fa642c76500954}{getComponent}}()\textcolor{keyword}{\ const\ }\{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aec15de309140cf8179764a6c0f07c4b8}{getComponent}}<T>(\textcolor{keywordtype}{id}.value());\ \}}
+\DoxyCodeLine{00255\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ T\ \&\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a81f91b08997d3abbb6661c50e2074107}{getComponent}}()\ \{\ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aec15de309140cf8179764a6c0f07c4b8}{getComponent}}<T>(\textcolor{keywordtype}{id}.value());\ \}}
+\DoxyCodeLine{00256\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_afaacffff198977d8f2234adbfd3f71f0}{setComponent}}(Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00257\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_aa89b708dda4abcbfa9a6992335772f9e}{setComponent}}<T>(\textcolor{keywordtype}{id}.value(),\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00258\ \ \ \ \ \}}
+\DoxyCodeLine{00259\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T,\ \textcolor{keyword}{typename}...\ Args>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a9101a9f5ae3f5fe66c6e6d8cc4ff96d4}{addComponent}}(Args\ \&\&...args)\ \{}
+\DoxyCodeLine{00260\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_ac73a3d222662439c29e94d4cef9ebde1}{hasComponent<T>}}())\ \{}
+\DoxyCodeLine{00261\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{return}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_afaacffff198977d8f2234adbfd3f71f0}{setComponent}}<T,\ Args...>(std::forward<Args>(args)...);}
+\DoxyCodeLine{00262\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00263\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_afb76b17bff3f85978d930cc0038ef41c}{addComponent}}<T>(\textcolor{keywordtype}{id}.value(),\ std::forward<Args>(args)...);}
+\DoxyCodeLine{00264\ \ \ \ \ \}}
+\DoxyCodeLine{00265\ \ \ \ \ \textcolor{keyword}{template}\ <\textcolor{keyword}{typename}\ T>\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a9d27194e5f8fd0d4bd9597f11ae2713f}{removeComponent}}()\ \{}
+\DoxyCodeLine{00266\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_ac73a3d222662439c29e94d4cef9ebde1}{hasComponent<T>}}())\ \{}
+\DoxyCodeLine{00267\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ac81b13f119b0a9921e55bbb68ee54518}{removeComponent}}<T>(\textcolor{keywordtype}{id}.value());}
+\DoxyCodeLine{00268\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00269\ \ \ \ \ \}}
+\DoxyCodeLine{00270\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_a8c173ace9c4d45f27bdbf930fa0e62c6}{\string~Entity}}()\ \{}
+\DoxyCodeLine{00271\ \ \ \ \ \ \ \ \ \textcolor{keywordflow}{if}\ (\textcolor{keywordtype}{id}.has\_value())\ \{}
+\DoxyCodeLine{00272\ \ \ \ \ \ \ \ \ \ \ \ \ std::cout\ <<\ \textcolor{stringliteral}{"{}decrease\ entity\ ref="{}}\ <<\ \textcolor{keywordtype}{id}.value()\ <<\ std::endl;}
+\DoxyCodeLine{00273\ \ \ \ \ \ \ \ \ \ \ \ \ \textcolor{comment}{//\ entity\_manager.removeEntity(id.value());}}
+\DoxyCodeLine{00274\ \ \ \ \ \ \ \ \ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a58e0e5f6162b0bf9fc9593136abd6749}{entity\_manager}}.\mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_entity_manager_ab253233c79d1185e0bbb914cf5df97e7}{decreaseReference}}(\textcolor{keywordtype}{id}.value());}
+\DoxyCodeLine{00275\ \ \ \ \ \ \ \ \ \}}
+\DoxyCodeLine{00276\ \ \ \ \ \}}
+\DoxyCodeLine{00277\ }
+\DoxyCodeLine{00278\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00279\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a4cd4d4a2b75c45b98debe6ca1e2cb0b9}{Entity}}(\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{EntityID}}\ entity\_id)\ :\ id(entity\_id)\ \{\}}
+\DoxyCodeLine{00280\ \ \ \ \ std::optional<EntityID>\ id;}
+\DoxyCodeLine{00281\ \};}
+\DoxyCodeLine{00282\ }
+\DoxyCodeLine{00283\ \}\ \textcolor{comment}{//\ namespace\ ECS}}
+\DoxyCodeLine{00284\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+
+\end{DoxyCode}

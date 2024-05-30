@@ -1,0 +1,102 @@
+\doxysection{Vernon\+::Painter Class Reference}
+\hypertarget{class_vernon_1_1_painter}{}\label{class_vernon_1_1_painter}\index{Vernon::Painter@{Vernon::Painter}}
+
+
+{\ttfamily \#include $<$style\+\_\+sheet.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_painter_ad5b900cab4098af3b4f463ddedec807e}{Painter}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_painter_af1878b69b32cbca755a0e18b9e4a946a}{Painter}} (\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} \texorpdfstring{$\ast$}{*}elem)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_painter_a35571616d736a694ca8a965f199165c4}{fill\+Rect\+Color}} (const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect, const \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}} \&color) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_painter_a57d56ca7a7bc2287cc909aa082a1bfc4}{fill\+Rect\+Multi\+Color}} (const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect, const \mbox{\hyperlink{struct_vernon_1_1_multi_color}{Multi\+Color}} \&multicolor) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_painter_a80af49abbb25ea997aa3063b96bf49a0}{fill\+Rect\+Image}} (const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect, const \mbox{\hyperlink{namespace_vernon_1_1_render_ae6f06138827e07b051bcd4a0d7842075}{Render\+::\+Texture2D}} \&image) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_painter_ab0d04013111c2f8c5431410d8f7142e2}{fill\+Rect\+Texture}} (const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect, GLuint texture\+\_\+id) const
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_painter_afe79b300d0b3d28cfbc7d7b8190bb354}{fill\+Rect\+Text}} (const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect, const std\+::string \&text) const
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \mbox{\hyperlink{class_vernon_1_1_painter_ae6454639f455eefef675e3d3292bd230}{calc\+Global\+Rect\+Size}} (const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&rect) const
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_painter_ae7019d4d46d48ee8a0ebf3529b6b2635}{\+\_\+element}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_painter_ad5b900cab4098af3b4f463ddedec807e}\index{Vernon::Painter@{Vernon::Painter}!Painter@{Painter}}
+\index{Painter@{Painter}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{Painter()}{Painter()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_ad5b900cab4098af3b4f463ddedec807e} 
+Vernon\+::\+Painter\+::\+Painter (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_painter_af1878b69b32cbca755a0e18b9e4a946a}\index{Vernon::Painter@{Vernon::Painter}!Painter@{Painter}}
+\index{Painter@{Painter}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{Painter()}{Painter()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_af1878b69b32cbca755a0e18b9e4a946a} 
+Vernon\+::\+Painter\+::\+Painter (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}} \texorpdfstring{$\ast$}{*}}]{elem}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_painter_ae6454639f455eefef675e3d3292bd230}\index{Vernon::Painter@{Vernon::Painter}!calcGlobalRectSize@{calcGlobalRectSize}}
+\index{calcGlobalRectSize@{calcGlobalRectSize}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{calcGlobalRectSize()}{calcGlobalRectSize()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_ae6454639f455eefef675e3d3292bd230} 
+\mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} Vernon\+::\+Painter\+::calc\+Global\+Rect\+Size (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_painter_a35571616d736a694ca8a965f199165c4}\index{Vernon::Painter@{Vernon::Painter}!fillRectColor@{fillRectColor}}
+\index{fillRectColor@{fillRectColor}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{fillRectColor()}{fillRectColor()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_a35571616d736a694ca8a965f199165c4} 
+void Vernon\+::\+Painter\+::fill\+Rect\+Color (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{, }\item[{const \mbox{\hyperlink{namespace_vernon_a2f754ab3bb2f5a57c367a1e1c1ca7e8f}{Color4}} \&}]{color}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_painter_a80af49abbb25ea997aa3063b96bf49a0}\index{Vernon::Painter@{Vernon::Painter}!fillRectImage@{fillRectImage}}
+\index{fillRectImage@{fillRectImage}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{fillRectImage()}{fillRectImage()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_a80af49abbb25ea997aa3063b96bf49a0} 
+void Vernon\+::\+Painter\+::fill\+Rect\+Image (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{, }\item[{const \mbox{\hyperlink{namespace_vernon_1_1_render_ae6f06138827e07b051bcd4a0d7842075}{Render\+::\+Texture2D}} \&}]{image}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_painter_a57d56ca7a7bc2287cc909aa082a1bfc4}\index{Vernon::Painter@{Vernon::Painter}!fillRectMultiColor@{fillRectMultiColor}}
+\index{fillRectMultiColor@{fillRectMultiColor}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{fillRectMultiColor()}{fillRectMultiColor()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_a57d56ca7a7bc2287cc909aa082a1bfc4} 
+void Vernon\+::\+Painter\+::fill\+Rect\+Multi\+Color (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{, }\item[{const \mbox{\hyperlink{struct_vernon_1_1_multi_color}{Multi\+Color}} \&}]{multicolor}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_painter_afe79b300d0b3d28cfbc7d7b8190bb354}\index{Vernon::Painter@{Vernon::Painter}!fillRectText@{fillRectText}}
+\index{fillRectText@{fillRectText}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{fillRectText()}{fillRectText()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_afe79b300d0b3d28cfbc7d7b8190bb354} 
+void Vernon\+::\+Painter\+::fill\+Rect\+Text (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{, }\item[{const std\+::string \&}]{text}{}\end{DoxyParamCaption}) const}
+
+\Hypertarget{class_vernon_1_1_painter_ab0d04013111c2f8c5431410d8f7142e2}\index{Vernon::Painter@{Vernon::Painter}!fillRectTexture@{fillRectTexture}}
+\index{fillRectTexture@{fillRectTexture}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{fillRectTexture()}{fillRectTexture()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_ab0d04013111c2f8c5431410d8f7142e2} 
+void Vernon\+::\+Painter\+::fill\+Rect\+Texture (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{struct_vernon_1_1_rectangle}{Rectangle}} \&}]{rect}{, }\item[{GLuint}]{texture\+\_\+id}{}\end{DoxyParamCaption}) const}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_painter_ae7019d4d46d48ee8a0ebf3529b6b2635}\index{Vernon::Painter@{Vernon::Painter}!\_element@{\_element}}
+\index{\_element@{\_element}!Vernon::Painter@{Vernon::Painter}}
+\doxysubsubsection{\texorpdfstring{\_element}{\_element}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_painter_ae7019d4d46d48ee8a0ebf3529b6b2635} 
+\mbox{\hyperlink{class_vernon_1_1_u_i_element}{UIElement}}\texorpdfstring{$\ast$}{*} Vernon\+::\+Painter\+::\+\_\+element\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{style__sheet_8h}{style\+\_\+sheet.\+h}}\item 
+Vernon/arch/ui\+\_\+system/\mbox{\hyperlink{style__sheet_8cpp}{style\+\_\+sheet.\+cpp}}\end{DoxyCompactItemize}

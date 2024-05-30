@@ -1,0 +1,148 @@
+\doxysection{urdf\+\_\+loader.\+h}
+\hypertarget{urdf__loader_8h_source}{}\label{urdf__loader_8h_source}\index{Vernon/robotics/urdf\_loader.h@{Vernon/robotics/urdf\_loader.h}}
+\mbox{\hyperlink{urdf__loader_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#ifndef\ URDF\_LOADER\_H}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#define\ URDF\_LOADER\_H}}
+\DoxyCodeLine{00004\ }
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}tinyxml2.h"{}}}
+\DoxyCodeLine{00006\ }
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#include\ <eigen3/Eigen/Eigen>}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ <optional>}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <unordered\_map>}}
+\DoxyCodeLine{00011\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{namespace\ }PhysicsEngine\ \{}
+\DoxyCodeLine{00016\ \textcolor{keyword}{namespace\ }Kinematics\ \{}
+\DoxyCodeLine{00017\ \textcolor{keyword}{class\ }Skeleton;}
+\DoxyCodeLine{00018\ \}}
+\DoxyCodeLine{00019\ \}\ \textcolor{comment}{//\ namespace\ PhysicsEngine}}
+\DoxyCodeLine{00020\ \textcolor{keyword}{namespace\ }Robotics\ \{}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00022\ \textcolor{keyword}{class\ }Robot;}
+\DoxyCodeLine{00023\ }
+\DoxyCodeLine{00024\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_material}{URDFMaterial}}\ \{}
+\DoxyCodeLine{00025\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_material_a1a35c0046aecff20add1757d461b4e0b}{name}};}
+\DoxyCodeLine{00026\ \ \ \ \ std::optional<Eigen::Vector4f>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_material_ac09106e86423f73ad76bdecb2dff02fb}{rgba}};}
+\DoxyCodeLine{00027\ \ \ \ \ std::optional<std::string>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_material_a1aaac5f84cf60df7199bf384bc0f28a5}{texture\_path}};}
+\DoxyCodeLine{00028\ \};}
+\DoxyCodeLine{00029\ }
+\DoxyCodeLine{00030\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin}{URDFOrigin}}\ \{}
+\DoxyCodeLine{00031\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin_aaa486cd3dca631368e0194faf727e6ba}{xyz}}\{0.0,\ 0.0,\ 0.0\};}
+\DoxyCodeLine{00032\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin_a0668746c484edd3a6022f1f2bf7eff72}{rpy}}\{0.0,\ 0.0,\ 0.0\};}
+\DoxyCodeLine{00033\ \};}
+\DoxyCodeLine{00034\ }
+\DoxyCodeLine{00035\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry}{URDFGeometry}}\ \{}
+\DoxyCodeLine{00036\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry_ac913d1a1e8f490525f8eff11a3c0784e}{geo\_type}};}
+\DoxyCodeLine{00037\ \ \ \ \ std::optional<Eigen::Vector3f>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry_aa26d734771cb583aa622174da4284941}{box\_size}};}
+\DoxyCodeLine{00038\ \ \ \ \ std::optional<Eigen::Vector2f>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry_a6b822429e14ef67e8203702bd6c13098}{cylinder\_size}};}
+\DoxyCodeLine{00039\ \ \ \ \ std::optional<Eigen::Vector2f>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry_a731a59bf14284ac7fda80848d9bc024b}{capsule\_size}};}
+\DoxyCodeLine{00040\ \ \ \ \ std::optional<double>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry_a25c49c1d45f441458ece97a5cc449ba0}{sphere\_radius}};}
+\DoxyCodeLine{00041\ \ \ \ \ std::optional<std::pair<std::string,\ Eigen::Vector3f>>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry_a7f16c9029fcf5d4a566427f6889d1271}{mesh\_info}};}
+\DoxyCodeLine{00042\ \};}
+\DoxyCodeLine{00043\ }
+\DoxyCodeLine{00044\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_collision}{URDFCollision}}\ \{}
+\DoxyCodeLine{00045\ \ \ \ \ std::optional<std::string>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_collision_aa7172cdb27881d512454fa0a33dd0857}{name}};}
+\DoxyCodeLine{00046\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin}{URDFOrigin}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_collision_a1d88da3806e938cada54067ed204cb7c}{origin}};}
+\DoxyCodeLine{00047\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry}{URDFGeometry}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_collision_a6453033107f61de6d6c2d27f34dfe282}{geometry}};}
+\DoxyCodeLine{00048\ \};}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_visual}{URDFVisual}}\ \{}
+\DoxyCodeLine{00051\ \ \ \ \ std::optional<std::string>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_visual_ada2066925771adc465f9fac2d027e246}{name}};}
+\DoxyCodeLine{00052\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin}{URDFOrigin}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_visual_a8ff140db70b1fa4b70463f8e78add067}{origin}};}
+\DoxyCodeLine{00053\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry}{URDFGeometry}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_visual_a0283cd37707e9bbfee9806c4828a3027}{geometry}};}
+\DoxyCodeLine{00054\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_material}{URDFMaterial}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_visual_a47412f6588be3afe0e65d74054070328}{material}};}
+\DoxyCodeLine{00055\ \};}
+\DoxyCodeLine{00056\ }
+\DoxyCodeLine{00057\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_inertial}{URDFInertial}}\ \{}
+\DoxyCodeLine{00058\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin}{URDFOrigin}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_inertial_a6cc60e8af308f11bdf6aeb9d0ecf7f82}{origin}};}
+\DoxyCodeLine{00059\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_inertial_afc780b64ed0c160bc0631668fb02f1c1}{mass}}\ =\ 0.0;}
+\DoxyCodeLine{00060\ \ \ \ \ Eigen::Matrix3f\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_inertial_a516ceb2e8f569423f2bd3deecb577425}{inertia}}\ =\ Eigen::Matrix3f::Zero();}
+\DoxyCodeLine{00061\ \};}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00063\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_link}{URDFLink}}\ \{}
+\DoxyCodeLine{00064\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_link_a3e22ac49288cfc5255024d2bb0abf217}{name}};}
+\DoxyCodeLine{00065\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_inertial}{URDFInertial}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_link_a83f3e8cef80f52f507f0e9f93a471b1b}{inertial}};}
+\DoxyCodeLine{00066\ \ \ \ \ std::vector<URDFVisual>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_link_ab4efd6294723fd381709fbfa5b6c52c2}{visual}};}
+\DoxyCodeLine{00067\ \ \ \ \ std::vector<URDFCollision>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_link_aeaad485754c3bee66e98240c4b74d61f}{collision}};}
+\DoxyCodeLine{00068\ \};}
+\DoxyCodeLine{00069\ }
+\DoxyCodeLine{00070\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint}{URDFJoint}}\ \{}
+\DoxyCodeLine{00071\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint_af4a0cdd79d0bd0decc6bb4d285c9b279}{name}};}
+\DoxyCodeLine{00072\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint_ac1ff2d29233d28d62e93ab47fce4605c}{parent\_name}};}
+\DoxyCodeLine{00073\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint_a90e37a5d42f02f64a5b45dea31d65eca}{child\_name}};}
+\DoxyCodeLine{00074\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint_ae18bde39ab6dbe6c3cfb1f91e5832b86}{type}};}
+\DoxyCodeLine{00075\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin}{URDFOrigin}}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint_a593e39d7261edfc4a6b446687a3413d7}{origin}};}
+\DoxyCodeLine{00076\ \ \ \ \ std::optional<Eigen::Vector3f>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint_aefcc898186f882ad82ae7f7ad1d2c6a4}{axis}};}
+\DoxyCodeLine{00077\ \};}
+\DoxyCodeLine{00078\ }
+\DoxyCodeLine{00079\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_joint}{TransmissionJoint}}\ \{}
+\DoxyCodeLine{00080\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_joint_aea360703f2a7c760df60fc3e9035d786}{name}};}
+\DoxyCodeLine{00081\ \ \ \ \ std::vector<double>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_joint_a6e2c9d2fff21d4c2aa246959da5854dc}{hardwareInterface}};}
+\DoxyCodeLine{00082\ \};}
+\DoxyCodeLine{00083\ }
+\DoxyCodeLine{00084\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_actuator}{TransmissionActuator}}\ \{}
+\DoxyCodeLine{00085\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_actuator_a4a3dc7749751a7d1d56b568b6cadaf37}{name}};}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_actuator_a3c6b97187cb399c1fb14cb46e1c5d35d}{mechanicalReduction}};}
+\DoxyCodeLine{00087\ \ \ \ \ std::vector<double>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_actuator_a814e4376ca15ea14d811ad54cf38a2f0}{hardwareInterface}};}
+\DoxyCodeLine{00088\ \};}
+\DoxyCodeLine{00089\ }
+\DoxyCodeLine{00090\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission}{URDFTransmission}}\ \{}
+\DoxyCodeLine{00091\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission_abbf6bcb97faebaf55feb03e468a3ed66}{name}};}
+\DoxyCodeLine{00092\ \ \ \ \ std::string\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission_a592933c66e79bba97b5c9e675877087f}{type}};}
+\DoxyCodeLine{00093\ \ \ \ \ std::vector<TransmissionJoint>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission_aa08ed2c2a85ce88b132fb0b5e313344b}{joints}};}
+\DoxyCodeLine{00094\ \ \ \ \ std::vector<TransmissionActuator>\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission_a456b5c4112a43c86b0faf096e492833f}{actuators}};}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{keywordtype}{double}\ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission_ae3c6979e5a218ceeb5e0d6dd71aa5609}{mechanical\_reduction}};}
+\DoxyCodeLine{00096\ \};}
+\DoxyCodeLine{00097\ }
+\DoxyCodeLine{00098\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader}{URDFLoader}}\ \{}
+\DoxyCodeLine{00099\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00100\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a1f4a6345bbff3981f5854e497beee501}{URDFLoader}}(\textcolor{keyword}{const}\ std::string\ \&filename);}
+\DoxyCodeLine{00101\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a74e7bb3c00a9a7a75eb8c2233400a0dc}{operator>>}}(\mbox{\hyperlink{class_vernon_1_1_robotics_1_1_robot}{Robot}}\ \&robot);}
+\DoxyCodeLine{00102\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a74e7bb3c00a9a7a75eb8c2233400a0dc}{operator>>}}(\mbox{\hyperlink{class_vernon_1_1_physics_engine_1_1_kinematics_1_1_skeleton}{PhysicsEngine::Kinematics::Skeleton}}\ \&skeleton);}
+\DoxyCodeLine{00103\ }
+\DoxyCodeLine{00104\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00105\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a6ab9c56fb46e2b515783910f13e841ad}{urdfParser}}(\textcolor{keyword}{const}\ std::string\ \&filename);}
+\DoxyCodeLine{00106\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_link}{URDFLink}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_aad45da1909ec411099b97138d80fbcb4}{linkParser}}(tinyxml2::XMLElement\ *link\_elem);}
+\DoxyCodeLine{00107\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_joint}{URDFJoint}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a7a0214a6eae0dc5eb5ad4f9397ec4f58}{jointParser}}(tinyxml2::XMLElement\ *joint\_elem);}
+\DoxyCodeLine{00108\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_transmission}{URDFTransmission}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ad4c13d5ece1aa6cbc2b80bd5c319704b}{transmissionParser}}(tinyxml2::XMLElement\ *transmission\_elem);}
+\DoxyCodeLine{00109\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ad5cca3dd159bcda3a1f9a2a75f6f54d8}{frameParser}}(tinyxml2::XMLElement\ *frame\_elem);}
+\DoxyCodeLine{00110\ }
+\DoxyCodeLine{00111\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_visual}{URDFVisual}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a6b41de8a22e9e013778b9e6ba727296a}{visualParser}}(tinyxml2::XMLElement\ *visual\_elem);}
+\DoxyCodeLine{00112\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_collision}{URDFCollision}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a7e1f828c76fbbc3b067045e6c5eaa019}{collisionParser}}(tinyxml2::XMLElement\ *collision\_elem);}
+\DoxyCodeLine{00113\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_inertial}{URDFInertial}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_afadf6d2aec2acad4ab10d8199310e96d}{inertialParser}}(tinyxml2::XMLElement\ *inertial\_elem);}
+\DoxyCodeLine{00114\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_geometry}{URDFGeometry}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a26a8cce1f03afdf5f9707050054c268d}{geometryParser}}(tinyxml2::XMLElement\ *geometry\_elem);}
+\DoxyCodeLine{00115\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_material}{URDFMaterial}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a7f5ffcf75832e96763f7f4dbb4068e78}{materialParser}}(tinyxml2::XMLElement\ *material\_elem);}
+\DoxyCodeLine{00116\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_u_r_d_f_origin}{URDFOrigin}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_aea392d93c362b15ac705408228d72833}{originParser}}(tinyxml2::XMLElement\ *origin\_elem);}
+\DoxyCodeLine{00117\ \ \ \ \ std::optional<Eigen::Vector4f>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ab3f159246b206fcfde459e7844bc3412}{colorParser}}(tinyxml2::XMLElement\ *color\_elem);}
+\DoxyCodeLine{00118\ \ \ \ \ std::optional<std::string>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a3f5e5c84160c8908366828467ffeb30e}{textureParser}}(tinyxml2::XMLElement\ *texture\_elem);}
+\DoxyCodeLine{00119\ \ \ \ \ \textcolor{comment}{//\ joint\ elem}}
+\DoxyCodeLine{00120\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ad546922b7dbaacf67c2fdc60292f44ba}{parentParser}}(tinyxml2::XMLElement\ *parent\_elem);}
+\DoxyCodeLine{00121\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a008d6beab1c66cdc3000bbedf7ed9de5}{childParser}}(tinyxml2::XMLElement\ *child\_elem);}
+\DoxyCodeLine{00122\ \ \ \ \ std::optional<Eigen::Vector3f>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ac85b245468b34d3fe711d34fe45e654d}{axisParser}}(tinyxml2::XMLElement\ *axis\_elem);}
+\DoxyCodeLine{00123\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a130b5f12d1367b2d75fa225576138a6e}{calibrationParser}}(tinyxml2::XMLElement\ *calibration\_elem);}
+\DoxyCodeLine{00124\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ae981baec54620bd0b6a432884b28793e}{dynamicsParser}}(tinyxml2::XMLElement\ *dynamics\_elem);}
+\DoxyCodeLine{00125\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ab4eb390a31abe986d351c1af4744cbc2}{limitParser}}(tinyxml2::XMLElement\ *limit\_elem);}
+\DoxyCodeLine{00126\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a7c3168df64ae73e3634a8b0616d4841c}{mimicParser}}(tinyxml2::XMLElement\ *mimic\_elem);}
+\DoxyCodeLine{00127\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a441261c1f03bcda064f4eb5652b09555}{safetyControllerParser}}(tinyxml2::XMLElement\ *safety\_elem);}
+\DoxyCodeLine{00128\ \ \ \ \ \textcolor{comment}{//\ transmition\ elem}}
+\DoxyCodeLine{00129\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_joint}{TransmissionJoint}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ab06f0c6d39e969d23d1e557d1c616e48}{transmissionJointParser}}(tinyxml2::XMLElement\ *joint\_elem);}
+\DoxyCodeLine{00130\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_robotics_1_1_transmission_actuator}{TransmissionActuator}}\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a7246c6cd58c829cf36890caa6c2677de}{actuatorParser}}(tinyxml2::XMLElement\ *actuator\_elem);}
+\DoxyCodeLine{00131\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_af175d125694e0e60780ff51bcc7ce8ca}{urdf\_path}};}
+\DoxyCodeLine{00132\ \ \ \ \ std::string\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a676463237d23b94a730a96b3289a2082}{robot\_name}};}
+\DoxyCodeLine{00133\ \ \ \ \ std::unordered\_map<std::string,\ URDFMaterial>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_adbed727cf9a6694c8240f92a10a7d43d}{materials}};}
+\DoxyCodeLine{00134\ \ \ \ \ std::unordered\_map<std::string,\ URDFLink>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_a8878e9e402122739651a449d6cb0e7c1}{links}};}
+\DoxyCodeLine{00135\ \ \ \ \ std::unordered\_map<std::string,\ URDFJoint>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_ac3479792f3e63fcc17a440a19b2bbe01}{joints}};}
+\DoxyCodeLine{00136\ \ \ \ \ std::unordered\_map<std::string,\ URDFTransmission>\ \mbox{\hyperlink{class_vernon_1_1_robotics_1_1_u_r_d_f_loader_aa217b534f5af8a4d7fc31f447601706c}{transmissions}};}
+\DoxyCodeLine{00137\ \};}
+\DoxyCodeLine{00138\ }
+\DoxyCodeLine{00139\ \}\ \textcolor{comment}{//\ namespace\ Robotics}}
+\DoxyCodeLine{00140\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00141\ }
+\DoxyCodeLine{00142\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}

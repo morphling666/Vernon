@@ -1,0 +1,84 @@
+\doxysection{Vernon\+::Material\+Node\+Factory Class Reference}
+\hypertarget{class_vernon_1_1_material_node_factory}{}\label{class_vernon_1_1_material_node_factory}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+
+
+{\ttfamily \#include $<$class\+\_\+factory.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_material_node_factory_a1b73b9148155136c492535cdf0c438d9}{register\+Class}} (const std\+::string\+\_\+view \&cls\+\_\+name, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} func)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_material_node_factory_a9a6fdc2d1fbb021872d93436a645badc}{register\+Class\+To\+Category}} (const std\+::string\+\_\+view \&category\+\_\+name, const std\+::string\+\_\+view \&cls\+\_\+name, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} func)
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_material_node_factory_ae8a4a830828296b28b8d20fd87f4a9be}{make\+Object}} (const std\+::string \&cls\+\_\+name)
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ \& \mbox{\hyperlink{class_vernon_1_1_material_node_factory_a703ba54d63925fda954a122ada9d3a8f}{get\+Category\+Class}} (const std\+::string\+\_\+view \&category\+\_\+name)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_material_node_factory}{Material\+Node\+Factory}} \& \mbox{\hyperlink{class_vernon_1_1_material_node_factory_acb46a7870ac378865ccb6116f6c8bb50}{instance}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ \mbox{\hyperlink{class_vernon_1_1_material_node_factory_aa65db3d2ca060e11b06e9e95dd6b2383}{construct\+\_\+map}}
+\item 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_material_node_factory_aa7d7bb198047b93b57230c51767c6fed}{category\+\_\+construct\+\_\+map}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_material_node_factory_a703ba54d63925fda954a122ada9d3a8f}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!getCategoryClass@{getCategoryClass}}
+\index{getCategoryClass@{getCategoryClass}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{getCategoryClass()}{getCategoryClass()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_a703ba54d63925fda954a122ada9d3a8f} 
+std\+::unordered\+\_\+map$<$ std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}} $>$ \& Vernon\+::\+Material\+Node\+Factory\+::get\+Category\+Class (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{category\+\_\+name}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_material_node_factory_acb46a7870ac378865ccb6116f6c8bb50}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!instance@{instance}}
+\index{instance@{instance}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{instance()}{instance()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_acb46a7870ac378865ccb6116f6c8bb50} 
+static \mbox{\hyperlink{class_vernon_1_1_material_node_factory}{Material\+Node\+Factory}} \& Vernon\+::\+Material\+Node\+Factory\+::instance (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_material_node_factory_ae8a4a830828296b28b8d20fd87f4a9be}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!makeObject@{makeObject}}
+\index{makeObject@{makeObject}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{makeObject()}{makeObject()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_ae8a4a830828296b28b8d20fd87f4a9be} 
+template$<$typename T $>$ \\
+T \texorpdfstring{$\ast$}{*} Vernon\+::\+Material\+Node\+Factory\+::make\+Object (\begin{DoxyParamCaption}\item[{const std\+::string \&}]{cls\+\_\+name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_material_node_factory_a1b73b9148155136c492535cdf0c438d9}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!registerClass@{registerClass}}
+\index{registerClass@{registerClass}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{registerClass()}{registerClass()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_a1b73b9148155136c492535cdf0c438d9} 
+void Vernon\+::\+Material\+Node\+Factory\+::register\+Class (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{cls\+\_\+name}{, }\item[{\mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}}]{func}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_material_node_factory_a9a6fdc2d1fbb021872d93436a645badc}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!registerClassToCategory@{registerClassToCategory}}
+\index{registerClassToCategory@{registerClassToCategory}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{registerClassToCategory()}{registerClassToCategory()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_a9a6fdc2d1fbb021872d93436a645badc} 
+void Vernon\+::\+Material\+Node\+Factory\+::register\+Class\+To\+Category (\begin{DoxyParamCaption}\item[{const std\+::string\+\_\+view \&}]{category\+\_\+name}{, }\item[{const std\+::string\+\_\+view \&}]{cls\+\_\+name}{, }\item[{\mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}}]{func}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_material_node_factory_aa7d7bb198047b93b57230c51767c6fed}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!category\_construct\_map@{category\_construct\_map}}
+\index{category\_construct\_map@{category\_construct\_map}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{category\_construct\_map}{category\_construct\_map}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_aa7d7bb198047b93b57230c51767c6fed} 
+std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}$>$ $>$ Vernon\+::\+Material\+Node\+Factory\+::category\+\_\+construct\+\_\+map}
+
+\Hypertarget{class_vernon_1_1_material_node_factory_aa65db3d2ca060e11b06e9e95dd6b2383}\index{Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}!construct\_map@{construct\_map}}
+\index{construct\_map@{construct\_map}!Vernon::MaterialNodeFactory@{Vernon::MaterialNodeFactory}}
+\doxysubsubsection{\texorpdfstring{construct\_map}{construct\_map}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_material_node_factory_aa65db3d2ca060e11b06e9e95dd6b2383} 
+std\+::unordered\+\_\+map$<$std\+::string\+\_\+view, \mbox{\hyperlink{namespace_vernon_add55decab6e8c058dc737f3bee7b43b0}{Construct\+Func}}$>$ Vernon\+::\+Material\+Node\+Factory\+::construct\+\_\+map}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/reflection/\mbox{\hyperlink{class__factory_8h}{class\+\_\+factory.\+h}}\item 
+Vernon/reflection/\mbox{\hyperlink{class__factory_8cpp}{class\+\_\+factory.\+cpp}}\end{DoxyCompactItemize}

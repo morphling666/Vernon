@@ -1,0 +1,177 @@
+\doxysection{Material\+Widget Class Reference}
+\hypertarget{class_material_widget}{}\label{class_material_widget}\index{MaterialWidget@{MaterialWidget}}
+
+
+{\ttfamily \#include $<$material\+\_\+widget.\+h$>$}
+
+Inheritance diagram for Material\+Widget\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_material_widget}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_material_widget_aa0b0bce887ec7d633012e37d41698308}{Material\+Widget}} (QWidget \texorpdfstring{$\ast$}{*}parent=nullptr)
+\item 
+void \mbox{\hyperlink{class_material_widget_a0435c8c4219dda6f61219fc66db9bbd9}{set\+Material}} (const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Vernon\+::\+Render\+::\+Material}} $>$ \&material)
+\item 
+void \mbox{\hyperlink{class_material_widget_a7f98b2dc8e7d2fb6fd423ebba672e9b0}{initialize\+GL}} () override
+\item 
+void \mbox{\hyperlink{class_material_widget_afc2a87457519b62c1d07ab9a74abd97f}{paint\+GL}} () override
+\item 
+void \mbox{\hyperlink{class_material_widget_a8e3e8f0f510e22d281e40234e2955186}{mouse\+Press\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_widget_a70abe440dde27b582cfaf693e4cdc102}{mouse\+Release\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_widget_a3c001f10ad3b2c7fd7d7bc477ebe5daa}{mouse\+Move\+Event}} (QMouse\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_widget_aae7aab75b5ada2d7d07942ab1c95828e}{wheel\+Event}} (QWheel\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_widget_a84b8769f25402a022beeb323f8de87ac}{key\+Press\+Event}} (QKey\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_widget_a517faa50eb6c697778e667fd0a040069}{key\+Release\+Event}} (QKey\+Event \texorpdfstring{$\ast$}{*}event) override
+\item 
+void \mbox{\hyperlink{class_material_widget_a9bb6699827536130bbeae09980408833}{resize\+GL}} (int w, int h) override
+\item 
+\mbox{\hyperlink{class_material_widget_a100996ba6887d000e78295b1fa425f8a}{\texorpdfstring{$\sim$}{\string~}\+Material\+Widget}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+bool \mbox{\hyperlink{class_material_widget_ae9fe0358e53d56cbf5ae9ff3a21817dc}{active}} = false
+\item 
+unsigned long long \mbox{\hyperlink{class_material_widget_a42f0c6c884a8f74c588474d5da7ea0fb}{timestamp}} = 0
+\item 
+float \mbox{\hyperlink{class_material_widget_a80e9de7f75787e0b1b968a7e16e67e1d}{time\+\_\+stamp}} = 0.\+0f
+\item 
+unsigned long long \mbox{\hyperlink{class_material_widget_acc02301c6b70fb89087b7117e21c49c5}{prev\+\_\+timpstamp}} = 0
+\item 
+std\+::unique\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_scene}{Vernon\+::\+Scene}} $>$ \mbox{\hyperlink{class_material_widget_aece1100f4d00824292f592df4791d67e}{scene}}
+\item 
+QPointF \mbox{\hyperlink{class_material_widget_a8524d9b9e5c8175b9181af04d287a96f}{press\+\_\+pos}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_material_widget_aa0b0bce887ec7d633012e37d41698308}\index{MaterialWidget@{MaterialWidget}!MaterialWidget@{MaterialWidget}}
+\index{MaterialWidget@{MaterialWidget}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{MaterialWidget()}{MaterialWidget()}}
+{\footnotesize\ttfamily \label{class_material_widget_aa0b0bce887ec7d633012e37d41698308} 
+Material\+Widget\+::\+Material\+Widget (\begin{DoxyParamCaption}\item[{QWidget \texorpdfstring{$\ast$}{*}}]{parent}{ = {\ttfamily nullptr}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [explicit]}}
+
+\Hypertarget{class_material_widget_a100996ba6887d000e78295b1fa425f8a}\index{MaterialWidget@{MaterialWidget}!````~MaterialWidget@{\texorpdfstring{$\sim$}{\string~}MaterialWidget}}
+\index{````~MaterialWidget@{\texorpdfstring{$\sim$}{\string~}MaterialWidget}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{\texorpdfstring{$\sim$}{\string~}MaterialWidget()}{\string~MaterialWidget()}}
+{\footnotesize\ttfamily \label{class_material_widget_a100996ba6887d000e78295b1fa425f8a} 
+Material\+Widget\+::\texorpdfstring{$\sim$}{\string~}\+Material\+Widget (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_material_widget_a7f98b2dc8e7d2fb6fd423ebba672e9b0}\index{MaterialWidget@{MaterialWidget}!initializeGL@{initializeGL}}
+\index{initializeGL@{initializeGL}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{initializeGL()}{initializeGL()}}
+{\footnotesize\ttfamily \label{class_material_widget_a7f98b2dc8e7d2fb6fd423ebba672e9b0} 
+void Material\+Widget\+::initialize\+GL (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a84b8769f25402a022beeb323f8de87ac}\index{MaterialWidget@{MaterialWidget}!keyPressEvent@{keyPressEvent}}
+\index{keyPressEvent@{keyPressEvent}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{keyPressEvent()}{keyPressEvent()}}
+{\footnotesize\ttfamily \label{class_material_widget_a84b8769f25402a022beeb323f8de87ac} 
+void Material\+Widget\+::key\+Press\+Event (\begin{DoxyParamCaption}\item[{QKey\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a517faa50eb6c697778e667fd0a040069}\index{MaterialWidget@{MaterialWidget}!keyReleaseEvent@{keyReleaseEvent}}
+\index{keyReleaseEvent@{keyReleaseEvent}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{keyReleaseEvent()}{keyReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_material_widget_a517faa50eb6c697778e667fd0a040069} 
+void Material\+Widget\+::key\+Release\+Event (\begin{DoxyParamCaption}\item[{QKey\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a3c001f10ad3b2c7fd7d7bc477ebe5daa}\index{MaterialWidget@{MaterialWidget}!mouseMoveEvent@{mouseMoveEvent}}
+\index{mouseMoveEvent@{mouseMoveEvent}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{mouseMoveEvent()}{mouseMoveEvent()}}
+{\footnotesize\ttfamily \label{class_material_widget_a3c001f10ad3b2c7fd7d7bc477ebe5daa} 
+void Material\+Widget\+::mouse\+Move\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a8e3e8f0f510e22d281e40234e2955186}\index{MaterialWidget@{MaterialWidget}!mousePressEvent@{mousePressEvent}}
+\index{mousePressEvent@{mousePressEvent}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{mousePressEvent()}{mousePressEvent()}}
+{\footnotesize\ttfamily \label{class_material_widget_a8e3e8f0f510e22d281e40234e2955186} 
+void Material\+Widget\+::mouse\+Press\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a70abe440dde27b582cfaf693e4cdc102}\index{MaterialWidget@{MaterialWidget}!mouseReleaseEvent@{mouseReleaseEvent}}
+\index{mouseReleaseEvent@{mouseReleaseEvent}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{mouseReleaseEvent()}{mouseReleaseEvent()}}
+{\footnotesize\ttfamily \label{class_material_widget_a70abe440dde27b582cfaf693e4cdc102} 
+void Material\+Widget\+::mouse\+Release\+Event (\begin{DoxyParamCaption}\item[{QMouse\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_afc2a87457519b62c1d07ab9a74abd97f}\index{MaterialWidget@{MaterialWidget}!paintGL@{paintGL}}
+\index{paintGL@{paintGL}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{paintGL()}{paintGL()}}
+{\footnotesize\ttfamily \label{class_material_widget_afc2a87457519b62c1d07ab9a74abd97f} 
+void Material\+Widget\+::paint\+GL (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a9bb6699827536130bbeae09980408833}\index{MaterialWidget@{MaterialWidget}!resizeGL@{resizeGL}}
+\index{resizeGL@{resizeGL}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{resizeGL()}{resizeGL()}}
+{\footnotesize\ttfamily \label{class_material_widget_a9bb6699827536130bbeae09980408833} 
+void Material\+Widget\+::resize\+GL (\begin{DoxyParamCaption}\item[{int}]{w}{, }\item[{int}]{h}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [override]}}
+
+\Hypertarget{class_material_widget_a0435c8c4219dda6f61219fc66db9bbd9}\index{MaterialWidget@{MaterialWidget}!setMaterial@{setMaterial}}
+\index{setMaterial@{setMaterial}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{setMaterial()}{setMaterial()}}
+{\footnotesize\ttfamily \label{class_material_widget_a0435c8c4219dda6f61219fc66db9bbd9} 
+void Material\+Widget\+::set\+Material (\begin{DoxyParamCaption}\item[{const std\+::shared\+\_\+ptr$<$ \mbox{\hyperlink{class_vernon_1_1_render_1_1_material}{Vernon\+::\+Render\+::\+Material}} $>$ \&}]{material}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_material_widget_aae7aab75b5ada2d7d07942ab1c95828e}\index{MaterialWidget@{MaterialWidget}!wheelEvent@{wheelEvent}}
+\index{wheelEvent@{wheelEvent}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{wheelEvent()}{wheelEvent()}}
+{\footnotesize\ttfamily \label{class_material_widget_aae7aab75b5ada2d7d07942ab1c95828e} 
+void Material\+Widget\+::wheel\+Event (\begin{DoxyParamCaption}\item[{QWheel\+Event \texorpdfstring{$\ast$}{*}}]{event}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [override]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_material_widget_ae9fe0358e53d56cbf5ae9ff3a21817dc}\index{MaterialWidget@{MaterialWidget}!active@{active}}
+\index{active@{active}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{active}{active}}
+{\footnotesize\ttfamily \label{class_material_widget_ae9fe0358e53d56cbf5ae9ff3a21817dc} 
+bool Material\+Widget\+::active = false\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_widget_a8524d9b9e5c8175b9181af04d287a96f}\index{MaterialWidget@{MaterialWidget}!press\_pos@{press\_pos}}
+\index{press\_pos@{press\_pos}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{press\_pos}{press\_pos}}
+{\footnotesize\ttfamily \label{class_material_widget_a8524d9b9e5c8175b9181af04d287a96f} 
+QPointF Material\+Widget\+::press\+\_\+pos\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_widget_acc02301c6b70fb89087b7117e21c49c5}\index{MaterialWidget@{MaterialWidget}!prev\_timpstamp@{prev\_timpstamp}}
+\index{prev\_timpstamp@{prev\_timpstamp}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{prev\_timpstamp}{prev\_timpstamp}}
+{\footnotesize\ttfamily \label{class_material_widget_acc02301c6b70fb89087b7117e21c49c5} 
+unsigned long long Material\+Widget\+::prev\+\_\+timpstamp = 0\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_widget_aece1100f4d00824292f592df4791d67e}\index{MaterialWidget@{MaterialWidget}!scene@{scene}}
+\index{scene@{scene}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{scene}{scene}}
+{\footnotesize\ttfamily \label{class_material_widget_aece1100f4d00824292f592df4791d67e} 
+std\+::unique\+\_\+ptr$<$\mbox{\hyperlink{class_vernon_1_1_scene}{Vernon\+::\+Scene}}$>$ Material\+Widget\+::scene\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_widget_a80e9de7f75787e0b1b968a7e16e67e1d}\index{MaterialWidget@{MaterialWidget}!time\_stamp@{time\_stamp}}
+\index{time\_stamp@{time\_stamp}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{time\_stamp}{time\_stamp}}
+{\footnotesize\ttfamily \label{class_material_widget_a80e9de7f75787e0b1b968a7e16e67e1d} 
+float Material\+Widget\+::time\+\_\+stamp = 0.\+0f\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_material_widget_a42f0c6c884a8f74c588474d5da7ea0fb}\index{MaterialWidget@{MaterialWidget}!timestamp@{timestamp}}
+\index{timestamp@{timestamp}!MaterialWidget@{MaterialWidget}}
+\doxysubsubsection{\texorpdfstring{timestamp}{timestamp}}
+{\footnotesize\ttfamily \label{class_material_widget_a42f0c6c884a8f74c588474d5da7ea0fb} 
+unsigned long long Material\+Widget\+::timestamp = 0\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{material__widget_8h}{material\+\_\+widget.\+h}}\item 
+Vernon/editor/material\+\_\+editor/\mbox{\hyperlink{material__widget_8cpp}{material\+\_\+widget.\+cpp}}\end{DoxyCompactItemize}

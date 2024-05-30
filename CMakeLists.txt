@@ -167,4 +167,3 @@ add_subdirectory(Vernon/scene/tests)
 # create tests target for Makefile
 add_custom_target(tests DEPENDS jsontestrunner_exe xmltest jsoncpp_test UtilsUnitTests ReflectionUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
-

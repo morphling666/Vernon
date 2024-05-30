@@ -1,0 +1,76 @@
+\doxysection{Vernon/utils/transform.h File Reference}
+\hypertarget{transform_8h}{}\label{transform_8h}\index{Vernon/utils/transform.h@{Vernon/utils/transform.h}}
+{\ttfamily \#include "{}graph.\+h"{}}\newline
+{\ttfamily \#include "{}macro.\+h"{}}\newline
+{\ttfamily \#include "{}reflection/reflection.\+h"{}}\newline
+{\ttfamily \#include "{}tree\+\_\+system.\+h"{}}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Vernon\+::\+Utils\+::\+Transform$<$ T $>$}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree$<$ T $>$}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_utils}{Vernon\+::\+Utils}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Typedefs}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_utils_ad9e33444b692146d76152422d28aba5d}{Vernon\+::\+Utils\+::\+Transformf}} = \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$float$>$
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_utils_a771d77cab752a533b12d9d8af586226f}{Vernon\+::\+Utils\+::\+Transformd}} = \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$double$>$
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112}{Vernon\+::\+Utils\+::\+Transform\+Coordinate}} \{ \mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112a5e643b1cc888d5f31b072a08dbcfdafd}{Vernon\+::\+Utils\+::\+World\+Coordinate}}
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112aeb02ab71f1040eea8764cc9b75f516c4}{Vernon\+::\+Utils\+::\+Camera\+Coordinate}}
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112a43a7ed353c5c14c1e385aa601a228cc2}{Vernon\+::\+Utils\+::\+Parent\+Coordinate}}
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_aad9fd5b5eda61ddeb839be854fd5f112a19bd19388acf95fd64d92ecc97fa846e}{Vernon\+::\+Utils\+::\+Local\+Coordinate}}
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_utils_a6f0847d8c5d7bc368cf30584e5578167}{Vernon\+::\+Utils\+::\+Axis\+Index}} \{ \mbox{\hyperlink{namespace_vernon_1_1_utils_a6f0847d8c5d7bc368cf30584e5578167a4dd406630d2599dfe3031c6f97a013a6}{Vernon\+::\+Utils\+::\+AXIS\+\_\+X}} = 0
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_a6f0847d8c5d7bc368cf30584e5578167a7f844e99047014c709e644c8e2a53516}{Vernon\+::\+Utils\+::\+AXIS\+\_\+Y}} = 1
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_a6f0847d8c5d7bc368cf30584e5578167a4071f52139294ad1bb0664839247ba33}{Vernon\+::\+Utils\+::\+AXIS\+\_\+Z}} = 2
+ \}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622}{Vernon\+::\+Utils\+::\+Coordinate\+Update\+CMD}} \{ \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Vernon\+::\+Utils\+::\+Update\+Origin}} = 1
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Vernon\+::\+Utils\+::\+Update\+Orient}} = 2
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Vernon\+::\+Utils\+::\+Update\+Object}} = 4
+, \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Vernon\+::\+Utils\+::\+Update\+Sub\+Tree}} = 8
+ \}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename T $>$ }\\T \mbox{\hyperlink{namespace_vernon_1_1_utils_afb2782d1868121a61c1ba36f49deb20b}{Vernon\+::\+Utils\+::radians}} (T angle)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a613bf6c560f73a396757334460eadcab}{Vernon\+::\+Utils\+::translate}} (const Eigen\+::\+Matrix4$<$ T $>$ \&prev\+\_\+trans, const Eigen\+::\+Vector3$<$ T $>$ \&offset)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a6e889bc03a60a45a13e275bc69036b83}{Vernon\+::\+Utils\+::rotate}} (const Eigen\+::\+Matrix4$<$ T $>$ \&prev\+\_\+rot, T angle, const Eigen\+::\+Vector3$<$ T $>$ \&axis)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_ab1db493a1d987c6f0f2f6be2a6ec8582}{Vernon\+::\+Utils\+::scale}} (const Eigen\+::\+Matrix4$<$ T $>$ \&prev\+\_\+scale, const Eigen\+::\+Vector3$<$ T $>$ \&scale\+\_\+factor)
+\item 
+{\footnotesize template$<$typename T $>$ }\\void \mbox{\hyperlink{namespace_vernon_1_1_utils_a8abaae16b43c2afa9cb05e86b854d84a}{Vernon\+::\+Utils\+::detach\+Transform}} (const Eigen\+::\+Matrix4$<$ T $>$ \&transform, Eigen\+::\+Vector3$<$ T $>$ \&\mbox{\hyperlink{namespace_vernon_1_1_utils_a613bf6c560f73a396757334460eadcab}{translate}}, Eigen\+::\+Matrix3$<$ T $>$ \&rotation, Eigen\+::\+Vector3$<$ T $>$ \&\mbox{\hyperlink{namespace_vernon_1_1_utils_ab1db493a1d987c6f0f2f6be2a6ec8582}{scale}})
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_afc2ce942978e32f35bcac59649ddf414}{Vernon\+::\+Utils\+::perspective}} (T eye\+\_\+fov, T aspect, T z\+\_\+near, T z\+\_\+far)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a43ff792d0c2c450d3e740083abf86494}{Vernon\+::\+Utils\+::frustum}} (T left, T right, T bottom, T top, T z\+\_\+near, T z\+\_\+far)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a2304645a39dd640b7b00fe340bc1773c}{Vernon\+::\+Utils\+::ortho}} (T left, T right, T bottom, T top, T z\+\_\+near, T z\+\_\+far)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix4$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_ae7dbe59ede5b27be2d4020490a699a04}{Vernon\+::\+Utils\+::look\+At}} (const Eigen\+::\+Vector3$<$ T $>$ \&eye, const Eigen\+::\+Vector3$<$ T $>$ \&target, const Eigen\+::\+Vector3$<$ T $>$ \&up)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix3$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_af0f416ca00d42fab5f6994325a55a7c0}{Vernon\+::\+Utils\+::get\+Rotation}} (T roll, T pitch, T yaw)
+\item 
+{\footnotesize template$<$typename T $>$ }\\Eigen\+::\+Matrix3$<$ T $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_a428a56d957f3488f7703e8828049b91c}{Vernon\+::\+Utils\+::get\+Rotation}} (const Eigen\+::\+Vector3$<$ T $>$ \&rpy)
+\item 
+{\footnotesize template$<$typename T , int Size$>$ }\\Eigen\+::\+Matrix$<$ T, Size, Size $>$ \mbox{\hyperlink{namespace_vernon_1_1_utils_abc6bea32522a87055ec57738f6c5c525}{Vernon\+::\+Utils\+::\+Gram\+Schmidt\+Process}} (const Eigen\+::\+Matrix$<$ T, Size, Size $>$ \&data)
+\item 
+{\footnotesize template$<$typename T $>$ }\\std\+::ostream \& \mbox{\hyperlink{namespace_vernon_1_1_utils_a9c49ef167335dbb829f0769bd6930dce}{Vernon\+::\+Utils\+::operator$<$$<$}} (std\+::ostream \&o, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&transform)
+\end{DoxyCompactItemize}

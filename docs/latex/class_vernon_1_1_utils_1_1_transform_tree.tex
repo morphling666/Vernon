@@ -1,0 +1,219 @@
+\doxysection{Vernon\+::Utils\+::Transform\+Tree\texorpdfstring{$<$}{<} T \texorpdfstring{$>$}{>} Class Template Reference}
+\hypertarget{class_vernon_1_1_utils_1_1_transform_tree}{}\label{class_vernon_1_1_utils_1_1_transform_tree}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+
+
+{\ttfamily \#include $<$transform.\+h$>$}
+
+Inheritance diagram for Vernon\+::Utils\+::Transform\+Tree\texorpdfstring{$<$}{<} T \texorpdfstring{$>$}{>}\+:\begin{figure}[H]
+\begin{center}
+\leavevmode
+\includegraphics[height=2.000000cm]{class_vernon_1_1_utils_1_1_transform_tree}
+\end{center}
+\end{figure}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_af0721fce37537f3efde6067bf9755cff}{Transform\+Tree}} ()
+\item 
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a726d07cf117f99cb178b4c89eaaaf08d}{map\+From\+Local\+To\+World\+Position}} (int node\+\_\+id, const Eigen\+::\+Vector3$<$ T $>$ \&local\+\_\+pos)
+\item 
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a96b4778f6eaf216c4d71efe2ec00b750}{map\+From\+Local\+To\+World\+Vector}} (int node\+\_\+id, const Eigen\+::\+Vector3$<$ T $>$ \&local\+\_\+vec)
+\item 
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a72818016dd0b7e44d276041b88de0ef8}{map\+From\+World\+To\+Local\+Position}} (int node\+\_\+id, const Eigen\+::\+Vector3$<$ T $>$ \&world\+\_\+pos)
+\item 
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a74df491fc5dee3663dc6a35c3e6ba865}{map\+From\+World\+To\+Local\+Vector}} (int node\+\_\+id, const Eigen\+::\+Vector3$<$ T $>$ \&world\+\_\+vec)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a7a9237d55f3495d7d631595703124e1b}{update\+Transform\+Tree\+From\+Local}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_acc78d2014c2c0f2e2ddebbf6c4dea35f}{update\+Transform\+Tree\+From\+Global}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_ac9c63784916da58ec85b60e75c0c3af2}{translate\+With\+Ref\+Coord}} (int node\+\_\+id, const Eigen\+::\+Vector3$<$ T $>$ \&offset, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a863c6c8b129ce343cfd4d28d9d1c4d99}{translate\+With\+Ref\+Coord}} (\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}data, const Eigen\+::\+Vector3$<$ T $>$ \&offset, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a731b00c99fbb9a72a5d69013af89b75f}{rotate\+With\+Ref\+Coord}} (int node\+\_\+id, const Eigen\+::\+Matrix3$<$ T $>$ \&rotation, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a5dcbdadb9470db2190422c650deed65e}{rotate\+With\+Ref\+Coord}} (\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}data, const Eigen\+::\+Matrix3$<$ T $>$ \&rotation, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a3072eb146c90821783186e0e9631f9dc}{scale\+With\+Ref\+Coord}} (int node\+\_\+id, const Eigen\+::\+Vector3$<$ T $>$ \&scale\+\_\+vector, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a0fa40d34ddd68e4a9a4910a31e982175}{scale\+With\+Ref\+Coord}} (\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}data, const Eigen\+::\+Vector3$<$ T $>$ \&scale\+\_\+vector, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_afd54f817c08715fe3edc4729e1aa160d}{general\+Transform\+With\+Ref\+Coord}} (int node\+\_\+id, const Eigen\+::\+Matrix4$<$ T $>$ \&trans, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_ae47df0a426829997c1bb3cb95c9f97c3}{general\+Transform\+With\+Ref\+Coord}} (\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}data, const Eigen\+::\+Matrix4$<$ T $>$ \&trans, const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&ref\+\_\+coord=\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$\{\}, int mask=\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}\texorpdfstring{$\vert$}{|}\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}})
+\end{DoxyCompactItemize}
+\doxysubsection*{Public Member Functions inherited from \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System$<$ Transform$<$ T $>$ $>$}}}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a07d2355cc65c5b6ea2f59b6e37401b41}{Tree\+System}} ()
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ad4fb6868ec8dfcd3e097c432a9ba7dc9}{build\+Node}} (\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}\mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a0648cf6d6557b7cee4213708a1e6c135}{node}}, int parent\+\_\+id=-\/1, const int \&attr=int\{\})
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a6157f940a7ecdc06b553ff2d934a92e7}{delete\+Node}} (int node\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a65df3aaab0821d02378bd85885710a2e}{delete\+Sub\+Tree}} (int node\+\_\+id)
+\item 
+const std\+::unordered\+\_\+set$<$ int $>$ \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a812f10219ef6513a2f44adbd11aefe12}{children}} (int node\+\_\+id) const
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ac5d303291d8173039148e4f0b8b8447a}{parent}} (int node\+\_\+id) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a0648cf6d6557b7cee4213708a1e6c135}{node}} (int node\+\_\+id)
+\item 
+int \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a6de19ac36809992b19c8ca1d00bdb36b}{node\+Id}} (\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}data)
+\item 
+int \& \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_ac678a55ab0a40e8bfb83fa7068400a1b}{attribute}} (int node\+\_\+id)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_a2742cb32d6570f529e8a3c683a843124}{update\+Transform\+Node\+From\+Local}} (int node\+\_\+id)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree_aff52c8c19d00a54fb029e234d40b50fb}{update\+Transform\+Node\+From\+Global}} (int node\+\_\+id)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Additional Inherited Members}
+\doxysubsection*{Protected Attributes inherited from \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system}{Vernon\+::\+Utils\+::\+Tree\+System$<$ Transform$<$ T $>$ $>$}}}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+map$<$ int, \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*} $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a247d2e590d295be2589409ec906e4e94}{id\+\_\+to\+\_\+node}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}, int $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a2e72252a306a1d51f83e06098d8f1170}{node\+\_\+to\+\_\+id}}
+\item 
+std\+::unordered\+\_\+map$<$ int, int $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_afa11199d65b3b0418957b4d716f6af94}{id\+\_\+to\+\_\+attr}}
+\item 
+std\+::unordered\+\_\+map$<$ int, std\+::unordered\+\_\+set$<$ int $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_aca009e143cba197afbb5a74cb27bc654}{\+\_\+children}}
+\item 
+std\+::unordered\+\_\+map$<$ int, int $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_a3129a52efa6f09e5e19d7a8678d8f619}{\+\_\+parent}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_identifier_manager}{Identifier\+Manager}} \mbox{\hyperlink{class_vernon_1_1_utils_1_1_tree_system_aba718cca9f46232d4793bf7a67c8bf8d}{manager}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_af0721fce37537f3efde6067bf9755cff}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!TransformTree@{TransformTree}}
+\index{TransformTree@{TransformTree}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{TransformTree()}{TransformTree()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_af0721fce37537f3efde6067bf9755cff} 
+template$<$typename T $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::\+Transform\+Tree (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_afd54f817c08715fe3edc4729e1aa160d}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!generalTransformWithRefCoord@{generalTransformWithRefCoord}}
+\index{generalTransformWithRefCoord@{generalTransformWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{generalTransformWithRefCoord()}{generalTransformWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_afd54f817c08715fe3edc4729e1aa160d} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::general\+Transform\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Matrix4$<$ T $>$ \&}]{trans}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_ae47df0a426829997c1bb3cb95c9f97c3}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!generalTransformWithRefCoord@{generalTransformWithRefCoord}}
+\index{generalTransformWithRefCoord@{generalTransformWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{generalTransformWithRefCoord()}{generalTransformWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_ae47df0a426829997c1bb3cb95c9f97c3} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::general\+Transform\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}}]{data}{, }\item[{const Eigen\+::\+Matrix4$<$ T $>$ \&}]{trans}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a726d07cf117f99cb178b4c89eaaaf08d}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!mapFromLocalToWorldPosition@{mapFromLocalToWorldPosition}}
+\index{mapFromLocalToWorldPosition@{mapFromLocalToWorldPosition}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromLocalToWorldPosition()}{mapFromLocalToWorldPosition()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a726d07cf117f99cb178b4c89eaaaf08d} 
+template$<$typename T $>$ \\
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::map\+From\+Local\+To\+World\+Position (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{local\+\_\+pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a96b4778f6eaf216c4d71efe2ec00b750}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!mapFromLocalToWorldVector@{mapFromLocalToWorldVector}}
+\index{mapFromLocalToWorldVector@{mapFromLocalToWorldVector}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromLocalToWorldVector()}{mapFromLocalToWorldVector()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a96b4778f6eaf216c4d71efe2ec00b750} 
+template$<$typename T $>$ \\
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::map\+From\+Local\+To\+World\+Vector (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{local\+\_\+vec}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a72818016dd0b7e44d276041b88de0ef8}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!mapFromWorldToLocalPosition@{mapFromWorldToLocalPosition}}
+\index{mapFromWorldToLocalPosition@{mapFromWorldToLocalPosition}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromWorldToLocalPosition()}{mapFromWorldToLocalPosition()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a72818016dd0b7e44d276041b88de0ef8} 
+template$<$typename T $>$ \\
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::map\+From\+World\+To\+Local\+Position (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{world\+\_\+pos}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a74df491fc5dee3663dc6a35c3e6ba865}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!mapFromWorldToLocalVector@{mapFromWorldToLocalVector}}
+\index{mapFromWorldToLocalVector@{mapFromWorldToLocalVector}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{mapFromWorldToLocalVector()}{mapFromWorldToLocalVector()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a74df491fc5dee3663dc6a35c3e6ba865} 
+template$<$typename T $>$ \\
+Eigen\+::\+Vector3$<$ T $>$ \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::map\+From\+World\+To\+Local\+Vector (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{world\+\_\+vec}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a731b00c99fbb9a72a5d69013af89b75f}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!rotateWithRefCoord@{rotateWithRefCoord}}
+\index{rotateWithRefCoord@{rotateWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{rotateWithRefCoord()}{rotateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a731b00c99fbb9a72a5d69013af89b75f} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::rotate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Matrix3$<$ T $>$ \&}]{rotation}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a5dcbdadb9470db2190422c650deed65e}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!rotateWithRefCoord@{rotateWithRefCoord}}
+\index{rotateWithRefCoord@{rotateWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{rotateWithRefCoord()}{rotateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a5dcbdadb9470db2190422c650deed65e} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::rotate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}}]{data}{, }\item[{const Eigen\+::\+Matrix3$<$ T $>$ \&}]{rotation}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a3072eb146c90821783186e0e9631f9dc}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!scaleWithRefCoord@{scaleWithRefCoord}}
+\index{scaleWithRefCoord@{scaleWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{scaleWithRefCoord()}{scaleWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a3072eb146c90821783186e0e9631f9dc} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::scale\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{scale\+\_\+vector}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a0fa40d34ddd68e4a9a4910a31e982175}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!scaleWithRefCoord@{scaleWithRefCoord}}
+\index{scaleWithRefCoord@{scaleWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{scaleWithRefCoord()}{scaleWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a0fa40d34ddd68e4a9a4910a31e982175} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::scale\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}}]{data}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{scale\+\_\+vector}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_ac9c63784916da58ec85b60e75c0c3af2}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!translateWithRefCoord@{translateWithRefCoord}}
+\index{translateWithRefCoord@{translateWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{translateWithRefCoord()}{translateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_ac9c63784916da58ec85b60e75c0c3af2} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::translate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{offset}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a863c6c8b129ce343cfd4d28d9d1c4d99}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!translateWithRefCoord@{translateWithRefCoord}}
+\index{translateWithRefCoord@{translateWithRefCoord}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{translateWithRefCoord()}{translateWithRefCoord()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a863c6c8b129ce343cfd4d28d9d1c4d99} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::translate\+With\+Ref\+Coord (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \texorpdfstring{$\ast$}{*}}]{data}{, }\item[{const Eigen\+::\+Vector3$<$ T $>$ \&}]{offset}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$ T $>$ \&}]{ref\+\_\+coord}{ = {\ttfamily \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform}{Transform}}$<$T$>$\{\}}, }\item[{int}]{mask}{ = {\ttfamily \mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a2812dce9531490e8bc9131d6460a85b1}{Update\+Origin}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622af3bb1c7295b7218a9a2c5b23095057c1}{Update\+Orient}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a813994256f5b1dbb3f270dc1a5094ae0}{Update\+Object}}~\texorpdfstring{$\vert$}{|}~\mbox{\hyperlink{namespace_vernon_1_1_utils_ae4e5d677f3ed379ef5ebab08f65a0622a7a27ec882a08ef8237a040c10d33878e}{Update\+Sub\+Tree}}}}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_aff52c8c19d00a54fb029e234d40b50fb}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!updateTransformNodeFromGlobal@{updateTransformNodeFromGlobal}}
+\index{updateTransformNodeFromGlobal@{updateTransformNodeFromGlobal}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformNodeFromGlobal()}{updateTransformNodeFromGlobal()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_aff52c8c19d00a54fb029e234d40b50fb} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::update\+Transform\+Node\+From\+Global (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a2742cb32d6570f529e8a3c683a843124}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!updateTransformNodeFromLocal@{updateTransformNodeFromLocal}}
+\index{updateTransformNodeFromLocal@{updateTransformNodeFromLocal}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformNodeFromLocal()}{updateTransformNodeFromLocal()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a2742cb32d6570f529e8a3c683a843124} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::update\+Transform\+Node\+From\+Local (\begin{DoxyParamCaption}\item[{int}]{node\+\_\+id}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_acc78d2014c2c0f2e2ddebbf6c4dea35f}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!updateTransformTreeFromGlobal@{updateTransformTreeFromGlobal}}
+\index{updateTransformTreeFromGlobal@{updateTransformTreeFromGlobal}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformTreeFromGlobal()}{updateTransformTreeFromGlobal()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_acc78d2014c2c0f2e2ddebbf6c4dea35f} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::update\+Transform\+Tree\+From\+Global (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_utils_1_1_transform_tree_a7a9237d55f3495d7d631595703124e1b}\index{Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}!updateTransformTreeFromLocal@{updateTransformTreeFromLocal}}
+\index{updateTransformTreeFromLocal@{updateTransformTreeFromLocal}!Vernon::Utils::TransformTree$<$ T $>$@{Vernon::Utils::TransformTree$<$ T $>$}}
+\doxysubsubsection{\texorpdfstring{updateTransformTreeFromLocal()}{updateTransformTreeFromLocal()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_utils_1_1_transform_tree_a7a9237d55f3495d7d631595703124e1b} 
+template$<$typename T $>$ \\
+void \mbox{\hyperlink{class_vernon_1_1_utils_1_1_transform_tree}{Vernon\+::\+Utils\+::\+Transform\+Tree}}$<$ T $>$\+::update\+Transform\+Tree\+From\+Local (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/utils/\mbox{\hyperlink{transform_8h}{transform.\+h}}\end{DoxyCompactItemize}

@@ -1,0 +1,138 @@
+\doxysection{Vernon\+::reflection\+::Type\+Info\+Base\texorpdfstring{$<$}{<} T, Bases \texorpdfstring{$>$}{>} Struct Template Reference}
+\hypertarget{struct_vernon_1_1reflection_1_1_type_info_base}{}\label{struct_vernon_1_1reflection_1_1_type_info_base}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+
+
+{\ttfamily \#include $<$reflection.\+h$>$}
+
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static constexpr void \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_abe55bb31b4f77354ae6f0bba9c96f3a3}{construct}} ()
+\item 
+{\footnotesize template$<$class U $>$ }\\static constexpr auto \&\& \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a1273fbe97690b3d260cf51c451ea0be7}{Forward}} (U \&\&derived)
+\item 
+static constexpr auto \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a1a23635121f34f003c939816e584860c}{get\+Virtual\+Bases}} ()
+\item 
+{\footnotesize template$<$typename R , typename F $>$ }\\static constexpr auto \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a6b9a18b9eb69c3f944c608cfb7e71bb2}{DFSAcc}} (R r, F \&\&f)
+\item 
+{\footnotesize template$<$typename F $>$ }\\static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a36b1eab72c90f89de00146b5ae58127c}{DFSFor\+Each}} (F \&\&f)
+\item 
+{\footnotesize template$<$typename U , typename Func $>$ }\\static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_ae00695a93ef2978a1146dc9ccaa6d4c6}{for\+Each\+Var}} (U \&\&obj, Func \&\&func)
+\item 
+{\footnotesize template$<$typename Func $>$ }\\static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a019b749c9a1631b5939f7c027d26eaa9}{for\+Each\+Member}} (Func \&\&func)
+\item 
+static constexpr bool \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a4fa5ed77627be3799f43b0be3eae58a5}{is\+Member}} (std\+::string\+\_\+view \&\&name)
+\item 
+{\footnotesize template$<$typename U , typename R $>$ }\\static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a3ebb0170c3241a87cbc5e73af183d2ea}{get\+Value}} (std\+::string\+\_\+view \&\&name, U \&\&obj, R \&val)
+\item 
+static constexpr bool \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a35237568d6092e4e9dfb0160e9a284c7}{has\+Property}} (std\+::string\+\_\+view \&\&vname, std\+::string\+\_\+view \&\&pname)
+\item 
+{\footnotesize template$<$typename R $>$ }\\static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_ac78fdbc6bcece23a984df5adb28f6765}{get\+Property}} (std\+::string\+\_\+view \&\&vname, std\+::string\+\_\+view \&\&pname, R \&val)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Attributes}
+\begin{DoxyCompactItemize}
+\item 
+static constexpr \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base_list}{Base\+List}} \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base_a5ff6df55f1e899f000d0438641876344}{bases}} = \{Bases\{\}...\}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_abe55bb31b4f77354ae6f0bba9c96f3a3}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!construct@{construct}}
+\index{construct@{construct}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{construct()}{construct()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_abe55bb31b4f77354ae6f0bba9c96f3a3} 
+template$<$typename T , typename... Bases$>$ \\
+static constexpr void \texorpdfstring{$\ast$}{*} \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::construct (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a6b9a18b9eb69c3f944c608cfb7e71bb2}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!DFSAcc@{DFSAcc}}
+\index{DFSAcc@{DFSAcc}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{DFSAcc()}{DFSAcc()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a6b9a18b9eb69c3f944c608cfb7e71bb2} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$typename R , typename F $>$ \\
+static constexpr auto \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::\+DFSAcc (\begin{DoxyParamCaption}\item[{R}]{r}{, }\item[{F \&\&}]{f}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a36b1eab72c90f89de00146b5ae58127c}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!DFSForEach@{DFSForEach}}
+\index{DFSForEach@{DFSForEach}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{DFSForEach()}{DFSForEach()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a36b1eab72c90f89de00146b5ae58127c} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$typename F $>$ \\
+static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::\+DFSFor\+Each (\begin{DoxyParamCaption}\item[{F \&\&}]{f}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a019b749c9a1631b5939f7c027d26eaa9}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!forEachMember@{forEachMember}}
+\index{forEachMember@{forEachMember}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{forEachMember()}{forEachMember()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a019b749c9a1631b5939f7c027d26eaa9} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$typename Func $>$ \\
+static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::for\+Each\+Member (\begin{DoxyParamCaption}\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_ae00695a93ef2978a1146dc9ccaa6d4c6}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!forEachVar@{forEachVar}}
+\index{forEachVar@{forEachVar}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{forEachVar()}{forEachVar()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_ae00695a93ef2978a1146dc9ccaa6d4c6} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$typename U , typename Func $>$ \\
+static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::for\+Each\+Var (\begin{DoxyParamCaption}\item[{U \&\&}]{obj}{, }\item[{Func \&\&}]{func}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a1273fbe97690b3d260cf51c451ea0be7}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!Forward@{Forward}}
+\index{Forward@{Forward}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{Forward()}{Forward()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a1273fbe97690b3d260cf51c451ea0be7} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$class U $>$ \\
+static constexpr auto \&\& \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::\+Forward (\begin{DoxyParamCaption}\item[{U \&\&}]{derived}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_ac78fdbc6bcece23a984df5adb28f6765}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!getProperty@{getProperty}}
+\index{getProperty@{getProperty}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{getProperty()}{getProperty()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_ac78fdbc6bcece23a984df5adb28f6765} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$typename R $>$ \\
+static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::get\+Property (\begin{DoxyParamCaption}\item[{std\+::string\+\_\+view \&\&}]{vname}{, }\item[{std\+::string\+\_\+view \&\&}]{pname}{, }\item[{R \&}]{val}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a3ebb0170c3241a87cbc5e73af183d2ea}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!getValue@{getValue}}
+\index{getValue@{getValue}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{getValue()}{getValue()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a3ebb0170c3241a87cbc5e73af183d2ea} 
+template$<$typename T , typename... Bases$>$ \\
+template$<$typename U , typename R $>$ \\
+static constexpr void \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::get\+Value (\begin{DoxyParamCaption}\item[{std\+::string\+\_\+view \&\&}]{name}{, }\item[{U \&\&}]{obj}{, }\item[{R \&}]{val}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a1a23635121f34f003c939816e584860c}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!getVirtualBases@{getVirtualBases}}
+\index{getVirtualBases@{getVirtualBases}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{getVirtualBases()}{getVirtualBases()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a1a23635121f34f003c939816e584860c} 
+template$<$typename T , typename... Bases$>$ \\
+static constexpr auto \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::get\+Virtual\+Bases (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a35237568d6092e4e9dfb0160e9a284c7}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!hasProperty@{hasProperty}}
+\index{hasProperty@{hasProperty}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{hasProperty()}{hasProperty()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a35237568d6092e4e9dfb0160e9a284c7} 
+template$<$typename T , typename... Bases$>$ \\
+static constexpr bool \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::has\+Property (\begin{DoxyParamCaption}\item[{std\+::string\+\_\+view \&\&}]{vname}{, }\item[{std\+::string\+\_\+view \&\&}]{pname}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a4fa5ed77627be3799f43b0be3eae58a5}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!isMember@{isMember}}
+\index{isMember@{isMember}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{isMember()}{isMember()}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a4fa5ed77627be3799f43b0be3eae58a5} 
+template$<$typename T , typename... Bases$>$ \\
+static constexpr bool \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::is\+Member (\begin{DoxyParamCaption}\item[{std\+::string\+\_\+view \&\&}]{name}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{struct_vernon_1_1reflection_1_1_type_info_base_a5ff6df55f1e899f000d0438641876344}\index{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}!bases@{bases}}
+\index{bases@{bases}!Vernon::reflection::TypeInfoBase$<$ T, Bases $>$@{Vernon::reflection::TypeInfoBase$<$ T, Bases $>$}}
+\doxysubsubsection{\texorpdfstring{bases}{bases}}
+{\footnotesize\ttfamily \label{struct_vernon_1_1reflection_1_1_type_info_base_a5ff6df55f1e899f000d0438641876344} 
+template$<$typename T , typename... Bases$>$ \\
+\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base_list}{Base\+List}} \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}}$<$ T, Bases $>$\+::bases = \{Bases\{\}...\}\hspace{0.3cm}{\ttfamily [static]}, {\ttfamily [constexpr]}}
+
+
+
+The documentation for this struct was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/reflection/\mbox{\hyperlink{reflection_8h}{reflection.\+h}}\end{DoxyCompactItemize}

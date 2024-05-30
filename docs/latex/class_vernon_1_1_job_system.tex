@@ -1,0 +1,118 @@
+\doxysection{Vernon\+::Job\+System Class Reference}
+\hypertarget{class_vernon_1_1_job_system}{}\label{class_vernon_1_1_job_system}\index{Vernon::JobSystem@{Vernon::JobSystem}}
+
+
+{\ttfamily \#include $<$job.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_job_system_ac306a666f372fe3d2ed3a16e3c6e3302}{Job\+System}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_job_system_a8fb5c44a00daec489922db9c2b3c0285}{commit\+Job}} (\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} handle, \mbox{\hyperlink{class_vernon_1_1_job}{Job}} \texorpdfstring{$\ast$}{*}job)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_job_system_a0b074bb7ff6f36b81b17c70c254731f3}{add\+Dependency}} (\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} depender, \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} dependee)
+\item 
+\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} \mbox{\hyperlink{class_vernon_1_1_job_system_a0e93011a128fe6302c64f1a656de46d1}{allocate\+Handle}} ()
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_job_system_a65fdd85c4835d60d243196b2fe845179}{wait}} (\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} handle)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_job_system_ade091ebfddd431f48e1837465397d971}{erase}} (\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} handle)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_job_system}{Job\+System}} \& \mbox{\hyperlink{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}{instance}} ()
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} $>$ \mbox{\hyperlink{class_vernon_1_1_job_system_af40fe6e368af1adb587b7c87dd3ffa0f}{handles}}
+\item 
+std\+::unordered\+\_\+map$<$ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}, std\+::future$<$ bool $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_job_system_aac398311279352677666d9028056f6cb}{futures}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_thread_pool}{Thread\+Pool}} \mbox{\hyperlink{class_vernon_1_1_job_system_ae2b98e29892380ec8108a5ee63a23099}{thread\+\_\+pool}}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils\+::\+Directed\+Graph}}$<$ \mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} $>$ \mbox{\hyperlink{class_vernon_1_1_job_system_a5cff125fa8a9a58e17e7d56ec9d2f87c}{job\+\_\+dependency}}
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_job_system_ac306a666f372fe3d2ed3a16e3c6e3302}\index{Vernon::JobSystem@{Vernon::JobSystem}!JobSystem@{JobSystem}}
+\index{JobSystem@{JobSystem}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{JobSystem()}{JobSystem()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_ac306a666f372fe3d2ed3a16e3c6e3302} 
+Vernon\+::\+Job\+System\+::\+Job\+System (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_job_system_a0b074bb7ff6f36b81b17c70c254731f3}\index{Vernon::JobSystem@{Vernon::JobSystem}!addDependency@{addDependency}}
+\index{addDependency@{addDependency}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{addDependency()}{addDependency()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_a0b074bb7ff6f36b81b17c70c254731f3} 
+void Vernon\+::\+Job\+System\+::add\+Dependency (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}}]{depender}{, }\item[{\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}}]{dependee}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_job_system_a0e93011a128fe6302c64f1a656de46d1}\index{Vernon::JobSystem@{Vernon::JobSystem}!allocateHandle@{allocateHandle}}
+\index{allocateHandle@{allocateHandle}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{allocateHandle()}{allocateHandle()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_a0e93011a128fe6302c64f1a656de46d1} 
+\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}} Vernon\+::\+Job\+System\+::allocate\+Handle (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_job_system_a8fb5c44a00daec489922db9c2b3c0285}\index{Vernon::JobSystem@{Vernon::JobSystem}!commitJob@{commitJob}}
+\index{commitJob@{commitJob}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{commitJob()}{commitJob()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_a8fb5c44a00daec489922db9c2b3c0285} 
+void Vernon\+::\+Job\+System\+::commit\+Job (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}}]{handle}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_job}{Job}} \texorpdfstring{$\ast$}{*}}]{job}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_job_system_ade091ebfddd431f48e1837465397d971}\index{Vernon::JobSystem@{Vernon::JobSystem}!erase@{erase}}
+\index{erase@{erase}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{erase()}{erase()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_ade091ebfddd431f48e1837465397d971} 
+void Vernon\+::\+Job\+System\+::erase (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}}]{handle}{}\end{DoxyParamCaption})}
+
+\Hypertarget{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a}\index{Vernon::JobSystem@{Vernon::JobSystem}!instance@{instance}}
+\index{instance@{instance}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{instance()}{instance()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_afa2ff8b68a3650ac70c8aedb37aece0a} 
+static \mbox{\hyperlink{class_vernon_1_1_job_system}{Job\+System}} \& Vernon\+::\+Job\+System\+::instance (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_job_system_a65fdd85c4835d60d243196b2fe845179}\index{Vernon::JobSystem@{Vernon::JobSystem}!wait@{wait}}
+\index{wait@{wait}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{wait()}{wait()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_a65fdd85c4835d60d243196b2fe845179} 
+void Vernon\+::\+Job\+System\+::wait (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}}]{handle}{}\end{DoxyParamCaption})}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_job_system_aac398311279352677666d9028056f6cb}\index{Vernon::JobSystem@{Vernon::JobSystem}!futures@{futures}}
+\index{futures@{futures}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{futures}{futures}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_aac398311279352677666d9028056f6cb} 
+std\+::unordered\+\_\+map$<$\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}, std\+::future$<$bool$>$ $>$ Vernon\+::\+Job\+System\+::futures\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_job_system_af40fe6e368af1adb587b7c87dd3ffa0f}\index{Vernon::JobSystem@{Vernon::JobSystem}!handles@{handles}}
+\index{handles@{handles}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{handles}{handles}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_af40fe6e368af1adb587b7c87dd3ffa0f} 
+std\+::unordered\+\_\+set$<$\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}$>$ Vernon\+::\+Job\+System\+::handles\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_job_system_a5cff125fa8a9a58e17e7d56ec9d2f87c}\index{Vernon::JobSystem@{Vernon::JobSystem}!job\_dependency@{job\_dependency}}
+\index{job\_dependency@{job\_dependency}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{job\_dependency}{job\_dependency}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_a5cff125fa8a9a58e17e7d56ec9d2f87c} 
+\mbox{\hyperlink{class_vernon_1_1_utils_1_1_directed_graph}{Utils\+::\+Directed\+Graph}}$<$\mbox{\hyperlink{namespace_vernon_adc168f56e811825f79a9b18d487c197d}{Job\+Handle}}$>$ Vernon\+::\+Job\+System\+::job\+\_\+dependency\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_job_system_ae2b98e29892380ec8108a5ee63a23099}\index{Vernon::JobSystem@{Vernon::JobSystem}!thread\_pool@{thread\_pool}}
+\index{thread\_pool@{thread\_pool}!Vernon::JobSystem@{Vernon::JobSystem}}
+\doxysubsubsection{\texorpdfstring{thread\_pool}{thread\_pool}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_job_system_ae2b98e29892380ec8108a5ee63a23099} 
+\mbox{\hyperlink{class_vernon_1_1_thread_pool}{Thread\+Pool}} Vernon\+::\+Job\+System\+::thread\+\_\+pool\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following files\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/arch/job\+\_\+system/\mbox{\hyperlink{job_8h}{job.\+h}}\item 
+Vernon/arch/job\+\_\+system/\mbox{\hyperlink{job_8cpp}{job.\+cpp}}\end{DoxyCompactItemize}

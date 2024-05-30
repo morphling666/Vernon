@@ -1,0 +1,227 @@
+\doxysection{Vernon/reflection/reflection.h File Reference}
+\hypertarget{reflection_8h}{}\label{reflection_8h}\index{Vernon/reflection/reflection.h@{Vernon/reflection/reflection.h}}
+{\ttfamily \#include "{}class\+\_\+factory.\+h"{}}\newline
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$string$>$}\newline
+{\ttfamily \#include $<$string\+\_\+view$>$}\newline
+{\ttfamily \#include $<$tuple$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_range}{Vernon\+::\+Range}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_elem_list}{Vernon\+::reflection\+::\+Elem\+List$<$ Es $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_key_value}{Vernon\+::reflection\+::\+Key\+Value$<$ T $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property}{Vernon\+::reflection\+::\+Property$<$ P $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property_list}{Vernon\+::reflection\+::\+Property\+List$<$ Ps $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field}{Vernon\+::reflection\+::\+Field$<$ T, PList $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base_list}{Vernon\+::reflection\+::\+Base\+List$<$ Bs $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field_list}{Vernon\+::reflection\+::\+Field\+List$<$ Fs $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base}{Vernon\+::reflection\+::\+Base$<$ T, virtual\+\_\+inheritance $>$}}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base$<$ T, Bases $>$}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1reflection}{Vernon\+::reflection}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Macros}
+\begin{DoxyCompactItemize}
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a6388870e639eee9c0a69446876f1f8cc}{STR}}(s)~\#s
+\item 
+\#define \mbox{\hyperlink{reflection_8h_aa2eb5675cb224b16e105c2d85baf8b0f}{ENABLE\+\_\+\+ALL\+\_\+\+REFLECTION}}(c)~friend struct \mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$c$>$;
+\item 
+\#define \mbox{\hyperlink{reflection_8h_ad3d8d918b61ff4fa9e0f92f30e9e8978}{BASE\+\_\+\+CLASS}}(c)~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base}{Vernon\+::reflection\+::\+Base}}$<$c$>$
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a28a1bcded9352d90b64dbad718fc2033}{VIRTUAL\+\_\+\+BASE}}(c)~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base}{Vernon\+::reflection\+::\+Base}}$<$c, true$>$
+\item 
+\#define \mbox{\hyperlink{reflection_8h_af776aee5bdea411495be84e2c0c50f94}{CLASS\+\_\+\+REFLECTION}}(st)~template $<$$>$ struct \mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$st$>$ \+: \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}} $<$ st
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a8c602df897b0389bb890ddcd893316ff}{INHERIT}}(...)~, \+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a88b9bc56599627216eb609617736b9c7}{FIELD\+\_\+\+BEGIN}}(st)
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a30fa9711d16295dc09889a50f72f0963}{FIELD\+\_\+\+BEGIN\+\_\+\+AND\+\_\+\+SET\+\_\+\+NAME}}(st,  cls\+\_\+name)
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}{PROPERTY}}(name,  value)~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property}{Vernon\+::reflection\+::\+Property}}(name, value)
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}{FIELD}}(x,  c, ...)~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field}{Vernon\+::reflection\+::\+Field}}\{\#x, \&c\+::x, \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property_list}{Vernon\+::reflection\+::\+Property\+List}}\{\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+\}\},
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}{FIELD\+\_\+\+END}}
+\item 
+\#define \mbox{\hyperlink{reflection_8h_addd451a2c8c11012aed94836516aa114}{REGISTER\+\_\+\+TO\+\_\+\+FC}}(factory,  category)
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a9594a7305d710071440a302b33fafc8e}{REGISTER\+\_\+\+TO\+\_\+F}}(factory)
+\item 
+\#define \mbox{\hyperlink{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}{CLASS\+\_\+\+REFLECTION\+\_\+\+END}}
+\item 
+\#define \mbox{\hyperlink{reflection_8h_aa3924a56007aaafdcb86fa466354af23}{CLASS\+\_\+\+REGISTER}}(c)~\mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$c$>$\+::\+Register\+Helper \mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$c$>$\+::type\+\_\+register;
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Enumerations}
+\begin{DoxyCompactItemize}
+\item 
+enum \mbox{\hyperlink{namespace_vernon_aa680e060d6623018b39f7562131d7ab5}{Vernon\+::\+Item\+Property}} \{ \mbox{\hyperlink{namespace_vernon_aa680e060d6623018b39f7562131d7ab5a3d195828cfc2bd446c52569723a841df}{Vernon\+::\+SERIALIZABLE}}
+ \}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename L , typename Func , typename R $>$ }\\constexpr auto \mbox{\hyperlink{namespace_vernon_1_1reflection_a667b4f7d8ca8a78e31fe14f45fdae0a3}{Vernon\+::reflection\+::\+Acc}} (const L \&, Func \&\&, R r, std\+::index\+\_\+sequence$<$$>$)
+\item 
+{\footnotesize template$<$typename L , typename Func , typename R , std\+::size\+\_\+t N0, std\+::size\+\_\+t... Ns$>$ }\\constexpr auto \mbox{\hyperlink{namespace_vernon_1_1reflection_a8e126a58928d529a2bc509590d1cc180}{Vernon\+::reflection\+::\+Acc}} (const L \&l, Func \&\&f, R r, std\+::index\+\_\+sequence$<$ N0, Ns... $>$)
+\item 
+{\footnotesize template$<$std\+::size\+\_\+t D, typename T , typename R , typename F $>$ }\\constexpr auto \mbox{\hyperlink{namespace_vernon_1_1reflection_a07a1361848ddda972d97b9df09de7730}{Vernon\+::reflection\+::\+DFS\+\_\+\+Acc}} (T t, F \&\&f, R r)
+\item 
+{\footnotesize template$<$typename T , typename U , typename F $>$ }\\constexpr void \mbox{\hyperlink{namespace_vernon_1_1reflection_a7063c793afb97317f43ba5c95c30691b}{Vernon\+::reflection\+::for\+Each\+Non\+Virtual\+Var}} (T, U \&\&u, F \&\&f)
+\item 
+{\footnotesize template$<$typename T , typename F $>$ }\\constexpr void \mbox{\hyperlink{namespace_vernon_1_1reflection_a6d60affcfa98ad87c0ba72034c8aea4c}{Vernon\+::reflection\+::for\+Each\+Non\+Virtual\+Member}} (T, F \&\&f)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Macro Definition Documentation}
+\Hypertarget{reflection_8h_ad3d8d918b61ff4fa9e0f92f30e9e8978}\index{reflection.h@{reflection.h}!BASE\_CLASS@{BASE\_CLASS}}
+\index{BASE\_CLASS@{BASE\_CLASS}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{BASE\_CLASS}{BASE\_CLASS}}
+{\footnotesize\ttfamily \label{reflection_8h_ad3d8d918b61ff4fa9e0f92f30e9e8978} 
+\#define BASE\+\_\+\+CLASS(\begin{DoxyParamCaption}\item[{}]{c}{}\end{DoxyParamCaption})~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base}{Vernon\+::reflection\+::\+Base}}$<$c$>$}
+
+\Hypertarget{reflection_8h_af776aee5bdea411495be84e2c0c50f94}\index{reflection.h@{reflection.h}!CLASS\_REFLECTION@{CLASS\_REFLECTION}}
+\index{CLASS\_REFLECTION@{CLASS\_REFLECTION}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{CLASS\_REFLECTION}{CLASS\_REFLECTION}}
+{\footnotesize\ttfamily \label{reflection_8h_af776aee5bdea411495be84e2c0c50f94} 
+\#define CLASS\+\_\+\+REFLECTION(\begin{DoxyParamCaption}\item[{}]{st}{}\end{DoxyParamCaption})~template $<$$>$ struct \mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$st$>$ \+: \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_type_info_base}{Vernon\+::reflection\+::\+Type\+Info\+Base}} $<$ st}
+
+\Hypertarget{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a}\index{reflection.h@{reflection.h}!CLASS\_REFLECTION\_END@{CLASS\_REFLECTION\_END}}
+\index{CLASS\_REFLECTION\_END@{CLASS\_REFLECTION\_END}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{CLASS\_REFLECTION\_END}{CLASS\_REFLECTION\_END}}
+{\footnotesize\ttfamily \label{reflection_8h_a2df8bb3ebdca02168a3137b56089b26a} 
+\#define CLASS\+\_\+\+REFLECTION\+\_\+\+END}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ ;}
+
+\end{DoxyCode}
+\Hypertarget{reflection_8h_aa3924a56007aaafdcb86fa466354af23}\index{reflection.h@{reflection.h}!CLASS\_REGISTER@{CLASS\_REGISTER}}
+\index{CLASS\_REGISTER@{CLASS\_REGISTER}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{CLASS\_REGISTER}{CLASS\_REGISTER}}
+{\footnotesize\ttfamily \label{reflection_8h_aa3924a56007aaafdcb86fa466354af23} 
+\#define CLASS\+\_\+\+REGISTER(\begin{DoxyParamCaption}\item[{}]{c}{}\end{DoxyParamCaption})~\mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$c$>$\+::\+Register\+Helper \mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$c$>$\+::type\+\_\+register;}
+
+\Hypertarget{reflection_8h_aa2eb5675cb224b16e105c2d85baf8b0f}\index{reflection.h@{reflection.h}!ENABLE\_ALL\_REFLECTION@{ENABLE\_ALL\_REFLECTION}}
+\index{ENABLE\_ALL\_REFLECTION@{ENABLE\_ALL\_REFLECTION}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{ENABLE\_ALL\_REFLECTION}{ENABLE\_ALL\_REFLECTION}}
+{\footnotesize\ttfamily \label{reflection_8h_aa2eb5675cb224b16e105c2d85baf8b0f} 
+\#define ENABLE\+\_\+\+ALL\+\_\+\+REFLECTION(\begin{DoxyParamCaption}\item[{}]{c}{}\end{DoxyParamCaption})~friend struct \mbox{\hyperlink{struct_vernon_1_1_type_info}{Vernon\+::\+Type\+Info}}$<$c$>$;}
+
+\Hypertarget{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a}\index{reflection.h@{reflection.h}!FIELD@{FIELD}}
+\index{FIELD@{FIELD}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{FIELD}{FIELD}}
+{\footnotesize\ttfamily \label{reflection_8h_a47abedfee55e0f2ef6ac68787f1b503a} 
+\#define FIELD(\begin{DoxyParamCaption}\item[{}]{x}{, }\item[{}]{c}{, }\item[{}]{}...{}\end{DoxyParamCaption})~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field}{Vernon\+::reflection\+::\+Field}}\{\#x, \&c\+::x, \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property_list}{Vernon\+::reflection\+::\+Property\+List}}\{\+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+\}\},}
+
+\Hypertarget{reflection_8h_a88b9bc56599627216eb609617736b9c7}\index{reflection.h@{reflection.h}!FIELD\_BEGIN@{FIELD\_BEGIN}}
+\index{FIELD\_BEGIN@{FIELD\_BEGIN}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{FIELD\_BEGIN}{FIELD\_BEGIN}}
+{\footnotesize\ttfamily \label{reflection_8h_a88b9bc56599627216eb609617736b9c7} 
+\#define FIELD\+\_\+\+BEGIN(\begin{DoxyParamCaption}\item[{}]{st}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ >\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ std::string\_view\ name\ =\ \#st;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field_list}{Vernon::reflection::FieldList}}\ fields\ =\ \{}
+
+\end{DoxyCode}
+\Hypertarget{reflection_8h_a30fa9711d16295dc09889a50f72f0963}\index{reflection.h@{reflection.h}!FIELD\_BEGIN\_AND\_SET\_NAME@{FIELD\_BEGIN\_AND\_SET\_NAME}}
+\index{FIELD\_BEGIN\_AND\_SET\_NAME@{FIELD\_BEGIN\_AND\_SET\_NAME}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{FIELD\_BEGIN\_AND\_SET\_NAME}{FIELD\_BEGIN\_AND\_SET\_NAME}}
+{\footnotesize\ttfamily \label{reflection_8h_a30fa9711d16295dc09889a50f72f0963} 
+\#define FIELD\+\_\+\+BEGIN\+\_\+\+AND\+\_\+\+SET\+\_\+\+NAME(\begin{DoxyParamCaption}\item[{}]{st}{, }\item[{}]{cls\+\_\+name}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ >\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ std::string\_view\ name\ =\ cls\_name;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ \mbox{\hyperlink{struct_vernon_1_1reflection_1_1_field_list}{Vernon::reflection::FieldList}}\ fields\ =\ \{}
+
+\end{DoxyCode}
+\Hypertarget{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43}\index{reflection.h@{reflection.h}!FIELD\_END@{FIELD\_END}}
+\index{FIELD\_END@{FIELD\_END}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{FIELD\_END}{FIELD\_END}}
+{\footnotesize\ttfamily \label{reflection_8h_a135c2f21d955e76e6b67a2ffb392fd43} 
+\#define FIELD\+\_\+\+END}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ ;}
+
+\end{DoxyCode}
+\Hypertarget{reflection_8h_a8c602df897b0389bb890ddcd893316ff}\index{reflection.h@{reflection.h}!INHERIT@{INHERIT}}
+\index{INHERIT@{INHERIT}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{INHERIT}{INHERIT}}
+{\footnotesize\ttfamily \label{reflection_8h_a8c602df897b0389bb890ddcd893316ff} 
+\#define INHERIT(\begin{DoxyParamCaption}\item[{}]{}...{}\end{DoxyParamCaption})~, \+\_\+\+\_\+\+VA\+\_\+\+ARGS\+\_\+\+\_\+}
+
+\Hypertarget{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c}\index{reflection.h@{reflection.h}!PROPERTY@{PROPERTY}}
+\index{PROPERTY@{PROPERTY}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{PROPERTY}{PROPERTY}}
+{\footnotesize\ttfamily \label{reflection_8h_a5c4c77c2f0d33b07d4d166dc374d547c} 
+\#define PROPERTY(\begin{DoxyParamCaption}\item[{}]{name}{, }\item[{}]{value}{}\end{DoxyParamCaption})~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_property}{Vernon\+::reflection\+::\+Property}}(name, value)}
+
+\Hypertarget{reflection_8h_a9594a7305d710071440a302b33fafc8e}\index{reflection.h@{reflection.h}!REGISTER\_TO\_F@{REGISTER\_TO\_F}}
+\index{REGISTER\_TO\_F@{REGISTER\_TO\_F}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{REGISTER\_TO\_F}{REGISTER\_TO\_F}}
+{\footnotesize\ttfamily \label{reflection_8h_a9594a7305d710071440a302b33fafc8e} 
+\#define REGISTER\+\_\+\+TO\+\_\+F(\begin{DoxyParamCaption}\item[{}]{factory}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{struct\ }RegisterHelper\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ RegisterHelper()\ \{\ Vernon::factory::instance().registerClass(name,\ construct);\ \}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \};\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{static}\ RegisterHelper\ type\_register;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ std::string\_view\ fname\ =\ \#factory;}
+
+\end{DoxyCode}
+\Hypertarget{reflection_8h_addd451a2c8c11012aed94836516aa114}\index{reflection.h@{reflection.h}!REGISTER\_TO\_FC@{REGISTER\_TO\_FC}}
+\index{REGISTER\_TO\_FC@{REGISTER\_TO\_FC}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{REGISTER\_TO\_FC}{REGISTER\_TO\_FC}}
+{\footnotesize\ttfamily \label{reflection_8h_addd451a2c8c11012aed94836516aa114} 
+\#define REGISTER\+\_\+\+TO\+\_\+\+FC(\begin{DoxyParamCaption}\item[{}]{factory}{, }\item[{}]{category}{}\end{DoxyParamCaption})}
+
+{\bfseries Value\+:}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{struct\ }RegisterHelper\ \{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \ \ \ \ RegisterHelper()\ \{\ Vernon::factory::instance().registerClassToCategory(cname,\ name,\ construct);\ \}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \};\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{static}\ RegisterHelper\ type\_register;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ std::string\_view\ fname\ =\ \#factory;\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \(\backslash\)}
+\DoxyCodeLine{\ \ \ \ \textcolor{keyword}{static}\ \textcolor{keyword}{constexpr}\ std::string\_view\ cname\ =\ category;}
+
+\end{DoxyCode}
+\Hypertarget{reflection_8h_a6388870e639eee9c0a69446876f1f8cc}\index{reflection.h@{reflection.h}!STR@{STR}}
+\index{STR@{STR}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{STR}{STR}}
+{\footnotesize\ttfamily \label{reflection_8h_a6388870e639eee9c0a69446876f1f8cc} 
+\#define STR(\begin{DoxyParamCaption}\item[{}]{s}{}\end{DoxyParamCaption})~\#s}
+
+\Hypertarget{reflection_8h_a28a1bcded9352d90b64dbad718fc2033}\index{reflection.h@{reflection.h}!VIRTUAL\_BASE@{VIRTUAL\_BASE}}
+\index{VIRTUAL\_BASE@{VIRTUAL\_BASE}!reflection.h@{reflection.h}}
+\doxysubsubsection{\texorpdfstring{VIRTUAL\_BASE}{VIRTUAL\_BASE}}
+{\footnotesize\ttfamily \label{reflection_8h_a28a1bcded9352d90b64dbad718fc2033} 
+\#define VIRTUAL\+\_\+\+BASE(\begin{DoxyParamCaption}\item[{}]{c}{}\end{DoxyParamCaption})~\mbox{\hyperlink{struct_vernon_1_1reflection_1_1_base}{Vernon\+::reflection\+::\+Base}}$<$c, true$>$}
+

@@ -1,0 +1,142 @@
+\doxysection{Vernon\+::Binary\+Serializer Class Reference}
+\hypertarget{class_vernon_1_1_binary_serializer}{}\label{class_vernon_1_1_binary_serializer}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+
+
+{\ttfamily \#include $<$serialization.\+h$>$}
+
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer_a774f8dff5310d3de587f177ec23bce35}{Binary\+Serializer}} ()
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a63ddd250d1f8f3e16bba685cfdf73a36}{operator$<$$<$}} (Serializable\+Type \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a5fdc948c250854e9b9088f71eb241a0f}{operator$<$$<$}} (Serializable\+Type \texorpdfstring{$\ast$}{*}obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a7ab97ee28a4446b8d8579ac9b85d2248}{operator$<$$<$}} (std\+::vector$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a893fdc7cdc60f2f828691c03763d995a}{operator$<$$<$}} (std\+::list$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_ab32712d31ce45c01833d3aa2ce24681f}{operator$<$$<$}} (std\+::set$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a7f503cf4ab43c4fbe7b3b24da6e77388}{operator$<$$<$}} (std\+::unordered\+\_\+set$<$ Serializable\+Type $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a95f9dc6ddfee4d2fa5681cde66711c2b}{operator$<$$<$}} (std\+::map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a742d84532da8259715d8d9924484fbc0}{operator$<$$<$}} (std\+::unordered\+\_\+map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Data\+Type , int Rows, int Cols$>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_ab2172a8624b05cec00dfe157672a1905}{operator$<$$<$}} (Eigen\+::\+Matrix$<$ Data\+Type, Rows, Cols $>$ \&obj)
+\item 
+{\footnotesize template$<$typename Data\+Type $>$ }\\\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a300696a0c801b558aefbb13c53acc36a}{operator$<$$<$}} (Eigen\+::\+Quaternion$<$ Data\+Type $>$ \&obj)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_binary_serializer_aab6499f19abdcac973a73fae27913d99}{reset}} ()
+\item 
+std\+::ostringstream \& \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a69f0ec5158bc1e79c4f797293c504408}{out\+Stream}} ()
+\item 
+std\+::string \mbox{\hyperlink{class_vernon_1_1_binary_serializer_a5483c0b3e19a0498597ce06f5beae51d}{str}} ()
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_binary_serializer_a774f8dff5310d3de587f177ec23bce35}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!BinarySerializer@{BinarySerializer}}
+\index{BinarySerializer@{BinarySerializer}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{BinarySerializer()}{BinarySerializer()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a774f8dff5310d3de587f177ec23bce35} 
+Vernon\+::\+Binary\+Serializer\+::\+Binary\+Serializer (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_binary_serializer_ab2172a8624b05cec00dfe157672a1905}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [1/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_ab2172a8624b05cec00dfe157672a1905} 
+template$<$typename Data\+Type , int Rows, int Cols$>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{Eigen\+::\+Matrix$<$ Data\+Type, Rows, Cols $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a300696a0c801b558aefbb13c53acc36a}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [2/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a300696a0c801b558aefbb13c53acc36a} 
+template$<$typename Data\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{Eigen\+::\+Quaternion$<$ Data\+Type $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a63ddd250d1f8f3e16bba685cfdf73a36}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [3/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a63ddd250d1f8f3e16bba685cfdf73a36} 
+template$<$typename Serializable\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{Serializable\+Type \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a5fdc948c250854e9b9088f71eb241a0f}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [4/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a5fdc948c250854e9b9088f71eb241a0f} 
+template$<$typename Serializable\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{Serializable\+Type \texorpdfstring{$\ast$}{*}}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a893fdc7cdc60f2f828691c03763d995a}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [5/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a893fdc7cdc60f2f828691c03763d995a} 
+template$<$typename Serializable\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::list$<$ Serializable\+Type $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a95f9dc6ddfee4d2fa5681cde66711c2b}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [6/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a95f9dc6ddfee4d2fa5681cde66711c2b} 
+template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_ab32712d31ce45c01833d3aa2ce24681f}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [7/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_ab32712d31ce45c01833d3aa2ce24681f} 
+template$<$typename Serializable\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::set$<$ Serializable\+Type $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a742d84532da8259715d8d9924484fbc0}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [8/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a742d84532da8259715d8d9924484fbc0} 
+template$<$typename Serializable\+TypeA , typename Serializable\+TypeB $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+map$<$ Serializable\+TypeA, Serializable\+TypeB $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a7f503cf4ab43c4fbe7b3b24da6e77388}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [9/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a7f503cf4ab43c4fbe7b3b24da6e77388} 
+template$<$typename Serializable\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::unordered\+\_\+set$<$ Serializable\+Type $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a7ab97ee28a4446b8d8579ac9b85d2248}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$()}{operator<<()}\hspace{0.1cm}{\footnotesize\ttfamily [10/10]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a7ab97ee28a4446b8d8579ac9b85d2248} 
+template$<$typename Serializable\+Type $>$ \\
+\mbox{\hyperlink{class_vernon_1_1_binary_serializer}{Binary\+Serializer}} \& Vernon\+::\+Binary\+Serializer\+::operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::vector$<$ Serializable\+Type $>$ \&}]{obj}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a69f0ec5158bc1e79c4f797293c504408}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!outStream@{outStream}}
+\index{outStream@{outStream}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{outStream()}{outStream()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a69f0ec5158bc1e79c4f797293c504408} 
+std\+::ostringstream \& Vernon\+::\+Binary\+Serializer\+::out\+Stream (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_aab6499f19abdcac973a73fae27913d99}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!reset@{reset}}
+\index{reset@{reset}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{reset()}{reset()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_aab6499f19abdcac973a73fae27913d99} 
+void Vernon\+::\+Binary\+Serializer\+::reset (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_binary_serializer_a5483c0b3e19a0498597ce06f5beae51d}\index{Vernon::BinarySerializer@{Vernon::BinarySerializer}!str@{str}}
+\index{str@{str}!Vernon::BinarySerializer@{Vernon::BinarySerializer}}
+\doxysubsubsection{\texorpdfstring{str()}{str()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_binary_serializer_a5483c0b3e19a0498597ce06f5beae51d} 
+std\+::string Vernon\+::\+Binary\+Serializer\+::str (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/reflection/\mbox{\hyperlink{serialization_8h}{serialization.\+h}}\end{DoxyCompactItemize}

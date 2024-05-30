@@ -1,0 +1,51 @@
+\doxysection{Vernon/arch/ecs/component.h File Reference}
+\hypertarget{ecs_2component_8h}{}\label{ecs_2component_8h}\index{Vernon/arch/ecs/component.h@{Vernon/arch/ecs/component.h}}
+{\ttfamily \#include $<$iostream$>$}\newline
+{\ttfamily \#include $<$string$>$}\newline
+{\ttfamily \#include $<$type\+\_\+traits$>$}\newline
+{\ttfamily \#include $<$typeindex$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+map$>$}\newline
+{\ttfamily \#include $<$unordered\+\_\+set$>$}\newline
+\doxysubsubsection*{Classes}
+\begin{DoxyCompactItemize}
+\item 
+struct \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_set_hash}{Vernon\+::\+ECS\+::\+Set\+Hash$<$ T $>$}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type_base}{Vernon\+::\+ECS\+::\+Arche\+Type\+Base}}
+\item 
+class \mbox{\hyperlink{class_vernon_1_1_e_c_s_1_1_arche_type}{Vernon\+::\+ECS\+::\+Arche\+Type$<$ Args $>$}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Namespaces}
+\begin{DoxyCompactItemize}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon}{Vernon}}
+\item 
+namespace \mbox{\hyperlink{namespace_vernon_1_1_e_c_s}{Vernon\+::\+ECS}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Typedefs}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{Vernon\+::\+ECS\+::\+Component\+ID}} = uint32\+\_\+t
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Vernon\+::\+ECS\+::\+Arhce\+Type\+ID}} = uint32\+\_\+t
+\item 
+using \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a72ecd10eaea7b09143abe287ea2f36b7}{Vernon\+::\+ECS\+::\+Entity\+ID}} = uint64\+\_\+t
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Functions}
+\begin{DoxyCompactItemize}
+\item 
+{\footnotesize template$<$typename T $>$ }\\\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{Component\+ID}} \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a7c3bd64869ebdf3a59c89952d1b4b7b1}{Vernon\+::\+ECS\+::get\+Component\+ID}} ()
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}} \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a64bd915a102fe89fdef09704056389f0}{Vernon\+::\+ECS\+::allocate\+Arche\+ID}} (const std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{Component\+ID}} $>$ \&comp\+\_\+set)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Variables}
+\begin{DoxyCompactItemize}
+\item 
+uint32\+\_\+t \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a154f40855d0c3acb7a8a02719b229e08}{Vernon\+::\+ECS\+::current\+\_\+comp\+\_\+id}} = 0
+\item 
+std\+::unordered\+\_\+map$<$ std\+::type\+\_\+index, uint32\+\_\+t $>$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_abacfb637c38efc589ee66445f50cc2aa}{Vernon\+::\+ECS\+::component\+\_\+type\+\_\+id}}
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}} \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_a21f7dd0d5f2f598ae2569a81883d5b22}{Vernon\+::\+ECS\+::arche\+\_\+type\+\_\+id}} = 0
+\item 
+std\+::unordered\+\_\+map$<$ std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ab11fcc0d93e96f558ea1c0c99e5a05ca}{Component\+ID}} $>$, \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_aa2d568d673dae12d9d355fe75defc8ad}{Arhce\+Type\+ID}}, \mbox{\hyperlink{struct_vernon_1_1_e_c_s_1_1_set_hash}{Set\+Hash}}$<$ uint32\+\_\+t $>$ $>$ \mbox{\hyperlink{namespace_vernon_1_1_e_c_s_ada9968c0799bbb4633c9d73907155180}{Vernon\+::\+ECS\+::arche\+\_\+type\+\_\+to\+\_\+id}}
+\end{DoxyCompactItemize}

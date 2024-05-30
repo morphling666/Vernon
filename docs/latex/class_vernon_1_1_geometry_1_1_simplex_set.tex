@@ -1,0 +1,279 @@
+\doxysection{Vernon\+::Geometry\+::Simplex\+Set Class Reference}
+\hypertarget{class_vernon_1_1_geometry_1_1_simplex_set}{}\label{class_vernon_1_1_geometry_1_1_simplex_set}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+
+
+{\ttfamily \#include $<$simplicial\+\_\+complex.\+h$>$}
+
+\doxysubsubsection*{Public Types}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}{Simplex\+Iterator}} = std\+::unordered\+\_\+set$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_simplex_hasher}{Simplex\+Hasher}}$>$\+::iterator
+\item 
+using \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}{Simplex\+Const\+Iterator}} = std\+::unordered\+\_\+set$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_simplex_hasher}{Simplex\+Hasher}}$>$\+::const\+\_\+iterator
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_aefd860c8d299f3c4ad297879674da025}{Simplex\+Set}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a0c68f0f7274655074a9051ee78f90663}{Simplex\+Set}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&simplex)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a1deb6f5d77e6aab5e42b1d75df2d2b59}{operator+}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a9ec0580f8186f9d45cf45cbf909ab08e}{operator+=}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set)
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a949b3f0c5e4af30a738e1df4052b7f8c}{operator-\/}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a358d9b989789c0ff8324413f3065a465}{operator-\/=}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a9090e51608e264dbca6e1466b086ec3a}{insert}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&simplex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac56b378f932d52f8db070b9d44058c66}{insert}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a1a1c1510f62ab85b09c9ab9c76b49e13}{remove}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&simplex)
+\item 
+void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a40982eb35882d2e3a5173f9ad2d9d9f2}{remove}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set)
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a478c4c7d3bec3362cc088b57e608938f}{contain}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&simplex) const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}{Simplex\+Iterator}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a26b744c67ca49cad32e73bc47cad0dc9}{begin}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}{Simplex\+Iterator}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a6b6030386af3ca7f11e818724d05cd93}{end}} ()
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}{Simplex\+Const\+Iterator}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a11c33ed41bef2252d9229d061362e8d8}{begin}} () const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}{Simplex\+Const\+Iterator}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_aebd364117bc9c59e07c425f3634d9ec0}{end}} () const
+\item 
+bool \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ad9797513a8276055a8df5cbf9668f68e}{is\+Simplicial\+Complex}} () const
+\item 
+std\+::optional$<$ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a342f17dd5ba6832323a429c5ad2ff68e}{Simplex\+Degree}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a87dd14852b86a20a6ed29cbb6edd0445}{is\+Pure\+Simplicial\+Complex}} () const
+\item 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a85810cbc2fc0d97dd7a1190484050e4e}{simplexes\+With\+Degree}} (\mbox{\hyperlink{namespace_vernon_1_1_geometry_a342f17dd5ba6832323a429c5ad2ff68e}{Simplex\+Degree}} degree) const
+\item 
+size\+\_\+t \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a4c5691ef8b8c15ebef2dddb3169c93b2}{size}} () const
+\item 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a342f17dd5ba6832323a429c5ad2ff68e}{Simplex\+Degree}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ad3f55d04ad3d5d07e5151400c9d70e87}{max\+Degree}} () const
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Public Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a526939e31dc3d1da0cfbf43365713322}{proper\+Faces}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&simplex)
+\item 
+static \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a6656d709304cd865b4a6e8d7cde1bd39}{proper\+Face\+With\+Degree}} (const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&simplex, int degree)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Types}
+\begin{DoxyCompactItemize}
+\item 
+using \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a1b7b36bd4c703db78ddae1f138754fda}{Simplex\+Pointer}} = const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \texorpdfstring{$\ast$}{*}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Static Protected Member Functions}
+\begin{DoxyCompactItemize}
+\item 
+static void \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a55935bbc198ffe1360e4bd0a4acdaebd}{proper\+Face\+Helper}} (const std\+::vector$<$ size\+\_\+t $>$ \&nums, int index, int degree, \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&current, \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&result)
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Protected Attributes}
+\begin{DoxyCompactItemize}
+\item 
+std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_simplex_hasher}{Simplex\+Hasher}} $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ae3ba22ffa8a519adb61a8a7a29294511}{simplexes}}
+\item 
+std\+::vector$<$ std\+::unordered\+\_\+set$<$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a1b7b36bd4c703db78ddae1f138754fda}{Simplex\+Pointer}} $>$ $>$ \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a4c8fc33ba760a03cde795d8b4543aca7}{degree\+\_\+to\+\_\+simplex}}
+\end{DoxyCompactItemize}
+\doxysubsubsection*{Friends}
+\begin{DoxyCompactItemize}
+\item 
+std\+::ostream \& \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a9adf3b20776c5ecc2ff0e6e41fb6bae3}{operator$<$$<$}} (std\+::ostream \&o, const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&simplex\+\_\+set)
+\end{DoxyCompactItemize}
+
+
+\doxysubsection{Member Typedef Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!SimplexConstIterator@{SimplexConstIterator}}
+\index{SimplexConstIterator@{SimplexConstIterator}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{SimplexConstIterator}{SimplexConstIterator}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf} 
+using \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}{Vernon\+::\+Geometry\+::\+Simplex\+Set\+::\+Simplex\+Const\+Iterator}} = std\+::unordered\+\_\+set$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_simplex_hasher}{Simplex\+Hasher}}$>$\+::const\+\_\+iterator}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!SimplexIterator@{SimplexIterator}}
+\index{SimplexIterator@{SimplexIterator}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{SimplexIterator}{SimplexIterator}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047} 
+using \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}{Vernon\+::\+Geometry\+::\+Simplex\+Set\+::\+Simplex\+Iterator}} = std\+::unordered\+\_\+set$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_simplex_hasher}{Simplex\+Hasher}}$>$\+::iterator}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a1b7b36bd4c703db78ddae1f138754fda}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!SimplexPointer@{SimplexPointer}}
+\index{SimplexPointer@{SimplexPointer}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{SimplexPointer}{SimplexPointer}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a1b7b36bd4c703db78ddae1f138754fda} 
+using \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a1b7b36bd4c703db78ddae1f138754fda}{Vernon\+::\+Geometry\+::\+Simplex\+Set\+::\+Simplex\+Pointer}} = const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \texorpdfstring{$\ast$}{*}\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+\doxysubsection{Constructor \& Destructor Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_aefd860c8d299f3c4ad297879674da025}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!SimplexSet@{SimplexSet}}
+\index{SimplexSet@{SimplexSet}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{SimplexSet()}{SimplexSet()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_aefd860c8d299f3c4ad297879674da025} 
+Vernon\+::\+Geometry\+::\+Simplex\+Set\+::\+Simplex\+Set (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a0c68f0f7274655074a9051ee78f90663}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!SimplexSet@{SimplexSet}}
+\index{SimplexSet@{SimplexSet}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{SimplexSet()}{SimplexSet()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a0c68f0f7274655074a9051ee78f90663} 
+Vernon\+::\+Geometry\+::\+Simplex\+Set\+::\+Simplex\+Set (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{simplex}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Member Function Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a26b744c67ca49cad32e73bc47cad0dc9}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!begin@{begin}}
+\index{begin@{begin}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{begin()}{begin()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a26b744c67ca49cad32e73bc47cad0dc9} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}{Simplex\+Iterator}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::begin (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a11c33ed41bef2252d9229d061362e8d8}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!begin@{begin}}
+\index{begin@{begin}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{begin()}{begin()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a11c33ed41bef2252d9229d061362e8d8} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}{Simplex\+Const\+Iterator}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::begin (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a478c4c7d3bec3362cc088b57e608938f}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!contain@{contain}}
+\index{contain@{contain}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{contain()}{contain()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a478c4c7d3bec3362cc088b57e608938f} 
+bool Vernon\+::\+Geometry\+::\+Simplex\+Set\+::contain (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{simplex}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a6b6030386af3ca7f11e818724d05cd93}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!end@{end}}
+\index{end@{end}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{end()}{end()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a6b6030386af3ca7f11e818724d05cd93} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_ac436ce0e0ad81c1ab9cffcfad0c96047}{Simplex\+Iterator}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::end (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_aebd364117bc9c59e07c425f3634d9ec0}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!end@{end}}
+\index{end@{end}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{end()}{end()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_aebd364117bc9c59e07c425f3634d9ec0} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a317fa6a70eac13c11e798906f4cee0bf}{Simplex\+Const\+Iterator}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::end (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a9090e51608e264dbca6e1466b086ec3a}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!insert@{insert}}
+\index{insert@{insert}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{insert()}{insert()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a9090e51608e264dbca6e1466b086ec3a} 
+void Vernon\+::\+Geometry\+::\+Simplex\+Set\+::insert (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{simplex}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_ac56b378f932d52f8db070b9d44058c66}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!insert@{insert}}
+\index{insert@{insert}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{insert()}{insert()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_ac56b378f932d52f8db070b9d44058c66} 
+void Vernon\+::\+Geometry\+::\+Simplex\+Set\+::insert (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a87dd14852b86a20a6ed29cbb6edd0445}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!isPureSimplicialComplex@{isPureSimplicialComplex}}
+\index{isPureSimplicialComplex@{isPureSimplicialComplex}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{isPureSimplicialComplex()}{isPureSimplicialComplex()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a87dd14852b86a20a6ed29cbb6edd0445} 
+std\+::optional$<$ \mbox{\hyperlink{namespace_vernon_1_1_geometry_a342f17dd5ba6832323a429c5ad2ff68e}{Simplex\+Degree}} $>$ Vernon\+::\+Geometry\+::\+Simplex\+Set\+::is\+Pure\+Simplicial\+Complex (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_ad9797513a8276055a8df5cbf9668f68e}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!isSimplicialComplex@{isSimplicialComplex}}
+\index{isSimplicialComplex@{isSimplicialComplex}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{isSimplicialComplex()}{isSimplicialComplex()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_ad9797513a8276055a8df5cbf9668f68e} 
+bool Vernon\+::\+Geometry\+::\+Simplex\+Set\+::is\+Simplicial\+Complex (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_ad3f55d04ad3d5d07e5151400c9d70e87}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!maxDegree@{maxDegree}}
+\index{maxDegree@{maxDegree}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{maxDegree()}{maxDegree()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_ad3f55d04ad3d5d07e5151400c9d70e87} 
+\mbox{\hyperlink{namespace_vernon_1_1_geometry_a342f17dd5ba6832323a429c5ad2ff68e}{Simplex\+Degree}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::max\+Degree (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a1deb6f5d77e6aab5e42b1d75df2d2b59}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!operator+@{operator+}}
+\index{operator+@{operator+}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{operator+()}{operator+()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a1deb6f5d77e6aab5e42b1d75df2d2b59} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::operator+ (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a9ec0580f8186f9d45cf45cbf909ab08e}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!operator+=@{operator+=}}
+\index{operator+=@{operator+=}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{operator+=()}{operator+=()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a9ec0580f8186f9d45cf45cbf909ab08e} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \& Vernon\+::\+Geometry\+::\+Simplex\+Set\+::operator+= (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a949b3f0c5e4af30a738e1df4052b7f8c}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!operator-\/@{operator-\/}}
+\index{operator-\/@{operator-\/}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{operator-\/()}{operator-()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a949b3f0c5e4af30a738e1df4052b7f8c} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::operator-\/ (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a358d9b989789c0ff8324413f3065a465}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!operator-\/=@{operator-\/=}}
+\index{operator-\/=@{operator-\/=}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{operator-\/=()}{operator-=()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a358d9b989789c0ff8324413f3065a465} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \& Vernon\+::\+Geometry\+::\+Simplex\+Set\+::operator-\/= (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a55935bbc198ffe1360e4bd0a4acdaebd}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!properFaceHelper@{properFaceHelper}}
+\index{properFaceHelper@{properFaceHelper}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{properFaceHelper()}{properFaceHelper()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a55935bbc198ffe1360e4bd0a4acdaebd} 
+static void Vernon\+::\+Geometry\+::\+Simplex\+Set\+::proper\+Face\+Helper (\begin{DoxyParamCaption}\item[{const std\+::vector$<$ size\+\_\+t $>$ \&}]{nums}{, }\item[{int}]{index}{, }\item[{int}]{degree}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{current}{, }\item[{\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{result}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}, {\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a526939e31dc3d1da0cfbf43365713322}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!properFaces@{properFaces}}
+\index{properFaces@{properFaces}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{properFaces()}{properFaces()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a526939e31dc3d1da0cfbf43365713322} 
+static \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::proper\+Faces (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{simplex}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a6656d709304cd865b4a6e8d7cde1bd39}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!properFaceWithDegree@{properFaceWithDegree}}
+\index{properFaceWithDegree@{properFaceWithDegree}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{properFaceWithDegree()}{properFaceWithDegree()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a6656d709304cd865b4a6e8d7cde1bd39} 
+static \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::proper\+Face\+With\+Degree (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{simplex}{, }\item[{int}]{degree}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}, {\ttfamily [static]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a1a1c1510f62ab85b09c9ab9c76b49e13}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!remove@{remove}}
+\index{remove@{remove}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{remove()}{remove()}\hspace{0.1cm}{\footnotesize\ttfamily [1/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a1a1c1510f62ab85b09c9ab9c76b49e13} 
+void Vernon\+::\+Geometry\+::\+Simplex\+Set\+::remove (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}} \&}]{simplex}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a40982eb35882d2e3a5173f9ad2d9d9f2}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!remove@{remove}}
+\index{remove@{remove}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{remove()}{remove()}\hspace{0.1cm}{\footnotesize\ttfamily [2/2]}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a40982eb35882d2e3a5173f9ad2d9d9f2} 
+void Vernon\+::\+Geometry\+::\+Simplex\+Set\+::remove (\begin{DoxyParamCaption}\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a85810cbc2fc0d97dd7a1190484050e4e}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!simplexesWithDegree@{simplexesWithDegree}}
+\index{simplexesWithDegree@{simplexesWithDegree}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{simplexesWithDegree()}{simplexesWithDegree()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a85810cbc2fc0d97dd7a1190484050e4e} 
+\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} Vernon\+::\+Geometry\+::\+Simplex\+Set\+::simplexes\+With\+Degree (\begin{DoxyParamCaption}\item[{\mbox{\hyperlink{namespace_vernon_1_1_geometry_a342f17dd5ba6832323a429c5ad2ff68e}{Simplex\+Degree}}}]{degree}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a4c5691ef8b8c15ebef2dddb3169c93b2}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!size@{size}}
+\index{size@{size}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{size()}{size()}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a4c5691ef8b8c15ebef2dddb3169c93b2} 
+size\+\_\+t Vernon\+::\+Geometry\+::\+Simplex\+Set\+::size (\begin{DoxyParamCaption}{}{}\end{DoxyParamCaption}) const\hspace{0.3cm}{\ttfamily [inline]}}
+
+
+
+\doxysubsection{Friends And Related Symbol Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a9adf3b20776c5ecc2ff0e6e41fb6bae3}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!operator$<$$<$@{operator$<$$<$}}
+\index{operator$<$$<$@{operator$<$$<$}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{operator$<$$<$}{operator<<}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a9adf3b20776c5ecc2ff0e6e41fb6bae3} 
+std\+::ostream \& operator$<$$<$ (\begin{DoxyParamCaption}\item[{std\+::ostream \&}]{o}{, }\item[{const \mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set}{Simplex\+Set}} \&}]{simplex\+\_\+set}{}\end{DoxyParamCaption})\hspace{0.3cm}{\ttfamily [friend]}}
+
+
+
+\doxysubsection{Member Data Documentation}
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_a4c8fc33ba760a03cde795d8b4543aca7}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!degree\_to\_simplex@{degree\_to\_simplex}}
+\index{degree\_to\_simplex@{degree\_to\_simplex}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{degree\_to\_simplex}{degree\_to\_simplex}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_a4c8fc33ba760a03cde795d8b4543aca7} 
+std\+::vector$<$std\+::unordered\+\_\+set$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex_set_a1b7b36bd4c703db78ddae1f138754fda}{Simplex\+Pointer}}$>$ $>$ Vernon\+::\+Geometry\+::\+Simplex\+Set\+::degree\+\_\+to\+\_\+simplex\hspace{0.3cm}{\ttfamily [protected]}}
+
+\Hypertarget{class_vernon_1_1_geometry_1_1_simplex_set_ae3ba22ffa8a519adb61a8a7a29294511}\index{Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}!simplexes@{simplexes}}
+\index{simplexes@{simplexes}!Vernon::Geometry::SimplexSet@{Vernon::Geometry::SimplexSet}}
+\doxysubsubsection{\texorpdfstring{simplexes}{simplexes}}
+{\footnotesize\ttfamily \label{class_vernon_1_1_geometry_1_1_simplex_set_ae3ba22ffa8a519adb61a8a7a29294511} 
+std\+::unordered\+\_\+set$<$\mbox{\hyperlink{class_vernon_1_1_geometry_1_1_simplex}{Simplex}}, \mbox{\hyperlink{struct_vernon_1_1_geometry_1_1_simplex_hasher}{Simplex\+Hasher}}$>$ Vernon\+::\+Geometry\+::\+Simplex\+Set\+::simplexes\hspace{0.3cm}{\ttfamily [protected]}}
+
+
+
+The documentation for this class was generated from the following file\+:\begin{DoxyCompactItemize}
+\item 
+Vernon/geometry/ddg/\mbox{\hyperlink{simplicial__complex_8h}{simplicial\+\_\+complex.\+h}}\end{DoxyCompactItemize}

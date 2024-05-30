@@ -1,0 +1,176 @@
+\doxysection{stroke.\+h}
+\hypertarget{stroke_8h_source}{}\label{stroke_8h_source}\index{Vernon/stroke/stroke.h@{Vernon/stroke/stroke.h}}
+\mbox{\hyperlink{stroke_8h}{Go to the documentation of this file.}}
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#ifndef\ STROKE\_H}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#define\ STROKE\_H}}
+\DoxyCodeLine{00003\ }
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{curve_8h}{geometry/curve.h}}"{}}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{polygon__mesh_8h}{geometry/mesh/polygon\_mesh.h}}"{}}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{shader_8h}{render/shader.h}}"{}}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{namespace\ }\mbox{\hyperlink{namespace_vernon}{Vernon}}\ \{}
+\DoxyCodeLine{00009\ }
+\DoxyCodeLine{00010\ \textcolor{keyword}{class\ }Scene;}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{keyword}{enum}\ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142}{StrokeType}}\ \{}
+\DoxyCodeLine{00013\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142a943325f9e8ad4d2a5ad059045fcfa47c}{VIEW\_STROKE}},}
+\DoxyCodeLine{00014\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142a59382648b78d1defbbfcfa3ee10c9ca2}{ENGRAVE\_STROKE}},}
+\DoxyCodeLine{00015\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142a30df08183b9b9ebd29c440eaf380ee43}{RELIEF\_STROKE}},}
+\DoxyCodeLine{00016\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142a20cdc1e206cb67932555c924d9e262d9}{CREASE\_STROKE}},}
+\DoxyCodeLine{00017\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142aafeb09bcd54210b48c6a4c2a79c22631}{SHADING\_STROKE}},}
+\DoxyCodeLine{00018\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142a750d1d0fcc834e1e5e28de282d273d7c}{EXTRUSION\_STROKE}},}
+\DoxyCodeLine{00019\ \ \ \ \ \mbox{\hyperlink{namespace_vernon_a1da23de905aec6a899d6ed19bb743142a07ba19593175b3526624a56e6e02cd50}{MOVE\_STROKE}}}
+\DoxyCodeLine{00020\ \};}
+\DoxyCodeLine{00021\ }
+\DoxyCodeLine{00022\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{struct_vernon_1_1_aperture}{Aperture}}\ \{}
+\DoxyCodeLine{00023\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_aperture_a87c0f43e80ab6e2d4638d805c878282c}{Aperture}}()\ \{}
+\DoxyCodeLine{00024\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_aperture_a7ae9cd4da2cffe041c0263456d29bc6b}{inner\_radius}}\ =\ 0.0;}
+\DoxyCodeLine{00025\ \ \ \ \ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_aperture_a37b1bf8d184c9c1e132b5956b41ee0b0}{outer\_radius}}\ =\ 0.1;}
+\DoxyCodeLine{00026\ \ \ \ \ \}}
+\DoxyCodeLine{00027\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_aperture_a7ae9cd4da2cffe041c0263456d29bc6b}{inner\_radius}};}
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{struct_vernon_1_1_aperture_a37b1bf8d184c9c1e132b5956b41ee0b0}{outer\_radius}};}
+\DoxyCodeLine{00029\ \};}
+\DoxyCodeLine{00030\ }
+\DoxyCodeLine{00031\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00032\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00033\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_stroke_a152862f12cc06cb083c2560e54aa9895}{Stroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a1bb6d3bbb739383f2f7d73c98fa8f0a7}{strokePointDisplay}}();}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a6d92e74925f72d183ce9d7232e104776}{setTargetObject}}(\textcolor{keyword}{const}\ std::shared\_ptr<Geometry::PolygonMesh>\ \&obj);}
+\DoxyCodeLine{00036\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a7783eb147228d9d81764fba856562d29}{strokeFaceDisplay}}();}
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_stroke_af88dbbeee0a638df39358aa04014c3b1}{strokeSampling}}(Eigen::Vector2f\ \&pos);}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a17f1b1f49229fd2ad4898e4db72c002a}{strokeDisplay}}();}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keyword}{virtual}\ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a0ebde69d50c05d005055b13d4e66be1e}{strokeTerminate}}();}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keyword}{virtual}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a59316c30359324a2d558522aad672dfd}{\string~Stroke}}();}
+\DoxyCodeLine{00041\ }
+\DoxyCodeLine{00042\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00043\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a281d6a447097e84ad2c22cc4a5f8b277}{calculateWorldRadius}}(\textcolor{keywordtype}{float}\ scene\_radius);}
+\DoxyCodeLine{00044\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *\mbox{\hyperlink{class_vernon_1_1_stroke_afa512ddf9ee4e1ed12575b1877b213d1}{scene}};}
+\DoxyCodeLine{00045\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_stroke_a5b256cb07e52320bc3f0953a919b5ff6}{vertex\_buffer}};}
+\DoxyCodeLine{00046\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_stroke_a1d04fe8dfe5283aa95c5632e6df45c1b}{edge\_index\_buffer}};}
+\DoxyCodeLine{00047\ \ \ \ \ std::vector<Eigen::Vector2f>\ \mbox{\hyperlink{class_vernon_1_1_stroke_a44f844992eff810daba893a6ebc99379}{sample\_points}};}
+\DoxyCodeLine{00048\ \ \ \ \ std::unique\_ptr<Geometry::Curve>\ \mbox{\hyperlink{class_vernon_1_1_stroke_af49850ef65e3cef84cb111689e4a9ff4}{curve}};}
+\DoxyCodeLine{00049\ \ \ \ \ std::shared\_ptr<Geometry::PolygonMesh>\ \mbox{\hyperlink{class_vernon_1_1_stroke_a9c6b541ff61a903dc7fd60af0bd33039}{mesh}};}
+\DoxyCodeLine{00050\ \ \ \ \ std::vector<Eigen::Vector3f>\ \mbox{\hyperlink{class_vernon_1_1_stroke_adc7188e9f87bbc753035163b45a26660}{mesh\_points}};}
+\DoxyCodeLine{00051\ \ \ \ \ std::unordered\_set<int>\ \mbox{\hyperlink{class_vernon_1_1_stroke_aec37a57701cd58f3fd6b157fca819fe3}{mesh\_faces}};}
+\DoxyCodeLine{00052\ \ \ \ \ std::unordered\_set<int>\ \mbox{\hyperlink{class_vernon_1_1_stroke_a2ef9e245216c33d0cc516a9a812ff459}{mesh\_vertices}};}
+\DoxyCodeLine{00053\ \ \ \ \ std::vector<float>\ \mbox{\hyperlink{class_vernon_1_1_stroke_a9635996ec30cfe608d7fd4d4f5048163}{mesh\_points\_buffer}};}
+\DoxyCodeLine{00054\ \ \ \ \ \textcolor{comment}{//\ std::unordered\_map<int,\ bool>\ boundry\_vertex;}}
+\DoxyCodeLine{00055\ \ \ \ \ GLuint\ \mbox{\hyperlink{class_vernon_1_1_stroke_aa9452cafa55dc8360cd974374ed5c1a0}{VAO}},\ \mbox{\hyperlink{class_vernon_1_1_stroke_af7ec9cc91e7adaa09c68ca1e15adea63}{VBO}};}
+\DoxyCodeLine{00056\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render::Shader}}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a170250dc06ad65e18225dec4077c3bcb}{vertexShader}};}
+\DoxyCodeLine{00057\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_shader}{Render::Shader}}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a25f47619322264cb5ff9720ccc9bbb50}{faceShader}};}
+\DoxyCodeLine{00058\ \ \ \ \ Eigen::Vector3f\ \mbox{\hyperlink{class_vernon_1_1_stroke_a172dbab7f49538e6ac5b97049d929f7d}{centroid}};}
+\DoxyCodeLine{00059\ \ \ \ \ \mbox{\hyperlink{struct_vernon_1_1_aperture}{Aperture}}\ \mbox{\hyperlink{class_vernon_1_1_stroke_abc53c84eecabc5e3cc7e79bd5f209988}{aperture}};}
+\DoxyCodeLine{00060\ \ \ \ \ \textcolor{keywordtype}{float}\ \mbox{\hyperlink{class_vernon_1_1_stroke_a85a05b0603ab6144e8c6738b900d9123}{radius}};}
+\DoxyCodeLine{00061\ \};}
+\DoxyCodeLine{00062\ }
+\DoxyCodeLine{00063\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_subdivision_stroke}{SubdivisionStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00064\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00065\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_subdivision_stroke_a466cd5a224dbb41c734d9249089f5f89}{SubdivisionStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00066\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_subdivision_stroke_a283d1f7d1c3cce088eb4116aaebcd8e8}{strokeDisplay}}();}
+\DoxyCodeLine{00067\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_subdivision_stroke_a2d2d070add07a7e3e869b67ebff65e2e}{strokeSampling}}(Eigen::Vector2f\ \&pos);}
+\DoxyCodeLine{00068\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_subdivision_stroke_af95666ee12c3a08d91c866a6274ca76d}{strokeTerminate}}();}
+\DoxyCodeLine{00069\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_subdivision_stroke_ab0f56e85c13620e4e546cb27336fba73}{\string~SubdivisionStroke}}()\ \{\}}
+\DoxyCodeLine{00070\ \};}
+\DoxyCodeLine{00071\ }
+\DoxyCodeLine{00072\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_relaxation_stroke}{RelaxationStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00073\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00074\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_relaxation_stroke_a2b8e1d82d639634407c9e96b1bf67cf6}{RelaxationStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00075\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_relaxation_stroke_aaa2bd4d111faef9ff83731edc636f221}{strokeDisplay}}();}
+\DoxyCodeLine{00076\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_relaxation_stroke_a7970e0ec8796a6e95d117b77b03c1b2d}{strokeSampling}}(Eigen::Vector2f\ \&pos);}
+\DoxyCodeLine{00077\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_relaxation_stroke_a54865da94b8701603cd3b1e5d9d7b247}{strokeTerminate}}();}
+\DoxyCodeLine{00078\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_relaxation_stroke_ab30181fce9edda682f23e193e3eba598}{\string~RelaxationStroke}}()\ \{\}}
+\DoxyCodeLine{00079\ \};}
+\DoxyCodeLine{00080\ }
+\DoxyCodeLine{00081\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_move_stroke}{MoveStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00082\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00083\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_move_stroke_a241a305fbf539dc70b7cd975261e9cba}{MoveStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00084\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_move_stroke_ac159fe10c27f75b4e883ba10c2646bcb}{strokeDisplay}}();}
+\DoxyCodeLine{00085\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_move_stroke_aab184eb10ece1f8ff377c95130604cfa}{strokeSampling}}(Eigen::Vector2f\ \&pos);}
+\DoxyCodeLine{00086\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_move_stroke_ae75c6310018298e94fa09c3fc080b525}{strokeTerminate}}();}
+\DoxyCodeLine{00087\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_move_stroke_a3467a12f24906ea32442f47c073ff15c}{\string~MoveStroke}}()\ \{\}}
+\DoxyCodeLine{00088\ \};}
+\DoxyCodeLine{00089\ }
+\DoxyCodeLine{00090\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_extrusion_stroke}{ExtrusionStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00091\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00092\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_extrusion_stroke_aa0266f6232ad7d762f509fdc803abf36}{ExtrusionStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00093\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_extrusion_stroke_a2fd9f6746384ee5231089885ec330afd}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00094\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_extrusion_stroke_afd29adf48444a4680840f36b7f53d0b8}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00095\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_extrusion_stroke_a1f89a4972871cc7e28253b49e0bd91b6}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00096\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_extrusion_stroke_abb1d1632eab69892929ee188de60e54a}{\string~ExtrusionStroke}}()\ \{\}}
+\DoxyCodeLine{00097\ \};}
+\DoxyCodeLine{00098\ }
+\DoxyCodeLine{00099\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_relief_stroke}{ReliefStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00100\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00101\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_relief_stroke_aaed23e6ecf62353f3283d3fe3b867991}{ReliefStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00102\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_relief_stroke_a47349113b102f0765a9e5ef8b0e6d076}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00103\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_relief_stroke_a841de556e86f7a2768de6ea781792b1e}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00104\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_relief_stroke_aaf60085427b3949f35f2b4660271ecb4}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00105\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_relief_stroke_a6b657ce53c43baaf8f14e7d43678f12c}{\string~ReliefStroke}}()\ \{\}}
+\DoxyCodeLine{00106\ \};}
+\DoxyCodeLine{00107\ }
+\DoxyCodeLine{00108\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_crease_stroke}{CreaseStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00109\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00110\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a6e65af7ee5cf4a1abb6694b3cc0317e4}{CreaseStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00111\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a2560240916f8ee10a489fc419711804b}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00112\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a4f4311317c18e8eaee6ae938a9e47e09}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00113\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a7faefe7d32eb90b020fb406599485487}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00114\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_crease_stroke_a40f35d473ef3bce3f67febb0b683010f}{\string~CreaseStroke}}()\ \{\}}
+\DoxyCodeLine{00115\ \};}
+\DoxyCodeLine{00116\ }
+\DoxyCodeLine{00117\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_smooth_stroke}{SmoothStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00118\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00119\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_smooth_stroke_ae7e9dd69cc3b4de095b023f7dbceb7a7}{SmoothStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00120\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_smooth_stroke_af85ed95cba5085f55e7da9a2cf58d135}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00121\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_smooth_stroke_aed1aebf3573a4a9301835078941360ca}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00122\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_smooth_stroke_acf683a281c77c72b23df108f2bbb6002}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00123\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_smooth_stroke_af8cd629f0eb81e25abdaa5f32a9c13f7}{\string~SmoothStroke}}()\ \{\}}
+\DoxyCodeLine{00124\ \};}
+\DoxyCodeLine{00125\ }
+\DoxyCodeLine{00126\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_flatten_stroke}{FlattenStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00127\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00128\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_flatten_stroke_a018f69bbb4dfde554e349556c1dd1e68}{FlattenStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00129\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_flatten_stroke_af22eabb4b891dbe25e45b8463cff20a5}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00130\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_flatten_stroke_afc48eb68586ff0d48117caeb210c4060}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00131\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_flatten_stroke_a881751f5d8f12ab0967dbdf6e2de526a}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00132\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_flatten_stroke_abb4664c7803d90c48455751d67bb4da3}{\string~FlattenStroke}}()\ \{\}}
+\DoxyCodeLine{00133\ \};}
+\DoxyCodeLine{00134\ }
+\DoxyCodeLine{00135\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_shading_stroke}{ShadingStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_stroke}{Stroke}}\ \{}
+\DoxyCodeLine{00136\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00137\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a10c037bdb3f79648f29f15da4ba2a6c6}{ShadingStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00138\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_ab532277cc973432d68314e8491493da4}{ShadingStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc,\ \textcolor{keyword}{const}\ std::string\ \&tex\_path);}
+\DoxyCodeLine{00139\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a10c037bdb3f79648f29f15da4ba2a6c6}{ShadingStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc,\ \textcolor{keyword}{const}\ Eigen::Vector3f\ \&color);}
+\DoxyCodeLine{00140\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_aab512dac7a5c835fa0c053223f50f058}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00141\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a23b23a473970641895e519df84b1ed84}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00142\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a30975929aa6dde5864538d31c5b17ad0}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00143\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_ad37ec812456247058602949da4430a8f}{\string~ShadingStroke}}();}
+\DoxyCodeLine{00144\ }
+\DoxyCodeLine{00145\ \textcolor{keyword}{protected}:}
+\DoxyCodeLine{00146\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a20e857bf851067931b37afa878f655b0}{display\_valid\_region}}();}
+\DoxyCodeLine{00147\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_acf971ba7cbd5e8783a93916f70455f20}{strokeParameterize}}();}
+\DoxyCodeLine{00148\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a4fa888d5392f9401a85c1a1de3e6378b}{drawTexture}}();}
+\DoxyCodeLine{00149\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_aa8d41e809719e0200f75878377e7fc94}{updateParameterization}}(std::unordered\_map<int,\ bool>\ \&boundry\_vertex);}
+\DoxyCodeLine{00150\ \ \ \ \ \textcolor{keywordtype}{bool}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a6ee3b82bacf8510e72a9c076583e7a4f}{uvValid}}(Eigen::Vector2f\ \&uv);}
+\DoxyCodeLine{00151\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_render_1_1_texture}{Render::Texture2D}}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a080cc1063cc027133fa53ff2b980b148}{texture}};}
+\DoxyCodeLine{00152\ \ \ \ \ std::vector<int>\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a36a83ecc59aa3649ea49d89c49b70379}{stroke\_face\_index}};}
+\DoxyCodeLine{00153\ \ \ \ \ std::unordered\_map<int,\ ExponentialMap>\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a9b7f4c67337096da63c833cfac957b60}{stroke\_local\_coord}};}
+\DoxyCodeLine{00154\ \ \ \ \ \textcolor{comment}{//\ [min\_u,\ max\_u]}}
+\DoxyCodeLine{00155\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a48bdc6b4102a91af349d6da1a272334d}{u\_range}};}
+\DoxyCodeLine{00156\ \ \ \ \ \textcolor{comment}{//\ [min\_v,\ max\_v]}}
+\DoxyCodeLine{00157\ \ \ \ \ Eigen::Vector2f\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke_a173d7b3d50185ba74f2f7316b5170086}{v\_range}};}
+\DoxyCodeLine{00158\ \};}
+\DoxyCodeLine{00159\ }
+\DoxyCodeLine{00160\ \textcolor{keyword}{class\ }\mbox{\hyperlink{class_vernon_1_1_engrave_stroke}{EngraveStroke}}\ :\ \textcolor{keyword}{public}\ \mbox{\hyperlink{class_vernon_1_1_shading_stroke}{ShadingStroke}}\ \{}
+\DoxyCodeLine{00161\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00162\ \ \ \ \ \mbox{\hyperlink{class_vernon_1_1_engrave_stroke_a31a80e68331dead8d945c63da893de71}{EngraveStroke}}(\mbox{\hyperlink{class_vernon_1_1_scene}{Scene}}\ *sc);}
+\DoxyCodeLine{00163\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_engrave_stroke_a86f2178e8f3b262c6e1317ba45c0d91f}{strokeDisplay}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00164\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_engrave_stroke_a8aaf4d16c4140d985cb26e7465146fe5}{strokeSampling}}(Eigen::Vector2f\ \&pos)\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00165\ \ \ \ \ \textcolor{keywordtype}{void}\ \mbox{\hyperlink{class_vernon_1_1_engrave_stroke_abd695c60673aa91e1106455f111c3e0c}{strokeTerminate}}()\ \textcolor{keyword}{override};}
+\DoxyCodeLine{00166\ \};}
+\DoxyCodeLine{00167\ }
+\DoxyCodeLine{00168\ \}\ \textcolor{comment}{//\ namespace\ Vernon}}
+\DoxyCodeLine{00169\ }
+\DoxyCodeLine{00170\ \textcolor{preprocessor}{\#endif}}
+
+\end{DoxyCode}
