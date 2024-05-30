@@ -4,7 +4,7 @@
 #include "macro.h"
 #include "mesh_loader.h"
 #include "render/mesh_render_pass.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include "utils/kdtree.h"
 
 #include <fstream>

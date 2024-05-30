@@ -125,6 +125,8 @@ void Application::run() {
 
         ImGui::Render();
 
+        VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
+        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         if (present_pass) {
             present_pass();
         }

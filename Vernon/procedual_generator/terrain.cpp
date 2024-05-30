@@ -1,5 +1,5 @@
 #include "geometry/plane.h"
-#include "scene.h"
+#include "scene/scene.h"
 namespace Vernon {
 
 Terrain::Terrain(int width_, int height_, int depth_) {

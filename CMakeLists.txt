@@ -29,6 +29,8 @@ include_directories(Vernon/external/stb)
 include_directories(binding/rust/vernon/target/cxxbridge)
 
 find_package(OpenCV 4 REQUIRED)
+# Find the GTest package
+find_package(GTest REQUIRED)
 
 if (WIN32)
     set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64;venv\\Scripts")
@@ -69,10 +71,10 @@ add_subdirectory(Vernon/arch)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 
-file(GLOB BASE_SOURCES Vernon/scene.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
+file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
-# add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
+add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
+# add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
 
 if (${EDITOR})
     set(CMAKE_AUTOUIC ON)
@@ -154,4 +156,16 @@ add_subdirectory(applications/robot_simulator)
 add_custom_target(lib DEPENDS VCore)
 add_custom_target(game DEPENDS Game)
 add_custom_target(robot_sim DEPENDS robot_simulator)
+
+enable_testing()
+
+add_subdirectory(Vernon/utils/tests)
+add_subdirectory(Vernon/reflection/tests)
+add_subdirectory(Vernon/logger/tests)
+add_subdirectory(Vernon/geometry/tests)
+add_subdirectory(Vernon/robotics/tests)
+add_subdirectory(Vernon/arch/tests)
+
+# create tests target for Makefile
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests)
 

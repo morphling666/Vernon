@@ -1,7 +1,7 @@
 #ifndef GLTF_H
 #define GLTF_H
 
-#include "scene.h"
+#include "scene/scene.h"
 #include <eigen3/Eigen/Eigen>
 #include <fstream>
 #include <json/json.h>

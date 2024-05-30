@@ -1,6 +1,6 @@
 #include "mesh_render_pass.h"
 #include "backends/OpenGL/opengl_impl.h"
-#include "scene.h"
+#include "scene/scene.h"
 
 namespace Vernon {
 namespace Render {

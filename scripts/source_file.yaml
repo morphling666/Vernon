@@ -4,9 +4,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/macro.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/ui_material_editor.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/ui_main_editor_window.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/vernon.js_plugin_import.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/moc_material_editor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/moc_main_editor_viewer.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/env.cpp
@@ -42,7 +40,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/utils.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/vernon_test.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/noise.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/gltf.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/string_utils.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/kdtree.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/base64.h
@@ -65,7 +62,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/parallel.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/base64.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/memory_arena.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/gltf.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/graph.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/noise.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/string_utils.cpp
@@ -77,16 +73,14 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/thread_pool.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/perlin.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/kdtree.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/spatial_hashing_test.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/thread_pool_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/boundbox_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/eigen_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/fsm_test.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/gltf_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/tree_system_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/view_field_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/transform_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/memento_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/parallel_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/graph_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/string_utils_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/bvh_test.cpp
@@ -101,7 +95,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cube.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/curve.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/static_mesh.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/object.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/arrow.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/half_edge.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/polygon_mesh.h
@@ -126,7 +119,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/ddg/simplicial_complex.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cylinder.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/curve.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/object.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/coordinate.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/static_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cone.cpp
@@ -153,7 +145,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/Shader.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/shader.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/camera.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/framebuffer.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/prt.h
@@ -171,7 +163,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/framebuffer.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/texture.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/render_graph.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/Shader.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/shader.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/gbuffer.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/mesh_render_pass.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/draw.cpp
@@ -179,6 +171,13 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/material.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/pbr_precompute.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/gltf.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/object.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/scene.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/scene.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/gltf.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/object.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/scene/tests/gltf_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/logger/logger.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/logger/logger.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/logger/tests/logger_test.cpp
@@ -234,7 +233,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ui_system/menu_bar.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ui_system/cursor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ui_system/application.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/ecs_new_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/ecs_old_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/ecs_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/job_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ecs/component.cpp
@@ -303,8 +302,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/reflection.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/class_factory.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/serialization.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/tests/dynamic_type_test.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/tests/factory_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/tests/refl_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/tests/serialize_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/procedual_generator/erosion.h

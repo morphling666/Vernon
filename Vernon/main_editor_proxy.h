@@ -2,7 +2,7 @@
 #define OPERATION_PROXY_H
 
 #include "editor/widget_creator.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include "stroke/stroke.h"
 #include "utils/finite_state_machine.h"
 #include "utils/memento.h"

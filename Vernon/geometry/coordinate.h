@@ -3,7 +3,6 @@
 
 #include "cube.h"
 #include "mesh/polygon_mesh.h"
-#include "object.h"
 
 namespace Vernon {
 namespace Geometry {
@@ -39,6 +38,7 @@ public:
 
 enum CoordinateActiveComponent { COMPONENT_NONE, COMPONENT_X, COMPONENT_Y, COMPONENT_Z, COMPONENT_CENTER };
 
+enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
