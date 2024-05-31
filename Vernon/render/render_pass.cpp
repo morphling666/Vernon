@@ -146,7 +146,7 @@ void EnvironmentPass::render(Scene *scene) {
     shader.shaderRelease();
 }
 
-CubeMapEnvironmentPass::CubeMapEnvironmentPass(const std::string_view &name, const std::vector<std::string> &paths)
+CubeMapEnvironmentPass::CubeMapEnvironmentPass(const std::string_view &name, const std::array<std::string, 6> &paths)
     : RenderPass(name) {
     std::string vert = vernon_base_dir + "shaders/cube_map.vert";
     std::string frag = vernon_base_dir + "shaders/cube_map.frag";
@@ -157,7 +157,7 @@ CubeMapEnvironmentPass::CubeMapEnvironmentPass(const std::string_view &name, con
     light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
 }
 
-void CubeMapEnvironmentPass::setCubeMap(const std::vector<std::string> &paths) {
+void CubeMapEnvironmentPass::setCubeMap(const std::array<std::string, 6> &paths) {
     texture.createTexture(paths);
     texture.loadCubeMapPixels(paths, env_wh, env_pixels);
     prt.init(env_wh.first, env_wh.second);

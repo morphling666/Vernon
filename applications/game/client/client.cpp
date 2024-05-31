@@ -1,7 +1,9 @@
 #include "client.h"
-#include "backends/OpenGL/opengl_impl.h"
+#include "geometry/arrow.h"
+#include "geometry/plane.h"
 #include "imgui.h"
 #include "logger/logger.h"
+#include "scene/gltf.h"
 
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
@@ -59,12 +61,6 @@ Client::Client(const std::string &name)
     : Application(name, 1280, 720), fsm(PickHeroState), _name(name), hero_num(3), prepare_tick(50s),
       logic_battle_tick(50s), battle_tick(50s) {
     UIElementHandle dock_space = buildDockSpace();
-    // GLint maxTextureUnits, maxTextureIDs;
-    // glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxTextureUnits);
-    // glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &maxTextureIDs);
-
-    // std::cout << "Maximum number of texture units: " << maxTextureUnits << std::endl;
-    // std::cout << "Maximum number of texture IDs: " << maxTextureIDs << std::endl;
     // hero pick window
     game_window = std::make_shared<Window>("Hero Pick");
     UIElementHandle hero_pick_window = buildWindow(game_window, dock_space);
@@ -170,7 +166,7 @@ Client::Client(const std::string &name)
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
     game_window->hideTabBar() = true;
     skillGenreInit();
-    // sceneSetup();
+    sceneSetup();
     // define finite state machine
     fsm.transition<PickHeroEvent>(
            PickHeroState, []() {},
@@ -212,10 +208,11 @@ Client::Client(const std::string &name)
 
 void Client::sceneSetup() {
     // init scene
+    Render::MaterialLibrary::instance().initMaterialLibrary();
     scene = std::make_unique<Scene>();
     scene->initScene();
     std::unique_ptr<Vernon::PointLight> default_light(
-        new Vernon::PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, -300, 300)));
+        new Vernon::PointLight(Eigen::Vector3f(100, 100, 100), Eigen::Vector3f(0, 30, 30)));
     scene->AddLight(std::move(default_light));
 
     float z_near = 0.1f;
@@ -236,7 +233,7 @@ void Client::sceneSetup() {
     //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posz.jpg",
     //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negz.jpg",
     // };
-    std::vector<std::string> faces{
+    std::array<std::string, 6> faces{
         Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
         Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
         Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
@@ -256,6 +253,12 @@ void Client::sceneSetup() {
 
     // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
     // scene->addObject(std::make_shared<Geometry::Object>(arrow));
+    scene->addObject(std::make_shared<Geometry::Object>(std::make_shared<Geometry::Plane>()));
+    // load gltf scene
+    // GLTF gltf;
+    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
+    // gltf.loadGLTF(scene_path);
+    // gltf.addToScene(scene.get());
     // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
@@ -561,16 +564,20 @@ void Client::roundBegin() {
 }
 
 GameState Client::gameStart() {
-    game_window->styleSheet().visual.addImage(Uri{assets_base_dir + "battle.jpg"});
-    // game_window->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
-    //     float width = event.new_size.x();
-    //     float height = event.new_size.y();
-    //     default_camera->setPerspective(45, width, height, 0.1f, 1000.0f);
-    //     scene->resize(event.new_size.x(), event.new_size.y());
-    // });
-    // game_window->styleSheet().visual.addVisualCallback([this](const Painter &painter) {
-    //     painter.fillRectImage(Rectangle(), scene->framebuffer().textureId());
-    // });
+    // game_window->styleSheet().visual.addImage(Uri{assets_base_dir + "battle.jpg"});
+    game_window->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
+        float width = event.new_size.x();
+        float height = event.new_size.y();
+        PerspectiveCamera *camera = dynamic_cast<PerspectiveCamera *>(scene->getCamera());
+        camera->setPerspective(45, width, height, 0.1f, 1000.0f);
+        scene->resize(event.new_size.x(), event.new_size.y());
+    });
+    game_window->styleSheet().visual.addVisualCallback([this](const Painter &painter) {
+        Rectangle rect;
+        rect.uv_min = Eigen::Vector2f(0, 1);
+        rect.uv_max = Eigen::Vector2f(1, 0);
+        painter.fillRectImage(rect, scene->framebuffer().texture());
+    });
     battleInit();
     roundBegin();
     return PrepareState;

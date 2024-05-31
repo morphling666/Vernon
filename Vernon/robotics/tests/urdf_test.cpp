@@ -1,5 +1,5 @@
-#include "robotics/robot.h"
 #include "env.h"
+#include "robotics/robot.h"
 #include <gtest/gtest.h>
 using namespace Vernon::Robotics;
 
