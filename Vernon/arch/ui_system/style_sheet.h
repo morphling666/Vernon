@@ -17,9 +17,11 @@ template <int Dim> using Color = Eigen::Vector<int, Dim>;
 struct Rectangle {
     Rectangle(const Eigen::Vector2f &v_min = Eigen::Vector2f(0, 0),
               const Eigen::Vector2f &v_max = Eigen::Vector2f(1, 1), float round = 0.f)
-        : aabb(v_min, v_max), rounding(round) {}
+        : aabb(v_min, v_max), uv_min(Eigen::Vector2f(0, 0)), uv_max(Eigen::Vector2f(1, 1)), rounding(round) {}
     Geometry::BoundBox2f aabb;
     float rounding;
+    Eigen::Vector2f uv_min;
+    Eigen::Vector2f uv_max;
 };
 
 using ScaleFactor = Eigen::Vector2f;
@@ -62,7 +64,6 @@ public:
     void fillRectColor(const Rectangle &rect, const Color4 &color) const;
     void fillRectMultiColor(const Rectangle &rect, const MultiColor &multicolor) const;
     void fillRectImage(const Rectangle &rect, const Render::Texture2D &image) const;
-    void fillRectTexture(const Rectangle &rect, GLuint texture_id) const;
     void fillRectText(const Rectangle &rect, const std::string &text) const;
 
 protected:

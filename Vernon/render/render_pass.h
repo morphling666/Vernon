@@ -102,8 +102,8 @@ private:
 
 class CubeMapEnvironmentPass : public RenderPass {
 public:
-    CubeMapEnvironmentPass(const std::string_view &name, const std::vector<std::string> &paths);
-    void setCubeMap(const std::vector<std::string> &paths);
+    CubeMapEnvironmentPass(const std::string_view &name, const std::array<std::string, 6> &paths);
+    void setCubeMap(const std::array<std::string, 6> &paths);
     void render(Scene *scene) override;
 
 protected:
