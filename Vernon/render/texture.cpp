@@ -46,7 +46,7 @@ TextureCubeMap::TextureCubeMap() {
                   {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE},
                   {GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE}};
     texture_target = GL_TEXTURE_CUBE_MAP;
-    create_texture = [this](const std::vector<std::string> &cube_map) {
+    create_texture = [this](const std::array<std::string, 6> &cube_map) {
         VernonOpenGLBackend.glGenTextures(1, &texture_id);
         VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
@@ -67,11 +67,7 @@ TextureCubeMap::TextureCubeMap() {
     };
 }
 
-void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
-    if (cube_map.size() != 6) {
-        VLogging.getLogger("texture").VError("cube map must have 6 texture");
-        return;
-    }
+void TextureCubeMap::createTexture(const std::array<std::string, 6> &cube_map) {
     releaseTexture();
     create_texture(cube_map);
     _valid = true;
@@ -79,7 +75,7 @@ void TextureCubeMap::createTexture(const std::vector<std::string> &cube_map) {
     VirtualTexture::instance().increaseTextureRef(texture_id);
 }
 
-void TextureCubeMap::loadCubeMapPixels(const std::vector<std::string> &cube_map, std::pair<int, int> &wh,
+void TextureCubeMap::loadCubeMapPixels(const std::array<std::string, 6> &cube_map, std::pair<int, int> &wh,
                                        std::vector<Eigen::Vector3f> &pixels) {
     for (size_t i = 0; i < cube_map.size(); i++) {
         cv::Mat img = imread(cube_map[i], cv::IMREAD_COLOR);

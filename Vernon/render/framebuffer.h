@@ -49,7 +49,7 @@ public:
     void resize(int width, int height);
     int width() const { return _width; }
     int height() const { return _height; }
-    GLuint textureId() const { return texture_id; }
+    const Texture2D &texture() const { return _texture; }
     GLuint framebufferId() const { return framebuffer_id; }
     static void releaseResource(GLuint framebuffer_id);
     void bind();
@@ -60,7 +60,7 @@ protected:
     void createFramebuffer(int width, int height);
     int _width;
     int _height;
-    GLuint texture_id;
+    Texture2D _texture;
     GLuint framebuffer_id;
     GLuint renderbuffer_id;
 };
