@@ -130,9 +130,16 @@ void Painter::fillRectImage(const Rectangle &rect, const Render::Texture2D &imag
 
 void Painter::fillRectText(const Rectangle &rect, const std::string &text) const {
     Rectangle global_rect = calcGlobalRectSize(rect);
+    // ImFont* font = ImGui::GetDefaultFont();
+    // font->Scale = 2.0;
+    // ImGui::PushFont(font);
+    // ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0,255,0,255));
     ImVec2 size = ImGui::CalcTextSize(text.c_str(), nullptr, true);
     ImGui::RenderTextClipped(EigenVector2ToImVec2(global_rect.aabb.minVertex()),
                              EigenVector2ToImVec2(global_rect.aabb.maxVertex()), text.c_str(), nullptr, &size);
+    // ImGui::PopStyleColor();
+    // font->Scale = 1.0;
+    // ImGui::PopFont();
 }
 
 } // namespace Vernon

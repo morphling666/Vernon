@@ -4,52 +4,84 @@
 namespace Vernon {
 namespace Render {
 
+RenderBuffer::RenderBuffer() {}
+
+RenderBuffer::RenderBuffer(const RenderBuffer &renderbuffer) { *this = renderbuffer; }
+
+RenderBuffer &RenderBuffer::operator=(const RenderBuffer &renderbuffer) {
+    if (renderbuffer_id.has_value())
+        DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
+    _width = renderbuffer._width;
+    _height = renderbuffer._height;
+    _internalformat = renderbuffer._internalformat;
+    renderbuffer_id = renderbuffer.renderbuffer_id;
+    if (renderbuffer_id.has_value())
+        DeviceResource<RenderBuffer>::instance().increaseRef(renderbuffer_id.value());
+    return *this;
+}
+
+void RenderBuffer::createRenderbuffer(int width, int height, GLenum internalformat) {
+    if (renderbuffer_id.has_value())
+        DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
+    _width = width;
+    _height = height;
+    _internalformat = internalformat;
+    GLuint buffer_id;
+    VernonOpenGLBackend.glGenRenderbuffers(1, &buffer_id);
+    VernonOpenGLBackend.glBindRenderbuffer(GL_RENDERBUFFER, buffer_id);
+    VernonOpenGLBackend.glRenderbufferStorage(GL_RENDERBUFFER, internalformat, width, height);
+    renderbuffer_id = buffer_id;
+    DeviceResource<RenderBuffer>::instance().increaseRef(buffer_id);
+}
+
 void RenderBuffer::releaseResource(GLuint renderbuffer_id) {
     VernonOpenGLBackend.glDeleteRenderbuffers(1, &renderbuffer_id);
 }
 
-FrameBuffer::FrameBuffer(int width, int height) { createFramebuffer(width, height); }
-
-void FrameBuffer::createFramebuffer(int width, int height) {
-    _width = width;
-    _height = height;
+FrameBuffer::FrameBuffer(int width, int height) : _width(width), _height(height), _complete(false) {
     VernonOpenGLBackend.glGenFramebuffers(1, &framebuffer_id);
     VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id);
-
-    _texture.createTexture(std::array<GLsizei, 2>{width, height}, GL_RGBA, GL_UNSIGNED_BYTE);
-    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, _texture.textureId());
-    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, _texture.textureId(), 0);
-
-    VernonOpenGLBackend.glGenRenderbuffers(1, &renderbuffer_id);
-    VernonOpenGLBackend.glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer_id);
-    VernonOpenGLBackend.glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
-    VernonOpenGLBackend.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
-                                                  renderbuffer_id);
-
-    if (VernonOpenGLBackend.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        VLogging.getLogger("FrameBuffer").VError("ERROR::FRAMEBUFFER:: Framebuffer is not complete!\n");
-        return;
-    }
-
-    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    // VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, 0);
-    // VernonOpenGLBackend.glBindRenderbuffer(GL_RENDERBUFFER, 0);
-    DeviceResource<FrameBuffer>::instance().increaseRef(renderbuffer_id);
-    DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
 }
 
-FrameBuffer::FrameBuffer(const FrameBuffer &framebuffer) { *this = framebuffer; }
+FrameBuffer &FrameBuffer::attachTexture(const GLTexImage2D &tex_image, GLenum attachment) {
+    attach_textures[attachment].createTexture(tex_image);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, attach_textures[attachment].textureId());
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, attachment, attach_textures[attachment].textureId(), 0);
+    return *this;
+}
+
+FrameBuffer &FrameBuffer::attachRenderBuffer(GLenum internalformat, GLenum attachment) {
+    attach_renderbuffer[attachment].createRenderbuffer(_width, _height, internalformat);
+    VernonOpenGLBackend.glFramebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER,
+                                                  attach_renderbuffer[attachment].renderbufferId());
+    return *this;
+}
+
+FrameBuffer &FrameBuffer::build() {
+    if (VernonOpenGLBackend.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        VLogging.getLogger("FrameBuffer").VError("ERROR::FRAMEBUFFER:: Framebuffer is not complete!\n");
+        _complete = false;
+        return *this;
+    }
+    _complete = true;
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
+    return *this;
+}
+
+FrameBuffer::FrameBuffer(const FrameBuffer &framebuffer) : _complete(false) { *this = framebuffer; }
 
 FrameBuffer &FrameBuffer::operator=(const FrameBuffer &framebuffer) {
-    DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id);
-    DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
+    if (_complete)
+        DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
     _width = framebuffer._width;
     _height = framebuffer._height;
-    _texture = framebuffer._texture;
-    renderbuffer_id = framebuffer.renderbuffer_id;
+    _complete = framebuffer._complete;
+    attach_renderbuffer = framebuffer.attach_renderbuffer;
+    attach_textures = framebuffer.attach_textures;
     framebuffer_id = framebuffer.framebuffer_id;
-    DeviceResource<FrameBuffer>::instance().increaseRef(renderbuffer_id);
-    DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
+    if (_complete)
+        DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
     return *this;
 }
 
@@ -58,9 +90,14 @@ void FrameBuffer::resize(int width, int height) {
     if (_width == width && _height == height)
         return;
     // decrease old resource id
-    DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id);
     DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
-    createFramebuffer(width, height);
+    for (auto &texture : attach_textures) {
+        attachTexture(texture.second.texImage(), texture.first);
+    }
+    for (auto &renderbuffer : attach_renderbuffer) {
+        attachRenderBuffer(renderbuffer.second.internalFormat(), renderbuffer.first);
+    }
+    build();
 }
 
 void FrameBuffer::releaseResource(GLuint framebuffer_id) {
@@ -71,10 +108,7 @@ void FrameBuffer::bind() { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER,
 
 void FrameBuffer::unbind() { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 
-FrameBuffer::~FrameBuffer() {
-    DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id);
-    DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
-}
+FrameBuffer::~FrameBuffer() { DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id); }
 
 } // namespace Render
 } // namespace Vernon

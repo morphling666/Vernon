@@ -41,29 +41,7 @@ UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
 
 RenderPass::RenderPass(const std::string_view &name) : pass_name(name) {}
 
-void RenderPass::attachShader(const std::string &vert, const std::string &frag) { shader.shaderInit(vert, frag); }
-
-void RenderPass::allocateVertexBuffer(int vertex_size, int size_per_vertex) {
-    vertex_buffer.resize(vertex_size * size_per_vertex);
-    vertex_num = vertex_size;
-    num_per_vertex = size_per_vertex;
-}
-
-void RenderPass::allocateElementBuffer(int elem_size) { element_buffer.resize(elem_size); }
-
-void RenderPass::commitToVertexBuffer(int slot_id, const UniformAttribute &attr) {
-    vertex_buffer[slot_id * vertex_num] = 0;
-}
-
-void RenderPass::addAttribute(const UniformAttribute &attr) { uniform_attribute[attr.name] = attr; }
-
-void RenderPass::deleteAttribute(const std::string &name) { uniform_attribute.erase(name); }
-
-void RenderPass::commitToElementBuffer(int slot_id, int value) { element_buffer[slot_id] = value; }
-
 void RenderPass::render(Scene *scene) {}
-
-void RenderPass::resourceRelease() {}
 
 EnvironmentPass::EnvironmentPass(const std::string_view &name) : RenderPass(name) {
     std::string vert = vernon_base_dir + "shaders/scene.vert";

@@ -30,6 +30,24 @@ float BRDF::computeDiffuse(Eigen::Vector3f &normal, Geometry::Ray3f &ray) {
     return diffuse;
 }
 
+Scene::Scene(const std::string &name) : _name(name) {
+    if (!name.length())
+        _name = "Scene";
+    renderMode = ENABLE_FACE;
+    enableGlobalIllumination = false;
+    active_camera = nullptr;
+    // use HDR, so use GL_RGBA16F and GL_FLOAT
+    Render::GLTexImage2D tex_image;
+    tex_image.internalformat = GL_RGBA16F;
+    tex_image.format = GL_RGBA;
+    tex_image.type = GL_FLOAT;
+    tex_image.size = {_framebuffer.width(), _framebuffer.height()};
+    // build pattern to intialize framebuffer
+    _framebuffer.attachTexture(tex_image, GL_COLOR_ATTACHMENT0)
+        .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
+        .build();
+}
+
 int Scene::width() const { return _framebuffer.width(); }
 
 int Scene::height() const { return _framebuffer.height(); }
@@ -37,14 +55,14 @@ int Scene::height() const { return _framebuffer.height(); }
 void Scene::resize(int width, int height) { _framebuffer.resize(width, height); }
 
 void Scene::serialize(BinarySerializer &s) {
-    s << scene_name << renderMode;
+    s << _name << renderMode;
     // s << render_view << enableGlobalIllumination;
     // s << objects << object_to_index << current_object_ids;
     // s << cameras << camera_name_to_id << lights << light_name_to_id;
 }
 
 void Scene::deserialize(BinaryDeserializer &s) {
-    s >> scene_name;
+    s >> _name;
     s >> renderMode;
     // s >> render_view;
     // s >> enableGlobalIllumination;

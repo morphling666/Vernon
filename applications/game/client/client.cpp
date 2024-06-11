@@ -70,12 +70,12 @@ Client::Client(const std::string &name)
     win_visual.addImage(Uri{assets_base_dir + "background.jpeg"});
     // header display round and round time remaining
     win_visual.addImage(Uri{assets_base_dir + "header.png"},
-                        Rectangle(Eigen::Vector2f(0.4, 0.0), Eigen::Vector2f(0.6, 0.08)));
+                        Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
     header_hint = Utils::format("Round {} {} Pick Hero", round, timestamp);
     win_visual.addVisualCallback([this](const Painter &painter) {
-        Rectangle header_rect(Eigen::Vector2f(0.45, 0.02), Eigen::Vector2f(0.55, 0.06));
+        Rectangle header_rect(Eigen::Vector2f(45_pct, 2_pct), Eigen::Vector2f(55_pct, 6_pct));
         painter.fillRectText(header_rect, header_hint);
-        Rectangle info_rect(Eigen::Vector2f(0.42, 0.2), Eigen::Vector2f(0.6, 0.26));
+        Rectangle info_rect(Eigen::Vector2f(42_pct, 20_pct), Eigen::Vector2f(60_pct, 26_pct));
         painter.fillRectText(info_rect, "Skill Genres appear in this game");
     });
 
@@ -115,8 +115,8 @@ Client::Client(const std::string &name)
         std::shared_ptr<Button> hero_btn = std::make_shared<Button>(heros[type]->name());
         hero_button[type] = game_window->buildChildElement(hero_btn);
         StyleSheet &btn_sheet = hero_btn->styleSheet();
-        btn_sheet.size = Eigen::Vector2f(0.16, 0.2);
-        btn_sheet.position = Eigen::Vector2f(0.2 + i * 0.225, 0.35);
+        btn_sheet.size = Eigen::Vector2f(16_pct, 20_pct);
+        btn_sheet.position = Eigen::Vector2f(20_pct + i * 22.5_pct, 35_pct);
         hero_btn->addEventHandler<MouseEvent>([hero_btn, type, this](const MouseEvent &event) {
             // button click handle
             // hero_btn->styleSheet().scale = ScaleFactor(1, 1);
@@ -129,24 +129,26 @@ Client::Client(const std::string &name)
             }
         });
         btn_sheet.visual.addImage(Uri{heros_img[type]});
-        btn_sheet.visual.addImage(texture, Rectangle(Eigen::Vector2f(-0.2, -0.2), Eigen::Vector2f(1.2, 1.2)));
+        btn_sheet.visual.addImage(texture,
+                                  Rectangle(Eigen::Vector2f(-20_pct, -20_pct), Eigen::Vector2f(120_pct, 120_pct)));
         btn_sheet.visual.addImage(Uri{genre_img_path[static_cast<SkillGenreType>(i)]},
-                                  Rectangle(Eigen::Vector2f(0.05, 0.05), Eigen::Vector2f(0.2, 0.25)));
-        btn_sheet.visual.addImage(genius_texture, Rectangle(Eigen::Vector2f(0.7, 0.7), Eigen::Vector2f(0.9, 0.96)));
+                                  Rectangle(Eigen::Vector2f(5_pct, 5_pct), Eigen::Vector2f(20_pct, 25_pct)));
+        btn_sheet.visual.addImage(genius_texture,
+                                  Rectangle(Eigen::Vector2f(70_pct, 70_pct), Eigen::Vector2f(90_pct, 96_pct)));
         // hero_btn->addText(it->second->name(), Eigen::Vector2f(0.4, 0.8), Eigen::Vector2f(0.6, 0.2));
     }
     std::shared_ptr<Button> refresh_btn = std::make_shared<Button>("refresh");
     std::shared_ptr<Button> random_btn = std::make_shared<Button>("random");
     // percentage of parent window
-    refresh_btn->styleSheet().position = Eigen::Vector2f(0.375, 0.6);
-    refresh_btn->styleSheet().size = Eigen::Vector2f(0.05, 0.05);
+    refresh_btn->styleSheet().position = Eigen::Vector2f(37.5_pct, 60_pct);
+    refresh_btn->styleSheet().size = Eigen::Vector2f(5_pct, 5_pct);
     refresh_btn->styleSheet().rounding = 5;
 
     // yellow
     // refresh_btn->addColor(Color(255, 255, 0, 255));
     // refresh_btn->addText("Refresh", Eigen::Vector2f(0.1, 0.25), Eigen::Vector2f(0.8, 0.8));
-    random_btn->styleSheet().position = Eigen::Vector2f(0.525, 0.6);
-    random_btn->styleSheet().size = Eigen::Vector2f(0.05, 0.05);
+    random_btn->styleSheet().position = Eigen::Vector2f(52.5_pct, 60_pct);
+    random_btn->styleSheet().size = Eigen::Vector2f(5_pct, 5_pct);
     random_btn->styleSheet().rounding = 5;
     // green color
     // random_btn->addColor(Color(102, 255, 102, 255));
@@ -211,8 +213,10 @@ void Client::sceneSetup() {
     Render::MaterialLibrary::instance().initMaterialLibrary();
     scene = std::make_unique<Scene>();
     scene->initScene();
-    std::unique_ptr<Vernon::PointLight> default_light(
-        new Vernon::PointLight(Eigen::Vector3f(100, 100, 100), Eigen::Vector3f(0, 30, 30)));
+    // std::unique_ptr<Vernon::PointLight> default_light(
+    //     new Vernon::PointLight(Eigen::Vector3f(100, 100, 100), Eigen::Vector3f(0, 30, 30)));
+    std::unique_ptr<DirectionalLight> default_light(
+        new DirectionalLight(Eigen::Vector3f(50, 50, 50), Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0, 100, 100)));
     scene->AddLight(std::move(default_light));
 
     float z_near = 0.1f;
@@ -225,22 +229,22 @@ void Client::sceneSetup() {
 
     scene->setActiveCamera("Default Viewer");
     // setup render pass
-    // std::vector<std::string> faces{
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posx.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negx.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posy.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negy.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posz.jpg",
-    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negz.jpg",
-    // };
     std::array<std::string, 6> faces{
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
+        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posx.jpg",
+        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negx.jpg",
+        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posy.jpg",
+        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negy.jpg",
+        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posz.jpg",
+        Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/negz.jpg",
     };
+    // std::array<std::string, 6> faces{
+    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
+    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
+    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
+    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
+    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
+    //     Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
+    // };
     // Render::RenderPassHandle shadow_pass =
     //     scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
     Render::RenderPassHandle cubemap_pass =
@@ -287,8 +291,8 @@ void Client::skillGenreInit() {
     int i = 0;
     for (auto it = genre_enable.begin(); it != genre_enable.end(); ++it, ++i) {
         SkillGenreType type = it->first;
-        win_visual.addImage(Uri{genre_img_path[type]},
-                            Rectangle(Eigen::Vector2f(0.25 + i * 0.04, 0.25), Eigen::Vector2f(0.275 + i * 0.04, 0.3)));
+        win_visual.addImage(Uri{genre_img_path[type]}, Rectangle(Eigen::Vector2f(25_pct + i * 4_pct, 25_pct),
+                                                                 Eigen::Vector2f(27.5_pct + i * 4_pct, 30_pct)));
     }
 }
 
@@ -296,8 +300,8 @@ void Client::battleInit() {
     std::shared_ptr<Button> shop_btn = std::make_shared<Button>("shop");
     UIElementHandle shop_handle = game_window->buildChildElement(shop_btn);
     StyleSheet &shop_sheet = shop_btn->styleSheet();
-    shop_sheet.size = Eigen::Vector2f(0.08, 0.04);
-    shop_sheet.position = Eigen::Vector2f(0.45, 0.94);
+    shop_sheet.size = Eigen::Vector2f(8_pct, 4_pct);
+    shop_sheet.position = Eigen::Vector2f(45_pct, 94_pct);
 
     std::shared_ptr<Button> refresh_btn = std::make_shared<Button>("refresh");
     std::shared_ptr<Button> random_btn = std::make_shared<Button>("random");
@@ -309,28 +313,32 @@ void Client::battleInit() {
     game_window->buildChildElement(prepare_btn);
     // percentage of parent window
     StyleSheet &refresh_sheet = refresh_btn->styleSheet();
-    refresh_sheet.position = Eigen::Vector2f(0.72, 0.6);
-    refresh_sheet.size = Eigen::Vector2f(0.07, 0.065);
+    refresh_sheet.position = Eigen::Vector2f(72_pct, 60_pct);
+    refresh_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
     refresh_sheet.visual.addImage(Uri{assets_base_dir + "refresh.png"});
-    refresh_sheet.visual.addText(PlainText{"20"}, Rectangle(Eigen::Vector2f(0.74, 0.34), Eigen::Vector2f(1.04, 0.94)));
+    refresh_sheet.visual.addText(PlainText{"20"},
+                                 Rectangle(Eigen::Vector2f(74_pct, 34_pct), Eigen::Vector2f(104_pct, 94_pct)));
 
     StyleSheet &random_sheet = random_btn->styleSheet();
-    random_sheet.position = Eigen::Vector2f(0.72, 0.68);
-    random_sheet.size = Eigen::Vector2f(0.07, 0.065);
+    random_sheet.position = Eigen::Vector2f(72_pct, 68_pct);
+    random_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
     random_sheet.visual.addImage(Uri{assets_base_dir + "random.png"});
-    random_sheet.visual.addText(PlainText{"100"}, Rectangle(Eigen::Vector2f(0.72, 0.34), Eigen::Vector2f(1.04, 0.94)));
+    random_sheet.visual.addText(PlainText{"100"},
+                                Rectangle(Eigen::Vector2f(72_pct, 34_pct), Eigen::Vector2f(104_pct, 94_pct)));
 
     StyleSheet &lock_sheet = lock_btn->styleSheet();
-    lock_sheet.position = Eigen::Vector2f(0.72, 0.76);
-    lock_sheet.size = Eigen::Vector2f(0.07, 0.065);
+    lock_sheet.position = Eigen::Vector2f(72_pct, 76_pct);
+    lock_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
     lock_sheet.visual.addImage(Uri{assets_base_dir + "lock.png"});
-    lock_sheet.visual.addText(PlainText{"lock"}, Rectangle(Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(1.04, 0.94)));
+    lock_sheet.visual.addText(PlainText{"lock"},
+                              Rectangle(Eigen::Vector2f(60_pct, 32_pct), Eigen::Vector2f(104_pct, 94_pct)));
 
     StyleSheet &prepare_sheet = prepare_btn->styleSheet();
-    prepare_sheet.position = Eigen::Vector2f(0.72, 0.84);
-    prepare_sheet.size = Eigen::Vector2f(0.07, 0.065);
+    prepare_sheet.position = Eigen::Vector2f(72_pct, 84_pct);
+    prepare_sheet.size = Eigen::Vector2f(7_pct, 6.5_pct);
     prepare_sheet.visual.addImage(Uri{assets_base_dir + "prepare.png"});
-    prepare_sheet.visual.addText(PlainText{"prep"}, Rectangle(Eigen::Vector2f(0.6, 0.32), Eigen::Vector2f(1.04, 0.94)));
+    prepare_sheet.visual.addText(PlainText{"prep"},
+                                 Rectangle(Eigen::Vector2f(60_pct, 32_pct), Eigen::Vector2f(104_pct, 94_pct)));
     prepare_btn->addEventHandler<MouseEvent>([this](const MouseEvent &event) {
         if (event.buttons() == LeftButton && event.action() == MousePress) {
             _player->prepare() = true;
@@ -364,20 +372,20 @@ void Client::battleInit() {
         SkillGenreType type = it->first;
         Rectangle rect;
         if (it->second) {
-            Eigen::Vector2f min_v = Eigen::Vector2f(0.97, 0.086 + enable_idx * 0.04);
-            Eigen::Vector2f max_v = min_v + Eigen::Vector2f(0.016, 0.03);
+            Eigen::Vector2f min_v = Eigen::Vector2f(97_pct, 8.6_pct + enable_idx * 4_pct);
+            Eigen::Vector2f max_v = min_v + Eigen::Vector2f(1.6_pct, 3_pct);
             rect.aabb.buildBox(min_v, max_v);
             ++enable_idx;
         } else {
-            Eigen::Vector2f min_v = Eigen::Vector2f(0.9 + disable_idx * 0.02, 0.02);
-            Eigen::Vector2f max_v = min_v + Eigen::Vector2f(0.016, 0.03);
+            Eigen::Vector2f min_v = Eigen::Vector2f(90_pct + disable_idx * 2_pct, 2_pct);
+            Eigen::Vector2f max_v = min_v + Eigen::Vector2f(1.6_pct, 3_pct);
             rect.aabb.buildBox(min_v, max_v);
             ++disable_idx;
         }
         game_window->styleSheet().visual.addImage(Uri{genre_img_path[type]}, rect);
     }
-    game_window->styleSheet().visual.addText(PlainText{"Lv 1"},
-                                             Rectangle(Eigen::Vector2f(0.96, 0.06), Eigen::Vector2f(0.986, 0.09)));
+    game_window->styleSheet().visual.addText(
+        PlainText{"Lv 1"}, Rectangle(Eigen::Vector2f(96_pct, 6_pct), Eigen::Vector2f(98.6_pct, 9_pct)));
     int card_num = cur_cards.size();
     Utils::println("card num={}", card_num);
     for (int i = 0; i < cur_cards.size(); ++i) {
@@ -393,10 +401,11 @@ void Client::battleInit() {
         });
         game_window->buildChildElement(card);
         StyleSheet &card_sheet = card->styleSheet();
-        card_sheet.size = Eigen::Vector2f(0.1, 0.24);
-        card_sheet.position = Eigen::Vector2f(0.6 + (i - (card_num + 1) / 2) * 0.15, 0.6);
+        card_sheet.size = Eigen::Vector2f(10_pct, 24_pct);
+        card_sheet.position = Eigen::Vector2f(60_pct + (i - (card_num + 1) / 2) * 15_pct, 60_pct);
         card_sheet.visual.addColor(Color4(100, 100, 100, 255));
-        card_sheet.visual.addText(PlainText{"100"}, Rectangle(Eigen::Vector2f(0.4, 1.1), Eigen::Vector2f(0.9, 1.2)));
+        card_sheet.visual.addText(PlainText{"100"},
+                                  Rectangle(Eigen::Vector2f(40_pct, 110_pct), Eigen::Vector2f(90_pct, 120_pct)));
     }
 }
 
@@ -502,16 +511,19 @@ void Client::battle() {
         }
         // draw player healthbar
         float ratio1 = (float)frame.results.player_hp / 1000;
-        painter.fillRectColor(Rectangle(Eigen::Vector2f(0.4, 0.48), Eigen::Vector2f(0.6, 0.52)), Color4(0, 0, 0, 255));
-        painter.fillRectColor(Rectangle(Eigen::Vector2f(0.42, 0.49), Eigen::Vector2f(0.42 + ratio1 * 0.07, 0.51)),
-                              Color4(255, 0, 0, 255));
-        painter.fillRectText(Rectangle(Eigen::Vector2f(0.42, 0.49), Eigen::Vector2f(0.49, 0.51)),
+        painter.fillRectColor(Rectangle(Eigen::Vector2f(40_pct, 48_pct), Eigen::Vector2f(60_pct, 52_pct)),
+                              Color4(0, 0, 0, 255));
+        painter.fillRectColor(
+            Rectangle(Eigen::Vector2f(42_pct, 49_pct), Eigen::Vector2f(42_pct + ratio1 * 7_pct, 51_pct)),
+            Color4(255, 0, 0, 255));
+        painter.fillRectText(Rectangle(Eigen::Vector2f(42_pct, 49_pct), Eigen::Vector2f(49_pct, 51_pct)),
                              Utils::format("{} / {}", frame.results.player_hp, 1000));
         // draw enermy healthbar
         float ratio2 = (float)frame.results.other_hp / 1000;
-        painter.fillRectColor(Rectangle(Eigen::Vector2f(0.51, 0.49), Eigen::Vector2f(0.51 + ratio2 * 0.07, 0.51)),
-                              Color4(255, 0, 0, 255));
-        painter.fillRectText(Rectangle(Eigen::Vector2f(0.51, 0.49), Eigen::Vector2f(0.58, 0.51)),
+        painter.fillRectColor(
+            Rectangle(Eigen::Vector2f(51_pct, 49_pct), Eigen::Vector2f(51_pct + ratio2 * 7_pct, 51_pct)),
+            Color4(255, 0, 0, 255));
+        painter.fillRectText(Rectangle(Eigen::Vector2f(51_pct, 49_pct), Eigen::Vector2f(58_pct, 51_pct)),
                              Utils::format("{} / {}", frame.results.other_hp, 1000));
     });
     Utils::println("tick start");
@@ -542,8 +554,8 @@ BattleLogicFrame Client::logicFrameLerp(float t, BattleLogicFrame &prev, BattleL
 }
 
 void Client::roundBegin() {
-    game_window->styleSheet().visual.addImage(Uri{assets_base_dir + "header.png"},
-                                              Rectangle(Eigen::Vector2f(0.4, 0.0), Eigen::Vector2f(0.6, 0.08)));
+    game_window->styleSheet().visual.addImage(
+        Uri{assets_base_dir + "header.png"}, Rectangle(Eigen::Vector2f(40_pct, 0_pct), Eigen::Vector2f(60_pct, 8_pct)));
     game_window->styleSheet().visual.addVisualCallback([this](const Painter &painter) {
         // std::cout<<"elapse:"<<prepare_tick.elapsed().count() << std::endl;
         if (fsm.currentState() == PrepareState) {
@@ -557,7 +569,7 @@ void Client::roundBegin() {
                 remain = 0;
             header_hint = Utils::format("Round {} {} Fight", round, remain);
         }
-        Rectangle header_rect(Eigen::Vector2f(0.45, 0.02), Eigen::Vector2f(0.55, 0.06));
+        Rectangle header_rect(Eigen::Vector2f(45_pct, 2_pct), Eigen::Vector2f(55_pct, 6_pct));
         painter.fillRectText(header_rect, header_hint);
     });
     round += 1;
@@ -570,13 +582,14 @@ GameState Client::gameStart() {
         float height = event.new_size.y();
         PerspectiveCamera *camera = dynamic_cast<PerspectiveCamera *>(scene->getCamera());
         camera->setPerspective(45, width, height, 0.1f, 1000.0f);
-        scene->resize(event.new_size.x(), event.new_size.y());
+        Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
+        scene->resize(resolution.x(), resolution.y());
     });
     game_window->styleSheet().visual.addVisualCallback([this](const Painter &painter) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene->framebuffer().texture());
+        painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
     });
     battleInit();
     roundBegin();

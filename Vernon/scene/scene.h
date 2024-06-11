@@ -22,13 +22,8 @@ enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 class Scene {
 public:
-    Scene() {
-        renderMode = ENABLE_FACE;
-        enableGlobalIllumination = false;
-        active_camera = nullptr;
-    }
-    std::string &name() { return scene_name; }
-    const std::string &name() const { return scene_name; }
+    Scene(const std::string &name = "");
+    const std::string &name() const { return _name; }
     int width() const;
     int height() const;
     const Render::FrameBuffer &framebuffer() const { return _framebuffer; }
@@ -174,6 +169,7 @@ public:
     std::unique_ptr<Robotics::Robot> robot;
 
 private:
+    std::string _name;
     int renderMode;
     bool enableGlobalIllumination;
 
@@ -196,7 +192,6 @@ private:
     std::unique_ptr<Terrain> terrain;
     // tetra
     std::unique_ptr<Geometry::Delaunay::Delaunay3D> tetra;
-    std::string scene_name;
     // <id, camera>
     std::unordered_map<int, std::unique_ptr<Camera>> cameras;
     // <name, id>
