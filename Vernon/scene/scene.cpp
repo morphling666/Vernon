@@ -41,6 +41,9 @@ Scene::Scene(const std::string &name) : _name(name) {
     tex_image.internalformat = GL_RGBA16F;
     tex_image.format = GL_RGBA;
     tex_image.type = GL_FLOAT;
+    // tex_image.internalformat = GL_RGBA;
+    // tex_image.format = GL_RGBA;
+    // tex_image.type = GL_UNSIGNED_BYTE;
     tex_image.size = {_framebuffer.width(), _framebuffer.height()};
     // build pattern to intialize framebuffer
     _framebuffer.attachTexture(tex_image, GL_COLOR_ATTACHMENT0)
@@ -387,8 +390,13 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
-    VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
     _framebuffer.bind();
+    VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
+    VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+    VernonOpenGLBackend.glEnable(GL_BLEND);
+    VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
+    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     faceCulling(active_camera->getViewField());
     render_graph.render(this);
     if (terrain)

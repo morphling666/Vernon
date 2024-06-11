@@ -300,16 +300,6 @@ vec3 physicalBasedRender(void) {
     vec3 Lo = vec3(0.0);
     vec3 L = vec3(0, 0, -1);
     vec3 radiance = vec3(1.0);
-//    if(lightType == POINT_LIGHT) {
-//        vec3 light_dir = lightPos - outPos;
-//        L = normalize(light_dir);
-//        float r_square = dot(light_dir, light_dir);
-//        radiance = intensity / r_square;
-//    }
-//    else if(lightType == DIRECTIONAL_LIGHT) {
-//        L = normalize(-lightDir);
-//        radiance = lightRadiance;
-//    }
     if (lightType == POINT_LIGHT) {
         vec3 light_dir = lightPos - outPos;
         L = normalize(light_dir);

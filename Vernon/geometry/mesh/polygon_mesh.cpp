@@ -325,8 +325,7 @@ void PolygonMesh::applyMaterial(const std::shared_ptr<Render::Material> &materia
 
 void PolygonMesh::resetMaterial() {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        // it->second.material = MaterialFactory::material_library["VernonDefaultMaterial"];
-        it->second.material = Render::MaterialLibrary::instance().getMaterial("VernonDefaultMaterial");
+        it->second.material = Render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
     }
 }
 

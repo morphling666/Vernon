@@ -155,6 +155,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/draw.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/ssao.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/bloom.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_pass.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/material.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/pbr_precompute.h
@@ -169,6 +170,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/draw.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/prt.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/bloom.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_pass.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/ssao.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/material.cpp

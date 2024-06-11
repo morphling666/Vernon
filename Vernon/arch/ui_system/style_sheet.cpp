@@ -18,7 +18,7 @@ int VisualEffect::addImage(const Image &image, const Rectangle &rect, int z_inde
         texture = std::get<Render::Texture2D>(image);
     } else if (std::holds_alternative<Uri>(image)) {
         assert(!texture.valid());
-        texture.createTexture(std::get<Uri>(image).path, GL_RGBA, GL_UNSIGNED_BYTE);
+        texture.createTexture(std::get<Uri>(image).path);
     } else {
         Utils::println("unkonw image");
         return -1;
