@@ -196,4 +196,10 @@ void main() {
     FragData[2] = vec4(N, 1.0);
     FragData[3] = vec4(vec3(visibility), 1.0);
     FragData[4] = outPos;
+    // check whether fragment output is higher than threshold, if so output as brightness color
+    // float brightness = dot(kd, vec3(0.2126, 0.7152, 0.0722));
+    // if(brightness > 1.0)
+    //     FragData[5] = vec4(kd, 1.0);
+    // else
+    //     FragData[5] = vec4(0.0, 0.0, 0.0, 1.0);
 }

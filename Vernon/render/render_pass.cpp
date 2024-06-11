@@ -11,7 +11,7 @@ namespace Render {
 Sampler2D::Sampler2D(const std::string &path) {
     tex_name = path;
     sampler = -1;
-    texture.createTexture(path, GL_RGB, GL_UNSIGNED_BYTE);
+    texture.createTexture(path);
 }
 
 UniformAttribute::UniformAttribute() {}

@@ -122,10 +122,10 @@ void Material::setShader(const std::string &mat_shader) {
                       vernon_base_dir + "shaders/customed_material.frag");
     std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
     // string name = vernon_base_dir + "models/pbr/GGX_E_LUT.png";
-    basicEmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
+    basicEmuTexture.createTexture(name, true);
     name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     // name = vernon_base_dir + "models/pbr/GGX_Eavg_LUT.png";
-    basicEavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
+    basicEavgTexture.createTexture(name, true);
 }
 
 void Material::loadUniformData() {
@@ -345,9 +345,9 @@ PBRMaterial::PBRMaterial() {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
-    EmuTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
+    EmuTexture.createTexture(name, true);
     name = vernon_base_dir + "assets/models/pbr/Eavg.png";
-    EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
+    EavgTexture.createTexture(name, true);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
     diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
@@ -361,7 +361,7 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     emissive_factor.setZero();
     std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
     name = vernon_base_dir + "assets/models/pbr/Eavg.png";
-    EavgTexture.createTexture(name, GL_RGB, GL_UNSIGNED_BYTE);
+    EavgTexture.createTexture(name, true);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
     diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
@@ -452,8 +452,8 @@ std::shared_ptr<Material> MaterialLibrary::getMaterial(const std::string &name) 
 }
 
 void MaterialLibrary::initMaterialLibrary() {
-    material_library["VernonDefaultMaterial"] = std::make_shared<BlinnPhongMaterial>();
-    material_library["VernonDefaultPBRMaterial"] = std::make_shared<PBRMaterial>();
+    material_library["DefaultBlinnPhongMaterial"] = std::make_shared<BlinnPhongMaterial>();
+    material_library["DefaultPBRMaterial"] = std::make_shared<PBRMaterial>();
 }
 
 MaterialLibrary::~MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }

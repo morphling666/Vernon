@@ -91,11 +91,11 @@ public:
     void setIllumModel(int illumin) { illum = illumin; }
     void setDiffuseMap(const std::string &filename) {
         map_Kd = filename;
-        diffuseTexture.createTexture(map_Kd, GL_RGB, GL_UNSIGNED_BYTE);
+        diffuseTexture.createTexture(map_Kd, true);
     }
     void setSpecularMap(const std::string &filename) {
         map_Ks = filename;
-        specularTexture.createTexture(map_Ks, GL_RGB, GL_UNSIGNED_BYTE);
+        specularTexture.createTexture(map_Ks, true);
     }
     ~BlinnPhongMaterial() {}
     // color of the surface under diffuse lighting.
@@ -147,8 +147,8 @@ public:
     PBRMaterial(const PBRMaterial &material);
     PBRMaterial &operator=(const PBRMaterial &material);
     void loadUniformData() override;
-    void setAlbedoMap(const std::string &filename) { diffuseTexture.createTexture(filename, GL_RGB, GL_UNSIGNED_BYTE); }
-    void setNormalMap(const std::string &filename) { normalTexture.createTexture(filename, GL_RGB, GL_UNSIGNED_BYTE); }
+    void setAlbedoMap(const std::string &filename) { diffuseTexture.createTexture(filename, true); }
+    void setNormalMap(const std::string &filename) { normalTexture.createTexture(filename, true); }
     float &getRoughness() { return roughness; }
     float &getMetallic() { return metallic; }
 

@@ -12,7 +12,7 @@ void MouseCursor::resize(float width, float height) {
 }
 
 void MouseCursor::loadImage(const std::string &img_path) {
-    _texture.createTexture(img_path, GL_RGBA, GL_UNSIGNED_BYTE);
+    _texture.createTexture(img_path);
     Utils::println("cursor texture id={}", _texture.textureId());
 }
 
