@@ -157,25 +157,41 @@ public:
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(const std::string &texture_path, GLenum format, GLenum type) {
+    void createTexture(const std::string &texture_path, bool flip = false) {
         cv::Mat img = imread(texture_path, cv::IMREAD_UNCHANGED);
-        if (img.channels() == 3) {
-            format = GL_BGR;
+        if (img.channels() == 1) {
+            tex_image.format = GL_RED;
+        } else if (img.channels() == 2) {
+            tex_image.format = GL_RG;
+        } else if (img.channels() == 3) {
+            tex_image.format = GL_BGR;
         } else if (img.channels() == 4) {
-            format = GL_BGRA;
+            tex_image.format = GL_BGRA;
         }
-        tex_image.format = format;
+        if (flip)
+            cv::flip(img, img, 0);
         tex_image.size = {img.cols, img.rows};
         releaseTexture();
         create_texture(img.data);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(uint8_t *data, size_t data_bytes, GLenum format, GLenum type) {
+    void createTexture(uint8_t *data, size_t data_bytes, bool flip = false) {
         std::vector<uint8_t> img_data(data, data + data_bytes);
-        cv::Mat img = cv::imdecode(cv::Mat(img_data), cv::IMREAD_COLOR);
-        cvtColor(img, img, cv::COLOR_BGR2RGB);
-        tex_image.format = format;
+        cv::Mat img = cv::imdecode(cv::Mat(img_data), cv::IMREAD_UNCHANGED);
+        if (img.channels() == 1) {
+            tex_image.format = GL_RED;
+        } else if (img.channels() == 2) {
+            tex_image.format = GL_RG;
+        } else if (img.channels() == 3) {
+            tex_image.format = GL_BGR;
+        } else if (img.channels() == 4) {
+            tex_image.format = GL_BGRA;
+        }
+        if (flip)
+            cv::flip(img, img, 0);
+        // cvtColor(img, img, cv::COLOR_BGR2RGB);
+        // tex_image.format = format;
         tex_image.size = {img.cols, img.rows};
         releaseTexture();
         create_texture(img.data);
@@ -191,24 +207,18 @@ public:
         }
         tex_image.size = {img.cols, img.rows};
         tex_image.format = format;
-        // GLsizei width = img.cols;
-        // GLsizei height = img.rows;
-        // data_format = format;
-        // data_type = GL_UNSIGNED_BYTE;
         releaseTexture();
         create_texture(img.data);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
-    void createTexture(const std::string &texture_path, GLenum format, GLenum type,
-                       std::vector<GLTextureParameter> &params) {
+    void createTexture(const std::string &texture_path, std::vector<GLTextureParameter> &params, bool flip = false) {
         param_list = params;
-        createTexture(texture_path, format, type);
+        createTexture(texture_path, flip);
     }
-    void createTexture(uint8_t *data, size_t data_bytes, GLenum format, GLenum type,
-                       std::vector<GLTextureParameter> &params) {
+    void createTexture(uint8_t *data, size_t data_bytes, std::vector<GLTextureParameter> &params, bool flip = false) {
         param_list = params;
-        createTexture(data, data_bytes, format, type);
+        createTexture(data, data_bytes, flip);
     }
     void bindTexture(GLenum sampler_targe) const {
         if (_valid) {
