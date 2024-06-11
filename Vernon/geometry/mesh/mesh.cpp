@@ -28,7 +28,9 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
 
 MeshGroup::MeshGroup() {}
 
-MaterialGroup::MaterialGroup() { material = Render::MaterialLibrary::instance().getMaterial("VernonDefaultMaterial"); }
+MaterialGroup::MaterialGroup() {
+    material = Render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
+}
 
 MaterialGroup::MaterialGroup(const MaterialGroup &mg) { *this = mg; }
 

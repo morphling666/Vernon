@@ -66,6 +66,7 @@ Client::Client(const std::string &name)
     UIElementHandle hero_pick_window = buildWindow(game_window, dock_space);
     mouse_cursor.loadImage(assets_base_dir + "cursor/cursor.png");
     VisualEffect &win_visual = game_window->styleSheet().visual;
+
     // backgroud image
     win_visual.addImage(Uri{assets_base_dir + "background.jpeg"});
     // header display round and round time remaining
@@ -104,10 +105,10 @@ Client::Client(const std::string &name)
     genre_img_path[SkillGenreType::PENETRATE] = assets_base_dir + "genre/hurt_style.png";
     // avart image
     Render::Texture2D texture;
-    texture.createTexture(assets_base_dir + "avatar_frame.png", GL_RGBA, GL_UNSIGNED_BYTE);
+    texture.createTexture(assets_base_dir + "avatar_frame.png");
     // genius image
     Render::Texture2D genius_texture;
-    genius_texture.createTexture(assets_base_dir + "genius.png", GL_RGBA, GL_UNSIGNED_BYTE);
+    genius_texture.createTexture(assets_base_dir + "genius.png");
     Utils::println("create genius texture={}", genius_texture.textureId());
     int i = 0;
     for (auto it = heros.begin(); it != heros.end(); ++it, ++i) {
@@ -216,14 +217,14 @@ void Client::sceneSetup() {
     // std::unique_ptr<Vernon::PointLight> default_light(
     //     new Vernon::PointLight(Eigen::Vector3f(100, 100, 100), Eigen::Vector3f(0, 30, 30)));
     std::unique_ptr<DirectionalLight> default_light(
-        new DirectionalLight(Eigen::Vector3f(50, 50, 50), Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0, 100, 100)));
+        new DirectionalLight(Eigen::Vector3f(0.5, 0.5, 0.5), Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0, 100, 100)));
     scene->AddLight(std::move(default_light));
 
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
     std::unique_ptr<Vernon::PerspectiveCamera> default_camera = std::make_unique<Vernon::PerspectiveCamera>(
-        Eigen::Vector3f(0.0f, 0.2f, 2.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0, 1, 0));
+        Eigen::Vector3f(0.0f, 2.0f, 10.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0, 1, 0));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     scene->addCamera(std::move(default_camera), "Default Viewer");
 
@@ -251,13 +252,16 @@ void Client::sceneSetup() {
         scene->render_graph.buildPass<Vernon::Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     Render::RenderPassHandle forward_pass =
         scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass>("forward_pass");
-    // scene->render_graph.addDependency(shadow_pass, cubemap_pass);
+    // scene->render_graph.addDependency(shadow_pass, forward_pass);
     scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
 
     // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
     // scene->addObject(std::make_shared<Geometry::Object>(arrow));
-    scene->addObject(std::make_shared<Geometry::Object>(std::make_shared<Geometry::Plane>()));
+    // scene->addObject(std::make_shared<Geometry::Object>(std::make_shared<Geometry::PolygonMesh>(vernon_base_dir +
+    // "assets/models/floor/floor.obj")));
+    scene->addObject(std::make_shared<Geometry::Object>(
+        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
     // load gltf scene
     // GLTF gltf;
     // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";

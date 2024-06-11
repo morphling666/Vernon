@@ -1,5 +1,6 @@
 #include "mesh_render_pass.h"
 #include "backends/OpenGL/opengl_impl.h"
+#include "logger/logger.h"
 #include "scene/scene.h"
 
 namespace Vernon {
@@ -393,7 +394,7 @@ void MeshRenderPass::render(Scene *scene) {
 }
 
 void MeshRenderPass::renderFace(Scene *scene) {
-    return renderFlattenFace(scene);
+    // return renderFlattenFace(scene);
     Camera *camera = scene->getCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &l : scene->getLight()) {
