@@ -1,13 +1,14 @@
 #ifndef RENDER_H
 #define RENDER_H
 
-#include <any>
-#include <eigen3/Eigen/Eigen>
-
 #include "gbuffer.h"
 #include "reflection/reflection.h"
 #include "render/prt.h"
 #include "shader.h"
+#include "utils/resource.h"
+
+#include <any>
+#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 
@@ -55,33 +56,17 @@ struct VertexAttribute {
 enum RenderStatus { RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND };
 typedef int RenderPassHandle;
 
+class RenderContext : public Utils::DynmaicResource {};
+
 class RenderPass {
 public:
     RenderPass(const std::string_view &name);
-    std::string_view &name() { return pass_name; }
-    void attachShader(const std::string &vert, const std::string &frag);
-    void allocateVertexBuffer(int vertex_size, int size_per_vertex);
-    void allocateElementBuffer(int elem_size);
-    void commitToVertexBuffer(int slot_id, const UniformAttribute &attr);
-    void addAttribute(const UniformAttribute &attr);
-    void deleteAttribute(const std::string &name);
-    void commitToElementBuffer(int slot_id, int value);
+    const std::string_view &name() const { return pass_name; }
     virtual void render(Scene *scene);
-    virtual void resourceRelease();
     virtual ~RenderPass() {}
 
 protected:
-    Shader shader;
     std::string_view pass_name;
-    std::unordered_map<std::string, UniformAttribute> uniform_attribute;
-    std::vector<VertexAttribute> vertex_attribute;
-    std::vector<float> vertex_buffer;
-    std::vector<int> element_buffer;
-    int vertex_num;
-    int num_per_vertex;
-    RenderStatus status;
-    std::string node_name;
-    int index;
 };
 
 class ObjectRenderPass : public RenderPass {
@@ -95,6 +80,7 @@ public:
     void render(Scene *scene) override;
 
 private:
+    Shader shader;
     std::vector<int> center_lines_element_id;
     std::vector<float> lines_buffer;
     std::vector<int> lines_element_id;
@@ -107,6 +93,7 @@ public:
     void render(Scene *scene) override;
 
 protected:
+    Shader shader;
     TextureCubeMap texture;
     PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
@@ -143,6 +130,7 @@ protected:
     int resolution_height;
     int cascaded_slice;
     GLuint shadowmap_framebuffer;
+    Shader shader;
     std::vector<GLuint> shadow_texture;
 };
 
@@ -158,6 +146,7 @@ protected:
     int resolution_height;
     GLuint shadow_texture;
     GLuint gbuffer_framebuffer;
+    Shader shader;
     GBuffer gbuffer;
 };
 
