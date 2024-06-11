@@ -19,6 +19,19 @@ struct GLTextureParameter {
     GLint parameter;
 };
 
+template <int DIM> struct GLTexImage {
+    GLint level = 0;
+    GLint internalformat = GL_RGBA;
+    std::array<GLsizei, DIM> size;
+    GLint border = 0;
+    GLenum format = GL_RGB;
+    GLenum type = GL_UNSIGNED_BYTE;
+};
+
+using GLTexImage1D = GLTexImage<1>;
+using GLTexImage2D = GLTexImage<2>;
+using GLTexImage3D = GLTexImage<3>;
+
 class VirtualTexture {
 public:
     static VirtualTexture &instance() {
@@ -55,7 +68,8 @@ public:
                     VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage1D(texture_target, 0, data_format, size[0], 0, data_format, data_type,
+                VernonOpenGLBackend.glTexImage1D(texture_target, tex_image.level, tex_image.internalformat,
+                                                 tex_image.size[0], tex_image.border, tex_image.format, tex_image.type,
                                                  texture_data);
                 VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
@@ -67,7 +81,7 @@ public:
                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_2D;
-            create_texture = [this](const std::array<GLsizei, DIM> &size, void *texture_data) {
+            create_texture = [this](void *texture_data) {
                 VernonOpenGLBackend.glGenTextures(1, &texture_id);
                 VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
@@ -75,8 +89,9 @@ public:
                     VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage2D(texture_target, 0, GL_RGBA, size[0], size[1], 0, data_format,
-                                                 data_type, texture_data);
+                VernonOpenGLBackend.glTexImage2D(texture_target, tex_image.level, tex_image.internalformat,
+                                                 tex_image.size[0], tex_image.size[1], tex_image.border,
+                                                 tex_image.format, tex_image.type, texture_data);
                 VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
                 VernonOpenGLBackend.glBindTexture(texture_target, 0);
@@ -88,7 +103,7 @@ public:
                           {GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR},
                           {GL_TEXTURE_MAG_FILTER, GL_LINEAR}};
             texture_target = GL_TEXTURE_3D;
-            create_texture = [this](const std::array<GLsizei, DIM> &size, void *texture_data) {
+            create_texture = [this](void *texture_data) {
                 VernonOpenGLBackend.glGenTextures(1, &texture_id);
                 VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
 
@@ -96,8 +111,9 @@ public:
                     VernonOpenGLBackend.glTexParameteri(texture_target, param.parameter_name, param.parameter);
                 }
 
-                VernonOpenGLBackend.glTexImage3D(texture_target, 0, data_format, size[0], size[1], size[2], 0,
-                                                 data_format, data_type, texture_data);
+                VernonOpenGLBackend.glTexImage3D(texture_target, tex_image.level, tex_image.internalformat,
+                                                 tex_image.size[0], tex_image.size[1], tex_image.size[2],
+                                                 tex_image.border, tex_image.format, tex_image.type, texture_data);
                 VernonOpenGLBackend.glGenerateMipmap(texture_target);
                 // restore texture status
                 VernonOpenGLBackend.glBindTexture(texture_target, 0);
@@ -116,17 +132,17 @@ public:
         texture_target = texture.texture_target;
         create_texture = texture.create_texture;
         param_list = texture.param_list;
-        data_format = texture.data_format;
-        data_type = texture.data_type;
+        tex_image = texture.tex_image;
+        // data_format = texture.data_format;
+        // data_type = texture.data_type;
         if (_valid)
             VirtualTexture::instance().increaseTextureRef(texture_id);
         return *this;
     }
-    void createTexture(const std::array<GLsizei, DIM> &texture_size, GLenum format, GLenum type) {
-        data_format = format;
-        data_type = type;
+    void createTexture(const GLTexImage<DIM> &tex_img) {
+        tex_image = tex_img;
         releaseTexture();
-        create_texture(texture_size, NULL);
+        create_texture(NULL);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
@@ -135,10 +151,9 @@ public:
                                    static_cast<uint8_t>(color.z() * 255), 255};
 
         cv::Mat img = cv::Mat(1, 1, CV_8U, single_color);
-        data_format = GL_RGB;
-        data_type = GL_UNSIGNED_BYTE;
+        tex_image.size = {1, 1};
         releaseTexture();
-        create_texture({1, 1}, img.data);
+        create_texture(img.data);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
@@ -149,18 +164,10 @@ public:
         } else if (img.channels() == 4) {
             format = GL_BGRA;
         }
-        // cv::cvtColor(img, img, cv::COLOR_BGRA2RGBA);
-        GLsizei width = img.cols;
-        GLsizei height = img.rows;
-        // for (int i = 0; i < height / 2; ++i) {
-        //     cv::Mat tmp = img.row(i).clone();
-        //     img.row(i) = img.row(height - 1 - i) + 0;
-        //     img.row(height - 1 - i) = tmp + 0;
-        // }
-        data_format = format;
-        data_type = type;
+        tex_image.format = format;
+        tex_image.size = {img.cols, img.rows};
         releaseTexture();
-        create_texture({width, height}, img.data);
+        create_texture(img.data);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
@@ -168,12 +175,10 @@ public:
         std::vector<uint8_t> img_data(data, data + data_bytes);
         cv::Mat img = cv::imdecode(cv::Mat(img_data), cv::IMREAD_COLOR);
         cvtColor(img, img, cv::COLOR_BGR2RGB);
-        GLsizei width = img.cols;
-        GLsizei height = img.rows;
-        data_format = format;
-        data_type = type;
+        tex_image.format = format;
+        tex_image.size = {img.cols, img.rows};
         releaseTexture();
-        create_texture({width, height}, img.data);
+        create_texture(img.data);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
@@ -184,12 +189,14 @@ public:
         } else if (img.channels() == 4) {
             format = GL_BGRA;
         }
-        GLsizei width = img.cols;
-        GLsizei height = img.rows;
-        data_format = format;
-        data_type = GL_UNSIGNED_BYTE;
+        tex_image.size = {img.cols, img.rows};
+        tex_image.format = format;
+        // GLsizei width = img.cols;
+        // GLsizei height = img.rows;
+        // data_format = format;
+        // data_type = GL_UNSIGNED_BYTE;
         releaseTexture();
-        create_texture({width, height}, img.data);
+        create_texture(img.data);
         _valid = true;
         VirtualTexture::instance().increaseTextureRef(texture_id);
     }
@@ -203,7 +210,7 @@ public:
         param_list = params;
         createTexture(data, data_bytes, format, type);
     }
-    void bindTexture(GLenum sampler_targe) {
+    void bindTexture(GLenum sampler_targe) const {
         if (_valid) {
             // printf("bind texture id %d\n", texture_id);
             VernonOpenGLBackend.glActiveTexture(sampler_targe);
@@ -223,6 +230,7 @@ public:
     }
     bool valid() const { return _valid; }
     GLuint textureId() const { return texture_id; }
+    const GLTexImage<DIM> &texImage() const { return tex_image; }
     virtual ~Texture() { releaseTexture(); }
 
 protected:
@@ -232,9 +240,10 @@ protected:
     std::vector<GLTextureParameter> param_list;
 
 private:
-    std::function<void(const std::array<GLsizei, DIM> &, void *)> create_texture;
-    GLenum data_format;
-    GLenum data_type;
+    std::function<void(void *)> create_texture;
+    GLTexImage<DIM> tex_image;
+    // GLenum data_format;
+    // GLenum data_type;
 };
 
 using Texture1D = Texture<1>;

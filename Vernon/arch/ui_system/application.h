@@ -52,6 +52,7 @@ public:
         }
         return child;
     }
+    const Eigen::Vector2f &dpi() const { return _dpi; }
     int width() const;
     int height() const;
     void addPresentSystem(std::function<void()> present_func) { present_pass = present_func; }
@@ -113,6 +114,7 @@ private:
     std::function<void()> ui_elem_loader;
     std::function<void()> present_pass;
     std::atomic<bool> reload;
+    Eigen::Vector2f _dpi;
 };
 
 } // namespace Vernon

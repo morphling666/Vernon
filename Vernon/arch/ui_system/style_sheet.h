@@ -13,10 +13,19 @@
 
 namespace Vernon {
 
+// User-defined literal for percentages
+inline constexpr double operator"" _px(long double value) { return value; }
+
+inline constexpr double operator"" _px(unsigned long long value) { return value; }
+
+inline constexpr double operator"" _pct(long double value) { return value / 100.0; }
+
+inline constexpr double operator"" _pct(unsigned long long value) { return static_cast<double>(value) / 100.0; }
+
 template <int Dim> using Color = Eigen::Vector<int, Dim>;
 struct Rectangle {
-    Rectangle(const Eigen::Vector2f &v_min = Eigen::Vector2f(0, 0),
-              const Eigen::Vector2f &v_max = Eigen::Vector2f(1, 1), float round = 0.f)
+    Rectangle(const Eigen::Vector2f &v_min = Eigen::Vector2f(0_pct, 0_pct),
+              const Eigen::Vector2f &v_max = Eigen::Vector2f(100_pct, 100_pct), float round = 0.f)
         : aabb(v_min, v_max), uv_min(Eigen::Vector2f(0, 0)), uv_max(Eigen::Vector2f(1, 1)), rounding(round) {}
     Geometry::BoundBox2f aabb;
     float rounding;
@@ -29,6 +38,11 @@ using Position = Eigen::Vector2f;
 
 using Color3 = Color<3>;
 using Color4 = Color<4>;
+
+struct Font {
+    Color4 color;
+    float size;
+};
 
 struct MultiColor {
     Color4 up_left;
@@ -123,7 +137,7 @@ struct StyleSheet {
     StyleSheet() {
         size_policy = SizePolicy::Relative;
         rounding = 0.0;
-        border_width = 1.0;
+        border_width = 0.0;
         visible = true;
     }
     /// background color, be pure color or texture or image path
