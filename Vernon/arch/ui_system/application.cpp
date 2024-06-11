@@ -21,7 +21,7 @@
 namespace Vernon {
 
 Application::Application(const std::string name, int width, int height)
-    : max_alloc_handle(0), mouse_cursor(40, 40), reload(true) {
+    : max_alloc_handle(0), mouse_cursor(40, 40), reload(true), _dpi(1, 1) {
     // root window
     main_window = std::make_shared<MainWindow>(name, width, height);
     element_map[-1] = main_window;
@@ -62,7 +62,7 @@ Application::Application(const std::string name, int width, int height)
     // io.Fonts->AddFontDefault();
     // io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf", 18.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/DroidSans.ttf", 16.0f);
-    io.Fonts->AddFontFromFileTTF((Vernon::vernon_base_dir + "external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
+    io.Fonts->AddFontFromFileTTF((vernon_base_dir + "external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Roboto-Medium.ttf", 16.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Cousine-Regular.ttf", 15.0f);
     // io.Fonts->AddFontFromFileTTF("../../external/imgui/misc/fonts/Karla-Regular.ttf", 16.0f);
@@ -130,9 +130,10 @@ void Application::run() {
         if (present_pass) {
             present_pass();
         }
-
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         ImGuiIO &io = ImGui::GetIO();
+        _dpi.x() = io.DisplayFramebufferScale.x;
+        _dpi.y() = io.DisplayFramebufferScale.y;
         if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
             GLFWwindow *backup_current_context = glfwGetCurrentContext();
             ImGui::UpdatePlatformWindows();

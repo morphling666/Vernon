@@ -111,6 +111,7 @@ public:
     void renderFace(Scene *scene) override;
 
 protected:
+    Shader shader;
     GBuffer gbuffer;
 };
 
