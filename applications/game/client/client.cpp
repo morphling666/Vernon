@@ -211,24 +211,19 @@ Client::Client(const std::string &name)
 
 void Client::sceneSetup() {
     // init scene
-    Render::MaterialLibrary::instance().initMaterialLibrary();
     scene = std::make_unique<Scene>();
     scene->initScene();
-    // std::unique_ptr<Vernon::PointLight> default_light(
-    //     new Vernon::PointLight(Eigen::Vector3f(100, 100, 100), Eigen::Vector3f(0, 30, 30)));
-    std::unique_ptr<DirectionalLight> default_light(
-        new DirectionalLight(Eigen::Vector3f(0.5, 0.5, 0.5), Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0, 100, 100)));
-    scene->AddLight(std::move(default_light));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+    scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
 
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    std::unique_ptr<Vernon::PerspectiveCamera> default_camera = std::make_unique<Vernon::PerspectiveCamera>(
-        Eigen::Vector3f(0.0f, 2.0f, 10.0f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0, 1, 0));
+    auto default_camera = std::make_shared<Vernon::PerspectiveCamera>(
+        Eigen::Vector3f(0.0f, 2.0f, 10.0f), Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 1, 0));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
-    scene->addCamera(std::move(default_camera), "Default Viewer");
-
-    scene->setActiveCamera("Default Viewer");
+    CameraId id = scene->addCamera(default_camera);
+    scene->activeCameraById(id);
     // setup render pass
     std::array<std::string, 6> faces{
         Vernon::vernon_base_dir + "assets/models/cubemap/Skybox/posx.jpg",
@@ -584,7 +579,7 @@ GameState Client::gameStart() {
     game_window->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
-        PerspectiveCamera *camera = dynamic_cast<PerspectiveCamera *>(scene->getCamera());
+        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());
         camera->setPerspective(45, width, height, 0.1f, 1000.0f);
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
         scene->resize(resolution.x(), resolution.y());
@@ -607,7 +602,7 @@ bool Client::gameEnd() {
     return true;
 }
 
-void Client::clearResource() { Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary(); }
+void Client::clearResource() { Vernon::Render::MaterialLibrary::instance().clear(); }
 
 Client::~Client() { clearResource(); }
 

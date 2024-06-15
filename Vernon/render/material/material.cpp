@@ -61,33 +61,6 @@ Material::Material() {
     strength = 1.0;
 }
 
-Material::Material(const Material &material) {
-    type = material.type;
-    base_color_factor = material.base_color_factor;
-    emissive_factor = material.emissive_factor;
-    strength = material.strength;
-    material_name = material.material_name;
-    uniform_attrs = material.uniform_attrs;
-    diffuseTexture = material.diffuseTexture;
-    normalTexture = material.normalTexture;
-    emissiveTexture = material.emissiveTexture;
-    occlusionTexture = material.occlusionTexture;
-}
-
-Material &Material::operator=(const Material &material) {
-    type = material.type;
-    base_color_factor = material.base_color_factor;
-    emissive_factor = material.emissive_factor;
-    strength = material.strength;
-    material_name = material.material_name;
-    uniform_attrs = material.uniform_attrs;
-    diffuseTexture = material.diffuseTexture;
-    normalTexture = material.normalTexture;
-    emissiveTexture = material.emissiveTexture;
-    occlusionTexture = material.occlusionTexture;
-    return *this;
-}
-
 void Material::setShader(const std::string &mat_shader) {
     std::string main_str = "void main()\n \
     {\n \
@@ -239,49 +212,6 @@ BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eig
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
-BlinnPhongMaterial::BlinnPhongMaterial(const BlinnPhongMaterial &material) {
-    type = material.type;
-    ambient_color = material.ambient_color;
-    diffuse_color = material.diffuse_color;
-    specular_color = material.specular_color;
-    emissive_color = material.emissive_color;
-    Ni = material.Ni;
-    shininess = material.shininess;
-    d = material.d;
-    illum = material.illum;
-    map_Kd = material.map_Kd;
-    map_Ks = material.map_Ks;
-    shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
-    diffuseTexture = material.diffuseTexture;
-    normalTexture = material.normalTexture;
-    emissiveTexture = material.emissiveTexture;
-    occlusionTexture = material.occlusionTexture;
-    specularTexture = material.specularTexture;
-    ambientTexture = material.ambientTexture;
-}
-
-BlinnPhongMaterial &BlinnPhongMaterial::operator=(const BlinnPhongMaterial &material) {
-    type = material.type;
-    ambient_color = material.ambient_color;
-    diffuse_color = material.diffuse_color;
-    specular_color = material.specular_color;
-    emissive_color = material.emissive_color;
-    Ni = material.Ni;
-    shininess = material.shininess;
-    d = material.d;
-    illum = material.illum;
-    map_Kd = material.map_Kd;
-    map_Ks = material.map_Ks;
-    shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
-    diffuseTexture = material.diffuseTexture;
-    normalTexture = material.normalTexture;
-    emissiveTexture = material.emissiveTexture;
-    occlusionTexture = material.occlusionTexture;
-    specularTexture = material.specularTexture;
-    ambientTexture = material.ambientTexture;
-    return *this;
-}
-
 void BlinnPhongMaterial::setAmbientColor(const Eigen::Vector3f &Ka) {
     ambient_color = Ka;
     ambientTexture.createTexture(Ka);
@@ -367,39 +297,6 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
 
-PBRMaterial::PBRMaterial(const PBRMaterial &material) {
-    type = material.type;
-    base_color_factor = material.base_color_factor;
-    emissive_factor = material.emissive_factor;
-    strength = material.strength;
-    roughness = material.roughness;
-    metallic = material.metallic;
-    shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
-    EmuTexture = material.EmuTexture;
-    EavgTexture = material.EavgTexture;
-    diffuseTexture = material.diffuseTexture;
-    normalTexture = material.normalTexture;
-    emissiveTexture = material.emissiveTexture;
-    occlusionTexture = material.occlusionTexture;
-}
-
-PBRMaterial &PBRMaterial::operator=(const PBRMaterial &material) {
-    type = material.type;
-    base_color_factor = material.base_color_factor;
-    emissive_factor = material.emissive_factor;
-    strength = material.strength;
-    roughness = material.roughness;
-    metallic = material.metallic;
-    shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
-    EmuTexture = material.EmuTexture;
-    EavgTexture = material.EavgTexture;
-    diffuseTexture = material.diffuseTexture;
-    normalTexture = material.normalTexture;
-    emissiveTexture = material.emissiveTexture;
-    occlusionTexture = material.occlusionTexture;
-    return *this;
-}
-
 void PBRMaterial::loadUniformData() {
     int albedoMap = shader.allocateSamplerID();
     shader.SetUniformLocation(&albedoMap, SAMPLER2D, 1, "albedoMap");
@@ -451,16 +348,15 @@ std::shared_ptr<Material> MaterialLibrary::getMaterial(const std::string &name) 
     return nullptr;
 }
 
-void MaterialLibrary::initMaterialLibrary() {
+MaterialLibrary::MaterialLibrary() {
     material_library["DefaultBlinnPhongMaterial"] = std::make_shared<BlinnPhongMaterial>();
     material_library["DefaultPBRMaterial"] = std::make_shared<PBRMaterial>();
+    VLogging.getLogger("MaterialLib").VDebug("material construct");
 }
 
 MaterialLibrary::~MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
 
-void MaterialLibrary::clearMaterialLibrary() { material_library.clear(); }
-
-MaterialLibrary::MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material construct"); }
+void MaterialLibrary::clear() { material_library.clear(); }
 
 } // namespace Render
 } // namespace Vernon

@@ -44,8 +44,6 @@ enum MaterialType { GENERIC_MATERIAL, BLINPHONG_MATERIAL, PBR_MATERIAL };
 class Material {
 public:
     Material();
-    Material(const Material &material);
-    Material &operator=(const Material &material);
     std::string &name() { return material_name; }
     const std::string &name() const { return material_name; }
     void setShader(const std::string &mat_shader);
@@ -78,8 +76,6 @@ class BlinnPhongMaterial : public Material {
 public:
     BlinnPhongMaterial();
     BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse, const Eigen::Vector3f &specular);
-    BlinnPhongMaterial(const BlinnPhongMaterial &material);
-    BlinnPhongMaterial &operator=(const BlinnPhongMaterial &material);
     void loadUniformData() override;
     void setShininess(float ns) { shininess = ns; }
     void setNi(float ni) { Ni = ni; }
@@ -144,8 +140,6 @@ class PBRMaterial : public Material {
 public:
     PBRMaterial();
     PBRMaterial(float rough, float metallic);
-    PBRMaterial(const PBRMaterial &material);
-    PBRMaterial &operator=(const PBRMaterial &material);
     void loadUniformData() override;
     void setAlbedoMap(const std::string &filename) { diffuseTexture.createTexture(filename, true); }
     void setNormalMap(const std::string &filename) { normalTexture.createTexture(filename, true); }
@@ -166,11 +160,10 @@ public:
         static MaterialLibrary ml;
         return ml;
     }
-    void initMaterialLibrary();
     void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
     void printMaterials();
     std::shared_ptr<Material> getMaterial(const std::string &name);
-    void clearMaterialLibrary();
+    void clear();
     ~MaterialLibrary();
 
 private:

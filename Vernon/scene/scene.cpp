@@ -100,7 +100,7 @@ void Scene::bvhRebuild() {
 
 void Scene::objectUpdate() { bvhRebuild(); }
 
-void Scene::deleteObject(int object_id) {
+void Scene::removeObjectById(ObjectId object_id) {
     if (singleton_object.count(object_id)) {
         // int index = object_to_index[obj];
         // system.deleteNode(objects[index]);
@@ -114,9 +114,15 @@ void Scene::deleteObject(int object_id) {
     }
 }
 
-void Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
+void Scene::removeObjectByName(const std::string &name) {
+    if (obj_name_to_index.count(name)) {
+        removeObjectById(obj_name_to_index[name]);
+    }
+}
+
+ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     // int index = object_id_manager.allocateID();
-    int index = hierarchy.buildNode(&obj->shape()->transform);
+    ObjectId index = hierarchy.buildNode(&obj->shape()->transform);
     singleton_object[index] = obj;
     // object_to_index[obj] = index;
     // current_object_ids.insert(index);
@@ -129,7 +135,7 @@ void Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     Geometry::BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
     aabb_orig.Union(default_box);
     for (auto &camera : cameras)
-        camera.second->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
+        camera->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
     // prt
     /* if (obj->trait != VOXEL_MESH) {
         unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
@@ -141,6 +147,7 @@ void Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
+    return index;
 }
 
 std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
@@ -222,7 +229,7 @@ void Scene::deleteGroup(int group_id) {
     for (auto &child : hierarchy.children(group_id)) {
         int obj_id = child;
         object_to_group.erase(obj_id);
-        deleteObject(obj_id);
+        removeObjectById(obj_id);
     }
     // current_group_ids.erase(group_id);
     // group_id_manager.deallocateID(group_id);
@@ -242,9 +249,9 @@ std::pair<Utils::Transformf, bool> Scene::getObjectGroupTransform(int group_id) 
     case Utils::WorldCoordinate:
         return {group->worldTransform(), true};
     case Utils::CameraCoordinate:
-        return {
-            Utils::Transformf(active_camera->position, active_camera->u, active_camera->v, active_camera->direction),
-            true};
+        return {Utils::Transformf(active_camera->position(), active_camera->u(), active_camera->v(),
+                                  active_camera->direction()),
+                true};
     case Utils::ParentCoordinate:
         return {group->parentTransform(), true};
     case Utils::LocalCoordinate:
@@ -261,7 +268,8 @@ std::pair<Utils::Transformf, bool> Scene::getObjectTransform(int obj_id) {
     case Utils::WorldCoordinate:
         return {prim->worldTransform(), true};
     case Utils::CameraCoordinate:
-        return {Utils::Transform(active_camera->position, active_camera->u, active_camera->v, active_camera->direction),
+        return {Utils::Transform(active_camera->position(), active_camera->u(), active_camera->v(),
+                                 active_camera->direction()),
                 true};
     case Utils::ParentCoordinate:
         return {prim->parentTransform(), true};
@@ -343,28 +351,46 @@ void Scene::initScene() {
     // terrainTest(terrain, this);
 }
 
-void Scene::addCamera(std::unique_ptr<Camera> &&camera, const std::string &name) {
-    int camera_num = cameras.size();
-    int camera_id = camera_num;
-    for (int i = 0; i < camera_num; ++i) {
-        if (cameras.find(i) == cameras.end()) {
-            camera_id = i;
-            break;
+LightId Scene::addLight(const std::shared_ptr<Light> &light) {
+    LightId id = lights.addItem(light);
+    if (!light->name().size()) {
+        light->name() = Utils::format("Light {}", id);
+    }
+    light_name_to_id[light->name()] = id;
+    return id;
+}
+
+void Scene::removeLightById(LightId id) { lights.deleteItem(id); }
+
+void Scene::removeLightByName(const std::string &name) { removeLightById(light_name_to_id[name]); }
+
+CameraId Scene::addCamera(const std::shared_ptr<Camera> &camera) {
+    CameraId id = cameras.addItem(camera);
+    if (!camera->name().size()) {
+        camera->name() = Utils::format("Camera {}", id);
+    }
+    if (!active_camera)
+        active_camera = camera;
+    camera_name_to_id[camera->name()] = id;
+    return id;
+}
+
+void Scene::activeCameraById(CameraId id) { active_camera = cameras.getItem(id); }
+
+void Scene::activeCameraByName(const std::string &name) { activeCameraById(camera_name_to_id[name]); }
+
+void Scene::removeCamerById(CameraId id) {
+    cameras.deleteItem(id);
+    // if remove active camera, set active camera to the first cameras.
+    if (camera_name_to_id[active_camera->name()] == id) {
+        active_camera = nullptr;
+        if (cameras.size()) {
+            active_camera = *cameras.begin();
         }
     }
-    std::string camera_name = name;
-    if (!name.size())
-        camera_name = "Camera_" + std::to_string(camera_id);
-    if (camera_name_to_id.find(camera_name) == camera_name_to_id.end()) {
-        if (active_camera == NULL)
-            active_camera = camera.get();
-        camera_name_to_id[camera_name] = camera_id;
-        std::forward<std::unique_ptr<Camera>>(camera)->name = camera_name;
-        cameras[camera_id] = std::forward<std::unique_ptr<Camera>>(camera);
-    } else {
-        throw std::string("Camera name is duplicated");
-    }
 }
+
+void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_name_to_id[name]); }
 
 void Scene::setRenderMode(int mode) {
     renderMode = mode;
@@ -403,7 +429,7 @@ void Scene::render() {
         terrain->render();
     if (tetra) {
         std::cout << "render tetra" << std::endl;
-        tetra->render(active_camera);
+        tetra->render(active_camera.get());
     }
     if (robot)
         robot->render(this);
@@ -445,7 +471,21 @@ void Scene::updateMotion() {
     // motion.update();
 }
 
-void Scene::faceCulling(const Geometry::ViewField &region) {}
+void Scene::faceCulling(const Geometry::ViewField &region) {
+    Geometry::ViewField rg = region;
+    Geometry::SurfaceFaceRelation relations;
+    std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
+        if (rel == Geometry::BELOW || rel == Geometry::INTERSECT)
+            return true;
+        return false;
+    };
+    bvh.regionSelect(rg, relations, filter);
+    int face_size = relations.face_id.size();
+    for (int i = 0; i < face_size; ++i) {
+        culling_faces[relations.names[i]].insert(relations.face_id[i]);
+        VLogging.getLogger("ModelEditor").VDebug("selected face id={}", relations.face_id[i]);
+    }
+}
 
 Scene::~Scene() {}
 
