@@ -18,13 +18,12 @@ void CoordinateTrait::setColor(const Eigen::Vector3f &rgb) { color = rgb; }
 void CoordinateTrait::customedRenderFace(Scene *scene, PolygonMesh *mesh) {
     coord_shader.shaderBind();
 
-    Camera *camera = scene->getCamera();
-    Eigen::Matrix4f projection = camera->projection;
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
+    const Eigen::Matrix4f &projection = camera->projection();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     coord_shader.SetUniformLocation(projection.data(), Render::MATRIX4x4, 1, "projection");
     coord_shader.SetUniformLocation(model_mat.data(), Render::MATRIX4x4, 1, "model");
-    coord_shader.SetUniformLocation(camera->getView().data(), Render::MATRIX4x4, 1, "view");
-    coord_shader.SetUniformLocation(camera->view.data(), Render::MATRIX4x4, 1, "view");
+    coord_shader.SetUniformLocation(camera->view().data(), Render::MATRIX4x4, 1, "view");
 
     coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
     mesh->render_pass->prepareRuntimeResource();
@@ -264,6 +263,7 @@ void CoordinateComponentor::updateOrigin(const Eigen::Vector3f &o) {
 
 Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_offset) {
     float scale_factor = 1.0;
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Vector3f move_vector(0.0, 0.0, 0.0);
     Eigen::Vector3f proj_space_vec(screen_offset.x(), screen_offset.y(), 0.0);
 
@@ -303,7 +303,7 @@ Eigen::Matrix4f CoordinateComponentor::updateMove(const Eigen::Vector2f &screen_
         break;
     }
     case COMPONENT_CENTER:
-        move_vector = -scene->getCamera()->u * screen_offset.x() + scene->getCamera()->v * screen_offset.y();
+        move_vector = -camera->u() * screen_offset.x() + camera->v() * screen_offset.y();
         break;
     default:
         break;
@@ -724,11 +724,11 @@ void CoordinateComponentor::addToScene(Scene *sc) { scene = sc; }
 
 void CoordinateComponentor::render() {
     VernonOpenGLBackend.glClear(GL_DEPTH_BUFFER_BIT);
-    Camera *camera = scene->getCamera();
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
     float epsilon = 1e-8;
     // make coordinate displayed size always fixed
     Eigen::Vector3f origin_proj = camera->worldSpaceToNDCSpace(origin);
-    Eigen::Vector3f up_proj = camera->worldSpaceToNDCSpace(origin + camera->v);
+    Eigen::Vector3f up_proj = camera->worldSpaceToNDCSpace(origin + camera->v());
     Eigen::Vector3f dir = up_proj - origin_proj;
     float prev_factor = coord_scale_vec.x();
     float factor = 1.0 / (dir.y() + epsilon);
