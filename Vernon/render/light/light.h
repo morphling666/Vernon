@@ -1,153 +1,86 @@
 #ifndef LIGHT_H
 #define LIGHT_H
 
-#include "geometry/primitive.h"
 #include "macro.h"
+#include "scene/object.h"
 namespace Vernon {
 
-enum LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
+enum class LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
-class Light : public Geometry::Primitive {
+// see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
+struct LightAttenuation {
+    float constant = 1.0;
+    float linear = 0.09;
+    float quadratic = 0.032;
+};
+
+class Light : public Geometry::Object {
 public:
-    Light() : Geometry::Primitive() {}
-    virtual Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top) {
-        return lightVP;
-    }
-    Eigen::Matrix4f &getLightVPMatrix() { return lightVP; }
-    LightType type;
-    Eigen::Vector3f position;
-    Eigen::Matrix4f lightVP;
-    virtual ~Light() {}
+    virtual Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) = 0;
+    LightType type() const { return _type; }
+    virtual ~Light() = default;
+
+protected:
+    LightType _type;
 };
 
 class PointLight : public Light {
 public:
-    PointLight() : Light() {
-        constant = 1.0;
-        linear = 0.09;
-        quadratic = 0.032;
-        position = Eigen::Vector3f(0, 100, 100);
-        intensity = Eigen::Vector3f(10000, 10000, 10000);
-        type = POINT_LIGHT;
+    PointLight(const LightAttenuation &attenuation = LightAttenuation{})
+        : _position(0, 100, 100), _intensity(10000, 10000, 10000), attenuation_param(attenuation) {
+        _type = LightType::POINT_LIGHT;
     }
-    PointLight(const Eigen::Vector3f &inten, const Eigen::Vector3f &pos) : Light() {
-        constant = 1.0;
-        linear = 0.09;
-        quadratic = 0.032;
-        intensity = inten;
-        position = pos;
-        type = POINT_LIGHT;
+    PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
+               const LightAttenuation &attenuation = LightAttenuation{})
+        : _position(position), _intensity(intensity), attenuation_param(attenuation) {
+        _type = LightType::POINT_LIGHT;
     }
-    PointLight(const PointLight &l) {
-        constant = l.constant;
-        linear = l.linear;
-        quadratic = l.quadratic;
-        intensity = l.intensity;
-        position = l.position;
-        type = l.type;
-    }
-    PointLight &operator=(const PointLight &l) {
-        constant = l.constant;
-        linear = l.linear;
-        quadratic = l.quadratic;
-        intensity = l.intensity;
-        position = l.position;
-        type = l.type;
-        return *this;
-    }
-    Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
-    Eigen::Vector3f intensity;
+    Eigen::Vector3f &position() { return _position; }
+    Eigen::Vector3f &intensity() { return _intensity; }
+    LightAttenuation &attenuation() { return attenuation_param; }
+    Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height);
+
+protected:
+    Eigen::Vector3f _position;
+    Eigen::Vector3f _intensity;
     // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
-    float constant;
-    float linear;
-    float quadratic;
-    ~PointLight() {}
+    LightAttenuation attenuation_param;
 };
 
 class DirectionalLight : public Light {
 public:
-    DirectionalLight() : Light() {
-        position = Eigen::Vector3f(0, 100, 100);
-        direction = Eigen::Vector3f(0, -1, -1);
-        radiance = Eigen::Vector3f(10, 10, 10);
-        type = DIRECTIONAL_LIGHT;
+    DirectionalLight() : _direction(0, -1, -1), _radiance(10, 10, 10) { _type = LightType::DIRECTIONAL_LIGHT; }
+    DirectionalLight(const Eigen::Vector3f &direction, const Eigen::Vector3f &radiance)
+        : _direction(direction), _radiance(radiance) {
+        _type = LightType::DIRECTIONAL_LIGHT;
     }
-    DirectionalLight(const Eigen::Vector3f &rad, const Eigen::Vector3f &dir, const Eigen::Vector3f &pos) : Light() {
-        direction = dir;
-        radiance = rad;
-        position = pos;
-        type = DIRECTIONAL_LIGHT;
-    }
-    DirectionalLight(const DirectionalLight &dl) {
-        direction = dl.direction;
-        radiance = dl.radiance;
-        position = dl.position;
-        type = dl.type;
-    }
-    DirectionalLight &operator=(DirectionalLight &dl) {
-        direction = dl.direction;
-        radiance = dl.radiance;
-        position = dl.position;
-        type = dl.type;
-        return *this;
-    }
-    Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
-    Eigen::Vector3f direction;
-    Eigen::Vector3f radiance;
-    ~DirectionalLight() {}
+    Eigen::Vector3f &direction() { return _direction; }
+    Eigen::Vector3f &radiance() { return _radiance; }
+    Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height);
+
+protected:
+    Eigen::Vector3f _direction;
+    Eigen::Vector3f _radiance;
 };
 
 class SpotLight : public PointLight {
 public:
-    SpotLight() : PointLight() {
-        constant = 1.0;
-        linear = 0.09;
-        quadratic = 0.032;
-        cutoff = std::cos(M_PI / 12.0);
-        outer_cutoff = std::cos(M_PI / 4.0);
-        direction = Eigen::Vector3f(0.0f, -1.0f, 0.0f);
-        position = Eigen::Vector3f(0.0f, 100.0f, 0.0f);
-        intensity = Eigen::Vector3f(10000, 10000, 10000);
-        type = SPOT_LIGHT;
+    SpotLight(const LightAttenuation &attenuation = LightAttenuation{})
+        : PointLight(Eigen::Vector3f(0.0f, 100.0f, 0.0f), Eigen::Vector3f(10000, 10000, 10000), attenuation),
+          _direction(0.0f, -1.0f, 0.0f), cutoff(std::cos(M_PI / 12.0)), outer_cutoff(std::cos(M_PI / 4.0)) {
+        _type = LightType::SPOT_LIGHT;
     }
-    SpotLight(const Eigen::Vector3f &pos, const Eigen::Vector3f &dir, const Eigen::Vector3f &inten, float inner,
-              float outer)
-        : PointLight() {
-        constant = 1.0;
-        linear = 0.09;
-        quadratic = 0.032;
-        intensity = inten;
-        direction = dir;
-        position = pos;
-        cutoff = inner;
-        outer_cutoff = outer;
-        type = SPOT_LIGHT;
+    SpotLight(const Eigen::Vector3f &position, const Eigen::Vector3f &direction, const Eigen::Vector3f &intensity,
+              float inner, float outer, const LightAttenuation &attenuation = LightAttenuation{})
+        : PointLight(position, intensity, attenuation), _direction(direction), cutoff(inner), outer_cutoff(outer) {
+        _type = LightType::SPOT_LIGHT;
     }
-    SpotLight(const SpotLight &sl) {
-        constant = sl.constant;
-        linear = sl.linear;
-        quadratic = sl.quadratic;
-        intensity = sl.intensity;
-        cutoff = sl.cutoff;
-        outer_cutoff = sl.outer_cutoff;
-        direction = sl.direction;
-        position = sl.position;
-        type = sl.type;
-    }
-    SpotLight &operator=(const SpotLight &sl) {
-        constant = sl.constant;
-        linear = sl.linear;
-        quadratic = sl.quadratic;
-        intensity = sl.intensity;
-        cutoff = sl.cutoff;
-        outer_cutoff = sl.outer_cutoff;
-        direction = sl.direction;
-        position = sl.position;
-        type = sl.type;
-        return *this;
-    }
-    Eigen::Matrix4f &calcLightVPMatrix(Eigen::Vector3f &left_bottom, Eigen::Vector3f &right_top);
-    Eigen::Vector3f direction;
+    Eigen::Vector3f &direction() { return _direction; }
+    float &inner() { return cutoff; }
+    float &outer() { return outer_cutoff; }
+
+protected:
+    Eigen::Vector3f _direction;
     float cutoff;
     float outer_cutoff;
 };

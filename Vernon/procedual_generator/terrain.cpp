@@ -67,10 +67,10 @@ bool Terrain::isInRange(Eigen::Vector3f &pos) {
 }
 
 void Terrain::render() {
-    Camera *camera = scene->getCamera();
-    Eigen::Matrix4f &projection = camera->projection;
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
+    const Eigen::Matrix4f &projection = camera->projection();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
-    Eigen::Matrix4f &view = camera->view;
+    const Eigen::Matrix4f &view = camera->view();
     GLuint VAO, VBO, EBO;
     //    // render river
     //    river_shader.shaderBind();

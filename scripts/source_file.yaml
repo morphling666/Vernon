@@ -43,6 +43,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/kdtree.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/base64.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/octree.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/container.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tick.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/fsm.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/memory_arena.h
@@ -53,7 +54,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/bvh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/transform.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/resource.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/identifier_manager.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/quad_tree.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/parallel.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tree_system.h
@@ -81,6 +81,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/parallel_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/graph_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/string_utils_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/container_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/bvh_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/base64_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/types/types.h
@@ -155,7 +156,9 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/draw.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/ssao.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/bloom.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/deferred_shading.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_pass.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/object_outlining.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/material.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/pbr_precompute.h
@@ -169,9 +172,11 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/mesh_render_pass.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/draw.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/prt.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/deferred_shading.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/bloom.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_pass.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/ssao.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/object_outlining.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/material.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/pbr_precompute.cpp

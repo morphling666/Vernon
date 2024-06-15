@@ -2,40 +2,10 @@
 #define FRAMEBUFFER_H
 
 #include "texture.h"
+#include "utils/resource.h"
 
 namespace Vernon {
 namespace Render {
-
-template <typename T> class DeviceResource {
-public:
-    static DeviceResource &instance() {
-        static DeviceResource resource;
-        return resource;
-    }
-    void increaseRef(GLuint resource_id) {
-        if (!resource_refcount.count(resource_id))
-            resource_refcount[resource_id] = 0;
-        ++resource_refcount[resource_id];
-    }
-    void decreaseRef(GLuint resource_id) {
-        if (resource_refcount.count(resource_id)) {
-            resource_refcount[resource_id] -= 1;
-            if (!resource_refcount[resource_id]) {
-                T::releaseResource(resource_id);
-                resource_refcount.erase(resource_id);
-            }
-        }
-    }
-    void releaseAllResource() {
-        for (auto it = resource_refcount.begin(); it != resource_refcount.end(); ++it) {
-            T::releaseResource(it->first);
-        }
-    }
-    ~DeviceResource() { releaseAllResource(); }
-
-protected:
-    std::unordered_map<GLuint, int> resource_refcount;
-};
 
 class RenderBuffer {
 public:

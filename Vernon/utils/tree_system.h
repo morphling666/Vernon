@@ -1,7 +1,7 @@
 #ifndef Tree_SYSTEM_H
 #define Tree_SYSTEM_H
 
-#include "identifier_manager.h"
+#include "container.h"
 
 #include <iostream>
 #include <unordered_map>
@@ -90,7 +90,7 @@ protected:
     std::unordered_map<int, AttrType> id_to_attr;
     std::unordered_map<int, std::unordered_set<int>> _children;
     std::unordered_map<int, int> _parent;
-    IdentifierManager manager;
+    IDManager manager;
 };
 
 } // namespace Utils
