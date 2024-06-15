@@ -1,11 +1,24 @@
 #include "shader.h"
 #include "logger/logger.h"
+#include "utils/resource.h"
 #include "utils/utils.h"
 
 #include <string>
 
 namespace Vernon {
 namespace Render {
+
+Shader::Shader(const Shader &shader) { *this = shader; }
+
+Shader &Shader::operator=(const Shader &shader) {
+    if (shader_program_id.has_value())
+        Utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
+    shader_program_id = shader.shader_program_id;
+    sampler_id = shader.sampler_id;
+    if (shader_program_id.has_value())
+        Utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
+    return *this;
+}
 
 void Shader::shaderInit(const std::string &vert, const std::string &frag) {
 #ifdef USE_QT_BACKEDN
@@ -26,6 +39,10 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
         VLogging.getLogger("Shader").VError("Shader link failed!, {}", shader.log().toStdString());
     }
 #else
+    if (shader_program_id.has_value()) {
+        sampler_id.clear();
+        Utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
+    }
     std::string vertexCode;
     std::string fragmentCode;
     std::ifstream vShaderFile;
@@ -79,16 +96,17 @@ void Shader::shaderInit(const std::string &vert, const std::string &frag) {
     // checkCompileErrors(fragment, "FRAGMENT");
     // shader Program
     shader_program_id = VernonOpenGLBackend.glCreateProgram();
-    VernonOpenGLBackend.glAttachShader(shader_program_id, vertex);
-    VernonOpenGLBackend.glAttachShader(shader_program_id, fragment);
-    VernonOpenGLBackend.glLinkProgram(shader_program_id);
+    VernonOpenGLBackend.glAttachShader(shader_program_id.value(), vertex);
+    VernonOpenGLBackend.glAttachShader(shader_program_id.value(), fragment);
+    VernonOpenGLBackend.glLinkProgram(shader_program_id.value());
     // check for linking errors
-    VernonOpenGLBackend.glGetProgramiv(shader_program_id, GL_LINK_STATUS, &success);
+    VernonOpenGLBackend.glGetProgramiv(shader_program_id.value(), GL_LINK_STATUS, &success);
     if (!success) {
-        VernonOpenGLBackend.glGetProgramInfoLog(shader_program_id, 1024, NULL, infoLog);
+        VernonOpenGLBackend.glGetProgramInfoLog(shader_program_id.value(), 1024, NULL, infoLog);
         std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << infoLog << std::endl;
     }
     // checkCompileErrors(ID, "PROGRAM");
+    Utils::DeviceResource<Shader>::instance().increaseRef(shader_program_id.value());
     // delete the shaders as they're linked into our program now and no longer necessary
     VernonOpenGLBackend.glDeleteShader(vertex);
     VernonOpenGLBackend.glDeleteShader(fragment);
@@ -99,7 +117,7 @@ GLuint Shader::getProgramID() {
 #ifdef USE_QT_BACKEDN
     return shader.programId();
 #else
-    return shader_program_id;
+    return shader_program_id.value();
 #endif
 }
 
@@ -107,7 +125,7 @@ void Shader::shaderBind() {
 #ifdef USE_QT_BACKEDN
     shader.bind();
 #else
-    glUseProgram(shader_program_id);
+    glUseProgram(shader_program_id.value());
 #endif
 }
 
@@ -118,15 +136,17 @@ void Shader::shaderRelease() {
 #endif
 }
 
+void Shader::releaseResource(GLuint program_id) { glDeleteProgram(program_id); }
+
 void Shader::shaderDelete() {
 #ifdef USE_QT_BACKEDN
     shader.removeAllShaders();
 #else
-    glDeleteProgram(shader_program_id);
+    glDeleteProgram(shader_program_id.value());
 #endif
 }
 
-void Shader::SetUniformLocation(void *value, UniformType type, size_t count, const std::string &name) {
+void Shader::SetUniformLocation(const void *value, UniformType type, size_t count, const std::string &name) {
     GLuint loc = VernonOpenGLBackend.glGetUniformLocation(getProgramID(), name.c_str());
     if (type == MATRIX4x4) {
         VernonOpenGLBackend.glUniformMatrix4fv(loc, count, GL_FALSE, static_cast<const GLfloat *>(value));

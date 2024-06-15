@@ -2,14 +2,15 @@
 #define CAMERA_H
 
 #include "geometry/common/view_field.h"
+#include "scene/object.h"
 
 namespace Vernon {
 
-enum CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
+enum class CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
 
-class Camera {
+/// \brief Camera common methods and data
+class Camera : public Geometry::Object {
 public:
-    Camera() {}
     void updateRotateMatrix();
     void updateTranslationMatrix();
     void rotateView(const Eigen::Vector2f &screen_offset);
@@ -17,35 +18,42 @@ public:
     void translate(const Eigen::Vector3f &offset);
     void moveOnPlane(const Eigen::Vector2f &screen_offset);
     void moveOnDirection(const Eigen::Vector2f &screen_offset);
-    virtual void updateViewField() {}
-    Eigen::Matrix4f &getView() { return view; }
+
+    const Eigen::Matrix4f &view() const { return _view; }
+    const Eigen::Matrix4f &projection() { return _projection; }
+    const Eigen::Vector3f &position() const { return _position; }
+    // camera xyz is equal to u, v, direction
+    const Eigen::Vector3f &direction() const { return _direction; }
+    const Eigen::Vector3f &u() const { return _u; }
+    const Eigen::Vector3f &v() const { return _v; }
+
     Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos);
     Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos);
     void updateViewMatrix();
-    virtual void setScaleFactor(float scale);
-    virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top);
+    Geometry::ViewField &getViewField() { return view_field; }
+
+    virtual void setScaleFactor(float scale) = 0;
+    virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) = 0;
+    virtual void updateViewField() = 0;
     virtual Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
-                                                  const Eigen::Vector3f &right_top) {
-        return Geometry::ViewField{};
-    }
-    inline Geometry::ViewField &getViewField() { return view_field; }
-    virtual ~Camera() {}
-    int type;
+                                                  const Eigen::Vector3f &right_top) = 0;
+    virtual ~Camera() = default;
+
+protected:
+    CameraType _type;
     float z_near;
     float z_far;
-    std::string name;
-    Eigen::Vector3f position;
+    Eigen::Vector3f _position;
     Eigen::Vector3f focus;
-    Eigen::Vector3f direction;
+    Eigen::Vector3f _direction;
     Eigen::Vector3f up;
-    Eigen::Vector3f v;
-    Eigen::Vector3f u;
+    Eigen::Vector3f _v;
+    Eigen::Vector3f _u;
 
     Geometry::ViewField view_field;
 
-    Eigen::Matrix4f projection;
-    Eigen::Matrix4f model;
-    Eigen::Matrix4f view;
+    Eigen::Matrix4f _projection;
+    Eigen::Matrix4f _view;
 
     Eigen::Matrix4f translation;
     Eigen::Matrix4f rotation;
@@ -77,6 +85,7 @@ public:
     void setPerspective(float angle, float width, float height, float near, float far);
     void setScaleFactor(float scale) override;
     void updateViewField() override;
+    void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
     Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
                                           const Eigen::Vector3f &right_top) override;
     ~PerspectiveCamera() {}
