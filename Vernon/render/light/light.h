@@ -16,6 +16,7 @@ struct LightAttenuation {
 
 class Light : public Geometry::Object {
 public:
+    Light() : Geometry::Object() {}
     virtual Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) = 0;
     LightType type() const { return _type; }
     virtual ~Light() = default;
@@ -27,7 +28,7 @@ protected:
 class PointLight : public Light {
 public:
     PointLight(const LightAttenuation &attenuation = LightAttenuation{})
-        : _position(0, 100, 100), _intensity(10000, 10000, 10000), attenuation_param(attenuation) {
+        : Light(), _position(0, 100, 100), _intensity(10000, 10000, 10000), attenuation_param(attenuation) {
         _type = LightType::POINT_LIGHT;
     }
     PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
@@ -49,7 +50,7 @@ protected:
 
 class DirectionalLight : public Light {
 public:
-    DirectionalLight() : _direction(0, -1, -1), _radiance(10, 10, 10) { _type = LightType::DIRECTIONAL_LIGHT; }
+    DirectionalLight() : Light(), _direction(0, -1, -1), _radiance(10, 10, 10) { _type = LightType::DIRECTIONAL_LIGHT; }
     DirectionalLight(const Eigen::Vector3f &direction, const Eigen::Vector3f &radiance)
         : _direction(direction), _radiance(radiance) {
         _type = LightType::DIRECTIONAL_LIGHT;

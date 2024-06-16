@@ -17,6 +17,7 @@ HalfEdgeVertex::HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMes
     transform.origin() = pos;
     _name = Utils::format("vertex_{}", index);
     primitive_type = POINT;
+    initFunction();
 }
 
 void HalfEdgeVertex::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord,
@@ -79,6 +80,7 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive() {
     transform.origin() = _centroid;
     _name = Utils::format("edge_{}_{}", u, v);
     primitive_type = EDGE;
+    initFunction();
 }
 
 void MeshEdge::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {
@@ -129,6 +131,7 @@ std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->ge
 HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(), edge(e), face_id(index) {
     _name = Utils::format("face_{}", index);
     primitive_type = FACE;
+    initFunction();
 }
 
 std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() {

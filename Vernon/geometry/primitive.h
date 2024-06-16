@@ -14,11 +14,9 @@ enum PrimitiveType { BASE_PRIMITIVE = 0, POINT, EDGE, FACE, CURVE, SURFACE, POLY
 class Primitive {
 public:
     ENABLE_ALL_REFLECTION(Primitive)
-    Primitive() : coord_mode(Utils::WorldCoordinate), primitive_type(BASE_PRIMITIVE) { initFunction(); }
+    Primitive() : Primitive("") {}
     Primitive(const std::string &name)
-        : _name(name), coord_mode(Utils::WorldCoordinate), primitive_type(BASE_PRIMITIVE) {
-        initFunction();
-    }
+        : _name(name), coord_mode(Utils::WorldCoordinate), primitive_type(BASE_PRIMITIVE) {}
     void initFunction() {
         transform.translate_with_refcoord = [this](const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord,
                                                    int mask) { translateWithRefCoord(offset, ref_coord, mask); };
@@ -43,6 +41,8 @@ public:
     inline const Eigen::Vector3f &centroid() const { return _centroid; }
     inline BoundBox3f &axisAlignBoundBox() { return aabb; }
     inline const BoundBox3f &axisAlignBoundBox() const { return aabb; }
+
+    std::shared_ptr<Collider3f> collider() const { return _collider; }
     inline const PrimitiveType &primitiveType() const { return primitive_type; }
 
     Utils::Transformf worldTransform() { return Utils::Transformf(transform.origin(), Eigen::Matrix3f::Identity()); }
@@ -68,8 +68,6 @@ public:
     Utils::Transformf transform;
     RayIntersectFunction ray_intersection;
     RegionSelectFunction region_selection;
-
-protected:
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
                                  std::function<bool(SurfaceRelationType)> filter) {}
@@ -79,10 +77,12 @@ protected:
     virtual void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
                                               int mask) {}
 
+protected:
     std::string _name;
-    Utils::TransformCoordinate coord_mode;
     BoundBox3f aabb;
+    std::shared_ptr<Collider3f> _collider;
     Eigen::Vector3f _centroid;
+    Utils::TransformCoordinate coord_mode;
     PrimitiveType primitive_type;
 };
 

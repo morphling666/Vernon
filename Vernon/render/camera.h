@@ -19,13 +19,16 @@ public:
     void moveOnPlane(const Eigen::Vector2f &screen_offset);
     void moveOnDirection(const Eigen::Vector2f &screen_offset);
 
+    CameraType type() const { return _type; }
     const Eigen::Matrix4f &view() const { return _view; }
     const Eigen::Matrix4f &projection() { return _projection; }
     const Eigen::Vector3f &position() const { return _position; }
+    const Eigen::Vector3f &focus() const { return _focus; }
     // camera xyz is equal to u, v, direction
     const Eigen::Vector3f &direction() const { return _direction; }
     const Eigen::Vector3f &u() const { return _u; }
     const Eigen::Vector3f &v() const { return _v; }
+    const Eigen::Vector3f &upVector() const { return up; }
 
     Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos);
     Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos);
@@ -44,7 +47,7 @@ protected:
     float z_near;
     float z_far;
     Eigen::Vector3f _position;
-    Eigen::Vector3f focus;
+    Eigen::Vector3f _focus;
     Eigen::Vector3f _direction;
     Eigen::Vector3f up;
     Eigen::Vector3f _v;
