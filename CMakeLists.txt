@@ -147,12 +147,12 @@ elseif(APPLE)
 endif()
 
 add_subdirectory(applications/game)
-# add_subdirectory(applications/robot_simulator)
+add_subdirectory(applications/robot_simulator)
 
 # create target for Makefile, eg. make lib, make game and etc.
 add_custom_target(lib DEPENDS VCore jsoncpp_lib jsoncpp_static jsoncpp_object)
 add_custom_target(game DEPENDS Game)
-# add_custom_target(robot_sim DEPENDS robot_simulator)
+add_custom_target(editor DEPENDS Editor)
 
 enable_testing()
 

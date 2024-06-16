@@ -263,7 +263,7 @@ std::pair<Utils::Transformf, bool> Scene::getObjectGroupTransform(int group_id) 
 }
 
 std::pair<Utils::Transformf, bool> Scene::getObjectTransform(int obj_id) {
-    std::shared_ptr<Geometry::Primitive> &prim = singleton_object[obj_id]->shape();
+    std::shared_ptr<Geometry::Primitive> prim = singleton_object[obj_id]->shape();
     switch (prim->coordMode()) {
     case Utils::WorldCoordinate:
         return {prim->worldTransform(), true};

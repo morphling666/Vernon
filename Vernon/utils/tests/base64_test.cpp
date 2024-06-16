@@ -31,7 +31,9 @@ protected:
 
 class B : public A {
 public:
-    B() : A(), _b(1) {}
+    B() : A(), _b(1) {
+        add = [this](int val) { return addImpl(val); };
+    }
     std::function<int(int)> add;
 
 protected:
