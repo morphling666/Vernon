@@ -11,12 +11,16 @@
 
 namespace Vernon {
 namespace Geometry {
-PolygonMesh::PolygonMesh() : Primitive(), _transparency(0.0) { primitive_type = POLYGON_MESH; }
+PolygonMesh::PolygonMesh() : Primitive(), _transparency(0.0) {
+    primitive_type = POLYGON_MESH;
+    initFunction();
+}
 
 PolygonMesh::PolygonMesh(const std::string &objFilePath) : Primitive(), _transparency(0.0) {
     primitive_type = POLYGON_MESH;
     ObjLoader obj_loader(objFilePath);
     obj_loader >> *this;
+    initFunction();
 }
 
 PolygonMesh::PolygonMesh(const PolygonMesh &pm) { *this = pm; }
