@@ -33,13 +33,13 @@ void Camera::updateViewMatrix() {
 
 void Camera::rotateView(const Eigen::Vector2f &screen_offset) {
     // rotate camera focus and also up vector to cross PI / 2 boundry
-    float radius = (focus - _position).norm();
+    float radius = (_focus - _position).norm();
     Eigen::Vector3f pos_offset = radius * (-screen_offset.x() * _u + screen_offset.y() * _v);
     Eigen::Vector3f axis = _u;
     up = Utils::rotateWithAxis(up, axis, std::sin(screen_offset.y()), std::cos(screen_offset.y()));
     Eigen::Vector3f pos_after_move = _position + pos_offset;
-    _direction = (focus - pos_after_move).normalized();
-    _position = focus - _direction * radius;
+    _direction = (_focus - pos_after_move).normalized();
+    _position = _focus - _direction * radius;
     rotation.setIdentity();
     _v = (up - up.dot(_direction) * _direction).normalized();
     _u = _v.cross(_direction);
@@ -47,25 +47,25 @@ void Camera::rotateView(const Eigen::Vector2f &screen_offset) {
 }
 
 void Camera::rotate(float angle, const Eigen::Vector3f &axis) {
-    float radius = (focus - _position).norm();
+    float radius = (_focus - _position).norm();
     Eigen::AngleAxisf angleAxis(angle, axis.normalized());
     Eigen::Matrix3f rot_matrix = angleAxis.matrix();
     _direction = rot_matrix * _direction;
     _u = rot_matrix * _u;
     _v = rot_matrix * _v;
     up = rot_matrix * up;
-    focus = _position + radius * _direction;
+    _focus = _position + radius * _direction;
 }
 
 void Camera::translate(const Eigen::Vector3f &offset) {
     _position += offset;
-    focus += offset;
+    _focus += offset;
 }
 
 void Camera::moveOnPlane(const Eigen::Vector2f &screen_offset) {
     Eigen::Vector3f offset = -screen_offset.x() * _u + screen_offset.y() * _v;
     _position += offset;
-    focus += offset;
+    _focus += offset;
     updateTranslationMatrix();
     _view = rotation * translation;
 }
@@ -80,7 +80,7 @@ void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
     float len = sign * radius * screen_offset.norm();
     Eigen::Vector3f offset = _direction * len;
     _position += offset;
-    focus += offset;
+    _focus += offset;
     updateTranslationMatrix();
     _view = rotation * translation;
 }
@@ -99,8 +99,8 @@ Eigen::Vector3f Camera::worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos) {
 OrthographicCamera::OrthographicCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
                                        const Eigen::Vector3f &up_vec) {
     _position = pos;
-    focus = focus_point;
-    _direction = (focus - _position).normalized();
+    _focus = focus_point;
+    _direction = (_focus - _position).normalized();
     up = up_vec.normalized();
     rotation.setIdentity();
     _v = (up - up.dot(_direction) * _direction).normalized();
@@ -187,8 +187,8 @@ void OrthographicCamera::updateViewField() {
 PerspectiveCamera::PerspectiveCamera(const Eigen::Vector3f &pos, const Eigen::Vector3f &focus_point,
                                      const Eigen::Vector3f &up_vec) {
     _position = pos;
-    focus = focus_point;
-    _direction = (focus - _position).normalized();
+    _focus = focus_point;
+    _direction = (_focus - _position).normalized();
     up = up_vec.normalized();
     rotation.setIdentity();
     _v = (up - up.dot(_direction) * _direction).normalized();

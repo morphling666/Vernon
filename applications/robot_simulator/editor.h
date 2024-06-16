@@ -35,7 +35,7 @@ private:
     bool sim_begin();
     bool sim_end();
     std::unique_ptr<Scene> scene;
-    OpenGLWindow *window;
+    std::shared_ptr<Window> visual_window;
     UIElementHandle treeview_handle;
     UIElementHandle property_wd;
     FiniteStateMachine<RobotSimState> fsm;

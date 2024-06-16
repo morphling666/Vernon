@@ -4,7 +4,10 @@ using namespace std;
 
 namespace Vernon {
 namespace Geometry {
-Curve::Curve() : Primitive() { primitive_type = CURVE; }
+Curve::Curve() : Primitive() {
+    primitive_type = CURVE;
+    initFunction();
+}
 
 Curve::Curve(std::vector<Eigen::Vector2f> &points) : Primitive() {
     primitive_type = CURVE;

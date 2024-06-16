@@ -89,10 +89,18 @@ void FrameBuffer::resize(int width, int height) {
     // no need to recreate framebuffer
     if (_width == width && _height == height)
         return;
+    _width = width;
+    _height = height;
     // decrease old resource id
-    Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
+    if (_complete)
+        Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
+
+    VernonOpenGLBackend.glGenFramebuffers(1, &framebuffer_id);
+    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id);
     for (auto &texture : attach_textures) {
-        attachTexture(texture.second.texImage(), texture.first);
+        GLTexImage<2> tex_image = texture.second.texImage();
+        tex_image.size = {_width, _height};
+        attachTexture(tex_image, texture.first);
     }
     for (auto &renderbuffer : attach_renderbuffer) {
         attachRenderBuffer(renderbuffer.second.internalFormat(), renderbuffer.first);

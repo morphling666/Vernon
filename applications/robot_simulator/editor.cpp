@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
 #include "imgui.h"
+#include "logger/logger.h"
 #include "physics_engine/simulator.h"
 #include "render/draw.h"
 
@@ -9,118 +10,129 @@
 
 namespace Vernon {
 
-RobotSim::RobotSim() : fsm(BaseState) {
-    fsm.transition<const Eigen::Vector2f &>(BaseState, MouseEvent(SuperModifier, LeftButton, MousePress), BaseState,
-                                            [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                cur_cursor_pos = screen_pos;
-                                                return true;
-                                            })
-        .transition<const Eigen::Vector2f &>(
-            BaseState, MouseEvent(SuperModifier, LeftButton, MouseMove), BaseState,
-            [this](const Eigen::Vector2f &screen_pos) -> bool { return cameraFocusMove(screen_pos); })
-        .transition<const Eigen::Vector2f &>(BaseState, MouseEvent(SuperModifier, LeftButton, MouseRelease), BaseState,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool {
-                                                 cur_cursor_pos = screen_pos;
-                                                 return true;
-                                             })
-        .transition<const Eigen::Vector2f &>(BaseState, MouseEvent(NoModifier, NoButton, MouseMove), BaseState,
-                                             [this](const Eigen::Vector2f &screen_pos) -> bool { return true; })
-        .transition<const Eigen::Vector2f &>(
-            BaseState, WheelEvent(), BaseState,
-            [this](const Eigen::Vector2f &delta) -> bool { return cameraViewScale(delta); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_W, MousePress), BaseState,
-                    [this]() -> bool { return cameraPositionMove(FORWARD); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_A, MousePress), BaseState,
-                    [this]() -> bool { return cameraPositionMove(LEFT); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_S, MousePress), BaseState,
-                    [this]() -> bool { return cameraPositionMove(BACKWARD); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_D, MousePress), BaseState,
-                    [this]() -> bool { return cameraPositionMove(RIGHT); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_Q, MousePress), BaseState,
-                    [this]() -> bool { return cameraPositionMove(UP); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_E, MousePress), BaseState,
-                    [this]() -> bool { return cameraPositionMove(DOWN); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_Y, MousePress), BaseState,
-                    [this]() -> bool { return sim_begin(); })
-        .transition(BaseState, KeyboardEvent(NoModifier, Key_U, MousePress), BaseState, [this]() -> bool {
-            // std::cout<<"key y press"<<std::endl;
-            return sim_end();
+RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
+    fsm.transition<MouseEvent>(BaseState,
+                               [this](const MouseEvent &event) {
+                                   if (event.buttons() == LeftButton) {
+                                       if (event.modifiers() == SuperModifier) {
+                                           if (event.action() == MousePress) {
+                                               cur_cursor_pos = event.position();
+                                               return BaseState;
+                                           } else if (event.action() == MouseMove) {
+                                               cameraFocusMove(event.position());
+                                               return BaseState;
+                                           } else if (event.action() == MouseRelease) {
+                                               cur_cursor_pos = event.position();
+                                               return BaseState;
+                                           }
+                                       }
+                                   } else if (event.buttons() == RightButton) {
+
+                                   } else {
+                                       // No Button
+                                       if (event.modifiers() == NoModifier) {
+                                           return BaseState;
+                                       }
+                                   }
+                                   return BaseState;
+                               })
+        .transition<WheelEvent>(BaseState,
+                                [this](const WheelEvent &event) {
+                                    cameraViewScale(event.offset());
+                                    return BaseState;
+                                })
+        .transition<KeyboardEvent>(BaseState, [this](const KeyboardEvent &event) {
+            if (event.action() == MousePress) {
+                switch (event.key()) {
+                case Key_W:
+                    cameraPositionMove(FORWARD);
+                    break;
+                case Key_A:
+                    cameraPositionMove(LEFT);
+                    break;
+                case Key_S:
+                    cameraPositionMove(BACKWARD);
+                    break;
+                case Key_D:
+                    cameraPositionMove(RIGHT);
+                    break;
+                case Key_Q:
+                    cameraPositionMove(UP);
+                    break;
+                case Key_E:
+                    cameraPositionMove(DOWN);
+                    break;
+                case Key_Y:
+                    sim_begin();
+                    break;
+                case Key_U:
+                    sim_end();
+                    break;
+                default:
+                    VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
+                    break;
+                }
+            }
+            return BaseState;
         });
-    UIElementHandle glw = buildWindow<OpenGLWindow>(-1, "Robot Simulator", 1280, 720);
-    UIElementHandle dock = buildWindow<DockWindow>(glw);
-    // UIElementHandle text = buildWindow<Text>(glw, "Hello world");
-    // first window
-    UIElementHandle hierarchy_wd = buildWindow<Window>(dock, "Robot Component");
-    treeview_handle = buildWindow<TreeView>(hierarchy_wd, "robot");
-    // second window
-    UIElementHandle asset_wd = buildWindow<Window>(dock, "Assets");
-    UIElementHandle file_browser = buildWindow<FileDialog>(asset_wd, "Browser");
-    // third window
-    property_wd = buildWindow<Window>(dock, "Property");
-    // fourth window
-    UIElementHandle toolbar_wd = buildWindow<Window>(dock, "ToolBar");
-    UIElementHandle menu = buildWindow<MenuBar>(toolbar_wd);
-    ImGuiWindowFlags window_flags =
-        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
-    getWindow<Window>(toolbar_wd)->setWindowFlag(window_flags);
-    getWindow<Window>(hierarchy_wd)->setWindowFlag(ImGuiWindowFlags_NoScrollbar);
-    getWindow<FileDialog>(file_browser)->setSuffix(".urdf;.sdf");
-    getWindow<FileDialog>(file_browser)->select_file_handler = [this](const std::string &path) {
-        loadRobotDescriptionFile(path);
-    };
-    finalize(glw);
+    // create dock space
+    UIElementHandle dock_space = buildDockSpace();
+    // visualized window
+    visual_window = std::make_shared<Window>("Visualizer");
+    UIElementHandle hero_pick_window = buildWindow(visual_window, dock_space);
+    visual_window->hideTabBar() = true;
 
-    float z_near = 0.01;
-    float z_far = 1000;
-    window = getWindow<OpenGLWindow>(glw).get();
-    window->render_pass = [this, z_near, z_far]() {
-        // opengl setup
-        VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-        VernonOpenGLBackend.glEnable(GL_BLEND);
-        VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        VernonOpenGLBackend.glEnable(GL_LINE_SMOOTH);
-        VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-        // render scene
-        Vernon::Camera *default_camera = scene->getCamera("Default Viewer");
+    // hierarchy window
+    std::shared_ptr<Window> hierarchy_wd = std::make_shared<Window>("Robot Component");
+    hierarchy_wd->flags() = ImGuiWindowFlags_NoScrollbar;
+    buildWindow(hierarchy_wd, dock_space);
+    // scene hierarchy
+    std::shared_ptr<TreeView> treeview = std::make_shared<TreeView>("robot");
+    hierarchy_wd->buildChildElement(treeview);
 
-        int width = window->getViewPort().frame_size.x();
-        int height = window->getViewPort().frame_size.y();
-        dynamic_cast<Vernon::PerspectiveCamera *>(default_camera)->setPerspective(45.0f, width, height, z_near, z_far);
-        scene->render();
-        // for (auto &robot : robots) {
-        //     World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot).render_pass.render(
-        //         scene.get());
-        // }
-    };
-    window->mouse_callback = [this](const MouseEvent &event) {
-        fsm.step<const Eigen::Vector2f &>(event, event.position());
-    };
-    window->key_callback = [this](const KeyboardEvent &event) { fsm.step(event); };
-    window->scroll_callback = [this](const WheelEvent &event) {
-        fsm.step<const Eigen::Vector2f &>(event, event.offset());
-    };
-    // init material lib
-    Vernon::Render::MaterialLibrary::instance().initMaterialLibrary();
+    // assets window
+    std::shared_ptr<Window> asset_wd = std::make_shared<Window>("Assets");
+    buildWindow(asset_wd, dock_space);
+
+    std::shared_ptr<FileDialog> file_browser = std::make_shared<FileDialog>("Browser");
+    asset_wd->buildChildElement(file_browser);
+    file_browser->setSuffix(".obj;.gltf;.urdf;.sdf");
+    file_browser->select_file_handler = [this](const std::string &path) { loadRobotDescriptionFile(path); };
+
+    // property window
+    std::shared_ptr<Window> property_wd = std::make_shared<Window>("Property");
+    buildWindow(property_wd, dock_space);
+
+    // toolbar window
+    std::shared_ptr<Window> toolbar_wd = std::make_shared<Window>("ToolBar");
+    buildWindow(toolbar_wd, dock_space);
+    toolbar_wd->hideTabBar() = true;
+
+    std::shared_ptr<MenuBar> menu = std::make_shared<MenuBar>();
+    toolbar_wd->buildChildElement(menu);
+
+    toolbar_wd->flags() = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
+
+    // setup scene
     sceneSetup();
 }
 
 void RobotSim::sceneSetup() {
     // init scene
-    scene = std::make_unique<Scene>(window);
+    scene = std::make_unique<Scene>();
     scene->initScene();
-    std::unique_ptr<Vernon::PointLight> default_light(
-        new Vernon::PointLight(Eigen::Vector3f(10000, 10000, 10000), Eigen::Vector3f(0, -300, 300)));
-    scene->AddLight(std::move(default_light));
+
+    auto default_light = std::make_shared<PointLight>(Eigen::Vector3f(0, -30, 30), Eigen::Vector3f(1000, 1000, 1000));
+    scene->addLight(default_light);
 
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    std::unique_ptr<Vernon::PerspectiveCamera> default_camera = std::make_unique<Vernon::PerspectiveCamera>(
-        Eigen::Vector3f(0.0f, -2.0f, 0.2f), Eigen::Vector3f::Zero(), Eigen::Vector3f(0, 0, 1));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.2f),
+                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
-    scene->addCamera(std::move(default_camera), "Default Viewer");
-
-    scene->setActiveCamera("Default Viewer");
+    CameraId id = scene->addCamera(default_camera);
+    scene->activeCameraById(id);
     // setup render pass
     // std::vector<std::string> faces{
     //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
@@ -130,20 +142,20 @@ void RobotSim::sceneSetup() {
     //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
     //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
     // };
-    std::vector<std::string> faces{
-        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/right.jpg",
-        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/left.jpg",
-        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/top.jpg",
-        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/bottom.jpg",
-        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/front.jpg",
-        Vernon::vernon_base_dir + "models/cubemap/Skybox/skybox/back.jpg",
+    std::array<std::string, 6> faces{
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // Render::RenderPassHandle shadow_pass =
     //     scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
-    Vernon::Render::RenderPassHandle cubemap_pass =
-        scene->render_graph.buildPass<Vernon::Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
-    Vernon::Render::RenderPassHandle forward_pass =
-        scene->render_graph.buildPass<Vernon::Render::ForwardRenderPass, const std::string_view &>("forward_pass");
+    Render::RenderPassHandle cubemap_pass =
+        scene->render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    Render::RenderPassHandle forward_pass =
+        scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
     // scene->render_graph.addDependency(shadow_pass, cubemap_pass);
     scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
@@ -153,91 +165,119 @@ void RobotSim::sceneSetup() {
     // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
+    // scene->addObject(std::make_shared<Geometry::Object>(
+    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+    // setup window handler
+    visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
+    visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
+    visual_window->addWheelEventHandler([this](const WheelEvent &event) { fsm.step<WheelEvent>(event); });
+
+    visual_window->addEventHandler<ResizeEvent>([this, z_near, z_far](const ResizeEvent &event) {
+        float width = event.new_size.x();
+        float height = event.new_size.y();
+        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());
+        camera->setPerspective(45, width, height, z_near, z_far);
+        Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
+        scene->resize(resolution.x(), resolution.y());
+    });
+    VisualEffect &win_visual = visual_window->styleSheet().visual;
+
+    // backgroud image
+    // std::string assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
+    // win_visual.addImage(Uri{assets_base_dir + "background.jpeg"});
+    win_visual.addVisualCallback([this](const Painter &painter) {
+        Rectangle rect;
+        rect.uv_min = Eigen::Vector2f(0, 1);
+        rect.uv_max = Eigen::Vector2f(1, 0);
+        painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+    });
+
+    addPresentSystem([this]() { scene->render(); });
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    Robotics::RobotSystem system(World::currentWorld()->manager());
-    ECS::Entity robot = system.addRobot(path);
-    robots.emplace_back(robot);
-    PhysicsEngine::Kinematics::Skeleton &skeleton =
-        World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
-    for (auto &link : skeleton.getLinks()) {
-        scene->addObject(link.second);
-    }
-    updateHierarchy();
+    // Robotics::RobotSystem system(World::currentWorld()->manager());
+    // ECS::Entity robot = system.addRobot(path);
+    // robots.emplace_back(robot);
+    // PhysicsEngine::Kinematics::Skeleton &skeleton =
+    //     World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
+    // for (auto &link : skeleton.getLinks()) {
+    //     scene->addObject(link.second);
+    // }
+    // updateHierarchy();
 }
 
 void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                        const std::string &link) {
-    std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
-    Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
-    UIElementHandle lk = tree->addTreeNode(parent_node, "Link: " + link);
-    tree->getTreeNode(lk)->on_click = [this, &skeleton, link]() {
-        destroy(property_wd, false);
-        buildWindow<Text>(property_wd, "Link Name: " + link);
-        float mass = skeleton.getLinks()[link]->mass();
-        buildWindow<SliderFloat>(property_wd, "Link Mass ", mass, 0.0f, 10.f);
-        // buildWindow<Text>(property_wd, "Link Mass: " + std::to_string(skeleton.getLinks()[link]->mass()));
-    };
-    for (auto &node : graph.succ(link)) {
-        std::string &joint_name = graph.edge(link, node.first)->attr;
-        UIElementHandle handle = tree->addTreeNode(parent_node, "Joint:" + joint_name);
-        tree->getTreeNode(handle)->on_click = [this, &skeleton, joint_name]() {
-            destroy(property_wd, false);
-            buildWindow<Text>(property_wd, "Joint Name: " + joint_name);
-            buildWindow<Text>(property_wd,
-                              "Joint DOF: " + std::to_string(skeleton.getJoints()[joint_name]->degreeOfFreedom()));
-        };
-        recursiveBuildHierarchy(skeleton, handle, node.first);
-    }
+    // std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
+    // Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
+    // UIElementHandle lk = tree->addTreeNode(parent_node, "Link: " + link);
+    // tree->getTreeNode(lk)->on_click = [this, &skeleton, link]() {
+    //     destroy(property_wd, false);
+    //     buildWindow<Text>(property_wd, "Link Name: " + link);
+    //     float mass = skeleton.getLinks()[link]->mass();
+    //     buildWindow<SliderFloat>(property_wd, "Link Mass ", mass, 0.0f, 10.f);
+    //     // buildWindow<Text>(property_wd, "Link Mass: " + std::to_string(skeleton.getLinks()[link]->mass()));
+    // };
+    // for (auto &node : graph.succ(link)) {
+    //     std::string &joint_name = graph.edge(link, node.first)->attr;
+    //     UIElementHandle handle = tree->addTreeNode(parent_node, "Joint:" + joint_name);
+    //     tree->getTreeNode(handle)->on_click = [this, &skeleton, joint_name]() {
+    //         destroy(property_wd, false);
+    //         buildWindow<Text>(property_wd, "Joint Name: " + joint_name);
+    //         buildWindow<Text>(property_wd,
+    //                           "Joint DOF: " + std::to_string(skeleton.getJoints()[joint_name]->degreeOfFreedom()));
+    //     };
+    //     recursiveBuildHierarchy(skeleton, handle, node.first);
+    // }
 }
 
 void RobotSim::updateHierarchy() {
-    std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
-    // clear chidlren nodes
-    destroy(treeview_handle, false);
-    for (auto &robot : robots) {
-        PhysicsEngine::Kinematics::Skeleton &skeleton =
-            World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
-        Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
-        UIElementHandle handle = tree->addTreeNode(treeview_handle, skeleton.name());
-        tree->getTreeNode(handle)->on_click = [this, &skeleton]() {
-            destroy(property_wd, false);
-            buildWindow<Text>(property_wd, "Robot Name: " + skeleton.name());
-            buildWindow<Text>(property_wd, "Robot DOF: " + std::to_string(skeleton.degreeOfFreedom()));
-            buildWindow<Text>(property_wd, "Link Number: " + std::to_string(skeleton.getLinks().size()));
-            buildWindow<Text>(property_wd, "Joint Number: " + std::to_string(skeleton.getJoints().size()));
-        };
-        recursiveBuildHierarchy(skeleton, handle, "world");
-    }
+    // std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
+    // // clear chidlren nodes
+    // destroy(treeview_handle, false);
+    // for (auto &robot : robots) {
+    //     PhysicsEngine::Kinematics::Skeleton &skeleton =
+    //         World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
+    //     Utils::DirectedGraph<std::string, std::string> &graph = skeleton.connectGraph();
+    //     UIElementHandle handle = tree->addTreeNode(treeview_handle, skeleton.name());
+    //     tree->getTreeNode(handle)->on_click = [this, &skeleton]() {
+    //         destroy(property_wd, false);
+    //         buildWindow<Text>(property_wd, "Robot Name: " + skeleton.name());
+    //         buildWindow<Text>(property_wd, "Robot DOF: " + std::to_string(skeleton.degreeOfFreedom()));
+    //         buildWindow<Text>(property_wd, "Link Number: " + std::to_string(skeleton.getLinks().size()));
+    //         buildWindow<Text>(property_wd, "Joint Number: " + std::to_string(skeleton.getJoints().size()));
+    //     };
+    //     recursiveBuildHierarchy(skeleton, handle, "world");
+    // }
 }
 
 bool RobotSim::cameraPositionMove(Direction dir) {
-    Camera *active_camera = scene->getCamera();
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
     float move_rate = 0.1;
     Eigen::Vector3f move_vec(0.0, 0.0, 0.0);
     switch (dir) {
     case FORWARD:
-        move_vec = move_rate * active_camera->direction;
+        move_vec = move_rate * camera->direction();
         break;
     case BACKWARD:
-        move_vec = -move_rate * active_camera->direction;
+        move_vec = -move_rate * camera->direction();
         break;
     case LEFT:
-        move_vec = move_rate * active_camera->u;
+        move_vec = move_rate * camera->u();
         break;
     case RIGHT:
-        move_vec = -move_rate * active_camera->u;
+        move_vec = -move_rate * camera->u();
         break;
     case UP:
-        move_vec = move_rate * active_camera->v;
+        move_vec = move_rate * camera->v();
         break;
     case DOWN:
-        move_vec = -move_rate * active_camera->v;
+        move_vec = -move_rate * camera->v();
         break;
     }
-    active_camera->translate(move_vec);
-    active_camera->updateViewMatrix();
+    camera->translate(move_vec);
+    camera->updateViewMatrix();
     // light_transport_coeff.clear();
     // for (auto &obj : objects) {
     //     vector<Vector3f> normals;
@@ -252,104 +292,118 @@ bool RobotSim::cameraPositionMove(Direction dir) {
 }
 
 bool RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
-    Camera *camera = scene->getCamera();
+    std::shared_ptr<Camera> actived_camera = scene->getActiveCamera();
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
-    if (camera->type == PERSPECTIVE_TYPE) {
+    if (auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) {
         Eigen::Vector2f offset = cur_cursor_pos - prev_cursor_pos;
-        Eigen::Vector2f move(offset.x() / window->width(), -offset.y() / window->height());
+        Eigen::Vector2f move(offset.x() / visual_window->width(), -offset.y() / visual_window->height());
         if (move.norm() < 1e-6)
             return true;
 
-        Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus);
+        Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus());
         Eigen::Vector3f prev_ndc_pos;
-        prev_ndc_pos.x() = (prev_cursor_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
-        prev_ndc_pos.y() = -(prev_cursor_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+        prev_ndc_pos.x() = (prev_cursor_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
+        prev_ndc_pos.y() = -(prev_cursor_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
         prev_ndc_pos.z() = focus_ndc.z();
         Eigen::Vector3f cur_ndc_pos;
-        cur_ndc_pos.x() = (cur_cursor_pos.x() - (window->width() >> 1)) / (window->width() >> 1);
-        cur_ndc_pos.y() = -(cur_cursor_pos.y() - (window->height() >> 1)) / (window->height() >> 1);
+        cur_ndc_pos.x() = (cur_cursor_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
+        cur_ndc_pos.y() = -(cur_cursor_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
         cur_ndc_pos.z() = focus_ndc.z();
         // prev current offset as focus offset
         Eigen::Vector3f focus_offset =
             camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
-        Eigen::Vector3f cur_focus = camera->focus + focus_offset;
-        camera->direction = (cur_focus - camera->position).normalized();
-        float radius = (camera->focus - camera->position).norm();
-        camera->focus = camera->position + radius * camera->direction;
-        float arc_y = focus_offset.dot(camera->v.normalized());
-        float arc_x = focus_offset.dot(camera->u.normalized());
-        float angle_y = arc_y / radius;
-        float angle_x = arc_x / radius;
-        camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
-        camera->u = camera->v.cross(camera->direction);
-        camera->updateViewMatrix();
+        Eigen::Vector3f cur_focus = camera->focus() + focus_offset;
+        // camera->direction() = (cur_focus - camera->position()).normalized();
+        // float radius = (camera->focus() - camera->position()).norm();
+        // camera->focus() = camera->position() + radius * camera->direction();
+        // float arc_y = focus_offset.dot(camera->v().normalized());
+        // float arc_x = focus_offset.dot(camera->u().normalized());
+        // float angle_y = arc_y / radius;
+        // float angle_x = arc_x / radius;
+        // camera->v() = (camera->upVector() - camera->upVector().dot(camera->direction()) *
+        // camera->direction()).normalized(); camera->u() = camera->v().cross(camera->direction());
+        // camera->updateViewMatrix();
+        camera->rotateView(offset);
+        // Eigen::Vector3f new_dir = (cur_focus - camera->position()).normalized();
+        // float radius = (camera->focus() - camera->position()).norm();
+
+        // Eigen::Vector3f new_focus = camera->position() + radius * new_dir;
+        // float arc_y = focus_offset.dot(camera->v().normalized());
+        // float arc_x = focus_offset.dot(camera->u().normalized());
+        // float angle_y = arc_y / radius;
+        // float angle_x = arc_x / radius;
+        // Eigen::Vector3f new_v = (camera->upVector() - camera->upVector().dot(new_dir) * new_dir).normalized();
+        // Eigen::Vector3f new_u = new_v.cross(new_dir);
+        // camera->updateViewMatrix();
     }
     return true;
 }
 
 bool RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
-    Camera *camera = scene->getCamera();
-    if (camera->type == ORTHOGRAPHIC_TYPE) {
+    std::shared_ptr<Camera> actived_camera = scene->getActiveCamera();
+    if (auto camera = std::dynamic_pointer_cast<OrthographicCamera>(actived_camera)) {
         float scale_factor = 1.0;
         scale_factor = 1.0 + delta.y() / 1000.0;
         if (scale_factor <= 0.1)
             scale_factor = 0.1;
         camera->setScaleFactor(scale_factor);
-    } else if (camera->type == PERSPECTIVE_TYPE) { // move on xOy plane of camera
+    } else if (auto camera =
+                   std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) { // move on xOy plane of camera
         // camera->moveOnPlane(Eigen::Vector2f(delta.x() / window->width(), delta.y() / window->height()));
-        float dist = delta.y() / window->height();
-        float focus_dist = (camera->focus - camera->position).norm();
+        float dist = delta.y() / visual_window->height();
+        float focus_dist = (camera->focus() - camera->position()).norm();
         if (dist < focus_dist) {
-            camera->position += dist * camera->direction;
-            camera->rotation.setIdentity();
-            camera->v = (camera->up - camera->up.dot(camera->direction) * camera->direction).normalized();
-            camera->u = camera->v.cross(camera->direction);
-            camera->updateViewMatrix();
+            camera->translate(dist * camera->direction());
+            // camera->position() += dist * camera->direction();
+            // camera->rotation.setIdentity();
+            // camera->v() = (camera->upVector() - camera->upVector().dot(camera->direction()) *
+            // camera->direction()).normalized(); camera->u() = camera->v().cross(camera->direction());
+            // camera->updateViewMatrix();
         }
     }
     return true;
 }
 
 bool RobotSim::sim_begin() {
-    sim.reset(new PhysicsEngine::PhysicsSimulator());
-    for (auto &robot : robots) {
-        PhysicsEngine::MultiBody &multibody =
-            World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot);
-        sim->addMultibody(&multibody);
-    }
-    default_render = window->render_pass;
-    in_sim = true;
-    window->render_pass = [this]() {
-        if (in_sim) {
-            auto prev = std::chrono::steady_clock::now();
-            sim->update();
-            default_render();
-            auto after = std::chrono::steady_clock::now();
-            auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
-            auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-            while (ms_after.count() - ms_prev.count() < _time_step) {
-                after = std::chrono::steady_clock::now();
-                ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-            }
-            timestamp += _time_step;
-        }
-    };
+    // sim.reset(new PhysicsEngine::PhysicsSimulator());
+    // for (auto &robot : robots) {
+    //     PhysicsEngine::MultiBody &multibody =
+    //         World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot);
+    //     sim->addMultibody(&multibody);
+    // }
+    // default_render = window->render_pass;
+    // in_sim = true;
+    // window->render_pass = [this]() {
+    //     if (in_sim) {
+    //         auto prev = std::chrono::steady_clock::now();
+    //         sim->update();
+    //         default_render();
+    //         auto after = std::chrono::steady_clock::now();
+    //         auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
+    //         auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+    //         while (ms_after.count() - ms_prev.count() < _time_step) {
+    //             after = std::chrono::steady_clock::now();
+    //             ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
+    //         }
+    //         timestamp += _time_step;
+    //     }
+    // };
     return true;
 }
 
 bool RobotSim::sim_end() {
-    timestamp = 0;
-    in_sim = false;
-    window->render_pass = default_render;
+    // timestamp = 0;
+    // in_sim = false;
+    // window->render_pass = default_render;
     return true;
 }
 
 void RobotSim::clearResource() {
-    for (auto &robot : robots) {
-        World::currentWorld()->manager()->deleteEntity(robot);
-    }
-    Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
+    // for (auto &robot : robots) {
+    //     World::currentWorld()->manager()->deleteEntity(robot);
+    // }
+    // Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
 }
 
 RobotSim::~RobotSim() { clearResource(); }

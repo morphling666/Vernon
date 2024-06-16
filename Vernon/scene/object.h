@@ -24,29 +24,28 @@ struct SurfaceObjectRelation : public SurfaceRelation {
     std::vector<std::string> obj_name;
 };
 
-class Object {
+class Object : public Primitive {
 public:
     ENABLE_ALL_REFLECTION(Object)
     Object(const std::shared_ptr<Primitive> &shape = nullptr);
     Object(const std::string &name, const std::shared_ptr<Primitive> &shape = nullptr);
-    Object(const Object &obj);
-    Object &operator=(const Object &obj);
     virtual void render(Scene *scene);
-    std::string &name() { return _name; }
-    const std::string &name() const { return _name; }
+
     bool &colidable() { return _colidable; }
     bool &freeze() { return _freeze; }
-    std::shared_ptr<Primitive> &shape() { return _shape; }
-    const std::shared_ptr<Primitive> &shape() const { return _shape; }
-    std::shared_ptr<Collider3f> &collider() { return _collider; }
-    const std::shared_ptr<Collider3f> &collider() const { return _collider; }
-    virtual ~Object() {}
+    std::shared_ptr<Primitive> shape() const { return _shape; }
 
 protected:
-    std::string _name;
+    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
+    void regionSelection(ViewField &region, SurfaceRelation &relation,
+                         std::function<bool(SurfaceRelationType)> filter) override;
+    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
+    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
+    void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord, int mask) override;
+    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
+                                      int mask) override;
     std::shared_ptr<Primitive> _shape;
     std::shared_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
-    std::shared_ptr<Collider3f> _collider;
     bool _colidable;
     bool _freeze;
 };
