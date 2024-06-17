@@ -290,6 +290,7 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     base_color_factor.setOnes();
     emissive_factor.setZero();
     std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
+    EmuTexture.createTexture(name, true);
     name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     EavgTexture.createTexture(name, true);
     shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");

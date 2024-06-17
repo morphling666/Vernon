@@ -4,6 +4,7 @@
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
 #include "render/draw.h"
+#include "scene/gltf.h"
 
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
@@ -14,12 +15,25 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     fsm.transition<MouseEvent>(BaseState,
                                [this](const MouseEvent &event) {
                                    if (event.buttons() == LeftButton) {
-                                       if (event.modifiers() == SuperModifier) {
+                                       if (event.modifiers() == ControlModifier) {
                                            if (event.action() == MousePress) {
                                                cur_cursor_pos = event.position();
                                                return BaseState;
                                            } else if (event.action() == MouseMove) {
                                                cameraFocusMove(event.position());
+                                               return BaseState;
+                                           } else if (event.action() == MouseRelease) {
+                                               cur_cursor_pos = event.position();
+                                               return BaseState;
+                                           }
+                                       } else if (event.modifiers() == NoModifier) {
+                                           if (event.action() == MousePress) {
+                                               cur_cursor_pos = event.position();
+                                               // Utils::println("1");
+                                               return BaseState;
+                                           } else if (event.action() == MouseMove) {
+                                               cameraRotateByFocus(event.position());
+                                               // Utils::println("2");
                                                return BaseState;
                                            } else if (event.action() == MouseRelease) {
                                                cur_cursor_pos = event.position();
@@ -42,7 +56,7 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
                                     return BaseState;
                                 })
         .transition<KeyboardEvent>(BaseState, [this](const KeyboardEvent &event) {
-            if (event.action() == MousePress) {
+            if (event.action() == KeyPress) {
                 switch (event.key()) {
                 case Key_W:
                     cameraPositionMove(FORWARD);
@@ -69,7 +83,7 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
                     sim_end();
                     break;
                 default:
-                    VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
+                    // VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
                     break;
                 }
             }
@@ -122,19 +136,19 @@ void RobotSim::sceneSetup() {
     scene = std::make_unique<Scene>();
     scene->initScene();
 
-    auto default_light = std::make_shared<PointLight>(Eigen::Vector3f(0, -30, 30), Eigen::Vector3f(1000, 1000, 1000));
-    scene->addLight(default_light);
+    scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
 
     float z_near = 0.1f;
     float z_far = 1000.0f;
     // default camera
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.2f),
-                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
+                                                              Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
     // setup render pass
-    // std::vector<std::string> faces{
+    // std::array<std::string, 6> faces{
     //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
     //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
     //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
@@ -165,8 +179,16 @@ void RobotSim::sceneSetup() {
     // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
-    // scene->addObject(std::make_shared<Geometry::Object>(
-    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+    scene->addObject(std::make_shared<Geometry::Object>(
+        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+
+    scene->addObject(std::make_shared<Geometry::Object>(
+        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
+    // load gltf scene
+    // GLTF gltf;
+    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
+    // gltf.loadGLTF(scene_path);
+    // gltf.addToScene(scene.get());
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
@@ -190,9 +212,21 @@ void RobotSim::sceneSetup() {
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
         painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
+        painter.fillRectText(text_rect, fps_str);
     });
 
-    addPresentSystem([this]() { scene->render(); });
+    addPresentSystem([this]() {
+        bool first_time = !cur_timestamp.has_value();
+        if (!first_time) {
+            prev_timestamp = cur_timestamp.value();
+        }
+        cur_timestamp = std::chrono::high_resolution_clock::now();
+        if (!first_time) {
+            fps_str = Utils::format("fps: {}", 1s / (cur_timestamp.value() - prev_timestamp));
+        }
+        scene->render();
+    });
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
@@ -252,7 +286,7 @@ void RobotSim::updateHierarchy() {
     // }
 }
 
-bool RobotSim::cameraPositionMove(Direction dir) {
+void RobotSim::cameraPositionMove(Direction dir) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     float move_rate = 0.1;
     Eigen::Vector3f move_vec(0.0, 0.0, 0.0);
@@ -277,7 +311,6 @@ bool RobotSim::cameraPositionMove(Direction dir) {
         break;
     }
     camera->translate(move_vec);
-    camera->updateViewMatrix();
     // light_transport_coeff.clear();
     // for (auto &obj : objects) {
     //     vector<Vector3f> normals;
@@ -287,11 +320,9 @@ bool RobotSim::cameraPositionMove(Direction dir) {
     //     light_transport_coeff[obj->get_mesh()] =
     //     prt.evalLightTransport(normals, vertex, camera.position);
     // }
-
-    return true;
 }
 
-bool RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
+void RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
     std::shared_ptr<Camera> actived_camera = scene->getActiveCamera();
     prev_cursor_pos = cur_cursor_pos;
     cur_cursor_pos = screen_pos;
@@ -299,7 +330,7 @@ bool RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
         Eigen::Vector2f offset = cur_cursor_pos - prev_cursor_pos;
         Eigen::Vector2f move(offset.x() / visual_window->width(), -offset.y() / visual_window->height());
         if (move.norm() < 1e-6)
-            return true;
+            return;
 
         Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus());
         Eigen::Vector3f prev_ndc_pos;
@@ -313,34 +344,12 @@ bool RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
         // prev current offset as focus offset
         Eigen::Vector3f focus_offset =
             camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
-        Eigen::Vector3f cur_focus = camera->focus() + focus_offset;
-        // camera->direction() = (cur_focus - camera->position()).normalized();
-        // float radius = (camera->focus() - camera->position()).norm();
-        // camera->focus() = camera->position() + radius * camera->direction();
-        // float arc_y = focus_offset.dot(camera->v().normalized());
-        // float arc_x = focus_offset.dot(camera->u().normalized());
-        // float angle_y = arc_y / radius;
-        // float angle_x = arc_x / radius;
-        // camera->v() = (camera->upVector() - camera->upVector().dot(camera->direction()) *
-        // camera->direction()).normalized(); camera->u() = camera->v().cross(camera->direction());
-        // camera->updateViewMatrix();
-        camera->rotateView(offset);
-        // Eigen::Vector3f new_dir = (cur_focus - camera->position()).normalized();
-        // float radius = (camera->focus() - camera->position()).norm();
 
-        // Eigen::Vector3f new_focus = camera->position() + radius * new_dir;
-        // float arc_y = focus_offset.dot(camera->v().normalized());
-        // float arc_x = focus_offset.dot(camera->u().normalized());
-        // float angle_y = arc_y / radius;
-        // float angle_x = arc_x / radius;
-        // Eigen::Vector3f new_v = (camera->upVector() - camera->upVector().dot(new_dir) * new_dir).normalized();
-        // Eigen::Vector3f new_u = new_v.cross(new_dir);
-        // camera->updateViewMatrix();
+        camera->rotateFocusByPosition(focus_offset);
     }
-    return true;
 }
 
-bool RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
+void RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
     std::shared_ptr<Camera> actived_camera = scene->getActiveCamera();
     if (auto camera = std::dynamic_pointer_cast<OrthographicCamera>(actived_camera)) {
         float scale_factor = 1.0;
@@ -350,22 +359,43 @@ bool RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
         camera->setScaleFactor(scale_factor);
     } else if (auto camera =
                    std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) { // move on xOy plane of camera
-        // camera->moveOnPlane(Eigen::Vector2f(delta.x() / window->width(), delta.y() / window->height()));
-        float dist = delta.y() / visual_window->height();
+        float scale_factor = 5.0;
+        float dist = scale_factor * delta.y() / visual_window->height();
         float focus_dist = (camera->focus() - camera->position()).norm();
+        // should not move to focus
         if (dist < focus_dist) {
-            camera->translate(dist * camera->direction());
-            // camera->position() += dist * camera->direction();
-            // camera->rotation.setIdentity();
-            // camera->v() = (camera->upVector() - camera->upVector().dot(camera->direction()) *
-            // camera->direction()).normalized(); camera->u() = camera->v().cross(camera->direction());
-            // camera->updateViewMatrix();
+            camera->translatePosition(dist * camera->direction());
         }
     }
-    return true;
 }
 
-bool RobotSim::sim_begin() {
+void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
+    std::shared_ptr<Camera> actived_camera = scene->getActiveCamera();
+    prev_cursor_pos = cur_cursor_pos;
+    cur_cursor_pos = screen_pos;
+    if (auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) {
+        Eigen::Vector2f offset = cur_cursor_pos - prev_cursor_pos;
+        Eigen::Vector2f move(offset.x() / visual_window->width(), -offset.y() / visual_window->height());
+        if (move.norm() < 1e-6)
+            return;
+
+        Eigen::Vector3f focus_ndc = camera->worldSpaceToNDCSpace(camera->focus());
+        Eigen::Vector3f prev_ndc_pos;
+        prev_ndc_pos.x() = (prev_cursor_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
+        prev_ndc_pos.y() = -(prev_cursor_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
+        prev_ndc_pos.z() = focus_ndc.z();
+        Eigen::Vector3f cur_ndc_pos;
+        cur_ndc_pos.x() = (cur_cursor_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
+        cur_ndc_pos.y() = -(cur_cursor_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
+        cur_ndc_pos.z() = focus_ndc.z();
+        // prev current offset as focus offset
+        Eigen::Vector3f world_offset =
+            camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
+        camera->rotatePositionByFocus(world_offset);
+    }
+}
+
+void RobotSim::sim_begin() {
     // sim.reset(new PhysicsEngine::PhysicsSimulator());
     // for (auto &robot : robots) {
     //     PhysicsEngine::MultiBody &multibody =
@@ -389,14 +419,12 @@ bool RobotSim::sim_begin() {
     //         timestamp += _time_step;
     //     }
     // };
-    return true;
 }
 
-bool RobotSim::sim_end() {
+void RobotSim::sim_end() {
     // timestamp = 0;
     // in_sim = false;
     // window->render_pass = default_render;
-    return true;
 }
 
 void RobotSim::clearResource() {

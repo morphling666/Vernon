@@ -365,7 +365,8 @@ void ForwardRenderPass::render(Scene *scene) {
                 sorted_objects.insert({1.0 - ndc_pos.z(), obj.first});
             } else {
                 // make opaque object sort in the front, index promise to less than -1
-                sorted_objects.insert({-(obj.first + 2), obj.first});
+                float idx = obj.first;
+                sorted_objects.insert({-(idx + 2), obj.first});
             }
         }
     }
