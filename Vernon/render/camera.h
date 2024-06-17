@@ -15,7 +15,15 @@ public:
     void updateTranslationMatrix();
     void rotateView(const Eigen::Vector2f &screen_offset);
     void rotate(float angle, const Eigen::Vector3f &axis);
+    /// \brief move both position and focus
     void translate(const Eigen::Vector3f &offset);
+    /// \brief move position only, keep focus fixed
+    void translatePosition(const Eigen::Vector3f &offset);
+    /// \brief rotate focus by camera position, axis is
+    void rotateFocusByPosition(const Eigen::Vector3f &focus_offset);
+    /// \brief rotate position by focus
+    void rotatePositionByFocus(const Eigen::Vector3f &position_offset);
+
     void moveOnPlane(const Eigen::Vector2f &screen_offset);
     void moveOnDirection(const Eigen::Vector2f &screen_offset);
 
