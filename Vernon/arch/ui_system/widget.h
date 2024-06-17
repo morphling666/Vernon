@@ -10,6 +10,7 @@ public:
     Widget(const std::string &name);
     UIElementHandle buildChildElement(const std::shared_ptr<UIElement> &element);
     void begin() override;
+    void update();
     void end() override;
     void closeChildren();
 

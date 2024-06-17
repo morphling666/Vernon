@@ -126,9 +126,9 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     singleton_object[index] = obj;
     // object_to_index[obj] = index;
     // current_object_ids.insert(index);
-    std::string obj_name = Utils::format("Object_{}", index);
-    obj_name_to_index[obj_name] = index;
-    obj->name() = obj_name;
+    if (!obj->name().size())
+        obj->name() = Utils::format("Object {}", index);
+    obj_name_to_index[obj->name()] = index;
     Utils::print("allocate object id={}\n", index);
     bvhRebuild();
     Geometry::BoundBox3f aabb_orig = bvh.getRootBoundBox();
@@ -416,14 +416,14 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
-    _framebuffer.bind();
     VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
+    _framebuffer.bind();
     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
     VernonOpenGLBackend.glEnable(GL_BLEND);
     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    faceCulling(active_camera->getViewField());
+    // faceCulling(active_camera->getViewField());
     render_graph.render(this);
     if (terrain)
         terrain->render();

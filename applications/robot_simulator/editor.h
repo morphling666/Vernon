@@ -4,6 +4,7 @@
 #include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
 #include "scene/scene.h"
+#include "utils/tick.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
@@ -29,11 +30,12 @@ private:
     void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
     void updateHierarchy();
-    bool cameraPositionMove(Direction dir);
-    bool cameraFocusMove(const Eigen::Vector2f &screen_pos);
-    bool cameraViewScale(const Eigen::Vector2f &delta);
-    bool sim_begin();
-    bool sim_end();
+    void cameraPositionMove(Direction dir);
+    void cameraFocusMove(const Eigen::Vector2f &screen_pos);
+    void cameraViewScale(const Eigen::Vector2f &delta);
+    void cameraRotateByFocus(const Eigen::Vector2f &screen_pos);
+    void sim_begin();
+    void sim_end();
     std::unique_ptr<Scene> scene;
     std::shared_ptr<Window> visual_window;
     UIElementHandle treeview_handle;
@@ -47,6 +49,9 @@ private:
     bool in_sim = false;
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
+    std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
+    std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
+    std::string fps_str;
 };
 
 } // namespace Vernon

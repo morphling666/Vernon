@@ -60,6 +60,42 @@ void Camera::rotate(float angle, const Eigen::Vector3f &axis) {
 void Camera::translate(const Eigen::Vector3f &offset) {
     _position += offset;
     _focus += offset;
+    rotation.setIdentity();
+    _v = (up - up.dot(_direction) * _direction).normalized();
+    _u = _v.cross(_direction);
+    updateViewMatrix();
+}
+
+void Camera::translatePosition(const Eigen::Vector3f &offset) {
+    _position += offset;
+    rotation.setIdentity();
+    _v = (up - up.dot(_direction) * _direction).normalized();
+    _u = _v.cross(_direction);
+    updateViewMatrix();
+}
+
+void Camera::rotateFocusByPosition(const Eigen::Vector3f &focus_offset) {
+    Eigen::Vector3f cur_focus = _focus + focus_offset;
+    _direction = (cur_focus - _position).normalized();
+    float radius = (_focus - _position).norm();
+    _focus = _position + radius * _direction;
+    float arc_y = focus_offset.dot(_v.normalized());
+    float arc_x = focus_offset.dot(_u.normalized());
+    float angle_y = arc_y / radius;
+    float angle_x = arc_x / radius;
+    _v = (up - up.dot(_direction) * _direction).normalized();
+    _u = _v.cross(_direction);
+    updateViewMatrix();
+}
+
+void Camera::rotatePositionByFocus(const Eigen::Vector3f &position_offset) {
+    Eigen::Vector3f cur_pos = _position + position_offset;
+    _direction = (_focus - cur_pos).normalized();
+    float radius = (_focus - _position).norm();
+    _position = _focus - radius * _direction;
+    _v = (up - up.dot(_direction) * _direction).normalized();
+    _u = _v.cross(_direction);
+    updateViewMatrix();
 }
 
 void Camera::moveOnPlane(const Eigen::Vector2f &screen_offset) {
