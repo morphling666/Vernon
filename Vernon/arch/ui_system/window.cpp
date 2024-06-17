@@ -39,39 +39,7 @@ void Window::begin() {
     } else {
         dock_config.is_docking = false;
     }
-    updateElementPos();
-    updateElementSize();
-    ImGuiIO &io = ImGui::GetIO();
-    // event-driven handler
-    if (ImGui::IsWindowFocused()) {
-        for (int i = 0; i < IM_ARRAYSIZE(io.KeysDown); i++) {
-            if (io.KeysDown[i]) {
-                // Utils::println("key {} is down", i);
-            }
-        }
-        if (io.KeyCtrl) {
-            Utils::println("ctrl is down");
-        }
-        if (io.KeyShift) {
-            Utils::println("shift is down");
-        }
-        if (io.KeyAlt) {
-            Utils::println("shift is down");
-        }
-        if (io.KeySuper) {
-            Utils::println("super is down");
-        }
-    }
-    if (ImGui::IsWindowHovered()) {
-        emit<MouseEvent>(MouseEvent(NoModifier, NoButton, MouseMove, Eigen::Vector2f(io.MousePos.x, io.MousePos.y)));
-    }
-    if (ImGui::BeginDragDropTargetCustom(
-            ImRect(global_pos.x(), global_pos.y(), global_pos.x() + _size.x(), global_pos.y() + _size.y()),
-            ImGui::GetID(_name.c_str()))) {
-        emit<MouseDropEvent>(MouseDropEvent{});
-        ImGui::EndDragDropTarget();
-    }
-    emit<PaintEvent>(PaintEvent{this});
+    update();
 }
 
 void Window::updateElementPos() {
@@ -126,7 +94,7 @@ void MainWindow::initCallback() {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         ImGuiIO &io = ImGui::GetIO();
         // io.AddMouseButtonEvent(button, action == GLFW_PRESS);
-        std::cout << "imgui want capture mouse:" << io.WantCaptureMouse << std::endl;
+        // std::cout << "imgui want capture mouse:" << io.WantCaptureMouse << std::endl;
         if (gl_win->mouse_callback && !io.WantCaptureMouse) {
             double x, y;
             glfwGetCursorPos(window, &x, &y);
@@ -138,7 +106,7 @@ void MainWindow::initCallback() {
         MainWindow *gl_win = (MainWindow *)glfwGetWindowUserPointer(window);
         ImGuiIO &io = ImGui::GetIO();
         // io.AddKeyEvent(ImGuiKey_A, action == GLFW_PRESS);
-        std::cout << "imgui want capture key:" << io.WantCaptureKeyboard << std::endl;
+        // std::cout << "imgui want capture key:" << io.WantCaptureKeyboard << std::endl;
         if (gl_win->key_callback && !io.WantCaptureKeyboard)
             gl_win->key_callback(KeyboardEvent(glfw_modifier_map[mods], glfw_key_map[key], glfw_action_map[action]));
     });

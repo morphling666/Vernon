@@ -142,7 +142,8 @@ void Shader::shaderDelete() {
 #ifdef USE_QT_BACKEDN
     shader.removeAllShaders();
 #else
-    glDeleteProgram(shader_program_id.value());
+    if (shader_program_id.has_value())
+        Utils::DeviceResource<Shader>::instance().decreaseRef(shader_program_id.value());
 #endif
 }
 

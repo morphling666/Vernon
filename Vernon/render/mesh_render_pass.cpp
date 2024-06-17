@@ -331,6 +331,7 @@ void MeshRenderPass::renderFace(Scene *scene) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &light : scene->getLights()) {
+        LightType light_type = light->type();
         std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             Shader &shader = mg->second.material->shader;
@@ -342,11 +343,11 @@ void MeshRenderPass::renderFace(Scene *scene) {
 
             Texture2D::bindTexture(GL_TEXTURE0 + shadow_map_sampler, GL_TEXTURE_2D, shadow_map);
 
-            shader.SetUniformLocation((void *)camera->projection().data(), MATRIX4x4, 1, "projection");
+            shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
             shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
-            shader.SetUniformLocation((void *)camera->view().data(), MATRIX4x4, 1, "view");
+            shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
 
-            shader.SetUniformLocation((void *)camera->position().data(), VECTOR3, 1, "cameraPos");
+            shader.SetUniformLocation(camera->position().data(), VECTOR3, 1, "cameraPos");
 
             if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(light)) {
                 // shader.SetUniformLocation(camera->direction.data(), VECTOR3, 1, "lightDir");
@@ -368,7 +369,7 @@ void MeshRenderPass::renderFace(Scene *scene) {
                 shader.SetUniformLocation(&pl->attenuation().linear, SCALAR_FLOAT, 1, "linear");
                 shader.SetUniformLocation(&pl->attenuation().quadratic, SCALAR_FLOAT, 1, "quadratic");
             }
-            LightType light_type = light->type();
+
             shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "lightType");
             prepareRuntimeResource();
             shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
