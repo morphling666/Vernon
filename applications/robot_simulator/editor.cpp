@@ -12,44 +12,66 @@
 namespace Vernon {
 
 RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
-    fsm.transition<MouseEvent>(BaseState,
-                               [this](const MouseEvent &event) {
-                                   if (event.buttons() == LeftButton) {
-                                       if (event.modifiers() == ControlModifier) {
-                                           if (event.action() == MousePress) {
-                                               cur_cursor_pos = event.position();
-                                               return BaseState;
-                                           } else if (event.action() == MouseMove) {
-                                               cameraFocusMove(event.position());
-                                               return BaseState;
-                                           } else if (event.action() == MouseRelease) {
-                                               cur_cursor_pos = event.position();
-                                               return BaseState;
-                                           }
-                                       } else if (event.modifiers() == NoModifier) {
-                                           if (event.action() == MousePress) {
-                                               cur_cursor_pos = event.position();
-                                               // Utils::println("1");
-                                               return BaseState;
-                                           } else if (event.action() == MouseMove) {
-                                               cameraRotateByFocus(event.position());
-                                               // Utils::println("2");
-                                               return BaseState;
-                                           } else if (event.action() == MouseRelease) {
-                                               cur_cursor_pos = event.position();
-                                               return BaseState;
-                                           }
-                                       }
-                                   } else if (event.buttons() == RightButton) {
-
-                                   } else {
-                                       // No Button
-                                       if (event.modifiers() == NoModifier) {
-                                           return BaseState;
-                                       }
-                                   }
-                                   return BaseState;
-                               })
+    fsm.transition<MouseEvent>(
+           BaseState,
+           [this](const MouseEvent &event) {
+               if (event.buttons() == LeftButton) {
+                   if (event.modifiers() == ControlModifier) {
+                       if (event.action() == MousePress) {
+                           cur_cursor_pos = event.position();
+                           return BaseState;
+                       } else if (event.action() == MouseMove) {
+                           cameraFocusMove(event.position());
+                           return BaseState;
+                       } else if (event.action() == MouseRelease) {
+                           cur_cursor_pos = event.position();
+                           return BaseState;
+                       }
+                   } else if (event.modifiers() == NoModifier) {
+                       if (event.action() == MousePress) {
+                           cur_cursor_pos = event.position();
+                           // Utils::println("1");
+                           return BaseState;
+                       } else if (event.action() == MouseMove) {
+                           cameraRotateByFocus(event.position());
+                           // Utils::println("2");
+                           return BaseState;
+                       } else if (event.action() == MouseRelease) {
+                           cur_cursor_pos = event.position();
+                           return BaseState;
+                       }
+                   }
+               } else if (event.buttons() == RightButton) {
+                   if (event.modifiers() == ControlModifier) {
+                       // nothing
+                   } else if (event.modifiers() == NoModifier) {
+                       if (event.action() == MousePress) {
+                           cur_cursor_pos = event.position();
+                           if (menu)
+                               menu->close();
+                           menu = visual_window->addChildElement<PopupMenu>();
+                           menu->addItem("Vertex Mode")
+                               ->addEventHandler<TriggerEvent>(
+                                   [this](const TriggerEvent &event) { Utils::println("vertex mode"); });
+                           menu->addItem("Edge Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
+                               Utils::println("edge mode");
+                           });
+                           menu->addItem("Face Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
+                               Utils::println("face mode");
+                           });
+                           menu->addItem("Normal")->addEventHandler<TriggerEvent>(
+                               [this](const TriggerEvent &event) { Utils::println("normal mode"); });
+                           return BaseState;
+                       }
+                   }
+               } else {
+                   // No Button
+                   if (event.modifiers() == NoModifier) {
+                       return BaseState;
+                   }
+               }
+               return BaseState;
+           })
         .transition<WheelEvent>(BaseState,
                                 [this](const WheelEvent &event) {
                                     cameraViewScale(event.offset());
@@ -122,8 +144,18 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     buildWindow(toolbar_wd, dock_space);
     toolbar_wd->hideTabBar() = true;
 
-    std::shared_ptr<MenuBar> menu = std::make_shared<MenuBar>();
-    toolbar_wd->buildChildElement(menu);
+    std::shared_ptr<MenuBar> menu_bar = std::make_shared<MenuBar>();
+    std::shared_ptr<Menu> file_menu = menu_bar->addMenu("File");
+    file_menu->addItem("Open", "Ctrl+0");
+    file_menu->addItem("Save", "Ctrl+S");
+    file_menu->addItem("Save as");
+
+    std::shared_ptr<Menu> edit_menu = menu_bar->addMenu("Edit");
+    std::shared_ptr<Menu> view_menu = menu_bar->addMenu("View");
+    std::shared_ptr<Menu> help_menu = menu_bar->addMenu("Help");
+    help_menu->addItem("Version");
+
+    toolbar_wd->buildChildElement(menu_bar);
 
     toolbar_wd->flags() = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
 
@@ -137,7 +169,11 @@ void RobotSim::sceneSetup() {
     scene->initScene();
 
     scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+    scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
+    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+    scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
+                                                Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
+    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
 
     float z_near = 0.1f;
     float z_far = 1000.0f;
@@ -179,16 +215,18 @@ void RobotSim::sceneSetup() {
     // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
     // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
     // scene->AddObject(double_arrow);
-    scene->addObject(std::make_shared<Geometry::Object>(
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+    // scene->addObject(std::make_shared<Geometry::Object>(
+    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
 
-    scene->addObject(std::make_shared<Geometry::Object>(
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
+    // scene->addObject(std::make_shared<Geometry::Object>(
+    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
     // load gltf scene
-    // GLTF gltf;
-    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
-    // gltf.loadGLTF(scene_path);
-    // gltf.addToScene(scene.get());
+    GLTF gltf;
+    std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
+    // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
+    // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
+    gltf.loadGLTF(scene_path);
+    gltf.addToScene(scene.get());
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });

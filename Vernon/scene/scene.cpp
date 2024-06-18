@@ -419,9 +419,10 @@ void Scene::render() {
     VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
     _framebuffer.bind();
     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+    VernonOpenGLBackend.glEnable(GL_CULL_FACE);
     VernonOpenGLBackend.glEnable(GL_BLEND);
     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
+    VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // faceCulling(active_camera->getViewField());
     render_graph.render(this);
@@ -472,6 +473,12 @@ void Scene::updateMotion() {
 }
 
 void Scene::faceCulling(const Geometry::ViewField &region) {
+    // Utils::println("near plane={}", region.near_plane);
+    // Utils::println("far plane={}", region.far_plane);
+    // Utils::println("left plane={}", region.left_plane);
+    // Utils::println("right plane={}", region.right_plane);
+    // Utils::println("top plane={}", region.top_plane);
+    // Utils::println("bottom plane={}", region.bottom_plane);
     Geometry::ViewField rg = region;
     Geometry::SurfaceFaceRelation relations;
     std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
@@ -480,11 +487,11 @@ void Scene::faceCulling(const Geometry::ViewField &region) {
         return false;
     };
     bvh.regionSelect(rg, relations, filter);
-    int face_size = relations.face_id.size();
-    for (int i = 0; i < face_size; ++i) {
-        culling_faces[relations.names[i]].insert(relations.face_id[i]);
-        VLogging.getLogger("ModelEditor").VDebug("selected face id={}", relations.face_id[i]);
-    }
+    // int face_size = relations.face_id.size();
+    // for (int i = 0; i < face_size; ++i) {
+    //     culling_faces[relations.names[i]].insert(relations.face_id[i]);
+    //     VLogging.getLogger("ModelEditor").VDebug("selected face id={}", relations.face_id[i]);
+    // }
 }
 
 Scene::~Scene() {}

@@ -38,6 +38,7 @@ private:
     void sim_end();
     std::unique_ptr<Scene> scene;
     std::shared_ptr<Window> visual_window;
+    std::shared_ptr<PopupMenu> menu;
     UIElementHandle treeview_handle;
     UIElementHandle property_wd;
     FiniteStateMachine<RobotSimState> fsm;
