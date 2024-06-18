@@ -266,7 +266,7 @@ void HalfEdgeFace::regionSelection(ViewField &region, SurfaceRelation &relation,
             static_cast<SurfaceObjectRelation &>(relation).relation.emplace_back(face_rel);
         }
     } else if (relation.type == MESHFACE_RELATION) {
-        VLogging.getLogger("geometry").VWarning("face_id={}, relation={}", face_id, face_rel);
+        // VLogging.getLogger("geometry").VWarning("face_id={}, relation={}", face_id, face_rel);
         if (filter(face_rel)) {
             static_cast<SurfaceFaceRelation &>(relation).relation.emplace_back(face_rel);
             static_cast<SurfaceFaceRelation &>(relation).face_id.emplace_back(face_id);
