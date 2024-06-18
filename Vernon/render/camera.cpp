@@ -24,6 +24,11 @@ void Camera::updateTranslationMatrix() {
     translation = Utils::translate<float>(Eigen::Matrix4f::Identity(), -_position);
 }
 
+void Camera::updateView() {
+    updateViewMatrix();
+    updateViewField();
+}
+
 void Camera::updateViewMatrix() {
     updateRotateMatrix();
     updateTranslationMatrix();
@@ -43,7 +48,8 @@ void Camera::rotateView(const Eigen::Vector2f &screen_offset) {
     rotation.setIdentity();
     _v = (up - up.dot(_direction) * _direction).normalized();
     _u = _v.cross(_direction);
-    updateViewMatrix();
+    updateView();
+    // updateViewMatrix();
 }
 
 void Camera::rotate(float angle, const Eigen::Vector3f &axis) {
@@ -63,7 +69,8 @@ void Camera::translate(const Eigen::Vector3f &offset) {
     rotation.setIdentity();
     _v = (up - up.dot(_direction) * _direction).normalized();
     _u = _v.cross(_direction);
-    updateViewMatrix();
+    updateView();
+    // updateViewMatrix();
 }
 
 void Camera::translatePosition(const Eigen::Vector3f &offset) {
@@ -71,7 +78,8 @@ void Camera::translatePosition(const Eigen::Vector3f &offset) {
     rotation.setIdentity();
     _v = (up - up.dot(_direction) * _direction).normalized();
     _u = _v.cross(_direction);
-    updateViewMatrix();
+    updateView();
+    // updateViewMatrix();
 }
 
 void Camera::rotateFocusByPosition(const Eigen::Vector3f &focus_offset) {
@@ -85,7 +93,8 @@ void Camera::rotateFocusByPosition(const Eigen::Vector3f &focus_offset) {
     float angle_x = arc_x / radius;
     _v = (up - up.dot(_direction) * _direction).normalized();
     _u = _v.cross(_direction);
-    updateViewMatrix();
+    updateView();
+    // updateViewMatrix();
 }
 
 void Camera::rotatePositionByFocus(const Eigen::Vector3f &position_offset) {
@@ -95,7 +104,8 @@ void Camera::rotatePositionByFocus(const Eigen::Vector3f &position_offset) {
     _position = _focus - radius * _direction;
     _v = (up - up.dot(_direction) * _direction).normalized();
     _u = _v.cross(_direction);
-    updateViewMatrix();
+    updateView();
+    // updateViewMatrix();
 }
 
 void Camera::moveOnPlane(const Eigen::Vector2f &screen_offset) {
@@ -104,6 +114,7 @@ void Camera::moveOnPlane(const Eigen::Vector2f &screen_offset) {
     _focus += offset;
     updateTranslationMatrix();
     _view = rotation * translation;
+    updateViewField();
 }
 
 void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
@@ -119,6 +130,7 @@ void Camera::moveOnDirection(const Eigen::Vector2f &screen_offset) {
     _focus += offset;
     updateTranslationMatrix();
     _view = rotation * translation;
+    updateViewField();
 }
 
 Eigen::Vector3f Camera::NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos) {
@@ -154,12 +166,13 @@ void OrthographicCamera::setOrth(float left, float right, float bottom, float to
     z_near = near;
     z_far = far;
     _projection = Utils::ortho(left, right, bottom, top, near, far);
-    view_field.left_plane = Geometry::PlaneSurface();
-    view_field.right_plane = Geometry::PlaneSurface();
-    view_field.bottom_plane = Geometry::PlaneSurface();
-    view_field.top_plane = Geometry::PlaneSurface();
-    view_field.near_plane = Geometry::PlaneSurface();
-    view_field.far_plane = Geometry::PlaneSurface();
+    updateViewField();
+    // view_field.left_plane = Geometry::PlaneSurface();
+    // view_field.right_plane = Geometry::PlaneSurface();
+    // view_field.bottom_plane = Geometry::PlaneSurface();
+    // view_field.top_plane = Geometry::PlaneSurface();
+    // view_field.near_plane = Geometry::PlaneSurface();
+    // view_field.far_plane = Geometry::PlaneSurface();
 }
 
 void OrthographicCamera::setScaleFactor(float scale) {
@@ -242,12 +255,13 @@ void PerspectiveCamera::setPerspective(float angle, float width, float height, f
     z_near = near;
     z_far = far;
     _projection = Utils::perspective(Utils::radians(angle), aspect, near, far);
-    view_field.left_plane = Geometry::PlaneSurface();
-    view_field.right_plane = Geometry::PlaneSurface();
-    view_field.bottom_plane = Geometry::PlaneSurface();
-    view_field.top_plane = Geometry::PlaneSurface();
-    view_field.near_plane = Geometry::PlaneSurface();
-    view_field.far_plane = Geometry::PlaneSurface();
+    updateViewField();
+    // view_field.left_plane = Geometry::PlaneSurface();
+    // view_field.right_plane = Geometry::PlaneSurface();
+    // view_field.bottom_plane = Geometry::PlaneSurface();
+    // view_field.top_plane = Geometry::PlaneSurface();
+    // view_field.near_plane = Geometry::PlaneSurface();
+    // view_field.far_plane = Geometry::PlaneSurface();
 }
 
 void PerspectiveCamera::updateViewField() {

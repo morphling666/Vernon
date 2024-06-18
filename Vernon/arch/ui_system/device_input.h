@@ -306,6 +306,11 @@ private:
     Eigen::Vector2f _offset;
 };
 
+struct TriggerEvent {
+    TriggerEvent() : trigger(true) {}
+    bool trigger;
+};
+
 struct CommandEvent : public Event {
     CommandEvent(uint32_t cmd_offset) : cmd_id(cmd_offset) {
         encoding = static_cast<uint64_t>(ActionTrigger + cmd_offset) << 32;

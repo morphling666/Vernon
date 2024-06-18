@@ -1,39 +1,48 @@
 #include "menu_bar.h"
+#include "device_input.h"
 #include "imgui.h"
 
 namespace Vernon {
 
-MenuItem::MenuItem(const std::string &name, const std::string &short_cut, bool selected) : UIElement() {}
+MenuItem::MenuItem(const std::string &name, const std::string &short_cut, bool selected, bool enable)
+    : UIElement(), _name(name), short_cut(short_cut), _selected(selected), _enable(enable) {}
 
-void MenuItem::begin() {}
+void MenuItem::begin() {
+    if (ImGui::MenuItem(_name.c_str(), short_cut.c_str(), _selected, _enable)) {
+        // save urdf file
+        emit<TriggerEvent>(TriggerEvent());
+    }
+}
+
+PopupMenu::PopupMenu() : UIElement() {}
+
+void PopupMenu::begin() {
+    // <-- This is using IsItemHovered()
+    if (ImGui::BeginPopupContextWindow()) {
+        for (auto &item : items) {
+            item->begin();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+Menu::Menu(const std::string &name) : PopupMenu(), _name(name) {}
+
+void Menu::begin() {
+    if (ImGui::BeginMenu(_name.c_str())) {
+        for (auto &item : items) {
+            item->begin();
+        }
+        ImGui::EndMenu();
+    }
+}
 
 MenuBar::MenuBar() : UIElement() {}
 
 void MenuBar::begin() {
     if (ImGui::BeginMenuBar()) {
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("Open", "Ctrl+O")) {
-                // open urdf file
-            }
-            if (ImGui::MenuItem("Save", "Ctrl+S")) {
-                // save urdf file
-            }
-            if (ImGui::MenuItem("Save as")) {
-                // save as urdf/sdf file
-            }
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Edit")) {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("View")) {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Help")) {
-            if (ImGui::MenuItem("Version")) {
-                // open urdf file
-            }
-            ImGui::EndMenu();
+        for (auto &menu : menus) {
+            menu->begin();
         }
         ImGui::EndMenuBar();
     }

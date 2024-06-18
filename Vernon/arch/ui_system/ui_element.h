@@ -65,18 +65,21 @@ public:
     template <typename EventType> void emit(const EventType &event) {
         uint64_t type_hash = typeid(EventType).hash_code();
         if (event_handler.count(type_hash)) {
-            event_queue.push([this, type_hash, event]() { event_handler[type_hash](event); });
+            event_handler[type_hash](event);
+            // event_queue.push([this, type_hash, event]() { event_handler[type_hash](event); });
         }
     }
+    /// \brief emit event to other ui element
     template <typename EventType> void emit(UIElement *target, const EventType &event) {
         target->emit<EventType>(event);
     }
-    void processEvent() {
-        while (!event_queue.empty()) {
-            event_queue.front()();
-            event_queue.pop();
-        }
-    }
+    /// \brief buffer event and process event, disable now
+    // void processEvent() {
+    //     while (!event_queue.empty()) {
+    //         event_queue.front()();
+    //         event_queue.pop();
+    //     }
+    // }
     virtual void pushStyleSheet();
     virtual void popStyleSheet() {}
     virtual void begin() {}
@@ -96,7 +99,7 @@ protected:
     Eigen::Vector2f global_pos;
     Eigen::Vector2f local_pos;
     std::unordered_map<uint64_t, std::function<void(const std::any &)>> event_handler;
-    std::queue<std::function<void()>> event_queue;
+    // std::queue<std::function<void()>> event_queue;
 };
 
 class UIElementLibraray {

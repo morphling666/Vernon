@@ -148,7 +148,7 @@ void Application::update(UIElementHandle cur_handle) {
     if (element_map_immutable[cur_handle]->styleSheet().visible) {
         element_map_immutable[cur_handle]->pushStyleSheet();
         element_map_immutable[cur_handle]->begin();
-        element_map_immutable[cur_handle]->processEvent();
+        // element_map_immutable[cur_handle]->processEvent();
         if (children_element_immutable.count(cur_handle)) {
             for (auto &handle : children_element_immutable[cur_handle]) {
                 update(handle);

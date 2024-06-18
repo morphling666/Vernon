@@ -27,11 +27,11 @@ public:
     Application(const std::string name, int width, int height);
     void addUILoader(std::function<void()> ui_loader);
     void reloadToggle() { reload = ~reload; }
-    /// if window_handle equal to -1, it build dock space on main glfw window
+    /// \brief if window_handle equal to -1, it build dock space on main glfw window
     UIElementHandle buildDockSpace(UIElementHandle window_handle = -1) {
         return buildElement(std::make_shared<DockSpace>());
     }
-    /// if dock_id equal to -1, that means window will not dock
+    /// \brief if dock_id equal to -1, that means window will not dock
     UIElementHandle buildWindow(const std::shared_ptr<Window> &window, UIElementHandle dock_id = -1) {
         return buildElement(window, dock_id);
     }

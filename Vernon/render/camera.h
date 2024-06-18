@@ -41,6 +41,7 @@ public:
     Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &ndc_pos);
     Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos);
     void updateViewMatrix();
+    void updateView();
     Geometry::ViewField &getViewField() { return view_field; }
 
     virtual void setScaleFactor(float scale) = 0;
