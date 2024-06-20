@@ -60,8 +60,9 @@ public:
             pos_to_id.erase(size - 1);
         }
     }
-    T &getItem(int id) { return _items[id_to_pos[id]]; }
-    const T &getItem(int id) const { return _items.at(id_to_pos.at(id)); }
+    ItemId itemId(PosIdx pos) const { return pos_to_id.at(pos); }
+    T &getItem(ItemId id) { return _items[id_to_pos[id]]; }
+    const T &getItem(ItemId id) const { return _items.at(id_to_pos.at(id)); }
     std::vector<T> &items() { return _items; }
     const std::vector<T> &items() const { return _items; }
     // Begin iterator

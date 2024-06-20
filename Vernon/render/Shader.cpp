@@ -1,4 +1,5 @@
 #include "shader.h"
+#include "env.h"
 #include "logger/logger.h"
 #include "utils/resource.h"
 #include "utils/utils.h"
@@ -136,7 +137,10 @@ void Shader::shaderRelease() {
 #endif
 }
 
-void Shader::releaseResource(GLuint program_id) { glDeleteProgram(program_id); }
+void Shader::releaseResource(GLuint program_id) {
+    std::cout << "release shader=" << program_id << std::endl;
+    glDeleteProgram(program_id);
+}
 
 void Shader::shaderDelete() {
 #ifdef USE_QT_BACKEDN
@@ -178,6 +182,25 @@ int Shader::allocateSamplerID() {
 }
 
 Shader::~Shader() { shaderDelete(); }
+
+ShaderLibrary::ShaderLibrary() {
+    Shader blinn_phong;
+    blinn_phong.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
+    shaders["BlinnPhong"] = blinn_phong;
+    Shader pbr;
+    pbr.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
+    shaders["PBR"] = pbr;
+    Shader cubemap;
+    cubemap.shaderInit(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
+    shaders["CubeMap"] = cubemap;
+    Shader ssr;
+    ssr.shaderInit(vernon_base_dir + "shaders/ssr.vert", vernon_base_dir + "shaders/ssr.frag");
+    shaders["SSR"] = ssr;
+}
+
+void ShaderLibrary::registerShader(const std::string &name, const Shader &shader) { shaders[name] = shader; }
+
+Shader &ShaderLibrary::getShaderByName(const std::string &name) { return shaders[name]; }
 
 } // namespace Render
 } // namespace Vernon

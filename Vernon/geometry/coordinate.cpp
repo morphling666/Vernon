@@ -26,21 +26,23 @@ void CoordinateTrait::customedRenderFace(Scene *scene, PolygonMesh *mesh) {
     coord_shader.SetUniformLocation(camera->view().data(), Render::MATRIX4x4, 1, "view");
 
     coord_shader.SetUniformLocation(color.data(), Render::VECTOR3, 1, "color");
-    mesh->render_pass->prepareRuntimeResource();
+    // mesh->render_pass->prepareRuntimeResource();
 
-    for (auto mg = mesh->getMaterialGroup().begin(); mg != mesh->getMaterialGroup().end(); ++mg) {
-        unsigned int EBO;
-        VernonOpenGLBackend.glGenBuffers(1, &EBO);
-        VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-        VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                                         mesh->render_pass->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
-                                         mesh->render_pass->getTriangleIndexBuffer()[mg->first].data(), GL_STATIC_DRAW);
-        VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, mesh->render_pass->getTriangleIndexBuffer()[mg->first].size(),
-                                           GL_UNSIGNED_INT, 0);
-        VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
-    }
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &mesh->render_pass->vertexArrayBuffer());
-    VernonOpenGLBackend.glDeleteBuffers(1, &mesh->render_pass->dataBuffer());
+    // for (auto mg = mesh->getMaterialGroup().begin(); mg != mesh->getMaterialGroup().end(); ++mg) {
+    //     unsigned int EBO;
+    //     VernonOpenGLBackend.glGenBuffers(1, &EBO);
+    //     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    //     VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+    //                                      mesh->render_pass->getTriangleIndexBuffer()[mg->first].size() * sizeof(int),
+    //                                      mesh->render_pass->getTriangleIndexBuffer()[mg->first].data(),
+    //                                      GL_STATIC_DRAW);
+    //     VernonOpenGLBackend.glDrawElements(GL_TRIANGLES,
+    //     mesh->render_pass->getTriangleIndexBuffer()[mg->first].size(),
+    //                                        GL_UNSIGNED_INT, 0);
+    //     VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    // }
+    // VernonOpenGLBackend.glDeleteVertexArrays(1, &mesh->render_pass->vertexArrayBuffer());
+    // VernonOpenGLBackend.glDeleteBuffers(1, &mesh->render_pass->dataBuffer());
     coord_shader.shaderRelease();
 }
 
@@ -95,7 +97,7 @@ CoordinateMover::CoordinateMover() : PolygonMesh(), CoordinateTrait() {
     addFace(12, cone_behind);
     meshFinalized();
     setTransformOrigin(Eigen::Vector3f::Zero());
-    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+    // render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
 CoordinateRotator::CoordinateRotator() : PolygonMesh(), CoordinateTrait() {
@@ -128,18 +130,18 @@ CoordinateRotator::CoordinateRotator() : PolygonMesh(), CoordinateTrait() {
     addFace(5, tmp_face);
     meshFinalized();
     setTransformOrigin(Eigen::Vector3f::Zero());
-    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+    // render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
 CoordinateScaler::CoordinateScaler() : Cube(), CoordinateTrait() {
-    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+    // render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 CoordinateScaler::CoordinateScaler(float w, float h, float d) : Cube(w, h, d), CoordinateTrait() {
-    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+    // render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 CoordinateScaler::CoordinateScaler(const Eigen::Vector3f &size, const Eigen::Vector3f &origin)
     : Cube(size, origin), CoordinateTrait() {
-    render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
+    // render_pass->render_face_func = [&](Scene *scene) { customedRenderFace(scene, this); };
 }
 
 } // namespace Geometry

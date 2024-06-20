@@ -286,7 +286,7 @@ public:
 
     ~PolygonMesh();
 
-    std::unique_ptr<Render::MeshRenderPass> render_pass;
+    // std::unique_ptr<Render::MeshRenderPass> render_pass;
 
 protected:
     // transform model

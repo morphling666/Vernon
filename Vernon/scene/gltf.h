@@ -228,6 +228,7 @@ public:
     std::vector<GLTFScene> gltfScene;
     std::vector<GLTFNode> gltfNode;
     std::vector<GLTFMaterial> gltfMaterial;
+    std::unordered_map<int, Render::MaterialId> materialIndexToId;
     std::vector<GLTFMesh> gltfMesh;
     std::vector<GLTFAccessor> gltfAccessor;
     std::vector<GLTFTexture> gltfTexture;
