@@ -3,8 +3,8 @@
 #include "logger/logger.h"
 #include "macro.h"
 #include "mesh_loader.h"
-#include "render/mesh_render_pass.h"
-#include "scene/scene.h"
+// #include "render/mesh_render_pass.h"
+#include "scene/assets.h"
 #include "utils/kdtree.h"
 
 #include <fstream>
@@ -241,38 +241,56 @@ void PolygonMesh::saveToFile(const std::string &filename) {
     loader << *this;
 }
 
-void PolygonMesh::renderVertex(Scene *scene) { render_pass->renderVertex(scene); }
-
-void PolygonMesh::renderEdge(Scene *scene) { render_pass->renderEdge(scene); }
-
-void PolygonMesh::renderNormal(Scene *scene) { render_pass->renderNormal(scene); }
-
-void PolygonMesh::setShadowMap(Eigen::Matrix4f &MVP, GLuint tex) {
-    render_pass->setMVP(MVP);
-    render_pass->setShadowMap(tex);
+void PolygonMesh::renderVertex(Scene *scene) {
+    // render_pass->renderVertex(scene);
 }
 
-void PolygonMesh::setGBuffer(Render::GBuffer &buffer) { render_pass->setGBuffer(buffer); }
+void PolygonMesh::renderEdge(Scene *scene) {
+    // render_pass->renderEdge(scene);
+}
 
-void PolygonMesh::enableGlobalIllumination() { render_pass->setGI(true); }
-void PolygonMesh::disableGlobalIllumination() { render_pass->setGI(false); }
+void PolygonMesh::renderNormal(Scene *scene) {
+    // render_pass->renderNormal(scene);
+}
 
-void PolygonMesh::render(Scene *scene) { render_pass->render(scene); }
+void PolygonMesh::setShadowMap(Eigen::Matrix4f &MVP, GLuint tex) {
+    // render_pass->setMVP(MVP);
+    // render_pass->setShadowMap(tex);
+}
 
-void PolygonMesh::renderFace(Scene *scene) { render_pass->renderFace(scene); }
+void PolygonMesh::setGBuffer(Render::GBuffer &buffer) {
+    // render_pass->setGBuffer(buffer);
+}
 
-void PolygonMesh::renderFlattenFace(Scene *scene) { render_pass->renderFlattenFace(scene); }
+void PolygonMesh::enableGlobalIllumination() {
+    // render_pass->setGI(true);
+}
+void PolygonMesh::disableGlobalIllumination() {
+    // render_pass->setGI(false);
+}
+
+void PolygonMesh::render(Scene *scene) {
+    // render_pass->render(scene);
+}
+
+void PolygonMesh::renderFace(Scene *scene) {
+    // render_pass->renderFace(scene);
+}
+
+void PolygonMesh::renderFlattenFace(Scene *scene) {
+    // render_pass->renderFlattenFace(scene);
+}
 
 void PolygonMesh::hightlightVertices(std::unordered_set<int> &v_id, const Eigen::Vector3f &color, Scene *scene) {
-    render_pass->hightlightVertices(v_id, color, scene);
+    // render_pass->hightlightVertices(v_id, color, scene);
 }
 
 void PolygonMesh::hightlightEdges(std::unordered_set<uint64_t> &e_id, const Eigen::Vector3f &color, Scene *scene) {
-    render_pass->hightlightEdges(e_id, color, scene);
+    // render_pass->hightlightEdges(e_id, color, scene);
 }
 
 void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Vector3f &color, Scene *scene) {
-    render_pass->hightlightFaces(f_id, color, scene);
+    // render_pass->hightlightFaces(f_id, color, scene);
 }
 
 void PolygonMesh::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {
@@ -329,17 +347,24 @@ void PolygonMesh::applyMaterial(const std::shared_ptr<Render::Material> &materia
 
 void PolygonMesh::resetMaterial() {
     for (auto it = material_group.begin(); it != material_group.end(); ++it) {
-        it->second.material = Render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
+        // it->second.material = Render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
+        it->second.material = assets_manager.getMaterialByName("DefaultBlinnPhongMaterial");
     }
 }
 
 void PolygonMesh::renderGeodesic(Scene *scene) {}
 
-void PolygonMesh::renderSilhouette(Scene *scene) { render_pass->renderSilhouette(scene); }
+void PolygonMesh::renderSilhouette(Scene *scene) {
+    // render_pass->renderSilhouette(scene);
+}
 
-void PolygonMesh::renderShadowMap() { render_pass->renderShadow(); }
+void PolygonMesh::renderShadowMap() {
+    // render_pass->renderShadow();
+}
 
-void PolygonMesh::renderGBuffers() { render_pass->renderGbuffer(); }
+void PolygonMesh::renderGBuffers() {
+    // render_pass->renderGbuffer();
+}
 
 std::vector<int> PolygonMesh::getAdjacentVertexOfEdge(int u, int v) {
     std::vector<int> adjacent_vert;
@@ -1523,7 +1548,7 @@ void PolygonMesh::meshFinalized() {
         quadric_error[edge_pair] = adjacent_vert;
         // quadric_error.insert({edgePair, adjacent_vert});
     }
-    render_pass.reset(new Render::MeshRenderPass(this));
+    // render_pass.reset(new Render::MeshRenderPass(this));
     buildHierachyBoundBox();
     findBoundries();
 }
@@ -1533,7 +1558,9 @@ void PolygonMesh::faceTriangulation(int idx) {
     int n = vertice.size();
 }
 
-void PolygonMesh::updateRenderBuffer(int update_mode) { render_pass->updateRenderInfo(update_mode); }
+void PolygonMesh::updateRenderBuffer(int update_mode) {
+    // render_pass->updateRenderInfo(update_mode);
+}
 
 int PolygonMesh::allocateVertexID() {
     std::unordered_set<int> nums;
