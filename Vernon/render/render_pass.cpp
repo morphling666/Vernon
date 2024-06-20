@@ -1,5 +1,5 @@
 #include "logger/logger.h"
-#include "scene/scene.h"
+#include "scene/assets.h"
 #include <memory>
 
 namespace Vernon {
@@ -127,9 +127,7 @@ void EnvironmentPass::render(Scene *scene) {
 
 CubeMapEnvironmentPass::CubeMapEnvironmentPass(const std::string_view &name, const std::array<std::string, 6> &paths)
     : RenderPass(name) {
-    std::string vert = vernon_base_dir + "shaders/cube_map.vert";
-    std::string frag = vernon_base_dir + "shaders/cube_map.frag";
-    shader.shaderInit(vert, frag);
+    shader = assets_manager.getShaderByName("CubeMap");
     texture.createTexture(paths);
     texture.loadCubeMapPixels(paths, env_wh, env_pixels);
     prt.init(env_wh.first, env_wh.second);
@@ -343,11 +341,11 @@ ForwardRenderPass::ForwardRenderPass(const std::string_view &name, GBuffer &buff
     : RenderPass(name), gbuffer(buffer) {}
 
 void ForwardRenderPass::setRenderMode(Scene *scene, int mode) {
-    for (auto &obj : scene->getObjects()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
-            mesh->render_pass->setRenderMode(mode);
-        }
-    }
+    // for (auto &obj : scene->getObjects()) {
+    //     if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
+    //         mesh->render_pass->setRenderMode(mode);
+    //     }
+    // }
 }
 
 void ForwardRenderPass::setGI(bool enable_gi) { enableGlobalIllumination = enable_gi; }

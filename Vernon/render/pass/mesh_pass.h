@@ -9,16 +9,21 @@ namespace Render {
 
 struct RenderGroup {
     void prepareRuntimeResource();
+    void render(RenderContext *ctx);
+    void addGroup(const std::shared_ptr<Geometry::PolygonMesh> &mesh, const MaterialGroup &mg);
+    ~RenderGroup();
     Shader edge_shader;
     Shader vertex_shader;
     std::shared_ptr<Material> material;
-    // <mesh_name, MaterialGroup>
-    std::unordered_map<std::string, MaterialGroup> group_info;
+    float transparency;
+    size_t unique_vertex_idx = 0;
     std::vector<int> triangle_index_buffer;
-    std::vector<int> triangle_index_flatten_buffer;
     std::vector<float> render_buffer;
     GLuint VAO;
     GLuint VBO;
+    GLuint EBO;
+    Eigen::Matrix4f lightMVP;
+    Render::Texture2D shadow_map;
 };
 
 struct UnifiedMaterialGroup {
@@ -32,15 +37,15 @@ class UnifiedSurfaceMeshPass : public RenderPass {
 public:
     UnifiedSurfaceMeshPass(RenderContext *ctx);
     void update();
-    void render();
+    void render(Scene *scene) override;
 
 protected:
     // std::vector<std::shared_ptr<Geometry::Object>> culled_objects;
     // { material_name: { mesh_name: face_set } }
-    std::unordered_map<std::string, std::unordered_map<std::string, MaterialGroup>> material_groups;
-    std::vector<RenderGroup> render_groups;
+    std::unordered_map<Render::MaterialId, RenderGroup> opaque_groups;
+    std::unordered_map<Render::MaterialId, RenderGroup> transparent_groups;
     // render opaque faces groups first, then transparent faces groups
-    std::map<float, RenderGroup> sorted_groups;
+    std::map<float, Render::MaterialId> sorted_transparent_groups;
 
     Texture2D shadow_map;
     // only use one light MVP to avoid two much lights shadow map
