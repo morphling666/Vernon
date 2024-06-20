@@ -1,6 +1,6 @@
-#include "material.h"
 #include "env.h"
 #include "logger/logger.h"
+#include "scene/assets.h"
 #include <fstream>
 
 namespace Vernon {
@@ -183,7 +183,7 @@ BlinnPhongMaterial::BlinnPhongMaterial() {
     illum = 1;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
+    shader = assets_manager.getShaderByName("BlinnPhong");
     diffuseTexture.createTexture(diffuse_color);
     specularTexture.createTexture(specular_color);
     ambientTexture.createTexture(ambient_color);
@@ -204,7 +204,7 @@ BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eig
     illum = 1;
     base_color_factor.setOnes();
     emissive_factor.setZero();
-    shader.shaderInit(vernon_base_dir + "shaders/blinnphong.vert", vernon_base_dir + "shaders/blinnphong.frag");
+    shader = assets_manager.getShaderByName("BlinnPhong");
     diffuseTexture.createTexture(diffuse_color);
     specularTexture.createTexture(specular_color);
     ambientTexture.createTexture(ambient_color);
@@ -278,7 +278,7 @@ PBRMaterial::PBRMaterial() {
     EmuTexture.createTexture(name, true);
     name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     EavgTexture.createTexture(name, true);
-    shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
+    shader = assets_manager.getShaderByName("PBR");
     diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
@@ -293,7 +293,7 @@ PBRMaterial::PBRMaterial(float rough_, float metallic_) {
     EmuTexture.createTexture(name, true);
     name = vernon_base_dir + "assets/models/pbr/Eavg.png";
     EavgTexture.createTexture(name, true);
-    shader.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
+    shader = assets_manager.getShaderByName("PBR");
     diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
     normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
 }
@@ -325,39 +325,41 @@ void PBRMaterial::loadUniformData() {
     EavgTexture.bindTexture(GL_TEXTURE0 + EavgMap);
 }
 
-void MaterialLibrary::registerMaterial(const std::string &name, const std::shared_ptr<Material> &material) {
-    material_library[name] = material;
+MaterialId MaterialLibrary::registerMaterial(const std::shared_ptr<Material> &material) {
+    MaterialId id = materials.addItem(material);
+    if (!material->name().size())
+        material->name() = Utils::format("Material {}", id);
+    name_to_id[material->name()] = id;
+    return id;
 }
 
-void MaterialLibrary::printMaterials() {
-    for (auto it = material_library.begin(); it != material_library.end(); ++it) {
-        VLogging.getLogger("MaterialLib").VDebug("material name: {}, material type: {}", it->first, it->second->type);
-    }
-}
-
-std::shared_ptr<Material> MaterialLibrary::getMaterial(const std::string &name) {
-    if (material_library.find(name) != material_library.end()) {
-        std::shared_ptr<Material> &material = material_library[name];
-        if (material->type == GENERIC_MATERIAL) {
-            return std::make_shared<Material>(*material);
-        } else if (material->type == BLINPHONG_MATERIAL) {
-            return std::make_shared<BlinnPhongMaterial>(*(std::dynamic_pointer_cast<BlinnPhongMaterial>(material)));
-        } else if (material->type == PBR_MATERIAL) {
-            return std::make_shared<PBRMaterial>(*(std::dynamic_pointer_cast<PBRMaterial>(material)));
-        }
+std::shared_ptr<Material> MaterialLibrary::getMaterialById(MaterialId id) const {
+    std::shared_ptr<Material> material = materials.getItem(id);
+    if (material->type == GENERIC_MATERIAL) {
+        return std::make_shared<Material>(*material);
+    } else if (material->type == BLINPHONG_MATERIAL) {
+        return std::make_shared<BlinnPhongMaterial>(*(std::dynamic_pointer_cast<BlinnPhongMaterial>(material)));
+    } else if (material->type == PBR_MATERIAL) {
+        return std::make_shared<PBRMaterial>(*(std::dynamic_pointer_cast<PBRMaterial>(material)));
     }
     return nullptr;
 }
 
 MaterialLibrary::MaterialLibrary() {
-    material_library["DefaultBlinnPhongMaterial"] = std::make_shared<BlinnPhongMaterial>();
-    material_library["DefaultPBRMaterial"] = std::make_shared<PBRMaterial>();
+    MaterialId blinnphong_id = materials.addItem(std::make_shared<BlinnPhongMaterial>());
+    MaterialId pbr_id = materials.addItem(std::make_shared<PBRMaterial>());
+    name_to_id["DefaultBlinnPhongMaterial"] = blinnphong_id;
+    name_to_id["DefaultPBRMaterial"] = pbr_id;
     VLogging.getLogger("MaterialLib").VDebug("material construct");
 }
 
 MaterialLibrary::~MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
 
-void MaterialLibrary::clear() { material_library.clear(); }
+void MaterialLibrary::clear() {
+    materials.clear();
+    name_to_id.clear();
+    // material_library.clear();
+}
 
 } // namespace Render
 } // namespace Vernon

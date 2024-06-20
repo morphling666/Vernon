@@ -1,4 +1,5 @@
 #include "polygon_mesh.h"
+#include "scene/assets.h"
 
 namespace Vernon {
 
@@ -28,9 +29,7 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
 
 MeshGroup::MeshGroup() {}
 
-MaterialGroup::MaterialGroup() {
-    material = Render::MaterialLibrary::instance().getMaterial("DefaultBlinnPhongMaterial");
-}
+MaterialGroup::MaterialGroup() { material = assets_manager.getMaterialByName("DefaultBlinnPhongMaterial"); }
 
 MaterialGroup::MaterialGroup(const MaterialGroup &mg) { *this = mg; }
 

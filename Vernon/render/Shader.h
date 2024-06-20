@@ -34,6 +34,17 @@ private:
     std::unordered_set<int> sampler_id;
 };
 
+class ShaderLibrary {
+public:
+    ShaderLibrary();
+    bool hasShader(const std::string &name) const { return shaders.count(name); }
+    void registerShader(const std::string &name, const Shader &shader);
+    Shader &getShaderByName(const std::string &name);
+
+private:
+    std::unordered_map<std::string, Shader> shaders;
+};
+
 } // namespace Render
 } // namespace Vernon
 

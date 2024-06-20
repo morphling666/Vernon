@@ -36,6 +36,7 @@ Scene::Scene(const std::string &name) : _name(name) {
     renderMode = ENABLE_FACE;
     enableGlobalIllumination = false;
     active_camera = nullptr;
+    context.addResource("Scene", this);
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     Render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -55,7 +56,10 @@ int Scene::width() const { return _framebuffer.width(); }
 
 int Scene::height() const { return _framebuffer.height(); }
 
-void Scene::resize(int width, int height) { _framebuffer.resize(width, height); }
+void Scene::resize(int width, int height) {
+    _framebuffer.resize(width, height);
+    Utils::println("frame texture={}", _framebuffer.texture(GL_COLOR_ATTACHMENT0).textureId());
+}
 
 void Scene::serialize(BinarySerializer &s) {
     s << _name << renderMode;

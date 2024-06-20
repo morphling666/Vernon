@@ -154,22 +154,39 @@ public:
     Texture2D EavgTexture;
 };
 
+using MaterialId = size_t;
 class MaterialLibrary {
 public:
-    static MaterialLibrary &instance() {
-        static MaterialLibrary ml;
-        return ml;
+    MaterialLibrary();
+    MaterialId registerMaterial(const std::shared_ptr<Material> &material);
+    std::optional<MaterialId> getMaterialId(const std::shared_ptr<Material> &material) const {
+        if (name_to_id.count(material->name())) {
+            return name_to_id.at(material->name());
+        }
+        return std::nullopt;
     }
-    void registerMaterial(const std::string &name, const std::shared_ptr<Material> &material);
-    void printMaterials();
-    std::shared_ptr<Material> getMaterial(const std::string &name);
+    std::shared_ptr<Material> getMaterialById(MaterialId id) const;
+    std::shared_ptr<Material> getMaterialByName(const std::string &name) const {
+        if (name_to_id.count(name)) {
+            return getMaterialById(name_to_id.at(name));
+        }
+        return nullptr;
+    }
     void clear();
+    friend std::ostream &operator<<(std::ostream &o, const MaterialLibrary &lib) {
+        for (auto &material : lib.materials) {
+            o << "material id: " << lib.name_to_id.at(material->name());
+            o << ", name: " << material->name() << std::endl;
+        }
+        return o;
+    }
     ~MaterialLibrary();
 
 private:
-    MaterialLibrary();
-    std::unordered_map<std::string, std::shared_ptr<Material>> material_library;
+    Utils::Container<std::shared_ptr<Material>> materials;
+    std::unordered_map<std::string, MaterialId> name_to_id;
 };
+
 } // namespace Render
 CLASS_REFLECTION(Render::BlinnPhongMaterial)
 FIELD_BEGIN(Render::BlinnPhongMaterial)

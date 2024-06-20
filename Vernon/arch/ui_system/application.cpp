@@ -5,7 +5,7 @@
 #include "imgui_impl_opengl3.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
-#include "utils/utils.h"
+#include "scene/assets.h"
 
 #include <fstream>
 #include <iostream>
@@ -74,6 +74,7 @@ Application::Application(const std::string name, int width, int height)
     // Setup Platform/Renderer backends
     // ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
     // ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
+    assets_manager.init();
 }
 
 int Application::width() const { return main_window->width(); }
@@ -188,6 +189,7 @@ Application::~Application() {
 }
 
 void Application::destroy() {
+    assets_manager.destroy();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
