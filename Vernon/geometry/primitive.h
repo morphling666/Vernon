@@ -11,25 +11,12 @@ namespace Geometry {
 
 enum PrimitiveType { BASE_PRIMITIVE = 0, POINT, EDGE, FACE, CURVE, SURFACE, POLYGON_MESH, PRIMITIVE_GROUP };
 
-class Primitive {
+class Primitive : public Utils::Transformf {
 public:
     ENABLE_ALL_REFLECTION(Primitive)
-    Primitive() : Primitive("") {}
-    Primitive(const std::string &name)
-        : _name(name), coord_mode(Utils::WorldCoordinate), primitive_type(BASE_PRIMITIVE) {}
-    void initFunction() {
-        transform.translate_with_refcoord = [this](const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord,
-                                                   int mask) { translateWithRefCoord(offset, ref_coord, mask); };
-        transform.rotate_with_refcoord = [this](const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord,
-                                                int mask) { rotateWithRefCoord(rotation, ref_coord, mask); };
-        transform.scale_with_refcoord = [this](const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord,
-                                               int mask) { scaleWithRefCoord(scale_factor, ref_coord, mask); };
-        ray_intersection = [this](const Ray3f &ray, Intersection &intersection) { rayIntersection(ray, intersection); };
-        region_selection = [this](ViewField &region, SurfaceRelation &relation,
-                                  std::function<bool(SurfaceRelationType)> filter) {
-            regionSelection(region, relation, filter);
-        };
-    }
+    Primitive(const std::string &name = "")
+        : Utils::Transformf(), _name(name), coord_mode(Utils::WorldCoordinate), primitive_type(BASE_PRIMITIVE) {}
+
     template <typename T> T &cast() { return *dynamic_cast<T *>(this); }
     template <typename T> const T &cast() const { return *dynamic_cast<T *>(this); }
     virtual std::shared_ptr<Primitive> clone() const { return std::make_shared<Primitive>(*this); }
@@ -45,19 +32,14 @@ public:
     std::shared_ptr<Collider3f> collider() const { return _collider; }
     inline const PrimitiveType &primitiveType() const { return primitive_type; }
 
-    Utils::Transformf worldTransform() { return Utils::Transformf(transform.origin(), Eigen::Matrix3f::Identity()); }
-    Utils::Transformf parentTransform() {
-        Utils::TransformTree<float> *tree = transform.tree();
-        if (tree) {
-            int node_id = tree->nodeId(&transform);
-            int pnode = tree->parent(node_id);
-            if (pnode != -1) {
-                return *(tree->node(pnode));
-            }
+    Utils::Framef worldFrame() const { return Utils::Framef(_frame.origin(), Eigen::Matrix3f::Identity()); }
+    Utils::Framef parentFrame() const {
+        if (_parent) {
+            return _parent->frame();
         }
-        return worldTransform();
+        return worldFrame();
     }
-    Utils::Transformf localTransform() { return transform; }
+    Utils::Framef localFrame() const { return _frame; }
     void translate(const Eigen::Vector3f &offset);
     void rotate(float angle, const Eigen::Vector3f &axis);
     void rotate(const Eigen::Matrix3f &rotation);
@@ -65,17 +47,18 @@ public:
     void generalTransform(const Eigen::Matrix4f &trans);
     virtual ~Primitive();
 
-    Utils::Transformf transform;
-    RayIntersectFunction ray_intersection;
-    RegionSelectFunction region_selection;
+    // Utils::Transformf transform;
+    // RayIntersectFunction ray_intersection;
+    // RegionSelectFunction region_selection;
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
                                  std::function<bool(SurfaceRelationType)> filter) {}
-    virtual void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {}
-    virtual void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) {}
-    virtual void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord, int mask) {}
-    virtual void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                              int mask) {}
+    // virtual void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask)
+    // {} virtual void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask)
+    // {} virtual void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord, int
+    // mask) {} virtual void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf
+    // &ref_coord,
+    //                                           int mask) {}
 
 protected:
     std::string _name;
@@ -84,54 +67,6 @@ protected:
     Eigen::Vector3f _centroid;
     Utils::TransformCoordinate coord_mode;
     PrimitiveType primitive_type;
-};
-
-class PrimitiveGroup : public Primitive {
-public:
-    PrimitiveGroup() : Primitive() { primitive_type = PRIMITIVE_GROUP; }
-    PrimitiveGroup(const std::string &name) : Primitive(name) { primitive_type = PRIMITIVE_GROUP; }
-    void packIntoGroup(const std::shared_ptr<Primitive> &p) {
-        _centroid.setZero();
-        aabb.minVertex().setZero();
-        aabb.maxVertex().setZero();
-        _children[p->name()] = p;
-        for (auto &child : _children) {
-            _centroid += child.second->centroid();
-            aabb.Union(child.second->axisAlignBoundBox());
-        }
-        _centroid /= _children.size();
-        transform.origin() = _centroid;
-    }
-    void unpackFromGroup(const std::string &name_) {
-        _centroid.setZero();
-        aabb.minVertex().setZero();
-        aabb.maxVertex().setZero();
-        _children.erase(name_);
-        for (auto &child : _children) {
-            _centroid += child.second->centroid();
-            aabb.Union(child.second->axisAlignBoundBox());
-        }
-        _centroid /= _children.size();
-        transform.origin() = _centroid;
-    }
-    void unpackGroup() {
-        for (auto &child : _children)
-            unpackFromGroup(child.first);
-    }
-    bool isEmpty() { return !_children.size(); }
-    std::shared_ptr<Primitive> child(const std::string &name_) { return _children[name_]; }
-    std::unordered_map<std::string, std::shared_ptr<Primitive>> &children() { return _children; }
-
-protected:
-    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
-    void regionSelection(ViewField &region, SurfaceRelation &relation,
-                         std::function<bool(SurfaceRelationType)> filter) override;
-    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
-    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
-    void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord, int mask) override;
-    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                      int mask) override;
-    std::unordered_map<std::string, std::shared_ptr<Primitive>> _children;
 };
 
 struct PrimitiveIntersection : public Intersection {
@@ -150,7 +85,7 @@ struct SurfacePrimitiveRelation : public SurfaceRelation {
 CLASS_REFLECTION(Geometry::Primitive)
 FIELD_BEGIN(Primitive)
 FIELD(_name, Geometry::Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
-FIELD(transform, Geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
+FIELD(_frame, Geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
 FIELD(coord_mode, Geometry::Primitive,
       PROPERTY("Selection Option",
                reflection::ElemList(STR(WorldCoordinate), STR(ParentCoordinate), STR(LocalCoordinate))),

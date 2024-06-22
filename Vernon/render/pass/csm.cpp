@@ -58,6 +58,8 @@ const Texture2D &CascadedShadowMapPass::getShadowTexture(int slice_id) const {
     return _framebuffer.texture(GL_DEPTH_ATTACHMENT);
 }
 
+void CascadedShadowMapPass::update() {}
+
 void CascadedShadowMapPass::render(Scene *scene) {
     VernonOpenGLBackend.glViewport(0, 0, resolution_width, resolution_height);
     _framebuffer.bind();

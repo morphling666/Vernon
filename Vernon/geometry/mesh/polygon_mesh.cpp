@@ -11,16 +11,12 @@
 
 namespace Vernon {
 namespace Geometry {
-PolygonMesh::PolygonMesh() : Primitive(), _transparency(0.0) {
-    primitive_type = POLYGON_MESH;
-    initFunction();
-}
+PolygonMesh::PolygonMesh() : Primitive(), _transparency(0.0) { primitive_type = POLYGON_MESH; }
 
 PolygonMesh::PolygonMesh(const std::string &objFilePath) : Primitive(), _transparency(0.0) {
     primitive_type = POLYGON_MESH;
     ObjLoader obj_loader(objFilePath);
     obj_loader >> *this;
-    initFunction();
 }
 
 PolygonMesh::PolygonMesh(const PolygonMesh &pm) { *this = pm; }
@@ -293,38 +289,38 @@ void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Ve
     // render_pass->hightlightFaces(f_id, color, scene);
 }
 
-void PolygonMesh::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {
-    Eigen::Vector3f world_offset = ref_coord.mapFromLocalToWorldVector(offset);
+void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Framef &ref_frame) {
+    Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         it->second->position += world_offset;
     }
     meshUpdate();
 }
 
-void PolygonMesh::scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) {
+void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Framef &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(it->second->position).cwiseProduct(sc);
-        it->second->position = ref_coord.mapFromLocalToWorldPosition(local_pos);
+        Eigen::Vector3f local_pos =
+            ref_frame.mapFromWorldToLocalPosition(it->second->position).cwiseProduct(scale_factor);
+        it->second->position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
     meshUpdate();
 }
 
-void PolygonMesh::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) {
+void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Framef &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(it->second->position);
+        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         local_pos = rotation * local_pos;
-        it->second->position = ref_coord.mapFromLocalToWorldPosition(local_pos);
+        it->second->position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
     meshUpdate();
 }
 
-void PolygonMesh::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                               int mask) {
+void PolygonMesh::generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Framef &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-        Eigen::Vector3f local_pos = ref_coord.mapFromWorldToLocalPosition(it->second->position);
+        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
         tmp_pos = trans * tmp_pos;
-        it->second->position = ref_coord.mapFromLocalToWorldPosition(tmp_pos.head<3>());
+        it->second->position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
     meshUpdate();
 }
@@ -439,10 +435,16 @@ void PolygonMesh::buildHierachyBoundBox() {
         face_map.begin(), face_map.end(),
         [](auto it) {
             Utils::BVHPrimitive prim;
-            prim.aabb = &it->second->axisAlignBoundBox();
-            prim.centroid = &it->second->centroid();
-            prim.ray_intersection = it->second->ray_intersection;
-            prim.region_selection = it->second->region_selection;
+            HalfEdgeFace *face = it->second;
+            prim.aabb = &face->axisAlignBoundBox();
+            prim.centroid = &face->centroid();
+            prim.ray_intersection = [face](const Geometry::Ray3f &ray, Geometry::Intersection &intersection) {
+                face->rayIntersection(ray, intersection);
+            };
+            prim.region_selection = [face](Geometry::ViewField &region, Geometry::SurfaceRelation &relation,
+                                           std::function<bool(Geometry::SurfaceRelationType)> filter) {
+                face->regionSelection(region, relation, filter);
+            };
             return prim;
         },
         Utils::BVHTree::HLBVH);
@@ -1530,7 +1532,7 @@ void PolygonMesh::meshFinalized() {
         updateErrorMap(i, adj_edges);
     }
     _centroid /= vertex_map.size();
-    transform.origin() = _centroid;
+    _frame.origin() = _centroid;
 
     // QEM metric calculate
     qem_edge_pairs.clear();

@@ -11,7 +11,7 @@ class CascadedShadowMapPass : public RenderPass {
 public:
     CascadedShadowMapPass(const std::string_view &name, int width, int height, int slice = 1);
     void render(Scene *scene) override;
-    void update();
+    void update() override;
     const Texture2D &getShadowTexture(int slice_id) const;
 
 protected:

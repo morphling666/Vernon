@@ -63,6 +63,7 @@ public:
     RenderPass(const std::string_view &name);
     const std::string_view &name() const { return pass_name; }
     virtual void render(Scene *scene);
+    virtual void update() {}
     virtual ~RenderPass() {}
 
 protected:

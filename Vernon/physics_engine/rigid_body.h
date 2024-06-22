@@ -25,8 +25,8 @@ public:
     std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<RigidBody>(*this); }
     float &mass() { return _mass; }
     const float &mass() const { return _mass; }
-    Eigen::Matrix3f &inertia() { return _inertia.value(); }
-    const Eigen::Matrix3f &inertia() const { return _inertia.value(); }
+    Eigen::Matrix3f &inertia() { return _inertia; }
+    const Eigen::Matrix3f &inertia() const { return _inertia; }
     void prepare() override;
     void addForce(const Eigen::Vector3f &f, const Eigen::Vector3f &position);
     void addGraviton(const Eigen::Vector3f &dir, float g = 9.8);
@@ -42,7 +42,8 @@ protected:
     RigidBodyStatus init_status;
     RigidBodyStatus runtime_status;
 
-    std::optional<Eigen::Matrix3f> _inertia;
+    // std::optional<Eigen::Matrix3f> _inertia;
+    Eigen::Matrix3f _inertia;
     // [w, v]
     Eigen::Vector3f angular_velocity;
     Eigen::Vector3f linear_velocity;

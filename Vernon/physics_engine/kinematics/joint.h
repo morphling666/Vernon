@@ -14,9 +14,7 @@ class VernonLink;
 
 class Joint : public Geometry::Object {
 public:
-    Joint(const std::string &name) : Geometry::Object(name), DOF(0) {
-        _shape = std::make_shared<Geometry::Primitive>();
-    }
+    Joint(const std::string &name) : Geometry::Object(name), DOF(0) {}
     int degreeOfFreedom() { return DOF; }
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
     std::string &childLinkName() { return child_link_name; }
