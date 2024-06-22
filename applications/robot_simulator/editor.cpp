@@ -3,7 +3,7 @@
 #include "imgui.h"
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
-#include "render/pass/mesh_pass.h"
+#include "render/pass/forward_shading.h"
 #include "scene/gltf.h"
 
 #define GLFW_INCLUDE_GLCOREARB
@@ -206,8 +206,7 @@ void RobotSim::sceneSetup() {
         scene->render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     // Render::RenderPassHandle forward_pass =
     //     scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
-    Render::RenderPassHandle forward_pass =
-        scene->render_graph.buildPass<Render::UnifiedSurfaceMeshPass>(&scene->context);
+    Render::RenderPassHandle forward_pass = scene->render_graph.buildPass<Render::ForwardShading>(&scene->context);
     // scene->render_graph.addDependency(shadow_pass, cubemap_pass);
     scene->render_graph.addDependency(cubemap_pass, forward_pass);
     scene->render_graph.finalize();
@@ -229,7 +228,6 @@ void RobotSim::sceneSetup() {
     // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
     gltf.loadGLTF(scene_path);
     gltf.addToScene(scene.get());
-    scene->render_graph.getPass<Render::UnifiedSurfaceMeshPass>(forward_pass)->update();
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
@@ -271,14 +269,12 @@ void RobotSim::sceneSetup() {
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    // Robotics::RobotSystem system(World::currentWorld()->manager());
-    // ECS::Entity robot = system.addRobot(path);
-    // robots.emplace_back(robot);
-    // PhysicsEngine::Kinematics::Skeleton &skeleton =
-    //     World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
+    // Robotics::Robot robot(path);
+    // PhysicsEngine::Kinematics::Skeleton &skeleton= robot.skeleton();
     // for (auto &link : skeleton.getLinks()) {
     //     scene->addObject(link.second);
     // }
+    // scene->render_graph.getPass<Render::ForwardShading>(forward_pass)->update();
     // updateHierarchy();
 }
 

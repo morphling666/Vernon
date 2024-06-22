@@ -150,9 +150,13 @@ public:
     }
     void setMaterialGroup(const std::string &name, MaterialGroup &group) { material_group[name] = group; }
     void setTransformOrigin(const Eigen::Vector3f &origin) {
-        transform.origin() = origin;
-        transform.localOrigin() = origin;
+        _frame.origin() = origin;
+        _frame.localOrigin() = origin;
     }
+    // calculate intersection between mesh and ray
+    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
+    void regionSelection(ViewField &region, SurfaceRelation &relation,
+                         std::function<bool(SurfaceRelationType)> filter) override;
     // return the clockwise boundry of mesh
     std::vector<HalfEdgeVertex *> getMeshBoundry(int index);
     // render objects
@@ -290,11 +294,14 @@ public:
 
 protected:
     // transform model
-    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
-    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) override;
-    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
-    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                      int mask) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset,
+                                 const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor,
+                             const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
+                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
     // obj format loader
@@ -305,10 +312,6 @@ protected:
     void smooth(float lambda, int times);
     void globalSmooth(int mode = CotangentWeight);
 
-    // calculate intersection between mesh and ray
-    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
-    void regionSelection(ViewField &region, SurfaceRelation &relation,
-                         std::function<bool(SurfaceRelationType)> filter) override;
     /// \brief update Hessian and gradient
     void updateGradientAndHessian(Eigen::MatrixXf &Hessian, Eigen::VectorXf &gradient, float &total_energy, int size,
                                   bool Hessain_mask = false);

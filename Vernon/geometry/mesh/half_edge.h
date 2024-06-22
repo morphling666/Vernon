@@ -24,11 +24,6 @@ struct HalfEdgeEdge {
 
 struct MeshEdge : public Primitive {
     MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2);
-    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
-    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) override;
-    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
-    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                      int mask) override;
     std::vector<HalfEdgeVertex *> getVertices();
     static uint64_t getEdgeId(int u, int v) {
         if (u < v)
@@ -43,37 +38,45 @@ struct MeshEdge : public Primitive {
     HalfEdgeEdge *positive_edge;
     HalfEdgeEdge *negtive_edge;
     uint64_t edge_id;
+
+protected:
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset,
+                                 const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor,
+                             const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
+                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
 };
 
 class PolygonMesh;
 
 struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e);
-    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
-    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) override;
-    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
-    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                      int mask) override;
     std::vector<HalfEdgeVertex *> getVertices();
     std::vector<HalfEdgeEdge *> getEdges();
     std::vector<std::vector<int>> triangle_index;
     HalfEdgeEdge *edge;
     Eigen::Vector3f normal;
     int face_id;
-
-protected:
     void rayIntersection(const Geometry::Ray3f &ray, Geometry::Intersection &intersection) override;
     void regionSelection(ViewField &region, SurfaceRelation &relation,
                          std::function<bool(SurfaceRelationType)> filter) override;
+
+protected:
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset,
+                                 const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor,
+                             const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
+                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
 };
 
 struct HalfEdgeVertex : public Primitive {
     HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMesh *parent_ = nullptr);
-    void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) override;
-    void scaleWithRefCoord(const Eigen::Vector3f &sc, const Utils::Transformf &ref_coord, int mask) override;
-    void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) override;
-    void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord,
-                                      int mask) override;
     Eigen::Vector3f position;
     Eigen::Vector3f normal;
     Eigen::Vector3f curvate_direction;
@@ -85,6 +88,16 @@ struct HalfEdgeVertex : public Primitive {
     int vertex_id;
     float curvate;
     bool isBoundary;
+
+protected:
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset,
+                                 const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor,
+                             const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
+                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
 };
 
 } // namespace Geometry

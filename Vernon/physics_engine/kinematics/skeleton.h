@@ -30,7 +30,7 @@ public:
     std::unordered_map<std::string, std::shared_ptr<Link>> &getLinks() { return links; }
     std::shared_ptr<Joint> &getJoint(int joint_id) { return joints[joint_index[joint_id]]; }
     std::shared_ptr<Link> &getLink(int link_id) { return links[link_index[link_id]]; }
-    Utils::TransformTree<float> &transformTree() { return transform_tree; }
+    // Utils::TransformTree<float> &transformTree() { return transform_tree; }
     // Utils::DirectedGraph<std::string> &jointLinkGraph() { return joint_link_graph; }
     Utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph; }
     // 1 to NJ
@@ -53,7 +53,7 @@ protected:
     void numbering();
     // Utils::DirectedGraph<std::string> joint_link_graph;
     // Utils::TransformTree<float> system;
-    Utils::TransformTree<float> transform_tree;
+    // Utils::TransformTree<float> transform_tree;
     std::unordered_map<std::string, std::shared_ptr<Joint>> joints;
     std::unordered_map<std::string, std::shared_ptr<Link>> links;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators;

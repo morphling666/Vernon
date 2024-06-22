@@ -14,7 +14,7 @@ class GeometryPass : public RenderPass {
 public:
     GeometryPass(RenderContext *ctx) : GeometryPass("Geometry Pass", ctx) {}
     GeometryPass(const std::string_view &name, RenderContext *ctx);
-    void update();
+    void update() override;
     void render(Scene *scene) override;
 
 protected:

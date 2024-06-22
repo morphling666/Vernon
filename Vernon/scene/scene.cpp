@@ -56,10 +56,7 @@ int Scene::width() const { return _framebuffer.width(); }
 
 int Scene::height() const { return _framebuffer.height(); }
 
-void Scene::resize(int width, int height) {
-    _framebuffer.resize(width, height);
-    Utils::println("frame texture={}", _framebuffer.texture(GL_COLOR_ATTACHMENT0).textureId());
-}
+void Scene::resize(int width, int height) { _framebuffer.resize(width, height); }
 
 void Scene::serialize(BinarySerializer &s) {
     s << _name << renderMode;
@@ -93,10 +90,16 @@ void Scene::bvhRebuild() {
         singleton_object.begin(), singleton_object.end(),
         [](auto it) {
             Utils::BVHPrimitive prim;
-            prim.aabb = &(it->second->shape()->axisAlignBoundBox());
-            prim.centroid = &(it->second->shape()->centroid());
-            prim.ray_intersection = it->second->shape()->ray_intersection;
-            prim.region_selection = it->second->shape()->region_selection;
+            std::shared_ptr<Geometry::Object> &obj = *it;
+            prim.aabb = &(obj->axisAlignBoundBox());
+            prim.centroid = &(obj->centroid());
+            prim.ray_intersection = [obj](const Geometry::Ray3f &ray, Geometry::Intersection &intersection) {
+                obj->rayIntersection(ray, intersection);
+            };
+            prim.region_selection = [obj](Geometry::ViewField &region, Geometry::SurfaceRelation &relation,
+                                          std::function<bool(Geometry::SurfaceRelationType)> filter) {
+                obj->regionSelection(region, relation, filter);
+            };
             return prim;
         },
         Utils::BVHTree::HLBVH);
@@ -105,14 +108,14 @@ void Scene::bvhRebuild() {
 void Scene::objectUpdate() { bvhRebuild(); }
 
 void Scene::removeObjectById(ObjectId object_id) {
-    if (singleton_object.count(object_id)) {
+    if (singleton_object.hasItem(object_id)) {
         // int index = object_to_index[obj];
         // system.deleteNode(objects[index]);
-        singleton_object.erase(object_id);
+        singleton_object.deleteItem(object_id);
         // object_to_index.erase(obj);
         object_to_group.erase(object_id);
         // object_id_manager.deallocateID(index);
-        hierarchy.deleteNode(object_id);
+        // hierarchy.deleteNode(object_id);
         // current_object_ids.erase(index);
         Utils::print("delete object id={}\n", index);
     }
@@ -126,8 +129,9 @@ void Scene::removeObjectByName(const std::string &name) {
 
 ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     // int index = object_id_manager.allocateID();
-    ObjectId index = hierarchy.buildNode(&obj->shape()->transform);
-    singleton_object[index] = obj;
+    // ObjectId index = hierarchy.buildNode(&obj->shape()->transform);
+    // singleton_object[index] = obj;
+    ObjectId index = singleton_object.addItem(obj);
     // object_to_index[obj] = index;
     // current_object_ids.insert(index);
     if (!obj->name().size())
@@ -140,6 +144,7 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     aabb_orig.Union(default_box);
     for (auto &camera : cameras)
         camera->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
+    render_graph.update();
     // prt
     /* if (obj->trait != VOXEL_MESH) {
         unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
@@ -156,133 +161,109 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
 
 std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
     std::unordered_set<int> obj_ids;
-    std::shared_ptr<Geometry::PrimitiveGroup> pg =
-        std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(group_object[group_id]->shape());
-    if (!pg)
-        VLogging.getLogger("scene").VWarning("{} is not a group object", pg->name());
-    for (auto &child : pg->children()) {
-        obj_ids.insert(obj_name_to_index[child.first]);
+    if (group_object.hasItem(group_id)) {
+        std::shared_ptr<Geometry::Object> group = group_object.getItem(group_id);
+        for (auto &child : group->children()) {
+            if (auto obj = dynamic_cast<Geometry::Object *>(child)) {
+                obj_ids.insert(obj_name_to_index[obj->name()]);
+            }
+        }
     }
     return obj_ids;
 }
 
 void Scene::packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {
-    if (singleton_object.count(object_id)) {
-        std::shared_ptr<Geometry::PrimitiveGroup> pg =
-            std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(group->shape());
-        if (!pg)
-            VLogging.getLogger("scene").VWarning("{} is not a group object", group->name());
-        else {
-            pg->packIntoGroup(singleton_object[object_id]->shape());
-        }
+    if (singleton_object.hasItem(object_id)) {
+        group->addPrimitive(singleton_object.getItem(object_id));
     }
 }
 
 void Scene::unPackFromGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {
-    if (singleton_object.count(object_id)) {
-        std::shared_ptr<Geometry::PrimitiveGroup> pg =
-            std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(group->shape());
-        int group_id = object_to_group[object_id];
-        if (!pg) {
-            VLogging.getLogger("scene").VWarning("{} is not a group object", group->name());
-        } else {
-            pg->unpackFromGroup(singleton_object[object_id]->name());
-            if (pg->isEmpty()) {
-                hierarchy.deleteNode(group_id);
-            }
-        }
+    if (singleton_object.hasItem(object_id)) {
+        group->removePrimitive(singleton_object.getItem(object_id));
     }
 }
 
 int Scene::packToGroup(std::unordered_set<int> &object_id_set) {
     if (!object_id_set.size())
         return -1;
-    std::shared_ptr<Geometry::PrimitiveGroup> pg = std::make_shared<Geometry::PrimitiveGroup>();
-    int group_id = hierarchy.buildNode(&pg->transform);
-    Utils::print("allocate group={}\n", group_id);
-    std::string group_name = Utils::format("ObjectGroup_{}", group_id);
-    group_object[group_id] = std::make_shared<Geometry::Object>(pg);
-    pg->name() = group_name;
-    group_name_to_index[group_name] = group_id;
+    std::shared_ptr<Geometry::Object> group = std::make_shared<Geometry::Object>();
+    ObjectGroupId group_id = group_object.addItem(group);
+    group->name() = Utils::format("ObjectGroup {}", group_id);
+    group_name_to_index[group->name()] = group_id;
     for (auto &id : object_id_set) {
         // if object already in another group, unpack from that group, then pack into current group
         if (object_to_group.count(id) && object_to_group[id] != group_id) {
-            unPackFromGroup(group_object[object_to_group[id]], id);
+            unPackFromGroup(group_object.getItem(object_to_group[id]), id);
         }
-        packIntoGroup(group_object[group_id], id);
+        packIntoGroup(group, id);
         object_to_group[id] = group_id;
     }
     return group_id;
 }
 
 void Scene::unpackGroup(int group_id) {
-    for (auto &child : hierarchy.children(group_id)) {
-        int obj_id = child;
-        object_to_group.erase(obj_id);
-        // hierarchy.deleteNode(obj_id);
+    if (group_object.hasItem(group_id)) {
+        auto group = group_object.getItem(group_id);
+        group->removeAllPrimitive();
+        group_name_to_index.erase(group->name());
+        group_object.deleteItem(group_id);
     }
-    // current_group_ids.erase(group_id);
-    group_name_to_index.erase(group_object[group_id]->name());
-    std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(group_object[group_id]->shape())->unpackGroup();
-    // delete object_group[group_id];
-    hierarchy.deleteNode(group_id);
-    group_object.erase(group_id);
 }
 
 void Scene::deleteGroup(int group_id) {
-    for (auto &child : hierarchy.children(group_id)) {
-        int obj_id = child;
-        object_to_group.erase(obj_id);
-        removeObjectById(obj_id);
+    if (group_object.hasItem(group_id)) {
+        auto group = group_object.getItem(group_id);
+        for (auto &child : group->children()) {
+            auto obj = dynamic_cast<Geometry::Object *>(child);
+            assert(obj != nullptr);
+            ObjectId obj_id = obj_name_to_index[obj->name()];
+            removeObjectById(obj_id);
+        }
+        group_name_to_index.erase(group->name());
+        group_object.deleteItem(group_id);
+        Utils::print("delete group id={}\n", group_id);
     }
-    // current_group_ids.erase(group_id);
-    // group_id_manager.deallocateID(group_id);
-    group_name_to_index.erase(group_object[group_id]->name());
-    // delete object_group[group_id];
-    hierarchy.deleteSubTree(group_id);
-    group_object.erase(group_id);
-    Utils::print("delete group id={}\n", group_id);
 }
 
-std::pair<Utils::Transformf, bool> Scene::getObjectGroupTransform(int group_id) {
-    std::shared_ptr<Geometry::PrimitiveGroup> group =
-        std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(group_object[group_id]->shape());
+std::pair<Utils::Framef, bool> Scene::getObjectGroupFrame(int group_id) {
+    auto group = group_object.getItem(group_id);
     if (!group)
         VLogging.getLogger("scene").VWarning("{} is not a group object", group->name());
     switch (group->coordMode()) {
     case Utils::WorldCoordinate:
-        return {group->worldTransform(), true};
+        return {group->worldFrame(), true};
     case Utils::CameraCoordinate:
-        return {Utils::Transformf(active_camera->position(), active_camera->u(), active_camera->v(),
-                                  active_camera->direction()),
+        return {Utils::Framef(active_camera->position(), active_camera->u(), active_camera->v(),
+                              active_camera->direction()),
                 true};
     case Utils::ParentCoordinate:
-        return {group->parentTransform(), true};
+        return {group->parentFrame(), true};
     case Utils::LocalCoordinate:
-        return {group->localTransform(), false};
+        return {group->localFrame(), false};
     default:
         break;
     }
-    return {group->worldTransform(), true};
+    return {group->worldFrame(), true};
 }
 
-std::pair<Utils::Transformf, bool> Scene::getObjectTransform(int obj_id) {
-    std::shared_ptr<Geometry::Primitive> prim = singleton_object[obj_id]->shape();
-    switch (prim->coordMode()) {
+std::pair<Utils::Framef, bool> Scene::getObjectFrame(int obj_id) {
+    auto obj = singleton_object.getItem(obj_id);
+    switch (obj->coordMode()) {
     case Utils::WorldCoordinate:
-        return {prim->worldTransform(), true};
+        return {obj->worldFrame(), true};
     case Utils::CameraCoordinate:
-        return {Utils::Transform(active_camera->position(), active_camera->u(), active_camera->v(),
-                                 active_camera->direction()),
+        return {Utils::Framef(active_camera->position(), active_camera->u(), active_camera->v(),
+                              active_camera->direction()),
                 true};
     case Utils::ParentCoordinate:
-        return {prim->parentTransform(), true};
+        return {obj->parentFrame(), true};
     case Utils::LocalCoordinate:
-        return {prim->localTransform(), false};
+        return {obj->localFrame(), false};
     default:
         break;
     }
-    return {prim->worldTransform(), true};
+    return {obj->worldFrame(), true};
 }
 
 int Scene::loadObject(const std::string &objPath, objectType type) {
@@ -403,19 +384,21 @@ void Scene::setRenderMode(int mode) {
 
 void Scene::get_uv() {
     for (auto &obj : singleton_object) {
-        std::shared_ptr<Geometry::PolygonMesh> mesh =
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape());
-        if (mesh)
-            mesh->generateUV();
+        for (auto &child : obj->children()) {
+            auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
+            if (mesh)
+                mesh->generateUV();
+        }
     }
 }
 
 void Scene::genLOD(int level) {
     for (auto &obj : singleton_object) {
-        std::shared_ptr<Geometry::PolygonMesh> mesh =
-            std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape());
-        if (mesh)
-            mesh->generateLOD(level);
+        for (auto &child : obj->children()) {
+            auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
+            if (mesh)
+                mesh->generateLOD(level);
+        }
     }
 }
 

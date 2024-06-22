@@ -10,36 +10,32 @@ namespace Render {
 struct RenderGroup {
     void prepareRuntimeResource();
     void render(RenderContext *ctx);
-    void addGroup(const std::shared_ptr<Geometry::PolygonMesh> &mesh, const MaterialGroup &mg);
+    void addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg);
     ~RenderGroup();
     Shader edge_shader;
     Shader vertex_shader;
-    std::shared_ptr<Material> material;
-    float transparency;
-    size_t unique_vertex_idx = 0;
-    std::vector<int> triangle_index_buffer;
-    std::vector<float> render_buffer;
     GLuint VAO;
     GLuint VBO;
     GLuint EBO;
+    float transparency;
+    size_t unique_vertex_idx = 0;
+    std::shared_ptr<Material> material;
+    std::vector<int> triangle_index_buffer;
+    std::vector<float> render_buffer;
+    std::unordered_map<Geometry::PolygonMesh *, std::unordered_map<int, size_t>> vertex_id_to_unique_id;
     Eigen::Matrix4f lightMVP;
     Render::Texture2D shadow_map;
 };
 
-struct UnifiedMaterialGroup {
-    std::shared_ptr<Material> material;
-    // {object name, {group name: mesh_group}}
-    std::unordered_map<Geometry::PolygonMesh *, std::unordered_set<MeshGroup *>> mesh_groups;
-};
-
-/// \brief unified surface mesh render pass which will combine same material and batch draw call
-class UnifiedSurfaceMeshPass : public RenderPass {
+/// \brief surface mesh render pass which will combine same material and batch draw call
+class SurfaceMeshPass : public RenderPass {
 public:
-    UnifiedSurfaceMeshPass(RenderContext *ctx);
-    void update();
+    SurfaceMeshPass(RenderContext *ctx);
+    void update() override;
     void render(Scene *scene) override;
 
 protected:
+    void updateSurfaceMesh(const std::shared_ptr<Geometry::Primitive> &primitive);
     // std::vector<std::shared_ptr<Geometry::Object>> culled_objects;
     // { material_name: { mesh_name: face_set } }
     std::unordered_map<Render::MaterialId, RenderGroup> opaque_groups;
