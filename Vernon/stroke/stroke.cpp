@@ -162,7 +162,7 @@ void Stroke::strokeDisplay() {
         Vector3f position = scene->NDCSpaceToWorldSpace(screen_pos);
         Vector3f dir = (position - camera->position()).normalized();
         Geometry::Ray3f ray(camera->position(), dir);
-        mesh->ray_intersection(ray, intersect);
+        mesh->rayIntersection(ray, intersect);
         if (intersect.is_hit) {
             radius = 0.1;
             centroid = ray.position + intersect.t * ray.direction;
@@ -325,7 +325,7 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
 
             Geometry::Ray3f ray(camera->position(), dir);
             Geometry::MeshFaceIntersection intersect;
-            mesh->ray_intersection(ray, intersect);
+            mesh->rayIntersection(ray, intersect);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
                 mesh_faces.insert(intersect.face_id);
@@ -429,7 +429,7 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
             Geometry::MeshFaceIntersection intersect;
-            mesh->ray_intersection(ray, intersect);
+            mesh->rayIntersection(ray, intersect);
             if (intersect.is_hit) {
                 mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
                 mesh_faces.insert(intersect.face_id);

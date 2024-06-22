@@ -20,6 +20,7 @@ enum Direction { FORWARD, BACKWARD, LEFT, RIGHT, UP, DOWN };
 enum RenderView { EDIT_VIEW, GAME_VIEW };
 
 using ObjectId = size_t;
+using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
@@ -44,14 +45,14 @@ public:
         return std::nullopt;
     }
     std::optional<std::string> getObjectName(ObjectId id) {
-        if (singleton_object.count(id)) {
-            return singleton_object[id]->name();
+        if (singleton_object.hasItem(id)) {
+            return singleton_object.getItem(id)->name();
         }
         return std::nullopt;
     }
     std::shared_ptr<Geometry::Object> getObjectById(ObjectId id) {
-        if (singleton_object.count(id))
-            return singleton_object[id];
+        if (singleton_object.hasItem(id))
+            return singleton_object.getItem(id);
         return nullptr;
     }
     std::shared_ptr<Geometry::Object> getObjectByName(const std::string &name) {
@@ -59,7 +60,8 @@ public:
             return getObjectById(obj_name_to_index[name]);
         return nullptr;
     }
-    std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
+    // std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
+    Utils::Container<std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
     void removeObjectById(ObjectId object_id);
     void removeObjectByName(const std::string &name);
     // group related functions
@@ -68,8 +70,8 @@ public:
     void deleteGroup(int group_id);
     void packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id);
     void unPackFromGroup(std::shared_ptr<Geometry::Object> &group, int object_id);
-    std::pair<Utils::Transformf, bool> getObjectGroupTransform(int group_id);
-    std::pair<Utils::Transformf, bool> getObjectTransform(int obj_id);
+    std::pair<Utils::Framef, bool> getObjectGroupFrame(int group_id);
+    std::pair<Utils::Framef, bool> getObjectFrame(int obj_id);
 
     void objectUpdate();
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
@@ -79,7 +81,8 @@ public:
     // std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
     std::unordered_set<int> getObjectInGroup(int group_id);
 
-    std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
+    // std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
+    Utils::Container<std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
     Geometry::BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
     // light related functions
     /// \brief add light to scene, if name is not set, name will be set to Light {id}
@@ -188,15 +191,16 @@ private:
     Render::FrameBuffer _framebuffer;
     // objects
     std::unordered_map<std::string, ObjectId> obj_name_to_index;
-    // Utils::Container<std::shared_ptr<Geometry::Object>> singleton_object;
-    std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> singleton_object;
+    Utils::Container<std::shared_ptr<Geometry::Object>> singleton_object;
+    // std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> singleton_object;
     // std::unordered_map<std::shared_ptr<Geometry::Object>, int> object_to_index;
     // std::unordered_set<int> current_object_ids;
     // objects group
     std::unordered_map<std::string, int> group_name_to_index;
     // std::unordered_map<int, PrimitiveGroup *> object_group;
-    std::unordered_map<int, std::shared_ptr<Geometry::Object>> group_object;
-    std::unordered_map<int, int> object_to_group;
+    // std::unordered_map<int, std::shared_ptr<Geometry::Object>> group_object;
+    Utils::Container<std::shared_ptr<Geometry::Object>> group_object;
+    std::unordered_map<ObjectId, ObjectGroupId> object_to_group;
     // selected objects set
     Utils::IDManager group_id_manager;
     // std::unordered_set<int> current_group_ids;
@@ -221,7 +225,7 @@ private:
 
     // BVHTree<Object> bvh;
     Utils::BVHTree bvh;
-    Utils::TransformTree<float> hierarchy;
+    // Utils::TransformTree<float> hierarchy;
 
     std::vector<float> light_coeff;
     std::unordered_map<Geometry::Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;

@@ -3,6 +3,7 @@
 #include "geometry/cylinder.h"
 #include "geometry/sphere.h"
 #include "robot.h"
+#include "scene/assets.h"
 #include "utils/string_utils.h"
 #include <iostream>
 
@@ -56,7 +57,8 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             std::make_shared<PhysicsEngine::Kinematics::Link>(it->first);
         link->mass() = it->second.inertial.mass;
         link->inertia() = it->second.inertial.inertia;
-        link->shape()->transform.setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
+        link->frame().setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
+        // link->shape()->transform.setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
         int index = 0;
         for (auto &visual : it->second.visual) {
             std::string &geo_type = visual.geometry.geo_type;
@@ -66,6 +68,22 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             } else {
                 geo_name = visual.name.value();
             }
+            // std::shared_ptr<Render::BlinnPhongMaterial> material;
+            // if (auto mat = assets_manager.getMaterialByName(visual.material.name)) {
+            //     material = std::dynamic_pointer_cast<Render::BlinnPhongMaterial>(mat);
+            // } else {
+            //     material = std::make_shared<Render::BlinnPhongMaterial>();
+            //     material->material_name = visual.material.name;
+            //     if (visual.material.rgba.has_value()) {
+            //         Eigen::Vector4f rgba = visual.material.rgba.value();
+            //         material->setTransparency(1.0 - rgba(3));
+            //         std::cout << "color=" << rgba << std::endl;
+            //         material->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
+            //     } else if (visual.material.texture_path.has_value()) {
+            //         material->setDiffuseMap(visual.material.texture_path.value());
+            //     }
+            //     assets_manager.registerMaterial(material);
+            // }
             std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
             material->material_name = visual.material.name;
             if (visual.material.rgba.has_value()) {
@@ -80,25 +98,25 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             if (geo_type == "box") {
                 std::shared_ptr<Geometry::Cube> cube =
                     std::make_shared<Geometry::Cube>(visual.geometry.box_size.value());
-                cube->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                cube->frame().setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 cube->name() = geo_name;
                 cube->applyMaterial(material);
-                link->addGeometry(cube);
+                link->addPrimitive(cube);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = visual.geometry.cylinder_size.value();
                 std::shared_ptr<Geometry::Cylinder> cylinder = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
-                cylinder->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                cylinder->frame().setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 cylinder->name() = geo_name;
                 cylinder->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
                 cylinder->applyMaterial(material);
-                link->addGeometry(cylinder);
+                link->addPrimitive(cylinder);
             } else if (geo_type == "sphere") {
                 std::shared_ptr<Geometry::Sphere> sphere =
                     std::make_shared<Geometry::Sphere>(visual.geometry.sphere_radius.value());
-                sphere->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                sphere->frame().setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 sphere->name() = geo_name;
                 sphere->applyMaterial(material);
-                link->addGeometry(sphere);
+                link->addPrimitive(sphere);
             } else if (geo_type == "mesh") {
                 int pos;
                 std::string path = visual.geometry.mesh_info.value().first;
@@ -108,19 +126,19 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                 std::cout << "path=" << path << std::endl;
                 std::shared_ptr<Geometry::PolygonMesh> mesh = std::make_shared<Geometry::PolygonMesh>(path);
                 mesh->scale(visual.geometry.mesh_info.value().second);
-                mesh->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                mesh->frame().setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 mesh->name() = geo_name;
                 mesh->applyMaterial(material);
-                link->addGeometry(mesh);
+                link->addPrimitive(mesh);
             } else if (geo_type == "capsule") {
                 // TODO: use true capsule below, teperal use cylinder
                 Eigen::Vector2f size = visual.geometry.capsule_size.value();
                 std::shared_ptr<Geometry::Cylinder> capsule = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
-                capsule->transform.setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
+                capsule->frame().setLocalCoordinate(visual.origin.xyz, visual.origin.rpy);
                 capsule->name() = geo_name;
                 capsule->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
                 capsule->applyMaterial(material);
-                link->addGeometry(capsule);
+                link->addPrimitive(capsule);
             }
             index++;
         }
@@ -139,20 +157,20 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             if (geo_type == "box") {
                 std::shared_ptr<Geometry::Cube> cube =
                     std::make_shared<Geometry::Cube>(collider.geometry.box_size.value());
-                cube->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                cube->frame().setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
                 cube->name() = geo_name;
                 link->addCollider(cube);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = collider.geometry.cylinder_size.value();
                 std::shared_ptr<Geometry::Cylinder> cylinder = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
-                cylinder->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                cylinder->frame().setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
                 cylinder->name() = geo_name;
                 cylinder->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
                 link->addCollider(cylinder);
             } else if (geo_type == "sphere") {
                 std::shared_ptr<Geometry::Sphere> sphere =
                     std::make_shared<Geometry::Sphere>(collider.geometry.sphere_radius.value());
-                sphere->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                sphere->frame().setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
                 sphere->name() = geo_name;
                 link->addCollider(sphere);
             } else if (geo_type == "mesh") {
@@ -164,14 +182,14 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                 std::cout << "path=" << path << std::endl;
                 std::shared_ptr<Geometry::PolygonMesh> mesh = std::make_shared<Geometry::PolygonMesh>(path);
                 mesh->scale(collider.geometry.mesh_info.value().second);
-                mesh->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                mesh->frame().setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
                 mesh->name() = geo_name;
                 link->addCollider(mesh);
             } else if (geo_type == "capsule") {
                 // TODO: use true capsule below, teperal use cylinder
                 Eigen::Vector2f size = collider.geometry.capsule_size.value();
                 std::shared_ptr<Geometry::Cylinder> capsule = std::make_shared<Geometry::Cylinder>(size.x(), size.y());
-                capsule->transform.setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
+                capsule->frame().setLocalCoordinate(collider.origin.xyz, collider.origin.rpy);
                 capsule->name() = geo_name;
                 capsule->rotate(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0));
                 link->addCollider(capsule);
@@ -200,7 +218,7 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             joint = std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value(),
                                                                              it->second.origin.xyz);
         }
-        joint->shape()->transform.setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
+        joint->frame().setLocalCoordinate(it->second.origin.xyz, it->second.origin.rpy);
         joint->setChildParentLink(it->second.child_name, it->second.parent_name);
         skeleton.addJoint(joint);
     }
