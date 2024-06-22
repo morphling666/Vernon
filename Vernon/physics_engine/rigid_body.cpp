@@ -26,14 +26,11 @@ void RigidBody::reset() {
 }
 
 void RigidBody::prepare() {
-    if (!_inertia.has_value()) {
-        _inertia->setZero();
-        float mass_per_point = _mass / init_status.points.size();
-        for (auto it = init_status.points.begin(); it != init_status.points.end(); ++it) {
-            Eigen::Vector3f ri = it->second - init_status.centroid;
-            _inertia.value() +=
-                mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
-        }
+    _inertia.setZero();
+    float mass_per_point = _mass / init_status.points.size();
+    for (auto it = init_status.points.begin(); it != init_status.points.end(); ++it) {
+        Eigen::Vector3f ri = it->second - init_status.centroid;
+        _inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
     }
 }
 
@@ -73,8 +70,8 @@ void RigidBody::update(float delta_t) {
     //       = I * w_dot + (w x) * I * w - 0 = I * w_dot + (w x) * I * w
     // w_dot = I.inverse() * (torque - (w x) * I * w), I.inverse() = R * Ibody.inverse() * R.T;
     Eigen::Matrix3f R = q.toRotationMatrix();
-    Eigen::Matrix3f I = R * _inertia.value() * R.transpose();
-    Eigen::Matrix3f I_inverse = R * _inertia->inverse() * R.transpose();
+    Eigen::Matrix3f I = R * _inertia * R.transpose();
+    Eigen::Matrix3f I_inverse = R * _inertia.inverse() * R.transpose();
     Eigen::Vector3f w_dot =
         I_inverse * (externel_torque - Utils::euclideanCross(angular_velocity) * I * angular_velocity);
     // q_dot = (1 / 2) * w * q;

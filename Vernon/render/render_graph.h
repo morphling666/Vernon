@@ -39,6 +39,7 @@ public:
     void clear();
     void finalize();
     void render(Scene *scene);
+    void update();
     ~RenderGraph();
 
 protected:

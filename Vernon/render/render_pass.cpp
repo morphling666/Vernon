@@ -319,12 +319,14 @@ void GBufferPass::render(Scene *scene) {
             shader.SetUniformLocation((void *)plight->position().data(), VECTOR3, 1, "lightPos");
         }
         for (auto &obj : scene->getObjects()) {
-            if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
-                Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
-                shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
-                Eigen::Matrix4f lightMVP = lightVP * obj_model;
-                shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                mesh->renderGBuffers();
+            for (auto &child : obj->children()) {
+                if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+                    Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
+                    shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
+                    Eigen::Matrix4f lightMVP = lightVP * obj_model;
+                    shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
+                    mesh->renderGBuffers();
+                }
             }
         }
     }
@@ -356,26 +358,31 @@ void ForwardRenderPass::render(Scene *scene) {
     auto &objects = scene->getObjects();
     std::map<float, int> sorted_objects;
     for (auto &obj : scene->getObjects()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
-            if (mesh->isTransparent()) {
-                // make depthest transparetn object sort in the front
-                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
-                sorted_objects.insert({1.0 - ndc_pos.z(), obj.first});
-            } else {
-                // make opaque object sort in the front, index promise to less than -1
-                float idx = obj.first;
-                sorted_objects.insert({-(idx + 2), obj.first});
+        ObjectId id = scene->getObjectId(obj->name()).value();
+        for (auto &child : obj->children()) {
+            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+                if (mesh->isTransparent()) {
+                    // make depthest transparetn object sort in the front
+                    Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                    sorted_objects.insert({1.0 - ndc_pos.z(), id});
+                } else {
+                    // make opaque object sort in the front, index promise to less than -1
+                    sorted_objects.insert({-(2.0 + id), id});
+                }
             }
         }
     }
     for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(objects[it->second]->shape())) {
-            if (enableGlobalIllumination) {
-                mesh->setGBuffer(gbuffer);
-                mesh->enableGlobalIllumination();
-            } else
-                mesh->disableGlobalIllumination();
-            mesh->render(scene);
+        auto obj = objects.getItem(it->second);
+        for (auto &child : obj->children()) {
+            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+                if (enableGlobalIllumination) {
+                    mesh->setGBuffer(gbuffer);
+                    mesh->enableGlobalIllumination();
+                } else
+                    mesh->disableGlobalIllumination();
+                mesh->render(scene);
+            }
         }
     }
 }

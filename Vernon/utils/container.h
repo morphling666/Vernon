@@ -63,6 +63,7 @@ public:
     ItemId itemId(PosIdx pos) const { return pos_to_id.at(pos); }
     T &getItem(ItemId id) { return _items[id_to_pos[id]]; }
     const T &getItem(ItemId id) const { return _items.at(id_to_pos.at(id)); }
+    bool hasItem(ItemId id) const { return id_to_pos.count(id); }
     std::vector<T> &items() { return _items; }
     const std::vector<T> &items() const { return _items; }
     // Begin iterator

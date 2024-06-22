@@ -42,8 +42,8 @@ enum CoordinateMode { MOVE_MODE, SCALE_MODE, ROTATE_MODE };
 class CoordinateComponentor {
 public:
     CoordinateComponentor(Scene *sc = nullptr);
-    void setTransform(const Utils::Transformf &transform, bool fixed);
-    Utils::Transformf getTransform();
+    void setFrame(const Utils::Framef &frame, bool fixed);
+    Utils::Framef getFrame();
     void updateOrigin(const Eigen::Vector3f &o);
     void addToScene(Scene *sc);
     void render();
@@ -84,7 +84,7 @@ public:
     Geometry::CoordinateRotator rotate_z;
     CoordinateMode mode;
     // world coordinate
-    Utils::Transformf ref_coord;
+    Utils::Framef ref_frame;
     Eigen::Vector3f origin;
     Eigen::Vector3f coord_x;
     Eigen::Vector3f coord_y;

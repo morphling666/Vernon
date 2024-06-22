@@ -63,15 +63,13 @@ void RenderGroup::prepareRuntimeResource() {
                                      triangle_index_buffer.data(), GL_STATIC_DRAW);
 }
 
-void RenderGroup::addGroup(const std::shared_ptr<Geometry::PolygonMesh> &mesh, const MaterialGroup &mg) {
+void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg) {
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     material = mg.material;
-    // Utils::println("material shader id={}", material->shader.getProgramID());
-    // material = std::make_shared<BlinnPhongMaterial>();
     // {vertex_id, unique_vertex_id}
-    std::unordered_map<int, size_t> vertex_id_to_unique_id;
+    // std::unordered_map<int, size_t> vertex_id_to_unique_id;
     for (auto vert_iter = mg.vertex_index.begin(); vert_iter != mg.vertex_index.end(); ++vert_iter) {
         Geometry::HalfEdgeVertex *vertex = vertex_map[*vert_iter];
         // position
@@ -99,7 +97,7 @@ void RenderGroup::addGroup(const std::shared_ptr<Geometry::PolygonMesh> &mesh, c
         render_buffer.emplace_back(joint_size ? vertex->skin.weights[3] : 0.25);
         // joint size
         render_buffer.emplace_back(static_cast<float>(joint_size));
-        vertex_id_to_unique_id[vertex->vertex_id] = unique_vertex_idx;
+        vertex_id_to_unique_id[mesh][vertex->vertex_id] = unique_vertex_idx;
         unique_vertex_idx += 1;
     }
     for (auto face_iter = mg.face_index.begin(); face_iter != mg.face_index.end(); ++face_iter) {
@@ -111,24 +109,21 @@ void RenderGroup::addGroup(const std::shared_ptr<Geometry::PolygonMesh> &mesh, c
             int index_0 = faces_index[j][0];
             int index_1 = faces_index[j][i];
             int index_2 = faces_index[j][i + 1];
-            triangle_index_buffer.emplace_back(vertex_id_to_unique_id[index_0]);
-            triangle_index_buffer.emplace_back(vertex_id_to_unique_id[index_1]);
-            triangle_index_buffer.emplace_back(vertex_id_to_unique_id[index_2]);
+            triangle_index_buffer.emplace_back(vertex_id_to_unique_id[mesh][index_0]);
+            triangle_index_buffer.emplace_back(vertex_id_to_unique_id[mesh][index_1]);
+            triangle_index_buffer.emplace_back(vertex_id_to_unique_id[mesh][index_2]);
         }
     }
 }
 
 void RenderGroup::render(RenderContext *context) {
-    // Utils::println("render={}", material->name());
     Scene *scene = context->getResource<Scene *>("Scene");
-    // Utils::println("scene={}", scene);
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     int max_light_num = 4;
     Eigen::Matrix4f model_mat;
     model_mat.setIdentity();
 
     Shader &shader = material->shader;
-    // Utils::println("material type={}, render shader={}", material->type, shader.getProgramID());
     shader.shaderBind();
     shader.SetUniformLocation(&transparency, SCALAR_FLOAT, 1, "transparency");
     shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
@@ -182,22 +177,11 @@ void RenderGroup::render(RenderContext *context) {
         ++i;
     }
 
-    prepareRuntimeResource();
-    // shader.SetUniformLocation(&mg->second.material->type, SCALAR_INT, 1, "material_type");
     material->loadUniformData();
+    // prepare vao, vbo and veo
+    prepareRuntimeResource();
 
-    // GLuint EBO;
-    // VernonOpenGLBackend.glBindVertexArray(VAO);
-    // VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    VernonOpenGLBackend.glGenBuffers(1, &EBO);
-    VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-    VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangle_index_buffer.size() * sizeof(int),
-                                     triangle_index_buffer.data(), GL_STATIC_DRAW);
     VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_buffer.size(), GL_UNSIGNED_INT, 0);
-
-    // VernonOpenGLBackend.glBindVertexArray(0);
-    // VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, 0);
-    // VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
     VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
@@ -206,52 +190,45 @@ void RenderGroup::render(RenderContext *context) {
     shader.shaderRelease();
 }
 
-RenderGroup::~RenderGroup() {
-    // VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
-    // VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
-    // VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
-}
+RenderGroup::~RenderGroup() {}
 
-UnifiedSurfaceMeshPass::UnifiedSurfaceMeshPass(RenderContext *ctx)
-    : RenderPass("Unified SurfaceMesh Pass"), context(ctx) {
+SurfaceMeshPass::SurfaceMeshPass(RenderContext *ctx) : RenderPass("SurfaceMesh Pass"), context(ctx) {
     // update();
 }
 
-void UnifiedSurfaceMeshPass::update() {
+void SurfaceMeshPass::update() {
     Scene *scene = context->getResource<Scene *>("Scene");
-    Utils::println("scene={}", scene);
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
     opaque_groups.clear();
     transparent_groups.clear();
     sorted_transparent_groups.clear();
-    std::shared_ptr<Camera> camera = scene->getActiveCamera();
     for (auto &obj : scene->getObjects()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
-            auto mg = mesh->getMaterialGroup();
-            Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
-            for (auto it = mg.begin(); it != mg.end(); ++it) {
-                std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
-                if (!id.has_value()) {
-                    Utils::println("should not here");
-                    id = assets_manager.registerMaterial(it->second.material);
-                }
-                Utils::println("material id={}, name={}", id.value(), it->second.material->name());
-                if (mesh->isTransparent()) {
-                    transparent_groups[id.value()].addGroup(mesh, it->second);
-                    transparent_groups[id.value()].transparency = mesh->transparency();
-                } else {
-                    opaque_groups[id.value()].addGroup(mesh, it->second);
-                    opaque_groups[id.value()].transparency = mesh->transparency();
+        for (auto &child : obj->children()) {
+            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+                auto mg = mesh->getMaterialGroup();
+                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                for (auto it = mg.begin(); it != mg.end(); ++it) {
+                    std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+                    if (!id.has_value()) {
+                        id = assets_manager.registerMaterial(it->second.material);
+                    }
+                    if (mesh->isTransparent()) {
+                        transparent_groups[id.value()].addGroup(mesh, it->second);
+                        transparent_groups[id.value()].transparency = mesh->transparency();
+                        /// deeper object render first, ndc space 1.0 is most far away from camera, -1.0 is most near
+                        /// from camera
+                        sorted_transparent_groups.insert({1.0 - ndc_pos.z(), id.value()});
+                    } else {
+                        opaque_groups[id.value()].addGroup(mesh, it->second);
+                        opaque_groups[id.value()].transparency = mesh->transparency();
+                    }
                 }
             }
         }
     }
-    // for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
-    //     it->second.prepareRuntimeResource();
-    // }
-    Utils::println("opaque_groups size={}", opaque_groups.size());
 }
 
-void UnifiedSurfaceMeshPass::render(Scene *scene) {
+void SurfaceMeshPass::render(Scene *scene) {
     for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
         it->second.render(context);
     }

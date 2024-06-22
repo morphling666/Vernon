@@ -28,6 +28,12 @@ void RenderGraph::render(Scene *scene) {
     }
 }
 
+void RenderGraph::update() {
+    for (auto &pass_handle : render_sequence) {
+        render_pass_map[pass_handle]->update();
+    }
+}
+
 RenderGraph::~RenderGraph() { clear(); }
 
 } // namespace Render

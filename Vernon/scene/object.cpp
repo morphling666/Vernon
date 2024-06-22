@@ -3,42 +3,67 @@
 namespace Vernon {
 namespace Geometry {
 
-Object::Object(const std::shared_ptr<Primitive> &shape) : Object("", shape) {}
+Object::Object(const std::shared_ptr<Primitive> &primitive) : Object("", primitive) {}
 
-Object::Object(const std::string &name, const std::shared_ptr<Primitive> &shape)
-    : Primitive(name), _shape(shape), _colidable(false), _freeze(false) {
-    if (shape) {
-        _centroid = shape->centroid();
-        aabb = shape->axisAlignBoundBox();
+Object::Object(const std::string &name, const std::shared_ptr<Primitive> &primitive)
+    : Primitive(name), _colidable(false), _freeze(false) {
+    if (primitive) {
+        addPrimitive(primitive);
     }
-    initFunction();
 }
 
 void Object::render(Scene *scene) {}
 
 void Object::rayIntersection(const Ray3f &ray, Intersection &intersection) {
-    _shape->rayIntersection(ray, intersection);
+    for (auto &child : _primitives) {
+        child->rayIntersection(ray, intersection);
+    }
 }
 
 void Object::regionSelection(ViewField &region, SurfaceRelation &relation,
                              std::function<bool(SurfaceRelationType)> filter) {
-    _shape->regionSelection(region, relation, filter);
+    for (auto &child : _primitives) {
+        child->regionSelection(region, relation, filter);
+    }
 }
 
-void Object::translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask) {
-    _shape->translateWithRefCoord(offset, ref_coord, mask);
+void Object::addPrimitive(const std::shared_ptr<Primitive> &p) {
+    _primitives.emplace_back(p);
+    Eigen::Vector3f o = _centroid * _children.size();
+    addChild(p.get());
+    o += p->centroid();
+    _centroid = o / _children.size();
+    aabb.Union(p->axisAlignBoundBox());
 }
 
-void Object::rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask) {
-    _shape->rotateWithRefCoord(rotation, ref_coord, mask);
+void Object::removePrimitive(const std::shared_ptr<Primitive> &p) {
+    if (offset_map.count(p.get())) {
+        size_t pos = offset_map[p.get()];
+        size_t size = _primitives.size();
+        if (pos != size - 1) {
+            std::swap(_primitives[pos], _primitives[size - 1]);
+        }
+        _primitives.pop_back();
+        removeChild(p.get());
+        _centroid.setZero();
+        aabb.minVertex().setZero();
+        aabb.maxVertex().setZero();
+        for (auto &child : _primitives) {
+            _centroid += child->centroid();
+            aabb.Union(child->axisAlignBoundBox());
+        }
+        _centroid /= _primitives.size();
+    }
 }
 
-void Object::scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord, int mask) {
-    _shape->scaleWithRefCoord(scale_factor, ref_coord, mask);
-}
-
-void Object::generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf &ref_coord, int mask) {
-    _shape->generalTransformWithRefCoord(trans, ref_coord, mask);
+void Object::removeAllPrimitive() {
+    for (auto &child : _primitives) {
+        removeChild(child.get());
+    }
+    _centroid.setZero();
+    aabb.minVertex().setZero();
+    aabb.maxVertex().setZero();
+    _primitives.clear();
 }
 
 } // namespace Geometry
