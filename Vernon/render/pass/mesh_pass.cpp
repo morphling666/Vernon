@@ -126,13 +126,17 @@ void RenderGroup::render(RenderContext *context) {
     Shader &shader = material->shader;
     shader.shaderBind();
     shader.SetUniformLocation(&transparency, SCALAR_FLOAT, 1, "transparency");
-    shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "depthMVP");
+    shader.SetUniformLocation(lightMVP[0].data(), MATRIX4x4, 1, "lightMVP");
     // shadowmap parameter bind
+    int shadow_map_slice = shadow_map.size();
+    shader.SetUniformLocation(&shadow_map_slice, SCALAR_INT, 1, "cascaded_level");
+    for (int slice_id = 0; slice_id < shadow_map_slice; ++slice_id) {
+        int shadow_map_sampler = shader.allocateSamplerID();
+        shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, Utils::format("shadowMap[{}]", slice_id));
+        // Utils::println("shadow texture id={}", shadow_map[slice_id].textureId());
+        shadow_map[slice_id].bindTexture(GL_TEXTURE0 + shadow_map_sampler);
+    }
     int i = 0;
-    int shadow_map_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&shadow_map_sampler, SAMPLER2D, 1, "shadowMap");
-    shadow_map.bindTexture(GL_TEXTURE0 + shadow_map_sampler);
-
     shader.SetUniformLocation(&i, SCALAR_INT, 1, "light_id");
     // camera parameter bind
     shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
@@ -190,10 +194,42 @@ void RenderGroup::render(RenderContext *context) {
     shader.shaderRelease();
 }
 
+void RenderGroup::setShadowMap(const std::vector<Texture2D> &texture) { shadow_map = texture; }
+
+void RenderGroup::setLightVP(const std::vector<Eigen::Matrix4f> &lightVP) { lightMVP = lightVP; }
+
+void RenderGroup::renderShadowMap(RenderContext *ctx) {
+    // prepare vao, vbo and veo
+    prepareRuntimeResource();
+    VernonOpenGLBackend.glDrawElements(GL_TRIANGLES, triangle_index_buffer.size(), GL_UNSIGNED_INT, 0);
+
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+}
+
 RenderGroup::~RenderGroup() {}
 
 SurfaceMeshPass::SurfaceMeshPass(RenderContext *ctx) : RenderPass("SurfaceMesh Pass"), context(ctx) {
     // update();
+}
+
+void SurfaceMeshPass::setShadowMap(const std::vector<Texture2D> &texture) {
+    for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
+        it->second.setShadowMap(texture);
+    }
+    for (auto it = sorted_transparent_groups.begin(); it != sorted_transparent_groups.end(); ++it) {
+        transparent_groups[it->second].setShadowMap(texture);
+    }
+}
+
+void SurfaceMeshPass::setLightVP(const std::vector<Eigen::Matrix4f> &lightVP) {
+    for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
+        it->second.setLightVP(lightVP);
+    }
+    for (auto it = sorted_transparent_groups.begin(); it != sorted_transparent_groups.end(); ++it) {
+        transparent_groups[it->second].setLightVP(lightVP);
+    }
 }
 
 void SurfaceMeshPass::update() {
@@ -229,11 +265,25 @@ void SurfaceMeshPass::update() {
 }
 
 void SurfaceMeshPass::render(Scene *scene) {
+    // const FrameBuffer &framebuffer = scene->framebuffer();
+    // VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+    // framebuffer.bind();
+    // VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
         it->second.render(context);
     }
     for (auto it = sorted_transparent_groups.begin(); it != sorted_transparent_groups.end(); ++it) {
         transparent_groups[it->second].render(context);
+    }
+    // framebuffer.unbind();
+}
+
+void SurfaceMeshPass::renderShadowMap() {
+    for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
+        it->second.renderShadowMap(context);
+    }
+    for (auto it = sorted_transparent_groups.begin(); it != sorted_transparent_groups.end(); ++it) {
+        transparent_groups[it->second].renderShadowMap(context);
     }
 }
 

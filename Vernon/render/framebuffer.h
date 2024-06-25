@@ -16,6 +16,7 @@ public:
     GLuint renderbufferId() const { return renderbuffer_id.value(); }
     GLenum internalFormat() const { return _internalformat; }
     static void releaseResource(GLuint renderbuffer_id);
+    ~RenderBuffer();
 
 private:
     int _width;
@@ -30,6 +31,8 @@ public:
     FrameBuffer(const FrameBuffer &framebuffer);
     FrameBuffer &operator=(const FrameBuffer &framebuffer);
     FrameBuffer &attachTexture(const GLTexImage2D &tex_image, GLenum attachment);
+    FrameBuffer &attachTexture(const GLTexImage2D &tex_image, const std::vector<GLTextureParameter> &params,
+                               GLenum attachment);
     FrameBuffer &attachRenderBuffer(GLenum internalformat, GLenum attachment);
     /// \breif complete framebuffer
     FrameBuffer &build();
@@ -40,8 +43,9 @@ public:
     const Texture2D &texture(GLenum attachment) const { return attach_textures.at(attachment); }
     GLuint framebufferId() const { return framebuffer_id; }
     static void releaseResource(GLuint framebuffer_id);
-    void bind();
-    void unbind();
+    void bind() const;
+    void bindWithTexture(const Texture2D &texture, GLenum attachment) const;
+    void unbind() const;
     ~FrameBuffer();
 
 protected:
