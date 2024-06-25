@@ -15,6 +15,7 @@ struct Light {
 };
 
 #define MAX_LIGHTS_NUM 4
+#define MAX_SHADOW_MAP 4
 
 uniform Light lights[MAX_LIGHTS_NUM]; 
 
@@ -29,6 +30,7 @@ uniform vec4 base_color_factor;
 uniform int light_num;
 // shadow map id
 uniform int light_id;
+uniform int cascaded_level;
 
 in highp vec3 outNormal;
 in highp vec3 outPos;
@@ -37,10 +39,11 @@ in highp vec4 ShadowCoord;
 out vec4 FragColor;
 in vec3 outLa;
 
+uniform sampler2D shadowMap[MAX_SHADOW_MAP];
+
 uniform sampler2D diffuseMap;
 uniform sampler2D specularMap;
 uniform sampler2D ambientMap;
-uniform sampler2D shadowMap;
 uniform sampler2D normalMap;
 uniform sampler2D emissiveMap;
 uniform sampler2D occlusionMap;
@@ -115,7 +118,7 @@ void uniformDiskSamples( const in vec2 randomSeed ) {
     }
 }
 
-float simpleShadowMap(vec3 progCoord) {
+float simpleShadowMap(vec3 progCoord, vec3 pos_normal) {
     vec3 light_dir =vec3(1.0);
     if (lights[light_id].type == POINT_LIGHT) {
         light_dir = lights[light_id].position - outPos;
@@ -126,19 +129,19 @@ float simpleShadowMap(vec3 progCoord) {
         light_dir = lights[light_id].position - outPos;
     }
     vec3 light_dir_norm = normalize(light_dir);
-    //float bias = 0.005;
-    float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
+    // float bias = 0.005;
+    float bias = 0.005 * tan(acos(dot(pos_normal, light_dir_norm)));
     bias = clamp(bias, 0, 0.01);
-    //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
-
+    // float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
     float visibility = 1.0;
-
-    if(unpack(texture(shadowMap, progCoord.xy)) < progCoord.z - bias)
-        visibility = 0.5;
+    if(texture(shadowMap[0], progCoord.xy).r < progCoord.z - bias) {
+    // if(unpack(texture(shadowMap[0], progCoord.xy)) < progCoord.z - bias) {
+        visibility = 0.0;
+    }
     return visibility;
 }
 
-float findBlocker(vec3 progCoord) {
+float findBlocker(vec3 progCoord, vec3 pos_normal) {
     float depth = 0.0;
     int blockers = 0;
     vec3 light_dir =vec3(1.0);
@@ -152,16 +155,17 @@ float findBlocker(vec3 progCoord) {
     }
     vec3 light_dir_norm = normalize(light_dir);
 
-    float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
+    float bias = 0.005 * tan(acos(dot(pos_normal, light_dir_norm)));
     bias = clamp(bias, 0, 0.01);
     //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
 
-    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
+    vec2 texelSize = 1.0 / textureSize(shadowMap[0], 0);
     for(int x = -1; x <= 1; ++x)
     {
         for(int y = -1; y <= 1; ++y)
         {
-            float sampleDepth = unpack(texture(shadowMap, progCoord.xy + vec2(x, y) * texelSize));
+            // float sampleDepth = unpack(texture(shadowMap[0], progCoord.xy + vec2(x, y) * texelSize));
+            float sampleDepth = texture(shadowMap[0], progCoord.xy + vec2(x, y) * texelSize).x;
             if(sampleDepth < progCoord.z - bias) {
                 depth += sampleDepth;
                 blockers++;
@@ -174,7 +178,7 @@ float findBlocker(vec3 progCoord) {
         return -1;
 }
 
-float PCF(vec3 progCoord, float filter_size) {
+float PCF(vec3 progCoord, float filter_size, vec3 pos_normal) {
     vec3 light_dir =vec3(1.0);
     if (lights[light_id].type == POINT_LIGHT) {
         light_dir = lights[light_id].position - outPos;
@@ -186,7 +190,7 @@ float PCF(vec3 progCoord, float filter_size) {
     }
     vec3 light_dir_norm = normalize(light_dir);
 
-    float bias = 0.005 * tan(acos(dot(outNormal, light_dir_norm)));
+    float bias = 0.005 * tan(acos(dot(pos_normal, light_dir_norm)));
     bias = clamp(bias, 0, 0.01);
     //float bias = max(0.05 * (1.0 - dot(outNormal, light_dir_norm)), 0.005);
     //uniformDiskSamples(progCoord.xy);
@@ -194,19 +198,20 @@ float PCF(vec3 progCoord, float filter_size) {
     float curDepth = progCoord.z;
     float shadow = 0.0;
     for(int i = 0; i < NUM_SAMPLES; ++i) {
-        float sampleDepth = unpack(texture(shadowMap, progCoord.xy + poissonDisk[i] * filter_size));
-        shadow += curDepth - bias > sampleDepth ? 0.5 : 1.0;
+        //float sampleDepth = unpack(texture(shadowMap[0], progCoord.xy + poissonDisk[i] * filter_size));
+        float sampleDepth = texture(shadowMap[0], progCoord.xy + poissonDisk[i] * filter_size).x;
+        shadow += curDepth - bias > sampleDepth ? 0.0 : 1.0;
     }
     shadow /= NUM_SAMPLES;
     return shadow;
 }
 
-float PCSS(vec3 progCoord) {
-    float avgDepth = findBlocker(progCoord);
+float PCSS(vec3 progCoord, vec3 pos_normal) {
+    float avgDepth = findBlocker(progCoord, pos_normal);
     if(avgDepth == -1)
         return 1.0;
     float penumbra = (progCoord.z - avgDepth) * LIGHT_WIDTH / avgDepth;
-    return PCF(progCoord, penumbra);
+    return PCF(progCoord, penumbra, pos_normal);
 }
 
 void LocalBasis(vec3 n, out vec3 b1, out vec3 b2) {
@@ -266,9 +271,8 @@ vec3 calcLightShading(Light light, vec3 pos_normal, vec3 view_dir, vec3 ka, vec3
     return La + Ld + Ls;
 }
 
-vec3 blinnPhong() {
+vec3 blinnPhong(vec3 pos_normal) {
     vec3 view_dir = normalize(cameraPos - outPos);
-    vec3 pos_normal = ApplyTangentNormalMap();
     // ambient, diffuse and specular color
     vec3 ka = pow(texture(ambientMap, texCoord).rgb, vec3(2.2));
     vec3 kd = pow(texture(diffuseMap, texCoord).rgb, vec3(2.2));
@@ -291,18 +295,18 @@ void main()
 {
     float visibility = 1.0;
     vec3 progCoord = calcProgCoord();
-    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
-    //visibility = simpleShadowMap(progCoord);
-    //visibility = PCF(progCoord, texelSize.x);
-    //visibility = PCSS(progCoord);
-    vec3 color = blinnPhong();
-    // color += pow(texture(LightMap, outFramePos.xy).rgb, vec3(2.2));
+    vec2 texelSize = 1.0 / textureSize(shadowMap[0], 0);
+    vec3 pos_normal = ApplyTangentNormalMap();
+    // visibility = simpleShadowMap(progCoord, pos_normal);
+    visibility = PCF(progCoord, texelSize.x, pos_normal);
+    // visibility = PCSS(progCoord, pos_normal);
+    vec3 color = blinnPhong(pos_normal);
     color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
     //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
     //SSAO + Reflective + Emissive
     //color = occlusion_color * (color + emissive_color);
-    //FragColor = vec4(visibility * color, 1.0 - transparency);
-    FragColor = vec4(visibility * color, 1.0);
+    FragColor = vec4(visibility * color, 1.0 - transparency);
+    // FragColor = vec4(vec3(visibility), 1.0);
 }

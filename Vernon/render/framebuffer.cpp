@@ -38,6 +38,11 @@ void RenderBuffer::releaseResource(GLuint renderbuffer_id) {
     VernonOpenGLBackend.glDeleteRenderbuffers(1, &renderbuffer_id);
 }
 
+RenderBuffer::~RenderBuffer() {
+    if (renderbuffer_id.has_value())
+        Utils::DeviceResource<RenderBuffer>::instance().decreaseRef(renderbuffer_id.value());
+}
+
 FrameBuffer::FrameBuffer(int width, int height) : _width(width), _height(height), _complete(false) {
     VernonOpenGLBackend.glGenFramebuffers(1, &framebuffer_id);
     VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id);
@@ -45,6 +50,14 @@ FrameBuffer::FrameBuffer(int width, int height) : _width(width), _height(height)
 
 FrameBuffer &FrameBuffer::attachTexture(const GLTexImage2D &tex_image, GLenum attachment) {
     attach_textures[attachment].createTexture(tex_image);
+    VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, attach_textures[attachment].textureId());
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, attachment, attach_textures[attachment].textureId(), 0);
+    return *this;
+}
+
+FrameBuffer &FrameBuffer::attachTexture(const GLTexImage2D &tex_image, const std::vector<GLTextureParameter> &params,
+                                        GLenum attachment) {
+    attach_textures[attachment].createTexture(tex_image, params);
     VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, attach_textures[attachment].textureId());
     VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, attachment, attach_textures[attachment].textureId(), 0);
     return *this;
@@ -112,9 +125,14 @@ void FrameBuffer::releaseResource(GLuint framebuffer_id) {
     VernonOpenGLBackend.glDeleteFramebuffers(1, &framebuffer_id);
 }
 
-void FrameBuffer::bind() { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id); }
+void FrameBuffer::bind() const { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id); }
 
-void FrameBuffer::unbind() { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0); }
+void FrameBuffer::bindWithTexture(const Texture2D &texture, GLenum attachment) const {
+    bind();
+    VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, attachment, texture.textureId(), 0);
+}
+
+void FrameBuffer::unbind() const { VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 
 FrameBuffer::~FrameBuffer() { Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id); }
 

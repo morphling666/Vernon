@@ -168,18 +168,20 @@ void RobotSim::sceneSetup() {
     scene = std::make_unique<Scene>();
     scene->initScene();
 
-    scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
-    scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
-                                                Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
-    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+    scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(5, 5, 5)));
+    // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+    // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
+    //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
 
     float z_near = 0.1f;
-    float z_far = 1000.0f;
+    float z_far = 100.0f;
     // default camera
     auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
                                                               Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.0f, 6.0f),
+    //                                                           Eigen::Vector3f(0, 0.0f, 0), Eigen::Vector3f(0, 1, 0));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -200,16 +202,25 @@ void RobotSim::sceneSetup() {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
-    // Render::RenderPassHandle shadow_pass =
-    //     scene->render_graph.buildPass<Render::CascadedShadowMapPass>("shadow_pass", 2048, 2048, 1);
-    Render::RenderPassHandle cubemap_pass =
-        scene->render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
-    // Render::RenderPassHandle forward_pass =
-    //     scene->render_graph.buildPass<Render::ForwardRenderPass, const std::string_view &>("forward_pass");
-    Render::RenderPassHandle forward_pass = scene->render_graph.buildPass<Render::ForwardShading>(&scene->context);
-    // scene->render_graph.addDependency(shadow_pass, cubemap_pass);
-    scene->render_graph.addDependency(cubemap_pass, forward_pass);
-    scene->render_graph.finalize();
+    context.addResource("Scene", scene.get());
+    // cubemap
+    std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
+        render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    // forward pass, shadow pass + cubmap pass shading pass
+    std::shared_ptr<Render::SurfaceMeshPass> shading_pass = render_graph.buildPass<Render::SurfaceMeshPass>(&context);
+    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass =
+        render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, 2048, 2048);
+
+    shading_pass->prolog = [this]() {
+        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
+        const Render::FrameBuffer &framebuffer = scene->framebuffer();
+        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+        framebuffer.bind();
+        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    };
+    render_graph.addDependency(shadow_pass, shading_pass);
+    render_graph.addDependency(shading_pass, cubemap_pass);
+    render_graph.finalize();
 
     // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
     // scene->AddObject(arrow);
@@ -243,18 +254,19 @@ void RobotSim::sceneSetup() {
     });
     VisualEffect &win_visual = visual_window->styleSheet().visual;
 
-    // backgroud image
-    // std::string assets_base_dir = "/Users/yuanxinyu/Vernon/applications/game/assets/";
-    // win_visual.addImage(Uri{assets_base_dir + "background.jpeg"});
-    win_visual.addVisualCallback([this](const Painter &painter) {
+    // display framebuffer texture
+    win_visual.addVisualCallback([shadow_pass, this](const Painter &painter) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
         painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        // painter.fillRectImage(rect, shadow_pass->getShadowTexture(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, fps_str);
     });
 
+    shading_pass->update();
+    shadow_pass->update();
     addPresentSystem([this]() {
         bool first_time = !cur_timestamp.has_value();
         if (!first_time) {
@@ -264,7 +276,16 @@ void RobotSim::sceneSetup() {
         if (!first_time) {
             fps_str = Utils::format("fps: {}", 1s / (cur_timestamp.value() - prev_timestamp));
         }
-        scene->render();
+        VernonOpenGLBackend.glViewport(0, 0, scene->framebuffer().width(), scene->framebuffer().height());
+        scene->framebuffer().bind();
+        VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
+        VernonOpenGLBackend.glEnable(GL_CULL_FACE);
+        VernonOpenGLBackend.glEnable(GL_BLEND);
+        VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
+        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        render_graph.render(scene.get());
+        scene->framebuffer().unbind();
     });
 }
 

@@ -37,6 +37,8 @@ private:
     void sim_begin();
     void sim_end();
     std::unique_ptr<Scene> scene;
+    Render::RenderContext context;
+    Render::RenderGraph render_graph;
     std::shared_ptr<Window> visual_window;
     std::shared_ptr<PopupMenu> menu;
     UIElementHandle treeview_handle;

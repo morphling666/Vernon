@@ -39,7 +39,10 @@ UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
     return *this;
 }
 
-RenderPass::RenderPass(const std::string_view &name) : pass_name(name) {}
+RenderPass::RenderPass(const std::string_view &name) : pass_name(name), _handle(-1) {
+    prolog = []() {};
+    epilog = []() {};
+}
 
 void RenderPass::render(Scene *scene) {}
 
@@ -307,10 +310,8 @@ void GBufferPass::render(Scene *scene) {
 
     int normalmap_sampler = shader.allocateSamplerID();
     shader.SetUniformLocation(&normalmap_sampler, SCALAR_INT, 1, "Nt");
-    // std::unordered_map<int, std::unique_ptr<Light>> &lights = scene->getLight();
-    Geometry::BoundBox3f aabb_orig = scene->getBoundBox();
     for (auto &light : scene->getLights()) {
-        Eigen::Matrix4f lightVP = light->calcLightVPMatrix(aabb_orig, resolution_width, resolution_height);
+        Eigen::Matrix4f lightVP = light->calcLightVPMatrix(camera->getViewField(), resolution_width, resolution_height);
         LightType light_type = light->type();
         shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "lightType");
         if (auto dir_light = std::dynamic_pointer_cast<DirectionalLight>(light)) {
