@@ -119,7 +119,6 @@ public:
         camera_name_to_id.clear();
         active_camera = nullptr;
     }
-    void clearRenderGraph() { render_graph.clear(); }
 
     void render();
     void setRenderMode(int mode);
@@ -178,8 +177,6 @@ public:
     const std::unordered_map<std::string, std::unordered_set<int>> &queryCullingFaces() const { return culling_faces; }
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
-    Render::RenderContext context;
-    Render::RenderGraph render_graph;
     // robot
     std::unique_ptr<Robotics::Robot> robot;
 

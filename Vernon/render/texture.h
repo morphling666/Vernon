@@ -133,14 +133,14 @@ public:
         create_texture = texture.create_texture;
         param_list = texture.param_list;
         tex_image = texture.tex_image;
-        // data_format = texture.data_format;
-        // data_type = texture.data_type;
         if (_valid)
             VirtualTexture::instance().increaseTextureRef(texture_id);
         return *this;
     }
-    void createTexture(const GLTexImage<DIM> &tex_img) {
+    void createTexture(const GLTexImage<DIM> &tex_img) { createTexture(tex_img, param_list); }
+    void createTexture(const GLTexImage<DIM> &tex_img, const std::vector<GLTextureParameter> &params) {
         tex_image = tex_img;
+        param_list = params;
         releaseTexture();
         create_texture(NULL);
         _valid = true;

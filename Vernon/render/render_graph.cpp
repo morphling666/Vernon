@@ -10,8 +10,9 @@ void RenderGraph::setFixedThreadNumber(int thread_num) {}
 
 void RenderGraph::finalize() { render_sequence = render_graph.topologicalSort(); }
 
-void RenderGraph::addDependency(RenderPassHandle depender, RenderPassHandle dependee) {
-    render_graph.addEdge(depender, dependee);
+void RenderGraph::addDependency(const std::shared_ptr<RenderPass> &depender,
+                                const std::shared_ptr<RenderPass> &dependee) {
+    render_graph.addEdge(depender->handle(), dependee->handle());
 }
 
 void RenderGraph::clear() {
@@ -24,7 +25,9 @@ void RenderGraph::clear() {
 
 void RenderGraph::render(Scene *scene) {
     for (auto &pass_handle : render_sequence) {
+        render_pass_map[pass_handle]->prolog();
         render_pass_map[pass_handle]->render(scene);
+        render_pass_map[pass_handle]->epilog();
     }
 }
 

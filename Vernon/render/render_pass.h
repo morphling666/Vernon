@@ -62,12 +62,19 @@ class RenderPass {
 public:
     RenderPass(const std::string_view &name);
     const std::string_view &name() const { return pass_name; }
+    RenderPassHandle handle() const { return _handle; }
+    RenderPassHandle &handle() { return _handle; }
     virtual void render(Scene *scene);
     virtual void update() {}
     virtual ~RenderPass() {}
+    // customized action before render()
+    std::function<void()> prolog;
+    // customized action after render() finish
+    std::function<void()> epilog;
 
 protected:
     std::string_view pass_name;
+    RenderPassHandle _handle;
 };
 
 class ObjectRenderPass : public RenderPass {

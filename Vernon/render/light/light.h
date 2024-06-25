@@ -17,6 +17,7 @@ struct LightAttenuation {
 class Light : public Geometry::Object {
 public:
     Light() : Geometry::Object() {}
+    virtual Eigen::Matrix4f calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) = 0;
     virtual Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) = 0;
     LightType type() const { return _type; }
     virtual ~Light() = default;
@@ -39,7 +40,8 @@ public:
     Eigen::Vector3f &position() { return _position; }
     Eigen::Vector3f &intensity() { return _intensity; }
     LightAttenuation &attenuation() { return attenuation_param; }
-    Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height);
+    Eigen::Matrix4f calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) override;
+    Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) override;
 
 protected:
     Eigen::Vector3f _position;
@@ -57,7 +59,8 @@ public:
     }
     Eigen::Vector3f &direction() { return _direction; }
     Eigen::Vector3f &radiance() { return _radiance; }
-    Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height);
+    Eigen::Matrix4f calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) override;
+    Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) override;
 
 protected:
     Eigen::Vector3f _direction;

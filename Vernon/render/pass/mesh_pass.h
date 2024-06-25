@@ -9,7 +9,10 @@ namespace Render {
 
 struct RenderGroup {
     void prepareRuntimeResource();
+    void setShadowMap(const std::vector<Texture2D> &texture);
+    void setLightVP(const std::vector<Eigen::Matrix4f> &lightVP);
     void render(RenderContext *ctx);
+    void renderShadowMap(RenderContext *ctx);
     void addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg);
     ~RenderGroup();
     Shader edge_shader;
@@ -23,16 +26,19 @@ struct RenderGroup {
     std::vector<int> triangle_index_buffer;
     std::vector<float> render_buffer;
     std::unordered_map<Geometry::PolygonMesh *, std::unordered_map<int, size_t>> vertex_id_to_unique_id;
-    Eigen::Matrix4f lightMVP;
-    Render::Texture2D shadow_map;
+    std::vector<Eigen::Matrix4f> lightMVP;
+    std::vector<Render::Texture2D> shadow_map;
 };
 
 /// \brief surface mesh render pass which will combine same material and batch draw call
 class SurfaceMeshPass : public RenderPass {
 public:
     SurfaceMeshPass(RenderContext *ctx);
+    void setShadowMap(const std::vector<Texture2D> &texture);
+    void setLightVP(const std::vector<Eigen::Matrix4f> &lightVP);
     void update() override;
     void render(Scene *scene) override;
+    void renderShadowMap();
 
 protected:
     void updateSurfaceMesh(const std::shared_ptr<Geometry::Primitive> &primitive);
@@ -42,10 +48,6 @@ protected:
     std::unordered_map<Render::MaterialId, RenderGroup> transparent_groups;
     // render opaque faces groups first, then transparent faces groups
     std::map<float, Render::MaterialId> sorted_transparent_groups;
-
-    Texture2D shadow_map;
-    // only use one light MVP to avoid two much lights shadow map
-    Eigen::Matrix4f lightMVP;
     RenderContext *context;
 };
 
