@@ -89,12 +89,28 @@ struct ViewField {
         else
             return INTERSECT;
     }
+    Eigen::Vector3f center() const {
+        return (near_left_top + near_left_bottom + near_right_top + near_right_bottom + far_left_top + far_left_bottom +
+                far_right_top + far_right_bottom) /
+               8;
+    }
     PlaneSurface left_plane;
     PlaneSurface right_plane;
     PlaneSurface bottom_plane;
     PlaneSurface top_plane;
     PlaneSurface near_plane;
     PlaneSurface far_plane;
+    // eight corner position
+    // near plane corner
+    Eigen::Vector3f near_left_top;
+    Eigen::Vector3f near_left_bottom;
+    Eigen::Vector3f near_right_top;
+    Eigen::Vector3f near_right_bottom;
+    // far plane corner
+    Eigen::Vector3f far_left_top;
+    Eigen::Vector3f far_left_bottom;
+    Eigen::Vector3f far_right_top;
+    Eigen::Vector3f far_right_bottom;
 };
 
 using RegionSelectFunction =

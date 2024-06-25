@@ -12,15 +12,14 @@ TEST(TransformTest, TransformUtils) {
     trans = Utils::ortho(-10.0f, 20.0f, -20.0f, 20.0f, 0.1f, 1000.0f);
     trans = Utils::frustum(-10.0f, 20.0f, -20.0f, 20.0f, 0.1f, 1000.0f);
     trans =
-        Utils::lookAt(Eigen::Vector3f(1.0, 2.0, 1.0), Eigen::Vector3f(0.5, 0.5, -1.5), Eigen::Vector3f(0.0, 1.0,
-        0.0));
+        Utils::lookAt(Eigen::Vector3f(1.0, 2.0, 1.0), Eigen::Vector3f(0.5, 0.5, -1.5), Eigen::Vector3f(0.0, 1.0, 0.0));
     // std::cout << trans.getRotation() << std::endl;
     Eigen::Vector4f res(2.0, 4.5, 11.5, 1.0);
     std::cout << trans << std::endl;
     std::cout << "==================" << std::endl;
 
-    Eigen::Matrix4f test_trans = Utils::translate<float>(Eigen::Matrix4f::Identity(),
-    Eigen::Vector3f(1.0, 2.0, 1.5)); Eigen::Matrix4f test_rot =
+    Eigen::Matrix4f test_trans = Utils::translate<float>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
+    Eigen::Matrix4f test_rot =
         Utils::rotate<float>(Eigen::Matrix4f::Identity(), Utils::radians(45.f), Eigen::Vector3f(1.0, 1.0, 1.0));
     Eigen::Matrix4f test_sc = Utils::scale<float>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
     Eigen::Matrix4f test_transform = test_trans * test_rot * test_sc;

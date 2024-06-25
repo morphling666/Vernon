@@ -22,7 +22,7 @@ uniform mat4 view;
 
 uniform mat4 projection;
 
-uniform mat4 depthMVP;
+uniform mat4 lightMVP;
 
 //uniform mat3 bindPosMatrix;
 //uniform mat3 boneMatrix;
@@ -42,6 +42,6 @@ void main()
     outNormal = mat3(transpose(inverse(model))) * inNormal;
     outPos = vec4(model * skinMatrix * vec4(aPos, 1.0)).xyz;
     texCoord = inTex;
-    ShadowCoord = depthMVP * vec4(aPos, 1.0);
+    ShadowCoord = lightMVP * vec4(aPos, 1.0);
     outLa = inLa;
 }

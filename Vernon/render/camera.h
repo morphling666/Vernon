@@ -28,6 +28,9 @@ public:
     void moveOnDirection(const Eigen::Vector2f &screen_offset);
 
     CameraType type() const { return _type; }
+    float zNear() const { return z_near; }
+    float zFar() const { return z_far; }
+
     const Eigen::Matrix4f &view() const { return _view; }
     const Eigen::Matrix4f &projection() { return _projection; }
     const Eigen::Vector3f &position() const { return _position; }
@@ -43,7 +46,7 @@ public:
     void updateViewMatrix();
     void updateView();
     Geometry::ViewField &getViewField() { return view_field; }
-
+    virtual Geometry::ViewField getViewFieldBetweenZ(float near_z, float far_z) = 0;
     virtual void setScaleFactor(float scale) = 0;
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) = 0;
     virtual void updateViewField() = 0;
@@ -79,6 +82,7 @@ public:
     void setScaleFactor(float scale) override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
     void updateViewField() override;
+    Geometry::ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
     Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
                                           const Eigen::Vector3f &right_top) override;
     ~OrthographicCamera() {}
@@ -98,6 +102,7 @@ public:
     void setScaleFactor(float scale) override;
     void updateViewField() override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
+    Geometry::ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
     Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
                                           const Eigen::Vector3f &right_top) override;
     ~PerspectiveCamera() {}

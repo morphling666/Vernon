@@ -36,7 +36,6 @@ Scene::Scene(const std::string &name) : _name(name) {
     renderMode = ENABLE_FACE;
     enableGlobalIllumination = false;
     active_camera = nullptr;
-    context.addResource("Scene", this);
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     Render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -144,7 +143,6 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     aabb_orig.Union(default_box);
     for (auto &camera : cameras)
         camera->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
-    render_graph.update();
     // prt
     /* if (obj->trait != VOXEL_MESH) {
         unordered_map<int, HalfEdgeVertex *> &vertex = dynamic_pointer_cast<PolygonMesh>(obj)->getVertices();
@@ -403,16 +401,17 @@ void Scene::genLOD(int level) {
 }
 
 void Scene::render() {
+    // render_graph.update();
     VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
     _framebuffer.bind();
     VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-    VernonOpenGLBackend.glEnable(GL_CULL_FACE);
+    // VernonOpenGLBackend.glEnable(GL_CULL_FACE);
     VernonOpenGLBackend.glEnable(GL_BLEND);
     VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // faceCulling(active_camera->getViewField());
-    render_graph.render(this);
+    // render_graph.render(this);
     if (terrain)
         terrain->render();
     if (tetra) {
@@ -467,13 +466,14 @@ void Scene::faceCulling(const Geometry::ViewField &region) {
     // Utils::println("top plane={}", region.top_plane);
     // Utils::println("bottom plane={}", region.bottom_plane);
     Geometry::ViewField rg = region;
-    Geometry::SurfaceFaceRelation relations;
+    Geometry::SurfaceObjectRelation relations;
     std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
         if (rel == Geometry::BELOW || rel == Geometry::INTERSECT)
             return true;
         return false;
     };
     bvh.regionSelect(rg, relations, filter);
+    // Utils::println("object size={}", relations.obj_name.size());
     // int face_size = relations.face_id.size();
     // for (int i = 0; i < face_size; ++i) {
     //     culling_faces[relations.names[i]].insert(relations.face_id[i]);

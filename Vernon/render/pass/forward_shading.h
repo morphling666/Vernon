@@ -13,11 +13,11 @@ public:
     ForwardShading(RenderContext *ctx);
     void update() override;
     void render(Scene *scene) override;
+    const Texture2D &shadowTexture() const { return shadow_pass->getShadowTexture(0); }
 
 protected:
-    // not prepare, disable first
-    // CascadedShadowMapPass shadow_pass;
-    SurfaceMeshPass shading_pass;
+    std::shared_ptr<CascadedShadowMapPass> shadow_pass;
+    std::shared_ptr<SurfaceMeshPass> mesh_pass;
     RenderContext *context;
 };
 

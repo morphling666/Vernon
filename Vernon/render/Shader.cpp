@@ -190,6 +190,9 @@ ShaderLibrary::ShaderLibrary() {
     Shader pbr;
     pbr.shaderInit(vernon_base_dir + "shaders/pbr.vert", vernon_base_dir + "shaders/pbr.frag");
     shaders["PBR"] = pbr;
+    Shader shadow_map;
+    shadow_map.shaderInit(vernon_base_dir + "shaders/shadow_map.vert", vernon_base_dir + "shaders/shadow_map.frag");
+    shaders["ShadowMap"] = shadow_map;
     Shader cubemap;
     cubemap.shaderInit(vernon_base_dir + "shaders/cube_map.vert", vernon_base_dir + "shaders/cube_map.frag");
     shaders["CubeMap"] = cubemap;
