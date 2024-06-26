@@ -36,7 +36,6 @@ in highp vec3 outNormal;
 in highp vec3 outPos;
 in highp vec2 texCoord;
 in highp vec4 ShadowCoord;
-out vec4 FragColor;
 in vec3 outLa;
 
 uniform sampler2D shadowMap[MAX_SHADOW_MAP];
@@ -47,6 +46,8 @@ uniform sampler2D ambientMap;
 uniform sampler2D normalMap;
 uniform sampler2D emissiveMap;
 uniform sampler2D occlusionMap;
+
+out vec4 FragColor[2];
 
 #define POINT_LIGHT             0
 #define DIRECTIONAL_LIGHT       1
@@ -301,12 +302,18 @@ void main()
     visibility = PCF(progCoord, texelSize.x, pos_normal);
     // visibility = PCSS(progCoord, pos_normal);
     vec3 color = blinnPhong(pos_normal);
-    color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
+    // color = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
     //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;
 
     //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;
     //SSAO + Reflective + Emissive
     //color = occlusion_color * (color + emissive_color);
-    FragColor = vec4(visibility * color, 1.0 - transparency);
-    // FragColor = vec4(vec3(visibility), 1.0);
+    vec3 color1 = pow(color / (color + vec3(1.0)), vec3(1.0 / 2.2));
+    FragColor[0] = vec4(visibility * color, 1.0 - transparency);
+    // check whether result is higher than some threshold, if so, output as bloom threshold color
+    float brightness = dot(visibility * color, vec3(0.2126, 0.7152, 0.0722));
+    if(brightness > 1.0)
+        FragColor[1] = vec4(color, 1.0);
+    else
+        FragColor[1] = vec4(0.0, 0.0, 0.0, 1.0);
 }

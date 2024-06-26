@@ -49,6 +49,9 @@ FrameBuffer::FrameBuffer(int width, int height) : _width(width), _height(height)
 }
 
 FrameBuffer &FrameBuffer::attachTexture(const GLTexImage2D &tex_image, GLenum attachment) {
+    if (attachment >= GL_COLOR_ATTACHMENT0 && attachment <= GL_COLOR_ATTACHMENT15)
+        color_attachments.emplace_back(attachment);
+    attachments.emplace_back(attachment);
     attach_textures[attachment].createTexture(tex_image);
     VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, attach_textures[attachment].textureId());
     VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, attachment, attach_textures[attachment].textureId(), 0);
@@ -57,6 +60,9 @@ FrameBuffer &FrameBuffer::attachTexture(const GLTexImage2D &tex_image, GLenum at
 
 FrameBuffer &FrameBuffer::attachTexture(const GLTexImage2D &tex_image, const std::vector<GLTextureParameter> &params,
                                         GLenum attachment) {
+    if (attachment >= GL_COLOR_ATTACHMENT0 && attachment <= GL_COLOR_ATTACHMENT15)
+        color_attachments.emplace_back(attachment);
+    attachments.emplace_back(attachment);
     attach_textures[attachment].createTexture(tex_image, params);
     VernonOpenGLBackend.glBindTexture(GL_TEXTURE_2D, attach_textures[attachment].textureId());
     VernonOpenGLBackend.glFramebufferTexture(GL_FRAMEBUFFER, attachment, attach_textures[attachment].textureId(), 0);
@@ -71,6 +77,12 @@ FrameBuffer &FrameBuffer::attachRenderBuffer(GLenum internalformat, GLenum attac
 }
 
 FrameBuffer &FrameBuffer::build() {
+    Utils::println("color attach size={}", color_attachments.size());
+    for (auto &attach : color_attachments) {
+        Utils::println("color attach={}", attach);
+    }
+    if (color_attachments.size() > 0)
+        glDrawBuffers(color_attachments.size(), color_attachments.data());
     if (VernonOpenGLBackend.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         VLogging.getLogger("FrameBuffer").VError("ERROR::FRAMEBUFFER:: Framebuffer is not complete!\n");
         _complete = false;
@@ -93,6 +105,8 @@ FrameBuffer &FrameBuffer::operator=(const FrameBuffer &framebuffer) {
     attach_renderbuffer = framebuffer.attach_renderbuffer;
     attach_textures = framebuffer.attach_textures;
     framebuffer_id = framebuffer.framebuffer_id;
+    attachments = framebuffer.attachments;
+    color_attachments = framebuffer.color_attachments;
     if (_complete)
         Utils::DeviceResource<FrameBuffer>::instance().increaseRef(framebuffer_id);
     return *this;
@@ -108,12 +122,18 @@ void FrameBuffer::resize(int width, int height) {
     if (_complete)
         Utils::DeviceResource<FrameBuffer>::instance().decreaseRef(framebuffer_id);
 
+    std::vector<GLenum> copy_attachments = attachments;
+    attachments.clear();
+    color_attachments.clear();
+
     VernonOpenGLBackend.glGenFramebuffers(1, &framebuffer_id);
     VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_id);
-    for (auto &texture : attach_textures) {
-        GLTexImage<2> tex_image = texture.second.texImage();
+    for (auto &attach : copy_attachments) {
+        const Texture2D &texture = attach_textures[attach];
+        GLTexImage2D tex_image = texture.texImage();
+        const std::vector<GLTextureParameter> &params = texture.texParameters();
         tex_image.size = {_width, _height};
-        attachTexture(tex_image, texture.first);
+        attachTexture(tex_image, params, attach);
     }
     for (auto &renderbuffer : attach_renderbuffer) {
         attachRenderBuffer(renderbuffer.second.internalFormat(), renderbuffer.first);

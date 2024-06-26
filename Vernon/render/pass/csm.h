@@ -10,8 +10,8 @@ namespace Render {
 
 class CascadedShadowMapPass : public RenderPass {
 public:
-    CascadedShadowMapPass(RenderContext *ctx, std::shared_ptr<SurfaceMeshPass> pass, int width, int height,
-                          int slice = 1);
+    CascadedShadowMapPass(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &pass,
+                          const std::shared_ptr<DirectionalLight> &light, int width, int height, int slice = 1);
     void render(Scene *scene) override;
     void update() override;
     const Texture2D &getShadowTexture(int slice_id) const;
@@ -26,8 +26,8 @@ protected:
     std::vector<float> cascaded_z_far;
     std::vector<Eigen::Matrix4f> light_VP;
     RenderContext *context;
-    // avoid too much light
-    std::shared_ptr<DirectionalLight> light;
+    // avoid too much light, just assume sun light
+    std::shared_ptr<DirectionalLight> sun_light;
     std::shared_ptr<SurfaceMeshPass> mesh_pass;
 };
 
