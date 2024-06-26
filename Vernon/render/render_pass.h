@@ -127,21 +127,6 @@ protected:
                                    1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f};
 };
 
-// class CascadedShadowMapPass : public RenderPass {
-// public:
-//     CascadedShadowMapPass(const std::string_view &name, int width, int height, int slice = 1);
-//     void render(Scene *scene) override;
-//     GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
-
-// protected:
-//     int resolution_width;
-//     int resolution_height;
-//     int cascaded_slice;
-//     GLuint shadowmap_framebuffer;
-//     Shader shader;
-//     std::vector<GLuint> shadow_texture;
-// };
-
 class GBufferPass : public RenderPass {
 public:
     GBufferPass(const std::string_view &name, GLuint shadow_tex);

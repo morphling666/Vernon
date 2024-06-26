@@ -6,12 +6,14 @@
 namespace Vernon {
 namespace Render {
 
-CascadedShadowMapPass::CascadedShadowMapPass(RenderContext *ctx, std::shared_ptr<SurfaceMeshPass> pass, int width,
-                                             int height, int slice)
+CascadedShadowMapPass::CascadedShadowMapPass(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &pass,
+                                             const std::shared_ptr<DirectionalLight> &light, int width, int height,
+                                             int slice)
     : RenderPass("CSM Pass"), resolution_width(width), resolution_height(height), cascaded_slice(slice),
       _framebuffer(width, height), shadow_texture(cascaded_slice), cascaded_z_far(cascaded_slice),
       light_VP(cascaded_slice), context(ctx) {
 
+    sun_light = light;
     mesh_pass = pass;
     // get shader from library
     shader = assets_manager.getShaderByName("ShadowMap");
@@ -56,12 +58,6 @@ void CascadedShadowMapPass::update() {
     // _framebuffer.resize(scene->width(), scene->height());
     // shadow_texture[0] = _framebuffer.texture(GL_DEPTH_ATTACHMENT);
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    for (auto &l : scene->getLights()) {
-        if (auto dl = std::dynamic_pointer_cast<DirectionalLight>(l)) {
-            light = dl;
-            break;
-        }
-    }
     float dist = camera->zFar() - camera->zNear();
     float avg_dist = dist / cascaded_slice;
     cascaded_z_far[cascaded_slice - 1] = camera->zFar();
@@ -69,9 +65,9 @@ void CascadedShadowMapPass::update() {
     for (int i = 0; i < cascaded_slice; ++i) {
         cascaded_z_far[i] = camera->zNear() + avg_dist * (i + 1);
         Geometry::ViewField field = camera->getViewFieldBetweenZ(cascaded_z_far[i] - avg_dist, cascaded_z_far[i]);
-        // light_VP[i] = light->calcLightVPMatrix(field, resolution_width, resolution_height);
-        // light_VP[i] = light->calcLightVPMatrix(aabb, scene->width(), scene->height());
-        light_VP[i] = light->calcLightVPMatrix(aabb, resolution_width, resolution_height);
+        // light_VP[i] = sun_light->calcLightVPMatrix(field, resolution_width, resolution_height);
+        // light_VP[i] = sun_light->calcLightVPMatrix(aabb, scene->width(), scene->height());
+        light_VP[i] = sun_light->calcLightVPMatrix(aabb, resolution_width, resolution_height);
     }
     // Utils::println("lightVP={}", light_VP[0]);
     mesh_pass->setShadowMap(shadow_texture);
