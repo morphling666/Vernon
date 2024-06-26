@@ -5,9 +5,10 @@
 namespace Vernon {
 namespace Render {
 
-ForwardShading::ForwardShading(RenderContext *ctx) : RenderPass("Forward Shading"), context(ctx) {
+ForwardShading::ForwardShading(RenderContext *ctx, const std::shared_ptr<DirectionalLight> &light)
+    : RenderPass("Forward Shading"), context(ctx) {
     mesh_pass = std::make_shared<SurfaceMeshPass>(context);
-    shadow_pass = std::make_shared<CascadedShadowMapPass>(context, mesh_pass, 2048, 2048);
+    shadow_pass = std::make_shared<CascadedShadowMapPass>(context, mesh_pass, light, 2048, 2048);
     mesh_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
         Scene *scene = context->getResource<Scene *>("Scene");

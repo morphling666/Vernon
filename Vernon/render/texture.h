@@ -241,6 +241,7 @@ public:
     bool valid() const { return _valid; }
     GLuint textureId() const { return texture_id; }
     const GLTexImage<DIM> &texImage() const { return tex_image; }
+    const std::vector<GLTextureParameter> &texParameters() const { return param_list; }
     virtual ~Texture() { releaseTexture(); }
 
 protected:

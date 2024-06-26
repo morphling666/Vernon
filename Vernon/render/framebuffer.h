@@ -54,6 +54,8 @@ protected:
     int _height;
     GLuint framebuffer_id;
     std::unordered_map<GLenum, Texture2D> attach_textures;
+    std::vector<GLenum> attachments;
+    std::vector<GLenum> color_attachments;
     std::unordered_map<GLenum, RenderBuffer> attach_renderbuffer;
 };
 
