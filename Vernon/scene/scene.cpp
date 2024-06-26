@@ -46,7 +46,13 @@ Scene::Scene(const std::string &name) : _name(name) {
     // tex_image.type = GL_UNSIGNED_BYTE;
     tex_image.size = {_framebuffer.width(), _framebuffer.height()};
     // build pattern to intialize framebuffer
-    _framebuffer.attachTexture(tex_image, GL_COLOR_ATTACHMENT0)
+    std::vector<Render::GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_LINEAR},
+                                                      {GL_TEXTURE_MAG_FILTER, GL_LINEAR},
+                                                      {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
+                                                      {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}};
+
+    _framebuffer.attachTexture(tex_image, params, GL_COLOR_ATTACHMENT0)
+        .attachTexture(tex_image, params, GL_COLOR_ATTACHMENT1)
         .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
         .build();
 }

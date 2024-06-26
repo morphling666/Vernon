@@ -10,7 +10,7 @@ namespace Render {
 /// \brief forward shading, shadow_pass + shading_pass
 class ForwardShading : public RenderPass {
 public:
-    ForwardShading(RenderContext *ctx);
+    ForwardShading(RenderContext *ctx, const std::shared_ptr<DirectionalLight> &light);
     void update() override;
     void render(Scene *scene) override;
     const Texture2D &shadowTexture() const { return shadow_pass->getShadowTexture(0); }
