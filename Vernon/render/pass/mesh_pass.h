@@ -9,6 +9,7 @@ namespace Render {
 
 struct RenderGroup {
     void prepareRuntimeResource();
+    void releaseRuntimeResource();
     void setShadowMap(const std::vector<Texture2D> &texture);
     void setLightVP(const std::vector<Eigen::Matrix4f> &lightVP);
     void render(RenderContext *ctx);
@@ -36,6 +37,8 @@ public:
     SurfaceMeshPass(RenderContext *ctx);
     void setShadowMap(const std::vector<Texture2D> &texture);
     void setLightVP(const std::vector<Eigen::Matrix4f> &lightVP);
+    std::unordered_map<Render::MaterialId, RenderGroup> &opaqueGroups() { return opaque_groups; }
+    std::unordered_map<Render::MaterialId, RenderGroup> &transparentGroups() { return transparent_groups; }
     void update() override;
     void render(Scene *scene) override;
     void renderShadowMap();
