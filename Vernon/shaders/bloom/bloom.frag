@@ -1,5 +1,5 @@
 #version 330 core
-out vec4 FragColor[2];
+out vec4 FragColor;
 
 in vec2 TexCoords;
 
@@ -49,6 +49,5 @@ void main()
     // also gamma correct while we're at it
     const float gamma = 2.2;
     result = pow(result, vec3(1.0 / gamma));
-    FragColor[0] = vec4(result, 1.0);
-    FragColor[1] = vec4(result, 1.0);
+    FragColor = vec4(result, 1.0);
 }

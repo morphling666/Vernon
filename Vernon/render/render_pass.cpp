@@ -46,6 +46,32 @@ RenderPass::RenderPass(const std::string_view &name) : pass_name(name), _handle(
 
 void RenderPass::render(Scene *scene) {}
 
+void RenderPass::renderQuad() {
+    GLuint quad_vao;
+    GLuint quad_vbo;
+    float quadVertices[] = {
+        // positions        // texture Coords
+        -1.0f, 1.0f, 0.0f, 0.0f, 1.0f, -1.0f, -1.0f, 0.0f, 0.0f, 0.0f,
+        1.0f,  1.0f, 0.0f, 1.0f, 1.0f, 1.0f,  -1.0f, 0.0f, 1.0f, 0.0f,
+    };
+    // setup plane VAO
+    VernonOpenGLBackend.glGenVertexArrays(1, &quad_vao);
+    VernonOpenGLBackend.glGenBuffers(1, &quad_vbo);
+    VernonOpenGLBackend.glBindVertexArray(quad_vao);
+    VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, quad_vbo);
+    VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), &quadVertices, GL_STATIC_DRAW);
+    VernonOpenGLBackend.glEnableVertexAttribArray(0);
+    VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)0);
+    VernonOpenGLBackend.glEnableVertexAttribArray(1);
+    VernonOpenGLBackend.glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)(3 * sizeof(float)));
+    VernonOpenGLBackend.glBindVertexArray(quad_vao);
+    VernonOpenGLBackend.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    VernonOpenGLBackend.glBindVertexArray(0);
+
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &quad_vao);
+    VernonOpenGLBackend.glDeleteBuffers(1, &quad_vbo);
+}
+
 EnvironmentPass::EnvironmentPass(const std::string_view &name) : RenderPass(name) {
     std::string vert = vernon_base_dir + "shaders/scene.vert";
     std::string frag = vernon_base_dir + "shaders/scene.frag";

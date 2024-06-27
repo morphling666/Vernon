@@ -15,6 +15,8 @@ public:
     void render(Scene *scene) override;
     void update() override;
     const Texture2D &getShadowTexture(int slice_id) const;
+    std::shared_ptr<DirectionalLight> light() const { return sun_light; }
+    const Eigen::Matrix4f &lightVP(int slice_id) const { return light_VP[slice_id]; }
 
 protected:
     int resolution_width;
