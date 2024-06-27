@@ -89,32 +89,6 @@ void BloomPass::resize(int width, int height) {
     }
 }
 
-void BloomPass::renderQuad() {
-    GLuint quad_vao;
-    GLuint quad_vbo;
-    float quadVertices[] = {
-        // positions        // texture Coords
-        -1.0f, 1.0f, 0.0f, 0.0f, 1.0f, -1.0f, -1.0f, 0.0f, 0.0f, 0.0f,
-        1.0f,  1.0f, 0.0f, 1.0f, 1.0f, 1.0f,  -1.0f, 0.0f, 1.0f, 0.0f,
-    };
-    // setup plane VAO
-    glGenVertexArrays(1, &quad_vao);
-    glGenBuffers(1, &quad_vbo);
-    glBindVertexArray(quad_vao);
-    glBindBuffer(GL_ARRAY_BUFFER, quad_vbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), &quadVertices, GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)(3 * sizeof(float)));
-    glBindVertexArray(quad_vao);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    glBindVertexArray(0);
-
-    glDeleteVertexArrays(1, &quad_vao);
-    glDeleteBuffers(1, &quad_vbo);
-}
-
 void BloomPass::update() {}
 
 void BloomPass::renderDownsamples(const Texture2D &src_texture) {
@@ -139,7 +113,7 @@ void BloomPass::renderDownsamples(const Texture2D &src_texture) {
         _framebuffer.bindWithTexture(mip.texture, GL_COLOR_ATTACHMENT0);
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
         // Render screen-filled quad of resolution of current mip
-        renderQuad();
+        RenderPass::renderQuad();
 
         // Set current mip resolution as srcResolution for next iteration
         downsample_shader.SetUniformLocation(mip.size.data(), VECTOR2, 1, "srcResolution");
@@ -178,7 +152,7 @@ void BloomPass::renderUpsamples(float filter_radius) {
         _framebuffer.bindWithTexture(next_mip.texture, GL_COLOR_ATTACHMENT0);
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
         // Render screen-filled quad of resolution of current mip
-        renderQuad();
+        RenderPass::renderQuad();
 
         _framebuffer.unbind();
     }
@@ -220,7 +194,7 @@ void BloomPass::render(Scene *scene) {
     bloomTexture().bindTexture(GL_TEXTURE0 + bloom_sampler);
 
     bloom_shader.SetUniformLocation(&exposure, SCALAR_FLOAT, 1, "exposure");
-    renderQuad();
+    RenderPass::renderQuad();
 
     bloom_shader.shaderRelease();
     default_framebuffer.unbind();

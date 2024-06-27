@@ -1,8 +1,8 @@
 #ifndef DEFERRED_SHADING_H
 #define DEFERRED_SHADING_H
 
-#include "render/framebuffer.h"
-#include "render/render_graph.h"
+#include "csm.h"
+#include "mesh_pass.h"
 
 namespace Vernon {
 namespace Render {
@@ -12,28 +12,43 @@ namespace Render {
 /// \brief geomerty pass (produce GBuffer)
 class GeometryPass : public RenderPass {
 public:
-    GeometryPass(RenderContext *ctx) : GeometryPass("Geometry Pass", ctx) {}
-    GeometryPass(const std::string_view &name, RenderContext *ctx);
+    GeometryPass(RenderContext *ctx, const std::shared_ptr<CascadedShadowMapPass> &shadow_pass,
+                 const std::shared_ptr<SurfaceMeshPass> &mesh_pass);
+    const Texture2D &positionTexture() const;
+    const Texture2D &normalTexture() const;
+    const Texture2D &visibilityTexture() const;
+    const Texture2D &depthTexture() const;
+    const Texture2D &albedoTexture() const;
+    void resize(int width, int height);
     void update() override;
     void render(Scene *scene) override;
 
 protected:
     FrameBuffer gbuffer;
     Shader shader;
+    std::shared_ptr<SurfaceMeshPass> mesh_pass;
+    std::shared_ptr<CascadedShadowMapPass> shadow_pass;
     RenderContext *context;
 };
 
-// /// \brief lighing pass (produce GBuffer)
-// class LightingPass : public RenderPass {
-// public:
-//     LightingPass(const std::string_view &name, int width, int height, int slice = 1);
-//     void render(Scene *scene) override;
-//     // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
+/// \brief lighing pass (produce stencil buffer)
+class LightingPass : public RenderPass {
+public:
+    LightingPass(RenderContext *ctx, const FrameBuffer &gbuffer, const FrameBuffer &shading_framebuffer);
+    void update() override;
+    void render(Scene *scene) override;
+    void renderLightAttenuation();
+    // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
 
-// protected:
-//     FrameBuffer gbuffer;
-//     Shader shader;
-// };
+protected:
+    FrameBuffer gbuffer;
+    FrameBuffer shading_framebuffer;
+    RenderGroup light_render_group;
+    std::vector<std::shared_ptr<DirectionalLight>> dir_lights;
+    Shader stencil_shader;
+    Shader shader;
+    RenderContext *context;
+};
 
 // /// \brief lighing pass (produce GBuffer)
 // class TransparentPass : public RenderPass {

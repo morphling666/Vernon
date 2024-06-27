@@ -64,6 +64,7 @@ public:
     const std::string_view &name() const { return pass_name; }
     RenderPassHandle handle() const { return _handle; }
     RenderPassHandle &handle() { return _handle; }
+    static void renderQuad();
     virtual void render(Scene *scene);
     virtual void update() {}
     virtual ~RenderPass() {}
