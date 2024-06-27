@@ -63,6 +63,12 @@ void RenderGroup::prepareRuntimeResource() {
                                      triangle_index_buffer.data(), GL_STATIC_DRAW);
 }
 
+void RenderGroup::releaseRuntimeResource() {
+    VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
+    VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
+}
+
 void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg) {
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();

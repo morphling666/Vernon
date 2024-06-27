@@ -149,11 +149,13 @@ endif()
 
 add_subdirectory(applications/game)
 add_subdirectory(applications/robot_simulator)
+add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
 add_custom_target(lib DEPENDS VCore jsoncpp_lib jsoncpp_static jsoncpp_object)
 add_custom_target(game DEPENDS Game)
 add_custom_target(editor DEPENDS Editor)
+add_custom_target(cache_model DEPENDS CacheModel)
 
 enable_testing()
 

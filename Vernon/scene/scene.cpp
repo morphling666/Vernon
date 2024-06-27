@@ -52,7 +52,6 @@ Scene::Scene(const std::string &name) : _name(name) {
                                                       {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}};
 
     _framebuffer.attachTexture(tex_image, params, GL_COLOR_ATTACHMENT0)
-        .attachTexture(tex_image, params, GL_COLOR_ATTACHMENT1)
         .attachRenderBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
         .build();
 }

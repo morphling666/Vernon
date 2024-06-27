@@ -5,6 +5,9 @@
 #include "scene/object.h"
 namespace Vernon {
 
+namespace Geometry {
+class PolygonMesh;
+}
 enum class LightType { POINT_LIGHT, DIRECTIONAL_LIGHT, SPOT_LIGHT };
 
 // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
@@ -16,7 +19,7 @@ struct LightAttenuation {
 
 class Light : public Geometry::Object {
 public:
-    Light() : Geometry::Object() {}
+    Light(LightType type) : Geometry::Object(), _type(type) {}
     virtual Eigen::Matrix4f calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) = 0;
     virtual Eigen::Matrix4f calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) = 0;
     LightType type() const { return _type; }
@@ -29,14 +32,11 @@ protected:
 class PointLight : public Light {
 public:
     PointLight(const LightAttenuation &attenuation = LightAttenuation{})
-        : Light(), _position(0, 100, 100), _intensity(10000, 10000, 10000), attenuation_param(attenuation) {
-        _type = LightType::POINT_LIGHT;
-    }
+        : PointLight(Eigen::Vector3f(0, 100, 100), Eigen::Vector3f(10000, 10000, 10000), attenuation) {}
     PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
-               const LightAttenuation &attenuation = LightAttenuation{})
-        : _position(position), _intensity(intensity), attenuation_param(attenuation) {
-        _type = LightType::POINT_LIGHT;
-    }
+               const LightAttenuation &attenuation = LightAttenuation{});
+    std::shared_ptr<Geometry::PolygonMesh> attenuationGeometry() const;
+    virtual void generateAttenuationGeometry(float limit_intensity);
     Eigen::Vector3f &position() { return _position; }
     Eigen::Vector3f &intensity() { return _intensity; }
     LightAttenuation &attenuation() { return attenuation_param; }
@@ -52,11 +52,9 @@ protected:
 
 class DirectionalLight : public Light {
 public:
-    DirectionalLight() : Light(), _direction(0, -1, -1), _radiance(10, 10, 10) { _type = LightType::DIRECTIONAL_LIGHT; }
+    DirectionalLight() : DirectionalLight(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(10, 10, 10)) {}
     DirectionalLight(const Eigen::Vector3f &direction, const Eigen::Vector3f &radiance)
-        : _direction(direction), _radiance(radiance) {
-        _type = LightType::DIRECTIONAL_LIGHT;
-    }
+        : Light(LightType::DIRECTIONAL_LIGHT), _direction(direction), _radiance(radiance) {}
     Eigen::Vector3f &direction() { return _direction; }
     Eigen::Vector3f &radiance() { return _radiance; }
     Eigen::Matrix4f calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) override;

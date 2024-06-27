@@ -4,6 +4,7 @@
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
 #include "render/pass/bloom.h"
+#include "render/pass/deferred_shading.h"
 #include "render/pass/forward_shading.h"
 #include "scene/gltf.h"
 
@@ -173,7 +174,7 @@ void RobotSim::sceneSetup() {
         std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene->addLight(sun_light);
     // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(2, 2, 2)));
     // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
     //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
@@ -207,24 +208,24 @@ void RobotSim::sceneSetup() {
     };
     context.addResource("Scene", scene.get());
     // cubemap
-    std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
-        render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
-    std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
+    // std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
+    //     render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
-    std::shared_ptr<Render::SurfaceMeshPass> shading_pass = render_graph.buildPass<Render::SurfaceMeshPass>(&context);
+    std::shared_ptr<Render::SurfaceMeshPass> shading_pass = std::make_shared<Render::SurfaceMeshPass>(&context);
     std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass =
         render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, sun_light, 2048, 2048);
+    std::shared_ptr<Render::GeometryPass> gbuffer_pass =
+        render_graph.buildPass<Render::GeometryPass>(&context, shadow_pass, shading_pass);
+    // shading_pass->prolog = [this]() {
+    //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
+    //     const Render::FrameBuffer &framebuffer = scene->framebuffer();
+    //     VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+    //     framebuffer.bind();
+    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // };
+    render_graph.addDependency(shadow_pass, gbuffer_pass);
 
-    shading_pass->prolog = [this]() {
-        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const Render::FrameBuffer &framebuffer = scene->framebuffer();
-        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-        framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-    render_graph.addDependency(shadow_pass, shading_pass);
-    render_graph.addDependency(shading_pass, cubemap_pass);
-    render_graph.addDependency(cubemap_pass, bloom_pass);
     render_graph.finalize();
 
     // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
@@ -249,23 +250,28 @@ void RobotSim::sceneSetup() {
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
     visual_window->addWheelEventHandler([this](const WheelEvent &event) { fsm.step<WheelEvent>(event); });
 
-    visual_window->addEventHandler<ResizeEvent>([this, z_near, z_far](const ResizeEvent &event) {
+    visual_window->addEventHandler<ResizeEvent>([this, gbuffer_pass, z_near, z_far](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());
         camera->setPerspective(45, width, height, z_near, z_far);
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
         scene->resize(resolution.x(), resolution.y());
-        // bloom_pass->resize(resolution.x(), resolution.y());
+        gbuffer_pass->resize(resolution.x(), resolution.y());
     });
     VisualEffect &win_visual = visual_window->styleSheet().visual;
 
     // display framebuffer texture
-    win_visual.addVisualCallback([shadow_pass, this](const Painter &painter) {
+    win_visual.addVisualCallback([shadow_pass, gbuffer_pass, this](const Painter &painter) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        // painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
+        // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
+        // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
+        // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
+        painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
         // painter.fillRectImage(rect, bloom_pass->bloomTexture());
         // painter.fillRectImage(rect, shadow_pass->getShadowTexture(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));

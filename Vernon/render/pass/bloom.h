@@ -28,7 +28,6 @@ public:
     const Texture2D &bloomMipTexture(int index) const;
 
 protected:
-    void renderQuad();
     int _width;
     int _height;
     bool karis_average_on_downsample;
