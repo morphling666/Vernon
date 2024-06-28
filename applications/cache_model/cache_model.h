@@ -202,9 +202,7 @@ public:
         LRU_update();
     }
     void store(const std::string &tensor_name, const TensorShape &tile_size, const TensorIndex &coord) {
-        Utils::println("a");
         access_with_tile_shape(tensor_name, tile_size);
-        Utils::println("aa");
         int linear_id = tensor_map[tensor_name].linear_id(coord, tile_size);
         CacheBlock &cache_block = tensor_in_cache[tensor_name][linear_id];
         size_t tile_bytes = tile_size.prod() * format_bytes(tensor_map[tensor_name].data_type);
@@ -218,7 +216,6 @@ public:
         tensor_in_cache[tensor_name][linear_id].time_stamp += 1;
         tensor_in_cache[tensor_name][linear_id].weight = 1;
         tensor_in_cache[tensor_name][linear_id].dirty_weight = 1;
-        Utils::println("k");
         if (_monitor) {
             _monitor->workload(L2_WRITE) = tile_bytes;
             if (_dirty_bytes > _dirty_threshold) {
@@ -243,7 +240,6 @@ public:
         }
         // evict dirty bytes if exceed the dirty_threshold
         evict_dirty_bytes();
-        Utils::println("aaaa");
 
         if (_monitor) {
             if (_cur_bytes > _capacity) {
