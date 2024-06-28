@@ -202,28 +202,48 @@ public:
         LRU_update();
     }
     void store(const std::string &tensor_name, const TensorShape &tile_size, const TensorIndex &coord) {
+        Utils::println("a");
         access_with_tile_shape(tensor_name, tile_size);
+        Utils::println("aa");
         int linear_id = tensor_map[tensor_name].linear_id(coord, tile_size);
         CacheBlock &cache_block = tensor_in_cache[tensor_name][linear_id];
         size_t tile_bytes = tile_size.prod() * format_bytes(tensor_map[tensor_name].data_type);
         double weight = tensor_in_cache[tensor_name][linear_id].weight;
         double write_miss = (1 - weight) * tile_bytes;
+
         _dirty_bytes += tile_bytes;
         _cur_bytes += write_miss;
         _time_stamp += 1;
-
+        Utils::println("linear id={}", linear_id);
         tensor_in_cache[tensor_name][linear_id].time_stamp += 1;
         tensor_in_cache[tensor_name][linear_id].weight = 1;
         tensor_in_cache[tensor_name][linear_id].dirty_weight = 1;
+        Utils::println("k");
         if (_monitor) {
             _monitor->workload(L2_WRITE) = tile_bytes;
             if (_dirty_bytes > _dirty_threshold) {
                 // evict bytes from l2 when dirty exceed threshold
-                _monitor->workload(DRAM_WRITE) = _dirty_bytes;
+                _monitor->workload(DRAM_WRITE) = _dirty_bytes - _dirty_threshold;
             }
+        }
+        // access may hit multiple grid, update LRU cache block list, make these grid front of lru list
+        std::vector<CacheBlock *> cache_blocks = covered_cache_blocks(tensor_in_cache[tensor_name], tile_size, coord);
+        // access may hit multiple grid, update dirty cache block list
+        for (auto &cb : cache_blocks) {
+            if (dirty_pos.count(cb)) {
+                auto pos = dirty_pos[cb];
+                dirty_list.erase(pos);
+                dirty_list.push_front(*pos);
+            } else {
+                dirty_list.push_front(cb);
+            }
+        }
+        for (auto &dirty: dirty_list) {
+            Utils::println("index={}, weight={}, dirty weight={}", dirty->coord, dirty->weight, dirty->dirty_weight);
         }
         // evict dirty bytes if exceed the dirty_threshold
         evict_dirty_bytes();
+        Utils::println("aaaa");
 
         if (_monitor) {
             if (_cur_bytes > _capacity) {
@@ -231,8 +251,7 @@ public:
                 _monitor->workload(DRAM_WRITE) = _cur_bytes - _capacity;
             }
         }
-        // access may hit multiple grid, update LRU cache block list, make these grid front of lru list
-        std::vector<CacheBlock *> cache_blocks = covered_cache_blocks(tensor_in_cache[tensor_name], tile_size, coord);
+
         for (auto &cb : cache_blocks) {
             if (lru_pos.count(cb)) {
                 auto pos = lru_pos[cb];
@@ -244,16 +263,6 @@ public:
         }
         // evict bytes if exceed the capacity, remove the least used data
         LRU_update();
-        // access may hit multiple grid, update dirty cache block list
-        for (auto &cb : cache_blocks) {
-            if (dirty_pos.count(cb)) {
-                auto pos = dirty_pos[cb];
-                dirty_list.erase(pos);
-                dirty_list.push_front(*pos);
-            } else {
-                dirty_list.push_front(cb);
-            }
-        }
     }
     /// \brief projection cache blocks from src cache blocks to dst cache blocks
     void cacheblock_projection(const TensorBlock &tensor_block, std::vector<CacheBlock> &src_cache_blocks,
@@ -261,12 +270,13 @@ public:
 
     void cache_status() {
         for (auto &layer_tensor : tensor_in_cache) {
-            Utils::print("tensor name={}\n", layer_tensor.first);
+            Utils::println("tensor name={}", layer_tensor.first);
             for (auto &tensor : layer_tensor.second) {
-                Utils::print("cache weight={}, dirty weight={}\n", tensor.weight, tensor.dirty_weight);
-                Utils::print("cache shape={}\n", tensor.shape);
-                Utils::print("cache coord={}\n", tensor.coord);
+                Utils::println("cache weight={}, dirty weight={}, ts={}", tensor.weight, tensor.dirty_weight, tensor.time_stamp);
+                Utils::println("cache shape={}", tensor.shape);
+                Utils::println("cache coord={}", tensor.coord);
             }
+            Utils::println("======================");
         }
     }
     template <typename BlockUpdateFunc>
@@ -275,7 +285,7 @@ public:
         int dim_len = begin_index.size();
         if (dim == dim_len)
             return;
-        for (int i = begin_index(dim); i <= end_index(dim); ++i) {
+        for (int i = begin_index(dim); i < end_index(dim); ++i) {
             block_coord(dim) = i;
             recursive_update_block(block_coord, begin_index, end_index, dim + 1, std::forward<BlockUpdateFunc>(func));
             if (dim == dim_len - 1) {
@@ -310,15 +320,14 @@ protected:
         while (_dirty_bytes > _dirty_threshold) {
             CacheBlock *cache_block = dirty_list.front();
             double bytes = cache_block->dirty_weight * cache_block->tensor_bytes();
+            dirty_list.pop_front();
             if (_dirty_bytes - bytes > _dirty_threshold) {
-                // remove cache block when not enough
-                dirty_list.pop_front();
                 cache_block->weight -= cache_block->dirty_weight;
                 cache_block->dirty_weight = 0;
                 _dirty_bytes -= bytes;
                 _cur_bytes -= bytes;
             } else {
-                double evict_bytes = _dirty_threshold - _dirty_bytes;
+                double evict_bytes = bytes;
                 cache_block->weight -= evict_bytes / cache_block->tensor_bytes();
                 cache_block->dirty_weight = (bytes - evict_bytes) / cache_block->tensor_bytes();
                 _cur_bytes -= evict_bytes;
