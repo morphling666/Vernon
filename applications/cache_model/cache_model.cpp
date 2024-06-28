@@ -41,9 +41,11 @@ void CacheModel::access_with_tile_shape(const std::string &tensor_name, const Te
 void CacheModel::cacheblock_projection(const TensorBlock &tensor_block, std::vector<CacheBlock> &src_cache_blocks,
                             std::vector<CacheBlock> &dst_cache_blocks) {
     // get src tile shape
-    // Utils::print("tensor name={}, projection from {} to {}\n", tensor_name, src_name, dst_name);
+    // Utils::print("tensor name={}, projection from {} to {}\n", tensor_block.name,
+    //    src_cache_blocks[0].parent_name, dst_cache_blocks[0].parent_name);
     TensorShape &src_cache_shape = src_cache_blocks[0].shape;
     // projection all dst cache block to src cache block
+    Utils::println("dst_cache_blocks size={}", dst_cache_blocks.size());
     for (int i = 0; i < dst_cache_blocks.size(); ++i) {
         CacheBlock &cache_block = dst_cache_blocks[i];
         TensorShape begin_dim = cache_block.begin_dimension();
@@ -65,6 +67,7 @@ void CacheModel::cacheblock_projection(const TensorBlock &tensor_block, std::vec
             block_coord, begin_index_in_src, end_index_in_src, 0,
             [&src_cache_blocks, &tensor_block, &cache_block, &dst_tensor_bytes, &dst_tensor_dirty_bytes,
                 &dst_avg_ts, this](TensorIndex &index) {
+                // Utils::println("tensor_index={}", index);
                 const TensorShape &src_shape = src_cache_blocks[0].shape;
                 size_t linear_id_in_src = tensor_block.linear_id(index, src_shape);
                 TensorShape begin_dim = cache_block.begin_dimension();
@@ -84,11 +87,12 @@ void CacheModel::cacheblock_projection(const TensorBlock &tensor_block, std::vec
                     src_cache_blocks[linear_id_in_src].dirty_weight * full_cache_block_bytes;
                 dst_tensor_bytes += bytes_in_cache_block;
                 dst_tensor_dirty_bytes += dirty_bytes_in_cache_block;
-                dst_avg_ts += bytes_in_cache_block * src_cache_blocks[linear_id_in_src].time_stamp;
+                dst_avg_ts += full_cache_block_bytes * src_cache_blocks[linear_id_in_src].time_stamp;
             });
         cache_block.weight = dst_tensor_bytes / cache_block.tensor_bytes();
         cache_block.dirty_weight = dst_tensor_dirty_bytes / cache_block.tensor_bytes();
-        cache_block.time_stamp = dst_avg_ts / dst_tensor_bytes;
+        cache_block.time_stamp = dst_avg_ts / cache_block.tensor_bytes();
+        // Utils::print("tensor_bytes={}\n", cache_block.tensor_bytes());
         // Utils::print("weight={}, time_stamp={}\n", cache_block.weight, cache_block.time_stamp);
     }
 }
@@ -106,6 +110,8 @@ std::vector<CacheBlock *> CacheModel::covered_cache_blocks(std::vector<CacheBloc
         begin_index(j) = begin_dim(j) / src_cache_shape(j);
         end_index(j) = end_dim(j) / src_cache_shape(j);
     }
+    Utils::println("begin idx={}", begin_index);
+    Utils::println("end idx={}", end_index);
     TensorIndex block_coord(dim_len);
     recursive_update_block(block_coord, begin_index, end_index, 0,
                             [&cache_blocks, &ref_block, &tile_size, this](TensorIndex &index) {
