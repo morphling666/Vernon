@@ -12,7 +12,10 @@ Sphere::Sphere() : PolygonMesh(), latitude_level(24), longitude_level(12), radiu
 Sphere::Sphere(float r, const Eigen::Vector3f &origin)
     : PolygonMesh(), latitude_level(24), longitude_level(12), radius(r) {
     _centroid = origin;
+    _frame.localOrigin() = origin;
+    _frame.origin() = origin;
     generateShpere();
+    translate(origin);
 }
 
 void Sphere::generateShpere() {
