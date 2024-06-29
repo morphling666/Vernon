@@ -11,6 +11,7 @@ PointLight::PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &i
                        const LightAttenuation &attenuation)
     : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation) {
     generateAttenuationGeometry(5.0 / 256.0);
+    // generateAttenuationGeometry(1.4);
 }
 
 std::shared_ptr<Geometry::PolygonMesh> PointLight::attenuationGeometry() const {
@@ -26,7 +27,8 @@ void PointLight::generateAttenuationGeometry(float limit_intensity) {
          std::sqrtf(attenuation_param.linear * attenuation_param.linear -
                     4 * attenuation_param.quadratic * (attenuation_param.constant - lightMax / limit_intensity))) /
         (2 * attenuation_param.quadratic);
-    Utils::println("light max={}, radius={}", lightMax, radius);
+    Utils::println("light max={}", lightMax);
+    Utils::println("position={}, radius={}", _position, radius);
     std::shared_ptr<Geometry::Sphere> sphere = std::make_shared<Geometry::Sphere>(radius, _position);
     addPrimitive(sphere);
 }

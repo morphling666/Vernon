@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
+#include "geometry/sphere.h"
 #include "imgui.h"
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
@@ -174,7 +175,8 @@ void RobotSim::sceneSetup() {
         std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene->addLight(sun_light);
     // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(2, 2, 2)));
+    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
     // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
     //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
@@ -217,6 +219,8 @@ void RobotSim::sceneSetup() {
         render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, sun_light, 2048, 2048);
     std::shared_ptr<Render::GeometryPass> gbuffer_pass =
         render_graph.buildPass<Render::GeometryPass>(&context, shadow_pass, shading_pass);
+    std::shared_ptr<Render::LightingPass> light_pass =
+        render_graph.buildPass<Render::LightingPass>(&context, gbuffer_pass, scene->framebuffer());
     // shading_pass->prolog = [this]() {
     //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
     //     const Render::FrameBuffer &framebuffer = scene->framebuffer();
@@ -225,6 +229,7 @@ void RobotSim::sceneSetup() {
     //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // };
     render_graph.addDependency(shadow_pass, gbuffer_pass);
+    render_graph.addDependency(gbuffer_pass, light_pass);
 
     render_graph.finalize();
 
@@ -238,6 +243,9 @@ void RobotSim::sceneSetup() {
 
     scene->addObject(std::make_shared<Geometry::Object>(
         std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
+
+    // scene->addObject(std::make_shared<Geometry::Object>(
+    //     std::make_shared<Geometry::Sphere>(1.0, Eigen::Vector3f(0, 2, 1))));
     // load gltf scene
     // GLTF gltf;
     // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
@@ -266,12 +274,12 @@ void RobotSim::sceneSetup() {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        // painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
         // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
         // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
         // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
-        painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
+        // painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
         // painter.fillRectImage(rect, bloom_pass->bloomTexture());
         // painter.fillRectImage(rect, shadow_pass->getShadowTexture(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
@@ -280,6 +288,7 @@ void RobotSim::sceneSetup() {
 
     shading_pass->update();
     shadow_pass->update();
+    light_pass->update();
     addPresentSystem([this]() {
         bool first_time = !cur_timestamp.has_value();
         if (!first_time) {

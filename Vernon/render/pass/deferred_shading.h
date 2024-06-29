@@ -19,6 +19,7 @@ public:
     const Texture2D &visibilityTexture() const;
     const Texture2D &depthTexture() const;
     const Texture2D &albedoTexture() const;
+    const FrameBuffer &gBuffer() const { return gbuffer; }
     void resize(int width, int height);
     void update() override;
     void render(Scene *scene) override;
@@ -34,19 +35,24 @@ protected:
 /// \brief lighing pass (produce stencil buffer)
 class LightingPass : public RenderPass {
 public:
-    LightingPass(RenderContext *ctx, const FrameBuffer &gbuffer, const FrameBuffer &shading_framebuffer);
+    LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass,
+                 const FrameBuffer &shading_framebuffer);
     void update() override;
     void render(Scene *scene) override;
-    void renderLightAttenuation();
     // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
 
 protected:
-    FrameBuffer gbuffer;
-    FrameBuffer shading_framebuffer;
-    RenderGroup light_render_group;
+    void derferredLightShading(int light_index);
+    void directionalLightShading(const std::shared_ptr<DirectionalLight> &light);
+    std::shared_ptr<GeometryPass> geometry_pass;
+    const FrameBuffer &shading_framebuffer;
+    // RenderGroup light_render_group;
+    std::vector<std::shared_ptr<Light>> derferred_lights;
+    std::vector<RenderGroup> light_render_group;
     std::vector<std::shared_ptr<DirectionalLight>> dir_lights;
     Shader stencil_shader;
     Shader shader;
+    Shader dir_light_shader;
     RenderContext *context;
 };
 
