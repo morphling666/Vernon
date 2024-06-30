@@ -7,6 +7,7 @@
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
 #include "render/pass/forward_shading.h"
+#include "render/pass/ssao.h"
 #include "scene/gltf.h"
 
 #define GLFW_INCLUDE_GLCOREARB
@@ -219,8 +220,9 @@ void RobotSim::sceneSetup() {
         render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, sun_light, 2048, 2048);
     std::shared_ptr<Render::GeometryPass> gbuffer_pass =
         render_graph.buildPass<Render::GeometryPass>(&context, shadow_pass, shading_pass);
-    std::shared_ptr<Render::LightingPass> light_pass =
-        render_graph.buildPass<Render::LightingPass>(&context, gbuffer_pass, scene->framebuffer());
+    // std::shared_ptr<Render::LightingPass> light_pass =
+    //     render_graph.buildPass<Render::LightingPass>(&context, gbuffer_pass, scene->framebuffer());
+    std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
     // shading_pass->prolog = [this]() {
     //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
     //     const Render::FrameBuffer &framebuffer = scene->framebuffer();
@@ -229,7 +231,7 @@ void RobotSim::sceneSetup() {
     //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // };
     render_graph.addDependency(shadow_pass, gbuffer_pass);
-    render_graph.addDependency(gbuffer_pass, light_pass);
+    render_graph.addDependency(gbuffer_pass, ao_pass);
 
     render_graph.finalize();
 
@@ -243,7 +245,8 @@ void RobotSim::sceneSetup() {
 
     scene->addObject(std::make_shared<Geometry::Object>(
         std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
-
+    // scene->addObject(std::make_shared<Geometry::Object>(
+    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj")));
     // scene->addObject(std::make_shared<Geometry::Object>(
     //     std::make_shared<Geometry::Sphere>(1.0, Eigen::Vector3f(0, 2, 1))));
     // load gltf scene
@@ -258,7 +261,7 @@ void RobotSim::sceneSetup() {
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
     visual_window->addWheelEventHandler([this](const WheelEvent &event) { fsm.step<WheelEvent>(event); });
 
-    visual_window->addEventHandler<ResizeEvent>([this, gbuffer_pass, z_near, z_far](const ResizeEvent &event) {
+    visual_window->addEventHandler<ResizeEvent>([this, gbuffer_pass, ao_pass, z_near, z_far](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());
@@ -266,15 +269,18 @@ void RobotSim::sceneSetup() {
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
         scene->resize(resolution.x(), resolution.y());
         gbuffer_pass->resize(resolution.x(), resolution.y());
+        ao_pass->resize(resolution.x(), resolution.y());
     });
     VisualEffect &win_visual = visual_window->styleSheet().visual;
 
     // display framebuffer texture
-    win_visual.addVisualCallback([shadow_pass, gbuffer_pass, this](const Painter &painter) {
+    win_visual.addVisualCallback([shadow_pass, gbuffer_pass, ao_pass, this](const Painter &painter) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        // painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        // painter.fillRectImage(rect, ao_pass->ssaoTexture());
+        painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
         // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
         // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
@@ -288,7 +294,7 @@ void RobotSim::sceneSetup() {
 
     shading_pass->update();
     shadow_pass->update();
-    light_pass->update();
+    // light_pass->update();
     addPresentSystem([this]() {
         bool first_time = !cur_timestamp.has_value();
         if (!first_time) {
