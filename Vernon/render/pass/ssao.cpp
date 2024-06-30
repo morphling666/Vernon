@@ -1,22 +1,32 @@
 #include "ssao.h"
 #include "env.h"
+#include "logger/logger.h"
+#include "scene/scene.h"
 
 namespace Vernon {
 namespace Render {
 
-SSAOPass::SSAOPass(int width, int height)
-    : RenderPass("ssao pass"), quad_vao(0), ssao_sample_num(64), noise_sample_num(16) {
-    ssao_shader.shaderInit(vernon_base_dir + "shader/ssao/ssao.vert", vernon_base_dir + "shader/ssao/ssao.frag");
-    ssao_blur_shader.shaderInit(vernon_base_dir + "shader/ssao/ssao.vert",
-                                vernon_base_dir + "shader/ssao/ssao_blur.frag");
+SSAOPass::SSAOPass(const std::shared_ptr<GeometryPass> &gpass)
+    : RenderPass("SSAO Pass"), geometry_pass(gpass), ssao_sample_num(64), noise_sample_num(16) {
+    ssao_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert", vernon_base_dir + "shaders/ssao/ssao.frag");
+    ssao_blur_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert",
+                                vernon_base_dir + "shaders/ssao/ssao_blur.frag");
+
+    light_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert",
+                            vernon_base_dir + "shaders/ssao/ssao_light.frag");
+
+    int width = geometry_pass->gBuffer().width();
+    int height = geometry_pass->gBuffer().height();
 
     GLTexImage2D tex_img;
     tex_img.internalformat = GL_RED;
     tex_img.size = {width, height};
     tex_img.format = GL_RED;
     tex_img.type = GL_FLOAT;
-    ssao_fb.attachTexture(tex_img, GL_COLOR_ATTACHMENT0).build();
-    ssao_blur_fb.attachTexture(tex_img, GL_COLOR_ATTACHMENT0).build();
+    std::vector<GLTextureParameter> params = {{GL_TEXTURE_MIN_FILTER, GL_NEAREST}, {GL_TEXTURE_MAG_FILTER, GL_NEAREST}};
+    ssao_fb.attachTexture(tex_img, params, GL_COLOR_ATTACHMENT0).build();
+    ssao_blur_fb.attachTexture(tex_img, params, GL_COLOR_ATTACHMENT0).build();
+
     std::uniform_real_distribution<GLfloat> random_float(0.0, 1.0); // generates random floats between 0.0 and 1.0
     std::default_random_engine generator;
     for (size_t i = 0; i < ssao_sample_num; ++i) {
@@ -38,62 +48,61 @@ SSAOPass::SSAOPass(int width, int height)
     for (size_t i = 0; i < noise_sample_num; i++) {
         Eigen::Vector3f noise(random_float(generator) * 2.0 - 1.0, random_float(generator) * 2.0 - 1.0,
                               0.0f); // rotate around z-axis (in tangent space)
-        ssao_noise.push_back(noise);
+        // ssao_noise.push_back(noise);
+        ssao_noise.push_back(noise[0]);
+        ssao_noise.push_back(noise[1]);
+        ssao_noise.push_back(noise[2]);
     }
     GLTexImage2D noise_img;
     noise_img.size = {4, 4};
     noise_img.internalformat = GL_RGBA32F;
     noise_img.format = GL_RGB;
     noise_img.type = GL_FLOAT;
-    // noise_texture.createTexture(noise_img, &ssao_noise[0]);
+
+    std::vector<GLTextureParameter> noise_params = {{GL_TEXTURE_MIN_FILTER, GL_NEAREST},
+                                                    {GL_TEXTURE_MAG_FILTER, GL_NEAREST},
+                                                    {GL_TEXTURE_WRAP_S, GL_REPEAT},
+                                                    {GL_TEXTURE_WRAP_T, GL_REPEAT}};
+    noise_texture.createTexture(noise_img, noise_params, ssao_noise.data());
 }
 
-void SSAOPass::renderQuad() {
-    if (quad_vao == 0) {
-        float quad_vertices[] = {
-            // positions        // texture Coords
-            -1.0f, 1.0f, 0.0f, 0.0f, 1.0f, -1.0f, -1.0f, 0.0f, 0.0f, 0.0f,
-            1.0f,  1.0f, 0.0f, 1.0f, 1.0f, 1.0f,  -1.0f, 0.0f, 1.0f, 0.0f,
-        };
-        // setup plane VAO
-        VernonOpenGLBackend.glGenVertexArrays(1, &quad_vao);
-        VernonOpenGLBackend.glGenBuffers(1, &quad_vao);
-        VernonOpenGLBackend.glBindVertexArray(quad_vao);
-        VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, quad_vao);
-        VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, sizeof(quad_vertices), &quad_vertices, GL_STATIC_DRAW);
-        VernonOpenGLBackend, glEnableVertexAttribArray(0);
-        VernonOpenGLBackend.glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)0);
-        VernonOpenGLBackend.glEnableVertexAttribArray(1);
-        VernonOpenGLBackend.glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
-                                                  (void *)(3 * sizeof(float)));
-    }
-    VernonOpenGLBackend.glBindVertexArray(quad_vao);
-    VernonOpenGLBackend.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    VernonOpenGLBackend.glBindVertexArray(0);
+void SSAOPass::resize(int width, int height) {
+    ssao_fb.resize(width, height);
+    ssao_blur_fb.resize(width, height);
 }
 
-void SSAOPass::update() {
+void SSAOPass::render(Scene *scene) {
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
+    Eigen::Vector2f noise_scale((float)scene->width() / 4.0, (float)scene->height() / 4.0);
     // 2. generate SSAO texture
     // ------------------------
+    VernonOpenGLBackend.glViewport(0, 0, ssao_fb.width(), ssao_fb.height());
     ssao_fb.bind();
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
     ssao_shader.shaderBind();
     // Send kernel + rotation
     for (unsigned int i = 0; i < 64; ++i) {
-        ssao_shader.SetUniformLocation(ssao_kernel[i].data(), VECTOR3, 1, "samples[" + std::to_string(i) + "]");
+        ssao_shader.SetUniformLocation(ssao_kernel[i].data(), VECTOR3, 1, Utils::format("samples[{}]", i));
     }
-    // ssao_shader.SetUniformLocation(projection.data(), MATRIX4x4, 1, "projection");
-    // int pos_sampler = ssao_shader.allocateSamplerID();
-    // ssao_shader.SetUniformLocation(&pos_sampler, SAMPLER2D, 1, "position_tex");
-    // ssao_fb.texture().bindTexture(GL_TEXTURE0 + pos_sampler);
+    ssao_shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
+    ssao_shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
+    ssao_shader.SetUniformLocation(noise_scale.data(), VECTOR2, 1, "noiseScale");
 
-    // int normal_sampler = ssao_shader.allocateSamplerID();
-    // ssao_shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normal_tex");
-    // ssao_fb.texture().bindTexture(GL_TEXTURE0 + normal_sampler);
+    int pos_sampler = ssao_shader.allocateSamplerID();
+    ssao_shader.SetUniformLocation(&pos_sampler, SAMPLER2D, 1, "positionMap");
+    geometry_pass->positionTexture().bindTexture(GL_TEXTURE0 + pos_sampler);
 
-    // int noise_sampler = ssao_shader.allocateSamplerID();
-    // ssao_shader.SetUniformLocation(&noise_sampler, SAMPLER2D, 1, "noise_tex");
-    // ssao_fb.texture().bindTexture(GL_TEXTURE0 + noise_sampler);
+    int depth_sampler = ssao_shader.allocateSamplerID();
+    ssao_shader.SetUniformLocation(&depth_sampler, SAMPLER2D, 1, "depthMap");
+    geometry_pass->depthTexture().bindTexture(GL_TEXTURE0 + depth_sampler);
+
+    int normal_sampler = ssao_shader.allocateSamplerID();
+    ssao_shader.SetUniformLocation(&normal_sampler, SAMPLER2D, 1, "normalMap");
+    geometry_pass->normalTexture().bindTexture(GL_TEXTURE0 + normal_sampler);
+
+    int noise_sampler = ssao_shader.allocateSamplerID();
+    ssao_shader.SetUniformLocation(&noise_sampler, SAMPLER2D, 1, "noiseMap");
+    noise_texture.bindTexture(GL_TEXTURE0 + noise_sampler);
     // render quad
     renderQuad();
     ssao_shader.shaderRelease();
@@ -101,16 +110,25 @@ void SSAOPass::update() {
 
     // 3. blur SSAO texture to remove noise
     // ------------------------------------
+    VernonOpenGLBackend.glViewport(0, 0, ssao_blur_fb.width(), ssao_blur_fb.height());
     ssao_blur_fb.bind();
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT);
     ssao_blur_shader.shaderBind();
     int ssao_color_sampler = ssao_shader.allocateSamplerID();
-    ssao_blur_shader.SetUniformLocation(&ssao_color_sampler, SAMPLER2D, 1, "ssao_color");
-    // ssao_blur_fb.texture().bindTexture(GL_TEXTURE0 + ssao_color_sampler);
+    ssao_blur_shader.SetUniformLocation(&ssao_color_sampler, SAMPLER2D, 1, "ssaoInput");
+    ssao_fb.texture(GL_COLOR_ATTACHMENT0).bindTexture(GL_TEXTURE0 + ssao_color_sampler);
     // render quad
     renderQuad();
     ssao_blur_shader.shaderRelease();
     ssao_blur_fb.unbind();
+
+    // 4. lighting pass: traditional deferred Blinn-Phong lighting with added screen-space ambient occlusion
+    // -----------------------------------------------------------------------------------------------------
+    // glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // light_shader.shaderBind();
+    // // send light relevant uniforms
+    // renderQuad();
+    // light_shader.shaderRelease();
 }
 
 } // namespace Render
