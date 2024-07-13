@@ -1,5 +1,11 @@
-#include "pbr_precompute.h"
+#include "brdf.h"
 #include "macro.h"
+#include "pbr_precompute.h"
+#include "utils/sample_algorithm.h"
+
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/opencv.hpp>
+
 namespace Vernon {
 namespace Render {
 
