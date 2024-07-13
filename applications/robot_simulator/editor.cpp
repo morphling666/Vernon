@@ -246,7 +246,8 @@ void RobotSim::sceneSetup() {
     scene->addObject(std::make_shared<Geometry::Object>(
         std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
     // scene->addObject(std::make_shared<Geometry::Object>(
-    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj")));
+    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir +
+    //     "assets/resources/objects/backpack/backpack.obj")));
     // scene->addObject(std::make_shared<Geometry::Object>(
     //     std::make_shared<Geometry::Sphere>(1.0, Eigen::Vector3f(0, 2, 1))));
     // load gltf scene
