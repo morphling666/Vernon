@@ -1,9 +1,7 @@
 #ifndef PBRPRECOMPUTE_H
 #define PBRPRECOMPUTE_H
 
-#include "material.h"
-#include <opencv2/imgcodecs.hpp>
-#include <opencv2/opencv.hpp>
+#include <eigen3/Eigen/Eigen>
 #include <string>
 
 namespace Vernon {
