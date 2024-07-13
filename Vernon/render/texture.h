@@ -2,6 +2,8 @@
 #define TEXTURE_H
 
 #include "backends/OpenGL/opengl_impl.h"
+#include "utils/image.h"
+
 #include <eigen3/Eigen/Eigen>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
@@ -20,6 +22,52 @@ struct GLTextureParameter {
 };
 
 template <int DIM> struct GLTexImage {
+    size_t channelNum() const {
+        size_t channel_num = 1;
+        // color number
+        switch (format) {
+        case GL_RED:
+            channel_num = 1;
+            break;
+        case GL_RG:
+            channel_num = 2;
+            break;
+        case GL_RGB:
+            channel_num = 3;
+            break;
+        case GL_BGR:
+            channel_num = 3;
+            break;
+        case GL_RGBA:
+            channel_num = 4;
+            break;
+        case GL_BGRA:
+            channel_num = 4;
+            break;
+        }
+        return channel_num;
+    }
+    size_t elementBytes() const {
+        // type
+        size_t channel_bytes = 1;
+        switch (type) {
+        case GL_UNIFORM_TYPE:
+            channel_bytes = 1;
+            break;
+        case GL_FLOAT:
+            channel_bytes = 4;
+            break;
+        }
+        return channel_bytes;
+    }
+    size_t imageBytes() const {
+        size_t channel_num = channelNum();
+        size_t elem_bytes = elementBytes();
+        size_t total_bytes = channel_num * elem_bytes;
+        for (int i = 0; i < DIM; ++i)
+            total_bytes = size[i];
+        return total_bytes;
+    }
     GLint level = 0;
     GLint internalformat = GL_RGBA;
     std::array<GLsizei, DIM> size;
@@ -221,6 +269,42 @@ public:
         param_list = params;
         createTexture(data, data_bytes, flip);
     }
+    Utils::Image readToImage(int mip_level = 0) const {
+        Utils::Image image(tex_image.size, tex_image.elementBytes());
+        if (_valid) {
+            VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
+            glGetTexImage(texture_target, mip_level, tex_image.format, tex_image.type, image.data());
+        }
+        return image;
+    }
+    Eigen::VectorXf sample(const Eigen::Vector<float, DIM> &uv, int mip_level = 0) const {
+        Utils::Image image = readToImage(mip_level);
+        Eigen::VectorXf color;
+        // use (1 << DIM) pixel avg data
+        Eigen::Vector<size_t, DIM> int_v[2];
+        for (int i = 0; i < DIM; ++i) {
+            int_v[0](i) = std::floor(uv(i));
+            int_v[1](i) = std::ceil(uv(i));
+        }
+        size_t total_num = (1 << DIM);
+        // bit 1 represent max_v(aka int_v[1]), bit 0 represent min_v(aka int_v[0])
+        for (size_t i = 0; i < total_num; ++i) {
+            Eigen::VectorX<size_t> index(DIM);
+            for (size_t j = 0; j < DIM; ++j) {
+                if (i & (1 << j))
+                    index(j) = int_v[1](j);
+                else
+                    index(j) = int_v[0](j);
+            }
+            Eigen::VectorXf p = image.pixel(index);
+            if (color.size() != p.size()) {
+                color.resize(color.size());
+                color.setZero();
+            }
+            color += p;
+        }
+        return color / (2 * DIM);
+    }
     void bindTexture(GLenum sampler_targe) const {
         if (_valid) {
             // printf("bind texture id %d\n", texture_id);
@@ -254,8 +338,6 @@ protected:
 private:
     std::function<void(void *)> create_texture;
     GLTexImage<DIM> tex_image;
-    // GLenum data_format;
-    // GLenum data_type;
 };
 
 using Texture1D = Texture<1>;
