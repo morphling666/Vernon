@@ -155,7 +155,7 @@ void gemmKernel() {
     int tile_n_num = C(1) / gemm1.tile_shape["C"](1);
 
     int kblock_num = A(1) / gemm1.tile_shape["A"](1);
-    // Utils::println("tile_m_num={}, tile_n_num={}, kblock_num={}", tile_m_num, tile_n_num, kblock_num);
+    Utils::println("tile_m_num={}, tile_n_num={}, kblock_num={}", tile_m_num, tile_n_num, kblock_num);
     for (int i = 0; i < tile_m_num; ++i) {
         for (int j = 0; j < tile_n_num; ++j) {
             TensorIndex coord_c(2);
@@ -173,13 +173,8 @@ void gemmKernel() {
             cache_model.store("C", gemm1.tile_shape.at("C"), coord_c);
         }
     }
-    // load A
-    // cache_model.load("A", gemm1.tile_shape.at("A"), coord_a1);
-    // // load B
-    // cache_model.load("B", gemm1.tile_shape.at("B"), coord_b1);
-    // // store C
-    // cache_model.store("C", gemm1.tile_shape.at("C"), coord_c1);
-    // cache_model.cache_status();
+    
+    cache_model.cache_status();
 }
 
 int main() {

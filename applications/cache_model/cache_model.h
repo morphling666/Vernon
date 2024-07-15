@@ -26,15 +26,6 @@ using TensorIndex = Eigen::VectorXi;
 inline size_t format_bytes(DataType type) { return data_bytes[type]; }
 
 struct CacheBlock {
-    struct Hash {
-        size_t operator()(const CacheBlock &cache_block) {
-            size_t seed = 0;
-            return seed;
-        }
-    };
-    bool operator==(const CacheBlock &cache_block) const {
-        return parent_name == cache_block.parent_name && coord == cache_block.coord && shape == cache_block.shape;
-    }
     TensorShape begin_dimension() const { return coord.cwiseProduct(shape); }
     TensorShape end_dimension() const { return begin_dimension() + shape; }
     size_t tensor_size() const {
@@ -150,6 +141,25 @@ protected:
     std::vector<double> _workload;
 };
 
+struct CacheBlockInfo {
+    struct Hash {
+        size_t operator()(const CacheBlockInfo &cache_block) const {
+            size_t seed = 0;
+            seed ^= std::hash<std::string>()(cache_block.name);
+            seed ^= std::hash<size_t>()(cache_block.block_id);
+            for (int i = 0; i < cache_block.shape.size(); ++i)
+                seed ^= std::hash<int>()(cache_block.shape(i));
+            return seed;
+        }
+    };
+    bool operator==(const CacheBlockInfo &cache_block) const {
+        return name == cache_block.name && block_id == cache_block.block_id && shape == cache_block.shape;
+    }
+    std::string name;
+    size_t block_id;
+    TensorShape shape;
+};
+
 class CacheModel {
 public:
     CacheModel(Capacity capacity, double dirty_threshold)
@@ -160,8 +170,8 @@ public:
         tensor_in_cache[tensor.name] = tensor.cache_blocks(tensor.shape, _time_stamp);
         tensor_in_cache[tensor.name][0].weight = hit_bytes / tensor.tensor_bytes();
         _cur_bytes += hit_bytes;
-        lru_list.emplace_back(&tensor_in_cache[tensor.name][0]);
-        lru_pos[&tensor_in_cache[tensor.name][0]] = lru_list.begin();
+        LRUTensorPos pos = lru_list.insert(lru_list.end(), CacheBlockInfo{tensor.name, 0, tensor.shape});
+        lru_pos[CacheBlockInfo{tensor.name, 0, tensor.shape}] = pos;
     }
     /// \brief judge whether cache block should be more fine grained
     bool should_subdivide(const TensorBlock &tensor, const TensorShape &tile_shape) const {
@@ -184,25 +194,27 @@ public:
         double read_miss = 0;
         double read_hit = 0;
         _time_stamp += 1;
+
         for (auto &cb : cache_blocks) {
             // update lru list
-            CacheBlock *cache_block = &tensor_in_cache[tensor_name][cb.block_id];
-            if (lru_pos.count(cache_block)) {
-                auto pos = lru_pos[cache_block];
+            CacheBlockInfo blk_info{tensor_name, cb.block_id, tensor_in_cache[tensor_name][cb.block_id].shape};
+            CacheBlock &cache_block = tensor_in_cache[tensor_name][cb.block_id];
+            if (lru_pos.count(blk_info)) {
+                auto pos = lru_pos[blk_info];
                 lru_list.erase(pos);
             }
-            lru_list.push_front(cache_block);
+            lru_list.push_front(blk_info);
+            lru_pos[blk_info] = lru_list.begin();
             // update covered cache block
             size_t extent_bytes = cb.extent_dim.prod() * format_bytes(tensor_map[tensor_name].data_type);
-            read_miss += (1.0 - cache_block->weight) * extent_bytes;
-            read_hit += cache_block->weight * extent_bytes;
-            size_t cache_full_bytes = cache_block->tensor_bytes();
-            cache_block->weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block->weight + extent_bytes) / cache_full_bytes;
-            cache_block->time_stamp += 1;
+            read_miss += (1.0 - cache_block.weight) * extent_bytes;
+            read_hit += cache_block.weight * extent_bytes;
+            size_t cache_full_bytes = cache_block.tensor_bytes();
+            cache_block.weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) / cache_full_bytes;
+            cache_block.time_stamp += 1;
         }
         _cur_bytes += read_miss;
         Utils::println("read miss={}, read_hit={}", read_miss, read_hit);
-        // print_lru_list();
 
         size_t tile_bytes = tile_size.prod() * format_bytes(tensor_map[tensor_name].data_type);
         if (_monitor) {
@@ -214,7 +226,6 @@ public:
                 _monitor->workload(DRAM_WRITE) = _cur_bytes - _capacity;
             }
         }
-
         LRU_update();
     }
     void store(const std::string &tensor_name, const TensorShape &tile_size, const TensorIndex &coord) {
@@ -222,29 +233,36 @@ public:
 
         std::vector<CoveredSpace> cache_blocks = covered_cache_blocks(tensor_in_cache[tensor_name], tile_size, coord);
         double write_miss = 0;
+        double write_hit = 0;
         // access may hit multiple grid, update dirty cache block list
         for (auto &cb : cache_blocks) {
             // update dirty list
-            CacheBlock *cache_block = &tensor_in_cache[tensor_name][cb.block_id];
-            if (dirty_pos.count(cache_block)) {
-                auto pos = dirty_pos[cache_block];
+            CacheBlockInfo blk_info{tensor_name, cb.block_id, tensor_in_cache[tensor_name][cb.block_id].shape};
+            CacheBlock &cache_block = tensor_in_cache[tensor_name][cb.block_id];
+            if (dirty_pos.count(blk_info)) {
+                auto pos = dirty_pos[blk_info];
                 dirty_list.erase(pos);
             }
-            dirty_list.push_front(cache_block);
+            dirty_list.push_front(blk_info);
+            dirty_pos[blk_info] = dirty_list.begin();
             // update lru list
-            if (lru_pos.count(cache_block)) {
-                auto pos = lru_pos[cache_block];
+            if (lru_pos.count(blk_info)) {
+                auto pos = lru_pos[blk_info];
                 lru_list.erase(pos);
             }
-            lru_list.push_front(cache_block);
+            lru_list.push_front(blk_info);
+            lru_pos[blk_info] = lru_list.begin();
             // update cache block
             size_t extent_bytes = cb.extent_dim.prod() * format_bytes(tensor_map[tensor_name].data_type);
-            write_miss += (1.0 - cache_block->weight) * extent_bytes;
-            size_t cache_full_bytes = cache_block->tensor_bytes();
-            cache_block->weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block->weight + extent_bytes) / cache_full_bytes;
-            cache_block->dirty_weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block->dirty_weight + extent_bytes) / cache_full_bytes;
-            cache_block->time_stamp += 1;
+            write_miss += (1.0 - cache_block.weight) * extent_bytes;
+            write_hit += cache_block.weight * extent_bytes;
+            size_t cache_full_bytes = cache_block.tensor_bytes();
+            cache_block.weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) / cache_full_bytes;
+            cache_block.dirty_weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.dirty_weight + extent_bytes) / cache_full_bytes;
+            cache_block.time_stamp += 1;
         }
+
+        Utils::println("write miss={}, write hit={}", write_miss, write_hit);
         size_t tile_bytes = tile_size.prod() * format_bytes(tensor_map[tensor_name].data_type);
 
         _dirty_bytes += tile_bytes;
@@ -285,6 +303,8 @@ public:
             Utils::println("======================");
         }
     }
+    void print_lru_list();
+    void print_dirty_list();
     template <typename BlockUpdateFunc>
     void recursive_update_block(TensorIndex &block_coord, const TensorIndex &begin_index, const TensorIndex &end_index,
                                 int dim, BlockUpdateFunc &&func) {
@@ -309,61 +329,73 @@ protected:
                                                    const TensorIndex &coord);
     void LRU_update() {
         while (_cur_bytes > _capacity) {
-            CacheBlock *cache_block = lru_list.back();
-            double bytes = cache_block->weight * cache_block->tensor_bytes();
-            double block_dirty_bytes = cache_block->dirty_weight * cache_block->tensor_bytes();
+            CacheBlockInfo &block_info = lru_list.back();
+            CacheBlock &cache_block = tensor_in_cache[block_info.name][block_info.block_id];
+            double bytes = cache_block.weight * cache_block.tensor_bytes();
+            double block_dirty_bytes = cache_block.dirty_weight * cache_block.tensor_bytes();
             if (_cur_bytes - bytes > _capacity) {
                 // remove cache block when not enough
-                lru_pos.erase(cache_block);
+                lru_pos.erase(block_info);
                 lru_list.pop_back();
-                cache_block->weight = 0;
-                cache_block->dirty_weight = 0;
-                _dirty_bytes -= cache_block->dirty_weight * bytes;
+                if (dirty_pos.count(block_info)) {
+                    auto pos = dirty_pos[block_info];
+                    dirty_list.erase(pos);
+                    dirty_pos.erase(block_info);
+                }
+                cache_block.weight = 0;
+                cache_block.dirty_weight = 0;
+                _dirty_bytes -= cache_block.dirty_weight * bytes;
                 _cur_bytes -= bytes;
-                // Utils::println("1 cur_bytes={}, weight={}", _cur_bytes, cache_block->weight);
+                // Utils::println("1 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
             } else {
                 double evict_bytes = _cur_bytes - _capacity;
-                cache_block->weight = (bytes - evict_bytes) / cache_block->tensor_bytes();
-                _dirty_bytes -= cache_block->dirty_weight * evict_bytes;
-                cache_block->dirty_weight = (block_dirty_bytes - cache_block->dirty_weight * evict_bytes) / cache_block->tensor_bytes();
+                cache_block.weight = (bytes - evict_bytes) / cache_block.tensor_bytes();
+                _dirty_bytes -= cache_block.dirty_weight * evict_bytes;
+                cache_block.dirty_weight = (block_dirty_bytes - cache_block.dirty_weight * evict_bytes) / cache_block.tensor_bytes();
                 _cur_bytes = _capacity;
-                // Utils::println("2 cur_bytes={}, weight={}", _cur_bytes, cache_block->weight);
+                // Utils::println("2 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
             }
         }
     }
     void evict_dirty_bytes() {
         while (_dirty_bytes > _dirty_threshold) {
-            CacheBlock *cache_block = dirty_list.front();
-            double bytes = cache_block->dirty_weight * cache_block->tensor_bytes();
-            dirty_list.pop_front();
-            dirty_pos.erase(cache_block);
-            if (_dirty_bytes - bytes > _dirty_threshold) {
-                cache_block->weight -= cache_block->dirty_weight;
-                cache_block->dirty_weight = 0;
-                _dirty_bytes -= bytes;
-                _cur_bytes -= bytes;
+            CacheBlockInfo &block_info = dirty_list.back();
+            CacheBlock &cache_block = tensor_in_cache[block_info.name][block_info.block_id];
+            double bytes = cache_block.weight * cache_block.tensor_bytes();
+            double block_dirty_bytes = cache_block.dirty_weight * cache_block.tensor_bytes();
+            if (_dirty_bytes - block_dirty_bytes > _dirty_threshold) {
+                // remove cache block when not enough
+                dirty_pos.erase(block_info);
+                dirty_list.pop_back();
+               if (lru_pos.count(block_info)) {
+                    auto pos = lru_pos[block_info];
+                    lru_list.erase(pos);
+                    lru_pos.erase(block_info);
+                }
+                cache_block.weight -= cache_block.dirty_weight;
+                cache_block.dirty_weight = 0;
+                _dirty_bytes -= block_dirty_bytes;
+                _cur_bytes -= block_dirty_bytes;
             } else {
-                double evict_bytes = bytes;
-                cache_block->weight -= evict_bytes / cache_block->tensor_bytes();
-                cache_block->dirty_weight = (bytes - evict_bytes) / cache_block->tensor_bytes();
+                double evict_bytes = _dirty_bytes - _dirty_threshold;
+                cache_block.weight -= evict_bytes / cache_block.tensor_bytes();
+                cache_block.dirty_weight = (block_dirty_bytes - evict_bytes) / cache_block.tensor_bytes();
                 _cur_bytes -= evict_bytes;
                 _dirty_bytes -= evict_bytes;
             }
         }
     }
 private:
-    void print_lru_list();
-    void print_dirty_list();
     // <tensor name, std::vector<CacheBlock>>
     std::unordered_map<std::string, std::vector<CacheBlock>> tensor_in_cache;
     // <tensor name, full tensor info>
     std::unordered_map<std::string, TensorBlock> tensor_map;
-    std::list<CacheBlock *> lru_list;
-    std::list<CacheBlock *> dirty_list;
-    using LRUTensorPos = std::list<CacheBlock *>::iterator;
-    using DirtyTensorPos = std::list<CacheBlock *>::iterator;
-    std::unordered_map<CacheBlock *, LRUTensorPos> lru_pos;
-    std::unordered_map<CacheBlock *, DirtyTensorPos> dirty_pos;
+    std::list<CacheBlockInfo> lru_list;
+    std::list<CacheBlockInfo> dirty_list;
+    using LRUTensorPos = std::list<CacheBlockInfo>::iterator;
+    using DirtyTensorPos = std::list<CacheBlockInfo>::iterator;
+    std::unordered_map<CacheBlockInfo, LRUTensorPos, CacheBlockInfo::Hash> lru_pos;
+    std::unordered_map<CacheBlockInfo, DirtyTensorPos, CacheBlockInfo::Hash> dirty_pos;
     CacheMonitor *_monitor;
     double epsilon = 1e-10;
     double _time_stamp;
