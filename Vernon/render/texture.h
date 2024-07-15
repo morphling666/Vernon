@@ -270,7 +270,12 @@ public:
         createTexture(data, data_bytes, flip);
     }
     Utils::Image readToImage(int mip_level = 0) const {
-        Utils::Image image(tex_image.size, tex_image.elementBytes());
+        Eigen::Vector<size_t, DIM> mip_size;
+        for (int i = 0; i < DIM; ++i) {
+            // each mip level is equal to right shift
+            mip_size(i) = (tex_image.size[i] >> mip_level);
+        }
+        Utils::Image image(mip_size, tex_image.channelNum(), tex_image.elementBytes());
         if (_valid) {
             VernonOpenGLBackend.glBindTexture(texture_target, texture_id);
             glGetTexImage(texture_target, mip_level, tex_image.format, tex_image.type, image.data());
@@ -283,8 +288,10 @@ public:
         // use (1 << DIM) pixel avg data
         Eigen::Vector<size_t, DIM> int_v[2];
         for (int i = 0; i < DIM; ++i) {
-            int_v[0](i) = std::floor(uv(i));
-            int_v[1](i) = std::ceil(uv(i));
+            // each mip level is equal to right shift
+            float pos = uv(i) * (tex_image.size[i] >> mip_level);
+            int_v[0](i) = std::floor(pos);
+            int_v[1](i) = std::ceil(pos);
         }
         size_t total_num = (1 << DIM);
         // bit 1 represent max_v(aka int_v[1]), bit 0 represent min_v(aka int_v[0])

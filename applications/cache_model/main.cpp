@@ -114,7 +114,7 @@ void initProblem() {
 
 
 void gemmKernel() {
-    CacheModel cache_model(32_MB, 4_KB);
+    CacheModel cache_model(2_MB, 4_KB);
     // gemm 1 tensors
     TensorShape A(2);
     A << 2048, 4096;
@@ -128,7 +128,7 @@ void gemmKernel() {
     cache_model.allocate_tensor(A_block, 0.8 * 2048 * 4096); // 6.7
     cache_model.allocate_tensor(B_block, 4096 * 1024);      // 4
     cache_model.allocate_tensor(C_block, 0);                // 4.2
-    Utils::print("import from interlayer cache\n");
+    Utils::println("import from interlayer cache");
     // cache_model.cache_status();
     // gemm1 config
     LayerConfig gemm1;
@@ -143,20 +143,43 @@ void gemmKernel() {
     gemm1.tile_shape["C"].resize(2);
     gemm1.tile_shape["C"] << 128, 256;
 
-    Utils::print("kernel init\n");
+    Utils::println("kernel init");
     TensorIndex coord_a1(2);
     coord_a1 << 0, 0;
     TensorIndex coord_b1(2);
     coord_b1 << 2, 2;
     TensorIndex coord_c1(2);
     coord_c1 << 1, 1;
+
+    int tile_m_num = C(0) / gemm1.tile_shape["C"](0);
+    int tile_n_num = C(1) / gemm1.tile_shape["C"](1);
+
+    int kblock_num = A(1) / gemm1.tile_shape["A"](1);
+    // Utils::println("tile_m_num={}, tile_n_num={}, kblock_num={}", tile_m_num, tile_n_num, kblock_num);
+    for (int i = 0; i < tile_m_num; ++i) {
+        for (int j = 0; j < tile_n_num; ++j) {
+            TensorIndex coord_c(2);
+            coord_c << i, j;
+            for (int k = 0; k < kblock_num; ++k) {
+                // load A
+                TensorIndex coord_a(2);
+                coord_a << i, k;
+                cache_model.load("A", gemm1.tile_shape.at("A"), coord_a);
+                // load B
+                TensorIndex coord_b(2);
+                coord_b << k, j;
+                cache_model.load("B", gemm1.tile_shape.at("B"), coord_b);
+            }
+            cache_model.store("C", gemm1.tile_shape.at("C"), coord_c);
+        }
+    }
     // load A
-    cache_model.load("A", gemm1.tile_shape.at("A"), coord_a1);
-    // load B
-    cache_model.load("B", gemm1.tile_shape.at("B"), coord_b1);
-    // store C
-    cache_model.store("C", gemm1.tile_shape.at("C"), coord_c1);
-    cache_model.cache_status();
+    // cache_model.load("A", gemm1.tile_shape.at("A"), coord_a1);
+    // // load B
+    // cache_model.load("B", gemm1.tile_shape.at("B"), coord_b1);
+    // // store C
+    // cache_model.store("C", gemm1.tile_shape.at("C"), coord_c1);
+    // cache_model.cache_status();
 }
 
 int main() {

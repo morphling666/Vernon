@@ -1,6 +1,11 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
 #include "geometry/sphere.h"
+#include "geometry/cone.h"
+#include "geometry/cylinder.h"
+#include "geometry/cube.h"
+#include "geometry/plane.h"
+
 #include "imgui.h"
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
@@ -187,8 +192,6 @@ void RobotSim::sceneSetup() {
     // default camera
     auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
                                                               Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 0.0f, 6.0f),
-    //                                                           Eigen::Vector3f(0, 0.0f, 0), Eigen::Vector3f(0, 1, 0));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -235,28 +238,10 @@ void RobotSim::sceneSetup() {
 
     render_graph.finalize();
 
-    // std::shared_ptr<Geometry::Arrow> arrow = std::make_shared<Geometry::Arrow>();
-    // scene->AddObject(arrow);
-    // std::shared_ptr<Geometry::DoubleArrow> double_arrow = std::make_shared<Geometry::DoubleArrow>();
-    // double_arrow->paintColor(Eigen::Vector3f(1,0,0));
-    // scene->AddObject(double_arrow);
-    scene->addObject(std::make_shared<Geometry::Object>(
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/mary/Marry.obj")));
+    loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
+    loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
+    // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
 
-    scene->addObject(std::make_shared<Geometry::Object>(
-        std::make_shared<Geometry::PolygonMesh>(vernon_base_dir + "assets/models/floor/floor.obj")));
-    // scene->addObject(std::make_shared<Geometry::Object>(
-    //     std::make_shared<Geometry::PolygonMesh>(vernon_base_dir +
-    //     "assets/resources/objects/backpack/backpack.obj")));
-    // scene->addObject(std::make_shared<Geometry::Object>(
-    //     std::make_shared<Geometry::Sphere>(1.0, Eigen::Vector3f(0, 2, 1))));
-    // load gltf scene
-    // GLTF gltf;
-    // std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
-    // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
-    // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
-    // gltf.loadGLTF(scene_path);
-    // gltf.addToScene(scene.get());
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
@@ -319,13 +304,51 @@ void RobotSim::sceneSetup() {
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    // Robotics::Robot robot(path);
-    // PhysicsEngine::Kinematics::Skeleton &skeleton= robot.skeleton();
-    // for (auto &link : skeleton.getLinks()) {
-    //     scene->addObject(link.second);
-    // }
+    Robotics::Robot robot(path);
+    robot.addToScene(scene.get());
     // scene->render_graph.getPass<Render::ForwardShading>(forward_pass)->update();
     // updateHierarchy();
+}
+
+void RobotSim::loadSceneDescriptionFile(const std::string &path) {
+    // load gltf scene
+    GLTF gltf;
+    std::string scene_path = vernon_base_dir + "assets/models/cave/cave.gltf";
+    // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
+    // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
+    gltf.loadGLTF(scene_path);
+    gltf.addToScene(scene.get());
+}
+
+void RobotSim::loadObjectFile(const std::string &path) {
+    scene->addObject(std::make_shared<Geometry::Object>(
+        std::make_shared<Geometry::PolygonMesh>(path)));
+}
+
+void RobotSim::createBasicGeometry(Geometry::BasicObjectType type) {
+    std::shared_ptr<Geometry::Object> object;
+    switch (type) {
+    case Geometry::BasicObjectType::MeshPlane:
+        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Plane>());
+        break;
+    case Geometry::BasicObjectType::MeshSphere:
+        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Sphere>());
+        break;
+    case Geometry::BasicObjectType::MeshCone:
+        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Cone>());
+        break;
+    case Geometry::BasicObjectType::MeshCube:
+        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Cube>());
+        break;
+    case Geometry::BasicObjectType::MeshCylinder:
+        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Cylinder>());
+        break;
+    default:
+        break;
+    }
+    if (object) {
+        scene->addObject(object);
+    }
 }
 
 void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
