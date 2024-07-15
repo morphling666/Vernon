@@ -23,7 +23,17 @@ TEST(ImageTest, PixelSetRead) {
             index(0) = i;
             index(1) = j;
             image.setPixel(index, p);
-            Utils::println("pixel={}", image.pixel(index));
+            // Utils::println("pixel={}", image.pixel(index));
         }
+    }
+    std::list<int> list;
+    std::unordered_map<int, std::list<int>::iterator> pos_map;
+    for (int i = 0; i < 3; ++i) {
+        auto pos = list.insert(list.end(), i);
+        pos_map[i] = pos;
+    }
+    for (auto it = pos_map.begin(); it != pos_map.end(); ++it) {
+        Utils::println("val={}", it->first);
+        Utils::println("iter val={}", *it->second);
     }
 }
