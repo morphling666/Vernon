@@ -18,6 +18,18 @@ Tensor::Tensor(const Eigen::VectorX<size_t> &size, size_t elem_bytes) : _elem_by
     _data.resize(_total_bytes, 0);
 }
 
+void Tensor::resize(const Eigen::VectorX<size_t> &size, size_t elem_bytes) {
+    _elem_bytes = elem_bytes;
+    _total_bytes = elem_bytes;
+    int dim_len = size.size();
+    _size.resize(dim_len);
+    for (int i = 0; i < dim_len; ++i) {
+        _size(i) = size(i);
+        _total_bytes *= _size(i);
+    }
+    _data.resize(_total_bytes, 0);
+}
+
 size_t Tensor::linearize(const Eigen::VectorX<size_t> &index) const {
     size_t dim_len = _size.size();
     size_t linear_id = 0;
@@ -37,19 +49,25 @@ Eigen::VectorX<size_t> Tensor::delinearize(size_t linear_id) const {
     return coord;
 }
 
-Image::Image(const Eigen::VectorX<size_t> &size, ImageDataType data_type)
-    : Tensor(size, static_cast<size_t>(data_type)), _type(data_type) {}
+Image::Image(const Eigen::VectorX<size_t> &size, size_t channel_num, ImageDataType data_type)
+    : Tensor(), _channel_num(channel_num), _type(data_type) {
+    int dim_len = size.size();
+    Eigen::VectorX<size_t> full_size(dim_len + 1);
+    for (int i = 0; i < dim_len; ++i)
+        full_size(i) = size(i);
+    full_size(dim_len) = channel_num;
+    resize(full_size, static_cast<size_t>(data_type));
+}
 
 Eigen::VectorXf Image::pixel(const Eigen::VectorX<size_t> &index) const {
     size_t dim_len = _size.size();
-    size_t channel_num = _size(dim_len - 1);
-    Eigen::VectorXf color(channel_num);
+    Eigen::VectorXf color(_channel_num);
     Eigen::VectorX<size_t> full_index(dim_len);
     full_index.setZero();
     for (size_t i = 0; i < index.size(); ++i) {
         full_index(i) = index(i);
     }
-    for (size_t i = 0; i < channel_num; ++i) {
+    for (size_t i = 0; i < _channel_num; ++i) {
         full_index(dim_len - 1) = i;
         size_t offset = linearize(full_index);
         char *base_addr = (char *)data();
@@ -68,14 +86,13 @@ Eigen::VectorXf Image::pixel(const Eigen::VectorX<size_t> &index) const {
 
 void Image::setPixel(const Eigen::VectorX<size_t> &index, const Eigen::VectorXf &pixel) {
     size_t dim_len = _size.size();
-    size_t channel_num = _size(dim_len - 1);
-    Eigen::VectorXf color(channel_num);
+    Eigen::VectorXf color(_channel_num);
     Eigen::VectorX<size_t> full_index(dim_len);
     full_index.setZero();
     for (size_t i = 0; i < index.size(); ++i) {
         full_index(i) = index(i);
     }
-    for (size_t i = 0; i < channel_num; ++i) {
+    for (size_t i = 0; i < _channel_num; ++i) {
         full_index(dim_len - 1) = i;
         size_t offset = linearize(full_index);
         char *base_addr = (char *)data();

@@ -20,6 +20,7 @@ class Controller;
 class Robot {
 public:
     Robot(const std::string &filename);
+    void addToScene(Scene *scene);
     void setStateVector(const Eigen::VectorXf &x);
     void setJointForce(const Eigen::VectorXf &tau);
     void attachController(const std::shared_ptr<Controller> &controller);

@@ -153,16 +153,16 @@ void Skeleton::finalize() {
             // system.setParentChild(it->second, geo);
             // transform_tree.buildNode(&cld->transform, j_node);
         }
-        if (joint_id + 1 > joints.size()) {
+        if (joint_id + 1 <= joints.size()) {
             std::shared_ptr<Joint> next_joint = getJoint(joint_id + 1);
-            next_joint->addChild(joint.get());
+            joint->addChild(next_joint.get());
+            // next_joint->addChild(joint.get());
             // transform_tree.buildNode(&next_joint->shape()->transform, j_node);
         }
         DOF += joint->degreeOfFreedom();
     }
     Utils::print("before update");
-    // getJoint(1)->updateFrameFromLocal();
-    // transform_tree.updateTransformTreeFromLocal();
+    getJoint(1)->updateFrameFromLocal();
     Utils::print("after update");
     // transform_tree.printHierarchy();
     for (auto it = links.begin(); it != links.end(); ++it) {

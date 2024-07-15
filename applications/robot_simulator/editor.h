@@ -22,7 +22,22 @@ class RobotSim : public Application {
 public:
     RobotSim();
     void sceneSetup();
+    /// \brief load .urdf, .sdf file to scene
+    /// \param path: file path to load
     void loadRobotDescriptionFile(const std::string &path);
+
+    /// \brief load .gltf, .glb file to scene
+    /// \param path: file path to load
+    void loadSceneDescriptionFile(const std::string &path);
+
+    /// \brief load .obj file to scene
+    /// \param path: file path to load
+    void loadObjectFile(const std::string &path);
+
+    /// \brief load basic geometry(Plane, Sphere, Cube, Cone, Cylinder, Curve, Arrow and DoubleArrow) to scene
+    /// \param type: basic enum object type
+    void createBasicGeometry(Geometry::BasicObjectType type);
+
     void clearResource();
     ~RobotSim();
 
