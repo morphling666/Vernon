@@ -20,6 +20,12 @@ Robot::Robot(const std::string &filename) {
     setStateVector(x);
 }
 
+void Robot::addToScene(Scene *scene) {
+    for (auto &link: _skeleton.getLinks()) {
+        scene->addObject(link.second);
+    }
+}
+
 void Robot::attachController(const std::shared_ptr<Controller> &controller) { _controller = controller; }
 
 void Robot::setStateVector(const Eigen::VectorXf &x) {

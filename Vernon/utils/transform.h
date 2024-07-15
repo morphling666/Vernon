@@ -756,7 +756,38 @@ public:
                 child->updateFrameLocal();
         }
     }
-
+    void updateFrameFromLocal() {
+        if (MultiwayTree<Transform<T>>::_parent) {
+            Frame<T> parent_frame = MultiwayTree<Transform<T>>::_parent->frame();
+            _frame.origin() = parent_frame.mapFromLocalToWorldPosition(_frame.localOrigin());
+            _frame.axis(AXIS_X) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(AXIS_X));
+            _frame.axis(AXIS_Y) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(AXIS_Y));
+            _frame.axis(AXIS_Z) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(AXIS_Z));
+        } else {
+            _frame.origin() = _frame.localOrigin();
+            _frame.axis() = _frame.localAxis();
+        }
+        // update child frame
+        for (auto &child: MultiwayTree<Transform<T>>::_children) {
+            child->updateFrameFromLocal();
+        }
+    }
+    void updateFrameFromGlobal() {
+        if (MultiwayTree<Transform<T>>::_parent) {
+            Frame<T> parent_frame = MultiwayTree<Transform<T>>::_parent->frame();
+            _frame.localOrigin() = parent_frame.mapFromWorldToLocalPosition(_frame.origin());
+            _frame.localAxis()(AXIS_X) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_X));
+            _frame.localAxis(AXIS_Y) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_Y));
+            _frame.localAxis(AXIS_Z) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_Z));
+        } else {
+            _frame.localOrigin() = _frame.origin();
+            _frame.localAxis() = _frame.axis();
+        }
+        // update child frame
+        for (auto &child: MultiwayTree<Transform<T>>::_children) {
+            child->updateFrameFromGlobal();
+        }
+    }
 protected:
     virtual void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Frame<T> &ref_frame = Frame<T>{}) {}
     virtual void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Frame<T> &ref_frame) {}

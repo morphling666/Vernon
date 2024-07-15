@@ -7,7 +7,7 @@ namespace Vernon {
 
 namespace Geometry {
 
-enum BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
+enum class BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
 
 class Coordinator;
 class Cube;

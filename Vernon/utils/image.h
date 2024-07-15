@@ -9,15 +9,9 @@ namespace Utils {
 
 class Tensor {
 public:
+    Tensor() {}
     Tensor(const Eigen::VectorX<size_t> &size, size_t elem_bytes);
-    template <size_t DIM> Tensor(const std::array<size_t, DIM> &size, size_t elem_bytes) : _elem_bytes(elem_bytes) {
-        _total_bytes = elem_bytes;
-        for (int i = 0; i < DIM; ++i) {
-            _size(i) = size[i];
-            _total_bytes *= _size(i);
-        }
-        _data.resize(_total_bytes, 0);
-    }
+    void resize(const Eigen::VectorX<size_t> &size, size_t elem_bytes);
     void *data() const { return (void *)_data.data(); }
     template <typename T> T &operator()(const Eigen::VectorX<size_t> &index) {
         char *base_addr = (char *)data();
@@ -41,10 +35,7 @@ enum class ImageDataType { U8 = 1, F32 = 4 };
 
 class Image : public Tensor {
 public:
-    Image(const Eigen::VectorX<size_t> &size, ImageDataType data_type);
-    template <size_t DIM>
-    Image(const std::array<size_t, DIM> &size, ImageDataType data_type)
-        : Tensor(size, static_cast<size_t>(data_type)), _type(data_type) {}
+    Image(const Eigen::VectorX<size_t> &size, size_t channel_num, ImageDataType data_type);
     Eigen::VectorXf pixel(const Eigen::VectorX<size_t> &index) const;
     void setPixel(const Eigen::VectorX<size_t> &index, const Eigen::VectorXf &pixel);
     void showImage() const;
@@ -52,6 +43,7 @@ public:
 
 protected:
     ImageDataType _type;
+    size_t _channel_num;
 };
 
 } // namespace Utils

@@ -1,41 +1,80 @@
 #include "cache_model.h"
 
 void CacheModel::access_with_tile_shape(const std::string &tensor_name, const TensorShape &tile_shape) {
+    // Utils::println("name={}, tile_shape={}", tensor_name, tile_shape);
     TensorBlock &tensor = tensor_map[tensor_name];
     // if new access pattern is more fine-grained, use new tile shape and update all data structure
     if (should_subdivide(tensor, tile_shape)) {
         std::vector<CacheBlock> cache_blocks = tensor.cache_blocks(tile_shape, _time_stamp);
         // update new cache blocks weight, dirty weight and time stamp
         cacheblock_projection(tensor, tensor_in_cache[tensor.name], cache_blocks);
-        tensor_in_cache[tensor.name] = cache_blocks;
         // use new tile shape in lru and dirty list
-        std::unordered_set<CacheBlock *> cache_set;
-        int lru_len = lru_list.size();
-        auto lru_iter = lru_list.begin();
-        for (int i = 0; i < lru_len; ++i) {
-            CacheBlock *origin_cb = *lru_iter;
-            for (auto &cb : covered_cache_blocks(cache_blocks, origin_cb->shape, origin_cb->coord)) {
-                if (!cache_set.count(cb)) {
-                    lru_list.push_back(cb);
-                    cache_set.insert(cb);
-                }
+        std::vector<CacheBlock *> origin_lru;
+        for (auto it = lru_list.begin(); it != lru_list.end(); ++it) {
+            CacheBlock *origin_cb = *it;
+            if (origin_cb->parent_name == tensor_name) {
+                origin_lru.emplace_back(origin_cb);
             }
-            lru_iter = lru_list.erase(lru_iter);
         }
-        cache_set.clear();
-        int dirty_len = dirty_list.size();
-        auto dirty_iter = dirty_list.begin();
-        for (int i = 0; i < dirty_len; ++i) {
-            CacheBlock *origin_cb = *dirty_iter;
-            for (auto &cb : covered_cache_blocks(cache_blocks, origin_cb->shape, origin_cb->coord)) {
-                if (!cache_set.count(cb)) {
-                    dirty_list.push_back(cb);
-                    cache_set.insert(cb);
+        std::vector<CacheBlock *> origin_dirty;
+        for (auto it = dirty_list.begin(); it != dirty_list.end(); ++it) {
+            CacheBlock *origin_cb = *it;
+            if (origin_cb->parent_name == tensor_name) {
+                origin_dirty.emplace_back(origin_cb);
+            }
+        }
+        std::unordered_set<size_t> cache_set;
+        std::unordered_map<CacheBlock *, std::list<size_t>> new_lru_cache_block_ids;
+        int lru_len = origin_lru.size();
+        for (int i = 0; i < lru_len; ++i) {
+            LRUTensorPos origin_pos = lru_pos[origin_lru[i]];
+            for (auto &cb : covered_cache_blocks(cache_blocks, origin_lru[i]->shape, origin_lru[i]->coord)) {
+                // Utils::println("lru block id={}", cb.block_id);
+                if (!cache_set.count(cb.block_id)) {
+                    new_lru_cache_block_ids[origin_lru[i]].push_back(cb.block_id);
+                    cache_set.insert(cb.block_id);
                 }
             }
-            dirty_iter = dirty_list.erase(dirty_iter);
+        }
+
+        cache_set.clear();
+        std::unordered_map<CacheBlock *, std::list<size_t>> new_dirty_cache_block_ids;
+        int dirty_len = origin_dirty.size();
+        for (int i = 0; i < dirty_len; ++i) {
+            LRUTensorPos origin_pos = dirty_pos[origin_dirty[i]];
+            for (auto &cb : covered_cache_blocks(cache_blocks, origin_dirty[i]->shape, origin_dirty[i]->coord)) {
+                // Utils::println("dirty block id={}", cb.block_id);
+                if (!cache_set.count(cb.block_id)) {
+                    new_dirty_cache_block_ids[origin_lru[i]].push_back(cb.block_id);
+                    cache_set.insert(cb.block_id);
+                }
+            }
+        }
+        // after store origin shape and coord, change to new cache blocks
+        tensor_in_cache[tensor.name] = cache_blocks;
+        for (int i = 0; i < lru_len; ++i) {
+            LRUTensorPos origin_pos = lru_pos[origin_lru[i]];
+            for (auto &id: new_lru_cache_block_ids[origin_lru[i]]) {
+                LRUTensorPos new_pos = lru_list.insert(origin_pos, &tensor_in_cache[tensor.name][id]);
+                lru_pos[&tensor_in_cache[tensor.name][id]] = new_pos;
+            }
+            lru_list.erase(origin_pos);
+            lru_pos.erase(origin_lru[i]);
+        }
+
+        for (int i = 0; i < dirty_len; ++i) {
+            LRUTensorPos origin_pos = dirty_pos[origin_dirty[i]];
+            for (auto &id: new_dirty_cache_block_ids[origin_dirty[i]]) {
+                LRUTensorPos new_pos = dirty_list.insert(origin_pos, &tensor_in_cache[tensor.name][id]);
+                dirty_pos[&tensor_in_cache[tensor.name][id]] = new_pos;
+            }
+            dirty_list.erase(origin_pos);
+            dirty_pos.erase(origin_dirty[i]);
         }
     }
+    // print_lru_list();
+    // print_dirty_list();
+    // Utils::println("end access");
 }
 
 void CacheModel::cacheblock_projection(const TensorBlock &tensor_block, std::vector<CacheBlock> &src_cache_blocks,
@@ -55,7 +94,7 @@ void CacheModel::cacheblock_projection(const TensorBlock &tensor_block, std::vec
         TensorIndex end_index_in_src(dim_len);
         for (int j = 0; j < dim_len; ++j) {
             begin_index_in_src(j) = begin_dim(j) / src_cache_shape(j);
-            end_index_in_src(j) = end_dim(j) / src_cache_shape(j);
+            end_index_in_src(j) = (end_dim(j) - 1) / src_cache_shape(j);
         }
         TensorIndex block_coord(dim_len);
         double dst_tensor_bytes = 0;
@@ -97,9 +136,9 @@ void CacheModel::cacheblock_projection(const TensorBlock &tensor_block, std::vec
     }
 }
 
-std::vector<CacheBlock *> CacheModel::covered_cache_blocks(std::vector<CacheBlock> &ref_block, const TensorShape &tile_size,
+std::vector<CoveredSpace> CacheModel::covered_cache_blocks(std::vector<CacheBlock> &ref_block, const TensorShape &tile_size,
                                                 const TensorIndex &coord) {
-    std::vector<CacheBlock *> cache_blocks;
+    std::vector<CoveredSpace> cache_blocks;
     const TensorShape &src_cache_shape = ref_block[0].shape;
     TensorShape begin_dim = tile_size.cwiseProduct(coord);
     TensorShape end_dim = begin_dim + tile_size;
@@ -108,16 +147,59 @@ std::vector<CacheBlock *> CacheModel::covered_cache_blocks(std::vector<CacheBloc
     TensorIndex end_index(dim_len);
     for (int j = 0; j < dim_len; ++j) {
         begin_index(j) = begin_dim(j) / src_cache_shape(j);
-        end_index(j) = end_dim(j) / src_cache_shape(j);
+        end_index(j) = (end_dim(j) - 1) / src_cache_shape(j);
     }
-    Utils::println("begin idx={}", begin_index);
-    Utils::println("end idx={}", end_index);
+    // Utils::println("begin idx={}", begin_index);
+    // Utils::println("end idx={}", end_index);
     TensorIndex block_coord(dim_len);
     recursive_update_block(block_coord, begin_index, end_index, 0,
-                            [&cache_blocks, &ref_block, &tile_size, this](TensorIndex &index) {
+                            [&cache_blocks, &ref_block, &tile_size, &begin_dim, &end_dim, this](TensorIndex &index) {
                                 TensorBlock &tensor_block = tensor_map[ref_block[0].parent_name];
-                                size_t linear_id = tensor_block.linear_id(index, tile_size);
-                                cache_blocks.emplace_back(&ref_block[linear_id]);
+                                size_t linear_id = tensor_block.linear_id(index, ref_block[0].shape);
+                                // Utils::println("shape={}", tensor_block.shape);
+                                CoveredSpace space;
+                                // space.block = &ref_block[linear_id];
+                                space.block_id = linear_id;
+                                int dim_len = begin_dim.size();
+                                space.begin_dim.resize(dim_len);
+                                space.extent_dim.resize(dim_len);
+                                const TensorShape &src_shape = ref_block[linear_id].shape;
+                                for (int j = 0; j < dim_len; ++j) {
+                                    size_t low = std::max(index(j) * src_shape(j), begin_dim(j));
+                                    size_t high = std::min((index(j) + 1) * src_shape(j), end_dim(j));
+                                    space.begin_dim(j) = low;
+                                    space.extent_dim(j) = (high - low);
+                                }
+                                // Utils::println("index={}, linear_id={}", index, linear_id);
+                                cache_blocks.emplace_back(space);
                             });
     return cache_blocks;
+}
+
+void CacheModel::print_lru_list() {
+    Utils::println("lru list begin =======================");
+    for (auto &cb: lru_list) {
+        Utils::println("cache tensor name={}", cb->parent_name);
+        Utils::println("cache shape={}", cb->shape);
+        Utils::println("cache coord={}", cb->coord);
+        Utils::println("cache weight={}", cb->weight);
+        Utils::println("cache dirty weight={}", cb->dirty_weight);
+        Utils::println("==================================");
+    }
+    Utils::println("lru list size={}, lru pos size={}", lru_list.size(), lru_pos.size());
+    Utils::println("======================================");
+}
+
+void CacheModel::print_dirty_list() {
+    Utils::println("dirty list begin ======================");
+    for (auto &cb: dirty_list) {
+        Utils::println("cache tensor name={}", cb->parent_name);
+        Utils::println("cache shape={}", cb->shape);
+        Utils::println("cache coord={}", cb->coord);
+        Utils::println("cache weight={}", cb->weight);
+        Utils::println("cache dirty weight={}", cb->dirty_weight);
+        Utils::println("==================================");
+    }
+    Utils::println("dirty list size={}, dirty pos size={}", dirty_list.size(), dirty_pos.size());
+    Utils::println("======================================");
 }

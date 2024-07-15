@@ -5,22 +5,13 @@
 #include <iostream>
 using namespace Vernon;
 
-class ImageTest : public testing::Test {
-protected:
-    // You can remove any or all of the following functions if their bodies would
-    // be empty.
-
-    ImageTest() {}
-};
-
-TEST_F(ImageTest, PixelSetRead) {
+TEST(ImageTest, PixelSetRead) {
     size_t width = 100;
     size_t height = 100;
-    Eigen::VectorX<size_t> size(3);
+    Eigen::VectorX<size_t> size(2);
     size(0) = width;
     size(1) = height;
-    size(2) = 4;
-    Utils::Image image(size, Utils::ImageDataType::F32);
+    Utils::Image image(size, 4, Utils::ImageDataType::F32);
     for (size_t i = 0; i < width; ++i) {
         for (size_t j = 0; j < height; ++j) {
             Eigen::VectorXf p(4);
