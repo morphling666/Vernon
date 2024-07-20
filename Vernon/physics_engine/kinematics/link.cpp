@@ -31,13 +31,15 @@ void Link::addCollider(const std::shared_ptr<Geometry::PolygonMesh> &cld) {
         std::make_shared<Geometry::ConvexHull>(cld));
 }
 
-std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getGeometry() {
-    std::vector<std::shared_ptr<Geometry::PolygonMesh>> geo;
-    for (auto &child : _primitives) {
-        geo.emplace_back(std::dynamic_pointer_cast<Geometry::PolygonMesh>(child));
-    }
-    return geo;
+void Link::addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &geometry) {
+    geometries.emplace_back(geometry);
+    Eigen::Vector3f o = _centroid * geometries.size();
+    o += geometry->centroid();
+    _centroid = o / geometries.size();
+    aabb.Union(geometry->axisAlignBoundBox());
 }
+
+std::vector<std::shared_ptr<Geometry::PolygonMesh>> &Link::getGeometry() { return geometries; }
 
 std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getCollider() {
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> clds;
