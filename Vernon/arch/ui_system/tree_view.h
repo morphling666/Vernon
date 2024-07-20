@@ -21,7 +21,6 @@ protected:
     std::string _name;
     bool is_open;
     std::vector<std::shared_ptr<TreeNode>> nodes;
-    ;
 };
 
 class TreeView : public UIElement {
