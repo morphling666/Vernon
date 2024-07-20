@@ -3,6 +3,7 @@
 
 #include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
+#include "render/pass/forward_shading.h"
 #include "scene/scene.h"
 #include "utils/tick.h"
 
@@ -16,11 +17,12 @@ class Skeleton;
 namespace Robotics {
 class Robot;
 }
-enum RobotSimState { BaseState };
+enum RobotSimState { BaseState, InSimState };
 
 class RobotSim : public Application {
 public:
     RobotSim();
+    /// \brief setup camera, light and render pass for scene
     void sceneSetup();
     /// \brief load .urdf, .sdf file to scene
     /// \param path: file path to load
@@ -44,24 +46,30 @@ public:
 private:
     void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
+    void recursiveBuildHierarchy(const Geometry::Object *obj, const std::shared_ptr<TreeNode> &parent_node);
     void updateHierarchy();
     void cameraPositionMove(Direction dir);
     void cameraFocusMove(const Eigen::Vector2f &screen_pos);
     void cameraViewScale(const Eigen::Vector2f &delta);
     void cameraRotateByFocus(const Eigen::Vector2f &screen_pos);
-    void sim_begin();
-    void sim_end();
+    void simulatorBegin();
+    void simulatorEnd();
     std::unique_ptr<Scene> scene;
     Render::RenderContext context;
     Render::RenderGraph render_graph;
     std::shared_ptr<Window> visual_window;
     std::shared_ptr<PopupMenu> menu;
-    UIElementHandle treeview_handle;
-    UIElementHandle property_wd;
+    // scene hierarchy tree
+    std::shared_ptr<TreeView> treeview;
+    // render pass
+    std::shared_ptr<Render::SurfaceMeshPass> shading_pass;
+    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass;
+
     FiniteStateMachine<RobotSimState> fsm;
     std::function<void()> default_render;
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
-    std::vector<ECS::Entity> robots;
+    std::unordered_map<std::string, std::shared_ptr<Robotics::Robot>> robots;
+
     float _time_step = 20.0f;
     float timestamp = 0;
     bool in_sim = false;

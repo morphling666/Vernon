@@ -132,16 +132,13 @@ void Scene::removeObjectByName(const std::string &name) {
 }
 
 ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
-    // int index = object_id_manager.allocateID();
-    // ObjectId index = hierarchy.buildNode(&obj->shape()->transform);
-    // singleton_object[index] = obj;
     ObjectId index = singleton_object.addItem(obj);
-    // object_to_index[obj] = index;
-    // current_object_ids.insert(index);
+    // if object has no name, use default name
     if (!obj->name().size())
         obj->name() = Utils::format("Object {}", index);
     obj_name_to_index[obj->name()] = index;
     Utils::print("allocate object id={}\n", index);
+    // scene update handler
     bvhRebuild();
     Geometry::BoundBox3f aabb_orig = bvh.getRootBoundBox();
     Geometry::BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
@@ -160,6 +157,22 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
     return index;
+}
+
+std::vector<std::shared_ptr<Geometry::Object>> Scene::rootObjects() {
+    // bvh rebuild
+    std::vector<std::shared_ptr<Geometry::Object>> objs;
+    // visit singleton objects
+    for (auto &singleton : singleton_object) {
+        if (singleton->parent() == nullptr)
+            objs.emplace_back(singleton);
+    }
+    // visit group objects
+    for (auto &group : group_object) {
+        if (group->parent() == nullptr)
+            objs.emplace_back(group);
+    }
+    return objs;
 }
 
 std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
@@ -383,16 +396,6 @@ void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_
 void Scene::setRenderMode(int mode) {
     renderMode = mode;
     // cout<<renderMode<<endl;
-}
-
-void Scene::get_uv() {
-    for (auto &obj : singleton_object) {
-        for (auto &child : obj->children()) {
-            auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
-            if (mesh)
-                mesh->generateUV();
-        }
-    }
 }
 
 void Scene::genLOD(int level) {

@@ -20,6 +20,7 @@ class Controller;
 class Robot {
 public:
     Robot(const std::string &filename);
+    const std::string &name() const { return _skeleton.name(); }
     void addToScene(Scene *scene);
     void setStateVector(const Eigen::VectorXf &x);
     void setJointForce(const Eigen::VectorXf &tau);
@@ -32,7 +33,6 @@ public:
     PhysicsEngine::MultiBody *getMulltibody() { return multibody.get(); }
     void render(Scene *scene);
     void step(float delta_t);
-    std::string _name;
 
 protected:
     Eigen::VectorXd state_vector;

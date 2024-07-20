@@ -33,7 +33,7 @@
 
   <link name="floating_base_x" />
 
-  <joint name="j_floating_base_x" type="prismatic">
+  <joint name="floating_base_x" type="prismatic">
 
     <parent link="ground"/>
     <child link="floating_base_x"/>
@@ -43,7 +43,7 @@
 
   <link name="floating_base_z" />
 
-  <joint name="j_floating_base_z" type="prismatic">
+  <joint name="floating_base_z" type="prismatic">
 
     <parent link="floating_base_x"/>
     <child link="floating_base_z"/>
@@ -82,7 +82,7 @@
 
   </link>
 
-  <joint name="j_floating_base_y" type="continuous">
+  <joint name="floating_base_y" type="continuous">
 
     <parent link="floating_base_z"/>
     <child link="stance_leg"/>

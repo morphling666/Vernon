@@ -1,4 +1,5 @@
 #include "controller/controller.h"
+#include "logger/logger.h"
 #include "physics_engine/kinematics/joint.h"
 #include "scene/scene.h"
 #include "urdf_loader.h"
@@ -21,8 +22,11 @@ Robot::Robot(const std::string &filename) {
 }
 
 void Robot::addToScene(Scene *scene) {
-    for (auto &link: _skeleton.getLinks()) {
+    for (auto &link : _skeleton.getLinks()) {
         scene->addObject(link.second);
+    }
+    for (auto &joint : _skeleton.getJoints()) {
+        scene->addObject(joint.second);
     }
 }
 

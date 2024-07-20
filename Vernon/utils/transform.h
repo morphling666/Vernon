@@ -568,7 +568,7 @@ public:
         : _origin(o), local_origin(o) {
         _axis.block(0, 0, 3, 1) = x;
         _axis.block(0, 1, 3, 1) = y;
-        _axis.block(0, 2, 3, 1) = y;
+        _axis.block(0, 2, 3, 1) = z;
         local_axis = _axis;
     }
     // origin and rpy
@@ -768,7 +768,7 @@ public:
             _frame.axis() = _frame.localAxis();
         }
         // update child frame
-        for (auto &child: MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : MultiwayTree<Transform<T>>::_children) {
             child->updateFrameFromLocal();
         }
     }
@@ -776,7 +776,7 @@ public:
         if (MultiwayTree<Transform<T>>::_parent) {
             Frame<T> parent_frame = MultiwayTree<Transform<T>>::_parent->frame();
             _frame.localOrigin() = parent_frame.mapFromWorldToLocalPosition(_frame.origin());
-            _frame.localAxis()(AXIS_X) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_X));
+            _frame.localAxis(AXIS_X) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_X));
             _frame.localAxis(AXIS_Y) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_Y));
             _frame.localAxis(AXIS_Z) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_Z));
         } else {
@@ -784,10 +784,11 @@ public:
             _frame.localAxis() = _frame.axis();
         }
         // update child frame
-        for (auto &child: MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : MultiwayTree<Transform<T>>::_children) {
             child->updateFrameFromGlobal();
         }
     }
+
 protected:
     virtual void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Frame<T> &ref_frame = Frame<T>{}) {}
     virtual void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Frame<T> &ref_frame) {}
