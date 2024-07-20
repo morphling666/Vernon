@@ -3,6 +3,12 @@
 namespace Vernon {
 namespace Geometry {
 
+Primitive::Primitive(const std::string &name)
+    : Utils::Transformf(), _name(name), _centroid(0, 0, 0), coord_mode(Utils::WorldCoordinate),
+      primitive_type(BASE_PRIMITIVE) {
+    aabb.buildBox(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 0));
+}
+
 void Primitive::translate(const Eigen::Vector3f &offset) { translateInRefFrame(offset, _frame); }
 
 void Primitive::scale(const Eigen::Vector3f &sc) { scaleInRefFrame(sc, _frame); }

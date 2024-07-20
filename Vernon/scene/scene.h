@@ -60,7 +60,7 @@ public:
             return getObjectById(obj_name_to_index[name]);
         return nullptr;
     }
-    // std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
+
     Utils::Container<std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
     void removeObjectById(ObjectId object_id);
     void removeObjectByName(const std::string &name);
@@ -138,7 +138,7 @@ public:
         return light_transport_coeff[obj];
     }
     std::vector<float> &getLightCoeff() { return light_coeff; }
-    void get_uv();
+    /// \brief generate LOD for current scene
     void genLOD(int level);
     void initMotion(float fps);
     void resetMotion();
@@ -168,8 +168,11 @@ public:
         }
         return -1;
     }
-
+    /// \brief rebuild bvh when object update
     void bvhRebuild();
+    /// \brief get objects whose parent is null, mainly for traversing objects
+    std::vector<std::shared_ptr<Geometry::Object>> rootObjects();
+
     void getRegionSelectFaces(const Geometry::ViewField &region,
                               std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);

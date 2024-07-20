@@ -5,7 +5,7 @@
 
 namespace Vernon {
 
-TreeNode::TreeNode(const std::string &name) : UIElement(), _name(name), is_open(false) {}
+TreeNode::TreeNode(const std::string &name, bool open) : UIElement(), _name(name), is_open(open) {}
 
 void tree_node_draw(const char *label) {
     ImVec2 pmin = ImGui::GetItemRectMin();
@@ -20,67 +20,37 @@ void tree_node_draw(const char *label) {
     ImGui::SetCursorScreenPos(ImVec2(cursorPos.x + psize.y * 1.2, cursorPos.y));
     ImGui::TextUnformatted("aa");
 }
+
 void TreeNode::begin() {
-    UIElement *element = top_application->parent(_handle);
-    if (dynamic_cast<TreeNode *>(element)) {
-        TreeNode *node = dynamic_cast<TreeNode *>(element);
-        if (node->is_open) {
-            ImGui::SetNextItemOpen(is_open);
-            is_open = ImGui::TreeNode(_name.c_str());
-            // if (ImGui::BeginDragDropSource()) {
-            //     ImGui::SetDragDropPayload("NODE", &node->handle(), sizeof(int));
-            //     ImGui::EndDragDropSource();
-            // }
-            tree_node_draw(_name.c_str());
-            if (ImGui::IsItemClicked() && on_click) {
-                on_click();
-            }
-        } else {
-            is_open = false;
+    ImGui::SetNextItemOpen(is_open);
+    is_open = ImGui::TreeNode(_name.c_str());
+    if (ImGui::BeginDragDropSource()) {
+        ImGui::SetDragDropPayload("NODE", &_handle, sizeof(int));
+        ImGui::Text("node=%d", _handle);
+        ImGui::EndDragDropSource();
+    }
+    if (is_open) {
+        if (ImGui::IsItemClicked()) {
+            emit<MouseEvent>(MouseEvent(NoModifier, LeftButton, MousePress,
+                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
         }
-    } else {
-        ImGui::SetNextItemOpen(is_open);
-        _name = "##" + _name;
-        is_open = ImGui::TreeNode(_name.c_str());
-        if (ImGui::BeginDragDropSource()) {
-            ImGui::SetDragDropPayload("NODE", &_handle, sizeof(int));
-            ImGui::Text("node=%d", _handle);
-            ImGui::EndDragDropSource();
+        if (ImGui::IsItemHovered()) {
+            emit<MouseEvent>(MouseEvent(NoModifier, NoButton, MouseMove,
+                                        Eigen::Vector2f(ImGui::GetMousePos().x, ImGui::GetMousePos().y)));
         }
-        tree_node_draw(_name.c_str());
-        if (ImGui::IsItemClicked() && on_click) {
-            on_click();
+        for (auto &node : nodes) {
+            node->begin();
         }
+        ImGui::TreePop();
     }
 }
 
-void TreeNode::end() {
-    UIElement *element = top_application->parent(_handle);
-    if (dynamic_cast<TreeNode *>(element)) {
-        TreeNode *node = dynamic_cast<TreeNode *>(element);
-        if (node->is_open) {
-            if (is_open)
-                ImGui::TreePop();
-        }
-    } else {
-        if (is_open)
-            ImGui::TreePop();
-    }
-}
+void TreeNode::clear() { nodes.clear(); }
 
-void TreeView::begin() {
-    if (update_tree)
-        update_tree();
-}
+TreeView::TreeView(const std::string &name) : UIElement(), _name(name), root_node(std::make_shared<TreeNode>(_name)) {}
 
-UIElementHandle TreeView::addTreeNode(UIElementHandle parent_handle, const std::string &name, bool open) {
-    UIElementHandle hd = top_application->buildElement(std::make_shared<TreeNode>(name), parent_handle);
-    top_application->getElement<TreeNode>(hd)->setDefaultOpen(open);
-    return hd; // _app->buildWindow<TreeNode>(parent_handle, name);
-}
+void TreeView::begin() { root_node->begin(); }
 
-std::shared_ptr<TreeNode> TreeView::getTreeNode(UIElementHandle handle) {
-    return top_application->getElement<TreeNode>(handle);
-}
+void TreeView::clear() { root_node->clear(); }
 
 } // namespace Vernon

@@ -29,16 +29,11 @@ void PhysicsSimulator::advance(float total_time) {
 
 void PhysicsSimulator::handleCollision() {}
 
-// void PhysicsSimulator::addEntity(ECS::Entity entity) { entities.insert(entity); }
-
-// void PhysicsSimulator::removeEntity(ECS::Entity entity) { entities.erase(entity); }
-
 void PhysicsSimulator::collisionDetection() {}
 
 void PhysicsSimulator::collisionResponse(CollisionEvent &event) {}
 
 void PhysicsSimulator::update() {
-    _time_step = 10.0;
     for (auto &multibody : multibodys)
         multibody->step(_time_step / 1000.0);
     // ECS::EntityManager *manager = World::currentWorld()->manager();
