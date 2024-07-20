@@ -14,8 +14,7 @@ enum PrimitiveType { BASE_PRIMITIVE = 0, POINT, EDGE, FACE, CURVE, SURFACE, POLY
 class Primitive : public Utils::Transformf {
 public:
     ENABLE_ALL_REFLECTION(Primitive)
-    Primitive(const std::string &name = "")
-        : Utils::Transformf(), _name(name), coord_mode(Utils::WorldCoordinate), primitive_type(BASE_PRIMITIVE) {}
+    Primitive(const std::string &name = "");
 
     template <typename T> T &cast() { return *dynamic_cast<T *>(this); }
     template <typename T> const T &cast() const { return *dynamic_cast<T *>(this); }
@@ -45,20 +44,12 @@ public:
     void rotate(const Eigen::Matrix3f &rotation);
     void scale(const Eigen::Vector3f &scale_factor);
     void generalTransform(const Eigen::Matrix4f &trans);
-    virtual ~Primitive();
 
-    // Utils::Transformf transform;
-    // RayIntersectFunction ray_intersection;
-    // RegionSelectFunction region_selection;
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
                                  std::function<bool(SurfaceRelationType)> filter) {}
-    // virtual void translateWithRefCoord(const Eigen::Vector3f &offset, const Utils::Transformf &ref_coord, int mask)
-    // {} virtual void rotateWithRefCoord(const Eigen::Matrix3f &rotation, const Utils::Transformf &ref_coord, int mask)
-    // {} virtual void scaleWithRefCoord(const Eigen::Vector3f &scale_factor, const Utils::Transformf &ref_coord, int
-    // mask) {} virtual void generalTransformWithRefCoord(const Eigen::Matrix4f &trans, const Utils::Transformf
-    // &ref_coord,
-    //                                           int mask) {}
+
+    virtual ~Primitive();
 
 protected:
     std::string _name;

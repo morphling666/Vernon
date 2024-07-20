@@ -36,9 +36,6 @@ void Skeleton::addLink(const std::shared_ptr<Link> &link) {
 }
 
 void Skeleton::addJoint(const std::shared_ptr<Joint> &joint) {
-    // joint_link_graph.addNode(joint->name());
-    // joint_link_graph.addEdge(joint->name(), joint->childLinkName());
-    // joint_link_graph.addEdge(joint->parentLinkName(), joint->name());
     // new connect graph
     if (connect_graph.node(joint->childLinkName())->in_degree >= 1) {
         // graph has circle
@@ -47,7 +44,6 @@ void Skeleton::addJoint(const std::shared_ptr<Joint> &joint) {
         connect_graph.addEdge(joint->parentLinkName(), joint->childLinkName(), joint->name());
     }
     joints[joint->name()] = joint;
-    // system.addNode(joint);
 }
 
 void Skeleton::numbering() {
@@ -140,31 +136,27 @@ void Skeleton::finalize() {
         std::shared_ptr<Joint> joint = getJoint(joint_id);
         std::string parent_name = joint->parentLinkName();
         std::string child_name = joint->childLinkName();
-        Utils::print("parent link={}, child link={}\n", parent_name, child_name);
-        // int j_node = transform_tree.buildNode(&joint->shape()->transform);
-        // int l_node = transform_tree.buildNode(&links[child_name]->shape()->transform, j_node);
-        // system.setParentChild(it->second, links[child_name]);
+        Utils::println("parent link={}, child link={}", parent_name, child_name);
+
+        // add child links and geometry
         joint->addChild(links[child_name].get());
-        // for (auto &geo : links[child_name]->getGeometry()) {
-        //     Utils::print("parent joint={}, child link={}\n", joint->name(), geo->name());
-        //     transform_tree.buildNode(&geo->transform, j_node);
-        // }
-        for (auto &cld : links[child_name]->getCollider()) {
-            // system.setParentChild(it->second, geo);
-            // transform_tree.buildNode(&cld->transform, j_node);
+        for (auto &geo : links[child_name]->getGeometry()) {
+            joint->addChild(geo.get());
         }
-        if (joint_id + 1 <= joints.size()) {
-            std::shared_ptr<Joint> next_joint = getJoint(joint_id + 1);
-            joint->addChild(next_joint.get());
-            // next_joint->addChild(joint.get());
-            // transform_tree.buildNode(&next_joint->shape()->transform, j_node);
+        for (auto &cld : links[child_name]->getCollider()) {
+            // add child collider, disable first
+            // joint->addChild(cld.get());
+        }
+        // add child joints
+        for (auto &succ : connect_graph.succ(child_name)) {
+            std::shared_ptr<Joint> &child_joint = joints[connect_graph.edge(child_name, succ.first)->attr];
+            joint->addChild(child_joint.get());
         }
         DOF += joint->degreeOfFreedom();
     }
-    Utils::print("before update");
+    // update frame parameters
     getJoint(1)->updateFrameFromLocal();
-    Utils::print("after update");
-    // transform_tree.printHierarchy();
+
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::shared_ptr<Link> &link = it->second;
         VLogging.getLogger("link").VWarning("link name={}, origin={},axis_x={},axis_y={},axis_z={}", link->name(),
@@ -174,17 +166,17 @@ void Skeleton::finalize() {
             VLogging.getLogger("link").VWarning("geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->name(),
                                                 geo->frame().origin(), geo->frame().axis(Utils::AXIS_X),
                                                 geo->frame().axis(Utils::AXIS_Y), geo->frame().axis(Utils::AXIS_Z));
+            VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
+                                                geo->centroid());
+            geo->rotateInRefFrame(geo->frame().getWorldRotation(), Utils::Framef{}, Utils::UpdateObject);
+            geo->translateInRefFrame(geo->frame().origin(), Utils::Framef{}, Utils::UpdateObject);
         }
-        link->rotate(link->frame().getWorldRotation());
-        link->translate(link->frame().origin());
         // for (auto &cld : link->getCollider()) {
         //     VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}",
-        //     cld->name(),
-        //                                         cld->transform.origin(), cld->transform.axis(Utils::AXIS_X),
-        //                                         cld->transform.axis(Utils::AXIS_Y),
-        //                                         cld->transform.axis(Utils::AXIS_Z));
-        //     cld->rotate(cld->frame().getWorldRotation());
-        //     cld->translate(cld->frame().origin());
+        //                 cld->name(), cld->frame().origin(), cld->frame().axis(Utils::AXIS_X),
+        //                 cld->frame().axis(Utils::AXIS_Y), cld->frame().axis(Utils::AXIS_Z));
+        //     cld->rotateInRefFrame(cld->frame().getWorldRotation(), Utils::Framef{}, Utils::UpdateObject);
+        //     cld->translateInRefFrame(cld->frame().origin(), Utils::Framef{}, Utils::UpdateObject);
         // }
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {

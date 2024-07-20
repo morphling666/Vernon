@@ -1,17 +1,17 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
-#include "geometry/sphere.h"
 #include "geometry/cone.h"
-#include "geometry/cylinder.h"
 #include "geometry/cube.h"
+#include "geometry/cylinder.h"
 #include "geometry/plane.h"
+#include "geometry/sphere.h"
 
 #include "imgui.h"
 #include "logger/logger.h"
 #include "physics_engine/simulator.h"
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
-#include "render/pass/forward_shading.h"
+//#include "render/pass/forward_shading.h"
 #include "render/pass/ssao.h"
 #include "scene/gltf.h"
 
@@ -86,32 +86,44 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
                                     cameraViewScale(event.offset());
                                     return BaseState;
                                 })
-        .transition<KeyboardEvent>(BaseState, [this](const KeyboardEvent &event) {
+        .transition<KeyboardEvent>(BaseState,
+                                   [this](const KeyboardEvent &event) {
+                                       if (event.action() == KeyPress) {
+                                           switch (event.key()) {
+                                           case Key_W:
+                                               cameraPositionMove(FORWARD);
+                                               break;
+                                           case Key_A:
+                                               cameraPositionMove(LEFT);
+                                               break;
+                                           case Key_S:
+                                               cameraPositionMove(BACKWARD);
+                                               break;
+                                           case Key_D:
+                                               cameraPositionMove(RIGHT);
+                                               break;
+                                           case Key_Q:
+                                               cameraPositionMove(UP);
+                                               break;
+                                           case Key_E:
+                                               cameraPositionMove(DOWN);
+                                               break;
+                                           case Key_Y:
+                                               simulatorBegin();
+                                               return InSimState;
+                                           default:
+                                               // VLogging.getLogger("Editor").VWarning("key {} not support",
+                                               // event.key());
+                                               break;
+                                           }
+                                       }
+                                       return BaseState;
+                                   })
+        .transition<KeyboardEvent>(InSimState, [this](const KeyboardEvent &event) {
             if (event.action() == KeyPress) {
                 switch (event.key()) {
-                case Key_W:
-                    cameraPositionMove(FORWARD);
-                    break;
-                case Key_A:
-                    cameraPositionMove(LEFT);
-                    break;
-                case Key_S:
-                    cameraPositionMove(BACKWARD);
-                    break;
-                case Key_D:
-                    cameraPositionMove(RIGHT);
-                    break;
-                case Key_Q:
-                    cameraPositionMove(UP);
-                    break;
-                case Key_E:
-                    cameraPositionMove(DOWN);
-                    break;
-                case Key_Y:
-                    sim_begin();
-                    break;
                 case Key_U:
-                    sim_end();
+                    simulatorEnd();
                     break;
                 default:
                     // VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
@@ -128,11 +140,11 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     visual_window->hideTabBar() = true;
 
     // hierarchy window
-    std::shared_ptr<Window> hierarchy_wd = std::make_shared<Window>("Robot Component");
+    std::shared_ptr<Window> hierarchy_wd = std::make_shared<Window>("Scene Hierarchy");
     hierarchy_wd->flags() = ImGuiWindowFlags_NoScrollbar;
     buildWindow(hierarchy_wd, dock_space);
     // scene hierarchy
-    std::shared_ptr<TreeView> treeview = std::make_shared<TreeView>("robot");
+    treeview = std::make_shared<TreeView>("robot");
     hierarchy_wd->buildChildElement(treeview);
 
     // assets window
@@ -170,6 +182,9 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
 
     // setup scene
     sceneSetup();
+
+    // update hierachy window
+    updateHierarchy();
 }
 
 void RobotSim::sceneSetup() {
@@ -178,11 +193,11 @@ void RobotSim::sceneSetup() {
     scene->initScene();
 
     std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene->addLight(sun_light);
     // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
     // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
     //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
@@ -190,8 +205,10 @@ void RobotSim::sceneSetup() {
     float z_near = 0.1f;
     float z_far = 100.0f;
     // default camera
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
-                                                              Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
+    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
+                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -214,32 +231,31 @@ void RobotSim::sceneSetup() {
     };
     context.addResource("Scene", scene.get());
     // cubemap
-    // std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
-    //     render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
+        render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
-    std::shared_ptr<Render::SurfaceMeshPass> shading_pass = std::make_shared<Render::SurfaceMeshPass>(&context);
-    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass =
-        render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, sun_light, 2048, 2048);
-    std::shared_ptr<Render::GeometryPass> gbuffer_pass =
-        render_graph.buildPass<Render::GeometryPass>(&context, shadow_pass, shading_pass);
+    shading_pass = render_graph.buildPass<Render::SurfaceMeshPass>(&context);
+    shadow_pass = render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, sun_light, 2048, 2048);
+    // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
+    //     render_graph.buildPass<Render::GeometryPass>(&context, shadow_pass, shading_pass);
     // std::shared_ptr<Render::LightingPass> light_pass =
     //     render_graph.buildPass<Render::LightingPass>(&context, gbuffer_pass, scene->framebuffer());
-    std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
-    // shading_pass->prolog = [this]() {
-    //     // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-    //     const Render::FrameBuffer &framebuffer = scene->framebuffer();
-    //     VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-    //     framebuffer.bind();
-    //     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // };
-    render_graph.addDependency(shadow_pass, gbuffer_pass);
-    render_graph.addDependency(gbuffer_pass, ao_pass);
+    // std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
+    cubemap_pass->prolog = [this]() {
+        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
+        const Render::FrameBuffer &framebuffer = scene->framebuffer();
+        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+        framebuffer.bind();
+        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    };
+    render_graph.addDependency(shadow_pass, cubemap_pass);
+    render_graph.addDependency(cubemap_pass, shading_pass);
 
     render_graph.finalize();
 
-    loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
-    loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
     // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
 
     // setup window handler
@@ -247,26 +263,26 @@ void RobotSim::sceneSetup() {
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
     visual_window->addWheelEventHandler([this](const WheelEvent &event) { fsm.step<WheelEvent>(event); });
 
-    visual_window->addEventHandler<ResizeEvent>([this, gbuffer_pass, ao_pass, z_near, z_far](const ResizeEvent &event) {
+    visual_window->addEventHandler<ResizeEvent>([this, z_near, z_far](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());
         camera->setPerspective(45, width, height, z_near, z_far);
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
         scene->resize(resolution.x(), resolution.y());
-        gbuffer_pass->resize(resolution.x(), resolution.y());
-        ao_pass->resize(resolution.x(), resolution.y());
+        // gbuffer_pass->resize(resolution.x(), resolution.y());
+        // ao_pass->resize(resolution.x(), resolution.y());
     });
     VisualEffect &win_visual = visual_window->styleSheet().visual;
 
     // display framebuffer texture
-    win_visual.addVisualCallback([shadow_pass, gbuffer_pass, ao_pass, this](const Painter &painter) {
+    win_visual.addVisualCallback([this](const Painter &painter) {
         Rectangle rect;
         rect.uv_min = Eigen::Vector2f(0, 1);
         rect.uv_max = Eigen::Vector2f(1, 0);
-        // painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
+        painter.fillRectImage(rect, scene->framebuffer().texture(GL_COLOR_ATTACHMENT0));
         // painter.fillRectImage(rect, ao_pass->ssaoTexture());
-        painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
+        // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
         // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
         // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
         // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
@@ -278,8 +294,8 @@ void RobotSim::sceneSetup() {
         painter.fillRectText(text_rect, fps_str);
     });
 
-    shading_pass->update();
-    shadow_pass->update();
+    // shading_pass->update();
+    // shadow_pass->update();
     // light_pass->update();
     addPresentSystem([this]() {
         bool first_time = !cur_timestamp.has_value();
@@ -293,7 +309,7 @@ void RobotSim::sceneSetup() {
         VernonOpenGLBackend.glViewport(0, 0, scene->framebuffer().width(), scene->framebuffer().height());
         scene->framebuffer().bind();
         VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-        VernonOpenGLBackend.glEnable(GL_CULL_FACE);
+        // VernonOpenGLBackend.glEnable(GL_CULL_FACE);
         VernonOpenGLBackend.glEnable(GL_BLEND);
         VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
@@ -304,10 +320,13 @@ void RobotSim::sceneSetup() {
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    Robotics::Robot robot(path);
-    robot.addToScene(scene.get());
-    // scene->render_graph.getPass<Render::ForwardShading>(forward_pass)->update();
-    // updateHierarchy();
+    std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>(path);
+    robots[robot->name()] = robot;
+    robot->addToScene(scene.get());
+    shading_pass->update();
+    shadow_pass->update();
+
+    updateHierarchy();
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -321,8 +340,7 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {
-    scene->addObject(std::make_shared<Geometry::Object>(
-        std::make_shared<Geometry::PolygonMesh>(path)));
+    scene->addObject(std::make_shared<Geometry::Object>(std::make_shared<Geometry::PolygonMesh>(path)));
 }
 
 void RobotSim::createBasicGeometry(Geometry::BasicObjectType type) {
@@ -376,10 +394,25 @@ void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skel
     // }
 }
 
+void RobotSim::recursiveBuildHierarchy(const Geometry::Object *obj, const std::shared_ptr<TreeNode> &parent_node) {
+    for (auto &child : obj->children()) {
+        if (auto c = dynamic_cast<Geometry::Object *>(child)) {
+            std::shared_ptr<TreeNode> node = parent_node->addNode(c->name());
+            recursiveBuildHierarchy(c, node);
+        }
+        // else if (auto c = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+        //     UIElementHandle handle = treeview->addTreeNode(parent_node, c->name());
+        // }
+    }
+}
+
 void RobotSim::updateHierarchy() {
-    // std::shared_ptr<TreeView> tree = getWindow<TreeView>(treeview_handle);
-    // // clear chidlren nodes
-    // destroy(treeview_handle, false);
+    // clear chidlren nodes
+    treeview->clear();
+    for (auto &obj : scene->rootObjects()) {
+        std::shared_ptr<TreeNode> node = treeview->root()->addNode(obj->name());
+        recursiveBuildHierarchy(obj.get(), node);
+    }
     // for (auto &robot : robots) {
     //     PhysicsEngine::Kinematics::Skeleton &skeleton =
     //         World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot);
@@ -398,7 +431,7 @@ void RobotSim::updateHierarchy() {
 
 void RobotSim::cameraPositionMove(Direction dir) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    float move_rate = 0.1;
+    float move_rate = 0.01;
     Eigen::Vector3f move_vec(0.0, 0.0, 0.0);
     switch (dir) {
     case FORWARD:
@@ -505,42 +538,29 @@ void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
     }
 }
 
-void RobotSim::sim_begin() {
-    // sim.reset(new PhysicsEngine::PhysicsSimulator());
-    // for (auto &robot : robots) {
-    //     PhysicsEngine::MultiBody &multibody =
-    //         World::currentWorld()->manager()->getComponent<PhysicsEngine::MultiBody>(robot);
-    //     sim->addMultibody(&multibody);
-    // }
-    // default_render = window->render_pass;
-    // in_sim = true;
-    // window->render_pass = [this]() {
-    //     if (in_sim) {
-    //         auto prev = std::chrono::steady_clock::now();
-    //         sim->update();
-    //         default_render();
-    //         auto after = std::chrono::steady_clock::now();
-    //         auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
-    //         auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-    //         while (ms_after.count() - ms_prev.count() < _time_step) {
-    //             after = std::chrono::steady_clock::now();
-    //             ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-    //         }
-    //         timestamp += _time_step;
-    //     }
-    // };
+void RobotSim::simulatorBegin() {
+    sim.reset(new PhysicsEngine::PhysicsSimulator());
+    for (auto &robot : robots) {
+        sim->addMultibody(robot.second->getMulltibody());
+    }
+    Utils::Tick tick(10s);
+    tick.start(
+        [this]() {
+            sim->update();
+            return true;
+        },
+        []() {
+
+        });
 }
 
-void RobotSim::sim_end() {
+void RobotSim::simulatorEnd() {
     // timestamp = 0;
     // in_sim = false;
     // window->render_pass = default_render;
 }
 
 void RobotSim::clearResource() {
-    // for (auto &robot : robots) {
-    //     World::currentWorld()->manager()->deleteEntity(robot);
-    // }
     // Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
 }
 
