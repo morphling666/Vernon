@@ -21,6 +21,7 @@ class Robot {
 public:
     Robot(const std::string &filename);
     const std::string &name() const { return _skeleton.name(); }
+    int degreeOfFreedom() const { return _skeleton.degreeOfFreedom(); }
     void addToScene(Scene *scene);
     void setStateVector(const Eigen::VectorXf &x);
     void setJointForce(const Eigen::VectorXf &tau);

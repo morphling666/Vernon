@@ -124,13 +124,13 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
                 switch (event.key()) {
                 case Key_U:
                     simulatorEnd();
-                    break;
+                    return BaseState;
                 default:
                     // VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
                     break;
                 }
             }
-            return BaseState;
+            return InSimState;
         });
     // create dock space
     UIElementHandle dock_space = buildDockSpace();
@@ -298,6 +298,11 @@ void RobotSim::sceneSetup() {
     // shadow_pass->update();
     // light_pass->update();
     addPresentSystem([this]() {
+        if (sim) {
+            sim->update();
+            shading_pass->update();
+            shadow_pass->update();
+        }
         bool first_time = !cur_timestamp.has_value();
         if (!first_time) {
             prev_timestamp = cur_timestamp.value();
@@ -541,24 +546,15 @@ void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
 void RobotSim::simulatorBegin() {
     sim.reset(new PhysicsEngine::PhysicsSimulator());
     for (auto &robot : robots) {
+        Eigen::VectorXf x(2 * robot.second->degreeOfFreedom());
+        x.setZero();
+        x(0) = PI / 6;
+        robot.second->setStateVector(x);
         sim->addMultibody(robot.second->getMulltibody());
     }
-    Utils::Tick tick(10s);
-    tick.start(
-        [this]() {
-            sim->update();
-            return true;
-        },
-        []() {
-
-        });
 }
 
-void RobotSim::simulatorEnd() {
-    // timestamp = 0;
-    // in_sim = false;
-    // window->render_pass = default_render;
-}
+void RobotSim::simulatorEnd() { sim.reset(); }
 
 void RobotSim::clearResource() {
     // Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();
