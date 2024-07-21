@@ -18,6 +18,7 @@ Robot::Robot(const std::string &filename) {
     // x(2) = -PI / 12;
     // x(3) = PI / 6;
     // x(1) = PI / 3;
+    // x(0) = PI / 6;
     setStateVector(x);
 }
 
