@@ -1,0 +1,83 @@
+#include "utils/graph.h"
+#include <gtest/gtest.h>
+using namespace Vernon;
+
+class GraphTest : public testing::Test {
+protected:
+    // You can remove any or all of the following functions if their bodies would
+    // be empty.
+
+    GraphTest() {}
+};
+
+TEST_F(GraphTest, DiGraphBasic) {
+    Utils::DirectedGraph<std::string, float> di_graph;
+    di_graph.addEdge("a", "b");
+    di_graph.addEdge("b", "c", 6.f);
+    di_graph.addEdge("c", "d", 1.f);
+    di_graph.addEdge("b", "e", 2.f);
+    di_graph.addEdge("e", "d", 2.f);
+
+    std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &succ_nodes = di_graph.succ("a");
+    EXPECT_EQ(succ_nodes.size(), 1);
+    EXPECT_EQ(succ_nodes.count("b"), 1);
+
+    std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &pred_nodes = di_graph.pred("b");
+    EXPECT_EQ(pred_nodes.size(), 1);
+    EXPECT_EQ(pred_nodes.count("a"), 1);
+
+    std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &nodes = di_graph.nodes();
+    EXPECT_EQ(nodes.size(), 5);
+    EXPECT_EQ(di_graph.node("a")->in_degree, 0);
+    EXPECT_EQ(di_graph.node("a")->out_degree, 1);
+
+    EXPECT_EQ(di_graph.node("b")->in_degree, 1);
+    EXPECT_EQ(di_graph.node("b")->out_degree, 2);
+
+    EXPECT_EQ(di_graph.node("c")->in_degree, 1);
+    EXPECT_EQ(di_graph.node("c")->out_degree, 1);
+
+    EXPECT_EQ(di_graph.node("d")->in_degree, 2);
+    EXPECT_EQ(di_graph.node("d")->out_degree, 0);
+
+    EXPECT_EQ(di_graph.node("e")->in_degree, 1);
+    EXPECT_EQ(di_graph.node("e")->out_degree, 1);
+    // std::vector<std::string> topo = di_graph.topologicalSort();
+    // bigger one will first
+    std::vector<std::string> topo =
+        di_graph.determinateTopologicalSort<std::string>([](const std::string &node) -> std::string { return node; });
+    std::vector<std::string> topo_golden_ref{"a", "b", "e", "c", "d"};
+    for (size_t i = 0; i < topo.size(); ++i) {
+        EXPECT_EQ(topo[i], topo_golden_ref[i]);
+    }
+}
+
+TEST_F(GraphTest, DiGraphOperation) {
+    Utils::DirectedGraph<std::string, float> di_graph;
+    di_graph.addEdge("a", "b");
+    di_graph.addEdge("b", "c", 6.f);
+    di_graph.addEdge("c", "d", 1.f);
+    di_graph.addEdge("b", "e", 2.f);
+    di_graph.addEdge("e", "d", 2.f);
+    di_graph.deleteNode("b");
+    std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &succ_nodes = di_graph.succ("a");
+    EXPECT_EQ(succ_nodes.size(), 0);
+
+    // std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &pred_nodes = di_graph.pred("b");
+    // EXPECT_EQ(pred_nodes.size(), 1);
+    // EXPECT_EQ(pred_nodes.count("a"), 1);
+
+    std::unordered_map<std::string, Vernon::Utils::GraphNode<std::string> *> &nodes = di_graph.nodes();
+    EXPECT_EQ(nodes.size(), 4);
+    EXPECT_EQ(di_graph.node("a")->in_degree, 0);
+    EXPECT_EQ(di_graph.node("a")->out_degree, 0);
+
+    EXPECT_EQ(di_graph.node("c")->in_degree, 0);
+    EXPECT_EQ(di_graph.node("c")->out_degree, 1);
+
+    EXPECT_EQ(di_graph.node("d")->in_degree, 2);
+    EXPECT_EQ(di_graph.node("d")->out_degree, 0);
+
+    EXPECT_EQ(di_graph.node("e")->in_degree, 0);
+    EXPECT_EQ(di_graph.node("e")->out_degree, 1);
+}
