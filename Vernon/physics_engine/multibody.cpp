@@ -1,6 +1,6 @@
 #include "multibody.h"
 #include "geometry/algorithm/GJK.h"
-#include "render/draw.h"
+#include "logger/logger.h"
 #include "utils/utils.h"
 // #include "math/symbolic/symbolic.h"
 
@@ -643,18 +643,14 @@ void MultiBody::updateConfiguration(const Eigen::VectorXf &q) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
-            // std::cout << "cotinuous" << std::endl;
             joint->rotateInRefFrame(q(start_idx), joint->axis(), joint->frame());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
-            // std::cout << "revolute" << std::endl;
             joint->rotateInRefFrame(q(start_idx), joint->axis(), joint->frame());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
-            // std::cout << "prismatic" << std::endl;
             joint->translateInRefFrame(q(start_idx) * joint->axis(), joint->frame());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PlanarJoint>(it->second)) {
-            // std::cout << "planar" << std::endl;
+            Utils::println("planar");
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::FloatingJoint>(it->second)) {
-            // std::cout << "floating" << std::endl;
             Eigen::Matrix4f general_trans = Eigen::Matrix4f::Identity();
             Eigen::Matrix3f rot = Utils::getRotation<float>(q.block(start_idx, 0, 3, 1));
             general_trans.block(0, 0, 3, 3) = rot;
@@ -855,10 +851,10 @@ void MultiBody::collisionResponse(const Eigen::VectorXf &q_dot_dot, const Eigen:
 }
 
 void MultiBody::step(float delta_t) {
-    collisionDetection();
-    collisionResponse(joint_accelerate, joint_velocity, joint_position);
-    joint_accelerate = forwardKinematics(joint_force, joint_velocity, joint_position);
-    // joint_accelerate = articulatedBodyForwardKinematics(joint_force, joint_velocity, joint_position);
+    // collisionDetection();
+    // collisionResponse(joint_accelerate, joint_velocity, joint_position);
+    // joint_accelerate = forwardKinematics(joint_force, joint_velocity, joint_position);
+    joint_accelerate = articulatedBodyForwardKinematics(joint_force, joint_velocity, joint_position);
     std::cout << "q_dot_dot=" << joint_accelerate << std::endl;
     // collisionDetection();
     // collisionResponse(joint_accelerate, joint_velocity, joint_position);
