@@ -1,0 +1,321 @@
+#include "env.h"
+#include "logger/logger.h"
+#include "scene/assets.h"
+#include <fstream>
+
+namespace Vernon {
+
+CLASS_REGISTER(Render::BlinnPhongMaterial)
+CLASS_REGISTER(Render::PBRMaterial)
+
+namespace Render {
+
+Material::Material() {
+    type = GENERIC_MATERIAL;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+    strength = 1.0;
+}
+
+void Material::setShader(const std::string &mat_shader) {
+    std::string main_str = "void main()\n \
+    {\n \
+        float visibility = 1.0;\n \
+        vec3 progCoord = calcProgCoord();\n \
+        vec2 texelSize = 1.0 / textureSize(shadowMap, 0);\n \
+        //visibility = simpleShadowMap(progCoord);\n \
+        //visibility = PCF(progCoord, texelSize.x);\n \
+        visibility = PCSS(progCoord);\n \
+        vec3 color = material_func();\n \
+        //vec3 emissive_color = emissive_factor * texture(emissiveMap, texCoord).rgb;\n \
+        //float occlusion_color = 1.0 - strength * texture(occlusionMap, texCoord).r;\n \
+        //SSAO + Reflective + Emissive\n \
+        //color = occlusion_color * (color + emissive_color);\n \
+        FragColor = vec4(visibility * color, 1.0);\n \
+    }\n";
+    std::string line;
+    std::string target_frag = vernon_base_dir + "shaders/" + material_name + ".frag";
+    std::fstream template_file("shaders/material_template.frag");
+    std::fstream target_file(target_frag, std::ios::out);
+    if (!template_file.is_open() || !target_file.is_open()) {
+        std::cout << "set shader error" << std::endl;
+        return;
+    }
+    while (getline(template_file, line)) {
+        target_file << line + "\n";
+    }
+    target_file << mat_shader + main_str;
+    template_file.close();
+    target_file.close();
+    shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert",
+                      vernon_base_dir + "shaders/customed_material.frag");
+    std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
+    // string name = vernon_base_dir + "models/pbr/GGX_E_LUT.png";
+    basicEmuTexture.createTexture(name, true);
+    name = vernon_base_dir + "assets/models/pbr/Eavg.png";
+    // name = vernon_base_dir + "models/pbr/GGX_Eavg_LUT.png";
+    basicEavgTexture.createTexture(name, true);
+}
+
+void Material::loadUniformData() {
+    for (auto &attr : uniform_attrs) {
+        // std::cout << "attr name="<<attr.name<<std::endl;
+        if (attr.name == "time_ms") {
+            float time_ms = VernonTimer::getSceneRunningTime();
+            std::cout << "time ms=" << time_ms << std::endl;
+            attr.ptr = &time_ms;
+            shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+        } else if (attr.type == SAMPLER2D) {
+            Sampler2D sampler = std::any_cast<Sampler2D>(attr.value);
+            sampler.generateSamplerID(shader);
+            int sampler_id = sampler.sampler;
+            attr.ptr = &sampler_id;
+            // std::cout << "sampler id = " << sampler_id << std::endl;
+            shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            sampler.texture.bindTexture(GL_TEXTURE0 + sampler_id);
+        } else {
+            if (attr.type == SCALAR_INT) {
+                int val = std::any_cast<int>(attr.value);
+                attr.ptr = &val;
+                // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == SCALAR_FLOAT) {
+                float val = std::any_cast<float>(attr.value);
+                attr.ptr = &val;
+                // std::cout << "attr name=" << attr.name << ",value=" <<val<<std::endl;
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == VECTOR2) {
+                // attr.ptr = std::any_cast<Eigen::Vector2f>(attr.value).data();
+                Eigen::Vector2f val = std::any_cast<Eigen::Vector2f>(attr.value);
+                attr.ptr = val.data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == VECTOR3) {
+                // std::cout << "attr name=" << attr.name << ",value="
+                // <<std::any_cast<Eigen::Vector3f>(attr.value)<<std::endl; attr.ptr =
+                // std::any_cast<Eigen::Vector3f>(attr.value).data();
+                Eigen::Vector3f val = std::any_cast<Eigen::Vector3f>(attr.value);
+                attr.ptr = val.data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == VECTOR4) {
+                // std::cout << "attr name=" << attr.name << ",value="
+                // <<std::any_cast<Eigen::Vector4f>(attr.value)<<std::endl; attr.ptr =
+                // std::any_cast<Eigen::Vector4f>(attr.value).data();
+                Eigen::Vector4f val = std::any_cast<Eigen::Vector4f>(attr.value);
+                attr.ptr = val.data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == MATRIX3x3) {
+                // attr.ptr = std::any_cast<Eigen::Matrix3f>(attr.value).data();
+                Eigen::Matrix3f val = std::any_cast<Eigen::Matrix3f>(attr.value);
+                attr.ptr = val.data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            } else if (attr.type == MATRIX4x4) {
+                // attr.ptr = std::any_cast<Eigen::Matrix4f>(attr.value).data();
+                Eigen::Matrix4f val = std::any_cast<Eigen::Matrix4f>(attr.value);
+                attr.ptr = val.data();
+                shader.SetUniformLocation(attr.ptr, attr.type, attr.count, attr.name);
+            }
+        }
+    }
+    int EmuMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&EmuMap, SAMPLER2D, 1, "EmuMap");
+    int EavgMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&EavgMap, SAMPLER2D, 1, "EavgMap");
+    basicEmuTexture.bindTexture(GL_TEXTURE0 + EmuMap);
+    basicEavgTexture.bindTexture(GL_TEXTURE0 + EavgMap);
+}
+
+Material::~Material() {}
+
+BlinnPhongMaterial::BlinnPhongMaterial() {
+    type = BLINPHONG_MATERIAL;
+    ambient_color = Eigen::Vector3f(0.005, 0.005, 0.005);
+    diffuse_color = Eigen::Vector3f(0.5, 0.5, 0.5);
+    // specular_color = Eigen::Vector3f(0.7937, 0.7937, 0.7937);
+    specular_color = Eigen::Vector3f(0.4, 0.4, 0.4);
+    emissive_color.setZero();
+    Ni = 1.0;
+    shininess = 32.0;
+    d = 1.0;
+    illum = 1;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+    shader = assets_manager.getShaderByName("BlinnPhong");
+    diffuseTexture.createTexture(diffuse_color);
+    specularTexture.createTexture(specular_color);
+    ambientTexture.createTexture(ambient_color);
+    emissiveTexture.createTexture(emissive_color);
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+}
+
+BlinnPhongMaterial::BlinnPhongMaterial(const Eigen::Vector3f &ambient, const Eigen::Vector3f &diffuse,
+                                       const Eigen::Vector3f &specular) {
+    type = BLINPHONG_MATERIAL;
+    ambient_color = ambient;
+    diffuse_color = diffuse;
+    specular_color = specular;
+    emissive_color.setZero();
+    Ni = 1.0;
+    shininess = 32.0;
+    d = 1.0;
+    illum = 1;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+    shader = assets_manager.getShaderByName("BlinnPhong");
+    diffuseTexture.createTexture(diffuse_color);
+    specularTexture.createTexture(specular_color);
+    ambientTexture.createTexture(ambient_color);
+    emissiveTexture.createTexture(emissive_color);
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+}
+
+void BlinnPhongMaterial::setAmbientColor(const Eigen::Vector3f &Ka) {
+    ambient_color = Ka;
+    ambientTexture.createTexture(Ka);
+}
+
+void BlinnPhongMaterial::setDiffuseColor(const Eigen::Vector3f &Kd) {
+    diffuse_color = Kd;
+    diffuseTexture.createTexture(Kd);
+}
+
+void BlinnPhongMaterial::setSpecularColor(const Eigen::Vector3f &Ks) {
+    specular_color = Ks;
+    specularTexture.createTexture(Ks);
+}
+
+void BlinnPhongMaterial::setEmissiveColor(const Eigen::Vector3f &Ke) {
+    emissive_color = Ke;
+    emissiveTexture.createTexture(Ke);
+}
+
+void BlinnPhongMaterial::loadUniformData() {
+    int diffuseMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&diffuseMap, SAMPLER2D, 1, "diffuseMap");
+
+    int specularMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&specularMap, SAMPLER2D, 1, "specularMap");
+
+    int ambientMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&ambientMap, SAMPLER2D, 1, "ambientMap");
+
+    int normalMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1, "normalMap");
+
+    int emissiveMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1, "emissiveMap");
+    int occlusionMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1, "occlusionMap");
+
+    // shader.SetUniformLocation(ambient_color.data(), VECTOR3, 1, "ka");
+    // shader.SetUniformLocation(diffuse_color.data(), VECTOR3, 1, "kd");
+    // shader.SetUniformLocation(specular_color.data(), VECTOR3, 1, "ks");
+    shader.SetUniformLocation(&shininess, SCALAR_FLOAT, 1, "shininess");
+
+    shader.SetUniformLocation(&strength, SCALAR_FLOAT, 1, "strength");
+    shader.SetUniformLocation(emissive_factor.data(), VECTOR3, 1, "emissive_factor");
+    shader.SetUniformLocation(base_color_factor.data(), VECTOR4, 1, "base_color_factor");
+    // std::cout << "render material=" << material_name << std::endl;
+    // std::cout << "diffuse id=" << diffuseTexture.texture_id << std::endl;
+    diffuseTexture.bindTexture(GL_TEXTURE0 + diffuseMap);
+    specularTexture.bindTexture(GL_TEXTURE0 + specularMap);
+    ambientTexture.bindTexture(GL_TEXTURE0 + ambientMap);
+    normalTexture.bindTexture(GL_TEXTURE0 + normalMap);
+    emissiveTexture.bindTexture(GL_TEXTURE0 + emissiveMap);
+    occlusionTexture.bindTexture(GL_TEXTURE0 + occlusionMap);
+}
+
+PBRMaterial::PBRMaterial() {
+    type = PBR_MATERIAL;
+    roughness = 0.2;
+    metallic = 0.9;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+    std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
+    EmuTexture.createTexture(name, true);
+    name = vernon_base_dir + "assets/models/pbr/Eavg.png";
+    EavgTexture.createTexture(name, true);
+    shader = assets_manager.getShaderByName("PBR");
+    diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+}
+
+PBRMaterial::PBRMaterial(float rough_, float metallic_) {
+    type = PBR_MATERIAL;
+    roughness = rough_;
+    metallic = metallic_;
+    base_color_factor.setOnes();
+    emissive_factor.setZero();
+    std::string name = vernon_base_dir + "assets/models/pbr/Eu.png";
+    EmuTexture.createTexture(name, true);
+    name = vernon_base_dir + "assets/models/pbr/Eavg.png";
+    EavgTexture.createTexture(name, true);
+    shader = assets_manager.getShaderByName("PBR");
+    diffuseTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 0.5));
+    normalTexture.createTexture(Eigen::Vector3f(0.5, 0.5, 1.0));
+}
+
+void PBRMaterial::loadUniformData() {
+    int albedoMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&albedoMap, SAMPLER2D, 1, "albedoMap");
+
+    int normalMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&normalMap, SAMPLER2D, 1, "normalMap");
+
+    int emissiveMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&emissiveMap, SAMPLER2D, 1, "emissiveMap");
+    int occlusionMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&occlusionMap, SAMPLER2D, 1, "occlusionMap");
+    int EmuMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&EmuMap, SAMPLER2D, 1, "EmuMap");
+    int EavgMap = shader.allocateSamplerID();
+    shader.SetUniformLocation(&EavgMap, SAMPLER2D, 1, "EavgMap");
+    shader.SetUniformLocation(&metallic, SCALAR_FLOAT, 1, "metallic");
+    shader.SetUniformLocation(&roughness, SCALAR_FLOAT, 1, "roughness");
+
+    diffuseTexture.bindTexture(GL_TEXTURE0 + albedoMap);
+    normalTexture.bindTexture(GL_TEXTURE0 + normalMap);
+    emissiveTexture.bindTexture(GL_TEXTURE0 + emissiveMap);
+    occlusionTexture.bindTexture(GL_TEXTURE0 + occlusionMap);
+
+    EmuTexture.bindTexture(GL_TEXTURE0 + EmuMap);
+    EavgTexture.bindTexture(GL_TEXTURE0 + EavgMap);
+}
+
+MaterialId MaterialLibrary::registerMaterial(const std::shared_ptr<Material> &material) {
+    MaterialId id = materials.addItem(material);
+    if (!material->name().size())
+        material->name() = Utils::format("Material {}", id);
+    name_to_id[material->name()] = id;
+    return id;
+}
+
+std::shared_ptr<Material> MaterialLibrary::getMaterialById(MaterialId id) const {
+    std::shared_ptr<Material> material = materials.getItem(id);
+    if (material->type == GENERIC_MATERIAL) {
+        return std::make_shared<Material>(*material);
+    } else if (material->type == BLINPHONG_MATERIAL) {
+        return std::make_shared<BlinnPhongMaterial>(*(std::dynamic_pointer_cast<BlinnPhongMaterial>(material)));
+    } else if (material->type == PBR_MATERIAL) {
+        return std::make_shared<PBRMaterial>(*(std::dynamic_pointer_cast<PBRMaterial>(material)));
+    }
+    return nullptr;
+}
+
+MaterialLibrary::MaterialLibrary() {
+    MaterialId blinnphong_id = materials.addItem(std::make_shared<BlinnPhongMaterial>());
+    MaterialId pbr_id = materials.addItem(std::make_shared<PBRMaterial>());
+    name_to_id["DefaultBlinnPhongMaterial"] = blinnphong_id;
+    name_to_id["DefaultPBRMaterial"] = pbr_id;
+    VLogging.getLogger("MaterialLib").VDebug("material construct");
+}
+
+MaterialLibrary::~MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
+
+void MaterialLibrary::clear() {
+    materials.clear();
+    name_to_id.clear();
+    // material_library.clear();
+}
+
+} // namespace Render
+} // namespace Vernon

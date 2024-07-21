@@ -18,11 +18,12 @@ EXE = robot_simulator
 PROJECT_DIR = ../..
 IMGUI_DIR = ../../external/imgui
 GLAD_DIR = ../../external/glad
-SOURCES = main.cpp
+SOURCES = main.cpp editor.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_glfw.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
 SOURCES += $(PROJECT_DIR)/arch/ui_system/window.cpp \
 			$(PROJECT_DIR)/arch/ui_system/application.cpp \
+			$(PROJECT_DIR)/arch/ui_system/device_input.cpp \
 			$(PROJECT_DIR)/scene.cpp \
 			$(PROJECT_DIR)/env.cpp \
 			$(PROJECT_DIR)/render/Shader.cpp \
@@ -84,8 +85,8 @@ UNAME_S := $(shell uname -s)
 LINUX_GL_LIBS = -lGL
 
 CXXFLAGS = -std=c++17 -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -I$(PROJECT_DIR) -I/usr/local/Cellar/opencv/4.8.0_1/include/opencv4
-CXXFLAGS += -g -Wall -Wformat -DPROJECT_DIR=$(PWD)/../..
-#CXXFLAGS += -O3 -Wall -Wformat
+CXXFLAGS += -g -O2 -Wall -Wformat -DPROJECT_DIR=$(PWD)/../..
+#CXXFLAGS += -O3 -Wall -Wformat -DPROJECT_DIR=$(PWD)/../..
 LIBS = -L/usr/local/Cellar/opencv/4.8.0_1/lib -lopencv_calib3d -lopencv_core -lopencv_features2d -lopencv_flann -lopencv_highgui -lopencv_img_hash -lopencv_imgcodecs -lopencv_imgproc -lopencv_ml  -lopencv_objdetect -lopencv_photo -lopencv_stitching -lopencv_superres -lopencv_video -lopencv_videostab
 LIBS+= -L/Users/yuanxinyu/vcpkg/packages/tinyxml2_x64-osx/lib -ltinyxml2
 LIBS+= -L/Users/yuanxinyu/vcpkg/packages/jsoncpp_x64-osx/lib -ljsoncpp
