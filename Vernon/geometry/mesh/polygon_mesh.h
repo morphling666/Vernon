@@ -237,29 +237,7 @@ public:
         }
         meshUpdate();
     }
-    void meshUpdate() {
-        for (auto it = face_map.begin(); it != face_map.end(); ++it) {
-            std::vector<int> &v_ids = faces_index[it->first];
-            Eigen::Vector3f center(0, 0, 0);
-            for (int i = 0; i < v_ids.size(); ++i) {
-                int u = v_ids[i];
-                int v = v_ids[(i + 1) % v_ids.size()];
-                uint64_t e_id = MeshEdge::getEdgeId(u, v);
-                undirected_edge_map[e_id]->centroid() = (vertex_map[u]->position + vertex_map[v]->position) / 2;
-                center += vertex_map[u]->position;
-            }
-            it->second->centroid() = center / v_ids.size();
-        }
-        _centroid.setZero();
-        for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
-            _centroid += it->second->position;
-            it->second->centroid() = it->second->position;
-        }
-        _centroid /= vertex_map.size();
-        ComputeVertexNormal();
-        updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
-        buildHierachyBoundBox();
-    }
+    void meshUpdate();
     void updateRenderBuffer(int update_mode);
     size_t maxVertexIndex() { return max_vert_idx; }
     // fetch mesh primitives
@@ -300,8 +278,8 @@ protected:
                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
                               const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
-                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                            const Utils::Framef &ref_frame = Utils::Framef{}) override;
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
     // obj format loader

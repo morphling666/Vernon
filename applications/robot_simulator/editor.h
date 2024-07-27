@@ -55,14 +55,13 @@ private:
     void simulatorBegin();
     void simulatorEnd();
     std::unique_ptr<Scene> scene;
-    Render::RenderContext context;
-    Render::RenderGraph render_graph;
+
     std::shared_ptr<Window> visual_window;
     std::shared_ptr<PopupMenu> menu;
     // scene hierarchy tree
     std::shared_ptr<TreeView> treeview;
     // render pass
-    std::shared_ptr<Render::SurfaceMeshPass> shading_pass;
+    std::shared_ptr<Render::ForwardShading> shading_pass;
     std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass;
 
     FiniteStateMachine<RobotSimState> fsm;
