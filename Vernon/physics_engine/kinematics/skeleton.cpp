@@ -187,11 +187,7 @@ void Skeleton::finalize() {
     }
 }
 
-void Skeleton::render(Scene *scene) {
-    for (auto it = links.begin(); it != links.end(); ++it) {
-        it->second->render(scene);
-    }
-}
+void Skeleton::render(Scene *scene) {}
 
 } // namespace Kinematics
 } // namespace PhysicsEngine

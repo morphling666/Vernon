@@ -30,12 +30,11 @@ public:
     Object(const std::shared_ptr<Primitive> &primitive = nullptr);
     Object(const std::string &name, const std::shared_ptr<Primitive> &primitive = nullptr);
 
-    void addPrimitive(const std::shared_ptr<Primitive> &p);
+    void addPrimitive(const std::shared_ptr<Primitive> &p, bool is_child = true);
+    void updatePrimitive(Primitive *p);
     void removePrimitive(const std::shared_ptr<Primitive> &p);
     void removeAllPrimitive();
-    // void unpackGroup();
-
-    virtual void render(Scene *scene);
+    const std::vector<std::shared_ptr<Primitive>> &primitives() const { return _primitives; }
 
     bool &colidable() { return _colidable; }
     bool &freeze() { return _freeze; }
@@ -46,6 +45,9 @@ public:
 
 protected:
     std::vector<std::shared_ptr<Primitive>> _primitives;
+    // Utils::Container<std::shared_ptr<Primitive>> _primitives;
+    std::unordered_map<Primitive *, size_t> prim_offset_map;
+
     std::shared_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
     bool _colidable;
     bool _freeze;

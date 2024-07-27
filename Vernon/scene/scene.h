@@ -6,8 +6,7 @@
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
 #include "render/light/light.h"
-#include "render/render_graph.h"
-#include "robotics/robot.h"
+#include "render/pass/mesh_pass.h"
 #include "utils/container.h"
 // #include "stroke/stroke.h"
 
@@ -60,6 +59,7 @@ public:
             return getObjectById(obj_name_to_index[name]);
         return nullptr;
     }
+    Render::RenderContext *renderContext() { return &render_context; }
 
     Utils::Container<std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
     void removeObjectById(ObjectId object_id);
@@ -121,9 +121,7 @@ public:
     }
 
     void render();
-    void setRenderMode(int mode);
-    int getRenderMode() { return renderMode; }
-    void setRenderOption(bool enable_GI) { enableGlobalIllumination = enable_GI; }
+    /// \brief setup scene resources
     void initScene();
 
     Eigen::Vector3f NDCSpaceToWorldSpace(const Eigen::Vector3f &proj_vec) {
@@ -178,17 +176,30 @@ public:
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
     const std::unordered_map<std::string, std::unordered_set<int>> &queryCullingFaces() const { return culling_faces; }
+
+    /// \brief build render pass into render graph
+    template <typename RenderPassType, typename... Args>
+    std::shared_ptr<RenderPassType> buildRenderPass(Args &&...args) {
+        return render_graph.buildPass<RenderPassType>(std::forward<Args>(args)...);
+    }
+    /// \brief build dependency of render pass to determine sequence
+    void addDependency(const std::shared_ptr<Render::RenderPass> &depender,
+                       const std::shared_ptr<Render::RenderPass> &dependee) {
+        render_graph.addDependency(depender, dependee);
+    }
+    /// \brief scene will store the surfacemesh pass
+    std::shared_ptr<Render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
+
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
-    // robot
-    std::unique_ptr<Robotics::Robot> robot;
 
 private:
     std::string _name;
-    int renderMode;
-    bool enableGlobalIllumination;
 
     Render::FrameBuffer _framebuffer;
+    Render::RenderGraph render_graph;
+    Render::RenderContext render_context;
+    std::shared_ptr<Render::SurfaceMeshPass> mesh_pass;
     // objects
     std::unordered_map<std::string, ObjectId> obj_name_to_index;
     Utils::Container<std::shared_ptr<Geometry::Object>> singleton_object;
@@ -214,7 +225,6 @@ private:
     std::unordered_map<std::string, CameraId> camera_name_to_id;
 
     std::shared_ptr<Camera> active_camera;
-    // Camera *active_camera;
     // <id, light>
     Utils::Container<std::shared_ptr<Light>> lights;
     // std::unordered_map<int, std::unique_ptr<Light>> lights;
@@ -223,9 +233,7 @@ private:
 
     bool animation_init = false;
 
-    // BVHTree<Object> bvh;
     Utils::BVHTree bvh;
-    // Utils::TransformTree<float> hierarchy;
 
     std::vector<float> light_coeff;
     std::unordered_map<Geometry::Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;

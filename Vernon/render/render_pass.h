@@ -56,7 +56,10 @@ struct VertexAttribute {
 enum RenderStatus { RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND };
 typedef int RenderPassHandle;
 
-class RenderContext : public Utils::DynmaicResource {};
+class RenderContext : public Utils::DynmaicResource {
+public:
+    Scene *scene;
+};
 
 class RenderPass {
 public:

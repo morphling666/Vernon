@@ -33,9 +33,9 @@ float BRDF::computeDiffuse(Eigen::Vector3f &normal, Geometry::Ray3f &ray) {
 Scene::Scene(const std::string &name) : _name(name) {
     if (!name.length())
         _name = "Scene";
-    renderMode = ENABLE_FACE;
-    enableGlobalIllumination = false;
     active_camera = nullptr;
+    render_context.scene = this;
+    mesh_pass = std::make_shared<Render::SurfaceMeshPass>(&render_context);
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     Render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -63,17 +63,12 @@ int Scene::height() const { return _framebuffer.height(); }
 void Scene::resize(int width, int height) { _framebuffer.resize(width, height); }
 
 void Scene::serialize(BinarySerializer &s) {
-    s << _name << renderMode;
-    // s << render_view << enableGlobalIllumination;
     // s << objects << object_to_index << current_object_ids;
     // s << cameras << camera_name_to_id << lights << light_name_to_id;
 }
 
 void Scene::deserialize(BinaryDeserializer &s) {
     s >> _name;
-    s >> renderMode;
-    // s >> render_view;
-    // s >> enableGlobalIllumination;
     // s >> objects;
     // s >> object_to_index;
     // s >> current_object_ids;
@@ -87,9 +82,6 @@ void Scene::deserialize(BinaryDeserializer &s) {
 
 void Scene::bvhRebuild() {
     bvh.clear();
-    // bvh.buildBVHTree(
-    //     objects.begin(), objects.end(), [](auto it) { return it->second.get(); }, objects.size(),
-    //     Utils::BVHTree::HLBVH);
     bvh.buildBVHTree(
         singleton_object.begin(), singleton_object.end(),
         [](auto it) {
@@ -137,7 +129,8 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     if (!obj->name().size())
         obj->name() = Utils::format("Object {}", index);
     obj_name_to_index[obj->name()] = index;
-    Utils::print("allocate object id={}\n", index);
+    Utils::println("allocate object id={}", index);
+    mesh_pass->addObject(obj.get());
     // scene update handler
     bvhRebuild();
     Geometry::BoundBox3f aabb_orig = bvh.getRootBoundBox();
@@ -341,11 +334,6 @@ void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
 
 void Scene::initScene() {
     // Render::registerRenderPasses();
-    // robot sim
-    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/cartpole.urdf");
-    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/littledog/LittleDog.urdf");
-    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/double_pendulum.urdf");
-    // robot = std::make_unique<Robotics::Robot>(vernon_base_dir + "robotics/models/compass_gait_limit_cycle.urdf");
     // test tetrahedron
     // tetrahedronTest(tetra);
     // terrain generating
@@ -393,11 +381,6 @@ void Scene::removeCamerById(CameraId id) {
 
 void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_name_to_id[name]); }
 
-void Scene::setRenderMode(int mode) {
-    renderMode = mode;
-    // cout<<renderMode<<endl;
-}
-
 void Scene::genLOD(int level) {
     for (auto &obj : singleton_object) {
         for (auto &child : obj->children()) {
@@ -419,15 +402,13 @@ void Scene::render() {
     VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // faceCulling(active_camera->getViewField());
-    // render_graph.render(this);
+    render_graph.render(this);
     if (terrain)
         terrain->render();
     if (tetra) {
         std::cout << "render tetra" << std::endl;
         tetra->render(active_camera.get());
     }
-    if (robot)
-        robot->render(this);
     _framebuffer.unbind();
     // World::currentWorld()->manager()->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot_entity).render(this);
     // int width = 2 * current_window->width();
