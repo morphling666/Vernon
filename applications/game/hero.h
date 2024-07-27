@@ -10,19 +10,32 @@ using namespace Vernon;
 class EventHandler {
 public:
     template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
-        event_handler[std::type_index(typeid(EventType))] = [handler](const std::any &event) {
+        target_handler[std::type_index(typeid(EventType))][this] = [handler](const std::any &event) {
             handler(std::any_cast<const EventType &>(event));
         };
     }
     template <typename EventType> void handleEvent(const EventType &event) {
         auto tid = std::type_index(typeid(EventType));
-        if (event_handler.count(tid)) {
-            event_handler[tid](event);
+        if (target_handler.count(tid)) {
+            for (auto &handle : target_handler[tid]) {
+                handle.second(event);
+            }
         }
+    }
+    template <typename EventType>
+    void connect(EventHandler *src, EventHandler *target, std::function<void(const EventType &)> handler) {
+        src->addEventHandler(handler, target);
+    }
+    template <typename EventType>
+    void addEventHandler(std::function<void(const EventType &)> handler, EventHandler *target) {
+        target_handler[std::type_index(typeid(EventType))][target] = [handler](const std::any &event) {
+            handler(std::any_cast<const EventType &>(event));
+        };
     }
 
 protected:
-    std::unordered_map<std::type_index, std::function<void(const std::any &)>> event_handler;
+    std::unordered_map<std::type_index, std::unordered_map<EventHandler *, std::function<void(const std::any &)>>>
+        target_handler;
 };
 
 class Actor : public Geometry::Object, public EventHandler {

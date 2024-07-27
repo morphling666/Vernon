@@ -5,6 +5,7 @@
 #include "geometry/cylinder.h"
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
+#include "robotics/robot.h"
 
 #include "imgui.h"
 #include "logger/logger.h"
@@ -229,18 +230,18 @@ void RobotSim::sceneSetup() {
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
-    context.addResource("Scene", scene.get());
     // cubemap
     std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
-        render_graph.buildPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+        scene->buildRenderPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
-    shading_pass = render_graph.buildPass<Render::SurfaceMeshPass>(&context);
-    shadow_pass = render_graph.buildPass<Render::CascadedShadowMapPass>(&context, shading_pass, sun_light, 2048, 2048);
+    shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
+    shadow_pass = scene->buildRenderPass<Render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
+                                                                        sun_light, 2048, 2048);
     // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
-    //     render_graph.buildPass<Render::GeometryPass>(&context, shadow_pass, shading_pass);
+    //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
     // std::shared_ptr<Render::LightingPass> light_pass =
-    //     render_graph.buildPass<Render::LightingPass>(&context, gbuffer_pass, scene->framebuffer());
+    //     render_graph.buildPass<Render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
     // std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
     cubemap_pass->prolog = [this]() {
         // after shadow pass, bind default framebuffer for cubemap pass and shading pass
@@ -249,10 +250,8 @@ void RobotSim::sceneSetup() {
         framebuffer.bind();
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
-    render_graph.addDependency(shadow_pass, cubemap_pass);
-    render_graph.addDependency(cubemap_pass, shading_pass);
-
-    render_graph.finalize();
+    scene->addDependency(shadow_pass, cubemap_pass);
+    scene->addDependency(cubemap_pass, shading_pass);
 
     // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
@@ -294,14 +293,9 @@ void RobotSim::sceneSetup() {
         painter.fillRectText(text_rect, fps_str);
     });
 
-    // shading_pass->update();
-    // shadow_pass->update();
-    // light_pass->update();
     addPresentSystem([this]() {
         if (sim) {
             sim->update();
-            shading_pass->update();
-            shadow_pass->update();
         }
         bool first_time = !cur_timestamp.has_value();
         if (!first_time) {
@@ -311,16 +305,7 @@ void RobotSim::sceneSetup() {
         if (!first_time) {
             fps_str = Utils::format("fps: {}", 1s / (cur_timestamp.value() - prev_timestamp));
         }
-        VernonOpenGLBackend.glViewport(0, 0, scene->framebuffer().width(), scene->framebuffer().height());
-        scene->framebuffer().bind();
-        VernonOpenGLBackend.glEnable(GL_DEPTH_TEST);
-        // VernonOpenGLBackend.glEnable(GL_CULL_FACE);
-        VernonOpenGLBackend.glEnable(GL_BLEND);
-        VernonOpenGLBackend.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        render_graph.render(scene.get());
-        scene->framebuffer().unbind();
+        scene->render();
     });
 }
 
@@ -328,8 +313,6 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>(path);
     robots[robot->name()] = robot;
     robot->addToScene(scene.get());
-    shading_pass->update();
-    shadow_pass->update();
 
     updateHierarchy();
 }

@@ -2,6 +2,7 @@
 #define VERNON_WIDGET_H
 
 #include "style_sheet.h"
+#include "utils/event.h"
 
 #include <any>
 #include <eigen3/Eigen/Eigen>
@@ -39,7 +40,7 @@ struct MouseEvent;
 struct KeyboardEvent;
 struct WheelEvent;
 
-class UIElement {
+class UIElement : public Utils::EventBundle {
 public:
     UIElement();
     int width() const;
@@ -54,32 +55,11 @@ public:
     Application *topApplication() { return top_application; }
     /// style sheet
     StyleSheet &styleSheet() { return style_sheet; }
-    template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
-        event_handler[typeid(EventType).hash_code()] = [handler](const std::any &event) {
-            handler(std::any_cast<const EventType &>(event));
-        };
-    }
+
     void addMouseEventHandler(std::function<void(const MouseEvent &)> handler);
     void addKeyboardEventHandler(std::function<void(const KeyboardEvent &)> handler);
     void addWheelEventHandler(std::function<void(const WheelEvent &)> handler);
-    template <typename EventType> void emit(const EventType &event) {
-        uint64_t type_hash = typeid(EventType).hash_code();
-        if (event_handler.count(type_hash)) {
-            event_handler[type_hash](event);
-            // event_queue.push([this, type_hash, event]() { event_handler[type_hash](event); });
-        }
-    }
-    /// \brief emit event to other ui element
-    template <typename EventType> void emit(UIElement *target, const EventType &event) {
-        target->emit<EventType>(event);
-    }
-    /// \brief buffer event and process event, disable now
-    // void processEvent() {
-    //     while (!event_queue.empty()) {
-    //         event_queue.front()();
-    //         event_queue.pop();
-    //     }
-    // }
+
     virtual void pushStyleSheet();
     virtual void popStyleSheet() {}
     virtual void begin() {}
@@ -89,7 +69,7 @@ public:
     virtual void close();
     virtual void destroy() {}
     virtual ~UIElement();
-    // std::function<void(Painter)>
+
 protected:
     Application *top_application;
     UIElementHandle _handle;
@@ -98,8 +78,6 @@ protected:
     Eigen::Vector2f _size;
     Eigen::Vector2f global_pos;
     Eigen::Vector2f local_pos;
-    std::unordered_map<uint64_t, std::function<void(const std::any &)>> event_handler;
-    // std::queue<std::function<void()>> event_queue;
 };
 
 class UIElementLibraray {
