@@ -1,10 +1,13 @@
 #ifndef MESH_PASS_H
 #define MESH_PASS_H
 
-#include "render/framebuffer.h"
 #include "render/render_graph.h"
 
 namespace Vernon {
+
+namespace Geometry {
+class Object;
+}
 namespace Render {
 
 struct RenderGroup {
@@ -15,6 +18,8 @@ struct RenderGroup {
     void render(RenderContext *ctx);
     void renderShadowMap(RenderContext *ctx);
     void addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg);
+    void updateGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg, int mask);
+    void removeGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg);
     ~RenderGroup();
     Shader edge_shader;
     Shader vertex_shader;
@@ -34,21 +39,33 @@ struct RenderGroup {
 /// \brief surface mesh render pass which will combine same material and batch draw call
 class SurfaceMeshPass : public RenderPass {
 public:
+    enum MaterialGroupType { OpaqueGroup = 0, TransparentGroup = 1 };
     SurfaceMeshPass(RenderContext *ctx);
     void setShadowMap(const std::vector<Texture2D> &texture);
     void setLightVP(const std::vector<Eigen::Matrix4f> &lightVP);
     std::unordered_map<Render::MaterialId, RenderGroup> &opaqueGroups() { return opaque_groups; }
     std::unordered_map<Render::MaterialId, RenderGroup> &transparentGroups() { return transparent_groups; }
+    void transparentGroupsUpdate();
+
+    void addObject(Geometry::Object *object);
+    void updateObject(Geometry::Object *object);
+    void removeObject(Geometry::Object *object);
+
+    void addSurfaceMesh(Geometry::PolygonMesh *mesh);
+    void updateSurfaceMesh(Geometry::PolygonMesh *mesh);
+    void removeSurfaceMesh(Geometry::PolygonMesh *mesh);
+
     void update() override;
     void render(Scene *scene) override;
     void renderShadowMap();
 
 protected:
-    void updateSurfaceMesh(const std::shared_ptr<Geometry::Primitive> &primitive);
     // std::vector<std::shared_ptr<Geometry::Object>> culled_objects;
+    std::unordered_map<Geometry::PolygonMesh *, bool> transparent_group;
     // { material_name: { mesh_name: face_set } }
     std::unordered_map<Render::MaterialId, RenderGroup> opaque_groups;
     std::unordered_map<Render::MaterialId, RenderGroup> transparent_groups;
+    std::unordered_map<Render::MaterialId, std::unordered_map<int, RenderGroup>> material_groups;
     // render opaque faces groups first, then transparent faces groups
     std::map<float, Render::MaterialId> sorted_transparent_groups;
     RenderContext *context;

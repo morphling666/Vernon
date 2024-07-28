@@ -655,7 +655,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXf &q) {
             Eigen::Matrix3f rot = Utils::getRotation<float>(q.block(start_idx, 0, 3, 1));
             general_trans.block(0, 0, 3, 3) = rot;
             general_trans.block(0, 3, 3, 1) = q.block(start_idx + 3, 0, 3, 1);
-            joint->generalTransformInRefFrame(general_trans, joint->frame());
+            joint->homogeneousTransformInRefFrame(general_trans, joint->frame());
         }
     }
 }

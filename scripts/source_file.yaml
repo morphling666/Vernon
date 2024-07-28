@@ -43,6 +43,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/kdtree.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/base64.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/octree.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/event.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/container.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tick.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/fsm.h

@@ -230,10 +230,11 @@ enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2, UpdateObject = 4,
 //             scale_with_refcoord(scale_factor, ref_coord, mask);
 //         }
 //     }
-//     void generalTransformWithRefCoord(const Eigen::Matrix4<T> &trans, const Transform<T> &ref_coord = Transform<T>{},
+//     void homogeneousTransformWithRefCoord(const Eigen::Matrix4<T> &trans, const Transform<T> &ref_coord =
+//     Transform<T>{},
 //                                       int mask = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
 //         if (_tree) {
-//             _tree->generalTransformWithRefCoord(this, trans, ref_coord, mask);
+//             _tree->homogeneousTransformWithRefCoord(this, trans, ref_coord, mask);
 //         } else {
 //             general_transform_with_refcoord(trans, ref_coord, mask);
 //         }
@@ -433,12 +434,12 @@ enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2, UpdateObject = 4,
 //                 updateTransformNodeFromGlobal(node);
 //         }
 //     }
-//     void generalTransformWithRefCoord(int node_id, const Eigen::Matrix4<T> &trans,
+//     void homogeneousTransformWithRefCoord(int node_id, const Eigen::Matrix4<T> &trans,
 //                                       const Transform<T> &ref_coord = Transform<T>{},
 //                                       int mask = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
-//         generalTransformWithRefCoord(TreeSystem<Transform<T>>::id_to_node[node_id], trans, ref_coord, mask);
+//         homogeneousTransformWithRefCoord(TreeSystem<Transform<T>>::id_to_node[node_id], trans, ref_coord, mask);
 //     }
-//     void generalTransformWithRefCoord(Transform<T> *data, const Eigen::Matrix4<T> &trans,
+//     void homogeneousTransformWithRefCoord(Transform<T> *data, const Eigen::Matrix4<T> &trans,
 //                                       const Transform<T> &ref_coord = Transform<T>{},
 //                                       int mask = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
 //         if (mask & UpdateObject)
@@ -481,7 +482,7 @@ enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2, UpdateObject = 4,
 //         }
 //         for (auto &node : TreeSystem<Transform<T>>::_children[node_id]) {
 //             if (mask & UpdateSubTree)
-//                 generalTransformWithRefCoord(node, trans, ref_coord, mask);
+//                 homogeneousTransformWithRefCoord(node, trans, ref_coord, mask);
 //             else
 //                 updateTransformNodeFromGlobal(node);
 //         }
@@ -708,10 +709,10 @@ public:
                 child->updateFrameLocal();
         }
     }
-    void generalTransformInRefFrame(const Eigen::Matrix4<T> &trans, const Frame<T> &ref_frame = Frame<T>{},
-                                    int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
+    void homogeneousTransformInRefFrame(const Eigen::Matrix4<T> &trans, const Frame<T> &ref_frame = Frame<T>{},
+                                        int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
         if (flags & UpdateObject)
-            generalTransformInRefFrameImpl(trans, ref_frame);
+            homogeneousTransformInRefFrameImpl(trans, ref_frame);
         // update frame
         if (flags & Utils::UpdateOrigin) {
             Eigen::Vector3<T> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
@@ -751,7 +752,7 @@ public:
         // update children
         for (auto &child : MultiwayTree<Transform<T>>::_children) {
             if (flags & Utils::UpdateSubTree)
-                child->generalTransformInRefFrame(trans, ref_frame, flags);
+                child->homogeneousTransformInRefFrame(trans, ref_frame, flags);
             else
                 child->updateFrameLocal();
         }
@@ -793,7 +794,7 @@ protected:
     virtual void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Frame<T> &ref_frame = Frame<T>{}) {}
     virtual void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Frame<T> &ref_frame) {}
     virtual void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Frame<T> &ref_frame) {}
-    virtual void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame<T> &ref_frame) {}
+    virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame<T> &ref_frame) {}
     void updateFrameLocal() {
         for (auto &child : MultiwayTree<Transform<T>>::_children) {
             child->frame().localOrigin() = _frame.mapFromWorldToLocalPosition(child->frame().origin());

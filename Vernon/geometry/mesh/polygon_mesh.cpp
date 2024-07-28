@@ -315,7 +315,7 @@ void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
     meshUpdate();
 }
 
-void PolygonMesh::generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Framef &ref_frame) {
+void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Framef &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
@@ -1561,7 +1561,40 @@ void PolygonMesh::faceTriangulation(int idx) {
 }
 
 void PolygonMesh::updateRenderBuffer(int update_mode) {
-    // render_pass->updateRenderInfo(update_mode);
+    // update render group
+    for (auto it = material_group.begin(); it != material_group.end(); ++it) {
+        if (it->second.render_group) {
+            it->second.render_group->updateGroup(this, it->second, update_mode);
+        }
+    }
+}
+
+void PolygonMesh::meshUpdate() {
+    for (auto it = face_map.begin(); it != face_map.end(); ++it) {
+        std::vector<int> &v_ids = faces_index[it->first];
+        Eigen::Vector3f center(0, 0, 0);
+        for (int i = 0; i < v_ids.size(); ++i) {
+            int u = v_ids[i];
+            int v = v_ids[(i + 1) % v_ids.size()];
+            uint64_t e_id = MeshEdge::getEdgeId(u, v);
+            undirected_edge_map[e_id]->centroid() = (vertex_map[u]->position + vertex_map[v]->position) / 2;
+            center += vertex_map[u]->position;
+        }
+        it->second->centroid() = center / v_ids.size();
+    }
+    _centroid.setZero();
+    for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
+        _centroid += it->second->position;
+        it->second->centroid() = it->second->position;
+    }
+    _centroid /= vertex_map.size();
+    ComputeVertexNormal();
+    updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
+    buildHierachyBoundBox();
+    if (_group) {
+        // update object params and rebuild scene bvh
+        _group->updatePrimitive(this);
+    }
 }
 
 int PolygonMesh::allocateVertexID() {

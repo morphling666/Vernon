@@ -21,6 +21,7 @@ public:
         render_pass_map[handle] = pass;
         render_graph.addNode(handle);
         used_handles.insert(handle);
+        finalize();
         return pass;
     }
     template <typename T> std::shared_ptr<T> getPass(RenderPassHandle handle) {

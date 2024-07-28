@@ -248,11 +248,11 @@ Eigen::Matrix4f DirectionalLight::calcLightVPMatrix(const Geometry::BoundBox3f &
     if (tmp_range_x > range_x)
         range_x = tmp_range_x;
     range_y = range_x / aspect;
-    Utils::println("range_x={}, range_y={}, range_z={}", range_x, range_y, range_z);
+    // Utils::println("range_x={}, range_y={}, range_z={}", range_x, range_y, range_z);
     Eigen::Vector3f new_center = light_view.inverse().block(0, 0, 3, 3) * center;
     position = new_center - (range_z / 2 + 0.1) * _direction.normalized();
     light_view = Utils::lookAt(position, new_center, Eigen::Vector3f(0.0, 1.0, 0.0));
-    Utils::println("position={}, bound center={}", position, new_center);
+    // Utils::println("position={}, bound center={}", position, new_center);
     // Utils::println("light_view={}", light_view);
     Eigen::Matrix4f projection =
         Utils::ortho(-range_x * scale, range_x * scale, -range_y * scale, range_y * scale, 0.1f, 0.1f + range_z);
