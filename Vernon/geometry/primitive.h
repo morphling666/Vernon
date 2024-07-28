@@ -6,8 +6,9 @@
 
 namespace Vernon {
 
-class Scene;
 namespace Geometry {
+
+class Object;
 
 enum PrimitiveType { BASE_PRIMITIVE = 0, POINT, EDGE, FACE, CURVE, SURFACE, POLYGON_MESH, PRIMITIVE_GROUP };
 
@@ -30,6 +31,8 @@ public:
 
     std::shared_ptr<Collider3f> collider() const { return _collider; }
     inline const PrimitiveType &primitiveType() const { return primitive_type; }
+    void setGroup(Object *obj) { _group = obj; }
+    Object *group() const { return _group; }
 
     Utils::Framef worldFrame() const { return Utils::Framef(_frame.origin(), Eigen::Matrix3f::Identity()); }
     Utils::Framef parentFrame() const {
@@ -43,7 +46,7 @@ public:
     void rotate(float angle, const Eigen::Vector3f &axis);
     void rotate(const Eigen::Matrix3f &rotation);
     void scale(const Eigen::Vector3f &scale_factor);
-    void generalTransform(const Eigen::Matrix4f &trans);
+    void homogeneousTransform(const Eigen::Matrix4f &trans);
 
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
@@ -58,6 +61,7 @@ protected:
     Eigen::Vector3f _centroid;
     Utils::TransformCoordinate coord_mode;
     PrimitiveType primitive_type;
+    Object *_group;
 };
 
 struct PrimitiveIntersection : public Intersection {

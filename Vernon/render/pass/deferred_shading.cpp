@@ -108,7 +108,7 @@ LightingPass::LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPas
 }
 
 void LightingPass::update() {
-    Scene *scene = context->getResource<Scene *>("Scene");
+    Scene *scene = context->scene;
     auto lights = scene->getLights();
     for (auto &light : lights) {
         if (auto sl = std::dynamic_pointer_cast<SpotLight>(light)) {
@@ -134,7 +134,7 @@ void LightingPass::update() {
 
 void LightingPass::derferredLightShading(int light_index) {
     // shading pass
-    Scene *scene = context->getResource<Scene *>("Scene");
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
 
     shader.shaderBind();
@@ -200,7 +200,7 @@ void LightingPass::derferredLightShading(int light_index) {
 }
 
 void LightingPass::directionalLightShading(const std::shared_ptr<DirectionalLight> &light) {
-    Scene *scene = context->getResource<Scene *>("Scene");
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);

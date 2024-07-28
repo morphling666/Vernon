@@ -79,10 +79,6 @@ struct VectorCmp {
     }
 };
 
-// struct EdgePairHash {
-//     size_t operator()(const EdgePair &ep) const { return std::hash<int>()(ep.u) ^ std::hash<int>()(ep.v); }
-// };
-
 struct Vector3iHash {
     size_t operator()(const Eigen::Vector3i &index) const {
         return std::hash<int>()(index(0)) ^ std::hash<int>()(index(1)) ^ std::hash<int>()(index(2));
@@ -177,6 +173,12 @@ struct MeshGroup {
     // PolygonMesh *parent;
 };
 
+namespace Render {
+
+class RenderGroup;
+
+}
+
 struct MaterialGroup : public MeshGroup {
     MaterialGroup();
     MaterialGroup(const MaterialGroup &mg);
@@ -184,6 +186,7 @@ struct MaterialGroup : public MeshGroup {
     MaterialGroup &operator=(const MaterialGroup &mg);
     MaterialGroup &operator=(MaterialGroup &&mg);
     std::shared_ptr<Render::Material> material;
+    Render::RenderGroup *render_group;
 };
 
 struct HeatFlowBasedMethod {
@@ -194,8 +197,6 @@ struct HeatFlowBasedMethod {
 
 struct Boundry {
     Boundry();
-    Boundry(const Boundry &b);
-    Boundry &operator=(const Boundry &b);
     std::vector<int> boundry;
     float length;
 };

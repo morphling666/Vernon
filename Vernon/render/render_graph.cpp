@@ -13,6 +13,7 @@ void RenderGraph::finalize() { render_sequence = render_graph.topologicalSort();
 void RenderGraph::addDependency(const std::shared_ptr<RenderPass> &depender,
                                 const std::shared_ptr<RenderPass> &dependee) {
     render_graph.addEdge(depender->handle(), dependee->handle());
+    finalize();
 }
 
 void RenderGraph::clear() {

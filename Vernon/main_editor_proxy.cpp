@@ -1477,7 +1477,7 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
         int group_id = scene->getGroupID(obj_id);
         if (group_id == -1) {
             std::shared_ptr<Geometry::Primitive> prim = scene->getObject(obj_id)->shape();
-            prim->transform.generalTransformWithRefCoord(trans, coordinator->getTransform());
+            prim->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
 
             VLogging.getLogger("MainEditor")
                 .VWarning("after transform origin={},axis_x={},axis_y={},axis_z={}", prim->transform.origin(),
@@ -1486,7 +1486,7 @@ void MainEditorProxy::updateObject(const Eigen::Matrix4f &trans) {
         } else {
             std::shared_ptr<Geometry::PrimitiveGroup> group =
                 std::dynamic_pointer_cast<Geometry::PrimitiveGroup>(scene->getObjectGroup()[group_id]->shape());
-            group->transform.generalTransformWithRefCoord(trans, coordinator->getTransform());
+            group->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1499,7 +1499,7 @@ void MainEditorProxy::updateVertex(const Eigen::Matrix4f &trans) {
         for (auto &v_id : vertex_group.second) {
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
                 ->getVertices()[v_id]
-                ->transform.generalTransformWithRefCoord(trans, coordinator->getTransform());
+                ->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1512,7 +1512,7 @@ void MainEditorProxy::updateEdge(const Eigen::Matrix4f &trans) {
         for (auto &e_id : edge_group.second) {
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObject(obj_id)->shape())
                 ->getUndirectedEdges()[e_id]
-                ->transform.generalTransformWithRefCoord(trans, coordinator->getTransform());
+                ->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
@@ -1525,7 +1525,7 @@ void MainEditorProxy::updateFace(const Eigen::Matrix4f &trans) {
         for (auto &f_id : face_group.second) {
             std::dynamic_pointer_cast<Geometry::PolygonMesh>(scene->getObjects()[obj_id])
                 ->getFaces()[f_id]
-                ->transform.generalTransformWithRefCoord(trans, coordinator->getTransform());
+                ->transform.homogeneousTransformWithRefCoord(trans, coordinator->getTransform());
         }
     }
     scene->bvhRebuild();
