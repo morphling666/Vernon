@@ -54,7 +54,7 @@ const Texture2D &CascadedShadowMapPass::getShadowTexture(int slice_id) const {
 }
 
 void CascadedShadowMapPass::update() {
-    Scene *scene = context->getResource<Scene *>("Scene");
+    Scene *scene = context->scene;
     // _framebuffer.resize(scene->width(), scene->height());
     // shadow_texture[0] = _framebuffer.texture(GL_DEPTH_ATTACHMENT);
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
@@ -75,7 +75,7 @@ void CascadedShadowMapPass::update() {
 }
 
 void CascadedShadowMapPass::render(Scene *scene) {
-    // update();
+    update();
     VernonOpenGLBackend.glViewport(0, 0, _framebuffer.width(), _framebuffer.height());
     for (int i = 0; i < cascaded_slice; ++i) {
         // _framebuffer.bindWithTexture(shadow_texture[i], GL_DEPTH_ATTACHMENT);
