@@ -1,6 +1,7 @@
 #include "controller/controller.h"
-#include "logger/logger.h"
-#include "physics_engine/kinematics/joint.h"
+// #include "logger/logger.h"
+// #include "physics_engine/kinematics/joint.h"
+#include "robot.h"
 #include "scene/scene.h"
 #include "urdf_loader.h"
 

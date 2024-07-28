@@ -32,14 +32,23 @@ void Link::addCollider(const std::shared_ptr<Geometry::PolygonMesh> &cld) {
 }
 
 void Link::addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &geometry) {
-    geometries.emplace_back(geometry);
-    Eigen::Vector3f o = _centroid * geometries.size();
-    o += geometry->centroid();
-    _centroid = o / geometries.size();
-    aabb.Union(geometry->axisAlignBoundBox());
+    addPrimitive(geometry, false);
+    // geometries.emplace_back(geometry);
+    // Eigen::Vector3f o = _centroid * geometries.size();
+    // o += geometry->centroid();
+    // _centroid = o / geometries.size();
+    // aabb.Union(geometry->axisAlignBoundBox());
 }
 
-std::vector<std::shared_ptr<Geometry::PolygonMesh>> &Link::getGeometry() { return geometries; }
+std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getGeometry() {
+    std::vector<std::shared_ptr<Geometry::PolygonMesh>> geometries;
+    for (auto &prim : _primitives) {
+        if (auto geo = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
+            geometries.emplace_back(geo);
+        }
+    }
+    return geometries;
+}
 
 std::vector<std::shared_ptr<Geometry::PolygonMesh>> Link::getCollider() {
     std::vector<std::shared_ptr<Geometry::PolygonMesh>> clds;

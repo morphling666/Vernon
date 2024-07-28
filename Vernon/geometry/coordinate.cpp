@@ -194,19 +194,19 @@ void CoordinateComponentor::resetCoordinate() {
     Eigen::Matrix4f coord_rot = toRotationMatrix();
     Eigen::Matrix4f trans = coord_rot.transpose() * translate;
     origin.setZero();
-    cube_center.generalTransform(trans);
-    cube_x.generalTransform(trans);
-    cube_y.generalTransform(trans);
-    cube_z.generalTransform(trans);
-    scale_x.generalTransform(trans);
-    scale_y.generalTransform(trans);
-    scale_z.generalTransform(trans);
-    move_x.generalTransform(trans);
-    move_y.generalTransform(trans);
-    move_z.generalTransform(trans);
-    rotate_x.generalTransform(trans);
-    rotate_y.generalTransform(trans);
-    rotate_z.generalTransform(trans);
+    cube_center.homogeneousTransform(trans);
+    cube_x.homogeneousTransform(trans);
+    cube_y.homogeneousTransform(trans);
+    cube_z.homogeneousTransform(trans);
+    scale_x.homogeneousTransform(trans);
+    scale_y.homogeneousTransform(trans);
+    scale_z.homogeneousTransform(trans);
+    move_x.homogeneousTransform(trans);
+    move_y.homogeneousTransform(trans);
+    move_z.homogeneousTransform(trans);
+    rotate_x.homogeneousTransform(trans);
+    rotate_y.homogeneousTransform(trans);
+    rotate_z.homogeneousTransform(trans);
 }
 
 void CoordinateComponentor::setFrame(const Utils::Framef &frame, bool fixed) {

@@ -46,8 +46,8 @@ protected:
                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
                               const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
-                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                            const Utils::Framef &ref_frame = Utils::Framef{}) override;
 };
 
 class PolygonMesh;
@@ -71,8 +71,8 @@ protected:
                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
                               const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
-                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                            const Utils::Framef &ref_frame = Utils::Framef{}) override;
 };
 
 struct HalfEdgeVertex : public Primitive {
@@ -96,8 +96,8 @@ protected:
                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
                               const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void generalTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
-                                        const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
+                                            const Utils::Framef &ref_frame = Utils::Framef{}) override;
 };
 
 } // namespace Geometry

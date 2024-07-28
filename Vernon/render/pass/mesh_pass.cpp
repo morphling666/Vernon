@@ -122,8 +122,52 @@ void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg)
     }
 }
 
+void RenderGroup::updateGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg, int mask) {
+    std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
+    // {vertex_id, unique_vertex_id}
+    size_t elem_per_vertex = 16;
+    for (auto vert_iter = mg.vertex_index.begin(); vert_iter != mg.vertex_index.end(); ++vert_iter) {
+        Geometry::HalfEdgeVertex *vertex = vertex_map[*vert_iter];
+        size_t buffer_vid = vertex_id_to_unique_id[mesh][vertex->vertex_id];
+        size_t offset = buffer_vid * elem_per_vertex;
+        // position
+        if (mask & VERTEX_UPDATE) {
+            render_buffer[offset] = vertex->position.x();
+            render_buffer[offset + 1] = vertex->position.y();
+            render_buffer[offset + 2] = vertex->position.z();
+        }
+        // normal
+        if (mask & NORMAL_UPDATE) {
+            render_buffer[offset + 3] = vertex->normal.x();
+            render_buffer[offset + 4] = vertex->normal.y();
+            render_buffer[offset + 5] = vertex->normal.z();
+        }
+        // texcoord
+        if (mask & TEX_COORD_UPDATE) {
+            // TODO: one vertex may have multiple texcoord
+            render_buffer[offset + 6] = vertex->tex.x();
+            render_buffer[offset + 7] = vertex->tex.y();
+        }
+        // IBL data, keep 0 now
+        // TODO: add IBL data
+        render_buffer[offset + 8] = 0;
+        render_buffer[offset + 9] = 0;
+        render_buffer[offset + 10] = 0;
+        // skin data
+        int joint_size = vertex->skin.joints.size();
+        render_buffer[offset + 11] = joint_size ? vertex->skin.weights[0] : 0.25;
+        render_buffer[offset + 12] = joint_size ? vertex->skin.weights[1] : 0.25;
+        render_buffer[offset + 13] = joint_size ? vertex->skin.weights[2] : 0.25;
+        render_buffer[offset + 14] = joint_size ? vertex->skin.weights[3] : 0.25;
+        // joint size
+        render_buffer[offset + 15] = static_cast<float>(joint_size);
+    }
+}
+
+void RenderGroup::removeGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg) {}
+
 void RenderGroup::render(RenderContext *context) {
-    Scene *scene = context->getResource<Scene *>("Scene");
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     int max_light_num = 4;
     Eigen::Matrix4f model_mat;
@@ -216,9 +260,7 @@ void RenderGroup::renderShadowMap(RenderContext *ctx) {
 
 RenderGroup::~RenderGroup() {}
 
-SurfaceMeshPass::SurfaceMeshPass(RenderContext *ctx) : RenderPass("SurfaceMesh Pass"), context(ctx) {
-    // update();
-}
+SurfaceMeshPass::SurfaceMeshPass(RenderContext *ctx) : RenderPass("SurfaceMesh Pass"), context(ctx) {}
 
 void SurfaceMeshPass::setShadowMap(const std::vector<Texture2D> &texture) {
     for (auto it = opaque_groups.begin(); it != opaque_groups.end(); ++it) {
@@ -239,7 +281,7 @@ void SurfaceMeshPass::setLightVP(const std::vector<Eigen::Matrix4f> &lightVP) {
 }
 
 void SurfaceMeshPass::update() {
-    Scene *scene = context->getResource<Scene *>("Scene");
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     opaque_groups.clear();
     transparent_groups.clear();
@@ -265,6 +307,118 @@ void SurfaceMeshPass::update() {
                         opaque_groups[id.value()].transparency = mesh->transparency();
                     }
                 }
+            }
+        }
+    }
+}
+
+void SurfaceMeshPass::transparentGroupsUpdate() {
+    Scene *scene = context->scene;
+    std::shared_ptr<Camera> camera = scene->getActiveCamera();
+    sorted_transparent_groups.clear();
+    for (auto &obj : scene->getObjects()) {
+        for (auto &child : obj->children()) {
+            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+                auto mg = mesh->getMaterialGroup();
+                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                for (auto it = mg.begin(); it != mg.end(); ++it) {
+                    std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+                    // material id must be generated when adding object
+                    assert(id.has_value());
+                    if (mesh->isTransparent()) {
+                        /// deeper object render first, ndc space 1.0 is most far away from camera, -1.0 is most near
+                        /// from camera
+                        sorted_transparent_groups.insert({1.0 - ndc_pos.z(), id.value()});
+                    }
+                }
+            }
+        }
+    }
+}
+
+void SurfaceMeshPass::addObject(Geometry::Object *object) {
+    // only add polygonmesh
+    for (auto &prim : object->primitives()) {
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
+            addSurfaceMesh(mesh.get());
+        }
+    }
+}
+
+void SurfaceMeshPass::updateObject(Geometry::Object *object) {
+    // only remove polygonmesh
+    for (auto &prim : object->primitives()) {
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
+            updateSurfaceMesh(mesh.get());
+        }
+    }
+}
+
+void SurfaceMeshPass::removeObject(Geometry::Object *object) {
+    // only remove polygonmesh
+    for (auto &prim : object->primitives()) {
+        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
+            removeSurfaceMesh(mesh.get());
+        }
+    }
+}
+
+void SurfaceMeshPass::addSurfaceMesh(Geometry::PolygonMesh *mesh) {
+    bool transparent = mesh->isTransparent();
+    transparent_group[mesh] = transparent;
+    auto &mg = mesh->getMaterialGroup();
+    for (auto it = mg.begin(); it != mg.end(); ++it) {
+        std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+        if (!id.has_value()) {
+            id = assets_manager.registerMaterial(it->second.material);
+        }
+        if (transparent) {
+            transparent_groups[id.value()].addGroup(mesh, it->second);
+            transparent_groups[id.value()].transparency = mesh->transparency();
+            it->second.render_group = &transparent_groups[id.value()];
+        } else {
+            opaque_groups[id.value()].addGroup(mesh, it->second);
+            opaque_groups[id.value()].transparency = mesh->transparency();
+            it->second.render_group = &opaque_groups[id.value()];
+        }
+    }
+}
+
+void SurfaceMeshPass::updateSurfaceMesh(Geometry::PolygonMesh *mesh) {
+    if (transparent_group.count(mesh)) {
+        bool transparent = transparent_group[mesh];
+        auto mg = mesh->getMaterialGroup();
+        for (auto it = mg.begin(); it != mg.end(); ++it) {
+            std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+            if (!id.has_value()) {
+                id = assets_manager.registerMaterial(it->second.material);
+            }
+            if (transparent) {
+                transparent_groups[id.value()].updateGroup(mesh, it->second,
+                                                           VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
+                transparent_groups[id.value()].transparency = mesh->transparency();
+            } else {
+                opaque_groups[id.value()].updateGroup(mesh, it->second,
+                                                      VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
+                opaque_groups[id.value()].transparency = mesh->transparency();
+            }
+        }
+    }
+}
+
+void SurfaceMeshPass::removeSurfaceMesh(Geometry::PolygonMesh *mesh) {
+    if (transparent_group.count(mesh)) {
+        bool transparent = transparent_group[mesh];
+        auto mg = mesh->getMaterialGroup();
+        for (auto it = mg.begin(); it != mg.end(); ++it) {
+            std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
+            if (!id.has_value()) {
+                id = assets_manager.registerMaterial(it->second.material);
+            }
+            if (transparent) {
+                transparent_groups[id.value()].removeGroup(mesh, it->second);
+            } else {
+                opaque_groups[id.value()].removeGroup(mesh, it->second);
             }
         }
     }
