@@ -461,50 +461,322 @@ $$
 \frac{\mathrm{d}}{\mathrm{d}t} (\frac{\partial L}{\partial \dot{q}}) -\frac{\partial L}{\partial q} = {J_v}^T(-mg) + {J_v} f + {J_w}^T \tau
 $$
 #### Spatial Vector
-Let's involve 6-D vector space, remember spatial velocity
+Let's involve 6-D vector space, the elements of $M^6$ (spatial motion space) describe aspects of rigid-body motion, such as: velocity, acceleration, infinitesimal displacement, and directions of motion freedom and constraint. The elements of $F^6$ (spatial force space) describe the forces acting on a rigid body, and quantities related to force such as: momentum, impulse,
+and directions of force freedom and constraint. \
+First we give some examples, remember spatial velocity
 $
-V = \begin{bmatrix}
-v \\
-w
+\hat{v} = \begin{bmatrix}
+w \\
+v
 \end{bmatrix}
 $, spatial force
 $
-F = \begin{bmatrix}
-f \\
-\tau
+\hat{f} = \begin{bmatrix}
+\tau \\
+f
 \end{bmatrix}
 $ and spatial inertia
 $
-\Iota = M_c = \begin{bmatrix}
-m I_3 & 0 \\
-0 & I_c
+\Iota = \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
 \end{bmatrix}
 $, spatial momentum is compute as
 $
 \begin{bmatrix}
-P \\
-L
-\end{bmatrix} = \Iota V
+L \\
+P
+\end{bmatrix} = \Iota \hat{v}
 $, the derivation of spatial momentum is the spatial force
 $$
 \begin{bmatrix}
-f \\
-\tau
+\dot{L} \\
+\dot{P}
 \end{bmatrix} = \begin{bmatrix}
+(\dot{R I_0 R^T w}) \\
 (\dot{m I_3 v}) \\
-(\dot{R I_0 R^T w})
 \end{bmatrix} = \begin{bmatrix}
+I_c \dot{w} + w \times I_c w \\
 m I_3 \dot{v} \\
-I_c \dot{w} + w \times I_c w
-\end{bmatrix} = \Iota \dot{V} + {V \times}^* I V
+\end{bmatrix} = \Iota a + {\hat{v} \times}^* \Iota \hat{v}
 \tag{36}
 $$
-Let talk about spatial vector algebra and we will know how to calculate ${V \times}^*$, we define operator $^*$ for any invertible spatial matrix D:
+Let talk about spatial vector algebra and we will know how to calculate ${\hat{v} \times}^*$ and $a$, If the matrix $X$ performs
+a coordinate transformation on motion vectors, and $X^*$ performs the same
+transformation on force vectors, then the two are related by:
 $$
-D^* = D^{-T} = (D^{-1})^T = (D^{T})^{-1}
+X^* = X^{-T} = (X^{-1})^T = (X^{T})^{-1}
+\tag{37}
 $$
+#### Coordinate Transforms
+The coordinate transform from $A$ to $B$ coordinates for a motion vector is usually written $^B X_A$, and the same transform for a force vector is $^BX_A^*$.
+**Rotation** \
+Let $A$ and $B$ be two Cartesian frames with a common origin at $O$. Any motion vector $\hat{m} \in M^6$ can be represented by two 3D vectors, $m$ and $m_O$, let $^A\hat{m}$, $^Am$, $^Am_O$, $^B\hat{m}$, $^Bm$ and $^Bm_O$ be the coordinate vectors representing $\hat{m}$, $m$ and $m_O$ in $A$ and $B$ coordinates, respectively, and let $^B R_A$ be
+the 3 × 3 rotation matrix that transforms 3D vectors from A to B coordinates. We now have:
+$$
+^B\hat{m} = \begin{bmatrix}
+^B m \\
+^B m_O
+\end{bmatrix} = \begin{bmatrix}
+^B R_A \space ^A m \\
+^B R_A \space ^A m_O
+\end{bmatrix} = \begin{bmatrix}
+^B R_A & 0 \\
+0 & ^B R_A
+\end{bmatrix}
+\begin{bmatrix}
+^A m \\
+^A m_O
+\end{bmatrix}
+\tag{38}
+$$
+Therefore, we can derive:
+$$\begin{aligned}
+^B X_A &= \begin{bmatrix}
+^B R_A & 0 \\
+0 & ^B R_A
+\end{bmatrix} \\
+^B X_A^* &= \begin{bmatrix}
+^B R_A & 0 \\
+0 & ^B R_A
+\end{bmatrix}
+\end{aligned}$$
+Because of $R$ is rotation matrix, R is unit and symmetric matrix $R^T = R^{-1}$. So we have $ ^B X_A = \space ^B X_A^*$. \
+**Translation** \
+Let $O$ and $P$ be two points in space, and let there be a Cartesian frame located at each point, the two frames having the same orientation. Any motion vector $\hat{m} \in M^6$ can be expressed at $O$ by the 3D vectors $m$ and $m_O$, and at $P$ by the vectors $m$ and $m_P$, where $m_P = m_O - \overrightarrow{OP} \times m$ (think as $v_P = v_O + w \times \overrightarrow{OP} $). So we have:
+$$
+\hat{m}_P = \begin{bmatrix}
+m \\
+m_P
+\end{bmatrix} = \begin{bmatrix}
+m \\
+m_O - r \times m
+\end{bmatrix} = \begin{bmatrix}
+I_3 & 0 \\
+-r \times & I_3
+\end{bmatrix}
+\begin{bmatrix}
+m \\
+m_O
+\end{bmatrix} = \begin{bmatrix}
+I_3 & 0 \\
+-r \times & I_3
+\end{bmatrix} \hat{m}_O
+\tag{39}
+$$
+Where $r = \overrightarrow{OP}$ and $I_3$ is 3x3 identity matrix. Therefore:
+$$\begin{aligned}
+^P X_O &= \begin{bmatrix}
+I_3 & 0 \\
+-r \times & I_3
+\end{bmatrix} \\
+^P X_O^* &= {^P X_O}^{-T} = \begin{bmatrix}
+I_3 & -r \times \\
+0 & I_3
+\end{bmatrix}
+\end{aligned}$$
+**General Transforms** \
+It's time to give the general transform matrix for $O$ and $P$ in two different Cartesian frames $A$, $B$, we want to transform point $O$ to point $P$, let $r = \overrightarrow{OP}$ which is expressed in frame of A. So we first translate $O$ to $P$ then rotate to the same orientation of frame $B$, so we have:
+$$\begin{aligned}
+^B X_A &= \begin{bmatrix}
+^B R_A & 0 \\
+0 & ^B R_A
+\end{bmatrix} \begin{bmatrix}
+I_3 & 0 \\
+-r \times & I_3
+\end{bmatrix} = \begin{bmatrix}
+^B R_A & 0 \\
+-{^B R_A} \space r\times & ^B R_A
+\end{bmatrix}\\
+^B X_A^* &= {^B X_A}^{-T} = \begin{bmatrix}
+^B R_A & -{^B R_A} \space r\times \\
+0 & ^B R_A
+\end{bmatrix}
+\tag{40}
+\end{aligned}$$
+And the inverses of these two transforms (first rotate from frame $B$ to frame $A$, then translate $-\overrightarrow{OP}$) are:
+$$\begin{aligned}
+^A X_B &= \begin{bmatrix}
+I_3 & 0 \\
+r \times & I_3
+\end{bmatrix} \begin{bmatrix}
+^B R_A^T & 0 \\
+0 & ^B R_A^T
+\end{bmatrix} = \begin{bmatrix}
+^B R_A^T & 0 \\
+r\times \space ^B R_A^T & ^B R_A^T
+\end{bmatrix}\\
+^A X_B^* &= {^A X_B}^{-T} = \begin{bmatrix}
+^B R_A^T & r\times \space ^B R_A^T \\
+0 & ^B R_A^T
+\end{bmatrix}
+\tag{41}
+\end{aligned}$$
+#### Spatial cross produce
+With the equation (8), we derive the $\dot{r_{ij}} = w \times r_{ij}$, we now define two new operator $\times$ and $\times^*$ for spatial vector which are required to satisfy the following equations:
+$$\begin{aligned}
+\dot{\hat{m}} &= \hat{v} \times \hat{m} \\
+\dot{\hat{f}} &= \hat{v} \times^* \hat{f}
+\tag{42}
+\end{aligned}$$
+We can deduce that the 6 × 6 matrices representing the operators $\hat{v} \times$ and $\hat{v}\times^∗$ in Plücker coordinates are:
+$$\begin{aligned}
+\hat{v} \times &= \begin{bmatrix}
+w \\
+v
+\end{bmatrix} \times = \begin{bmatrix}
+w \times & 0 \\
+v \times & w \times
+\end{bmatrix} \\
+\hat{v} \times^* &= \begin{bmatrix}
+w \\
+v
+\end{bmatrix} \times^* = \begin{bmatrix}
+w \times & v \times \\
+0 & w \times
+\end{bmatrix} = -(\hat{v} \times)^T
+\tag{43}
+\end{aligned}$$
+And that the spatial cross products of two coordinate vectors are:
+$$\begin{aligned}
+\hat{v} \times \hat{m} &= \begin{bmatrix}
+w \times & 0 \\
+v \times & w \times
+\end{bmatrix}
+\begin{bmatrix}
+m \\
+m_O
+\end{bmatrix} = \begin{bmatrix}
+w \times m \\
+v \times m + w \times m_O
+\end{bmatrix} \\
+\hat{v} \times^* \hat{f} &= \begin{bmatrix}
+w \times & v \times \\
+0 & w \times
+\end{bmatrix}
+\begin{bmatrix}
+f_O \\
+f
+\end{bmatrix} = \begin{bmatrix}
+w \times f_O + v \times f \\
+w \times f
+\end{bmatrix}
+\tag{44}
+\end{aligned}$$
+Various properties of these operators are listed in Table.
 
-
+$$
+\begin{array}{c|lcr}
+v \times^* = -v^T \\
+(\lambda v) \times = \lambda(v \times) & (\lambda v) \times^* = \lambda(v \times^*) \qquad (\lambda \space is \space a \space scalar) \\
+(u + v) \times = u \times + v \times & (u + v) \times^* = u \times^* + v \times^* \\
+(Xv) \times = X v\times X^{-1}  & (Xv) \times^* = X^* v\times^* (X^*)^{-1} \space (Plücker \space transform)\\
+u \times v = -v \times u \\
+(u \times v)\cdot = -v \cdot u \times^* & (u \times^* f)\cdot = -f \cdot u \times \\
+(u \times v)\times = u \times v \times - v \times u \times & (u \times v)\times^* = u \times^* v \times^* - v \times^* u \times^* \\
+\end{array}
+$$
+Now we can validate equation (36):
+$$\begin{aligned}
+\begin{bmatrix}
+\dot{L} \\
+\dot{P}
+\end{bmatrix} &= \begin{bmatrix}
+(\dot{I_c w}) \\
+(\dot{m I_3 v}) \\
+\end{bmatrix} = \begin{bmatrix}
+I_c \dot{w} + w \times I_c w \\
+m I_3 \dot{v} \\
+\end{bmatrix} = \Iota \dot{\hat{v}} + {\hat{v} \times}^* \Iota \hat{v} \\
+\Iota \dot{\hat{v}} + {\hat{v} \times}^* \Iota \hat{v}
+&= \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix}
+\begin{bmatrix}
+\dot{w} \\
+\dot{v}
+\end{bmatrix} + \begin{bmatrix}
+w \times & v \times \\
+0 & w \times
+\end{bmatrix}
+\begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix}
+\begin{bmatrix}
+w \\
+v
+\end{bmatrix} \\
+&=
+\begin{bmatrix}
+I_c \dot{w} \\
+m \dot{v}
+\end{bmatrix} +
+\begin{bmatrix}
+w \times I_c & mv \times \\
+0 & m w \times
+\end{bmatrix}
+\begin{bmatrix}
+w \\
+v
+\end{bmatrix} \\
+&= \begin{bmatrix}
+I_c \dot{w} + w \times I_c w \\
+m \dot{v} + mw \times v
+\end{bmatrix}
+\end{aligned}$$
+note $\dot{v} + w \times v = ?$. (TODO: prove it) \
+Table of Euclidean cross operator:
+$$
+\begin{array}{clcr}
+v \times &= -v^T \\
+(\lambda v) \times &= \lambda(v \times) \qquad (\lambda \space is \space a \space scalar) \\
+(u + v) \times &= u \times + v \times \\
+(Ev) \times &= E v\times E^{-1} \space (E \space is \space orthonormal)\\
+(u \times) v &= -(v \times) u \\
+(u \times v)\cdot &= u \cdot v \times \\
+(u \times v)\times &= u \times v \times - v \times u \times \\
+(u \times v)\times &= v u^T - u v^T \\
+u \times v \times &= v u^T - (u \cdot v)I_3 \\
+\end{array}
+$$
+For comparison, derivative of a 3D Euclidean vector ($u \in E^3$) in rotating coordinates is:
+$$\begin{aligned}
+u &= R (^Au) \\
+\frac{\mathrm{d}u}{\mathrm{d}t} &= \dot{R} (^A u) + R \frac{\mathrm{d}(^A u)}{\mathrm{d}t} \\
+\frac{\mathrm{d}u}{\mathrm{d}t} &= ([w_A]R) (^A u) + R \frac{\mathrm{d}(^A u)}{\mathrm{d}t} \\
+R^T (\frac{\mathrm{d}u}{\mathrm{d}t}) &= (R^T[w_A] R)(^A u) + \frac{\mathrm{d}(^A u)}{\mathrm{d}t} \\
+^A(\frac{\mathrm{d}u}{\mathrm{d}t}) &= \frac{\mathrm{d}(^A u)}{\mathrm{d}t} + \space^A w_A \times \space ^A u \\
+\end{aligned}$$
+where $w_A$ is the angular velocity of the coordinate frame and note $^Aw_A \times = (R^T w_A)\times = R^Tw_A\times (R^T)^{-1} = R^T[w_A]R$ by using Euclidean cross operator property. For spatial vector, the property is also hold:
+$$\begin{aligned}
+^A(\frac{\mathrm{d}\hat{m}}{\mathrm{d}t}) &= \frac{\mathrm{d}(^A \hat{m})}{\mathrm{d}t} + \space ^A\hat{v} \times \space ^A \hat{m} \\
+^A(\frac{\mathrm{d}\hat{f}}{\mathrm{d}t}) &= \frac{\mathrm{d}(^A \hat{f})}{\mathrm{d}t} + \space ^A\hat{v} \times^* \space ^A \hat{f}
+\end{aligned}$$
+And we can validate such as 3D Euclidean vector case:
+$$\begin{aligned}
+\hat{m} &= X(^A\hat{m}) \\
+\frac{\mathrm{d}\hat{m}}{\mathrm{d}t} &= \dot{X}(^A\hat{m}) + X \frac{\mathrm{d}(^A \hat{m})}{\mathrm{d}t} \\
+X^{-1}\frac{\mathrm{d}\hat{m}}{\mathrm{d}t} &= X^{-1}(\hat{v}_A \times X)(^A\hat{m}) + \frac{\mathrm{d}(^A \hat{m})}{\mathrm{d}t} \\
+^A(\frac{\mathrm{d}\hat{m}}{\mathrm{d}t}) &= \frac{\mathrm{d}(^A \hat{m})}{\mathrm{d}t} + X^{-1}(\hat{v}_A \times X)(^A\hat{m}) \\
+^A(\frac{\mathrm{d}\hat{m}}{\mathrm{d}t}) &= \frac{\mathrm{d}(^A \hat{m})}{\mathrm{d}t} + \space ^A\hat{v}_A \times \space ^A\hat{m}
+\end{aligned}$$
+note $^A\hat{v}_A \times = (X^{-1} \hat{v}_A) \times = X^{-1} \hat{v}_A \times X$.
+Now we can try to calculate the derivation of transform $^BX_A$:
+$$\begin{aligned}
+^B(\frac{\mathrm{d}m}{\mathrm{d}t}) &= \space ^B X_A \space^A(\frac{\mathrm{d}m}{\mathrm{d}t})\\
+^B(\frac{\mathrm{d}m}{\mathrm{d}t}) &= \frac{\mathrm{d}(^B m)}{\mathrm{d}t} + \space^B v_B \times \space^B m \\
+^A(\frac{\mathrm{d}m}{\mathrm{d}t}) &= \frac{\mathrm{d}(^A m)}{\mathrm{d}t} + \space^A v_A \times \space^A m \\
+\frac{\mathrm{d}(^B m)}{\mathrm{d}t} &= (\dot{^B X_A}) ^A m + \space ^B X_A \frac{\mathrm{d}(^A m)}{\mathrm{d}t} \\
+(\dot{^B X_A}) ^A m &= \frac{\mathrm{d}(^B m)}{\mathrm{d}t} - \space ^B X_A \frac{\mathrm{d}(^A m)}{\mathrm{d}t} \\
+&= \space ^B(\frac{\mathrm{d}m}{\mathrm{d}t}) - \space^B v_B \times \space^B m - \space ^B X_A(^A(\frac{\mathrm{d}m}{\mathrm{d}t}) - \space^A v_A \times \space^A m) \\
+&= \space^B(\frac{\mathrm{d}m}{\mathrm{d}t}) - \space ^B X_A \space ^A(\frac{\mathrm{d}m}{\mathrm{d}t}) -\space^B v_B \times (^B X_A \space^A m_A) + \space ^B X_A(^A v_A \times \space^A m) \\
+&= \space 0 + \space ^B X_A(^A v_A \times \space^A m) - \space^B v_B \times (^B X_A \space^A m_A) \\
+&= (^B X_A \space ^A v_A \times - \space^B v_B \times \space^B X_A)^A m \\
+\dot{^B X_A} &= \space^B X_A \space ^A v_A \times - \space^B v_B \times \space^B X_A \\
+&= \space ^B(v_A - v_B) \times \space ^B X_A
+\end{aligned}$$
 ### Controller
 #### LQR
 
