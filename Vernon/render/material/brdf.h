@@ -1,6 +1,8 @@
 #ifndef BRDF_H
 #define BRDF_H
 
+#include "macro.h"
+
 #include <eigen3/Eigen/Eigen>
 
 namespace Vernon {

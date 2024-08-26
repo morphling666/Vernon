@@ -2,6 +2,7 @@
 #define ENV_H
 
 #include <string>
+#include <memory>
 
 namespace Vernon {
 namespace ECS {
