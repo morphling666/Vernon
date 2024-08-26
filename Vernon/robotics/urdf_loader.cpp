@@ -199,8 +199,7 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
         skeleton.addLink(link);
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
-        std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint =
-            std::make_shared<PhysicsEngine::Kinematics::Joint>(it->first);
+        std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint;
         if (it->second.type == "fixed") {
             joint = std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
         } else if (it->second.type == "continuous") {

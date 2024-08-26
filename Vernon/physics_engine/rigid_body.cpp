@@ -5,13 +5,12 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-RigidBody::RigidBody() : _mass(10.0) {
+RigidBody::RigidBody() : PhysicsMaterial(PhysicsMaterialType::RigidBody), _mass(10.0) {
     externel_force.setZero();
     externel_torque.setZero();
     linear_velocity.setZero();
     angular_velocity.setZero();
     addGraviton(Eigen::Vector3f(0, -1, 0));
-    _type = RIGID_BODY;
 }
 
 RigidBody::RigidBody(const RigidBodyStatus &status) : RigidBody() { init_status = status; }
