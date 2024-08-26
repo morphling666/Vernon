@@ -3,6 +3,7 @@
 
 #include "texture.h"
 #include "utils/resource.h"
+#include <optional>
 
 namespace Vernon {
 namespace Render {

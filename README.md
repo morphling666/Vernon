@@ -17,7 +17,7 @@ Below is some examples of current functionality like generating UV, modeling Pik
 ### Install the tools
 first make sure you have install qt6 opensource version. Use vcpkg to install package
 ```
-$ vcpkg install eigen opencv jsoncpp tinyxml2
+$ vcpkg install eigen opencv glew glfw3
 ```
 cmake:
 ```
@@ -33,17 +33,11 @@ $ ./setup.bat build
 ### Install the tools
 first make sure you have install qt6 opensource version.
 ```
-$ brew install eigen opencv jsoncpp tinyxml2
+$ brew install eigen opencv glfw
 ```
 
 ### Download Qt Creator
-you can use qmake build system or cmake build system
-qmake:
-```
-$ qmake Vernon.pro
-$ make -j4
-```
-cmake:
+you can use cmake to build system:
 ```
 $ mkdir build && cd build
 $ cmake ..
@@ -52,12 +46,12 @@ $ make -j4
 
 
 ### Generate binary and run
-qmake build binary path
-```
-$ ./bin/Vernon.app/Contents/MacOS/Vernon
-```
-cmake build binary path
+macos cmake build binary path
 ```
 $ ./build/Vernon.app/Contents/MacOS/Vernon
 ```
 
+windows cmake build binary path
+```
+$ ./build/applications/robot_simulator/Release/Editor
+```
