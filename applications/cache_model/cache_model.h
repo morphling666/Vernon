@@ -169,9 +169,11 @@ public:
         tensor_map[tensor.name] = tensor;
         tensor_in_cache[tensor.name] = tensor.cache_blocks(tensor.shape, _time_stamp);
         tensor_in_cache[tensor.name][0].weight = hit_bytes / tensor.tensor_bytes();
-        _cur_bytes += hit_bytes;
-        LRUTensorPos pos = lru_list.insert(lru_list.end(), CacheBlockInfo{tensor.name, 0, tensor.shape});
-        lru_pos[CacheBlockInfo{tensor.name, 0, tensor.shape}] = pos;
+        if (hit_bytes > 0) {
+            _cur_bytes += hit_bytes;
+            LRUTensorPos pos = lru_list.insert(lru_list.end(), CacheBlockInfo{tensor.name, 0, tensor.shape});
+            lru_pos[CacheBlockInfo{tensor.name, 0, tensor.shape}] = pos;
+        }
     }
     /// \brief judge whether cache block should be more fine grained
     bool should_subdivide(const TensorBlock &tensor, const TensorShape &tile_shape) const {
@@ -181,10 +183,45 @@ public:
     /// \param tensor_name: accessed tensor name
     /// \param tile_shape: accessed with tile shape
     void access_with_tile_shape(const std::string &tensor_name, const TensorShape &tile_shape);
+    /// \brief force change the cache block size
+    /// \param tensor_name: accessed tensor name
+    /// \param tile_shape: accessed with tile shape
+    void projection_to_tile_shape(const std::string &tensor_name, const TensorShape &tile_shape);
 
     void deallocate_tensor(const std::string &tensor_name) {
         tensor_map.erase(tensor_name);
         tensor_in_cache.erase(tensor_name);
+    }
+    void load(const std::string &tensor_name, const TensorShape &tile_size, const TensorIndex &coord, double ts) {
+        std::vector<CoveredSpace> cache_blocks = covered_cache_blocks(tensor_in_cache[tensor_name], tile_size, coord);
+        double read_miss = 0;
+        double read_hit = 0;
+        double cur_ts = ts;
+        if (ts < 0) {
+            cur_ts = _time_stamp;
+            _time_stamp += 1;
+        }
+
+        for (auto &cb : cache_blocks) {
+            // update lru list
+            CacheBlockInfo blk_info{tensor_name, cb.block_id, tensor_in_cache[tensor_name][cb.block_id].shape};
+            CacheBlock &cache_block = tensor_in_cache[tensor_name][cb.block_id];
+            if (lru_pos.count(blk_info)) {
+                auto pos = lru_pos[blk_info];
+                lru_list.erase(pos);
+            }
+            lru_list.push_front(blk_info);
+            lru_pos[blk_info] = lru_list.begin();
+            // update covered cache block
+            size_t extent_bytes = cb.extent_dim.prod() * format_bytes(tensor_map[tensor_name].data_type);
+            read_miss += (1.0 - cache_block.weight) * extent_bytes;
+            read_hit += cache_block.weight * extent_bytes;
+            size_t cache_full_bytes = cache_block.tensor_bytes();
+            cache_block.weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) / cache_full_bytes;
+            cache_block.time_stamp += 1;
+        }
+        _cur_bytes += read_miss;
+        Utils::println("read miss={}, read_hit={}", read_miss, read_hit);
     }
     void load(const std::string &tensor_name, const TensorShape &tile_size, const TensorIndex &coord) {
         // update grid, lru and dirty blocks

@@ -42,7 +42,10 @@ public:
     void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
     void regionSelection(ViewField &region, SurfaceRelation &relation,
                          std::function<bool(SurfaceRelationType)> filter) override;
-
+    template<typename PMaterial>
+    PMaterial *physicsMaterial() const {
+        return dynamic_cast<PMaterial *>(physics_material.get());
+    }
 protected:
     std::vector<std::shared_ptr<Primitive>> _primitives;
     // Utils::Container<std::shared_ptr<Primitive>> _primitives;
