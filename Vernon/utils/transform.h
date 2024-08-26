@@ -670,7 +670,7 @@ public:
             Eigen::Matrix3<T> rot_to_world = ref_frame.getWorldRotation();
             Eigen::Matrix3<T> final = rot_to_world * rotation * rot_to_world.transpose();
             Eigen::Matrix3<T> world_axis = final * _frame.axis();
-            Eigen::Matrix3<T> orth = Utils::GramSchmidtProcess(world_axis);
+            Eigen::Matrix3<T> orth = Utils::GramSchmidtProcess<T, 3>(world_axis);
             // update world axis
             _frame.axis() = orth;
             Eigen::Vector3<T> world_axis_x = orth.col(0);
@@ -741,7 +741,7 @@ public:
             world_axis.col(0) = world_axis_x;
             world_axis.col(1) = world_axis_y;
             world_axis.col(2) = world_axis_z;
-            Eigen::Matrix3<T> orth = Utils::GramSchmidtProcess(world_axis);
+            Eigen::Matrix3<T> orth = Utils::GramSchmidtProcess<T, 3>(world_axis);
             // update world axis
             _frame.axis() = orth;
             // update local axis

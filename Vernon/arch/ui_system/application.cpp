@@ -44,6 +44,9 @@ Application::Application(const std::string name, int width, int height)
         style.WindowRounding = 0.0f;
         style.Colors[ImGuiCol_WindowBg].w = 1.0f;
     }
+    // Setup Platform/Renderer backends
+    ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
+    ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
     // Load Fonts
     // - If no fonts are loaded, dear imgui will use the default font. You can also load multiple fonts and use
     // ImGui::PushFont()/PopFont() to select them.
@@ -88,9 +91,6 @@ void RenderText(const ImVec2 &pos, const char *text) {
 void Application::addUILoader(std::function<void()> ui_loader) { ui_elem_loader = ui_loader; }
 
 void Application::run() {
-    // Setup Platform/Renderer backends
-    ImGui_ImplGlfw_InitForOpenGL(main_window->window(), true);
-    ImGui_ImplOpenGL3_Init(main_window->glslVersion().c_str());
     while (!main_window->shouldClose()) {
         // Poll and handle events (inputs, window resize, etc.)
         // You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your
