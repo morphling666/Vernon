@@ -19,7 +19,10 @@
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <GLES2/gl2.h>
 #endif
-//#include "arch/ui_system/window.h"
+
+#if defined(WIN32)
+#include <GL/glew.h>
+#endif
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 #endif

@@ -7,7 +7,7 @@ if "%1" == "clean" (
     cd build
     cmake ..
     cd ..
-    msbuild /t:build /m:4 /p:Configuration=Release /p:Platform=x64 /p:AdditionalOptions="/bigobj" build/Vernon.sln
+    msbuild /t:Editor /m:4 /p:Configuration=Release /p:Platform=x64 /p:AdditionalOptions="/bigobj" build/Vernon.sln
 ) else (
     echo Invalid parameter. Usage: script.bat clean | all
 )
