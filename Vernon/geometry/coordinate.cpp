@@ -456,7 +456,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
         coord.col(0) = coord_x;
         coord.col(1) = coord_y;
         coord.col(2) = coord_z;
-        coord = Utils::GramSchmidtProcess(coord);
+        coord = Utils::GramSchmidtProcess<float, 3>(coord);
         coord_x = coord.col(0);
         coord_y = coord.col(1);
         coord_z = coord.col(2);
