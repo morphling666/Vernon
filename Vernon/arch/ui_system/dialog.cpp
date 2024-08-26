@@ -23,7 +23,7 @@ void FileDialog::begin() {
         child_path[current_dir].insert(sub_path);
         parent_path[sub_path] = current_dir;
         if (path.is_directory()) {
-            if (ImGui::Button((const char *)(path.path().filename().c_str()))) {
+            if (ImGui::Button(path.path().filename().string().c_str())) {
                 // dir
                 current_dir = sub_path;
             }
@@ -31,7 +31,7 @@ void FileDialog::begin() {
             // match file suffix
             for (auto &suffix : suffixes) {
                 if (path.path().extension() == suffix) {
-                    if (ImGui::Button((const char *)(path.path().filename().c_str()))) {
+                    if (ImGui::Button(path.path().filename().string().c_str())) {
                         // matched file
                         selected_path = sub_path;
                         if (select_file_handler) {
