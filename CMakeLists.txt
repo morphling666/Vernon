@@ -31,24 +31,26 @@ include_directories(Vernon/external/tinyxml2)
 include_directories(Vernon/external/jsoncpp/include)
 include_directories(binding/rust/vernon/target/cxxbridge)
 
+
 find_package(OpenCV 4 REQUIRED)
 # Find the GTest package
-find_package(GTest REQUIRED)
+find_package(GTest CONFIG REQUIRED)
+find_package(glfw3 CONFIG REQUIRED)
 
 if (WIN32)
-    set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64;venv\\Scripts")
+    find_package(OpenGL REQUIRED)
+    find_package(GLEW REQUIRED)
+    # set (CMAKE_PREFIX_PATH "C:\\Qt\\6.4.0\\msvc2019_64;venv\\Scripts")
     include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
     link_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\lib)
+    include_directories(${OPENGL_INCLUDE_DIR})
+    include_directories(${GLEW_INCLUDE_DIRS})
 elseif(APPLE)
     include_directories(/usr/local/include)
     include_directories(${OpenCV_INCLUDE_DIRS})
-    # include_directories(/usr/local/Cellar/jsoncpp/1.9.5/include)
-    # include_directories(/usr/local/Cellar/tinyxml2/10.0.0/include)
 
     link_directories(/usr/local/lib)
     link_directories(/usr/local/Cellar/opencv/4.9.0_4/lib)
-    # link_directories(/usr/local/Cellar/jsoncpp/1.9.5/lib)
-    # link_directories(/usr/local/Cellar/tinyxml2/10.0.0/lib)
     if (NOT ${EDITOR})
         find_library(OpenGLLIB OpenGL)
         find_library(CocoaLIB Cocoa)
@@ -78,8 +80,6 @@ add_subdirectory(Vernon/external/jsoncpp)
 
 file(GLOB BASE_SOURCES Vernon/scene/*.cpp Vernon/reflection/*.cpp Vernon/env.cpp Vernon/animation/*.cpp
     Vernon/stroke/stroke.cpp Vernon/procedual_generator/*.cpp Vernon/utils/*.cpp Vernon/logger/*.cpp)
-add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-# add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
 
 if (${EDITOR})
     set(CMAKE_AUTOUIC ON)
@@ -124,18 +124,23 @@ if (${EDITOR})
 endif()
 
 if (WIN32)
-    target_link_libraries(VCore PRIVATE jsoncpp tinyxml2 opencv_calib3d4 opencv_core4 opencv_dnn4
-                        opencv_features2d4 opencv_flann4 opencv_highgui4 opencv_imgcodecs4
-                        opencv_imgproc4 opencv_ml4 opencv_objdetect4 opencv_photo4
-                        opencv_stitching4 opencv_video4 opencv_videoio4
+    # include(GenerateExportHeader)
+    # generate_export_header(VCore)
+    # generate static lib on windows now
+    # TODO: modify code to support dynamic lib
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
+    target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} glew32 glfw
     )
+    message("${OPENGL_LIBRARIES}")
+    message("${GLEW_LIBRARIES}")
     # set_target_properties(Vernon PROPERTIES WIN32_EXECUTABLE TRUE)
-    set_target_properties(VCore PROPERTIES
-        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
-        WIN64 ON
-        VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
-    )
+    # set_target_properties(VCore PROPERTIES
+    #    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+    #    WIN64 ON
+    #    VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
+    # )
 elseif(APPLE)
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
     target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
@@ -153,8 +158,8 @@ add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
 add_custom_target(lib DEPENDS VCore jsoncpp_lib jsoncpp_static jsoncpp_object)
-add_custom_target(game DEPENDS Game)
-add_custom_target(editor DEPENDS Editor)
+add_custom_target(vgame DEPENDS Game)
+add_custom_target(veditor DEPENDS Editor)
 add_custom_target(cache_model DEPENDS CacheModel)
 
 enable_testing()

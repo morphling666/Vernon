@@ -113,7 +113,7 @@ void Scene::removeObjectById(ObjectId object_id) {
         // object_id_manager.deallocateID(index);
         // hierarchy.deleteNode(object_id);
         // current_object_ids.erase(index);
-        Utils::print("delete object id={}\n", index);
+        Utils::print("delete object id={}\n", object_id);
     }
 }
 
