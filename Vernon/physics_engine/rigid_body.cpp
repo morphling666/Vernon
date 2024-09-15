@@ -5,7 +5,8 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-RigidBody::RigidBody() : PhysicsMaterial(PhysicsMaterialType::RigidBody), _mass(10.0) {
+RigidBody::RigidBody() : PhysicsMaterial(PhysicsMaterialType::RigidBody), _mass(0.0) {
+    _inertia.setZero();
     externel_force.setZero();
     externel_torque.setZero();
     linear_velocity.setZero();

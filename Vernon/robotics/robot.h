@@ -23,8 +23,8 @@ public:
     const std::string &name() const { return _skeleton.name(); }
     int degreeOfFreedom() const { return _skeleton.degreeOfFreedom(); }
     void addToScene(Scene *scene);
-    void setStateVector(const Eigen::VectorXf &x);
-    void setJointForce(const Eigen::VectorXf &tau);
+    void setStateVector(const Eigen::VectorXd &x);
+    void setJointForce(const Eigen::VectorXd &tau);
     void attachController(const std::shared_ptr<Controller> &controller);
     // [q, q_dot]
     Eigen::VectorXd &stateVector() { return state_vector; }
@@ -32,8 +32,6 @@ public:
     Eigen::VectorXd &inputVector() { return input_vector; }
     PhysicsEngine::Kinematics::Skeleton &skeleton() { return _skeleton; }
     PhysicsEngine::MultiBody *getMulltibody() { return multibody.get(); }
-    void render(Scene *scene);
-    void step(float delta_t);
 
 protected:
     Eigen::VectorXd state_vector;
