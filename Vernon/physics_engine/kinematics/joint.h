@@ -17,7 +17,8 @@ enum class JointType {
     CylindricalJoint,
     UniversalJoint,
     SphericalJoint,
-    FloatingJoint };
+    FloatingJoint
+};
 
 class VernonLink;
 
@@ -55,9 +56,12 @@ public:
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
         : Joint(name, JointType::PrismaticJoint, 1), direction(dir), origin(pos) {}
     void setAxis(const Eigen::Vector3f &axis) { direction = axis; }
-    Eigen::Vector3f axis() const { return direction; }
+    double &damping() { return _damping; }
+    double damping() const { return _damping; }
+    const Eigen::Vector3f &axis() const { return direction; }
 
 protected:
+    double _damping;
     Eigen::Vector3f direction;
     Eigen::Vector3f origin;
 };
@@ -68,15 +72,18 @@ public:
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
         : Joint(name, JointType::RevolauteJoint, 1), _axis(axis), origin(pos) {}
     void setAxis(const Eigen::Vector3f &axis) { _axis = axis; }
-    Eigen::Vector3f axis() const { return _axis; }
+    double &friction() { return _friction; }
+    double friction() const { return _friction; }
+    const Eigen::Vector3f &axis() const { return _axis; }
 
 protected:
     Eigen::Vector3f _axis;
     Eigen::Vector3f origin;
 
 private:
-    double lower_limit;
-    double upper_limit;
+    double _friction = 0;
+    double lower_limit = 0;
+    double upper_limit = 0;
 };
 
 class ContinousJoint : public RevolauteJoint {
@@ -101,7 +108,7 @@ protected:
 
 class SphericalJoint : public Joint {
 public:
-    SphericalJoint(const std::string &name): Joint(name, JointType::SphericalJoint, 3) {}
+    SphericalJoint(const std::string &name) : Joint(name, JointType::SphericalJoint, 3) {}
 };
 
 class Actuator {
