@@ -80,6 +80,14 @@ Application::Application(const std::string name, int width, int height)
     assets_manager.init();
 }
 
+void Application::setupIniConfig(const IniConfig &ini_config) {
+    _ini_config = ini_config;
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = _ini_config.ini_path.c_str();
+    if (_ini_config.save_rate > 0)
+        io.IniSavingRate = _ini_config.save_rate;
+}
+
 int Application::width() const { return main_window->width(); }
 
 int Application::height() const { return main_window->height(); }

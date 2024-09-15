@@ -36,6 +36,7 @@ find_package(OpenCV 4 REQUIRED)
 # Find the GTest package
 find_package(GTest CONFIG REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
+find_package(Eigen3 REQUIRED)
 
 if (WIN32)
     find_package(OpenGL REQUIRED)
@@ -46,11 +47,13 @@ if (WIN32)
     include_directories(${OPENGL_INCLUDE_DIR})
     include_directories(${GLEW_INCLUDE_DIRS})
 elseif(APPLE)
-    include_directories(/usr/local/include)
+    include_directories(${EIGEN3_INCLUDE_DIR})
     include_directories(${OpenCV_INCLUDE_DIRS})
 
-    link_directories(/usr/local/lib)
-    link_directories(/usr/local/Cellar/opencv/4.9.0_4/lib)
+    link_directories(${OpenCV_LINK_DIRS})
+    link_directories(${CMAKE_CURRENT_SOURCE_DIR}/build/Vernon/external/jsoncpp/src/lib_json)
+    link_directories(${CMAKE_CURRENT_SOURCE_DIR}/build/Vernon/external/tinyxml2)
+
     if (NOT ${EDITOR})
         find_library(OpenGLLIB OpenGL)
         find_library(CocoaLIB Cocoa)
@@ -129,7 +132,7 @@ if (WIN32)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} glew32 glfw
+    target_link_libraries(VCore PUBLIC jsoncpp tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} glfw
     )
     message("${OPENGL_LIBRARIES}")
     message("${GLEW_LIBRARIES}")
@@ -157,9 +160,9 @@ add_subdirectory(applications/robot_simulator)
 add_subdirectory(applications/cache_model)
 
 # create target for Makefile, eg. make lib, make game and etc.
-add_custom_target(lib DEPENDS VCore jsoncpp_lib jsoncpp_static jsoncpp_object)
-add_custom_target(vgame DEPENDS Game)
-add_custom_target(veditor DEPENDS Editor)
+add_custom_target(lib DEPENDS VCore jsoncpp_lib jsoncpp_static tinyxml2)
+add_custom_target(vgame DEPENDS lib Game)
+add_custom_target(veditor DEPENDS lib Editor)
 add_custom_target(cache_model DEPENDS CacheModel)
 
 enable_testing()

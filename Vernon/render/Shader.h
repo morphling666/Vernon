@@ -2,9 +2,9 @@
 #define SHADER_H
 
 #include "backends/OpenGL/opengl_impl.h"
-#include <unordered_set>
-#include <unordered_map>
 #include <optional>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace Vernon {
 namespace Render {

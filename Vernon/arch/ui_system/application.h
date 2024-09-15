@@ -12,6 +12,11 @@
 #include <unordered_set>
 namespace Vernon {
 
+struct IniConfig {
+    std::string ini_path;
+    float save_rate = -1;
+};
+
 class Application {
 public:
     friend class UIElement;
@@ -27,6 +32,8 @@ public:
     Application(const std::string name, int width, int height);
     void addUILoader(std::function<void()> ui_loader);
     void reloadToggle() { reload = ~reload; }
+    /// \brief specific the .ini file path and saving rate, ensure call this function before void run().
+    void setupIniConfig(const IniConfig &ini_config);
     /// \brief if window_handle equal to -1, it build dock space on main glfw window
     UIElementHandle buildDockSpace(UIElementHandle window_handle = -1) {
         return buildElement(std::make_shared<DockSpace>());
@@ -115,6 +122,7 @@ private:
     std::function<void()> present_pass;
     std::atomic<bool> reload;
     Eigen::Vector2f _dpi;
+    IniConfig _ini_config;
 };
 
 } // namespace Vernon
