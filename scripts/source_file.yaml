@@ -109,11 +109,17 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/quick_hull.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/GJK.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/base.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/box.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/collider.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/sphere_collider.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/spatial_hashing.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/common.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/implicit_surface.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/capsule.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/view_field.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/convex_hull.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/boundbox.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/bound.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.h
@@ -311,6 +317,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/urdf_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/controller.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/linear_quadratic_regulator.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/pid_controller.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/sdf_loader.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/robot.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/urdf_loader.cpp
