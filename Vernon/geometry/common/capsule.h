@@ -12,23 +12,23 @@
 namespace Vernon {
 namespace Geometry {
 
-template <typename T, int DIM> class CapsuleCollider : public Utils::Transform<T> {
+template <typename T, int DIM> class CapsuleCollider : public BoundTrait<T, DIM> {
 public:
     CapsuleCollider(const Eigen::Vector<T, DIM> &start, const Eigen::Vector<T, DIM> &end, T radius)
-        : Utils::Transform<T>(), _capsule{start, end, radius} {}
+        : BoundTrait<T, DIM>(), _capsule{start, end, radius} {}
 
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
         T epislon = 1e-8;
 
-        LineSegment<T, DIM> line1{_capsule.start_point, _capsule.end_point};
-        LineSegment<T, DIM> line2{collider._capsule.start_point, collider._capsule.end_point};
+        LineSegment<T, DIM> line1(_capsule.start_point, _capsule.end_point);
+        LineSegment<T, DIM> line2(collider._capsule.start_point, collider._capsule.end_point);
         // return closest1, closest2
         LineSegment<T, DIM> ps = line1.closestPointsBetweenSegments(line2);
 
-        const Eigen::Vector<T, DIM> &closest1 = ps.endpoint1;
-        const Eigen::Vector<T, DIM> &closest2 = ps.endpoint2;
+        const Eigen::Vector<T, DIM> &closest1 = ps.vertex(0);
+        const Eigen::Vector<T, DIM> &closest2 = ps.vertex(1);
         // Calculate the vector between closest points and distance
         Eigen::Vector<T, DIM> diff = closest2 - closest1;
         // std::cout<<"c1="<<closest1<<",c2="<<closest2<<std::endl;
@@ -46,7 +46,7 @@ public:
                 // line segment intersection
                 if (line1.parallel(line2)) {
                     // choose any vector pependular to capsule middle line
-                    Eigen::Vector<T, DIM> p = line1.endpoint1 - line1.endpoint2;
+                    Eigen::Vector<T, DIM> p = line1.vertex(0) - line1.vertex(1);
                     int i;
                     for (i = 0; i < DIM; ++i) {
                         if (std::abs(p(i)) > 1e-4)
@@ -59,7 +59,7 @@ public:
                     diff_norm = diff_norm.normalized();
                 } else {
                     diff_norm =
-                        (line1.endpoint1 - line1.endpoint2).cross(line2.endpoint1 - line2.endpoint2).normalized();
+                        (line1.vertex(0) - line1.vertex(1)).cross(line2.vertex(0) - line2.vertex(1)).normalized();
                 }
             }
             ct.normal = diff_norm;
@@ -82,7 +82,7 @@ public:
         T penetration = std::numeric_limits<T>::max();
         T epislon = 1e-8;
 
-        LineSegment<T, DIM> line1{_capsule.start_point, _capsule.end_point};
+        LineSegment<T, DIM> line1(_capsule.start_point, _capsule.end_point);
         // return closest1, closest2
         Eigen::Vector<T, DIM> closest1 = line1.closestPointToSegment(collider.center());
         Eigen::Vector<T, DIM> closest2 = collider.center();
@@ -102,7 +102,7 @@ public:
             if (diff.isZero(epislon)) {
                 // line segment intersection point
                 // choose any vector pependular to capsule middle line
-                Eigen::Vector<T, DIM> p = line1.endpoint1 - line1.endpoint2;
+                Eigen::Vector<T, DIM> p = line1.vertex(0) - line1.vertex(1);
                 int i;
                 for (i = 0; i < DIM; ++i) {
                     if (std::abs(p(i)) > 1e-4)
@@ -131,7 +131,7 @@ public:
     }
     CollisionResult<T, DIM> collisionDetection(const BoxCollider<T, DIM> &collider) const {
         CollisionResult<T, DIM> result;
-        LineSegment<T, DIM> line{_capsule.start_point, _capsule.end_point};
+        LineSegment<T, DIM> line(_capsule.start_point, _capsule.end_point);
         Eigen::Vector<T, DIM> segment_point = line.closestPointToSegment(collider.center());
         Eigen::Vector<T, DIM> obb_point = collider.closestPointToBox(segment_point);
 
@@ -164,9 +164,9 @@ public:
         return result;
     }
     T radius() const { return _capsule.radius; }
+    void buildBounds() {}
 
-private:
-    Bounds<T, DIM> _bounds;
+protected:
     Capsule<T, DIM> _capsule;
 };
 
@@ -190,13 +190,59 @@ CollisionResult<T, DIM> BoxCollider<T, DIM>::collisionDetection(const CapsuleCol
     return result;
 }
 
-template <typename T> using CapsuleCollider3 = CapsuleCollider<T, 3>;
-template <typename T> using CapsuleCollider2 = CapsuleCollider<T, 2>;
+/// \brief support 3d transform
+template <typename T> class CapsuleCollider3 : public CapsuleCollider<T, 3>, public Utils::Transform<T> {
+public:
+    CapsuleCollider3(Eigen::Vector3<T> start, Eigen::Vector3<T> end, T radius)
+        : CapsuleCollider<T, 3>(std::move(start), std::move(end), radius), Utils::Transform<T>() {
+        Eigen::Vector3<T> n =
+            (CapsuleCollider<T, 3>::_capsule.end_point - CapsuleCollider<T, 3>::_capsule.start_point).normalized();
+        Eigen::Vector3<T> center =
+            (CapsuleCollider<T, 3>::_capsule.start_point + CapsuleCollider<T, 3>::_capsule.end_point) / 2;
+        Eigen::Vector3<T> t, b;
+        getTBFromN<T>(n, t, b);
+        Eigen::Matrix3<T> orient;
+        orient.col(0) = t.normalized();
+        orient.col(1) = b.normalized();
+        orient.col(2) = n;
+        Utils::Transform<T>::_frame = Utils::Frame<T>(center, orient);
+    }
+
+protected:
+    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame<T> &ref_frame) override {
+        Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+        CapsuleCollider<T, 3>::_capsule.start_point += world_offset;
+        CapsuleCollider<T, 3>::_capsule.end_point += world_offset;
+        CapsuleCollider<T, 3>::buildBounds();
+    }
+    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame<T> &ref_frame) override {
+        // scale should be same, if not, it will never be capsule
+        T factor = scale_factor.norm();
+        Eigen::Vector3<T> local_start =
+            factor * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::_capsule.start_point);
+        Eigen::Vector3<T> local_end =
+            factor * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::_capsule.end_point);
+        CapsuleCollider<T, 3>::_capsule.start_point = ref_frame.mapFromLocalToWorldPosition(local_start);
+        CapsuleCollider<T, 3>::_capsule.end_point = ref_frame.mapFromLocalToWorldPosition(local_end);
+        CapsuleCollider<T, 3>::_capsule.radius *= factor;
+        CapsuleCollider<T, 3>::buildBounds();
+    }
+    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame<T> &ref_frame) override {
+        Eigen::Vector3<T> local_start =
+            rotation * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::_capsule.start_point);
+        Eigen::Vector3<T> local_end =
+            rotation * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::_capsule.end_point);
+        CapsuleCollider<T, 3>::_capsule.start_point = ref_frame.mapFromLocalToWorldPosition(local_start);
+        CapsuleCollider<T, 3>::_capsule.end_point = ref_frame.mapFromLocalToWorldPosition(local_end);
+        CapsuleCollider<T, 3>::buildBounds();
+    }
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans, const Utils::Frame<T> &ref_frame) override {
+        // no implement because maybe lead to no more capsule
+    }
+};
+
 using CapsuleCollider3f = CapsuleCollider3<float>;
 using CapsuleCollider3d = CapsuleCollider3<double>;
-
-using CapsuleCollider2f = CapsuleCollider2<float>;
-using CapsuleCollider2d = CapsuleCollider2<double>;
 
 } // namespace Geometry
 } // namespace Vernon

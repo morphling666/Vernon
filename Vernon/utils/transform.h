@@ -562,7 +562,7 @@ public:
         _axis << 1, 0, 0, 0, 1, 0, 0, 0, 1;
         local_axis = _axis;
     }
-    Frame(const Eigen::Vector3<T> &o, const Eigen::Matrix3<T> &axis_matrix)
+    Frame(const Eigen::Vector3<T> &o, const Eigen::Matrix3<T> &axis_matrix = Eigen::Matrix3<T>::Identity())
         : _origin(o), local_origin(o), _axis(axis_matrix), local_axis(axis_matrix) {}
     Frame(const Eigen::Vector3<T> &o, const Eigen::Vector3<T> &x, const Eigen::Vector3<T> &y,
           const Eigen::Vector3<T> &z)
@@ -791,10 +791,10 @@ public:
     }
 
 protected:
-    virtual void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Frame<T> &ref_frame = Frame<T>{}) {}
-    virtual void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Frame<T> &ref_frame) {}
-    virtual void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Frame<T> &ref_frame) {}
-    virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame<T> &ref_frame) {}
+    virtual void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Frame<T> &ref_frame) {}
+    virtual void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Frame<T> &ref_frame) {}
+    virtual void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Frame<T> &ref_frame) {}
+    virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans, const Utils::Frame<T> &ref_frame) {}
     void updateFrameLocal() {
         for (auto &child : MultiwayTree<Transform<T>>::_children) {
             child->frame().localOrigin() = _frame.mapFromWorldToLocalPosition(child->frame().origin());

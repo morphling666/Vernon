@@ -142,7 +142,10 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/half_edge.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/tetrahedral_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/triangle_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/spatial_hashing_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/collider_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/ddg_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/bound_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/gjk_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/quick_hull_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/marching_cubes.cpp
