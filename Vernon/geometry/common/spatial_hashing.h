@@ -1,46 +1,16 @@
 #ifndef SPATIAL_HASHING_H
 #define SPATIAL_HASHING_H
 
+#include "bound.h"
 #include <eigen3/Eigen/Eigen>
 #include <unordered_map>
 #include <unordered_set>
 
-#include "boundbox.h"
+// #include "boundbox.h"
 
 namespace Vernon {
 
-class IntersectionHelper {
-public:
-    template <typename T, int DIM>
-    static bool intersect(const Geometry::SphereBoundBox<T, DIM> &sbb, const Geometry::BoundBox<T, DIM> &aabb) {
-        T sq_dist = 0.0;
-        for (int i = 0; i < DIM; i++) {
-            // for each axis count any excess distance outside box extents
-            T v = sbb.centroid[i];
-            if (v < aabb.minVertex(i))
-                sq_dist += (aabb.minVertex[i] - v) * (aabb.minVertex[i] - v);
-            if (v > aabb.maxVertex(i))
-                sq_dist += (v - aabb.maxVertex(i)) * (v - aabb.maxVertex(i));
-        }
-        // Sphere and AABB intersect if the (squared) distance between them is
-        // less than the (squared) sphere radius.
-        return sq_dist <= sbb.radius() * sbb.radius();
-    }
-    template <typename T, int DIM>
-    static bool intersect(const Geometry::BoundBox<T, DIM> &aabb1, const Geometry::BoundBox<T, DIM> &aabb2) {
-        bool res = true;
-        for (int i = 0; i < DIM; ++i) {
-            res = res && (aabb1.minVertex(i) <= aabb2.maxVertex(i) && aabb1.maxVertex(i) >= aabb2.minVertex(i));
-        }
-        return res;
-    }
-    template <typename T, int DIM>
-    static bool intersect(const Geometry::SphereBoundBox<T, DIM> &sbb1, const Geometry::SphereBoundBox<T, DIM> &sbb2) {
-        return (sbb1.centroid - sbb2.centroid).norm() < (sbb1.radius() + sbb2.radius());
-    }
-};
-
-template <int DIM = 2> struct GridIndexHash {
+template <int DIM> struct GridIndexHash {
     std::size_t operator()(const Eigen::Vector<int, DIM> &v) const {
         std::size_t hash_val = 0;
         for (int i = 0; i < DIM; ++i) {
@@ -50,63 +20,98 @@ template <int DIM = 2> struct GridIndexHash {
     }
 };
 
-template <typename T, typename ObjType, int DIM = 2> class SpatialHashing {
-    using GridIndex = Eigen::Vector<int, DIM>;
-    using Grid = Eigen::Vector<T, DIM>;
+enum class CellType { HCell, PCell };
 
+struct CellHashing {
+    size_t hash;
+    int obj_id;
+    CellType type;
+};
+
+struct UnorderedPair {
+    struct Hash {
+        std::size_t operator()(const UnorderedPair &p) const {
+            std::size_t hash_val = 0;
+            hash_val ^= std::hash<int>()(p.u);
+            hash_val ^= std::hash<int>()(p.v);
+            return hash_val;
+        }
+    };
+    bool operator==(const UnorderedPair &pair) const {
+        return (u == pair.u && v == pair.v) || (u == pair.v && v == pair.u);
+    }
+    int u, v;
+};
+
+template <int DIM> using GridIndex = Eigen::Vector<int, DIM>;
+template <typename T, int DIM> using Grid = Eigen::Vector<T, DIM>;
+
+template <typename T, int DIM, typename InternalT> class SpatialHashing {
 public:
-    SpatialHashing() : pass_num(2 << DIM) { grid_size = Grid::Ones(); }
-    SpatialHashing(const Grid &size) : pass_num(2 << DIM) { grid_size = size; }
-    template <typename IteratorType, typename ObjFunc>
-    void buildSptialHashing(IteratorType begin, IteratorType end, ObjFunc &&get_obj_func) {
-        T max_radius = 0;
-        T epi = 1e-6;
+    // potential collision pair return by broadphase check
+    using PotentialPair = std::pair<InternalT *, InternalT *>;
+    struct InternalObject {
+        InternalT *obj;
+        Geometry::SphereBound<T, DIM> sphere;
+    };
+    struct GroupInfo {
+        int start;
+        int h_size;
+        int len;
+    };
+    SpatialHashing() : max_radius(0), pass_num(2 << DIM) {}
+    /// \brief build from iteratable container
+    template <typename IteratorType, typename GetFunc>
+    void buildSptialHashing(IteratorType begin, IteratorType end, GetFunc &&get_func) {
         int idx = 0;
         for (auto it = begin; it != end; ++it, ++idx) {
-            objects[idx] = std::forward<ObjFunc>(get_obj_func)(it);
-            Geometry::SphereBoundBox<T, DIM> &sbb = objects[idx]->sbb;
-            max_radius = max_radius > sbb.radius() ? max_radius : sbb.radius();
+            InternalT *obj = std::forward<GetFunc>(get_func)(*it);
+            Geometry::SphereBound<T, DIM> *bound = obj->template getBound<Geometry::SphereBound<T, DIM>>();
+            if (bound) {
+                Geometry::SphereBound<T, DIM> &sbb = *bound;
+                objects.emplace_back(InternalObject{obj, sbb});
+                object_offset[obj] = idx;
+                max_radius = max_radius > sbb.radius() ? max_radius : sbb.radius();
+            }
         }
         // make sure grid size larger than largest object
-        grid_size = (max_radius + epi) * Grid::Ones();
+        grid_size = (max_radius + epi) * Grid<T, DIM>::Ones();
         for (idx = 0; idx < objects.size(); ++idx) {
-            updateObject(idx);
+            updateGridArray(idx);
+        }
+        prepareDetectionGroup();
+    }
+    /// \brief add individual object to add spatial hashing
+    void addObject(InternalT *obj) {
+        // Geometry::SphereBound<T, DIM> &sbb = obj->template getBound<Geometry::SphereBound<T, DIM>>();
+        // int new_idx = objects.size();
+        // object_offset[obj] = new_idx;
+        // objects.emplace_back(InternalObject{obj, sbb});
+        // max_radius = max_radius > sbb.radius() ? max_radius : sbb.radius();
+        // // make sure grid size larger than largest object
+        // grid_size = (max_radius + epi) * Grid<T, DIM>::Ones();
+        // updateGridArray(new_idx);
+        // // reprepare checkgroup
+        // prepareDetectionGroup();
+    }
+    void updateObject(InternalT *obj) {
+        if (object_offset.count(obj)) {
         }
     }
-    Geometry::BoundBox<T, DIM> getBoundBox(const GridIndex &grid_idx) {
-        Eigen::Vector<T, DIM> min_vertex;
-        Eigen::Vector<T, DIM> max_vertex;
-        for (int i = 0; i < DIM; ++i) {
-            min_vertex(i) = grid_idx(i) * grid_size(i);
-            max_vertex(i) = (grid_idx(i) + 1) * grid_size(i);
-        }
-        return Geometry::BoundBox<T, DIM>(min_vertex, max_vertex);
-    }
-    void invalidateObject(int obj_id) {
-        GridIndex g_id = object_array[obj_id];
-        object_array.erase(obj_id);
-        grid_array[g_id].erase(obj_id);
-    }
-    void updateObject(int obj_id) {
-        GridIndex grid_idx;
-        for (int i = 0; i < DIM; ++i) {
-            grid_idx(i) = int(objects[obj_id]->centroid(i) / grid_size(i));
-        }
-        // first grid is H-grid, others are P-grid
-        object_array[obj_id].emplace_back(grid_idx);
-        grid_array[grid_idx].emplace_back(obj_id);
-        // add P-grid
-        recursiveAddGrid(grid_idx, objects[obj_id]->sbb, obj_id, 0);
-    }
-    std::vector<std::pair<ObjType *, ObjType *>> broadPhaseCollision() {
-        std::vector<std::pair<ObjType *, ObjType *>> collide_pairs;
-        for (auto it = grid_array.begin(); it != grid_array.end(); ++it) {
-            int size = it->second.size();
-            for (int i = 0; i < size - 1; ++i) {
-                for (int j = i + 1; j < size; ++j) {
-                    if (object_array[i][0] == it->first || object_array[j][0] == it->first) {
-                        if (IntersectionHelper::intersect<T, DIM>(objects[i]->sbb, objects[i]->sbb))
-                            collide_pairs.emplace_back(std::pair<ObjType *, ObjType *>{objects[i], objects[j]});
+    void removeObject(InternalT *obj) {}
+    std::vector<PotentialPair> broadPhaseCollisionDetection() {
+        std::vector<PotentialPair> collide_pairs;
+        std::unordered_set<UnorderedPair, UnorderedPair::Hash> visited_pair;
+        // TODO: make it parallel for
+        for (auto &group : detection_group) {
+            for (int i = 0; i < group.h_size; ++i) {
+                for (int j = i + 1; j < group.len; ++j) {
+                    int obj1 = cell_array[i].obj_id;
+                    int obj2 = cell_array[j].obj_id;
+                    UnorderedPair p{obj1, obj2};
+                    if (visited_pair.count(p) && objects[obj1].sphere.boundIntersection(objects[obj2].sphere)) {
+                        visited_pair.insert(p);
+                        collide_pairs.emplace_back(PotentialPair{objects[obj1].obj, objects[obj2].obj});
                     }
                 }
             }
@@ -115,30 +120,98 @@ public:
     }
 
 private:
-    void recursiveAddGrid(const GridIndex &grid_idx, const Geometry::SphereBoundBox<T, DIM> &sbb, int obj_id, int dim) {
-        if (dim == DIM)
-            return;
-        for (int i = -1; i <= 1; i += 2) {
-            GridIndex g_idx = grid_idx;
-            g_idx(dim) += i;
-            Geometry::BoundBox<T, DIM> aabb = getBoundBox(g_idx);
-            if (IntersectionHelper::intersect<T, DIM>(sbb, aabb)) {
-                object_array[obj_id].emplace_back(g_idx);
-                grid_array[g_idx].emplace_back(obj_id);
+    void updateGridArray(int idx) {
+        // ObjectHashing<T, DIM> &object = objects[idx];
+        Geometry::SphereBound<T, DIM> &sbb = objects[idx].sphere;
+        GridIndex<DIM> grid_idx;
+        for (int i = 0; i < DIM; ++i) {
+            grid_idx(i) = int(sbb.center()(i) / grid_size(i));
+        }
+        // first grid is H-grid, others are P-grid
+        grid_map[grid_idx].insert({idx, CellType::HCell});
+        cell_array.emplace_back(CellHashing{GridIndexHash<DIM>{}(grid_idx), idx, CellType::HCell});
+        // add P-grid
+        GridIndex<DIM> grid = GridIndex<DIM>::Zero();
+        addNeighbourGrid(grid_idx, sbb, grid, idx, 0);
+    }
+
+    void prepareDetectionGroup() {
+        // sort array
+        std::sort(cell_array.begin(), cell_array.end(), [this](CellHashing &left, CellHashing &right) {
+            if (left.hash == right.hash) {
+                // hcell < pcell
+                return static_cast<int>(left.type) < static_cast<int>(right.type);
             }
-            recursiveAddGrid(g_idx, sbb, obj_id, dim + 1);
+            return left.hash < right.hash;
+        });
+        detection_group.clear();
+        int start = 0;
+        int hsize = 0;
+        int len = 0;
+        for (int i = 0; i < cell_array.size(); ++i) {
+            if (i > 0 && cell_array[i].hash != cell_array[i - 1].hash) {
+                if (hsize > 0) {
+                    // if all pcell, no need to check
+                    detection_group.emplace_back(GroupInfo{start, hsize, len});
+                }
+                start = i;
+                len = 0;
+                hsize = 0;
+            } else {
+                len++;
+                if (i > 0 && static_cast<int>(cell_array[i].type) != static_cast<int>(cell_array[i - 1].type)) {
+                    // hcell != pcell
+                    hsize = i - start;
+                }
+            }
         }
     }
-    Grid grid_size;
-    // min idx
-    GridIndex min_index;
-    std::unordered_map<int, ObjType *> objects;
-    std::unordered_map<int, std::vector<GridIndex>> object_array;
-    std::unordered_map<GridIndex, std::vector<int>, GridIndexHash<DIM>> grid_array;
+    Geometry::AxisAlignedBound<T, DIM> getBoundBox(const GridIndex<DIM> &grid_idx) {
+        Eigen::Vector<T, DIM> min_vertex;
+        Eigen::Vector<T, DIM> max_vertex;
+        for (int i = 0; i < DIM; ++i) {
+            min_vertex(i) = grid_idx(i) * grid_size(i);
+            max_vertex(i) = (grid_idx(i) + 1) * grid_size(i);
+        }
+        return Geometry::AxisAlignedBound<T, DIM>(min_vertex, max_vertex);
+    }
+    void addNeighbourGrid(const GridIndex<DIM> &grid_idx, const Geometry::SphereBound<T, DIM> &sbb,
+                          GridIndex<DIM> &grid, int obj_id, int dim) {
+        if (dim == DIM)
+            return;
+        for (int i = -1; i <= 1; ++i) {
+            grid(dim) = grid_idx(dim) + i;
+            addNeighbourGrid(grid_idx, sbb, grid, obj_id, dim + 1);
+            if (dim == DIM - 1) {
+                Geometry::AxisAlignedBound<T, DIM> aabb = getBoundBox(grid);
+                if (aabb.boundIntersection(sbb)) {
+                    grid_map[grid].insert({obj_id, CellType::PCell});
+                    cell_array.emplace_back(CellHashing{GridIndexHash<DIM>{}(grid), obj_id, CellType::PCell});
+                }
+            }
+        }
+    }
+    T max_radius;
+    T epi = 1e-6;
+    Grid<T, DIM> grid_size;
+    std::vector<InternalObject> objects;
+    std::unordered_map<InternalT *, int> object_offset;
+    // <grid, <obj_id, cell_type>>
+    std::unordered_map<GridIndex<DIM>, std::unordered_map<int, CellType>, GridIndexHash<DIM>> grid_map;
+    std::vector<CellHashing> cell_array;
+    // {start, end}
+    std::vector<GroupInfo> detection_group;
     // 0 ~ 2^dim for different pass
-    std::unordered_map<GridIndex, int, GridIndexHash<DIM>> grid_type;
     int pass_num;
 };
+
+template <typename T, typename InternalT> using SpatialHashing3 = SpatialHashing<T, 3, InternalT>;
+template <typename T, typename InternalT> using SpatialHashing2 = SpatialHashing<T, 2, InternalT>;
+
+template <typename InternalT> using SpatialHashing3f = SpatialHashing3<float, InternalT>;
+template <typename InternalT> using SpatialHashing3d = SpatialHashing3<double, InternalT>;
+template <typename InternalT> using SpatialHashing2f = SpatialHashing2<float, InternalT>;
+template <typename InternalT> using SpatialHashing2d = SpatialHashing2<double, InternalT>;
 
 } // namespace Vernon
 

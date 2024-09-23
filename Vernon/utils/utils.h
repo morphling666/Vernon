@@ -22,7 +22,15 @@ void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixX
 /// \brief sign function, if x == 0, equal 0, if x > 0, equal 1, if x < 0, equal -1.
 /// \param x: input
 /// \return result of sign on x
-float sign(float x);
+template <typename T> T sign(T x) {
+    T epi = 1e-8;
+    if (std::abs(x) < epi)
+        return 0.0;
+    else if (x > epi)
+        return 1.0;
+    else
+        return -1.0;
+}
 
 /// \brief dowmsamoling helper function
 /// \param data: full data to be down sampled
