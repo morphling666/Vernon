@@ -17,6 +17,7 @@ template <typename T, int DIM> class SphereBound;
 /// \brief bound set for storing aabb, sbb,..., each type can only exist zero or one object in set
 template <typename T, int DIM, typename... BoundTypes> class BoundSet {
 public:
+    void unionBound(const BoundSet &bound) {}
     template <typename BoundT, typename... Args> void emplaceBound(Args &&...args) {
         auto it = type_to_offset.find(std::type_index(typeid(BoundT)));
         if (it != type_to_offset.end()) {
