@@ -8,14 +8,12 @@ namespace Vernon {
 namespace Geometry {
 
 /// \brief oriented bounding box
-template <typename T, int DIM> class SphereCollider : public Utils::Transform<T> {
+template <typename T, int DIM> class SphereCollider : public BoundTrait<T, DIM> {
 public:
-    SphereCollider(T radius) : Utils::Transform<T>(), _sphere{Eigen::Vector<T, DIM>::Zero(), radius} {}
-    SphereCollider(const Eigen::Vector<T, DIM> &center, T radius) : Utils::Transform<T>(), _sphere{center, radius} {}
+    SphereCollider(T radius, const Eigen::Vector<T, DIM> &center = Eigen::Vector<T, DIM>::Zero())
+        : BoundTrait<T, DIM>(), _sphere{center, radius} {}
     /// \brief world center
-    Eigen::Vector<T, DIM> center() const {
-        return Utils::Transform<T>::_frame.mapFromLocalToWorldPosition(_sphere.center);
-    }
+    const Eigen::Vector<T, DIM> &center() const { return _sphere.center; }
     /// \brief local center
     const Eigen::Vector<T, DIM> &localCenter() const { return _sphere.center; }
     T radius() const { return _sphere.radius; }
@@ -70,19 +68,50 @@ public:
         // direction to sphere
         return world_center + _sphere.radius * dir.normalized();
     }
+    void buildBounds() {}
 
-private:
-    Bounds<T, DIM> _bounds;
+protected:
     Sphere<T, DIM> _sphere;
 };
 
-template <typename T> using SphereCollider3 = SphereCollider<T, 3>;
-template <typename T> using SphereCollider2 = SphereCollider<T, 2>;
+/// \brief support 3d transform
+template <typename T> class SphereCollider3 : public SphereCollider<T, 3>, public Utils::Transform<T> {
+public:
+    SphereCollider3(T radius, Eigen::Vector3<T> center = Eigen::Vector3<T>::Zero())
+        : SphereCollider<T, 3>(radius, std::move(center)), Utils::Transform<T>() {
+        Utils::Transform<T>::_frame = Utils::Frame<T>(SphereCollider<T, 3>::_sphere.center);
+    }
+
+protected:
+    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame<T> &ref_frame) override {
+        Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+        SphereCollider<T, 3>::_sphere.center += world_offset;
+        SphereCollider<T, 3>::buildBounds();
+    }
+    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame<T> &ref_frame) override {
+        // scale should be same, if not, it will never be capsule
+        T factor = scale_factor.norm();
+        Eigen::Vector3<T> local_center =
+            factor * ref_frame.mapFromWorldToLocalPosition(SphereCollider<T, 3>::_sphere.center);
+
+        SphereCollider<T, 3>::_sphere.center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        SphereCollider<T, 3>::_sphere.radius *= factor;
+        SphereCollider<T, 3>::buildBounds();
+    }
+    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame<T> &ref_frame) override {
+        Eigen::Vector3<T> local_center =
+            rotation * ref_frame.mapFromWorldToLocalPosition(SphereCollider<T, 3>::_sphere.center);
+
+        SphereCollider<T, 3>::_sphere.center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        SphereCollider<T, 3>::buildBounds();
+    }
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans, const Utils::Frame<T> &ref_frame) override {
+        // no implement because maybe lead to no more sphere
+    }
+};
+
 using SphereCollider3f = SphereCollider3<float>;
 using SphereCollider3d = SphereCollider3<double>;
-
-using SphereCollider2f = SphereCollider2<float>;
-using SphereCollider2d = SphereCollider2<double>;
 
 } // namespace Geometry
 } // namespace Vernon

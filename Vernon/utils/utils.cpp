@@ -32,15 +32,6 @@ void LinearEquationSolver(Eigen::MatrixXf &A, Eigen::MatrixXf &X, Eigen::MatrixX
     // X = A.inverse() * b;
 }
 
-float sign(float x) {
-    if (x == 0.0)
-        return 0.0f;
-    else if (x > 0.0)
-        return 1.0;
-    else
-        return -1.0;
-}
-
 Eigen::Vector3f rotateWithAxis(const Eigen::Vector3f &vec, const Eigen::Vector3f &axis, float sin_theta,
                                float cos_theta) {
     // Rodrigues’ Rotation Formula
