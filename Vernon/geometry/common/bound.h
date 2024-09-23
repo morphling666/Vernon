@@ -56,10 +56,8 @@ protected:
 
 template <typename T, int DIM> class AxisAlignedBound {
 public:
-    AxisAlignedBound(const Eigen::Vector<T, DIM> &size)
-        : box{Eigen::Vector<T, DIM>::Zero(), size}, min_vertex(-size / 2), max_vertex(size / 2) {}
-    AxisAlignedBound(const Eigen::Vector<T, DIM> &center, const Eigen::Vector<T, DIM> &size)
-        : box{center, size}, min_vertex(center - size / 2), max_vertex(center + size / 2) {}
+    AxisAlignedBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v)
+        : box{(min_v + max_v) / 2, max_v - min_v}, min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
     T length(int dim) const { return box.size(dim); }
     int longestDim() const {
         T tmp_len = 0;
@@ -178,8 +176,8 @@ private:
 
 template <typename T, int DIM> class SphereBound {
 public:
-    SphereBound(T radius) : sphere{Eigen::Vector<T, DIM>::Zero(), radius} {}
-    SphereBound(const Eigen::Vector<T, DIM> &center, T radius) : sphere{center, radius} {}
+    SphereBound(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
+        : sphere{std::move(center), radius} {}
     T surfaceArea() const { return sphere.surfaceArea(); }
     T volume() const { return sphere.volume(); }
     bool inBound(const Eigen::Vector<T, DIM> &point) const {

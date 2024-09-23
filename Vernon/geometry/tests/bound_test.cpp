@@ -8,7 +8,7 @@ TEST(BoundTest, BoundIntersection) {
     // bound test
     Bounds3f a;
     a.emplaceBound<AxisAlignedBound3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(3, 4, 3));
-    a.emplaceBound<SphereBound3f>(Eigen::Vector3f(0, 0, 0), 4);
+    a.emplaceBound<SphereBound3f>(4);
     Ray3f ray{Eigen::Vector3f(0, 0, 5), Eigen::Vector3f(0, 0, -1)};
     RayIntersectionf aabb_res = a.rayIntersection<AxisAlignedBound3f>(ray);
     RayIntersectionf sbb_res = a.rayIntersection<SphereBound3f>(ray);
