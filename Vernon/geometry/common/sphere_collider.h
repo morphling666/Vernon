@@ -11,7 +11,9 @@ namespace Geometry {
 template <typename T, int DIM> class SphereCollider : public BoundTrait<T, DIM> {
 public:
     SphereCollider(T radius, const Eigen::Vector<T, DIM> &center = Eigen::Vector<T, DIM>::Zero())
-        : BoundTrait<T, DIM>(), _sphere{center, radius} {}
+        : BoundTrait<T, DIM>(), _sphere{center, radius} {
+        buildBounds();
+    }
     /// \brief world center
     const Eigen::Vector<T, DIM> &center() const { return _sphere.center; }
     /// \brief local center
@@ -68,7 +70,14 @@ public:
         // direction to sphere
         return world_center + _sphere.radius * dir.normalized();
     }
-    void buildBounds() {}
+    void buildBounds() {
+        // add aabb bound
+        Eigen::Vector<T, DIM> min_v = _sphere.center - _sphere.radius * Eigen::Vector<T, DIM>::Ones();
+        Eigen::Vector<T, DIM> max_v = _sphere.center + _sphere.radius * Eigen::Vector<T, DIM>::Ones();
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        // add sphere bound
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(_sphere.radius, _sphere.center);
+    }
 
 protected:
     Sphere<T, DIM> _sphere;
