@@ -15,7 +15,9 @@ namespace Geometry {
 template <typename T, int DIM> class CapsuleCollider : public BoundTrait<T, DIM> {
 public:
     CapsuleCollider(const Eigen::Vector<T, DIM> &start, const Eigen::Vector<T, DIM> &end, T radius)
-        : BoundTrait<T, DIM>(), _capsule{start, end, radius} {}
+        : BoundTrait<T, DIM>(), _capsule{start, end, radius} {
+        buildBounds();
+    }
 
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
         CollisionResult<T, DIM> result;
@@ -164,7 +166,28 @@ public:
         return result;
     }
     T radius() const { return _capsule.radius; }
-    void buildBounds() {}
+    void buildBounds() {
+        // add aabb bound
+        Eigen::Vector<T, DIM> min_v;
+        Eigen::Vector<T, DIM> max_v;
+        Eigen::Vector<T, DIM> dir = _capsule.end_point - _capsule.start_point;
+        for (int i = 0; i < DIM; ++i) {
+            Eigen::Vector<T, DIM> axis = Eigen::Vector<T, DIM>::Zero();
+            axis(i) = 1;
+            T dist = dir.dot(axis);
+            if (dist > 0) {
+                max_v(i) = (_capsule.start_point + axis * (dir.dot(axis) + _capsule.radius))(i);
+                min_v(i) = (_capsule.start_point - axis * _capsule.radius)(i);
+            } else {
+                max_v(i) = (_capsule.start_point + axis * _capsule.radius)(i);
+                min_v(i) = (_capsule.start_point - axis * (-dist + _capsule.radius))(i);
+            }
+        }
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        // add sphere bound
+        Eigen::Vector<T, DIM> center = (_capsule.start_point + _capsule.end_point) / 2;
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(_capsule.radius, std::move(center));
+    }
 
 protected:
     Capsule<T, DIM> _capsule;
