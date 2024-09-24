@@ -29,7 +29,9 @@ template <typename T, int DIM> class BoxCollider : public BoundTrait<T, DIM> {
 public:
     BoxCollider(const Eigen::Vector<T, DIM> &size, const Eigen::Vector<T, DIM> &center = Eigen::Vector<T, DIM>::Zero(),
                 const Eigen::Matrix<T, DIM, DIM> &orient = Eigen::Matrix<T, DIM, DIM>::Identity())
-        : BoundTrait<T, DIM>(), _box{center, size, orient} {}
+        : BoundTrait<T, DIM>(), _box{center, size, orient} {
+        buildBounds();
+    }
     const Eigen::Vector<T, DIM> &center() const { return _box.center; }
     const Eigen::Vector<T, DIM> &size() const { return _box.size; }
     const auto orient(int i) const { return _box.orient.col(i); }
@@ -125,7 +127,27 @@ public:
         }
         return q;
     }
-    void buildBounds() {}
+    void buildBounds() {
+        // add aabb boud
+        AxisAlignedBound<T, DIM> aabb;
+        size_t v_size = (1 << DIM);
+        for (size_t i = 0; i < v_size; ++i) {
+            Eigen::Vector<T, DIM> p = _box.center;
+            for (int j = 0; j < DIM; ++j) {
+                if (i & (1 << j)) {
+                    // if 1 bit, orient + direction
+                    p(j) += _box.orient(j) * _box.size(j);
+                } else {
+                    // if 0 bit, orient - direction
+                    p(j) -= _box.orient(j) * _box.size(j);
+                }
+                aabb.Union(p);
+            }
+        }
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(aabb));
+        // add sphere bound
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(_box.size.norm() / 2, _box.center);
+    }
 
 protected:
     static T projectOBB(const BoxCollider &obb, const Eigen::Vector<T, DIM> &axis) {
