@@ -42,11 +42,6 @@ public:
         return worldFrame();
     }
     Utils::Framef localFrame() const { return _frame; }
-    void translate(const Eigen::Vector3f &offset);
-    void rotate(float angle, const Eigen::Vector3f &axis);
-    void rotate(const Eigen::Matrix3f &rotation);
-    void scale(const Eigen::Vector3f &scale_factor);
-    void homogeneousTransform(const Eigen::Matrix4f &trans);
 
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
