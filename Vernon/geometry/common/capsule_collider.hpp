@@ -1,9 +1,8 @@
 #ifndef CAPSULE_H
 #define CAPSULE_H
 
-#include "common.h"
-// #include "collider.h"
-#include "box.h"
+#include "capsule.hpp"
+#include "box_collider.hpp"
 
 #include <iostream>
 #include <limits>

@@ -1,7 +1,7 @@
 #ifndef VERNON_COLLIDER_H
 #define VERNON_COLLIDER_H
 
-#include "bound.h"
+#include "bound.hpp"
 #include "utils/transform.h"
 
 #include <memory>

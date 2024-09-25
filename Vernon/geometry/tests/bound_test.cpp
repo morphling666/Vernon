@@ -1,4 +1,4 @@
-#include "geometry/common/bound.h"
+#include "geometry/common/bound.hpp"
 #include <gtest/gtest.h>
 
 using namespace Vernon::Geometry;
