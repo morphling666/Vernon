@@ -101,7 +101,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/polygon_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/skin.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/voxel_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/mesh_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/triangle_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/tetrahedral_mesh.h
@@ -117,6 +116,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/primitive.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/capsule_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/surface_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/ddg/simplicial_complex.h
@@ -131,7 +131,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cube.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/plane.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/mesh_loader.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/voxel_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/skin.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/mesh/polygon_mesh.cpp
@@ -151,6 +150,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/primitive.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/shader.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/camera.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/framebuffer.h
