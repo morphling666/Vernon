@@ -20,6 +20,7 @@ template <typename T> class CapsuleCollider3;
 
 template <typename T, int DIM> struct Contact {
     Eigen::Vector<T, DIM> contact_point;
+    // the direction which A should move in near future
     Eigen::Vector<T, DIM> normal;
     T penetration = 0;
 };

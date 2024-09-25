@@ -47,8 +47,8 @@ public:
         ct.penetration = std::abs(dist);
         ct.contact_point = (result.witness_a + result.witness_b) / 2;
         ct.normal = dir_norm;
-        result.contact = ct;
         result.distance = -ct.penetration;
+        result.contact = std::move(ct);
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const BoxCollider<T, DIM> &collider) const;
