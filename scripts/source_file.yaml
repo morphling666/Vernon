@@ -93,6 +93,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cylinder.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/coordinate.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/plane.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/capsule_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cube.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/curve.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/static_mesh.h
@@ -109,17 +110,11 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/quick_hull.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/GJK.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/algorithm/base.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/box.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/collider.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/sphere_collider.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/spatial_hashing.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/common.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/implicit_surface.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/capsule.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/view_field.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/convex_hull.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/boundbox.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/bound.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.h
