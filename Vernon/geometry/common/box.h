@@ -25,16 +25,14 @@ template <size_t N, size_t R> unsigned long nChooser() {
 }
 
 /// \brief oriented bounding box
-template <typename T, int DIM> class BoxCollider : public BoundTrait<T, DIM> {
+template <typename T, int DIM> class BoxCollider : public BoundTrait<T, DIM>, public Box<T, DIM> {
 public:
-    BoxCollider(const Eigen::Vector<T, DIM> &size, const Eigen::Vector<T, DIM> &center = Eigen::Vector<T, DIM>::Zero(),
-                const Eigen::Matrix<T, DIM, DIM> &orient = Eigen::Matrix<T, DIM, DIM>::Identity())
-        : BoundTrait<T, DIM>(), _box{center, size, orient} {
+    BoxCollider(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
+                Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
+        : BoundTrait<T, DIM>(), Box<T, DIM>{std::move(size), std::move(center), std::move(orient)} {
         buildBounds();
     }
-    const Eigen::Vector<T, DIM> &center() const { return _box.center; }
-    const Eigen::Vector<T, DIM> &size() const { return _box.size; }
-    const auto orient(int i) const { return _box.orient.col(i); }
+
     CollisionResult<T, DIM> collisionDetection(const BoxCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
@@ -45,7 +43,7 @@ public:
 
             // Test each face normal of both boxes
             for (int i = 0; i < DIM; ++i) {
-                if (!testAxis(orient(i), *this, collider, penetration, contact_normal, result)) {
+                if (!testAxis(Box<T, DIM>::orient(i), *this, collider, penetration, contact_normal, result)) {
                     return result; // Early exit on no collision
                 }
                 if (!testAxis(collider.orient(i), *this, collider, penetration, contact_normal, result)) {
@@ -56,8 +54,8 @@ public:
             // Test cross axis (projections) between pairs of edges
             for (int i = 0; i < DIM; ++i) {
                 for (int j = 0; j < DIM; ++j) {
-                    if (!testAxis(orient(i).cross(collider.orient(j)), *this, collider, penetration, contact_normal,
-                                  result)) {
+                    if (!testAxis(Box<T, DIM>::orient(i).cross(collider.orient(j)), *this, collider, penetration,
+                                  contact_normal, result)) {
                         return result; // Early exit on no collision
                     }
                 }
@@ -72,13 +70,15 @@ public:
             ct.normal = contact_normal;
             ct.penetration = penetration;
             ct.contact_point = (result.witness_a + result.witness_b) / 2;
+            result.contact = std::move(ct);
         }
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const SphereCollider<T, DIM> &collider) const {
         CollisionResult<T, DIM> result;
-        Eigen::Vector<T, DIM> closest = closestPointToBox(collider.center());
+        Eigen::Vector<T, DIM> closest = Box<T, DIM>::closestPointInVolume(collider.center()).point;
         Eigen::Vector<T, DIM> dir = closest - collider.center();
+        std::cout << "closest=" << closest << std::endl;
         T radius = collider.radius();
         T penetration = std::numeric_limits<T>::max();
         T epislon = 1e-8;
@@ -95,58 +95,42 @@ public:
                 dir_norm.setZero();
                 dir_norm(0) = 1;
             }
-            result.witness_a = closest;
-            result.witness_b = collider.center() + radius * dir_norm;
+            ClosestPoint<T, DIM> cp = Box<T, DIM>::closestPointOnSurface(collider.center());
+            Eigen::Vector<T, DIM> &point_on_box = cp.point;
+            dir_norm = cp.direction;
+            result.witness_a = point_on_box;
+            result.witness_b = collider.center() - radius * dir_norm;
             Contact<T, DIM> ct;
-            ct.normal = -dir_norm;
+            ct.normal = dir_norm;
             ct.contact_point = (result.witness_a + result.witness_b) / 2;
-            ct.penetration = std::abs(radius - dist);
-            result.contact = ct;
+            ct.penetration = radius + (point_on_box - collider.center()).norm();
             result.distance = -ct.penetration;
+            result.contact = std::move(ct);
         }
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider<T, DIM> &collider) const;
-    Eigen::Vector<T, DIM> closestPointToBox(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> d = point - _box.center;
-        // Start result at center of box; make steps from there
-        Eigen::Vector<T, DIM> q = _box.center;
-        Eigen::Vector<T, DIM> half_extent = _box.size / 2;
-        // For each OBB axis...
-        for (int i = 0; i < DIM; i++) {
-            // ...project d onto that axis to get the distance
-            // along the axis of d from the box center
-            T dist = d.dot(orient(i));
-            // If distance farther than the box extents, clamp to the box
-            if (dist > half_extent(i))
-                dist = half_extent(i);
-            if (dist < -half_extent(i))
-                dist = -half_extent(i);
-            // Step that distance along the axis to get world coordinate
-            q += dist * orient(i);
-        }
-        return q;
-    }
     void buildBounds() {
         // add aabb boud
         AxisAlignedBound<T, DIM> aabb;
         size_t v_size = (1 << DIM);
         for (size_t i = 0; i < v_size; ++i) {
-            Eigen::Vector<T, DIM> p = _box.center;
+            Eigen::Vector<T, DIM> p = Box<T, DIM>::_center;
             for (int j = 0; j < DIM; ++j) {
                 if (i & (1 << j)) {
                     // if 1 bit, orient + direction
-                    p(j) += _box.orient(j) * _box.size(j);
+                    p += Box<T, DIM>::orient(j) * Box<T, DIM>::_size(j);
                 } else {
                     // if 0 bit, orient - direction
-                    p(j) -= _box.orient(j) * _box.size(j);
+                    p -= Box<T, DIM>::orient(j) * Box<T, DIM>::_size(j);
                 }
                 aabb.Union(p);
             }
         }
         BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(_box.size.norm() / 2, _box.center);
+        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
+                                                                               Box<T, DIM>::_center);
     }
 
 protected:
@@ -195,8 +179,6 @@ protected:
         }
         return true;
     }
-
-    Box<T, DIM> _box;
 };
 
 template <typename T, int DIM>
@@ -215,41 +197,37 @@ public:
     BoxCollider3(Eigen::Vector3<T> size, Eigen::Vector3<T> center = Eigen::Vector3<T>::Zero(),
                  Eigen::Matrix3<T> orient = Eigen::Matrix3<T>::Identity())
         : BoxCollider<T, 3>(std::move(size), std::move(center), std::move(orient)), Utils::Transform<T>() {
-        Utils::Transform<T>::_frame = Utils::Frame<T>(BoxCollider<T, 3>::_box.center, BoxCollider<T, 3>::_box.orient);
+        Utils::Transform<T>::_frame = Utils::Frame<T>(BoxCollider<T, 3>::_center, BoxCollider<T, 3>::_orient);
     }
 
 protected:
     void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame<T> &ref_frame) override {
         Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        BoxCollider<T, 3>::_box.center += world_offset;
+        BoxCollider<T, 3>::_center += world_offset;
         BoxCollider<T, 3>::buildBounds();
     }
     void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame<T> &ref_frame) override {
         Eigen::Vector3<T> local_center =
-            ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_box.center).cwiseProduct(scale_factor);
+            ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_center).cwiseProduct(scale_factor);
 
-        BoxCollider<T, 3>::_box.center = ref_frame.mapFromLocalToWorldPosition(local_center);
-        BoxCollider<T, 3>::_box.size = BoxCollider<T, 3>::_box.size.cwiseProduct(scale_factor);
+        BoxCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        BoxCollider<T, 3>::_size = BoxCollider<T, 3>::_size.cwiseProduct(scale_factor);
         BoxCollider<T, 3>::buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame<T> &ref_frame) override {
-        Eigen::Vector3<T> local_center =
-            rotation * ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_box.center);
+        Eigen::Vector3<T> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_center);
 
-        BoxCollider<T, 3>::_box.center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        BoxCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
 
         // update world orient
-        Eigen::Vector3<T> local_orient_x =
-            rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::_box.orient.col(0));
-        Eigen::Vector3<T> local_orient_y =
-            rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::_box.orient.col(1));
-        Eigen::Vector3<T> local_orient_z =
-            rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::_box.orient.col(2));
+        Eigen::Vector3<T> local_orient_x = rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::orient(0));
+        Eigen::Vector3<T> local_orient_y = rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::orient(1));
+        Eigen::Vector3<T> local_orient_z = rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::orient(2));
         Eigen::Matrix3<T> world_axis;
         world_axis.col(0) = ref_frame.mapFromLocalToWorldVector(local_orient_x);
         world_axis.col(1) = ref_frame.mapFromWorldToLocalVector(local_orient_y);
         world_axis.col(2) = ref_frame.mapFromWorldToLocalVector(local_orient_z);
-        BoxCollider<T, 3>::_box.orient = Utils::GramSchmidtProcess<T, 3>(world_axis);
+        BoxCollider<T, 3>::_orient = Utils::GramSchmidtProcess<T, 3>(world_axis);
 
         BoxCollider<T, 3>::buildBounds();
     }

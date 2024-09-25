@@ -1,6 +1,5 @@
 #include "geometry/common/bound.h"
 #include <gtest/gtest.h>
-#include <iostream>
 
 using namespace Vernon::Geometry;
 
@@ -46,11 +45,11 @@ TEST(BoundTest, AxisAlignedBound) {
     AxisAlignedBound3f not_intersect_one(Eigen::Vector3f(-2, -2, -2), Eigen::Vector3f(-1.5, -1.5, -1.5));
     EXPECT_EQ(aabb.boundIntersection(not_intersect_one), false);
     // 7. cloest point to aabb
-    Eigen::Vector3f p1 = aabb.closestPointToAABB(Eigen::Vector3f(-2, -2, -2));
+    Eigen::Vector3f p1 = aabb.closestPointInVolume(Eigen::Vector3f(-2, -2, -2)).point;
     for (int i = 0; i < 3; ++i) {
         EXPECT_FLOAT_EQ(p1(i), -1);
     }
-    Eigen::Vector3f p2 = aabb.closestPointToAABB(Eigen::Vector3f(0, 0, 0));
+    Eigen::Vector3f p2 = aabb.closestPointInVolume(Eigen::Vector3f(0, 0, 0)).point;
     for (int i = 0; i < 3; ++i) {
         EXPECT_FLOAT_EQ(p2(i), 0);
     }
@@ -106,11 +105,11 @@ TEST(BoundTest, SphereBound) {
     SphereBound3f not_intersect_one(2, Eigen::Vector3f(0, 0, 12));
     EXPECT_EQ(sbb.boundIntersection(not_intersect_one), false);
     // 7. cloest point to sbb
-    Eigen::Vector3f p1 = sbb.closestPointToSBB(Eigen::Vector3f(-2, -2, -2));
+    Eigen::Vector3f p1 = sbb.closestPointInVolume(Eigen::Vector3f(-2, -2, -2)).point;
     for (int i = 0; i < 3; ++i) {
         EXPECT_FLOAT_EQ(p1(i), -2);
     }
-    Eigen::Vector3f p2 = sbb.closestPointToSBB(Eigen::Vector3f(0, 0, 10));
+    Eigen::Vector3f p2 = sbb.closestPointInVolume(Eigen::Vector3f(0, 0, 10)).point;
     for (int i = 0; i < 3; ++i) {
         EXPECT_FLOAT_EQ(p2(i), Eigen::Vector3f(0, 0, 8)(i));
     }
