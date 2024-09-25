@@ -66,14 +66,14 @@ protected:
     std::unordered_map<std::type_index, size_t> type_to_offset;
 };
 
-template <typename T, int DIM> class AxisAlignedBound {
+template <typename T, int DIM> class AxisAlignedBound : public Box<T, DIM> {
 public:
-    AxisAlignedBound() : box{Eigen::Vector<T, DIM>::Zero(), Eigen::Vector<T, DIM>::Zero()} {
+    AxisAlignedBound() : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero(), Eigen::Vector<T, DIM>::Zero()) {
         min_vertex = std::numeric_limits<T>::max() * Eigen::Vector<T, DIM>::Ones();
         max_vertex = std::numeric_limits<T>::lowest() * Eigen::Vector<T, DIM>::Ones();
     }
     AxisAlignedBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v)
-        : box{(min_v + max_v) / 2, max_v - min_v}, min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
+        : Box<T, DIM>(max_v - min_v, (min_v + max_v) / 2), min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
 
     bool valid() const {
         for (int i = 0; i < DIM; ++i)
@@ -81,7 +81,7 @@ public:
                 return false;
         return true;
     }
-    T length(int dim) const { return box.size(dim); }
+    T length(int dim) const { return Box<T, DIM>::_size(dim); }
     int longestDim() const {
         T tmp_len = 0;
         int index = 0;
@@ -100,19 +100,18 @@ public:
             min_vertex(i) = minVertex()(i) < aabb.minVertex()(i) ? minVertex()(i) : aabb.minVertex()(i);
             max_vertex(i) = maxVertex()(i) > aabb.maxVertex()(i) ? maxVertex()(i) : aabb.maxVertex()(i);
         }
-        box.center = (min_vertex + max_vertex) / 2;
-        box.size = max_vertex - min_vertex;
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
     }
     void Union(const Eigen::Vector<T, DIM> &point) {
         for (int i = 0; i < DIM; ++i) {
             min_vertex(i) = minVertex()(i) < point(i) ? minVertex()(i) : point(i);
             max_vertex(i) = maxVertex()(i) > point(i) ? maxVertex()(i) : point(i);
         }
-        box.center = (min_vertex + max_vertex) / 2;
-        box.size = max_vertex - min_vertex;
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
     }
-    T surfaceArea() const { return box.surfaceArea(); }
-    T volume() const { return box.volume(); }
+
     /// \brief normalize a point relative to aabb, min_v will be 0-vector, max_v will be 1-vector
     Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
         Eigen::Vector<T, DIM> offset = point - min_vertex;
@@ -121,15 +120,7 @@ public:
             offset(i) /= (max_vertex(i) - min_vertex(i) + epsilon);
         return offset;
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point) const {
-        T epsilon = 1e-8;
-        for (int i = 0; i < DIM; ++i) {
-            T dist = point(i) - min_vertex(i);
-            if (dist > (length(i) + epsilon) || dist < -epsilon)
-                return false;
-        }
-        return true;
-    }
+    bool inBound(const Eigen::Vector<T, DIM> &point) const { return Box<T, DIM>::contain(point); }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
         T lowt = 0;
         T t;
@@ -173,114 +164,81 @@ public:
         return true;
     }
     bool boundIntersection(const SphereBound<T, DIM> &bound) const;
-    /// \brief closest point on(in) AABB relative to point, external point will be clamp to AABB surface,
-    /// internal point's closest point is itself
-    Eigen::Vector<T, DIM> closestPointToAABB(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> q;
-        for (int i = 0; i < DIM; i++) {
-            T v = point(i);
-            if (v < min_vertex(i))
-                v = min_vertex(i); // v = max(v, min_vertex(i))
-            if (v > max_vertex(i))
-                v = max_vertex(i); // v = min(v, min_vertex(i))
-            q(i) = v;
-        }
-        return q;
-    }
+
     template <typename DT> AxisAlignedBound<DT, DIM> cast() const {
-        return AxisAlignedBound<DT, DIM>(box.center.template cast<DT>(), box.size.template cast<DT>());
+        return AxisAlignedBound<DT, DIM>(Box<T, DIM>::_center.template cast<DT>(),
+                                         Box<T, DIM>::_size.template cast<DT>());
     }
-    const Eigen::Vector<T, DIM> &center() const { return box.center; }
+
     const Eigen::Vector<T, DIM> &minVertex() const { return min_vertex; }
     const Eigen::Vector<T, DIM> &maxVertex() const { return max_vertex; }
 
 private:
-    Box<T, DIM> box;
     Eigen::Vector<T, DIM> min_vertex;
     Eigen::Vector<T, DIM> max_vertex;
 };
 
-template <typename T, int DIM> class SphereBound {
+template <typename T, int DIM> class SphereBound : public Sphere<T, DIM> {
 public:
-    SphereBound() : sphere{Eigen::Vector<T, DIM>::Zero(), std::numeric_limits<T>::lowest()} {}
+    SphereBound() : Sphere<T, DIM>(std::numeric_limits<T>::lowest()) {}
     SphereBound(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
-        : sphere{std::move(center), radius} {}
-    bool valid() const { return !(sphere.radius < 0); }
-    T surfaceArea() const { return sphere.surfaceArea(); }
-    T volume() const { return sphere.volume(); }
+        : Sphere<T, DIM>(radius, std::move(center)) {}
+
+    bool valid() const { return !(Sphere<T, DIM>::_radius < 0); }
+
     void Union(const SphereBound &sbb) {
         if (!sbb.valid())
             return;
-        if (sphere.radius < 0) {
+        if (Sphere<T, DIM>::_radius < 0) {
             // not initialized
-            sphere = sbb.sphere;
+            *this = sbb;
         } else {
-            Eigen::Vector<T, DIM> dir = sbb.sphere.center - sphere.center;
+            Eigen::Vector<T, DIM> dir = sbb.center() - Sphere<T, DIM>::_center;
             T dist = dir.norm();
-            if ((dist + sbb.radius()) > sphere.radius) {
-                T old_radius = radius();
-                sphere.radius = (sphere.radius + sbb.radius() + dist) / 2;
-                sphere.center = sphere.center + (sphere.radius - old_radius) * dir.normalized();
+            if ((dist + sbb.radius()) > Sphere<T, DIM>::_radius) {
+                T old_radius = Sphere<T, DIM>::_radius;
+                Sphere<T, DIM>::_radius = (old_radius + sbb.radius() + dist) / 2;
+                Sphere<T, DIM>::_center += (Sphere<T, DIM>::_radius - old_radius) * dir.normalized();
             }
         }
     }
     void Union(const Eigen::Vector<T, DIM> &point) {
-        if (sphere.radius < 0) {
+        if (Sphere<T, DIM>::_radius < 0) {
             // not initialized
-            sphere.center = point;
-            sphere.radius = 0;
+            Sphere<T, DIM>::_center = point;
+            Sphere<T, DIM>::_radius = 0;
         } else {
-            Eigen::Vector<T, DIM> dir = point - sphere.center;
+            Eigen::Vector<T, DIM> dir = point - Sphere<T, DIM>::_center;
             T dist = dir.norm();
-            if (dist > sphere.radius) {
-                sphere.radius = (sphere.radius + dist) / 2;
-                sphere.center = point - sphere.radius * dir.normalized();
+            if (dist > Sphere<T, DIM>::_radius) {
+                Sphere<T, DIM>::_radius = (Sphere<T, DIM>::_radius + dist) / 2;
+                Sphere<T, DIM>::_center = point - Sphere<T, DIM>::_radius * dir.normalized();
             }
         }
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point) const {
-        if ((point - sphere.center).norm() > sphere.radius)
-            return false;
-        return true;
-    }
+    bool inBound(const Eigen::Vector<T, DIM> &point) const { return Sphere<T, DIM>::contain(point); }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
         if (inBound(ray.position)) {
             return RayIntersection<T>{true, 0};
         }
-        Eigen::Vector<T, DIM> center_to_pos = sphere.center - ray.position;
+        Eigen::Vector<T, DIM> center_to_pos = Sphere<T, DIM>::_center - ray.position;
         T projection_len = center_to_pos.dot(ray.direction);
         T dist_square = center_to_pos.squaredNorm() - projection_len * projection_len;
-        if (dist_square < sphere.radius * sphere.radius) {
-            T t = projection_len - std::sqrt(sphere.radius * sphere.radius - dist_square);
+        if (dist_square < Sphere<T, DIM>::_radius * Sphere<T, DIM>::_radius) {
+            T t = projection_len - std::sqrt(Sphere<T, DIM>::_radius * Sphere<T, DIM>::_radius - dist_square);
             return RayIntersection<T>{true, t};
         }
         return RayIntersection<T>{false, 0};
     }
     bool boundIntersection(const SphereBound<T, DIM> &bound) const {
-        return (sphere.center - bound.sphere.center).squaredNorm() <=
-               (sphere.radius + bound.radius()) * (sphere.radius + bound.radius());
+        return (Sphere<T, DIM>::_center - bound.center()).squaredNorm() <=
+               (Sphere<T, DIM>::_radius + bound.radius()) * (Sphere<T, DIM>::_radius + bound.radius());
     }
     bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const { return bound.boundIntersection(*this); }
     template <typename DT> SphereBound<DT, DIM> cast() const {
-        return SphereBound<DT, DIM>(static_cast<DT>(sphere.radius), sphere.center.template cast<DT>());
+        return SphereBound<DT, DIM>(static_cast<DT>(Sphere<T, DIM>::_radius),
+                                    Sphere<T, DIM>::_center.template cast<DT>());
     }
-    /// \brief closest point on(in) SBB relative to point, external point will map to SBB surface,
-    /// internal point's closest point is itself
-    Eigen::Vector<T, DIM> closestPointToSBB(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> q;
-        Eigen::Vector<T, DIM> dir = point - sphere.center;
-        T epi = 1e-8;
-        if (dir.isZero(epi) || dir.norm() < (sphere.radius + epi)) {
-            // internal point
-            return point;
-        }
-        return sphere.center + sphere.radius * dir.normalized();
-    }
-    const Eigen::Vector<T, DIM> &center() const { return sphere.center; }
-    T radius() const { return sphere.radius; }
-
-private:
-    Sphere<T, DIM> sphere;
 };
 
 template <typename T, int DIM>
