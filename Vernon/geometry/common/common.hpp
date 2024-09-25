@@ -13,7 +13,7 @@ public:
     Simplex() : _degree(DEGREE), _dim(DIM) { _data.setZero(); }
     void resize(int degree, int dim) {
         _degree = degree;
-        _data.resize(dim, degree);
+        _data.resize(dim, degree + 1);
     }
     auto vertex(int i) { return _data.col(i); }
     const auto vertex(int i) const { return _data.col(i); }
@@ -21,7 +21,7 @@ public:
 protected:
     int _degree;
     int _dim;
-    Eigen::Matrix<T, DIM, DEGREE> _data;
+    Eigen::Matrix<T, DIM, DEGREE + 1> _data;
 };
 
 template <typename T> using SimplexX = Simplex<T, Eigen::Dynamic, Eigen::Dynamic>;
@@ -75,21 +75,21 @@ template <typename T, int DIM> struct HyperPlane {
 };
 
 /// \brief line segment with endpoint
-template <typename T, int DIM> class LineSegment : public Simplex<T, 2, DIM> {
+template <typename T, int DIM> class LineSegment : public Simplex<T, 1, DIM> {
 public:
-    LineSegment(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b) : Simplex<T, 2, DIM>() {
-        Simplex<T, 2, DIM>::_data.col(0) = std::move(a);
-        Simplex<T, 2, DIM>::_data.col(1) = std::move(b);
+    LineSegment(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b) : Simplex<T, 1, DIM>() {
+        Simplex<T, 1, DIM>::_data.col(0) = std::move(a);
+        Simplex<T, 1, DIM>::_data.col(1) = std::move(b);
     }
-    T length() const { return (Simplex<T, 2, DIM>::vertex(0) - Simplex<T, 2, DIM>::vertex(1)).norm(); }
+    T length() const { return (Simplex<T, 1, DIM>::vertex(0) - Simplex<T, 1, DIM>::vertex(1)).norm(); }
     /// \brief get the closest point on segment to point
     /// line d(t) = (1 - t) * a + t * b = a + t * (b - a), the projection point must on line
     /// ab = b - a
     /// t = (p - a).dot(ab) / ab.dot(ab)
     /// q = a + t * ab
     Eigen::Vector<T, DIM> closestPointOnSegment(const Eigen::Vector<T, DIM> &point) const {
-        const Eigen::Vector<T, DIM> &endpoint0 = Simplex<T, 2, DIM>::vertex(0);
-        const Eigen::Vector<T, DIM> &endpoint1 = Simplex<T, 2, DIM>::vertex(1);
+        const Eigen::Vector<T, DIM> &endpoint0 = Simplex<T, 1, DIM>::vertex(0);
+        const Eigen::Vector<T, DIM> &endpoint1 = Simplex<T, 1, DIM>::vertex(1);
         Eigen::Vector<T, DIM> ab = endpoint1 - endpoint0;
         T t = (point - endpoint0).dot(ab);
         if (t <= 0) {
@@ -106,8 +106,8 @@ public:
     }
     /// \brief closest two points between this and line, point 1 on this and point2 on line
     LineSegment closestPointsBetweenSegments(const LineSegment &line) const {
-        const Eigen::Vector<T, DIM> &endpoint0 = Simplex<T, 2, DIM>::vertex(0);
-        const Eigen::Vector<T, DIM> &endpoint1 = Simplex<T, 2, DIM>::vertex(1);
+        const Eigen::Vector<T, DIM> &endpoint0 = Simplex<T, 1, DIM>::vertex(0);
+        const Eigen::Vector<T, DIM> &endpoint1 = Simplex<T, 1, DIM>::vertex(1);
 
         Eigen::Vector<T, DIM> d1 = endpoint0 - endpoint1;
         Eigen::Vector<T, DIM> d2 = line.vertex(0) - line.vertex(1);
@@ -165,7 +165,7 @@ public:
     /// \brief dist = p - q = t * n, dist.norm() = t * n.norm()
     T signedDistance(const Eigen::Vector<T, DIM> &point) const { return (closestPointOnSegment(point) - point).norm(); }
     bool parallel(const LineSegment &line) const {
-        Eigen::Vector<T, DIM> ab1 = Simplex<T, 2, DIM>::vertex(0) - Simplex<T, 2, DIM>::vertex(1);
+        Eigen::Vector<T, DIM> ab1 = Simplex<T, 1, DIM>::vertex(0) - Simplex<T, 1, DIM>::vertex(1);
         Eigen::Vector<T, DIM> ab2 = line.vertex(0) - line.vertex(1);
         T EPSILON = 1e-8;
         return ab1.cross(ab2).isZero(EPSILON);
@@ -173,9 +173,9 @@ public:
 };
 
 /// \brief triangle in DIM space
-template <typename T, int DIM> class Triangle : public Simplex<T, 3, DIM> {
+template <typename T, int DIM> class Triangle : public Simplex<T, 2, DIM> {
 public:
-    Triangle(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b, Eigen::Vector<T, DIM> c) : Simplex<T, 3, DIM>() {
+    Triangle(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b, Eigen::Vector<T, DIM> c) : Simplex<T, 2, DIM>() {
         // static_assert("Triangle vertex dimension should not less than 2", DIM >= 2);
         static_assert(DIM >= 2, "Triangle vertex dimension should not less than 2");
         Eigen::Vector<T, DIM> ab = b - a;
@@ -197,9 +197,9 @@ public:
             _normal = svd.matrixV().rightCols(DIM - 2);
         }
 
-        Simplex<T, 3, DIM>::_data.col(0) = std::move(a);
-        Simplex<T, 3, DIM>::_data.col(1) = std::move(b);
-        Simplex<T, 3, DIM>::_data.col(2) = std::move(c);
+        Simplex<T, 2, DIM>::_data.col(0) = std::move(a);
+        Simplex<T, 2, DIM>::_data.col(1) = std::move(b);
+        Simplex<T, 2, DIM>::_data.col(2) = std::move(c);
     }
     const Eigen::Matrix<T, DIM, DIM - 2> &normal() const { return _normal; }
 
@@ -207,14 +207,14 @@ protected:
     Eigen::Matrix<T, DIM, DIM - 2> _normal;
 };
 
-template <typename T, int DIM> class Tetrahedron : public Simplex<T, 4, DIM> {
+template <typename T, int DIM> class Tetrahedron : public Simplex<T, 3, DIM> {
 public:
     Tetrahedron(Eigen::Vector<T, DIM> a, Eigen::Vector<T, DIM> b, Eigen::Vector<T, DIM> c, Eigen::Vector<T, DIM> d)
-        : Simplex<T, 4, DIM>() {
-        Simplex<T, 4, DIM>::_data.col(0) = std::move(a);
-        Simplex<T, 4, DIM>::_data.col(1) = std::move(b);
-        Simplex<T, 4, DIM>::_data.col(2) = std::move(c);
-        Simplex<T, 4, DIM>::_data.col(3) = std::move(d);
+        : Simplex<T, 3, DIM>() {
+        Simplex<T, 3, DIM>::_data.col(0) = std::move(a);
+        Simplex<T, 3, DIM>::_data.col(1) = std::move(b);
+        Simplex<T, 3, DIM>::_data.col(2) = std::move(c);
+        Simplex<T, 3, DIM>::_data.col(3) = std::move(d);
     }
 };
 

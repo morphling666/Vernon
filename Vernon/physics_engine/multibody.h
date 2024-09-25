@@ -3,6 +3,7 @@
 #define MULTIBODY_IMPL_H
 
 #include "kinematics/skeleton.h"
+#include "robotics/controller/pid_controller.h"
 #include "spatial_algebra.hpp"
 
 #include <chrono>
@@ -237,6 +238,8 @@ private:
     std::vector<Eigen::MatrixXd> Jacobi;
 
     Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
+    // test controller
+    std::unique_ptr<Controller::PidController> pid;
 };
 
 using MultiBody = MultibodyMinimalCoordinates;
