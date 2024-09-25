@@ -112,6 +112,11 @@ JointParameter JointParameter::calcJointParam(Kinematics::Joint *joint, const Ei
         param.XJ.setIdentity();
         param.T.setIdentity();
     } else if (auto jo = dynamic_cast<Kinematics::FloatingJoint *>(joint)) {
+        Eigen::Matrix3d E = Utils::getRotation<double>(q.segment(0, 3)).transpose();
+        Eigen::Vector3d translate = q.segment(3, 3);
+        param.XJ.block(0, 0, 3, 3) = E;
+        param.XJ.block(3, 3, 3, 3) = E;
+        param.XJ.block(3, 0, 3, 3) = -Utils::euclideanCross(translate);
         param.S.setIdentity();
         param.vJ = q_dot;
     }
@@ -182,7 +187,12 @@ void MultibodyMinimalCoordinates::setSkeleton(Kinematics::Skeleton *skeleton) {
         // origin_joint_frame[i] = _skeleton->getJoint(i)->frame();
     }
     // initialize multibody parameters
-    // articulatedBodyForwardKinematics(joint_force, joint_velocity, joint_position);
+    // pid test
+    // Eigen::VectorXd desire_state(2 * DoF);
+    // desire_state.segment(0, DoF) = generalized_position;
+    // desire_state(0) = M_PI;
+    // desire_state.segment(DoF, DoF) = generalized_velocity;
+    // pid = std::make_unique<Controller::PidController>(desire_state, &Mass, &Coris, 16.0, 8.0);
 }
 
 void MultibodyMinimalCoordinates::initializeState() { updateConfiguration(generalized_position); }
@@ -505,6 +515,12 @@ struct JointParamAutoDiff {
             param.XJ.setIdentity();
             // param.T.setIdentity();
         } else if (auto jo = dynamic_cast<Kinematics::FloatingJoint *>(joint)) {
+            Eigen::Matrix3<Eigen::AutoDiffScalar<Eigen::VectorXd>> E =
+                Utils::getRotation<Eigen::AutoDiffScalar<Eigen::VectorXd>>(q.segment(0, 3)).transpose();
+            Eigen::Vector3<Eigen::AutoDiffScalar<Eigen::VectorXd>> translate = q.segment(3, 3);
+            param.XJ.block(0, 0, 3, 3) = E;
+            param.XJ.block(3, 3, 3, 3) = E;
+            param.XJ.block(3, 0, 3, 3) = -Utils::euclideanCross(translate);
             param.S.setIdentity();
             param.vJ = q_dot;
         }
@@ -995,7 +1011,15 @@ void MultibodyMinimalCoordinates::step(double delta_t) {
         generalized_position = next_q;
         constraints.clear();
     } else {
-        getAB();
+        // autodiff test
+        // getAB();
+        // pid test
+        // int DoF = _skeleton->degreeOfFreedom();
+        // Eigen::VectorXd state(2 * DoF);
+        // state.segment(0, DoF) = generalized_position;
+        // state.segment(DoF, DoF) = generalized_velocity;
+        // generalized_force = pid->updateInput(state, delta_t);
+
         generalized_accelerate = Mass.inverse() * (generalized_force - Coris);
         std::cout << "q_dot_dot=" << generalized_accelerate << std::endl;
         generalized_velocity += generalized_accelerate * delta_t;
