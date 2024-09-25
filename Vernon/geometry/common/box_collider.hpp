@@ -1,9 +1,8 @@
-#ifndef VERNON_BOX_H
-#define VERNON_BOX_H
+#ifndef VERNON_BOX_COLLIDER_H
+#define VERNON_BOX_COLLIDER_H
 
-#include "common.h"
-// #include "collider.h"
-#include "sphere_collider.h"
+#include "box.hpp"
+#include "sphere_collider.hpp"
 
 namespace Vernon {
 namespace Geometry {

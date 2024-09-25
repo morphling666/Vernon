@@ -1,4 +1,5 @@
-#include "geometry/common/capsule.h"
+#include "geometry/common/capsule_collider.hpp"
+
 #include <gtest/gtest.h>
 #include <iostream>
 
