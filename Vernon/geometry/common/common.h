@@ -27,47 +27,176 @@ protected:
 template <typename T> using SimplexX = Simplex<T, Eigen::Dynamic, Eigen::Dynamic>;
 template <typename T, int DIM> using Point = Eigen::Vector<T, DIM>;
 
-template <typename T, int DIM> struct Box {
+template <typename T, int DIM> struct ClosestPoint {
+    Eigen::Vector<T, DIM> point;
+    Eigen::Vector<T, DIM> direction;
+};
+
+template <typename T, int DIM> class Box {
+public:
+    Box(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
+        Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
+        : _center(std::move(center)), _size(std::move(size)), _orient(std::move(orient)) {}
     // e = n * 2 ^(n-1)
     constexpr size_t edgeNum() const { return DIM * (1 << (DIM - 1)); }
     // S_n = 2 * l1 * l2 * ... * ln * (1/l1 + 1/l2 + ... + 1/ln)
     T surfaceArea() const {
         T area = 1;
         for (int i = 0; i < DIM; ++i) {
-            area += size.prod() / size(i);
+            area += _size.prod() / _size(i);
         }
         return 2 * area;
     }
+    bool contain(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> offset = point - _center;
+        // R * coord + center = point
+        Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
+        for (int i = 0; i < DIM; ++i) {
+            if (std::abs(coord(i)) > (_size(i) / 2))
+                return false;
+        }
+        return true;
+    }
     // V_n = l1 * l2 * ... * ln
-    T volume() const { return size.prod(); }
-    const Eigen::Vector<T, DIM> &axis(int i) const { return orient.col(i); }
-    Eigen::Vector<T, DIM> center;
+    T volume() const { return _size.prod(); }
+    ClosestPoint<T, DIM> closestPointOnSurface(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> offset = point - _center;
+        // R * coord + center = point
+        Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
+        T epi = 1e-8;
+        if (offset.isZero(epi)) {
+            // point is collide with center, select shortest direction
+            T dist = _size(0);
+            int idx = 0;
+            for (int i = 1; i < DIM; ++i) {
+                if (_size(i) > dist) {
+                    idx = i;
+                    dist = _size(i);
+                }
+            }
+            return ClosestPoint<T, DIM>{_center + _orient.col(idx) * dist / 2, _orient.col(idx)};
+        }
+        Eigen::Vector<T, DIM> quatra;
+        Eigen::Vector<T, DIM> multiplier;
+        Eigen::Vector<T, DIM> dist;
+        Eigen::Vector<T, DIM> half_extents = _size / 2;
+        int idx = -1;
+        T internal_min_dist = std::numeric_limits<T>::max();
+        bool is_contain = true;
+        for (int i = 0; i < DIM; ++i) {
+            if (coord(i) > 0) {
+                multiplier(i) = 1;
+                quatra(i) = 1;
+                dist(i) = coord(i) - half_extents(i);
+            } else {
+                multiplier(i) = -1;
+                quatra(i) = -1;
+                dist(i) = -coord(i) - half_extents(i);
+            }
+            if (dist(i) <= 0) {
+                multiplier(i) = 0;
+                if (std::abs(dist(i)) < internal_min_dist) {
+                    idx = i;
+                    internal_min_dist = std::abs(dist(i));
+                }
+            } else {
+                is_contain = false;
+            }
+        }
+        if (is_contain) {
+            // internal point must project on one surface
+            Eigen::Vector<T, DIM> direction = _orient.col(idx) * quatra(idx);
+            return ClosestPoint<T, DIM>{point + direction * internal_min_dist, direction.normalized()};
+        }
+        // external point
+        Eigen::Vector<T, DIM> direction = _orient * multiplier.cwiseProduct(half_extents);
+        return ClosestPoint<T, DIM>{_center + direction, direction.normalized()};
+    }
+    /// \brief closest point on(in) box relative to point, external point will map to box surface,
+    /// internal point's closest point is itself
+    ClosestPoint<T, DIM> closestPointInVolume(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> d = point - _center;
+        // Start result at center of box; make steps from there
+        Eigen::Vector<T, DIM> q = _center;
+        Eigen::Vector<T, DIM> half_extent = _size / 2;
+        // For each OBB axis...
+        for (int i = 0; i < DIM; i++) {
+            // ...project d onto that axis to get the distance
+            // along the axis of d from the box center
+            T dist = d.dot(orient(i));
+            // If distance farther than the box extents, clamp to the box
+            if (dist > half_extent(i))
+                dist = half_extent(i);
+            if (dist < -half_extent(i))
+                dist = -half_extent(i);
+            // Step that distance along the axis to get world coordinate
+            q += dist * orient(i);
+        }
+        return ClosestPoint<T, DIM>{q, (q - point).normalized()};
+    }
+    const auto orient(int i) const { return _orient.col(i); }
+    const Eigen::Vector<T, DIM> &center() const { return _center; }
+    const Eigen::Vector<T, DIM> &size() const { return _size; }
+    const Eigen::Matrix<T, DIM, DIM> &orient() const { return _orient; }
+
+protected:
+    Eigen::Vector<T, DIM> _center;
     // width, height, depth, ...
-    Eigen::Vector<T, DIM> size;
-    Eigen::Matrix<T, DIM, DIM> orient;
+    Eigen::Vector<T, DIM> _size;
+    // R
+    Eigen::Matrix<T, DIM, DIM> _orient;
 };
 
-template <typename T, int DIM> struct Sphere {
+template <typename T, int DIM> class Sphere {
+public:
+    Sphere(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
+        : _center(std::move(center)), _radius(radius) {}
     // S_n = (2 * pi^(n/2) / gamma(n/2)) r ^(n-1)
-    T surfaceArea() const { return (2 * std::pow(M_PI, DIM / 2) * std::pow(radius, DIM - 1)) / std::tgamma(DIM / 2); }
+    T surfaceArea() const { return (2 * std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM - 1)) / std::tgamma(DIM / 2); }
     // V_n = (pi^(n/2) / gamma(n/2 + 1)) r ^n
-    T volume() const { return std::pow(M_PI, DIM / 2) * std::pow(radius, DIM) / std::tgamma(DIM / 2 + 1); }
-    Eigen::Vector<T, DIM> center;
-    T radius;
+    T volume() const { return std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM) / std::tgamma(DIM / 2 + 1); }
+    bool contain(const Eigen::Vector<T, DIM> &point) const {
+        if ((point - _center).norm() > _radius)
+            return false;
+        return true;
+    }
+    /// \brief closest point on sphere relative to point
+    ClosestPoint<T, DIM> closestPointOnSurface(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> q;
+        Eigen::Vector<T, DIM> dir = point - _center;
+        Eigen::Vector<T, DIM> dir_norm = dir.normalized();
+        T epi = 1e-8;
+        if (dir.isZero(epi)) {
+            // collide with center, select any direction
+            dir_norm.setZero();
+            dir_norm(0) = 1;
+        }
+        return ClosestPoint<T, DIM>{_center + _radius * dir_norm, dir_norm};
+    }
+    /// \brief closest point on(in) sphere relative to point, external point will be clamp to sphere surface,
+    /// internal point's closest point is itself
+    ClosestPoint<T, DIM> closestPointInVolume(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> q;
+        Eigen::Vector<T, DIM> dir = point - _center;
+        T epi = 1e-8;
+        if (dir.isZero(epi) || dir.norm() < (_radius + epi)) {
+            // internal point
+            return ClosestPoint<T, DIM>{point, Eigen::Vector<T, DIM>::Zero()};
+        }
+        return ClosestPoint<T, DIM>{_center + _radius * dir.normalized(), dir.normalized()};
+    }
+    T radius() const { return _radius; }
+    const Eigen::Vector<T, DIM> &center() const { return _center; }
+
+protected:
+    Eigen::Vector<T, DIM> _center;
+    T _radius;
 };
 
 template <typename T, int DIM> struct Cylinder {
     Eigen::Vector<T, DIM> center;
     Eigen::Vector<T, DIM> direction;
     T length;
-    T radius;
-};
-
-template <typename T, int DIM> struct Capsule {
-    // Medial line segment start point
-    Eigen::Vector<T, DIM> start_point;
-    // Medial line segment end point
-    Eigen::Vector<T, DIM> end_point;
     T radius;
 };
 
@@ -119,7 +248,7 @@ public:
     /// ab = b - a
     /// t = (p - a).dot(ab) / ab.dot(ab)
     /// q = a + t * ab
-    Eigen::Vector<T, DIM> closestPointToSegment(const Eigen::Vector<T, DIM> &point) const {
+    Eigen::Vector<T, DIM> closestPointOnSegment(const Eigen::Vector<T, DIM> &point) const {
         const Eigen::Vector<T, DIM> &endpoint0 = Simplex<T, 2, DIM>::vertex(0);
         const Eigen::Vector<T, DIM> &endpoint1 = Simplex<T, 2, DIM>::vertex(1);
         Eigen::Vector<T, DIM> ab = endpoint1 - endpoint0;
@@ -195,13 +324,34 @@ public:
         return LineSegment(std::move(c1), std::move(c2));
     }
     /// \brief dist = p - q = t * n, dist.norm() = t * n.norm()
-    T signedDistance(const Eigen::Vector<T, DIM> &point) const { return (closestPointToSegment(point) - point).norm(); }
+    T signedDistance(const Eigen::Vector<T, DIM> &point) const { return (closestPointOnSegment(point) - point).norm(); }
     bool parallel(const LineSegment &line) const {
         Eigen::Vector<T, DIM> ab1 = Simplex<T, 2, DIM>::vertex(0) - Simplex<T, 2, DIM>::vertex(1);
         Eigen::Vector<T, DIM> ab2 = line.vertex(0) - line.vertex(1);
         T EPSILON = 1e-8;
         return ab1.cross(ab2).isZero(EPSILON);
     }
+};
+
+template <typename T, int DIM> class Capsule {
+public:
+    Capsule(Eigen::Vector<T, DIM> start_point, Eigen::Vector<T, DIM> end_point, T radius)
+        : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
+    Eigen::Vector<T, DIM> direction() const { return middle_line.vertex(1) - middle_line.vertex(0); }
+    Eigen::Vector<T, DIM> center() const { return (middle_line.vertex(0) + middle_line.vertex(1)) / 2; }
+    const Eigen::Vector<T, DIM> &startPoint() const { return middle_line.vertex(0); }
+    const Eigen::Vector<T, DIM> &endPoint() const { return middle_line.vertex(1); }
+    const LineSegment<T, DIM> &middleLine() const { return middle_line; }
+    T radius() const { return _radius; }
+    Eigen::Vector<T, DIM> &startPoint() { return middle_line.vertex(0); }
+    Eigen::Vector<T, DIM> &endPoint() { return middle_line.vertex(1); }
+    LineSegment<T, DIM> &middleLine() { return middle_line; }
+    T &radius() { return _radius; }
+
+protected:
+    // Medial line segment
+    LineSegment<T, DIM> middle_line;
+    T _radius;
 };
 
 /// \brief triangle in DIM space
