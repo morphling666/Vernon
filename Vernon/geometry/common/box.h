@@ -78,7 +78,7 @@ public:
         CollisionResult<T, DIM> result;
         Eigen::Vector<T, DIM> closest = Box<T, DIM>::closestPointInVolume(collider.center()).point;
         Eigen::Vector<T, DIM> dir = closest - collider.center();
-        std::cout << "closest=" << closest << std::endl;
+
         T radius = collider.radius();
         T penetration = std::numeric_limits<T>::max();
         T epislon = 1e-8;
@@ -90,20 +90,24 @@ public:
             result.witness_b = collider.center() + radius * dir_norm;
             result.distance = dist - radius;
         } else {
+            Contact<T, DIM> ct;
+            ct.penetration = radius - dist;
             if (dir.isZero(epislon)) {
-                // closest point is on sphere center, select any dir
+                // sphere center is in(on) box
                 dir_norm.setZero();
                 dir_norm(0) = 1;
+                ClosestPoint<T, DIM> cp = Box<T, DIM>::closestPointOnSurface(collider.center());
+                closest = cp.point;
+                dir_norm = -cp.direction;
+                ct.penetration = radius + (closest - collider.center()).norm();
             }
-            ClosestPoint<T, DIM> cp = Box<T, DIM>::closestPointOnSurface(collider.center());
-            Eigen::Vector<T, DIM> &point_on_box = cp.point;
-            dir_norm = cp.direction;
-            result.witness_a = point_on_box;
-            result.witness_b = collider.center() - radius * dir_norm;
-            Contact<T, DIM> ct;
+
+            result.witness_a = closest;
+            result.witness_b = collider.center() + radius * dir_norm;
+
             ct.normal = dir_norm;
             ct.contact_point = (result.witness_a + result.witness_b) / 2;
-            ct.penetration = radius + (point_on_box - collider.center()).norm();
+
             result.distance = -ct.penetration;
             result.contact = std::move(ct);
         }
