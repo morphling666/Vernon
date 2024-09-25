@@ -1,7 +1,8 @@
 #ifndef VERNON_BOUND_H
 #define VERNON_BOUND_H
 
-#include "common.h"
+#include "box.hpp"
+#include "sphere.hpp"
 
 #include <eigen3/Eigen/Eigen>
 #include <typeindex>
