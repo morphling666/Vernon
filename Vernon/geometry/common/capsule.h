@@ -12,7 +12,7 @@
 namespace Vernon {
 namespace Geometry {
 
-template <typename T, int DIM> class CapsuleCollider : public BoundTrait<T, DIM>, Capsule<T, DIM> {
+template <typename T, int DIM> class CapsuleCollider : public BoundTrait<T, DIM>, public Capsule<T, DIM> {
 public:
     CapsuleCollider(Eigen::Vector<T, DIM> start, Eigen::Vector<T, DIM> end, T radius)
         : BoundTrait<T, DIM>(), Capsule<T, DIM>(std::move(start), std::move(end), radius) {
@@ -64,7 +64,7 @@ public:
                         (line1.vertex(0) - line1.vertex(1)).cross(line2.vertex(0) - line2.vertex(1)).normalized();
                 }
             }
-            ct.normal = diff_norm;
+            ct.normal = -diff_norm;
             ct.contact_point = (closest1 + closest2) / 2;
             result.distance = -ct.penetration;
             result.contact = std::move(ct);
@@ -116,7 +116,7 @@ public:
                 diff_norm(j) = p(i);
                 diff_norm = diff_norm.normalized();
             }
-            ct.normal = diff_norm;
+            ct.normal = -diff_norm;
             ct.contact_point = (closest1 + closest2) / 2;
             result.distance = -ct.penetration;
             result.contact = std::move(ct);
@@ -135,7 +135,7 @@ public:
         CollisionResult<T, DIM> result;
         const LineSegment<T, DIM> &line = Capsule<T, DIM>::middleLine();
         Eigen::Vector<T, DIM> segment_point = line.closestPointOnSegment(collider.center());
-        Eigen::Vector<T, DIM> obb_point = collider.closestPointOnSurface(segment_point).point;
+        Eigen::Vector<T, DIM> obb_point = collider.closestPointInVolume(segment_point).point;
 
         Eigen::Vector<T, DIM> dir = obb_point - segment_point;
         T radius = Capsule<T, DIM>::_radius;
@@ -149,17 +149,21 @@ public:
             result.witness_b = obb_point;
             result.distance = dist - radius;
         } else {
+            Contact<T, DIM> ct;
+            ct.penetration = std::abs(radius - dist);
             if (dir.isZero(epislon)) {
-                // closest point is on sphere center, select any dir
-                dir_norm.setZero();
-                dir_norm(0) = 1;
+                // closest point is in box bound
+                ClosestPoint<T, DIM> cp = collider.closestPointOnSurface(segment_point);
+                obb_point = cp.point;
+                dir_norm = -cp.direction;
+                ct.penetration = radius + (cp.point - segment_point).norm();
             }
+
             result.witness_a = segment_point + radius * dir_norm;
             result.witness_b = obb_point;
-            Contact<T, DIM> ct;
+
             ct.normal = -dir_norm;
             ct.contact_point = (result.witness_a + result.witness_b) / 2;
-            ct.penetration = std::abs(radius - dist);
             result.distance = -ct.penetration;
             result.contact = std::move(ct);
         }
