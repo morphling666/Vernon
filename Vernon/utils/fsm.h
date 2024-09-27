@@ -21,9 +21,9 @@ template <typename StateType> struct Transition {
     void insertTransition(std::function<void()> enter, std::function<StateType(const std::any &)> trans,
                           std::function<void()> exit) {
         size_t hash_id = typeid(EventType).hash_code();
-        enter_action[hash_id] = enter;
-        transition_action[hash_id] = trans;
-        exit_action[hash_id] = exit;
+        enter_action[hash_id] = std::move(enter);
+        transition_action[hash_id] = std::move(trans);
+        exit_action[hash_id] = std::move(exit);
     }
     std::unordered_map<size_t, std::function<void()>> enter_action;
     std::unordered_map<size_t, std::function<StateType(const std::any &)>> transition_action;
@@ -38,7 +38,8 @@ public:
     template <typename EventType>
     void transition(StateType current_state, std::function<void()> enter,
                     std::function<StateType(const std::any &)> trans, std::function<void()> exit) {
-        transition_table[current_state].template insertTransition<EventType>(enter, trans, exit);
+        transition_table[current_state].template insertTransition<EventType>(std::move(enter), std::move(trans),
+                                                                             std::move(exit));
     }
     template <typename EventType> StateType step(StateType fsm_state, const EventType &event) {
         size_t hash_id = typeid(EventType).hash_code();
@@ -67,15 +68,21 @@ public:
     FiniteStateMachine &transition(StateType current_state, std::function<void()> enter,
                                    std::function<StateType(const EventType &)> trans, std::function<void()> exit) {
         storage.template transition<EventType>(
-            current_state, enter,
-            [trans](const std::any &event) { return trans(std::any_cast<const EventType &>(event)); }, exit);
+            current_state, std::move(enter),
+            [trans = std::move(trans)](const std::any &event) {
+                return trans(std::any_cast<const EventType &>(event));
+            },
+            std::move(exit));
         return *this;
     }
     template <typename EventType>
     FiniteStateMachine &transition(StateType current_state, std::function<StateType(const EventType &)> trans) {
         storage.template transition<EventType>(
             current_state, []() {},
-            [trans](const std::any &event) { return trans(std::any_cast<const EventType &>(event)); }, []() {});
+            [trans = std::move(trans)](const std::any &event) {
+                return trans(std::any_cast<const EventType &>(event));
+            },
+            []() {});
         return *this;
     }
     template <typename EventType> void step(const EventType &event) { cur_state = storage.step(cur_state, event); }
