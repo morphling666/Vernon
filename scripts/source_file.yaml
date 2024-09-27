@@ -83,6 +83,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/graph_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/string_utils_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/container_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/event_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/image_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/bvh_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/base64_test.cpp
@@ -314,6 +315,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/robot.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/sdf_loader.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/urdf_loader.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/lqr.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/controller.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/linear_quadratic_regulator.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/pid_controller.h
@@ -322,6 +324,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/urdf_loader.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/tests/urdf_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/linear_quadratic_regulator.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/robotics/controller/lqr.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/class_factory.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/serialization.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/reflection/reflection.h
