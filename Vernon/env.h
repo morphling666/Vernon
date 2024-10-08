@@ -1,8 +1,8 @@
 #ifndef ENV_H
 #define ENV_H
 
-#include <string>
 #include <memory>
+#include <string>
 
 namespace Vernon {
 namespace ECS {

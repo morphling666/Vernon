@@ -2,10 +2,10 @@
 
 #include "component.h"
 
+#include <optional>
 #include <type_traits>
 #include <typeindex>
 #include <unordered_map>
-#include <optional>
 
 namespace Vernon {
 namespace ECS {

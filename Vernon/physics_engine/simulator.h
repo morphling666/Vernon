@@ -14,32 +14,52 @@ struct CollsionInfo {
     bool vfcontact;                        // true if vertex-face, false if edge-edge
 };
 
-template <typename T> struct PairHash {
-    size_t operator()(const std::pair<T, T> &p) const { return std::hash<T>()(p.first) ^ std::hash<T>()(p.second); }
+struct ConstraintSystem {
+    // rigid/multibody/particles
+    std::vector<Geometry::Object *> objects;
+    // q
+    Eigen::VectorXd generalized_position;
+    // q_dot
+    Eigen::VectorXd generalized_velocity;
+    // q_dot_dot
+    Eigen::VectorXd generalized_accelerate;
 };
-// struct CollisionEvent {
-//     std::vector<ECS::Entity> collisions;
-//     std::unordered_map<std::pair<ECS::Entity, ECS::Entity>, CollsionInfo, PairHash<ECS::Entity>> contact_info;
-// };
 
+/// \brief objects with constraints between each other should put into a Simulation Cluster
+class SimulationCluster {
+public:
+    void addObject(Geometry::Object *object);
+    void step(double delta_t);
+
+private:
+    // rigid/multibody/particles
+    ConstraintSystem system;
+    // materials which can not be sim together (cloth, elastic, fluid)
+    std::vector<Geometry::Object *> remain_objects;
+};
 class PhysicsSimulator {
 public:
     PhysicsSimulator(float time_step = 20.0) : _time_step(time_step) {}
-    void setScene(Scene *sc);
+    void bindScene(Scene *scene);
+    void unbindScene(Scene *scene);
+
     void addMultibody(MultiBody *multibody);
+    void addObject(Geometry::Object *object);
     void advance(float total_time = -1);
     void update();
-    void handleCollision();
-
     void collisionDetection();
-    void collisionResponse(CollisionEvent &event);
+    void step();
 
 protected:
+    void broadPhase();
+    void narrowPhase();
     // std::queue<CollisionEvent> collision_events;
     // SpatialHashing<float, Kinematics::VernonLink, 3> sph;
     std::vector<MultiBody *> multibodys;
+    std::vector<Geometry::Object *> leader_object;
+    std::vector<Geometry::Object *> leaf_objects;
+    std::vector<SimulationCluster> clusters;
 
-    Scene *scene;
     float _time_step;
     float _time_stamp;
 };
