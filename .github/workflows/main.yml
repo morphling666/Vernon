@@ -85,8 +85,8 @@ jobs:
 
       - name: Set up Visual Studio Build Tools
         uses: microsoft/setup-msbuild@v1.1
-        with:
-          vs_version: '19.0'  # Specify the version of Visual Studio
+        # with:
+        #  vs-version: '19.0'  # Specify the version of Visual Studio
 
       - name: Install vcpkg
         run: |
@@ -97,7 +97,7 @@ jobs:
 
       - name: Install Required Packages
         run: |
-          .\vcpkg\vcpkg install eigen3 opencv4 glew glfw3 googletest # Replace with your required packages
+          .\vcpkg\vcpkg install eigen3 opencv4 glew glfw3 gtest # Replace with your required packages
 
       - name: Build project
         run: |
