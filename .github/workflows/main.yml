@@ -66,12 +66,12 @@ jobs:
       - name: Build project
         run: |
           cd build
-          make veditor  # Build the specific target
+          make lib -j4  # Build the specific target
       
       - name: Run tests
         run: |
           cd build
-          make tests  # Execute your test target
+          make tests -j4  # Execute your test target
 
   build-windows:
     runs-on: windows-latest  # Windows build
