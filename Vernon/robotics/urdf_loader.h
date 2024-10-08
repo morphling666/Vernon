@@ -67,13 +67,33 @@ struct URDFLink {
     std::vector<URDFCollision> collision;
 };
 
+/// reference: https://wiki.ros.org/urdf/XML/joint
 struct URDFJoint {
+    struct Dynamics {
+        double damping = 0;
+        double friction = 0;
+    };
+    struct Limit {
+        double lower = 0;
+        double upper = 0;
+        double effort;
+        double velocity;
+    };
+    struct SafetyController {
+        double soft_lower_limit = 0;
+        double soft_upper_limit = 0;
+        double k_position = 0;
+        double k_velocity;
+    };
     std::string name;
     std::string parent_name;
     std::string child_name;
     std::string type;
     URDFOrigin origin;
     std::optional<Eigen::Vector3f> axis;
+    std::optional<Dynamics> dynamics;
+    std::optional<Limit> limit;
+    std::optional<SafetyController> safety_controller;
 };
 
 struct TransmissionJoint {
@@ -121,10 +141,10 @@ protected:
     std::string childParser(tinyxml2::XMLElement *child_elem);
     std::optional<Eigen::Vector3f> axisParser(tinyxml2::XMLElement *axis_elem);
     void calibrationParser(tinyxml2::XMLElement *calibration_elem);
-    void dynamicsParser(tinyxml2::XMLElement *dynamics_elem);
-    void limitParser(tinyxml2::XMLElement *limit_elem);
+    std::optional<URDFJoint::Dynamics> dynamicsParser(tinyxml2::XMLElement *dynamics_elem);
+    std::optional<URDFJoint::Limit> limitParser(tinyxml2::XMLElement *limit_elem);
     void mimicParser(tinyxml2::XMLElement *mimic_elem);
-    void safetyControllerParser(tinyxml2::XMLElement *safety_elem);
+    std::optional<URDFJoint::SafetyController> safetyControllerParser(tinyxml2::XMLElement *safety_elem);
     // transmition elem
     TransmissionJoint transmissionJointParser(tinyxml2::XMLElement *joint_elem);
     TransmissionActuator actuatorParser(tinyxml2::XMLElement *actuator_elem);

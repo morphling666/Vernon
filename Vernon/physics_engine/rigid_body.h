@@ -27,6 +27,9 @@ public:
     const float &mass() const { return _mass; }
     Eigen::Matrix3f &inertia() { return _inertia; }
     const Eigen::Matrix3f &inertia() const { return _inertia; }
+    const Eigen::Vector3f &angularVelocity() const { return angular_velocity; }
+    const Eigen::Vector3f &linearVelocity() const { return linear_velocity; }
+
     void prepare() override;
     void addForce(const Eigen::Vector3f &f, const Eigen::Vector3f &position);
     void addGraviton(const Eigen::Vector3f &dir, float g = 9.8);

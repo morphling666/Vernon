@@ -463,7 +463,7 @@ $$
 #### Spatial Vector
 Let's involve 6-D vector space, the elements of $M^6$ (spatial motion space) describe aspects of rigid-body motion, such as: velocity, acceleration, infinitesimal displacement, and directions of motion freedom and constraint. The elements of $F^6$ (spatial force space) describe the forces acting on a rigid body, and quantities related to force such as: momentum, impulse,
 and directions of force freedom and constraint. \
-First we give some examples, remember spatial velocity
+To distingush with 3D vector, we add $\space \hat{} \space$ to represent spatial vector, such as spatial velocity
 $
 \hat{v} = \begin{bmatrix}
 w \\
@@ -477,16 +477,16 @@ f
 \end{bmatrix}
 $ and spatial inertia
 $
-\Iota = \begin{bmatrix}
+\hat{I} = \begin{bmatrix}
 I_c & 0 \\
 0 & m I_3
 \end{bmatrix}
 $, spatial momentum is compute as
 $
-\begin{bmatrix}
+\hat{h} = \begin{bmatrix}
 L \\
 P
-\end{bmatrix} = \Iota \hat{v}
+\end{bmatrix} = \hat{I} \hat{v}
 $, the derivation of spatial momentum is the spatial force
 $$
 \begin{bmatrix}
@@ -498,10 +498,10 @@ $$
 \end{bmatrix} = \begin{bmatrix}
 I_c \dot{w} + w \times I_c w \\
 m I_3 \dot{v} \\
-\end{bmatrix} = \Iota a + {\hat{v} \times}^* \Iota \hat{v}
+\end{bmatrix} = \hat{I} \hat{a} + {\hat{v} \times}^* \Iota \hat{v}
 \tag{36}
 $$
-Let talk about spatial vector algebra and we will know how to calculate ${\hat{v} \times}^*$ and $a$, If the matrix $X$ performs
+Let talk about spatial vector algebra and we will know how to calculate ${\hat{v} \times}^*$ and $\hat{a}$, If the matrix $X$ performs
 a coordinate transformation on motion vectors, and $X^*$ performs the same
 transformation on force vectors, then the two are related by:
 $$
@@ -575,6 +575,41 @@ I_3 & -r \times \\
 0 & I_3
 \end{bmatrix}
 \end{aligned}$$
+We stop here to explain why we need to define translation, think about spatial velocity $\hat{v_O} = \begin{bmatrix}
+w \\
+v_O
+\end{bmatrix}$, point P is moving in frame O, so we have:
+$$
+\hat{v_P} = \begin{bmatrix}
+w \\
+v_O + w \times \overrightarrow{OP}
+\end{bmatrix} = \begin{bmatrix}
+I_3 & 0 \\
+-\overrightarrow{OP} \times & I_3
+\end{bmatrix}
+\begin{bmatrix}
+w \\
+v_O
+\end{bmatrix} = \space ^P X_O \hat{v_O}
+$$
+Essentially, tranlation helps us get arbitray velocity in reference frame $O$. The spatial force is almost same, consider spatial force $\hat{f_O} = \begin{bmatrix}
+n_O \\
+f
+\end{bmatrix}$, we can get the spatial force in point P:
+$$
+\hat{f_P} = \begin{bmatrix}
+n_O + f \times \overrightarrow{OP} \\
+f
+\end{bmatrix} = \begin{bmatrix}
+I_3 & -\overrightarrow{OP} \\
+0 & I_3
+\end{bmatrix}
+\begin{bmatrix}
+n_O \\
+f
+\end{bmatrix} = \space ^P X_O^* \hat{f_O}
+$$
+These two examples show why $\hat{m} \in M^6$ we are using $^P X_O$ and for $\hat{f} \in F^6$ we are using $^P X_O^*$. \
 **General Transforms** \
 It's time to give the general transform matrix for $O$ and $P$ in two different Cartesian frames $A$, $B$, we want to transform point $O$ to point $P$, let $r = \overrightarrow{OP}$ which is expressed in frame of A. So we first translate $O$ to $P$ then rotate to the same orientation of frame $B$, so we have:
 $$\begin{aligned}
@@ -612,6 +647,7 @@ r\times \space ^B R_A^T & ^B R_A^T
 \end{bmatrix}
 \tag{41}
 \end{aligned}$$
+Because $O$ and $P$ are in two different frames (A and B). For spatial velocity, first we using translation transform to get $\hat{v_P}$ in frame A, then map $\hat{v_P}$ from frame $A$ to frame $B$ using rotation.
 #### Spatial cross produce
 With the equation (8), we derive the $\dot{r_{ij}} = w \times r_{ij}$, we now define two new operator $\times$ and $\times^*$ for spatial vector which are required to satisfy the following equations:
 $$\begin{aligned}
@@ -667,66 +703,15 @@ Various properties of these operators are listed in Table.
 
 $$
 \begin{array}{c|lcr}
-v \times^* = -v^T \\
-(\lambda v) \times = \lambda(v \times) & (\lambda v) \times^* = \lambda(v \times^*) \qquad (\lambda \space is \space a \space scalar) \\
-(u + v) \times = u \times + v \times & (u + v) \times^* = u \times^* + v \times^* \\
-(Xv) \times = X v\times X^{-1}  & (Xv) \times^* = X^* v\times^* (X^*)^{-1} \space (Plücker \space transform)\\
-u \times v = -v \times u \\
-(u \times v)\cdot = -v \cdot u \times^* & (u \times^* f)\cdot = -f \cdot u \times \\
-(u \times v)\times = u \times v \times - v \times u \times & (u \times v)\times^* = u \times^* v \times^* - v \times^* u \times^* \\
+\hat{v} \times^* = -\hat{v}^T \\
+(\lambda \hat{v}) \times = \lambda(\hat{v} \times) & (\lambda \hat{v}) \times^* = \lambda(\hat{v} \times^*) \qquad (\lambda \space is \space a \space scalar) \\
+(\hat{u} + \hat{v}) \times = \hat{u} \times + \hat{v} \times & (\hat{u} + \hat{v}) \times^* = \hat{u} \times^* + \hat{v} \times^* \\
+(X \hat{v}) \times = X \hat{v} \times X^{-1}  & (X \hat{v}) \times^* = X^* \hat{v} \times^* (X^*)^{-1} \space (Plücker \space transform)\\
+\hat{u} \times \hat{v} = -\hat{v} \times \hat{u} \\
+(\hat{u} \times \hat{v})\cdot = -\hat{v} \cdot \hat{u} \times^* & (\hat{u} \times^* \hat{f})\cdot = -\hat{f} \cdot \hat{u} \times \\
+(\hat{u} \times \hat{v})\times = \hat{u} \times \hat{v} \times - \hat{v} \times \hat{u} \times & (\hat{u} \times \hat{v})\times^* = \hat{u} \times^* \hat{v} \times^* - \hat{v} \times^* \hat{u} \times^* \\
 \end{array}
 $$
-Now we can validate equation (36):
-$$\begin{aligned}
-\begin{bmatrix}
-\dot{L} \\
-\dot{P}
-\end{bmatrix} &= \begin{bmatrix}
-(\dot{I_c w}) \\
-(\dot{m I_3 v}) \\
-\end{bmatrix} = \begin{bmatrix}
-I_c \dot{w} + w \times I_c w \\
-m I_3 \dot{v} \\
-\end{bmatrix} = \Iota \dot{\hat{v}} + {\hat{v} \times}^* \Iota \hat{v} \\
-\Iota \dot{\hat{v}} + {\hat{v} \times}^* \Iota \hat{v}
-&= \begin{bmatrix}
-I_c & 0 \\
-0 & m I_3
-\end{bmatrix}
-\begin{bmatrix}
-\dot{w} \\
-\dot{v}
-\end{bmatrix} + \begin{bmatrix}
-w \times & v \times \\
-0 & w \times
-\end{bmatrix}
-\begin{bmatrix}
-I_c & 0 \\
-0 & m I_3
-\end{bmatrix}
-\begin{bmatrix}
-w \\
-v
-\end{bmatrix} \\
-&=
-\begin{bmatrix}
-I_c \dot{w} \\
-m \dot{v}
-\end{bmatrix} +
-\begin{bmatrix}
-w \times I_c & mv \times \\
-0 & m w \times
-\end{bmatrix}
-\begin{bmatrix}
-w \\
-v
-\end{bmatrix} \\
-&= \begin{bmatrix}
-I_c \dot{w} + w \times I_c w \\
-m \dot{v} + mw \times v
-\end{bmatrix}
-\end{aligned}$$
-note $\dot{v} + w \times v = ?$. (TODO: prove it) \
 Table of Euclidean cross operator:
 $$
 \begin{array}{clcr}
@@ -777,6 +762,267 @@ $$\begin{aligned}
 \dot{^B X_A} &= \space^B X_A \space ^A v_A \times - \space^B v_B \times \space^B X_A \\
 &= \space ^B(v_A - v_B) \times \space ^B X_A
 \end{aligned}$$
+#### Acceleration
+It is common to give the acceleration definition:
+$$
+\hat{a_O} = \frac{\mathrm{d}}{\mathrm{d}t} \begin{bmatrix}
+w \\
+v_O
+\end{bmatrix} = \lim_{\delta t \to 0} \frac{1}{\delta t} \begin{bmatrix}
+w(t + \delta t) - w(t) \\
+v_O(t + \delta t) - v_O(t)
+\end{bmatrix} = \begin{bmatrix}
+\dot{w} \\
+\dot{v_O}
+\end{bmatrix}
+$$
+First, you must realise that spatial acceleration is a property of the body as a whole, rather than a property of individual body-fixed points. Second, you must realise that $v_O$ is not the velocity of one particular body-fixed point, but a measure of the flow of points through $O$. Thus, $\dot{v_O}$ is not the acceleration of an individual point, but a measure of the rate of change of flow. \
+We introduce two more quantities: a second point $O^{'}$ which is the body-fixed point that coincides with $O$ at time $t$, and a vector $r$ which gives the position of $O$ as a function of time. Thus, $\dot{r}$ is the velocity of
+$O$ and $\ddot{r}$ is its acceleration. \
+As the definition above, $v_O(t) = \dot{r}(t)$ at time $t$ because $O'$ coincides the $O$, and $v_{O^{'}}(t + \delta t) = \dot{r}(t + \delta t)$ at time $t + \delta t$. So we can get:
+$$\begin{aligned}
+v_O(t + \delta t) &= \dot{r}(t + \delta t) - w \times \delta t \dot{r}(t) \\
+\dot{v_O} &= \lim_{\delta t \to 0} \frac{v_O(t + \delta t) - v_O(t)}{\delta t} \\
+\dot{v_O} &= \lim_{\delta t \to 0} \frac{\dot{r}(t + \delta t) - w \times \delta t \dot{r}(t) - \dot{r}(t)}{\delta t} \\
+\dot{v_O} &= \ddot{r} - w \times \dot{r}
+\end{aligned}$$
+Now we know $\hat{a_O} = \begin{bmatrix} \dot{w} \\ \ddot{r} - w \times \dot{r}\end{bmatrix} = \begin{bmatrix} \dot{w} \\ \dot{v_O} - w \times v_O\end{bmatrix}$. We can validate the equation (36):
+$$\begin{aligned}
+\begin{bmatrix}
+\dot{L} \\
+\dot{P}
+\end{bmatrix} &= \begin{bmatrix}
+(\dot{I_c w}) \\
+(\dot{m I_3 v}) \\
+\end{bmatrix} = \begin{bmatrix}
+I_c \dot{w} + w \times I_c w \\
+m I_3 \dot{v} \\
+\end{bmatrix} = \Iota \dot{\hat{v}} + {\hat{v} \times}^* \Iota \hat{v} \\
+\hat{v} \times^* &= (X\hat{v_O}) \times^* = X^* \hat{v_O} \times X^T \\
+&= \begin{bmatrix}
+I_3 & -c \times \\
+0 & I_3
+\end{bmatrix} \begin{bmatrix}
+w \times & v_O \times \\
+0 & v_O \times
+\end{bmatrix} \begin{bmatrix}
+I_3 & c \times \\
+0 & I_3
+\end{bmatrix} \\
+&= \begin{bmatrix}
+w \times & v_O \times - c \times v_O \times \\
+0 & v_O \times
+\end{bmatrix} \begin{bmatrix}
+I_3 & c \times \\
+0 & I_3
+\end{bmatrix} \\
+\Iota \dot{\hat{v}} + {\hat{v} \times}^* \Iota \hat{v}
+&= \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix}
+\begin{bmatrix}
+\dot{w} \\
+\dot{v} - w \times v
+\end{bmatrix} + \begin{bmatrix}
+w \times & v \times \\
+0 & w \times
+\end{bmatrix}
+\begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix}
+\begin{bmatrix}
+w \\
+v
+\end{bmatrix} \\
+&=
+\begin{bmatrix}
+I_c \dot{w} \\
+m \dot{v} - m w \times v
+\end{bmatrix} +
+\begin{bmatrix}
+w \times I_c & mv \times \\
+0 & m w \times
+\end{bmatrix}
+\begin{bmatrix}
+w \\
+v
+\end{bmatrix} \\
+&= \begin{bmatrix}
+I_c \dot{w} + w \times I_c w \\
+m \dot{v}
+\end{bmatrix}
+\end{aligned}$$
+We define $\hat{a_{O^{'}}} = \begin{bmatrix} \dot{w} \\ \ddot{r} \end{bmatrix}$. Physically, the
+classical acceleration is the apparent derivative of spatial velocity in a Plücker coordinate system having its origin at $O^{'}$ rather than $O$, meaning that the
+coordinate frame has a pure linear velocity of $\dot{r}$ and hold the equation:
+$$\begin{aligned}
+\hat{a_O}
+&= \hat{a_{O^{'}}} + \begin{bmatrix}
+0 & 0 \\
+\dot{r} \times & 0
+\end{bmatrix} \begin{bmatrix}
+w \\
+v_O
+\end{bmatrix} \\
+&= \hat{a_{O^{'}}} + \begin{bmatrix}
+0 \\
+\dot{r}
+\end{bmatrix} \times \hat{v_O} \\
+\end{aligned}$$
+#### Momentum
+Suppose we let $C$ as the COM (center of mass) of the rigid body, we can easily get:
+$$
+\hat{h}_C = \begin{bmatrix}
+h_C \\
+h
+\end{bmatrix}
+= \begin{bmatrix} I_c w \\ mv \end{bmatrix}
+$$
+The body’s moment of momentum about any given point $O$ is the sum of its intrinsic angular momentum and the moment of its linear momentum about the given point:
+$$\begin{aligned}
+h_O &= h_C + \overrightarrow{OC} \times h \\
+\hat{h_O} &= \begin{bmatrix}
+h_O \\
+h
+\end{bmatrix} = \begin{bmatrix}
+I_c w + c \times m v\\
+mv \\
+\end{bmatrix} \\
+&= \begin{bmatrix}
+I_3 & c \times \\
+0 & I_3 \\
+\end{bmatrix} \hat{h_C}
+\end{aligned}$$
+where $c = \overrightarrow{OC}$.
+#### Inertia
+The spatial inertia tensor of a rigid body defines the relationship between its velocity and momentum. Spatial inertia is therefore a mapping from $M^6$ to $F^6$. If a rigid body has a spatial velocity of $v$ and a spatial inertia of $\Iota$, then its momentum is given by the formula $\hat{h} = \hat{I} \hat{v}$. Let $\hat{I_O}$ and $\hat{I_C}$ be the spatial inertia of a given rigid
+body in Plücker coordinate systems having origins at $O$ and $C$ ($C$ always represents COM). So we have:
+$$\begin{aligned}
+\hat{h_C} &= \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix} \hat{v_C} \\
+\hat{I_C} &= \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix} \\
+\hat{h_O} &= \hat{I_O} \hat{v_O} = \begin{bmatrix}
+I_3 & c \times \\
+0 & I_3 \\
+\end{bmatrix} \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix} \hat{v_C} \\
+&= \begin{bmatrix}
+I_3 & c \times \\
+0 & I_3 \\
+\end{bmatrix} \begin{bmatrix}
+I_c & 0 \\
+0 & m I_3
+\end{bmatrix}
+\begin{bmatrix}
+I_3 & 0 \\
+-c \times & I_3
+\end{bmatrix} \hat{v_O} \\
+&= \begin{bmatrix}
+I_c + m c \times c \times^T & m c \times \\
+m c \times ^T & m I_3
+\end{bmatrix} \hat{v_O} \\
+\hat{I_O} &= \begin{bmatrix}
+I_c + m c \times c \times^T & m c \times \\
+m c \times ^T & m I_3
+\end{bmatrix}
+\end{aligned}$$
+Next we will give some properties, but not prove, the first is the time derivative of a spatial inertia:
+$$\begin{aligned}
+\frac{\mathrm{d}}{\mathrm{d}t} \hat{I} = \hat{v} \times^* \hat{I} - \hat{I} \hat{v} \times
+\end{aligned}$$
+Let $^A\hat{I}$ and $^B\hat{I}$ are spatial inertia in A and B coordinates, we have:
+$$\begin{aligned}
+^B\hat{I} = \space ^B X_A^* \space ^A\hat{I} \space ^B X_A
+\end{aligned}$$
+
+### Vector Subspaces
+Let $S$ be an m-dimensional subspace of the n-dimensional vector space $V$, and let $S = \{s_1, ..., s_m\}$ be a basis on $S$. Any vector $v \in S$ can then be expressed in the form $v = \sum_{i = 1}^{m} s_i \alpha_i = S \alpha$, where $\alpha_i$ are the coordinates of $v$ in $S$. \
+**Decomposition of Vectors.** Given a vector $v \in V$ and subspaces $S_1, S_2 \subseteq V$. To decompose $v = v_1 + v_2$, where $v_1 \in S_1$ and $v_2 \in S_2$. It is possible when $v \in span(S_1 \cup S_2)$, it is unique when $S_1 \cap S_2 = \{0\}$. So if we want the decomposition to be both possible and unique for any $v$, then S1 and S2 must satisfy:
+$$
+S_1 \cap S_2 = \{0\} \\
+dim(S_1) + dim(S_2) = dim(V)
+$$
+(These conditions imply $span(S_1 \cup S_2) = V$). And we can say that $V$ is the *direct sum* of $S_1$ and $S_2$, which is written $V = S_1 \oplus S_2$. \
+**Lemma. Orthogonal Complements.** \
+If two Euclidean vectors satisfy $u \cdot v = 0$, they
+are said to be orthogonal. If $Y_1$ and $Y_2$ are subsets of $E$, and every element of $Y_1$ is orthogonal to every element of $Y_2$, then the two subsets are said to be
+orthogonal, which is written $Y_1 \bot Y_2$. The set of all vectors that are orthogonal to a given subset, $Y \subseteq E$, is called its orthogonal complement, and is written
+$Y^\bot$. \
+**Decomposition and Orthogonal Complements of Spatial Vectors.** \
+For spatial vectors, we also define Orthogonal Complements, consider dual space $U$ and $V$ which written $U = V^*$. If $u \in U$ and $v \in V$ which satisfy $u \cdot v = 0$, they are orthogonal. Other defininition are same with Euclidean cases. \
+Suppose we have been given a motion subspace, $S \subseteq M^6$, and a spatial inertia, $\hat{I} : M^6 \mapsto F^6$. With these quantities, we can define two subspaces, $T_a = IS$ and $T_c = S^\bot$, which have the property $T_a \oplus T_c = F^6$. \
+**prove.** (1) we first prove $dim(T_a) + dim(T_c) = dim(F^6) = 6$. Because $\hat{I}$ is always positive definite, $dim(\hat{I}) = 6$. Then $dim(T_a) = dim(S)$ and $dim(T_c) = 6 - dim(S)$, so we have $dim(T_a) + dim(T_c) = 6$. \
+(2) prove $T_a \cap T_c = \{0\}$. \
+Assume $T_a \cap T_c$ has nonzero elements $t \in T_a \cap T_c$. so we must have some $s$ and satisfy $\hat{I} s = t$. Because $S$ and $S^\bot$ is orthogonal and $t \in T_c$, then $t \cdot s = s^T t = 0$. Finally we have $s^T \hat{I} s = 0$. Because $\hat{I}$ is positive definite, $s^T\hat{I} s > 0$ must be hold. There is a contradiction. So $T_a \cap T_c = \{0\}$. \
+Due to the property $T_a \oplus T_c = F^6$. We can decompose force $\hat{f} \in F^6$ which satisfy $\hat{f} = \hat{f_a} + \hat{f_c}$, where $\hat{f_a} \in T_a$ and $\hat{f_c} \in T_c$, then:
+$$
+S^T \hat{f} = S^T \hat{f_a} + S^T \hat{f_c} = S^T \hat{f_a} + 0 = S^T \hat{f_a}
+$$
+Because $\hat{f_a} \in T_a$, there will be some $\alpha$ and satisfy $\hat{f_a} = \hat{I} S \alpha$. And we get:
+$$\begin{aligned}
+S^T \hat{f} &= S^T \hat{f_a} = S^T \hat{I} S \alpha \\
+\alpha &= (S^T \hat{I} S)^{-1} S^T \hat{f} \\
+\hat{f_a} &= \hat{I} S (S^T \hat{I} S)^{-1} S^T \hat{f} \\
+\hat{f_c} &= \hat{f} - \hat{f_a}
+\end{aligned}$$
+When $S$, $\hat{I}$ and $\hat{f}$ are given, we can calculate $\hat{f_a}$ and $\hat{f_c}$.
+#### Joint Constrains
+The joint velocity $v_J$ is defined to be the velocity of the successor link relative to the predecessor link:
+$$
+v_J = v_s - v_p
+$$
+where $v_p$ and $v_s$ are the velocities of the predecessor and successor links. The general form of the joint constraint is:
+$$
+v_J = S(q, t) \dot{q} + \sigma (q, t)
+$$
+where $S$ is the joint’s motion subspace matrix, $\sigma$ is the bias velocity, $q$ and $\dot{q}$ are the joint space position and velocity variables and $t$ is time. \
+The velocity $v_J − \sigma$ is in subspace $S$ which satifies $S \subseteq M^6$. If the joint allows $n_f$ degrees of relative motion freedom(DoF), then $dim(S) = n_f$
+and $S$ is a 6 × $n_f$ matrix. The number of constraints imposed by the joint is $n_c = 6 − n_f$, and the constraint force must lie in the $n_c$-dimensional subspace $S^\bot$ which satifies $ S^\bot \subseteq F^6$. \
+Respectively, we define joint force $f_J$ be the force transmitted across the joint which is the force transmitted from the predecessor to the successor; so the force acting on the successor is $f_J$ and the force acting on the predecessor is $−f_J$. In previous chapter, we now we can decompose $f_J$ into active force $f_a$ and constraint force $f_c$. So we have:
+$$
+f_J = f_a + f_c = T_a \tau + T_c \lambda 
+$$
+What we already know is $T_c^T S = 0$, we have:
+$$
+S^T f_J = S^T T_a \tau \\
+T_c^T v_J = 0 + T_c^T \sigma = T_c^T \sigma
+$$
+The total power delivered by the joint is $f_J \cdot v_J$,  but this comes from two independent power sources: $\sigma$ and $\tau$. The power attributable to $\sigma$ is $f_J \cdot \sigma$, so the power attributable to $\tau$ must be
+$f_J \cdot S \dot{q}$ which is equal to $\tau \cdot \dot{q}$ because they are the generalized force and velocity vectors at the joint. The equation will be:
+$$
+\tau \cdot \dot{q} = T_a \tau \cdot (S\dot{q}) \\
+\dot{q}^T \tau = \dot{q}^T S^T T_a \tau \\
+S^T T_a = I_6
+$$
+That implies $S^T T_a$ must be a 6 x 6 identity matrix.
+### Inverse Dynamics
+Our target is to calculate generalized force $\tau = IK(model, q, \dot{q}, \ddot{q})$ when given model configuration.
+Let's consider the velocity relation between succ and pred links, we use $\lambda(i)$ to represent the parent link of link $i$, then we have:
+$$\begin{aligned}
+\hat{v}_i &= \space ^i X_{\lambda(i)} \hat{v}_{\lambda(i)} + v_J \\
+\dot{^i X_{\lambda(i)}} \hat{v}_{\lambda(i)} &= (^iv_{\lambda(i)} - \space^i v_i) \times \space^i X_{\lambda(i)} \hat{v_{\lambda(i)}} \\
+&=0 - \space ^iv_i \times \space ^i X_{\lambda(i)} \hat{v_{\lambda(i)}} \\
+&= 0 \\
+\hat{a}_i &= \space ^i X_{\lambda(i)} \hat{a}_{\lambda(i)} + S \ddot{q} + \dot{S} \dot{q} + \dot{\sigma} \\
+&= \space ^i X_{\lambda(i)} \hat{a}_{\lambda(i)} + S \ddot{q} + (\dot{S} + \hat{v}_i \times S) \dot{q} + \dot{\sigma} \\
+&= \space ^i X_{\lambda(i)} \hat{a}_{\lambda(i)} + S \ddot{q} + \dot{S} \dot{q} + \dot{v}_i \times (v_J - \sigma) + \dot{\sigma}
+\end{aligned}$$
+In most case, $\sigma = 0$ which will simplify the formular. \
+Now we can start to calculate force. Because we have $\hat{f} = \hat{I}\hat{a} + \hat{v} \times ^* \hat{I} \hat{v}$ and $\tau = S^T f_J$. $\hat{f}$ is the net force in the body, so we have:
+$$
+\hat{f} = f_J + \space^iX_0^*f_{ext} - \sum_{f \in \mu(i)} \space^iX_j^*\hat{f_j} \\
+f_J = \hat{f} - \space^iX_0^*f_{ext} + \sum_{f \in \mu(i)} \space^iX_j^* \hat{f_j} \\
+\tau = S^T f_J
+$$
 ### Controller
 #### LQR
 

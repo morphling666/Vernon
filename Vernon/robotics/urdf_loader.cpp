@@ -199,19 +199,30 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
         skeleton.addLink(link);
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
-        std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint =
-            std::make_shared<PhysicsEngine::Kinematics::Joint>(it->first);
+        std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint;
         if (it->second.type == "fixed") {
             joint = std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
         } else if (it->second.type == "continuous") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
-                                                                                it->second.origin.xyz);
+            auto cj = std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
+                                                                                  it->second.origin.xyz);
+            if (it->second.dynamics) {
+                cj->friction() = it->second.dynamics->friction;
+            }
+            joint = cj;
         } else if (it->second.type == "revolute") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
-                                                                                it->second.origin.xyz);
+            auto rj = std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
+                                                                                  it->second.origin.xyz);
+            if (it->second.dynamics) {
+                rj->friction() = it->second.dynamics->friction;
+            }
+            joint = rj;
         } else if (it->second.type == "prismatic") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
-                                                                                it->second.origin.xyz);
+            auto pj = std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
+                                                                                  it->second.origin.xyz);
+            if (it->second.dynamics) {
+                pj->damping() = it->second.dynamics->damping;
+            }
+            joint = pj;
         } else if (it->second.type == "floating") {
             joint = std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
         } else if (it->second.type == "planar") {
@@ -264,10 +275,10 @@ URDFJoint URDFLoader::jointParser(tinyxml2::XMLElement *joint_elem) {
     joint.child_name = childParser(joint_elem->FirstChildElement("child"));
     joint.axis = axisParser(joint_elem->FirstChildElement("axis"));
     calibrationParser(joint_elem->FirstChildElement("calibration"));
-    dynamicsParser(joint_elem->FirstChildElement("dynamics"));
-    limitParser(joint_elem->FirstChildElement("limit"));
+    joint.dynamics = dynamicsParser(joint_elem->FirstChildElement("dynamics"));
+    joint.limit = limitParser(joint_elem->FirstChildElement("limit"));
     mimicParser(joint_elem->FirstChildElement("mimic"));
-    safetyControllerParser(joint_elem->FirstChildElement("safety_controller"));
+    joint.safety_controller = safetyControllerParser(joint_elem->FirstChildElement("safety_controller"));
     return joint;
 }
 
@@ -506,41 +517,40 @@ void URDFLoader::calibrationParser(tinyxml2::XMLElement *calibration_elem) {
     std::cout << "rising=" << rising << ", falling=" << falling << std::endl;
 }
 
-void URDFLoader::dynamicsParser(tinyxml2::XMLElement *dynamics_elem) {
+std::optional<URDFJoint::Dynamics> URDFLoader::dynamicsParser(tinyxml2::XMLElement *dynamics_elem) {
     if (!dynamics_elem)
-        return;
-    double dampling = 0.0;
-    double friction = 0.0;
+        return std::nullopt;
+    URDFJoint::Dynamics dynamics;
     if (dynamics_elem->Attribute("dampling")) {
-        dampling = std::stof(dynamics_elem->Attribute("dampling"));
+        dynamics.damping = std::stod(dynamics_elem->Attribute("dampling"));
     }
     if (dynamics_elem->Attribute("friction")) {
-        friction = std::stof(dynamics_elem->Attribute("friction"));
+        dynamics.friction = std::stod(dynamics_elem->Attribute("friction"));
     }
-    std::cout << "dampling=" << dampling << ", friction=" << friction << std::endl;
+
+    Utils::println("damping={}, friction={}", dynamics.damping, dynamics.friction);
+    return dynamics;
 }
 
-void URDFLoader::limitParser(tinyxml2::XMLElement *limit_elem) {
+std::optional<URDFJoint::Limit> URDFLoader::limitParser(tinyxml2::XMLElement *limit_elem) {
     if (!limit_elem)
-        return;
-    double lower = 0.0;
-    double upper = 0.0;
-    double effort = 0.0;
-    double velocity = 0.0;
+        return std::nullopt;
+    URDFJoint::Limit limit;
     if (limit_elem->Attribute("lower")) {
-        lower = std::stod(limit_elem->Attribute("lower"));
+        limit.lower = std::stod(limit_elem->Attribute("lower"));
     }
     if (limit_elem->Attribute("upper")) {
-        upper = std::stod(limit_elem->Attribute("upper"));
+        limit.upper = std::stod(limit_elem->Attribute("upper"));
     }
     if (limit_elem->Attribute("effort")) {
-        effort = std::stod(limit_elem->Attribute("effort"));
+        limit.effort = std::stod(limit_elem->Attribute("effort"));
     }
     if (limit_elem->Attribute("velocity")) {
-        velocity = std::stod(limit_elem->Attribute("velocity"));
+        limit.velocity = std::stod(limit_elem->Attribute("velocity"));
     }
-    std::cout << "lower=" << lower << ", upper=" << upper << ", effort=" << effort << ", velocity=" << velocity
-              << std::endl;
+    Utils::println("lower={}, upper={}, effort={}. velocity={}", limit.lower, limit.upper, limit.effort,
+                   limit.velocity);
+    return limit;
 }
 
 void URDFLoader::mimicParser(tinyxml2::XMLElement *mimic_elem) {
@@ -558,27 +568,30 @@ void URDFLoader::mimicParser(tinyxml2::XMLElement *mimic_elem) {
     std::cout << "joint=" << joint << ", multiplier=" << multiplier << ", offset=" << offset << std::endl;
 }
 
-void URDFLoader::safetyControllerParser(tinyxml2::XMLElement *safety_elem) {
+std::optional<URDFJoint::SafetyController> URDFLoader::safetyControllerParser(tinyxml2::XMLElement *safety_elem) {
     if (!safety_elem)
-        return;
+        return std::nullopt;
     double soft_lower_limit = 0.0;
     double soft_upper_limit = 0.0;
     double k_position = 0.0;
     double k_velocity = 0.0;
+    URDFJoint::SafetyController safety_controller;
     if (safety_elem->Attribute("soft_lower_limit")) {
-        soft_lower_limit = std::stod(safety_elem->Attribute("soft_lower_limit"));
+        safety_controller.soft_lower_limit = std::stod(safety_elem->Attribute("soft_lower_limit"));
     }
     if (safety_elem->Attribute("soft_upper_limit")) {
-        soft_upper_limit = std::stod(safety_elem->Attribute("soft_upper_limit"));
+        safety_controller.soft_upper_limit = std::stod(safety_elem->Attribute("soft_upper_limit"));
     }
     if (safety_elem->Attribute("k_position")) {
-        k_position = std::stod(safety_elem->Attribute("k_position"));
+        safety_controller.k_position = std::stod(safety_elem->Attribute("k_position"));
     }
     if (safety_elem->Attribute("k_velocity")) {
-        k_velocity = std::stod(safety_elem->Attribute("k_velocity"));
+        safety_controller.k_velocity = std::stod(safety_elem->Attribute("k_velocity"));
     }
-    std::cout << "soft_lower_limit=" << soft_lower_limit << ", soft_upper_limit=" << soft_upper_limit
-              << ", k_position=" << k_position << ", k_velocity=" << k_velocity << std::endl;
+    Utils::println("soft_lower_limit={}, soft_upper_limit={}, k_position={}. k_velocity={}",
+                   safety_controller.soft_lower_limit, safety_controller.soft_upper_limit, safety_controller.k_position,
+                   safety_controller.k_velocity);
+    return safety_controller;
 }
 
 TransmissionJoint URDFLoader::transmissionJointParser(tinyxml2::XMLElement *joint_elem) {

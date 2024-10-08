@@ -3,6 +3,7 @@
 #include <iostream>
 #include <map>
 #include <unordered_map>
+#include <unsupported/Eigen/AutoDiff>
 using namespace std;
 using namespace Eigen;
 
@@ -75,4 +76,52 @@ TEST(EigenTest, EigenExamples) {
     V[3] = Eigen::Vector3f(0, 0, -0.1);
 
     EXPECT_FALSE(containOrigin(V));
+}
+
+TEST(EigenTest, AutoDiffExample) {
+    // Initialize AutoDiffScalar for x and y
+    typedef Eigen::Matrix<double, Eigen::Dynamic, 1> DerivativesType;
+
+    const int num_vars = 2;
+
+    // Initialize x and y with values and derivative vectors
+    DerivativesType dx(num_vars);
+    DerivativesType dy(num_vars);
+
+    // Set derivative of x in the context of (x, y)
+    dx << 1.0, 0.0; // Partial derivative dx/dx = 1, dx/dy = 0
+    dy << 0.0, 1.0; // Partial derivative dy/dx = 0, dy/dy = 1
+
+    Eigen::AutoDiffScalar<DerivativesType> x(2.0, dx);
+    Eigen::AutoDiffScalar<DerivativesType> y(1.0, dy);
+
+    // Compute the function f(x, y) = x^2 + xy + y^2
+    auto f_xy = x * x + x * y + y * y;
+
+    double function_value = f_xy.value();
+
+    // Get derivatives
+    DerivativesType derivative_values = f_xy.derivatives();
+    // Output results
+    std::cout << "Function value: " << function_value << std::endl;
+    std::cout << "Derivative value dx: " << derivative_values(0) << std::endl;
+    std::cout << "Derivative value dy: " << derivative_values(1) << std::endl;
+    int DoF = 4;
+    // Eigen::MatrixXd M(DoF - 1, DoF - 1);
+    Eigen::MatrixX<Eigen::AutoDiffScalar<DerivativesType>> M(DoF - 1, DoF - 1);
+    Eigen::VectorX<Eigen::AutoDiffScalar<DerivativesType>> q(DoF);
+    for (int i = 0; i < DoF; ++i) {
+        q(i).value() = i;
+        q(i).derivatives().resize(DoF);
+        q(i).derivatives().setZero();
+        q(i).derivatives()(i) = 1.0;
+    }
+    Eigen::Vector3d axis(0, 1, 0);
+    M = Eigen::AngleAxis<Eigen::AutoDiffScalar<DerivativesType>>(q(1), axis).toRotationMatrix().transpose();
+    Eigen::VectorX<Eigen::AutoDiffScalar<DerivativesType>> f = M * q.segment(0, DoF - 1);
+    for (int i = 0; i < DoF - 1; ++i) {
+        auto der = f(i).derivatives();
+        std::cout << "Matrix Function value: " << f(i).value() << std::endl;
+        std::cout << "Matrix Derivative value: " << der << std::endl;
+    }
 }

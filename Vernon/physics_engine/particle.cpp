@@ -4,7 +4,8 @@ namespace Vernon {
 namespace PhysicsEngine {
 
 // v0, a0, f0
-Particle::Particle() : _velocity(0, 0, 0), _accelerate(0, 0, 0), _force(0, 0, 0) {}
+Particle::Particle()
+    : PhysicsMaterial(PhysicsMaterialType::Particle), _velocity(0, 0, 0), _accelerate(0, 0, 0), _force(0, 0, 0) {}
 
 void Particle::update(float delta_t) {
     // a = f / m;
