@@ -9,7 +9,7 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-enum PhysicsMaterialType { NONE_TRAIT, PARTICLE, RIGID_BODY, CLOTH, ELASTIC_BODY, FLUID };
+enum class PhysicsMaterialType { Particle, RigidBody, Cloth, ElasticBody, Fluid };
 class RigidBody;
 class Cloth;
 
@@ -24,7 +24,7 @@ struct CollisionEvent {
 
 class PhysicsMaterial {
 public:
-    PhysicsMaterial() : _type(NONE_TRAIT) {}
+    PhysicsMaterial(PhysicsMaterialType type) : _type(type) {}
     PhysicsMaterialType type() const { return _type; }
     bool &colidable() { return _colidable; }
     bool &freeze() { return _freeze; }

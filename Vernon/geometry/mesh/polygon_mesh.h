@@ -272,14 +272,10 @@ public:
 
 protected:
     // transform model
-    void translateInRefFrameImpl(const Eigen::Vector3f &offset,
-                                 const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor,
-                             const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation,
-                              const Utils::Framef &ref_frame = Utils::Framef{}) override;
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans,
-                                            const Utils::Framef &ref_frame = Utils::Framef{}) override;
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Framef &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Framef &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Framef &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Framef &ref_frame) override;
     /// \brief find all boundries in mesh and write to boundries
     void findBoundries();
     // obj format loader

@@ -9,16 +9,6 @@ Primitive::Primitive(const std::string &name)
     aabb.buildBox(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 0));
 }
 
-void Primitive::translate(const Eigen::Vector3f &offset) { translateInRefFrame(offset, _frame); }
-
-void Primitive::scale(const Eigen::Vector3f &sc) { scaleInRefFrame(sc, _frame); }
-
-void Primitive::rotate(float angle, const Eigen::Vector3f &axis) { rotateInRefFrame(angle, axis, _frame); }
-
-void Primitive::rotate(const Eigen::Matrix3f &rotation) { rotateInRefFrame(rotation, _frame); }
-
-void Primitive::homogeneousTransform(const Eigen::Matrix4f &trans) { homogeneousTransformInRefFrame(trans, _frame); }
-
 Primitive::~Primitive() {}
 
 } // namespace Geometry

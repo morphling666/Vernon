@@ -22,6 +22,9 @@
 namespace Vernon {
 
 RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
+    // imgui ini config setup
+    setupIniConfig(IniConfig{vernon_base_dir + "../applications/robot_simulator/imgui.ini"});
+    // fsm setup
     fsm.transition<MouseEvent>(
            BaseState,
            [this](const MouseEvent &event) {
@@ -315,6 +318,12 @@ void RobotSim::loadRobotDescriptionFile(const std::string &path) {
     robot->addToScene(scene.get());
 
     updateHierarchy();
+    for (auto &robot : robots) {
+        Eigen::VectorXd x(2 * robot.second->degreeOfFreedom());
+        x.setZero();
+        x(0) = PI / 3;
+        robot.second->setStateVector(x);
+    }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -529,10 +538,6 @@ void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
 void RobotSim::simulatorBegin() {
     sim.reset(new PhysicsEngine::PhysicsSimulator());
     for (auto &robot : robots) {
-        Eigen::VectorXf x(2 * robot.second->degreeOfFreedom());
-        x.setZero();
-        x(0) = PI / 6;
-        robot.second->setStateVector(x);
         sim->addMultibody(robot.second->getMulltibody());
     }
 }
