@@ -7,11 +7,15 @@ namespace Vernon {
 #define _STR(x) #x
 #define STRINGIFY(x) _STR(x)
 
+// clang-format off
+
 #ifndef PROJECT_DIR
 std::string vernon_base_dir = "";
 #else
 std::string vernon_base_dir = STRINGIFY(PROJECT_DIR/);
 #endif
+
+// clang-format on
 
 double VernonTimer::scene_current_time = 0.0;
 double VernonTimer::scene_startup_time = 0.0;

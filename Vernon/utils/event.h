@@ -13,14 +13,13 @@ class EventBundle {
 public:
     /// \brief register event handler for self, if event happen, handler will be called
     template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
-        addEventHandler(handler, this);
+        addEventHandler(std::move(handler), this);
     }
     /// \brief register event handler for target, if event happen, handler will be called
     template <typename EventType>
     void addEventHandler(std::function<void(const EventType &)> handler, EventBundle *target) {
-        target_handler[std::type_index(typeid(EventType))][target] = [handler](const std::any &event) {
-            handler(std::any_cast<const EventType &>(event));
-        };
+        target_handler[std::type_index(typeid(EventType))][target] =
+            [handler = std::move(handler)](const std::any &event) { handler(std::any_cast<const EventType &>(event)); };
     }
     /// \brief emit event, any target registered handler will be called
     template <typename EventType> void emit(const EventType &event) {
@@ -34,7 +33,7 @@ public:
     /// \brief register event for source, when event happen in source, target handler will be called
     template <typename EventType>
     void connect(EventBundle *source, EventBundle *target, std::function<void(const EventType &)> handler) {
-        source->addEventHandler(handler, target);
+        source->addEventHandler(std::move(handler), target);
         sources.insert(source);
     }
     virtual ~EventBundle() {

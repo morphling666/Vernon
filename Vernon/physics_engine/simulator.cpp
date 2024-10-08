@@ -7,7 +7,29 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-void PhysicsSimulator::setScene(Scene *sc) { scene = sc; }
+void SimulationCluster::addObject(Geometry::Object *object) {}
+
+void SimulationCluster::step(double delta_t) {}
+
+void PhysicsSimulator::bindScene(Scene *scene) {
+    for (auto &object : scene->getObjects()) {
+        addObject(object.get());
+    }
+    // TODO: connect scene AddObjectEvent to add object to simulator
+    // connect<AddObjectEvent>(scene, this, [](const AddObjectEvent &event) {
+    //     addObject(event.objects);
+    // });
+}
+
+void PhysicsSimulator::unbindScene(Scene *scene) {
+    // for (auto &object: scene->getObjects()) {
+    //     removeObject(object.get());
+    // }
+    // TODO: connect scene RemoveObjectEvent to remove object to simulator
+    // connect<RemoveObjectEvent>(scene, this, [](const RemoveObjectEvent &event) {
+    //     removeObject(event.objects);
+    // });
+}
 
 void PhysicsSimulator::addMultibody(MultiBody *multibody) { multibodys.emplace_back(multibody); }
 
@@ -27,15 +49,26 @@ void PhysicsSimulator::advance(float total_time) {
     }
 }
 
-void PhysicsSimulator::handleCollision() {}
+void PhysicsSimulator::addObject(Geometry::Object *object) {}
 
-void PhysicsSimulator::collisionDetection() {}
+void PhysicsSimulator::collisionDetection() {
+    broadPhase();
+    narrowPhase();
+}
 
-void PhysicsSimulator::collisionResponse(CollisionEvent &event) {}
+void PhysicsSimulator::broadPhase() {}
+
+void PhysicsSimulator::narrowPhase() {}
+
+void PhysicsSimulator::step() {
+    for (auto &cluster : clusters) {
+        cluster.step(_time_step / 1000.0);
+    }
+}
 
 void PhysicsSimulator::update() {
     for (auto &multibody : multibodys)
-        multibody->step(_time_step / 1000.0);
+        multibody->step(8.6 / 1000.0);
     // ECS::EntityManager *manager = World::currentWorld()->manager();
     // collisionDetection();
     // while (!collision_events.empty()) {

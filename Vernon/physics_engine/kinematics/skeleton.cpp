@@ -104,7 +104,6 @@ void Skeleton::finalize() {
                 joints[base_joint]->setChildParentLink(root_name, base_link);
                 connect_graph.addNode(base_link);
                 connect_graph.addEdge(base_link, root_name, base_joint);
-                DOF += 6;
                 ++idx;
             }
         }
