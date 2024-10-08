@@ -47,7 +47,7 @@ jobs:
       - name: Set up environment
         run: |
           brew update
-          brew install cmake eigen opencv glfw # Install necessary packages using Homebrew
+          brew install cmake eigen opencv glfw googletest # Install necessary packages using Homebrew
           # Set up the PATH
           # export PATH="/opt/homebrew/opt/node@20/bin:$PATH"
           # export LDFLAGS="-L/opt/homebrew/opt/node@20/lib"
