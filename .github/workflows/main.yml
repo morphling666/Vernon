@@ -1,13 +1,86 @@
-name: CI
+name: CI Pipeline
 
-on: push
+on:
+  push:
+    branches:
+      - master  # Trigger on push to the main branch; change to your branch if needed.
+      - code_refactor
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  # build-linux:
+  #   runs-on: ubuntu-latest  # Linux build
+
+  #   steps:
+  #     - name: Check out code
+  #       uses: actions/checkout@v2
+      
+  #     - name: Set up environment
+  #       run: |
+  #         sudo apt-get update
+  #         sudo apt-get install -y cmake g++  # Install necessary packages
+      
+  #     - name: Create build directory
+  #       run: |
+  #         mkdir build
+  #         cd build
+  #         cmake ..  # Configure the project
+      
+  #     - name: Build project
+  #       run: |
+  #         cd build
+  #         make veditor  # Build the specific target
+      
+  #     - name: Run tests
+  #       run: |
+  #         cd build
+  #         make tests  # Execute your test target
+
+  # build-macos:
+  #   runs-on: macos-latest  # macOS build
+
+  #   steps:
+  #     - name: Check out code
+  #       uses: actions/checkout@v2
+
+  #     - name: Set up environment
+  #       run: |
+  #         brew update
+  #         brew install cmake  # Install necessary packages using Homebrew
+  #         xcode-select --install  # Ensure Xcode command line tools are installed
+
+  #     - name: Create build directory
+  #       run: |
+  #         mkdir build
+  #         cd build
+  #         cmake ..  # Configure the project
+      
+  #     - name: Build project
+  #       run: |
+  #         cd build
+  #         make veditor  # Build the specific target
+      
+  #     - name: Run tests
+  #       run: |
+  #         cd build
+  #         make tests  # Execute your test target
+
+  build-windows:
+    runs-on: windows-latest  # Windows build
 
     steps:
-      - uses: actions/checkout@v2
+      - name: Check out code
+        uses: actions/checkout@v2
 
-      - name: Run a one-line script
-        run: echo "Hello, world!"
+      - name: Set up environment
+        run: |
+          choco install cmake  # Install necessary packages using Chocolatey
+          choco install visualstudio2022community --version 17.0.31910.202 --package-parameters "--add Microsoft.VisualStudio.Component.Z env"
+
+      - name: Build project
+        run: |
+          setup.bat build  # auto build the project for Visual Studio
+      
+      # - name: Run tests
+      #   run: |
+      #     cd build
+      #     ctest  # Execute your test target
