@@ -35,34 +35,34 @@ jobs:
   #         cd build
   #         make tests  # Execute your test target
 
-  # build-macos:
-  #   runs-on: macos-latest  # macOS build
+  build-macos:
+    runs-on: macos-latest  # macOS build
 
-  #   steps:
-  #     - name: Check out code
-  #       uses: actions/checkout@v2
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v2
 
-  #     - name: Set up environment
-  #       run: |
-  #         brew update
-  #         brew install cmake  # Install necessary packages using Homebrew
-  #         xcode-select --install  # Ensure Xcode command line tools are installed
+      - name: Set up environment
+        run: |
+          brew update
+          brew install cmake eigen opencv glfw # Install necessary packages using Homebrew
+          xcode-select --install  # Ensure Xcode command line tools are installed
 
-  #     - name: Create build directory
-  #       run: |
-  #         mkdir build
-  #         cd build
-  #         cmake ..  # Configure the project
+      - name: Create build directory
+        run: |
+          mkdir build
+          cd build
+          cmake ..  # Configure the project
       
-  #     - name: Build project
-  #       run: |
-  #         cd build
-  #         make veditor  # Build the specific target
+      - name: Build project
+        run: |
+          cd build
+          make veditor  # Build the specific target
       
-  #     - name: Run tests
-  #       run: |
-  #         cd build
-  #         make tests  # Execute your test target
+      - name: Run tests
+        run: |
+          cd build
+          make tests  # Execute your test target
 
   build-windows:
     runs-on: windows-latest  # Windows build
