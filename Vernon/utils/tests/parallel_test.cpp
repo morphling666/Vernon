@@ -2,7 +2,7 @@
 #include "utils/thread_pool.h"
 #include <gtest/gtest.h>
 #include <iostream>
-#include <omp.h>
+
 using namespace std;
 using namespace Vernon;
 int g = 0;
