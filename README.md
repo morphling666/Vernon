@@ -15,9 +15,11 @@ Below is some examples of current functionality like generating UV, modeling Pik
 
 ## Windows Build
 ### Install the tools
-first make sure you have install qt6 opensource version. Use vcpkg to install package
+first make sure you have install some version of Visual Studio. Use vcpkg to install package
 ```
-$ vcpkg install eigen opencv glew glfw3
+$ git clone https://github.com/microsoft/vcpkg.git
+$ .\vcpkg\bootstrap-vcpkg.bat
+$ .\vcpkg\vcpkg install eigen3 opencv4 glew glfw3 gtest
 ```
 cmake:
 ```
@@ -33,7 +35,7 @@ $ ./setup.bat build
 ### Install the tools
 first make sure you have install qt6 opensource version.
 ```
-$ brew install eigen opencv glfw
+$ brew install cmake eigen opencv glfw googletest
 ```
 
 ### Download Qt Creator
