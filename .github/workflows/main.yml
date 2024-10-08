@@ -80,6 +80,8 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v2
+        with:
+          submodules: true  # This option ensures submodules are cloned
 
       - name: Set up Visual Studio Build Tools
         uses: microsoft/setup-msbuild@v1.1
@@ -95,7 +97,7 @@ jobs:
 
       - name: Install Required Packages
         run: |
-          .\vcpkg\vcpkg install eigen opencv glew glfw3 googletest # Replace with your required packages
+          .\vcpkg\vcpkg install eigen3 opencv4 glew glfw3 googletest # Replace with your required packages
 
       - name: Build project
         run: |
