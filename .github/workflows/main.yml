@@ -81,14 +81,25 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v2
 
-      - name: Set up environment
+      - name: Set up Visual Studio Build Tools
+        uses: microsoft/setup-msbuild@v1.1
+        with:
+          vs_version: '19.0'  # Specify the version of Visual Studio
+
+      - name: Install vcpkg
         run: |
-          choco install cmake  # Install necessary packages using Chocolatey
-          choco install visualstudio2022community --version 17.0.31910.202 --package-parameters "--add Microsoft.VisualStudio.Component.Z env"
+          git clone https://github.com/microsoft/vcpkg.git
+          .\vcpkg\bootstrap-vcpkg.bat
+          # Optionally add vcpkg to PATH
+          # echo "##vso[task.setvariable variable=PATH]$PWD/vcpkg:$PATH"
+
+      - name: Install Required Packages
+        run: |
+          .\vcpkg\vcpkg install eigen opencv glew glfw3 googletest # Replace with your required packages
 
       - name: Build project
         run: |
-          setup.bat build  # auto build the project for Visual Studio
+          .\setup.bat build  # auto build the project for Visual Studio
       
       # - name: Run tests
       #   run: |
