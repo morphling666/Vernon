@@ -32,6 +32,9 @@ include_directories(Vernon/external/tinyxml2)
 include_directories(Vernon/external/jsoncpp/include)
 include_directories(binding/rust/vernon/target/cxxbridge)
 
+if (WIN32)
+    set(CMAKE_TOOLCHAIN_FILE .\\vcpkg\\scripts\\buildsystems\\vcpkg.cmake)
+endif()
 
 find_package(OpenCV 4 REQUIRED)
 # Find the GTest package
@@ -40,6 +43,8 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(Eigen3 REQUIRED)
 
 if (WIN32)
+    find_package(jsoncpp REQUIRED)
+    find_package(tinyxml2 REQUIRED)
     find_package(OpenGL REQUIRED)
     find_package(GLEW REQUIRED)
     # include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
