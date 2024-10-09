@@ -97,7 +97,7 @@ jobs:
 
       - name: Install Required Packages
         run: |
-          .\vcpkg\vcpkg install eigen3 opencv4 glew glfw3 gtest # Replace with your required packages
+          .\vcpkg\vcpkg install jsoncpp tinyxml2 eigen3 opencv4 glew glfw3 gtest # Replace with your required packages
 
       - name: Build project
         run: |
