@@ -1,34 +1,13 @@
 #ifndef IDENTIFIER_MANAGER_H
 #define IDENTIFIER_MANAGER_H
 
+#include "common.hpp"
+
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace Vernon {
 namespace Utils {
-
-class IDManager {
-public:
-    IDManager() : max_id(0) {}
-    size_t allocateID() {
-        if (usable_ids.size()) {
-            int id = *usable_ids.begin();
-            usable_ids.erase(id);
-            return id;
-        }
-        return max_id++;
-    }
-    void deallocateID(size_t id) { usable_ids.insert(id); }
-    void clear() {
-        usable_ids.clear();
-        max_id = 0;
-    }
-
-protected:
-    std::unordered_set<size_t> usable_ids;
-    size_t max_id;
-};
 
 /// \brief generic object management
 template <typename T> class Container {
