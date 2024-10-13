@@ -130,9 +130,9 @@ public:
                 aabb.Union(p);
             }
         }
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(aabb));
+        BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
+        BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
                                                                                Box<T, DIM>::_center);
     }
 
