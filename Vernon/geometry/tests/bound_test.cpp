@@ -118,8 +118,8 @@ TEST(BoundTest, SphereBound) {
 TEST(BoundTest, AxisAlignedSphereBoundMixed) {
     // test boundset
     Bounds3f a;
-    a.emplaceBound<AxisAlignedBound3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(3, 4, 3));
-    a.emplaceBound<SphereBound3f>(4);
+    a.emplace<AxisAlignedBound3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(3, 4, 3));
+    a.emplace<SphereBound3f>(4);
     Ray3f ray{Eigen::Vector3f(0, 0, 5), Eigen::Vector3f(0, 0, -1)};
     // 1. test ray intersection with aabb
     RayIntersectionf aabb_res = a.rayIntersection<AxisAlignedBound3f>(ray);
@@ -130,8 +130,8 @@ TEST(BoundTest, AxisAlignedSphereBoundMixed) {
     EXPECT_EQ(sbb_res.is_hit, true);
     EXPECT_FLOAT_EQ(sbb_res.t, 1);
     // 3. test aabb-sbb, aabb-aabb, sbb-sbb intersection
-    AxisAlignedBound3f *aabb = a.getBound<AxisAlignedBound3f>();
-    SphereBound3f *sbb = a.getBound<SphereBound3f>();
+    AxisAlignedBound3f *aabb = a.get<AxisAlignedBound3f>();
+    SphereBound3f *sbb = a.get<SphereBound3f>();
     EXPECT_EQ(aabb->boundIntersection(*aabb), true);
     EXPECT_EQ(aabb->boundIntersection(*sbb), true);
     EXPECT_EQ(sbb->boundIntersection(*sbb), true);

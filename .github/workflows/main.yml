@@ -7,6 +7,7 @@ on:
       - code_refactor
 
 jobs:
+  # linux adaption has not prepare
   # build-linux:
   #   runs-on: ubuntu-latest  # Linux build
 
@@ -74,34 +75,35 @@ jobs:
           make tests -j4  # Execute your test target
           ctest
 
-  build-windows:
-    runs-on: windows-latest  # Windows build
+  # windows build will cost a lot of time, disable in current stage
+  # build-windows:
+  #   runs-on: windows-latest  # Windows build
 
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v2
-        with:
-          submodules: true  # This option ensures submodules are cloned
+  #   steps:
+  #     - name: Check out code
+  #       uses: actions/checkout@v2
+  #       with:
+  #         submodules: true  # This option ensures submodules are cloned
 
-      - name: Set up Visual Studio Build Tools
-        uses: microsoft/setup-msbuild@v1.1
-        # with:
-        #  vs-version: '19.0'  # Specify the version of Visual Studio
+  #     - name: Set up Visual Studio Build Tools
+  #       uses: microsoft/setup-msbuild@v1.1
+  #       # with:
+  #       #  vs-version: '19.0'  # Specify the version of Visual Studio
 
-      - name: Install vcpkg
-        run: |
-          git clone https://github.com/microsoft/vcpkg.git
-          .\vcpkg\bootstrap-vcpkg.bat
-          # Optionally add vcpkg to PATH
-          # echo "##vso[task.setvariable variable=PATH]$PWD/vcpkg:$PATH"
+  #     - name: Install vcpkg
+  #       run: |
+  #         git clone https://github.com/microsoft/vcpkg.git
+  #         .\vcpkg\bootstrap-vcpkg.bat
+  #         # Optionally add vcpkg to PATH
+  #         # echo "##vso[task.setvariable variable=PATH]$PWD/vcpkg:$PATH"
 
-      - name: Install Required Packages
-        run: |
-          .\vcpkg\vcpkg install jsoncpp tinyxml2 eigen3 opencv4 glew glfw3 gtest # Replace with your required packages
+  #     - name: Install Required Packages
+  #       run: |
+  #         .\vcpkg\vcpkg install jsoncpp tinyxml2 eigen3 opencv4 glew glfw3 gtest # Replace with your required packages
 
-      - name: Build project
-        run: |
-          .\setup.bat build  # auto build the project for Visual Studio
+  #     - name: Build project
+  #       run: |
+  #         .\setup.bat build  # auto build the project for Visual Studio
       
       # - name: Run tests
       #   run: |
