@@ -289,7 +289,7 @@ void PolygonMesh::hightlightFaces(std::unordered_set<int> &f_id, const Eigen::Ve
     // render_pass->hightlightFaces(f_id, color, scene);
 }
 
-void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Framef &ref_frame) {
+void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
     Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         it->second->position += world_offset;
@@ -297,7 +297,7 @@ void PolygonMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const U
     meshUpdate();
 }
 
-void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Framef &ref_frame) {
+void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos =
             ref_frame.mapFromWorldToLocalPosition(it->second->position).cwiseProduct(scale_factor);
@@ -306,7 +306,7 @@ void PolygonMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const
     meshUpdate();
 }
 
-void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Framef &ref_frame) {
+void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         local_pos = rotation * local_pos;
@@ -315,7 +315,7 @@ void PolygonMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
     meshUpdate();
 }
 
-void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Framef &ref_frame) {
+void PolygonMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) {
     for (auto it = vertex_map.begin(); it != vertex_map.end(); ++it) {
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(it->second->position);
         Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);

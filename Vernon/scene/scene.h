@@ -70,8 +70,8 @@ public:
     void deleteGroup(int group_id);
     void packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id);
     void unPackFromGroup(std::shared_ptr<Geometry::Object> &group, int object_id);
-    std::pair<Utils::Framef, bool> getObjectGroupFrame(int group_id);
-    std::pair<Utils::Framef, bool> getObjectFrame(int obj_id);
+    std::pair<Utils::Frame3f, bool> getObjectGroupFrame(int group_id);
+    std::pair<Utils::Frame3f, bool> getObjectFrame(int obj_id);
 
     void objectUpdate();
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);

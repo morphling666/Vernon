@@ -62,7 +62,7 @@ using Sphere2d = Sphere2<double>;
 using Sphere3f = Sphere3<float>;
 using Sphere3d = Sphere3<double>;
 
-}
-}
+} // namespace Geometry
+} // namespace Vernon
 
 #endif
