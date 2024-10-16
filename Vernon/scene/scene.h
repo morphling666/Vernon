@@ -213,7 +213,7 @@ private:
     Utils::Container<std::shared_ptr<Geometry::Object>> group_object;
     std::unordered_map<ObjectId, ObjectGroupId> object_to_group;
     // selected objects set
-    Utils::IDManager group_id_manager;
+    IDManager group_id_manager;
     // std::unordered_set<int> current_group_ids;
     // terrain
     std::unique_ptr<Terrain> terrain;
