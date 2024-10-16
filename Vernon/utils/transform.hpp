@@ -174,7 +174,7 @@ public:
             offset_map.erase(child);
         }
     }
-
+    // void setParent(DataType *parent) { _parent = parent; }
 protected:
     void setParent(DataType *parent) { _parent = parent; }
     DataType *_parent;
@@ -182,208 +182,207 @@ protected:
     std::unordered_map<DataType *, size_t> offset_map;
 };
 
-template <typename T> class Frame {
+template <typename T, int DIM> class Frame {
 public:
     Frame() {
         _origin.setZero();
         local_origin.setZero();
-        _axis << 1, 0, 0, 0, 1, 0, 0, 0, 1;
+        _axis.setIdentity();
         local_axis = _axis;
     }
-    Frame(const Eigen::Vector3<T> &o, const Eigen::Matrix3<T> &axis_matrix = Eigen::Matrix3<T>::Identity())
-        : _origin(o), local_origin(o), _axis(axis_matrix), local_axis(axis_matrix) {}
-    Frame(const Eigen::Vector3<T> &o, const Eigen::Vector3<T> &x, const Eigen::Vector3<T> &y,
-          const Eigen::Vector3<T> &z)
-        : _origin(o), local_origin(o) {
-        _axis.block(0, 0, 3, 1) = x;
-        _axis.block(0, 1, 3, 1) = y;
-        _axis.block(0, 2, 3, 1) = z;
+    Frame(Eigen::Vector<T, DIM> o, Eigen::Matrix<T, DIM, DIM> axis_matrix = Eigen::Matrix<T, DIM, DIM>::Identity())
+        : _origin(std::move(o)), local_origin(_origin), _axis(std::move(axis_matrix)), local_axis(_axis) {}
+
+    Frame(Eigen::Vector3<T> o, const std::array<Eigen::Vector<T, DIM>, DIM> &axis)
+        : _origin(std::move(o)), local_origin(_origin) {
+
+        for (int i = 0; i < DIM; ++i) {
+            _axis.col(i) = axis[i];
+        }
         local_axis = _axis;
     }
     // origin and rpy
-    void setLocalCoordinate(const Eigen::Vector3<T> &origin, const Eigen::Vector3<T> &orient) {
-        local_origin = origin;
-        local_axis = getRotation(orient);
+    void setLocalCoordinate(Eigen::Vector<T, DIM> origin, Eigen::Matrix<T, DIM, DIM> orient) {
+        local_origin = std::move(origin);
+        local_axis = std::move(orient);
     }
-    const Eigen::Matrix3<T> &getWorldRotation() const { return _axis; }
-    const Eigen::Matrix3<T> &getLocalRotation() const { return local_axis; }
-    Eigen::Vector3<T> mapFromLocalToWorldPosition(const Eigen::Vector3<T> &local_pos) const {
+    const Eigen::Matrix<T, DIM, DIM> &getWorldRotation() const { return _axis; }
+    const Eigen::Matrix<T, DIM, DIM> &getLocalRotation() const { return local_axis; }
+    Eigen::Vector<T, DIM> mapFromLocalToWorldPosition(const Eigen::Vector<T, DIM> &local_pos) const {
         return _origin + _axis * local_pos;
     }
-    Eigen::Vector3<T> mapFromLocalToWorldVector(const Eigen::Vector3<T> &local_vec) const { return _axis * local_vec; }
-    Eigen::Vector3<T> mapFromWorldToLocalPosition(const Eigen::Vector3<T> &world_pos) const {
-        Eigen::Vector3<T> local_pos = world_pos - _origin;
+    Eigen::Vector<T, DIM> mapFromLocalToWorldVector(const Eigen::Vector<T, DIM> &local_vec) const {
+        return _axis * local_vec;
+    }
+    Eigen::Vector<T, DIM> mapFromWorldToLocalPosition(const Eigen::Vector<T, DIM> &world_pos) const {
+        Eigen::Vector<T, DIM> local_pos = world_pos - _origin;
         return _axis.transpose() * local_pos;
     }
-    Eigen::Vector3<T> mapFromWorldToLocalVector(const Eigen::Vector3<T> &world_vec) const {
+    Eigen::Vector<T, DIM> mapFromWorldToLocalVector(const Eigen::Vector<T, DIM> &world_vec) const {
         return _axis.transpose() * world_vec;
     }
-    const Eigen::Matrix3<T> &axis() const { return _axis; }
-    Eigen::Matrix3<T> &axis() { return _axis; }
+    const Eigen::Matrix<T, DIM, DIM> &axis() const { return _axis; }
+    Eigen::Matrix<T, DIM, DIM> &axis() { return _axis; }
     // axis of x,y,z,...
     const auto axis(int i) const { return _axis.col(i); }
     auto axis(int i) { return _axis.col(i); }
 
-    const Eigen::Matrix3<T> &localAxis() const { return local_axis; }
-    Eigen::Matrix3<T> &localAxis() { return local_axis; }
+    const Eigen::Matrix<T, DIM, DIM> &localAxis() const { return local_axis; }
+    Eigen::Matrix<T, DIM, DIM> &localAxis() { return local_axis; }
     // local axis of x,y,z,...
     const auto localAxis(int i) const { return local_axis.col(i); }
     auto localAxis(int i) { return local_axis.col(i); }
     // coordinate origin
-    const Eigen::Vector3<T> &origin() const { return _origin; }
-    Eigen::Vector3<T> &origin() { return _origin; }
+    const Eigen::Vector<T, DIM> &origin() const { return _origin; }
+    Eigen::Vector<T, DIM> &origin() { return _origin; }
     // coordinate local origin
-    const Eigen::Vector3<T> &localOrigin() const { return local_origin; }
-    Eigen::Vector3<T> &localOrigin() { return local_origin; }
+    const Eigen::Vector<T, DIM> &localOrigin() const { return local_origin; }
+    Eigen::Vector<T, DIM> &localOrigin() { return local_origin; }
 
 protected:
-    Eigen::Vector3<T> _origin;
-    Eigen::Vector3<T> local_origin;
-    Eigen::Matrix3<T> _axis;
-    Eigen::Matrix3<T> local_axis;
+    Eigen::Vector<T, DIM> _origin;
+    Eigen::Vector<T, DIM> local_origin;
+    Eigen::Matrix<T, DIM, DIM> _axis;
+    Eigen::Matrix<T, DIM, DIM> local_axis;
 };
 
-template <typename T> class Transform : public MultiwayTree<Transform<T>> {
+template <typename T> using Frame3 = Frame<T, 3>;
+using Frame3f = Frame3<float>;
+using Frame3d = Frame3<double>;
+
+template <typename T, int DIM> class TransformBase : public MultiwayTree<TransformBase<T, DIM>> {
+    using BaseType = MultiwayTree<TransformBase<T, DIM>>;
+
 public:
-    Transform(const Frame<T> &frame = Frame<T>()) : MultiwayTree<Transform<T>>(), _frame(frame) {}
-    Frame<T> &frame() { return _frame; }
-    const Frame<T> &frame() const { return _frame; }
-    void addChild(Transform<T> *child) { MultiwayTree<Transform<T>>::addChild(this, child); }
-    Eigen::Vector3<T> mapFromWorldToParentPosition(const Eigen::Vector3<T> &world_pos) {
-        if (MultiwayTree<Transform<T>>::_parent) {
-            return MultiwayTree<Transform<T>>::_parent->frame().mapFromWorldToLocalPosition(world_pos);
+    TransformBase(Frame<T, DIM> frame = Frame<T, DIM>()) : BaseType(), _frame(std::move(frame)) {}
+    Frame<T, DIM> &frame() { return _frame; }
+    const Frame<T, DIM> &frame() const { return _frame; }
+    void addChild(TransformBase<T, DIM> *child) { BaseType::addChild(this, child); }
+    Eigen::Vector<T, DIM> mapFromWorldToParentPosition(const Eigen::Vector<T, DIM> &world_pos) {
+        if (BaseType::_parent) {
+            return BaseType::_parent->frame().mapFromWorldToLocalPosition(world_pos);
         }
         return world_pos;
     }
-    Eigen::Vector3<T> mapFromWorldToParentVector(const Eigen::Vector3<T> &world_vec) {
-        if (MultiwayTree<Transform<T>>::_parent) {
-            return MultiwayTree<Transform<T>>::_parent->frame().mapFromWorldToLocalVector(world_vec);
+    Eigen::Vector<T, DIM> mapFromWorldToParentVector(const Eigen::Vector<T, DIM> &world_vec) {
+        if (BaseType::_parent) {
+            return BaseType::_parent->frame().mapFromWorldToLocalVector(world_vec);
         }
         return world_vec;
     }
-    void translate(const Eigen::Vector3<T> &offset) { translateInRefFrame(offset, _frame); }
-    void rotate(T angle, const Eigen::Vector3<T> &axis) { rotateInRefFrame(angle, axis, _frame); }
-    void rotate(const Eigen::Matrix3<T> &rotation) { rotateInRefFrame(rotation, _frame); }
-    void scale(const Eigen::Vector3<T> &scale_factor) { scaleInRefFrame(scale_factor, _frame); }
-    void homogeneousTransform(const Eigen::Matrix4<T> &trans) { homogeneousTransformInRefFrame(trans, _frame); }
-    void translateInRefFrame(const Eigen::Vector3<T> &offset, const Frame<T> &ref_frame = Frame<T>{},
+    void translate(const Eigen::Vector<T, DIM> &offset) { translateInRefFrame(offset, _frame); }
+    void rotate(const Eigen::Matrix<T, DIM, DIM> &rotation) { rotateInRefFrame(rotation, _frame); }
+    void scale(const Eigen::Vector<T, DIM> &scale_factor) { scaleInRefFrame(scale_factor, _frame); }
+    void homogeneousTransform(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans) {
+        homogeneousTransformInRefFrame(trans, _frame);
+    }
+    void translateInRefFrame(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
                              int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
         if (flags & UpdateObject)
             translateInRefFrameImpl(offset, ref_frame);
-        Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+        Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         if (flags & Utils::UpdateOrigin) {
             _frame.origin() += world_offset;
             _frame.localOrigin() = mapFromWorldToParentPosition(_frame.origin());
         }
         // update children
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             if (flags & Utils::UpdateSubTree)
                 child->translateInRefFrame(offset, ref_frame, flags);
             else
                 child->updateFrameLocal();
         }
     }
-    void rotateInRefFrame(T angle, const Eigen::Vector3<T> &axis, const Frame<T> &ref_frame = Frame<T>{},
-                          int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
-        rotateInRefFrame(Eigen::AngleAxis<T>(angle, axis).toRotationMatrix(), ref_frame, flags);
-    }
-    void rotateInRefFrame(const Eigen::Matrix3<T> &rotation, const Frame<T> &ref_frame = Frame<T>{},
+    void rotateInRefFrame(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
                           int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
         if (flags & UpdateObject)
             rotateInRefFrameImpl(rotation, ref_frame);
         // update frame
         if (flags & Utils::UpdateOrigin) {
-            Eigen::Vector3<T> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
+            Eigen::Vector<T, DIM> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
             local_origin = rotation * local_origin;
-            Eigen::Vector3<T> world_origin = ref_frame.mapFromLocalToWorldPosition(local_origin);
+            Eigen::Vector<T, DIM> world_origin = ref_frame.mapFromLocalToWorldPosition(local_origin);
             _frame.origin() = world_origin;
             _frame.localOrigin() = mapFromWorldToParentPosition(_frame.origin());
         }
         if (flags & Utils::UpdateOrient) {
-            Eigen::Matrix3<T> rot_to_world = ref_frame.getWorldRotation();
-            Eigen::Matrix3<T> final = rot_to_world * rotation * rot_to_world.transpose();
-            Eigen::Matrix3<T> world_axis = final * _frame.axis();
-            Eigen::Matrix3<T> orth = Utils::GramSchmidtProcess<T, 3>(world_axis);
+            Eigen::Matrix<T, DIM, DIM> rot_to_world = ref_frame.getWorldRotation();
+            Eigen::Matrix<T, DIM, DIM> final = rot_to_world * rotation * rot_to_world.transpose();
+            Eigen::Matrix<T, DIM, DIM> world_axis = final * _frame.axis();
+            Eigen::Matrix<T, DIM, DIM> orth = Utils::GramSchmidtProcess<T, DIM>(world_axis);
             // update world axis
-            _frame.axis() = orth;
-            Eigen::Vector3<T> world_axis_x = orth.col(0);
-            Eigen::Vector3<T> world_axis_y = orth.col(1);
-            Eigen::Vector3<T> world_axis_z = orth.col(2);
+            _frame.axis() = std::move(orth);
             // update local axis
-            _frame.localAxis(Utils::AXIS_X) = mapFromWorldToParentVector(world_axis_x);
-            _frame.localAxis(Utils::AXIS_Y) = mapFromWorldToParentVector(world_axis_y);
-            _frame.localAxis(Utils::AXIS_Z) = mapFromWorldToParentVector(world_axis_z);
+            for (int i = 0; i < DIM; ++i) {
+                _frame.localAxis(i) = mapFromWorldToParentVector(_frame.axis(i));
+            }
         }
         // update children
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             if (flags & Utils::UpdateSubTree)
                 child->rotateInRefFrame(rotation, ref_frame, flags);
             else
                 child->updateFrameLocal();
         }
     }
-    void scaleInRefFrame(const Eigen::Vector3<T> &scale_factor, const Frame<T> &ref_frame = Frame<T>{},
+    void scaleInRefFrame(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
                          int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
         if (flags & UpdateObject)
             scaleInRefFrameImpl(scale_factor, ref_frame);
         // update frame
         if (flags & Utils::UpdateOrigin) {
-            Eigen::Vector3<T> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
+            Eigen::Vector<T, DIM> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
             local_origin = local_origin.cwiseProduct(scale_factor);
-            Eigen::Vector3<T> world_origin = ref_frame.mapFromLocalToWorldPosition(local_origin);
+            Eigen::Vector<T, DIM> world_origin = ref_frame.mapFromLocalToWorldPosition(local_origin);
             _frame.origin() = world_origin;
             _frame.localOrigin() = mapFromWorldToParentPosition(_frame.origin());
         }
         // update children
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             if (flags & Utils::UpdateSubTree)
                 child->scaleInRefFrame(scale_factor, ref_frame, flags);
             else
                 child->updateFrameLocal();
         }
     }
-    void homogeneousTransformInRefFrame(const Eigen::Matrix4<T> &trans, const Frame<T> &ref_frame = Frame<T>{},
+    void homogeneousTransformInRefFrame(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
+                                        const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
                                         int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
         if (flags & UpdateObject)
             homogeneousTransformInRefFrameImpl(trans, ref_frame);
         // update frame
         if (flags & Utils::UpdateOrigin) {
-            Eigen::Vector3<T> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
-            Eigen::Vector4<T> tmp_origin(0.0, 0.0, 0.0, 1.0);
-            tmp_origin.template head<3>() = local_origin;
+            Eigen::Vector<T, DIM> local_origin = ref_frame.mapFromWorldToLocalPosition(_frame.origin());
+            Eigen::Vector<T, DIM + 1> tmp_origin = Eigen::Vector<T, DIM + 1>::Ones();
+            tmp_origin.template head<DIM>() = std::move(local_origin);
             tmp_origin = trans * tmp_origin;
-            Eigen::Vector3<T> world_origin = ref_frame.mapFromLocalToWorldPosition(tmp_origin.template head<3>());
-            _frame.origin() = world_origin;
+            Eigen::Vector<T, DIM> world_origin = ref_frame.mapFromLocalToWorldPosition(tmp_origin.template head<DIM>());
+            _frame.origin() = std::move(world_origin);
             _frame.localOrigin() = mapFromWorldToParentPosition(_frame.origin());
         }
         if (flags & Utils::UpdateOrient) {
-            Eigen::Matrix3<T> rot_to_world = ref_frame.getWorldRotation();
-            Eigen::Matrix4<T> rot_to_world44 = Eigen::Matrix4<T>::Identity();
-            rot_to_world44.block(0, 0, 3, 3) = rot_to_world;
-            Eigen::Matrix4<T> final = rot_to_world44 * trans * rot_to_world44.transpose();
-            Eigen::Vector3<T> world_axis_x = _frame.axis(Utils::AXIS_X);
-            Eigen::Vector3<T> world_axis_y = _frame.axis(Utils::AXIS_Y);
-            Eigen::Vector3<T> world_axis_z = _frame.axis(Utils::AXIS_Z);
-            Eigen::Vector4<T> tmp_coord(world_axis_x.x(), world_axis_x.y(), world_axis_x.z(), 0.0);
-            world_axis_x = (final * tmp_coord).template head<3>();
-            tmp_coord = Eigen::Vector4<T>(world_axis_y.x(), world_axis_y.y(), world_axis_y.z(), 0.0);
-            world_axis_y = (final * tmp_coord).template head<3>();
-            tmp_coord = Eigen::Vector4<T>(world_axis_z.x(), world_axis_z.y(), world_axis_z.z(), 0.0);
-            world_axis_z = (final * tmp_coord).template head<3>();
-            Eigen::Matrix3<T> world_axis;
-            world_axis.col(0) = world_axis_x;
-            world_axis.col(1) = world_axis_y;
-            world_axis.col(2) = world_axis_z;
-            Eigen::Matrix3<T> orth = Utils::GramSchmidtProcess<T, 3>(world_axis);
+            Eigen::Matrix<T, DIM, DIM> rot_to_world = ref_frame.getWorldRotation();
+            Eigen::Matrix<T, DIM + 1, DIM + 1> rot_to_world44 = Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity();
+            rot_to_world44.block(0, 0, DIM, DIM) = std::move(rot_to_world);
+            Eigen::Matrix<T, DIM + 1, DIM + 1> final = rot_to_world44 * trans * rot_to_world44.transpose();
+
+            Eigen::Matrix<T, DIM, DIM> world_axis;
+            for (int i = 0; i < DIM; ++i) {
+                Eigen::Vector<T, DIM + 1> tmp_coord = Eigen::Vector<T, DIM + 1>::Zero();
+                tmp_coord.template head<DIM>() = _frame.axis(i);
+                Eigen::Vector<T, DIM + 1> coord = final * tmp_coord;
+                world_axis.col(i) = coord.template head<DIM>();
+            }
+            Eigen::Matrix<T, DIM, DIM> orth = Utils::GramSchmidtProcess<T, DIM>(world_axis);
             // update world axis
-            _frame.axis() = orth;
+            _frame.axis() = std::move(orth);
             // update local axis
-            _frame.localAxis(Utils::AXIS_X) = mapFromWorldToParentVector(world_axis_x);
-            _frame.localAxis(Utils::AXIS_Y) = mapFromWorldToParentVector(world_axis_y);
-            _frame.localAxis(Utils::AXIS_Z) = mapFromWorldToParentVector(world_axis_z);
+            for (int i = 0; i < DIM; ++i) {
+                _frame.localAxis(i) = mapFromWorldToParentVector(_frame.axis(i));
+            }
         }
         // update children
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             if (flags & Utils::UpdateSubTree)
                 child->homogeneousTransformInRefFrame(trans, ref_frame, flags);
             else
@@ -391,60 +390,78 @@ public:
         }
     }
     void updateFrameFromLocal() {
-        if (MultiwayTree<Transform<T>>::_parent) {
-            Frame<T> parent_frame = MultiwayTree<Transform<T>>::_parent->frame();
+        if (BaseType::_parent) {
+            Frame<T, DIM> parent_frame = BaseType::_parent->frame();
             _frame.origin() = parent_frame.mapFromLocalToWorldPosition(_frame.localOrigin());
-            _frame.axis(AXIS_X) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(AXIS_X));
-            _frame.axis(AXIS_Y) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(AXIS_Y));
-            _frame.axis(AXIS_Z) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(AXIS_Z));
+            // update world axis
+            for (int i = 0; i < DIM; ++i) {
+                _frame.axis(i) = parent_frame.mapFromLocalToWorldVector(_frame.localAxis(i));
+            }
         } else {
             _frame.origin() = _frame.localOrigin();
             _frame.axis() = _frame.localAxis();
         }
         // update child frame
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             child->updateFrameFromLocal();
         }
     }
     void updateFrameFromGlobal() {
-        if (MultiwayTree<Transform<T>>::_parent) {
-            Frame<T> parent_frame = MultiwayTree<Transform<T>>::_parent->frame();
+        if (BaseType::_parent) {
+            Frame<T, DIM> parent_frame = BaseType::_parent->frame();
             _frame.localOrigin() = parent_frame.mapFromWorldToLocalPosition(_frame.origin());
-            _frame.localAxis(AXIS_X) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_X));
-            _frame.localAxis(AXIS_Y) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_Y));
-            _frame.localAxis(AXIS_Z) = parent_frame.mapFromWorldToLocalVector(_frame.axis(AXIS_Z));
+            // update local axis
+            for (int i = 0; i < DIM; ++i) {
+                _frame.localAxis(i) = parent_frame.mapFromWorldToLocalVector(_frame.axis(i));
+            }
         } else {
             _frame.localOrigin() = _frame.origin();
             _frame.localAxis() = _frame.axis();
         }
         // update child frame
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             child->updateFrameFromGlobal();
         }
     }
 
 protected:
-    virtual void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Frame<T> &ref_frame) {}
-    virtual void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Frame<T> &ref_frame) {}
-    virtual void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Frame<T> &ref_frame) {}
-    virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans, const Utils::Frame<T> &ref_frame) {}
+    virtual void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame) {}
+    virtual void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame) {}
+    virtual void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame) {}
+    virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
+                                                    const Frame<T, DIM> &ref_frame) {}
     void updateFrameLocal() {
-        for (auto &child : MultiwayTree<Transform<T>>::_children) {
+        for (auto &child : BaseType::_children) {
             child->frame().localOrigin() = _frame.mapFromWorldToLocalPosition(child->frame().origin());
-            child->frame().localAxis(AXIS_X) = _frame.mapFromWorldToLocalVector(child->frame().axis(AXIS_X));
-            child->frame().localAxis(AXIS_Y) = _frame.mapFromWorldToLocalVector(child->frame().axis(AXIS_Y));
-            child->frame().localAxis(AXIS_Z) = _frame.mapFromWorldToLocalVector(child->frame().axis(AXIS_Z));
-            // child->updateTransformNodeFromGlobal();
+            // update local axis
+            for (int i = 0; i < DIM; ++i) {
+                child->frame().localAxis(i) = _frame.mapFromWorldToLocalVector(child->frame().axis(i));
+            }
         }
     }
-    Frame<T> _frame;
+    Frame<T, DIM> _frame;
 };
 
-using Transformf = Transform<float>;
-using Transformd = Transform<double>;
+template <typename T> class Transform3 : public TransformBase<T, 3> {
+    using TransformBaseType = TransformBase<T, 3>;
 
-using Framef = Frame<float>;
-using Framed = Frame<double>;
+public:
+    using TransformBaseType::rotate;
+    using TransformBaseType::rotateInRefFrame;
+    using TransformBaseType::TransformBaseType;
+    void rotate(T angle, const Eigen::Vector3<T> &axis) { rotateInRefFrame(angle, axis, TransformBaseType::_frame); }
+
+    void rotateInRefFrame(T angle, const Eigen::Vector3<T> &axis, const Frame3<T> &ref_frame = Frame3<T>{},
+                          int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
+        TransformBaseType::rotateInRefFrame(Eigen::AngleAxis<T>(angle, axis).toRotationMatrix(), ref_frame, flags);
+    }
+};
+
+using Transform2f = TransformBase<float, 2>;
+using Transform2d = TransformBase<double, 2>;
+
+using Transform3f = Transform3<float>;
+using Transform3d = Transform3<double>;
 
 } // namespace Utils
 

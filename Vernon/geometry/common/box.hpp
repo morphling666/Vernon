@@ -128,6 +128,6 @@ using Box2d = Box2<double>;
 using Box3f = Box3<float>;
 using Box3d = Box3<double>;
 
-}
-}
+} // namespace Geometry
+} // namespace Vernon
 #endif

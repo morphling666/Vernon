@@ -2,7 +2,7 @@
 #define PRIMITIVE_H
 
 #include "common/view_field.h"
-#include "utils/transform.h"
+#include "utils/transform.hpp"
 
 namespace Vernon {
 
@@ -12,7 +12,7 @@ class Object;
 
 enum PrimitiveType { BASE_PRIMITIVE = 0, POINT, EDGE, FACE, CURVE, SURFACE, POLYGON_MESH, PRIMITIVE_GROUP };
 
-class Primitive : public Utils::Transformf {
+class Primitive : public Utils::Transform3f {
 public:
     ENABLE_ALL_REFLECTION(Primitive)
     Primitive(const std::string &name = "");
@@ -34,14 +34,14 @@ public:
     void setGroup(Object *obj) { _group = obj; }
     Object *group() const { return _group; }
 
-    Utils::Framef worldFrame() const { return Utils::Framef(_frame.origin(), Eigen::Matrix3f::Identity()); }
-    Utils::Framef parentFrame() const {
+    Utils::Frame3f worldFrame() const { return Utils::Frame3f(_frame.origin(), Eigen::Matrix3f::Identity()); }
+    Utils::Frame3f parentFrame() const {
         if (_parent) {
             return _parent->frame();
         }
         return worldFrame();
     }
-    Utils::Framef localFrame() const { return _frame; }
+    Utils::Frame3f localFrame() const { return _frame; }
 
     virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     virtual void regionSelection(ViewField &region, SurfaceRelation &relation,

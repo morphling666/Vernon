@@ -2,6 +2,7 @@
 
 #include <any>
 #include <functional>
+#include <queue>
 #include <typeindex>
 #include <unordered_map>
 #include <unordered_set>
@@ -30,6 +31,13 @@ public:
             }
         }
     }
+    void pushAction(std::function<void()> action) { action_queue.push(std::move(action)); }
+    void processAction() {
+        while (!action_queue.empty()) {
+            action_queue.front()();
+            action_queue.pop();
+        }
+    }
     /// \brief register event for source, when event happen in source, target handler will be called
     template <typename EventType>
     void connect(EventBundle *source, EventBundle *target, std::function<void(const EventType &)> handler) {
@@ -52,6 +60,7 @@ protected:
     std::unordered_map<std::type_index, std::unordered_map<EventBundle *, std::function<void(const std::any &)>>>
         target_handler;
     std::unordered_set<EventBundle *> sources;
+    std::queue<std::function<void()>> action_queue;
 };
 
 } // namespace Utils
