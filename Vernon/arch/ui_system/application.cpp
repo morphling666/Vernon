@@ -128,8 +128,6 @@ void Application::run() {
         // start update ui elements
         mouse_cursor.begin();
 
-        element_map_immutable = element_map;
-        children_element_immutable = children_element;
         update(main_window->handle());
 
         ImGui::Render();
@@ -154,17 +152,17 @@ void Application::run() {
 }
 
 void Application::update(UIElementHandle cur_handle) {
-    if (element_map_immutable[cur_handle]->styleSheet().visible) {
-        element_map_immutable[cur_handle]->pushStyleSheet();
-        element_map_immutable[cur_handle]->begin();
+    if (element_map[cur_handle]->styleSheet().visible) {
+        element_map[cur_handle]->pushStyleSheet();
+        element_map[cur_handle]->begin();
         // element_map_immutable[cur_handle]->processEvent();
-        if (children_element_immutable.count(cur_handle)) {
-            for (auto &handle : children_element_immutable[cur_handle]) {
+        if (children_element.count(cur_handle)) {
+            for (auto &handle : children_element[cur_handle]) {
                 update(handle);
             }
         }
-        element_map_immutable[cur_handle]->end();
-        element_map_immutable[cur_handle]->popStyleSheet();
+        element_map[cur_handle]->end();
+        element_map[cur_handle]->popStyleSheet();
     }
 }
 

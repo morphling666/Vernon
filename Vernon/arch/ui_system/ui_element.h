@@ -1,6 +1,7 @@
 #ifndef VERNON_WIDGET_H
 #define VERNON_WIDGET_H
 
+#include "arch/ecs/system.h"
 #include "style_sheet.h"
 #include "utils/event.h"
 
@@ -80,22 +81,43 @@ protected:
     Eigen::Vector2f local_pos;
 };
 
-class UIElementLibraray {
-public:
-    UIElementLibraray();
-    template <typename T> void registerUIElement(const std::string &name) {
-        ui_ctors[name] = []() -> void * { return new T{}; };
-    }
-    template <typename T> std::shared_ptr<T> createUIElement(const std::string &name) {
-        if (ui_ctors.count(name)) {
-            return std::shared_ptr<T>(ui_ctors[name]());
-        }
-        return nullptr;
-    }
+// class UIElementNew: protected SystemBase {
+// public:
+//     int width() const;
+//     int height() const;
+//     UIElementNew *parent() {
+//         if (!_inputs.size())
+//             return nullptr;
+//         return dynamic_cast<UIElementNew *>(_inputs.at(0));
+//     }
+//     const Eigen::Vector2f &globalPosition() const { return global_pos; }
+//     const Eigen::Vector2f &localPosition() const { return local_pos; }
+//     const Eigen::Vector2f &size() const { return _size; }
+//     /// style sheet
+//     StyleSheet &styleSheet() { return style_sheet; }
+//     virtual void close() {
 
-private:
-    std::unordered_map<std::string, std::function<void *()>> ui_ctors;
-};
+//     }
+// protected:
+//     void fixedUpdate() override {
+//         emit(FixedUpdateEvent{});
+//     }
+//     void update() override {
+//         pushStyleSheet();
+//         begin();
+//         end();
+//         popStyleSheet();
+//     }
+//     virtual void pushStyleSheet();
+//     virtual void popStyleSheet() = 0;
+//     virtual void begin() = 0;
+//     virtual void end() = 0;
+//     StyleSheet style_sheet;
+
+//     Eigen::Vector2f _size;
+//     Eigen::Vector2f global_pos;
+//     Eigen::Vector2f local_pos;
+// };
 
 } // namespace Vernon
 
