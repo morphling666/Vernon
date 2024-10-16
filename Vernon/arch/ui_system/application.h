@@ -112,9 +112,6 @@ private:
     std::unordered_map<UIElementHandle, UIElementHandle> parent_element;
     std::unordered_map<UIElementHandle, std::shared_ptr<UIElement>> element_map;
 
-    std::unordered_map<UIElementHandle, std::shared_ptr<UIElement>> element_map_immutable;
-    std::unordered_map<UIElementHandle, std::list<UIElementHandle>> children_element_immutable;
-
     std::shared_ptr<MainWindow> main_window;
     // closed element vector
     std::vector<UIElementHandle> closed_elem;

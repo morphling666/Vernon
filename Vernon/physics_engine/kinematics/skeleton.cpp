@@ -167,15 +167,15 @@ void Skeleton::finalize() {
                                                 geo->frame().axis(Utils::AXIS_Y), geo->frame().axis(Utils::AXIS_Z));
             VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
                                                 geo->centroid());
-            geo->rotateInRefFrame(geo->frame().getWorldRotation(), Utils::Framef{}, Utils::UpdateObject);
-            geo->translateInRefFrame(geo->frame().origin(), Utils::Framef{}, Utils::UpdateObject);
+            geo->rotateInRefFrame(geo->frame().getWorldRotation(), Utils::Frame3f{}, Utils::UpdateObject);
+            geo->translateInRefFrame(geo->frame().origin(), Utils::Frame3f{}, Utils::UpdateObject);
         }
         // for (auto &cld : link->getCollider()) {
         //     VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}",
         //                 cld->name(), cld->frame().origin(), cld->frame().axis(Utils::AXIS_X),
         //                 cld->frame().axis(Utils::AXIS_Y), cld->frame().axis(Utils::AXIS_Z));
-        //     cld->rotateInRefFrame(cld->frame().getWorldRotation(), Utils::Framef{}, Utils::UpdateObject);
-        //     cld->translateInRefFrame(cld->frame().origin(), Utils::Framef{}, Utils::UpdateObject);
+        //     cld->rotateInRefFrame(cld->frame().getWorldRotation(), Utils::Frame3f{}, Utils::UpdateObject);
+        //     cld->translateInRefFrame(cld->frame().origin(), Utils::Frame3f{}, Utils::UpdateObject);
         // }
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
