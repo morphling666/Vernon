@@ -58,9 +58,9 @@ public:
         // add aabb bound
         Eigen::Vector<T, DIM> min_v = Sphere<T, DIM>::_center - Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
         Eigen::Vector<T, DIM> max_v = Sphere<T, DIM>::_center + Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius,
+        BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius,
                                                                                Sphere<T, DIM>::_center);
     }
 };

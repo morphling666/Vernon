@@ -7,8 +7,8 @@ using namespace Vernon::Geometry;
 class DummyObject {
 public:
     DummyObject() {}
-    DummyObject(const Eigen::Vector3f &center, float radius) { bounds.emplaceBound<SphereBound3f>(radius, center); }
-    template <typename BoundT> BoundT *getBound() { return bounds.getBound<BoundT>(); }
+    DummyObject(const Eigen::Vector3f &center, float radius) { bounds.emplace<SphereBound3f>(radius, center); }
+    template <typename BoundT> BoundT *getBound() { return bounds.get<BoundT>(); }
 
 private:
     Bounds3f bounds;

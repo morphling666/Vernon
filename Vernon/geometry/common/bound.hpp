@@ -1,6 +1,7 @@
 #ifndef VERNON_BOUND_H
 #define VERNON_BOUND_H
 
+#include "utils/rec_base.hpp"
 #include "box.hpp"
 #include "sphere.hpp"
 
@@ -16,42 +17,23 @@ template <typename T, int DIM> class AxisAlignedBound;
 template <typename T, int DIM> class SphereBound;
 
 /// \brief bound set for storing aabb, sbb,..., each type can only exist zero or one object in set
-template <typename T, int DIM, typename... BoundTypes> class BoundSet {
+template <typename T, int DIM> class BoundSet: public Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>> {
 public:
-    void Union(const BoundSet &bound) { (Union<BoundTypes>(bound.getBound<BoundTypes>()), ...); }
+    using base_t = Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
+    void Union(const BoundSet &bound) {
+        Union<AxisAlignedBound<T, DIM>>(bound.template get<AxisAlignedBound<T, DIM>>());
+        Union<SphereBound<T, DIM>>(bound.template get<SphereBound<T, DIM>>());
+    }
     template <typename BoundT> void Union(const BoundT &bound) {
-        BoundT *b1 = getBound<BoundT>();
+        BoundT *b1 = base_t::template get<BoundT>();
         if (!b1) {
-            emplaceBound<BoundT>(bound);
+            base_t::template emplace<BoundT>(bound);
         } else {
             b1->Union(bound);
         }
     }
-    template <typename BoundT, typename... Args> void emplaceBound(Args &&...args) {
-        auto it = type_to_offset.find(std::type_index(typeid(BoundT)));
-        if (it != type_to_offset.end()) {
-            bounds[it->second] = BoundT(std::forward<Args>(args)...);
-        } else {
-            bounds.emplace_back(std::in_place_type<BoundT>, std::forward<Args>(args)...);
-            type_to_offset[std::type_index(typeid(BoundT))] = bounds.size() - 1;
-        }
-    }
-    template <typename BoundT> const BoundT *getBound() const {
-        auto it = type_to_offset.find(std::type_index(typeid(BoundT)));
-        if (it != type_to_offset.end()) {
-            return &std::get<BoundT>(bounds[it->second]);
-        }
-        return nullptr;
-    }
-    template <typename BoundT> BoundT *getBound() {
-        auto it = type_to_offset.find(std::type_index(typeid(BoundT)));
-        if (it != type_to_offset.end()) {
-            return &std::get<BoundT>(bounds[it->second]);
-        }
-        return nullptr;
-    }
     template <typename BoundT> RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
-        if (auto bound = getBound<BoundT>()) {
+        if (auto bound = base_t::template get<BoundT>()) {
             return bound->rayIntersection(ray);
         }
         // BoundT not exist, return not hit
@@ -63,8 +45,6 @@ protected:
         if (bound)
             Union(*bound);
     }
-    std::vector<std::variant<BoundTypes...>> bounds;
-    std::unordered_map<std::type_index, size_t> type_to_offset;
 };
 
 template <typename T, int DIM> class AxisAlignedBound : public Box<T, DIM> {
@@ -248,7 +228,8 @@ bool AxisAlignedBound<T, DIM>::boundIntersection(const SphereBound<T, DIM> &boun
     return (nearest - bound.center()).squaredNorm() <= bound.radius() * bound.radius();
 }
 
-template <typename T, int DIM> using Bounds = BoundSet<T, DIM, AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
+// template <typename T, int DIM> using Bounds = BoundSet<T, DIM, AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
+template <typename T, int DIM> using Bounds = BoundSet<T, DIM>;
 template <typename T> using Bounds3 = Bounds<T, 3>;
 template <typename T> using Bounds2 = Bounds<T, 2>;
 using Bounds2f = Bounds2<float>;

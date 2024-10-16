@@ -44,6 +44,9 @@ public:
         }
         return ClosestPoint<T, DIM>{_center + _radius * dir.normalized(), dir.normalized()};
     }
+    /// \brief point to center distance, less than radius is internal sphere, larger than radius is extenal sphere
+    T signedDistance(const Eigen::Vector<T, DIM> &point) const { return (point - _center).norm() - _radius; }
+
     T radius() const { return _radius; }
     const Eigen::Vector<T, DIM> &center() const { return _center; }
 

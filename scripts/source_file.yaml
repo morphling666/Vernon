@@ -118,8 +118,9 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/primitive.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/polygon_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/capsule_mesh.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/surface_mesh.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/sphere_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/ddg/simplicial_complex.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/cylinder.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/curve.cpp
@@ -151,6 +152,8 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/sphere_mesh.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/polygon_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/primitive.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/shader.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/camera.h
@@ -258,6 +261,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ui_system/menu_bar.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ui_system/cursor.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/ui_system/application.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/system_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/ecs_old_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/ecs_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/arch/tests/job_test.cpp

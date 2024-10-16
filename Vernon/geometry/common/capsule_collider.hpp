@@ -186,10 +186,10 @@ public:
                 min_v(i) = (Capsule<T, DIM>::startPoint() - axis * (-dist + Capsule<T, DIM>::_radius))(i);
             }
         }
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector<T, DIM> center = Capsule<T, DIM>::center();
-        BoundTrait<T, DIM>::_bounds.template emplaceBound<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius,
+        BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius,
                                                                                std::move(center));
     }
 };
