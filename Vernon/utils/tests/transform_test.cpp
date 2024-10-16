@@ -1,4 +1,4 @@
-#include "utils/transform.h"
+#include "utils/transform.hpp"
 #include <gtest/gtest.h>
 #include <iostream>
 using namespace Vernon;
@@ -48,4 +48,20 @@ TEST(TransformTest, TransformUtils) {
     std::cout << "translate=" << translate_vec << std::endl;
     std::cout << "rotation=" << rotation << std::endl;
     std::cout << "scale=" << scale_vec << std::endl;
+}
+
+TEST(TransformTest, Transform2D) {
+    Utils::Transform2f parent;
+    Utils::Transform2f child;
+    parent.addChild(&child);
+    child.frame().setLocalCoordinate(Eigen::Vector2f(1, 1), Eigen::Matrix2f::Identity());
+    parent.updateFrameFromLocal();
+    parent.translate(Eigen::Vector2f(2, 1));
+    for (int i = 0; i < 2; ++i) {
+        EXPECT_FLOAT_EQ(child.frame().localOrigin()(i), Eigen::Vector2f(1, 1)(i));
+        EXPECT_FLOAT_EQ(child.frame().origin()(i), Eigen::Vector2f(3, 2)(i));
+
+        EXPECT_FLOAT_EQ(parent.frame().localOrigin()(i), Eigen::Vector2f(2, 1)(i));
+        EXPECT_FLOAT_EQ(parent.frame().origin()(i), Eigen::Vector2f(2, 1)(i));
+    }
 }

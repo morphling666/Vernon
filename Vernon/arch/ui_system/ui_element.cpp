@@ -99,9 +99,4 @@ void UIElement::close() {
 
 UIElement::~UIElement() { Utils::println("element dtor: {}", _handle); }
 
-UIElementLibraray::UIElementLibraray() {
-    registerUIElement<Window>("Window");
-    registerUIElement<Button>("Button");
-}
-
 } // namespace Vernon

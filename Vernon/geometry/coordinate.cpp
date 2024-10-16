@@ -209,7 +209,7 @@ void CoordinateComponentor::resetCoordinate() {
     rotate_z.homogeneousTransform(trans);
 }
 
-void CoordinateComponentor::setFrame(const Utils::Framef &frame, bool fixed) {
+void CoordinateComponentor::setFrame(const Utils::Frame3f &frame, bool fixed) {
     ref_frame = frame;
     is_fixed = fixed;
     resetCoordinate();
@@ -237,7 +237,7 @@ void CoordinateComponentor::setFrame(const Utils::Framef &frame, bool fixed) {
     updateOrigin(frame.origin());
 }
 
-Utils::Framef CoordinateComponentor::getFrame() {
+Utils::Frame3f CoordinateComponentor::getFrame() {
     // return Utils::Transform(origin, coord_x, coord_y, coord_z);
     return ref_frame;
 }
@@ -481,7 +481,7 @@ Eigen::Matrix4f CoordinateComponentor::updateRotate(const Eigen::Vector2f &scree
 }
 
 Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &screen_offset) {
-    ref_frame = Utils::Framef(origin, coord_x, coord_y, coord_z);
+    ref_frame = Utils::Frame3f(origin, {coord_x, coord_y, coord_z});
     Eigen::Matrix4f trans = Eigen::Matrix4f::Identity();
     switch (mode) {
     case MOVE_MODE:
@@ -727,7 +727,7 @@ void CoordinateComponentor::render() {
     coord_scale_vec.y() = ratio;
     coord_scale_vec.z() = ratio;
     // transform convert to double
-    Utils::Framef tmp_frame(origin, coord_x, coord_y, coord_z);
+    Utils::Frame3f tmp_frame(origin, {coord_x, coord_y, coord_z});
     cube_center.scaleInRefFrame(coord_scale_vec, tmp_frame);
     move_x.scaleInRefFrame(coord_scale_vec, tmp_frame);
     move_y.scaleInRefFrame(coord_scale_vec, tmp_frame);
