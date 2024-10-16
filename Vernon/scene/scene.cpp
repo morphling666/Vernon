@@ -235,7 +235,7 @@ void Scene::deleteGroup(int group_id) {
     }
 }
 
-std::pair<Utils::Framef, bool> Scene::getObjectGroupFrame(int group_id) {
+std::pair<Utils::Frame3f, bool> Scene::getObjectGroupFrame(int group_id) {
     auto group = group_object.getItem(group_id);
     if (!group)
         VLogging.getLogger("scene").VWarning("{} is not a group object", group->name());
@@ -243,8 +243,8 @@ std::pair<Utils::Framef, bool> Scene::getObjectGroupFrame(int group_id) {
     case Utils::WorldCoordinate:
         return {group->worldFrame(), true};
     case Utils::CameraCoordinate:
-        return {Utils::Framef(active_camera->position(), active_camera->u(), active_camera->v(),
-                              active_camera->direction()),
+        return {Utils::Frame3f(active_camera->position(),
+                               {active_camera->u(), active_camera->v(), active_camera->direction()}),
                 true};
     case Utils::ParentCoordinate:
         return {group->parentFrame(), true};
@@ -256,14 +256,14 @@ std::pair<Utils::Framef, bool> Scene::getObjectGroupFrame(int group_id) {
     return {group->worldFrame(), true};
 }
 
-std::pair<Utils::Framef, bool> Scene::getObjectFrame(int obj_id) {
+std::pair<Utils::Frame3f, bool> Scene::getObjectFrame(int obj_id) {
     auto obj = singleton_object.getItem(obj_id);
     switch (obj->coordMode()) {
     case Utils::WorldCoordinate:
         return {obj->worldFrame(), true};
     case Utils::CameraCoordinate:
-        return {Utils::Framef(active_camera->position(), active_camera->u(), active_camera->v(),
-                              active_camera->direction()),
+        return {Utils::Frame3f(active_camera->position(),
+                               {active_camera->u(), active_camera->v(), active_camera->direction()}),
                 true};
     case Utils::ParentCoordinate:
         return {obj->parentFrame(), true};

@@ -128,7 +128,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
         // external_force[i].setZero();
         if (i > 0) {
             int parent_idx = _skeleton->parent_link[i];
-            Utils::Framef prev_joint_coord;
+            Utils::Frame3f prev_joint_coord;
             if (parent_idx) {
                 prev_joint_coord = _skeleton->getJoint(parent_idx)->frame();
             }
@@ -476,7 +476,7 @@ void MultiBody::constraintDetect() {
         Utils::println("contact origin={}", last_link->frame().origin());
         Eigen::Vector3f contact_point(last_link->frame().origin().x(), last_link->frame().origin().y(),
                                       last_link->frame().origin().z());
-        Utils::Framef contact_frame(contact_point, Eigen::Matrix3f::Identity());
+        Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
         SpatialVectord contact_normal;
         contact_normal.setZero();
         SpatialTransform<float> helper(last_joint->frame(), contact_frame);

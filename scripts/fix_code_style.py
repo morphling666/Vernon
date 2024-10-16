@@ -36,14 +36,17 @@ def dump_files_to_yaml():
     path_list = []
 
     path_list += glob.glob(core_root + '/*.h', recursive = True)
+    path_list += glob.glob(core_root + '/*.hpp', recursive = True)
     path_list += glob.glob(core_root + '/*.cpp', recursive = True)
     for folder in folders:
         path_list += glob.glob(core_root + folder + '/**/*.h', recursive = True)
+        path_list += glob.glob(core_root + folder + '/**/*.hpp', recursive = True)
         path_list += glob.glob(core_root + folder + '/**/*.cpp', recursive = True)
 
     app_folders =['game', 'psim', 'robot_simulator']
     for folder in app_folders:
         path_list += glob.glob(app_root + folder + '/**/*.h', recursive = True)
+        path_list += glob.glob(core_root + folder + '/**/*.hpp', recursive = True)
         path_list += glob.glob(app_root + folder + '/**/*.cpp', recursive = True)
 
     yaml_file = open(os.path.join(vernon_root + 'scripts/source_file.yaml'), 'w')

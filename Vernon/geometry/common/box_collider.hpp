@@ -133,7 +133,7 @@ public:
         BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
         BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
-                                                                               Box<T, DIM>::_center);
+                                                                          Box<T, DIM>::_center);
     }
 
 protected:
@@ -195,21 +195,21 @@ CollisionResult<T, DIM> SphereCollider<T, DIM>::collisionDetection(const BoxColl
 }
 
 /// \brief support 3d transform
-template <typename T> class BoxCollider3 : public BoxCollider<T, 3>, public Utils::Transform<T> {
+template <typename T> class BoxCollider3 : public BoxCollider<T, 3>, public Utils::Transform3<T> {
 public:
     BoxCollider3(Eigen::Vector3<T> size, Eigen::Vector3<T> center = Eigen::Vector3<T>::Zero(),
                  Eigen::Matrix3<T> orient = Eigen::Matrix3<T>::Identity())
-        : BoxCollider<T, 3>(std::move(size), std::move(center), std::move(orient)), Utils::Transform<T>() {
-        Utils::Transform<T>::_frame = Utils::Frame<T>(BoxCollider<T, 3>::_center, BoxCollider<T, 3>::_orient);
+        : BoxCollider<T, 3>(std::move(size), std::move(center), std::move(orient)), Utils::Transform3<T>() {
+        Utils::Transform3<T>::_frame = Utils::Frame3<T>(BoxCollider<T, 3>::_center, BoxCollider<T, 3>::_orient);
     }
 
 protected:
-    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame<T> &ref_frame) override {
+    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
         Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         BoxCollider<T, 3>::_center += world_offset;
         BoxCollider<T, 3>::buildBounds();
     }
-    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame<T> &ref_frame) override {
+    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame3<T> &ref_frame) override {
         Eigen::Vector3<T> local_center =
             ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_center).cwiseProduct(scale_factor);
 
@@ -217,7 +217,7 @@ protected:
         BoxCollider<T, 3>::_size = BoxCollider<T, 3>::_size.cwiseProduct(scale_factor);
         BoxCollider<T, 3>::buildBounds();
     }
-    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame<T> &ref_frame) override {
+    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame3<T> &ref_frame) override {
         Eigen::Vector3<T> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_center);
 
         BoxCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
@@ -234,7 +234,8 @@ protected:
 
         BoxCollider<T, 3>::buildBounds();
     }
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans, const Utils::Frame<T> &ref_frame) override {
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans,
+                                            const Utils::Frame3<T> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
 };

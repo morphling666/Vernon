@@ -1,9 +1,9 @@
 #ifndef VERNON_BOUND_H
 #define VERNON_BOUND_H
 
-#include "utils/rec_base.hpp"
 #include "box.hpp"
 #include "sphere.hpp"
+#include "utils/rec_base.hpp"
 
 #include <eigen3/Eigen/Eigen>
 #include <typeindex>
@@ -17,7 +17,7 @@ template <typename T, int DIM> class AxisAlignedBound;
 template <typename T, int DIM> class SphereBound;
 
 /// \brief bound set for storing aabb, sbb,..., each type can only exist zero or one object in set
-template <typename T, int DIM> class BoundSet: public Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>> {
+template <typename T, int DIM> class BoundSet : public Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>> {
 public:
     using base_t = Utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
     void Union(const BoundSet &bound) {

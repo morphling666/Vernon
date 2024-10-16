@@ -1,7 +1,7 @@
 #ifndef SPATIAL_ALGEBRA_H
 #define SPATIAL_ALGEBRA_H
 
-#include "utils/transform.h"
+#include "utils/transform.hpp"
 #include "utils/utils.h"
 
 namespace Vernon {
@@ -9,11 +9,11 @@ namespace PhysicsEngine {
 
 // reference: rigidbody dynamics algorithm.
 
-template<typename T> using SpatialVector = Eigen::Vector<T, 6>;
-template<typename T> using MotionVector = SpatialVector<T>;
-template<typename T> using ForceVector = SpatialVector<T>;
+template <typename T> using SpatialVector = Eigen::Vector<T, 6>;
+template <typename T> using MotionVector = SpatialVector<T>;
+template <typename T> using ForceVector = SpatialVector<T>;
 
-template<typename T> using SpatialMatrix = Eigen::Matrix<T, 6, 6>;
+template <typename T> using SpatialMatrix = Eigen::Matrix<T, 6, 6>;
 
 using SpatialVectord = SpatialVector<double>;
 using MotionVectord = MotionVector<double>;
@@ -43,8 +43,7 @@ template <typename T> SpatialMatrix<T> spatialCrossStar(const SpatialVector<T> &
 }
 
 /// \brief spatial inertia of O which has a offset c with center of mass
-template <typename T>
-SpatialMatrix<T> spatialInertia(const Eigen::Matrix3<T> &Ic, const Eigen::Vector3<T> &c, T mass) {
+template <typename T> SpatialMatrix<T> spatialInertia(const Eigen::Matrix3<T> &Ic, const Eigen::Vector3<T> &c, T mass) {
     SpatialMatrix<T> tmp;
     Eigen::Matrix3<T> cx = Utils::euclideanCross(c);
     tmp.block(0, 0, 3, 3) = Ic - mass * cx * cx;
@@ -75,7 +74,7 @@ template <typename T> SpatialMatrix<T> spatialTransformReverse(const SpatialMatr
 }
 
 template <typename T> struct SpatialTransform {
-    SpatialTransform(const Utils::Frame<T> &A, const Utils::Frame<T> &B) {
+    SpatialTransform(const Utils::Frame3<T> &A, const Utils::Frame3<T> &B) {
         // r: origin of B in coordinate A
         r = A.mapFromWorldToLocalPosition(B.origin());
         E = B.getWorldRotation().transpose() * A.getWorldRotation();
@@ -124,7 +123,7 @@ private:
     Eigen::Matrix3<T> E;
 };
 
-}
-}
+} // namespace PhysicsEngine
+} // namespace Vernon
 
 #endif
