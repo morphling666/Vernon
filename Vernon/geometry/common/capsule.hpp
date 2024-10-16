@@ -73,7 +73,7 @@ using Capsule2d = Capsule2<double>;
 using Capsule3f = Capsule3<float>;
 using Capsule3d = Capsule3<double>;
 
-}
-}
+} // namespace Geometry
+} // namespace Vernon
 
 #endif
