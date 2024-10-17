@@ -11,52 +11,50 @@
 
 namespace Vernon {
 
-enum LoggerLevel { VERNON_DEBUG, VERNON_INFO, VERNON_WARNING, VERNON_ERROR, VERNON_FATAL };
-enum LoggerStreamType { STANDARD_OUT, STANDARD_ERR, USER_FILE };
+enum class LoggerLevel { Debug, Info, Warning, Error, Fatal };
+enum class LoggerStreamType { StandardOut, StandardErr, UserFile };
+enum LoggerFormat_ { MessageLog = 1, FileLog = 2, FunctionLog = 4, TimeLog = 8 };
 
-#define LOGGING_MESSAGE 0x1
-#define LOGGING_FILE 0x2
-#define LOGGING_FUNCTION 0x4
-#define LOGGING_TIME 0x8
+typedef int LoggerFormat;
 
 class Logger {
 public:
     Logger(const std::string_view &name);
     void setLevel(LoggerLevel l) { level = l; }
     void setStream(LoggerStreamType type, const std::string &filename = "");
-    void setFormat(int format) { message_format = format; }
+    void setFormat(LoggerFormat format) { message_format = format; }
     template <typename... Args>
     void debug(const std::string &message, const std::string &file, const std::string &function, int line,
                const Args &...args) {
-        if (level <= VERNON_DEBUG) {
+        if (level <= LoggerLevel::Debug) {
             print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
     void info(const std::string &message, const std::string &file, const std::string &function, int line,
               const Args &...args) {
-        if (level <= VERNON_INFO) {
+        if (level <= LoggerLevel::Info) {
             print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
     void warning(const std::string &message, const std::string &file, const std::string &function, int line,
                  const Args &...args) {
-        if (level <= VERNON_WARNING) {
+        if (level <= LoggerLevel::Warning) {
             print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
     void error(const std::string &message, const std::string &file, const std::string &function, int line,
                const Args &...args) {
-        if (level <= VERNON_ERROR) {
+        if (level <= LoggerLevel::Error) {
             print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
     void fatal(const std::string &message, const std::string &file, const std::string &function, int line,
                const Args &...args) {
-        if (level <= VERNON_FATAL) {
+        if (level <= LoggerLevel::Fatal) {
             print(message, file, function, line, args...);
         }
     }
@@ -70,23 +68,23 @@ private:
     void print(const std::string &message, const std::string &file, const std::string &function, int line,
                const Args &...args) {
         getStream() << getLoggingLevelString();
-        if (message_format & LOGGING_TIME) {
+        if (message_format & TimeLog) {
             getStream() << getCurrentTimeString() << " ";
         }
-        if (message_format & LOGGING_FILE) {
+        if (message_format & FileLog) {
             getStream() << "in " << file << " ";
         }
-        if (message_format & LOGGING_FUNCTION) {
+        if (message_format & FunctionLog) {
             getStream() << "function: " << function << ", line: " << line << ", ";
         }
-        if (message_format & LOGGING_MESSAGE) {
+        if (message_format & MessageLog) {
             Utils::format(getStream(), message, args...);
             getStream() << std::endl;
         }
     }
     std::string_view logger_name;
     LoggerLevel level;
-    int message_format;
+    LoggerFormat message_format;
     LoggerStreamType stream_type;
     // could retarget to user-defined file
     std::optional<std::string> file_path;
