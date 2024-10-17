@@ -70,7 +70,7 @@ std::string Logger::getCurrentTimeString() {
 }
 
 std::string Logger::getLoggingLevelString() {
-    std::string level_str = " [UNKNOW]: ";
+    std::string level_str = " [UNKNOWN]: ";
     switch (level) {
     case VERNON_DEBUG:
         level_str = " [DEBUG]: ";

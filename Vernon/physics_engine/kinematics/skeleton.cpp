@@ -53,7 +53,7 @@ void Skeleton::numbering() {
         link_index[link_idx - 1] = node->identifier;
         std::cout << "node name=" << node->identifier << ",id=" << link_idx - 1 << std::endl;
         if (connect_graph.node(node->identifier)->in_degree) {
-            std::string &j_name =
+            const std::string &j_name =
                 connect_graph.edge(connect_graph.pred(node->identifier).begin()->first, node->identifier)->attr;
             joints[j_name]->joint_id = links[node->identifier]->link_id;
             joint_index[links[node->identifier]->link_id] = j_name;
