@@ -15,8 +15,9 @@ enum LoggerLevel { VERNON_DEBUG, VERNON_INFO, VERNON_WARNING, VERNON_ERROR, VERN
 enum LoggerStreamType { STANDARD_OUT, STANDARD_ERR, USER_FILE };
 
 #define LOGGING_MESSAGE 0x1
-#define LOGGING_FUNCTION 0x2
-#define LOGGING_TIME 0x4
+#define LOGGING_FILE 0x2
+#define LOGGING_FUNCTION 0x4
+#define LOGGING_TIME 0x8
 
 class Logger {
 public:
@@ -25,33 +26,38 @@ public:
     void setStream(LoggerStreamType type, const std::string &filename = "");
     void setFormat(int format) { message_format = format; }
     template <typename... Args>
-    void debug(const std::string &message, const std::string &function, int line, const Args &...args) {
+    void debug(const std::string &message, const std::string &file, const std::string &function, int line,
+               const Args &...args) {
         if (level <= VERNON_DEBUG) {
-            print(message, function, line, args...);
+            print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
-    void info(const std::string &message, const std::string &function, int line, const Args &...args) {
+    void info(const std::string &message, const std::string &file, const std::string &function, int line,
+              const Args &...args) {
         if (level <= VERNON_INFO) {
-            print(message, function, line, args...);
+            print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
-    void warning(const std::string &message, const std::string &function, int line, const Args &...args) {
+    void warning(const std::string &message, const std::string &file, const std::string &function, int line,
+                 const Args &...args) {
         if (level <= VERNON_WARNING) {
-            print(message, function, line, args...);
+            print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
-    void error(const std::string &message, const std::string &function, int line, const Args &...args) {
+    void error(const std::string &message, const std::string &file, const std::string &function, int line,
+               const Args &...args) {
         if (level <= VERNON_ERROR) {
-            print(message, function, line, args...);
+            print(message, file, function, line, args...);
         }
     }
     template <typename... Args>
-    void fatal(const std::string &message, const std::string &function, int line, const Args &...args) {
+    void fatal(const std::string &message, const std::string &file, const std::string &function, int line,
+               const Args &...args) {
         if (level <= VERNON_FATAL) {
-            print(message, function, line, args...);
+            print(message, file, function, line, args...);
         }
     }
     std::ostream &getStream();
@@ -61,13 +67,17 @@ public:
 
 private:
     template <typename... Args>
-    void print(const std::string &message, const std::string &function, int line, const Args &...args) {
+    void print(const std::string &message, const std::string &file, const std::string &function, int line,
+               const Args &...args) {
         getStream() << getLoggingLevelString();
         if (message_format & LOGGING_TIME) {
             getStream() << getCurrentTimeString() << " ";
         }
+        if (message_format & LOGGING_FILE) {
+            getStream() << "in " << file << " ";
+        }
         if (message_format & LOGGING_FUNCTION) {
-            getStream() << "in " << function << ", line: " << line << ", ";
+            getStream() << "function: " << function << ", line: " << line << ", ";
         }
         if (message_format & LOGGING_MESSAGE) {
             Utils::format(getStream(), message, args...);
@@ -103,11 +113,11 @@ private:
 
 #define VLogging Vernon::Logging::instance()
 
-#define VDebug(message, ...) debug(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VInfo(message, ...) info(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VWarning(message, ...) warning(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VError(message, ...) error(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define VFatal(message, ...) fatal(message, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define VDebug(message, ...) debug(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define VInfo(message, ...) info(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define VWarning(message, ...) warning(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define VError(message, ...) error(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define VFatal(message, ...) fatal(message, __FILE__, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 
 } // namespace Vernon
 
