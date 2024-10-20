@@ -19,6 +19,36 @@ class Robot;
 }
 enum RobotSimState { BaseState, InSimState };
 
+class SimulationSystem;
+class SceneSystem : public SystemBase {
+public:
+    SceneSystem(SimulationSystem *input);
+    void fixedUpdate() override;
+    void update() override;
+    Scene *getScene() { return scene.get(); }
+
+private:
+    std::unique_ptr<Scene> scene;
+    std::shared_ptr<Render::ForwardShading> shading_pass;
+    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass;
+};
+
+class SimulationSystem : public SystemBase {
+public:
+    SimulationSystem();
+    void setScene(Scene *scene) { _scene = scene; }
+    void loadRobotDescriptionFile(const std::string &path);
+    void simulatorBegin();
+    void simulatorStop();
+    void fixedUpdate() override;
+    void update() override;
+
+private:
+    std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
+    std::unordered_map<std::string, std::shared_ptr<Robotics::Robot>> robots;
+    Scene *_scene;
+};
+
 class RobotSim : public Application {
 public:
     RobotSim();
@@ -54,29 +84,20 @@ private:
     void cameraRotateByFocus(const Eigen::Vector2f &screen_pos);
     void simulatorBegin();
     void simulatorEnd();
-    std::unique_ptr<Scene> scene;
 
     std::shared_ptr<Window> visual_window;
     std::shared_ptr<PopupMenu> menu;
     // scene hierarchy tree
     std::shared_ptr<TreeView> treeview;
-    // render pass
-    std::shared_ptr<Render::ForwardShading> shading_pass;
-    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass;
 
     FiniteStateMachine<RobotSimState> fsm;
-    std::function<void()> default_render;
-    std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
-    std::unordered_map<std::string, std::shared_ptr<Robotics::Robot>> robots;
 
-    float _time_step = 20.0f;
-    float timestamp = 0;
-    bool in_sim = false;
+    SceneSystem *scene_system;
+    SimulationSystem *simulation_system;
+    Scene *scene;
+
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
-    std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
-    std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
-    std::string fps_str;
 };
 
 } // namespace Vernon

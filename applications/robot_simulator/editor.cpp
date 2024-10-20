@@ -21,6 +21,104 @@
 
 namespace Vernon {
 
+SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std::make_unique<Scene>()) {
+    scene->initScene();
+
+    std::shared_ptr<DirectionalLight> sun_light =
+        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+    scene->addLight(sun_light);
+    // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
+    // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
+    //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
+    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
+
+    float z_near = 0.1f;
+    float z_far = 100.0f;
+    // default camera
+    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
+    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
+                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
+    default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
+    CameraId id = scene->addCamera(default_camera);
+    scene->activeCameraById(id);
+    // setup render pass
+    // std::array<std::string, 6> faces{
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
+    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
+    // };
+    std::array<std::string, 6> faces{
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
+        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
+    };
+    // cubemap
+    std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
+        scene->buildRenderPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+    // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
+    // forward pass, shadow pass + cubmap pass shading pass
+    shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
+    shadow_pass = scene->buildRenderPass<Render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
+                                                                        sun_light, 2048, 2048);
+    // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
+    //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
+    // std::shared_ptr<Render::LightingPass> light_pass =
+    //     render_graph.buildPass<Render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
+    // std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
+    cubemap_pass->prolog = [this]() {
+        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
+        const Render::FrameBuffer &framebuffer = scene->framebuffer();
+        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
+        framebuffer.bind();
+        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    };
+    scene->addDependency(shadow_pass, cubemap_pass);
+    scene->addDependency(cubemap_pass, shading_pass);
+}
+
+void SceneSystem::fixedUpdate() {}
+
+void SceneSystem::update() { scene->render(); }
+
+SimulationSystem::SimulationSystem() : SystemBase(), _scene(nullptr) {}
+
+void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
+    std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>(path);
+    robots[robot->name()] = robot;
+    robot->addToScene(_scene);
+
+    Eigen::VectorXd x(2 * robot->degreeOfFreedom());
+    x.setZero();
+    // x(0) = PI / 3;
+    robot->setStateVector(x);
+}
+
+void SimulationSystem::simulatorBegin() {
+    sim.reset(new PhysicsEngine::PhysicsSimulator());
+    for (auto &robot : robots) {
+        sim->addMultibody(robot.second->getMulltibody());
+    }
+}
+
+void SimulationSystem::simulatorStop() { sim.reset(); }
+
+void SimulationSystem::fixedUpdate() {
+    if (sim) {
+        sim->update();
+    }
+}
+
+void SimulationSystem::update() {}
+
 RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     // imgui ini config setup
     setupIniConfig(IniConfig{vernon_base_dir + "../applications/robot_simulator/imgui.ini"});
@@ -193,68 +291,11 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
 
 void RobotSim::sceneSetup() {
     // init scene
-    scene = std::make_unique<Scene>();
-    scene->initScene();
+    simulation_system = system_graph.addSystem<SimulationSystem>();
+    scene_system = system_graph.addSystem<SceneSystem>(simulation_system);
 
-    std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
-    scene->addLight(sun_light);
-    // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    // scene->addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
-    //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
-    // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
-
-    float z_near = 0.1f;
-    float z_far = 100.0f;
-    // default camera
-    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
-    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
-                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
-    default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
-    CameraId id = scene->addCamera(default_camera);
-    scene->activeCameraById(id);
-    // setup render pass
-    // std::array<std::string, 6> faces{
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
-    //     Vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
-    // };
-    std::array<std::string, 6> faces{
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
-    };
-    // cubemap
-    std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
-        scene->buildRenderPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
-    // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
-    // forward pass, shadow pass + cubmap pass shading pass
-    shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
-    shadow_pass = scene->buildRenderPass<Render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
-                                                                        sun_light, 2048, 2048);
-    // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
-    //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
-    // std::shared_ptr<Render::LightingPass> light_pass =
-    //     render_graph.buildPass<Render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
-    // std::shared_ptr<Render::SSAOPass> ao_pass = render_graph.buildPass<Render::SSAOPass>(gbuffer_pass);
-    cubemap_pass->prolog = [this]() {
-        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const Render::FrameBuffer &framebuffer = scene->framebuffer();
-        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-        framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
-    scene->addDependency(shadow_pass, cubemap_pass);
-    scene->addDependency(cubemap_pass, shading_pass);
+    scene = scene_system->getScene();
+    simulation_system->setScene(scene);
 
     // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
@@ -265,11 +306,11 @@ void RobotSim::sceneSetup() {
     visual_window->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm.step<KeyboardEvent>(event); });
     visual_window->addWheelEventHandler([this](const WheelEvent &event) { fsm.step<WheelEvent>(event); });
 
-    visual_window->addEventHandler<ResizeEvent>([this, z_near, z_far](const ResizeEvent &event) {
+    visual_window->addEventHandler<ResizeEvent>([this](const ResizeEvent &event) {
         float width = event.new_size.x();
         float height = event.new_size.y();
         auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene->getActiveCamera());
-        camera->setPerspective(45, width, height, z_near, z_far);
+        camera->setPerspective(45, width, height, camera->zNear(), camera->zFar());
         Eigen::Vector2f resolution = event.new_size.cwiseProduct(dpi());
         scene->resize(resolution.x(), resolution.y());
         // gbuffer_pass->resize(resolution.x(), resolution.y());
@@ -293,37 +334,13 @@ void RobotSim::sceneSetup() {
         // painter.fillRectImage(rect, bloom_pass->bloomTexture());
         // painter.fillRectImage(rect, shadow_pass->getShadowTexture(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
-        painter.fillRectText(text_rect, fps_str);
-    });
-
-    addPresentSystem([this]() {
-        if (sim) {
-            sim->update();
-        }
-        bool first_time = !cur_timestamp.has_value();
-        if (!first_time) {
-            prev_timestamp = cur_timestamp.value();
-        }
-        cur_timestamp = std::chrono::high_resolution_clock::now();
-        if (!first_time) {
-            fps_str = Utils::format("fps: {}", 1s / (cur_timestamp.value() - prev_timestamp));
-        }
-        scene->render();
+        painter.fillRectText(text_rect, Utils::format("fps: {}", fps()));
     });
 }
 
 void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>(path);
-    robots[robot->name()] = robot;
-    robot->addToScene(scene.get());
-
+    simulation_system->loadRobotDescriptionFile(path);
     updateHierarchy();
-    for (auto &robot : robots) {
-        Eigen::VectorXd x(2 * robot.second->degreeOfFreedom());
-        x.setZero();
-        x(0) = PI / 3;
-        robot.second->setStateVector(x);
-    }
 }
 
 void RobotSim::loadSceneDescriptionFile(const std::string &path) {
@@ -333,7 +350,7 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     // std::string scene_path = vernon_base_dir + "assets/models/black_dragon_gltf/scene.gltf";
     // std::string scene_path = vernon_base_dir + "assets/models/skull_salazar_downloadable/scene.gltf";
     gltf.loadGLTF(scene_path);
-    gltf.addToScene(scene.get());
+    gltf.addToScene(scene);
 }
 
 void RobotSim::loadObjectFile(const std::string &path) {
@@ -535,14 +552,9 @@ void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
     }
 }
 
-void RobotSim::simulatorBegin() {
-    sim.reset(new PhysicsEngine::PhysicsSimulator());
-    for (auto &robot : robots) {
-        sim->addMultibody(robot.second->getMulltibody());
-    }
-}
+void RobotSim::simulatorBegin() { simulation_system->simulatorBegin(); }
 
-void RobotSim::simulatorEnd() { sim.reset(); }
+void RobotSim::simulatorEnd() { simulation_system->simulatorStop(); }
 
 void RobotSim::clearResource() {
     // Vernon::Render::MaterialLibrary::instance().clearMaterialLibrary();

@@ -270,7 +270,7 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
             start_idx = joint_start_index[parent_idx];
             int parent_dof = _skeleton->getJoint(parent_idx)->degreeOfFreedom();
             ik_result.X[parent_idx][i] = ik_result.X[0][i] * ik_result.X[parent_idx][0];
-            Utils::println("{} to {}, X={}", parent_idx, i, ik_result.X[parent_idx][i]);
+            // Utils::println("{} to {}, X={}", parent_idx, i, ik_result.X[parent_idx][i]);
             ik_result.Jacobi[i].block(0, start_idx, 6, parent_dof) =
                 ik_result.X[parent_idx][i] * ik_result.joint_param[parent_idx].S;
             // J_dot[i].block(0, start_idx, 6, parent_dof) =
@@ -490,7 +490,7 @@ void MultiBody::constraintDetect() {
         contact_normal.segment(3, 3) = contact_normal3d;
 
         MotionVectord contact_v = X * spatial_velocity[link_id];
-        Utils::println("contact normal={}", contact_normal);
+        // Utils::println("contact normal={}", contact_normal);
         double epsilon = 1e-10;
         if (contact_v.norm() > epsilon && contact_v.dot(contact_normal) > epsilon) {
             // velocity and normal is in the same direction which indicates it will detach soon
@@ -499,8 +499,8 @@ void MultiBody::constraintDetect() {
         }
         ContactFrictionConstraint constraint;
         // J_n = n^T (J_a - J_b)
-        Utils::println("X={}", X);
-        Utils::println("J_n={}", Jacobi[link_id]);
+        // Utils::println("X={}", X);
+        // Utils::println("J_n={}", Jacobi[link_id]);
         constraint.contact.jacobi = contact_normal.transpose() * X * Jacobi[link_id];
         constraint.contact.normal = contact_normal;
         constraint.contact.lambda.resize(1);
@@ -661,9 +661,9 @@ Eigen::VectorXd MultiBody::nonsmoothNewton(double delta_t) {
         // Utils::println("b={}", b);
         double t = 0.75;
         Eigen::VectorXd delta_lambda = (J * H.inverse() * J.transpose() + C).lu().solve(b);
-        Utils::println("delta_lambda={}", delta_lambda);
+        // Utils::println("delta_lambda={}", delta_lambda);
         Eigen::VectorXd delta_q_dot = H.inverse() * (J.transpose() * delta_lambda * delta_t - g);
-        Utils::println("delta_q_dot={}", delta_q_dot);
+        // Utils::println("delta_q_dot={}", delta_q_dot);
         lambda[i + 1] = lambda[i] + t * delta_lambda;
         q_dot[i + 1] = q_dot[i] + t * delta_q_dot;
         // q[i + 1] = q[i] + delta_t * q_dot[i + 1];
@@ -682,13 +682,10 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &q) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
-            // joint->rotateInRefFrame(q(start_idx), joint->axis(), joint->frame());
             joint->rotate(q(start_idx), joint->axis());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
-            // joint->rotateInRefFrame(q(start_idx), joint->axis(), joint->frame());
             joint->rotate(q(start_idx), joint->axis());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
-            // joint->translateInRefFrame(q(start_idx) * joint->axis(), joint->frame());
             joint->translate(q(start_idx) * joint->axis());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PlanarJoint>(it->second)) {
             Utils::println("planar");
@@ -703,8 +700,9 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &q) {
 }
 
 void MultiBody::step(double delta_t) {
+    auto t1 = std::chrono::high_resolution_clock::now();
     updateCurrentState();
-    constraintDetect();
+    // constraintDetect();
     Eigen::VectorXd delta_q;
     if (constraints.size()) {
         Eigen::VectorXd next_q = nonsmoothNewton(delta_t);
@@ -725,7 +723,11 @@ void MultiBody::step(double delta_t) {
         delta_q = generalized_velocity * delta_t;
         generalized_position += delta_q;
     }
+    auto t2 = std::chrono::high_resolution_clock::now();
+    Utils::println("sim time={}", (t2 - t1).count());
     updateConfiguration(delta_q);
+    auto t3 = std::chrono::high_resolution_clock::now();
+    Utils::println("update time={}", (t3 - t2).count());
 }
 
 } // namespace PhysicsEngine

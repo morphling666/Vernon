@@ -32,7 +32,7 @@ protected:
 /// \brief rust-like Ok
 template <typename T> class Ok {
 public:
-    Ok(T&& val) : _val(std::forward<T>(val)) {}
+    Ok(T &&val) : _val(std::forward<T>(val)) {}
     T &value() { return _val; }
     const T &value() const { return _val; }
 
@@ -43,7 +43,7 @@ private:
 /// \brief rust-like Err
 template <typename E> class Err {
 public:
-    Err(E&& err) : _err(std::forward<E>(err)) {}
+    Err(E &&err) : _err(std::forward<E>(err)) {}
     E &error() { return _err; }
     const E &error() const { return _err; }
 
@@ -89,24 +89,20 @@ protected:
     std::variant<Ok<T>, Err<E>> result;
 };
 
-template<typename IteratableT, bool IsConst = false>
-class View {
+template <typename IteratableT, bool IsConst = false> class View {
     using const_iterator = typename IteratableT::const_iterator;
-    using iterator = std::conditional_t<IsConst,
-                                        typename IteratableT::const_iterator,
-                                        typename IteratableT::iterator>;
+    using iterator = std::conditional_t<IsConst, typename IteratableT::const_iterator, typename IteratableT::iterator>;
     using value_type = typename iterator::value_type;
     using size_type = typename IteratableT::size_type;
-    using reference = value_type&;
-    using pointer = value_type*;
-    using const_reference = const value_type&;
-    using const_pointer = const value_type*;
+    using reference = value_type &;
+    using pointer = value_type *;
+    using const_reference = const value_type &;
+    using const_pointer = const value_type *;
+
 public:
-    View(iterator begin, iterator end): _begin(begin), _end(end) {}
-    View(const View<IteratableT, false> &view): _begin(view._begin), _end(view._end) {}
-    IteratableT toValue() const {
-        return IteratableT(_begin, _end);
-    }
+    View(iterator begin, iterator end) : _begin(begin), _end(end) {}
+    View(const View<IteratableT, false> &view) : _begin(view._begin), _end(view._end) {}
+    IteratableT toValue() const { return IteratableT(_begin, _end); }
     size_type size() const { return _end - _begin; }
     reference operator[](int i) { return *(_begin + i); }
     const_reference operator[](int i) const { return *(_begin + i); }
@@ -117,20 +113,22 @@ public:
     const_iterator end() const { return _end; }
     const_iterator cbegin() const { return _begin; }
     const_iterator cend() const { return _end; }
+
 private:
     iterator _begin;
     iterator _end;
 };
 
-template<typename IteratableT> using ConstView = View<IteratableT, true>;
+template <typename IteratableT> using ConstView = View<IteratableT, true>;
 
-template<typename IteratableT>
+template <typename IteratableT>
 std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const IteratableT &ref_value) {
     using Iterator = decltype(split_target.begin());
     std::vector<ConstView<IteratableT>> split_list;
     Iterator begin_iter = split_target.begin();
     Iterator new_pos;
-    while ((new_pos = std::search(begin_iter, split_target.end(), ref_value.begin(), ref_value.end())) != split_target.end()) {
+    while ((new_pos = std::search(begin_iter, split_target.end(), ref_value.begin(), ref_value.end())) !=
+           split_target.end()) {
         split_list.emplace_back(ConstView<IteratableT>(begin_iter, new_pos));
         begin_iter = new_pos + ref_value.size(); // Move past the last found position
     }
