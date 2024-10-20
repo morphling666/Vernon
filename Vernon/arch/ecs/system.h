@@ -67,8 +67,7 @@ private:
 
 class SystemGraph : public Utils::EventBundle {
 public:
-    using SystemId = int;
-    SystemGraph() : global_id(0), first_execute(true), need_sort(true), ticked(0) {}
+    SystemGraph() : first_execute(true), need_sort(true), ticked(0) {}
     template <typename T, typename... Args> T *addSystem(Args &&...args) {
         systems.emplace_back(std::make_unique<T>(std::forward<Args>(args)...));
         T *node = dynamic_cast<T *>(systems.back().get());
@@ -109,8 +108,8 @@ public:
         }
         elapsed = cur_ts - start_ts;
         int should_ticked = elapsed / 20ms;
-        std::cout << "elapsed=" << elapsed.count() << ",should_tick=" << should_ticked << ",current_tick=" << ticked
-                  << std::endl;
+        // std::cout << "elapsed=" << elapsed.count() << ",should_tick=" << should_ticked << ",current_tick=" << ticked
+        //           << std::endl;
         while (ticked < should_ticked) {
             fixedUpdate();
             ++ticked;
@@ -119,9 +118,11 @@ public:
     }
     void reset() {
         first_execute = true;
-        global_id = 0;
+        need_sort = true;
+        ticked = 0;
         graph.clear();
         systems.clear();
+        ptr_to_pos.clear();
     }
 
 private:
@@ -138,7 +139,6 @@ private:
     bool first_execute;
     bool need_sort;
     int ticked;
-    SystemId global_id;
     TimePoint start_ts;
     Duration elapsed;
     Utils::DirectedGraph<SystemBase *> graph;

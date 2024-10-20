@@ -68,7 +68,7 @@ void PhysicsSimulator::step() {
 
 void PhysicsSimulator::update() {
     for (auto &multibody : multibodys)
-        multibody->step(8.6 / 1000.0);
+        multibody->step(_time_step / 1000.0);
     // ECS::EntityManager *manager = World::currentWorld()->manager();
     // collisionDetection();
     // while (!collision_events.empty()) {

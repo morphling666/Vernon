@@ -406,8 +406,6 @@ void PolygonMesh::buildHierachyBoundBox() {
         max_z = tmp_vertex.z() > max_z ? tmp_vertex.z() : max_z;
     }
     aabb.buildBox(Eigen::Vector3f(min_x, min_y, min_z), Eigen::Vector3f(max_x, max_y, max_z));
-    auto begin = std::chrono::steady_clock::now();
-    auto begin_ms = std::chrono::duration_cast<std::chrono::milliseconds>(begin.time_since_epoch());
 
     for (auto it = face_map.begin(); it != face_map.end(); ++it) {
         int face_id = it->first;
@@ -448,11 +446,6 @@ void PolygonMesh::buildHierachyBoundBox() {
             return prim;
         },
         Utils::BVHTree::HLBVH);
-
-    auto end = std::chrono::steady_clock::now();
-    auto end_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end.time_since_epoch());
-    VLogging.getLogger("Mesh").VDebug("mesh bvh build cost={}", end_ms.count() - begin_ms.count());
-    // bvh.printTree();
 }
 
 void generateGrid(size_t x, size_t y, size_t z, float grid_len, Grid &grids) {

@@ -1,5 +1,5 @@
-#include "utils/string_utils.h"
 #include "utils/common.hpp"
+#include "utils/string_utils.h"
 #include <gtest/gtest.h>
 #include <iostream>
 using namespace Vernon;
