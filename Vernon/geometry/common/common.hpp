@@ -32,13 +32,6 @@ template <typename T, int DIM> struct ClosestPoint {
     Eigen::Vector<T, DIM> direction;
 };
 
-template <typename T, int DIM> struct Cylinder {
-    Eigen::Vector<T, DIM> center;
-    Eigen::Vector<T, DIM> direction;
-    T length;
-    T radius;
-};
-
 template <typename T, int DIM> struct Ray {
     Eigen::Vector<T, DIM> getHitPos(T t) const { return position + t * direction; }
     Eigen::Vector<T, DIM> position;
@@ -72,6 +65,28 @@ template <typename T, int DIM> struct HyperPlane {
     // might not be unit normal
     Eigen::Vector<T, DIM> normal;
     T distance;
+};
+
+template <typename T, int DIM> class Line {
+public:
+    Line(const Eigen::Vector<T, DIM> &direction, Eigen::Vector<T, DIM> point)
+        : _direction(direction.normalized()), _point(std::move(point)) {}
+    /// \brief get the closest point on line to point
+    /// the point on line is a, and target point is b,
+    /// ab = b - a
+    /// t = direction.dot(ab)
+    /// q = a + t * direction
+    Eigen::Vector<T, DIM> closestPointOnLine(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> ab = point - _point;
+        T dist = ab.dot(_direction);
+        return _point + dist * _direction;
+    }
+    const Eigen::Vector<T, DIM> &direction() const { return _direction; }
+    Eigen::Vector<T, DIM> &direction() { return _direction; }
+
+private:
+    Eigen::Vector<T, DIM> _direction;
+    Eigen::Vector<T, DIM> _point;
 };
 
 /// \brief line segment with endpoint
@@ -170,6 +185,10 @@ public:
         T EPSILON = 1e-8;
         return ab1.cross(ab2).isZero(EPSILON);
     }
+    Line<T, DIM> toLine() const {
+        return Line<T, DIM>(Simplex<T, 1, DIM>::vertex(0) - Simplex<T, 1, DIM>::vertex(1),
+                            Simplex<T, 1, DIM>::vertex(1));
+    }
 };
 
 /// \brief triangle in DIM space
@@ -245,13 +264,6 @@ using Ray2f = Ray2<float>;
 using Ray2d = Ray2<double>;
 using Ray3f = Ray3<float>;
 using Ray3d = Ray3<double>;
-
-template <typename T> using Cylinder2 = Cylinder<T, 2>;
-template <typename T> using Cylinder3 = Cylinder<T, 3>;
-using Cylinder2f = Cylinder2<float>;
-using Cylinder2d = Cylinder2<double>;
-using Cylinder3f = Cylinder3<float>;
-using Cylinder3d = Cylinder3<double>;
 
 } // namespace Geometry
 } // namespace Vernon
