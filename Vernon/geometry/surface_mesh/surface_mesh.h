@@ -1,12 +1,107 @@
-#ifndef VERNON_SURFACE_MESH_H
-#define VERNON_SURFACE_MESH_H
+#ifndef VERNON_POLYGON_MESH_H
+#define VERNON_POLYGON_MESH_H
+
+#include "bmesh.h"
+// #include "utils/bvh.h"
+#include "utils/container.h"
+#include "utils/graph.h"
+
+#include <map>
+#include <memory>
+#include <queue>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace Vernon {
+namespace Render {
+class Material;
+class RenderGroup;
+} // namespace Render
 namespace Geometry {
 
-class SurfaceMesh {
+struct VertexData {
+    // position is required
+    Eigen::Vector3f position;
+    std::optional<Eigen::Vector3f> normal;
+    std::vector<Eigen::VectorXf> uv_coord;
+    // std::optional<Skin> skin;
+    std::optional<float> curvate;
+};
+
+struct MeshGroup {
+    std::unordered_set<VertexId> vertex_indices;
+    std::unordered_set<FaceId> face_indices;
+    // VertexAttrLayout layout;
+};
+
+struct MaterialGroup : public MeshGroup {
+    std::unique_ptr<Render::Material> material;
+};
+
+class SurfaceMesh : public Primitive {
 public:
-    SurfaceMesh() {}
+    SurfaceMesh(std::string name = "");
+
+    VertexId addVertex(const Eigen::Vector3f &position);
+    void addVertex(VertexId id, const Eigen::Vector3f &position);
+
+    /// \brief support n-polygon face with ccw sequence
+    FaceId addFace(const std::vector<VertexId> &vertex_indices, std::string group_name = "");
+    void addFace(FaceId id, const std::vector<VertexId> &vertex_indices, std::string group_name = "");
+    void removeFace(FaceId id);
+
+    const std::unordered_map<std::string, MaterialGroup> &materialGroup() const { return material_group; }
+    /// \brief add material
+    template <typename T, typename... Args> void applyMaterial(const std::string &group_name, Args &&...args) {
+        auto it = material_group.find(group_name);
+        if (it != material_group.end())
+            it->second.material = std::make_unique<T>(std::forward<Args>(args)...);
+    }
+    template <typename T, typename... Args> void applyMaterial(Args &&...args) {
+        for (auto &group : material_group)
+            group.second.material = std::make_unique<T>(std::forward<Args>(args)...);
+    }
+    // runtime modify vertex data
+    void setVertexTextureCoord(VertexId id, const Eigen::VectorXf &uv, int slot_id = 0);
+    void setVertexPosition(VertexId id, const Eigen::Vector3f &position);
+    void setVertexNormal(VertexId id, const Eigen::Vector3f &normal);
+    /// \brief build bvh if neccessary
+    void buildBVH();
+    void buildBounds();
+
+    const Eigen::Matrix4f &model() const { return _model; }
+    bool isStaticMesh() const { return _static_mesh; }
+
+    size_t vertexNum() const { return mesh_topo.vertexNum(); }
+    size_t edgeNum() const { return mesh_topo.edgeNum(); }
+    size_t faceNum() const { return mesh_topo.faceNum(); }
+
+protected:
+    // transform model
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+
+private:
+    // id manager, data will be add to lod buffers
+    IDManager vertex_id_manager;
+    IDManager face_id_manager;
+
+    // triangle data
+    std::unordered_map<FaceId, std::array<VertexId, 3>> fid_to_triangle;
+    // [slot num, uvs]
+    std::unordered_map<std::string, MaterialGroup> material_group;
+    // topo information
+    BMesh mesh_topo;
+    // bvh
+    // std::unique_ptr<Utils::BVHTree> bvh;
+    // transform matrix
+    Eigen::Matrix4f _model;
+    // static mesh have no skin data
+    bool _static_mesh;
 };
 
 } // namespace Geometry
