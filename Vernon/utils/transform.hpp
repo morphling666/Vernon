@@ -250,14 +250,14 @@ template <typename T> using Frame3 = Frame<T, 3>;
 using Frame3f = Frame3<float>;
 using Frame3d = Frame3<double>;
 
-template <typename T, int DIM> class TransformBase : public MultiwayTree<TransformBase<T, DIM>> {
-    using BaseType = MultiwayTree<TransformBase<T, DIM>>;
+template <typename T, int DIM> class Transform : public MultiwayTree<Transform<T, DIM>> {
+    using BaseType = MultiwayTree<Transform<T, DIM>>;
 
 public:
-    TransformBase(Frame<T, DIM> frame = Frame<T, DIM>()) : BaseType(), _frame(std::move(frame)) {}
+    Transform(Frame<T, DIM> frame = Frame<T, DIM>()) : BaseType(), _frame(std::move(frame)) {}
     Frame<T, DIM> &frame() { return _frame; }
     const Frame<T, DIM> &frame() const { return _frame; }
-    void addChild(TransformBase<T, DIM> *child) { BaseType::addChild(this, child); }
+    void addChild(Transform<T, DIM> *child) { BaseType::addChild(this, child); }
     Eigen::Vector<T, DIM> mapFromWorldToParentPosition(const Eigen::Vector<T, DIM> &world_pos) {
         if (BaseType::_parent) {
             return BaseType::_parent->frame().mapFromWorldToLocalPosition(world_pos);
@@ -292,6 +292,18 @@ public:
             else
                 child->updateFrameLocal();
         }
+    }
+    /// \brief only exist in 3D, rotate in self frame
+    template <typename RetT = void>
+    std::enable_if_t<DIM == 3, RetT> rotate(T angle, const Eigen::Vector<T, DIM> &axis) {
+        rotateInRefFrame(angle, axis, _frame);
+    }
+    /// \brief only exist in 3D, rotate in reference frame
+    template <typename RetT = void>
+    std::enable_if_t<DIM == 3, RetT>
+    rotateInRefFrame(T angle, const Eigen::Vector<T, DIM> &axis, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
+                     int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
+        rotateInRefFrame(Eigen::AngleAxis<T>(angle, axis).toRotationMatrix(), ref_frame, flags);
     }
     void rotateInRefFrame(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
                           int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
@@ -442,23 +454,11 @@ protected:
     Frame<T, DIM> _frame;
 };
 
-template <typename T> class Transform3 : public TransformBase<T, 3> {
-    using TransformBaseType = TransformBase<T, 3>;
+template <typename T> using Transform2 = Transform<T, 2>;
+template <typename T> using Transform3 = Transform<T, 3>;
 
-public:
-    using TransformBaseType::rotate;
-    using TransformBaseType::rotateInRefFrame;
-    using TransformBaseType::TransformBaseType;
-    void rotate(T angle, const Eigen::Vector3<T> &axis) { rotateInRefFrame(angle, axis, TransformBaseType::_frame); }
-
-    void rotateInRefFrame(T angle, const Eigen::Vector3<T> &axis, const Frame3<T> &ref_frame = Frame3<T>{},
-                          int flags = UpdateOrigin | UpdateOrient | UpdateObject | UpdateSubTree) {
-        TransformBaseType::rotateInRefFrame(Eigen::AngleAxis<T>(angle, axis).toRotationMatrix(), ref_frame, flags);
-    }
-};
-
-using Transform2f = TransformBase<float, 2>;
-using Transform2d = TransformBase<double, 2>;
+using Transform2f = Transform2<float>;
+using Transform2d = Transform2<double>;
 
 using Transform3f = Transform3<float>;
 using Transform3d = Transform3<double>;

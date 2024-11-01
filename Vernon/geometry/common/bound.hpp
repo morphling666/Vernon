@@ -55,7 +55,22 @@ public:
     }
     AxisAlignedBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v)
         : Box<T, DIM>(max_v - min_v, (min_v + max_v) / 2), min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
-
+    /// \brief build bound from iteratable container
+    template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
+        std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
+        std::vector<T> max_dim(DIM, std::numeric_limits<T>::lowest());
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = *it;
+            for (int i = 0; i < DIM; ++i) {
+                min_dim[i] = min_dim[i] < point(i) ? min_dim[i] : point(i);
+                max_dim[i] = max_dim[i] > point(i) ? max_dim[i] : point(i);
+            }
+        }
+        for (int i = 0; i < DIM; ++i) {
+            min_vertex(i) = min_dim[i];
+            max_vertex(i) = max_dim[i];
+        }
+    }
     bool valid() const {
         for (int i = 0; i < DIM; ++i)
             if (max_vertex(i) < min_vertex(i))

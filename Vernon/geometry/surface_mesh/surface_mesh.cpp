@@ -67,5 +67,36 @@ void SurfaceMesh::buildBVH() {}
 
 void SurfaceMesh::buildBounds() {}
 
+void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
+    _model = Utils::translate(_model, ref_frame.mapFromLocalToWorldVector(offset));
+}
+
+void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) {
+    Eigen::Matrix4f orient(Eigen::Matrix4f::Identity());
+    orient.block(0, 0, 3, 3) = ref_frame.getWorldRotation();
+    _model = Utils::translate<float>(_model, -ref_frame.origin());
+    // model = orient * scale * orient.transpose() * _model
+    _model = Utils::scale<float>(orient.transpose() * _model, scale_factor);
+    _model = orient * _model;
+}
+
+void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) {
+    Eigen::Matrix4f orient(Eigen::Matrix4f::Identity());
+    orient.block(0, 0, 3, 3) = ref_frame.getWorldRotation();
+    _model = Utils::translate<float>(_model, -ref_frame.origin());
+    // model = rot * rotation * rot.transpose() * _model
+    Eigen::Matrix4f rot4(Eigen::Matrix4f::Identity());
+    rot4.block(0, 0, 3, 3) = rotation;
+    _model = orient * rot4 * orient.transpose() * _model;
+}
+
+void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) {
+    Eigen::Matrix4f orient(Eigen::Matrix4f::Identity());
+    orient.block(0, 0, 3, 3) = ref_frame.getWorldRotation();
+    _model = Utils::translate<float>(_model, -ref_frame.origin());
+    // model = rot * rotation * rot.transpose() * _model
+    _model = orient * trans * orient.transpose() * _model;
+}
+
 } // namespace Geometry
 } // namespace Vernon
