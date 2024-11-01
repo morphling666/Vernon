@@ -16,16 +16,33 @@ public:
             usable_ids.erase(id);
             return id;
         }
-        return max_id++;
+        // try max_id without confict with used id
+        size_t id = max_id++;
+        while (used_ids.count(id)) {
+            id = max_id++;
+        }
+        used_ids.insert(id);
+        return id;
     }
-    void deallocateID(size_t id) { usable_ids.insert(id); }
+    void allocateID(size_t id) {
+        used_ids.insert(id);
+        usable_ids.erase(id);
+    }
+    void deallocateID(size_t id) {
+        usable_ids.insert(id);
+        used_ids.erase(id);
+    }
     void clear() {
         usable_ids.clear();
+        used_ids.clear();
         max_id = 0;
     }
 
 protected:
+    // Set of unused IDs
     std::unordered_set<size_t> usable_ids;
+    // Set of used IDs
+    std::unordered_set<size_t> used_ids;
     size_t max_id;
 };
 

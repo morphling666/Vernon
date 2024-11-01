@@ -1,4 +1,4 @@
-#include "geometry/surface_mesh/mesh_topo.h"
+#include "geometry/surface_mesh/bmesh.h"
 #include <gtest/gtest.h>
 
 using namespace Vernon::Geometry;

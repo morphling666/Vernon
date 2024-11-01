@@ -8,42 +8,6 @@ namespace Geometry {
 
 /// \brief reference to blender bmesh https://developer.blender.org/docs/features/objects/mesh/bmesh/
 
-using VertexId = int;
-using FaceId = int;
-
-struct EdgePair {
-    EdgePair() {}
-    EdgePair(VertexId v1, VertexId v2) : u(v1), v(v2) {}
-    VertexId u;
-    VertexId v;
-};
-
-struct UndirectedEdge : public EdgePair {
-    UndirectedEdge() {}
-    UndirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
-    bool operator==(const UndirectedEdge &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
-    bool operator!=(const UndirectedEdge &ep) const { return !(*this == ep); }
-    struct Hash {
-        size_t operator()(const UndirectedEdge &ue) const {
-            VertexId v = ue.u > ue.v ? ue.v : ue.u;
-            VertexId u = ue.u > ue.v ? ue.u : ue.v;
-            return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
-        }
-    };
-};
-
-struct DirectedEdge : public EdgePair {
-    DirectedEdge() {}
-    DirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
-    bool operator==(const DirectedEdge &ep) const { return (u == ep.u && v == ep.v); }
-    bool operator!=(const DirectedEdge &ep) const { return !(*this == ep); }
-    struct Hash {
-        size_t operator()(const DirectedEdge &de) const {
-            return static_cast<size_t>(de.u) << 32 | static_cast<size_t>(de.v);
-        }
-    };
-};
-
 struct BMeshVertex;
 struct BMeshEdge;
 struct BMeshPartialEdge;
