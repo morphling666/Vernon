@@ -41,6 +41,7 @@ public:
         return worldFrame();
     }
     const Utils::Frame3f &localFrame() const { return _frame; }
+    const Eigen::Matrix4f &model() const { return _model; }
 
     // virtual void rayIntersection(const Ray3f &ray, Intersection &intersection) {}
     // virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
@@ -55,6 +56,8 @@ protected:
     Eigen::Vector3f _center;
     Utils::TransformCoordinate coord_mode;
     PrimitiveType primitive_type;
+    // transform matrix
+    Eigen::Matrix4f _model;
     Object *_group;
 };
 

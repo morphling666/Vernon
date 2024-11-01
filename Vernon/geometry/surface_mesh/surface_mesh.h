@@ -21,19 +21,9 @@ class RenderGroup;
 } // namespace Render
 namespace Geometry {
 
-struct VertexData {
-    // position is required
-    Eigen::Vector3f position;
-    std::optional<Eigen::Vector3f> normal;
-    std::vector<Eigen::VectorXf> uv_coord;
-    // std::optional<Skin> skin;
-    std::optional<float> curvate;
-};
-
 struct MeshGroup {
     std::unordered_set<VertexId> vertex_indices;
     std::unordered_set<FaceId> face_indices;
-    // VertexAttrLayout layout;
 };
 
 struct MaterialGroup : public MeshGroup {
@@ -71,7 +61,6 @@ public:
     void buildBVH();
     void buildBounds();
 
-    const Eigen::Matrix4f &model() const { return _model; }
     bool isStaticMesh() const { return _static_mesh; }
 
     size_t vertexNum() const { return mesh_topo.vertexNum(); }
@@ -98,8 +87,6 @@ private:
     BMesh mesh_topo;
     // bvh
     // std::unique_ptr<Utils::BVHTree> bvh;
-    // transform matrix
-    Eigen::Matrix4f _model;
     // static mesh have no skin data
     bool _static_mesh;
 };
