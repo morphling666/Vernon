@@ -30,6 +30,18 @@ struct MaterialGroup : public MeshGroup {
     std::unique_ptr<Render::Material> material;
 };
 
+struct IndexTriangle {
+    // ccw sequence
+    VertexId a, b, c;
+    Eigen::Vector3f normal;
+};
+
+struct IndexFace {
+    FaceId fid;
+    std::vector<IndexTriangle> triangles;
+    Eigen::Vector3f normal;
+};
+
 class SurfaceMesh : public Primitive {
 public:
     SurfaceMesh(std::string name = "");
@@ -68,6 +80,10 @@ public:
     size_t faceNum() const { return mesh_topo.faceNum(); }
 
 protected:
+    /// \brief convert n-polygon to triangle faces
+    void triangulate(FaceId id);
+    void inferNormalFromPosition();
+    Eigen::Map<Eigen::Vector3f> vertexPosition(VertexId id);
     // transform model
     void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
@@ -80,7 +96,7 @@ private:
     IDManager face_id_manager;
 
     // triangle data
-    std::unordered_map<FaceId, std::array<VertexId, 3>> fid_to_triangle;
+    std::unordered_map<FaceId, IndexFace> index_faces;
     // [slot num, uvs]
     std::unordered_map<std::string, MaterialGroup> material_group;
     // topo information

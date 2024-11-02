@@ -71,8 +71,7 @@ protected:
 
 // template <typename T> using Colliders3 = ColliderGroup<T, 3, BoxCollider3<T>, SphereCollider3<T>,
 // CapsuleCollider3<T>>; using Colliders = ColliderGroup<T, DIM, BoxCollider<T, DIM>, SphereCollider<T, DIM>,
-// CapsuleCollider<T, DIM>,
-//                                 ConvexHullCollider<T, DIM>>;
+// CapsuleCollider<T, DIM>, ConvexHullCollider<T, DIM>>;
 template <typename T> using Colliders3 = Colliders<T, 3>;
 using Colliders3f = Colliders3<float>;
 using Colliders3d = Colliders3<double>;

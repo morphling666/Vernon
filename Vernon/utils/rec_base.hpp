@@ -235,13 +235,6 @@ public:
     }
 };
 
-class Object : public RecBase<Object, int, float> {
-    using rv_base_t = RecBase<Object, int, float>;
-
-public:
-    using rv_base_t::rv_base_t;
-};
-
 } // namespace Utils
 } // namespace Vernon
 #endif

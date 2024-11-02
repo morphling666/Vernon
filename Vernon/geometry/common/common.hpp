@@ -46,25 +46,12 @@ template <typename T> struct RayIntersection {
 using RayIntersectionf = RayIntersection<float>;
 using RayIntersectiond = RayIntersection<double>;
 
-enum class ShapeRelation { Contain, Intersection, Detached };
+/// \brief relationship between two set (such as geometry surface/volume)
+enum class SetRelation { Contain, Intersect, Disjoint };
 
-/// \brief all points X on the plane satify n.dot(X) = d
-template <typename T, int DIM> struct HyperPlane {
-    /// \brief assume the closest point is q, we must have q = p - t * n with a t, insert q into the plane
-    /// n.dot(p - t*n) = d, n.dot(p) - t * n.dot(n) = d
-    /// t = (n.dot(p) - d) / n.dot(n)
-    /// so q = p - t * n
-    Eigen::Vector<T, DIM> closestPointOnPlane(const Eigen::Vector<T, DIM> &point) const {
-        T t = (normal.dot(point) - distance) / normal.dot(normal);
-        return point - t * normal;
-    }
-    /// \brief dist = p - q = t * n, dist.norm() = t * n.norm()
-    T signedDistance(const Eigen::Vector<T, DIM> &point) const {
-        return (normal.dot(point) - distance) / normal.norm();
-    }
-    // might not be unit normal
-    Eigen::Vector<T, DIM> normal;
-    T distance;
+using ShapeRelation = SetRelation;
+struct ShapeRelationResult {
+    ShapeRelation flag;
 };
 
 template <typename T, int DIM> class Line {
