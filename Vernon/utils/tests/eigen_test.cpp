@@ -196,26 +196,27 @@ TEST(EigenRefTest, RefBlock) {
             std::cout << "get float: " << std::get<float>(v) << std::endl;
         }
     }
-
-    // Vernon::Result<A, int> good_result = Vernon::Ok(A(2));
-    // Vernon::Result<A, int> bad_result = Vernon::Err(4);
-    // std::cout << "good=" << good_result.unwarp().value() << std::endl;
-    // bad_result.orElse([](const Vernon::Err<int> &err) {
-    //     std::cout << "err=" << err.error() << std::endl;
-    // });
-    // B b(10);
-    // A &a = b.value().unwarp();
-    // std::cout << "a=" << a.value() << std::endl;
-    // b.value().unwarp().value() = 2;
-    // std::cout << "a=" << b.value().unwarp().value() << std::endl;
     A a(10);
     Vernon::Ok<A &> ok(a);
     std::cout << "a=" << ok.value().value() << std::endl;
     ok.value().value() = 5;
     std::cout << "a=" << a.value() << std::endl;
     B b(4);
-    b.value().unwarp().value() = 7;
+    b.value().unwrap().value() = 7;
     b.print();
     Vernon::Ok<A> ok1(std::move(a));
     std::cout << "a=" << ok1.value().value() << std::endl;
+
+    // map test
+    std::vector<float> v_data1{2.0, 3.0, 1.5, 13.0};
+    std::vector<float> v_data2{4.0, 4.0, 4.5, 10.0};
+    Eigen::Map<Eigen::Vector3f> ref_vertex(v_data1.data());
+    std::cout << "v_data1=" << ref_vertex << std::endl;
+    ref_vertex = Eigen::Map<Eigen::Vector3f>(v_data2.data());
+    std::cout << "v_data2=" << ref_vertex << std::endl;
+    ref_vertex = Eigen::Vector3f(1, 0, 0);
+    std::cout << "v_data3=" << ref_vertex << std::endl;
+    for (int i = 0; i < v_data2.size(); ++i) {
+        std::cout << "v=" << v_data2[i] << std::endl;
+    }
 }
