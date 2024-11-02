@@ -32,6 +32,7 @@ public:
         usable_ids.insert(id);
         used_ids.erase(id);
     }
+    const std::unordered_set<size_t> usedIds() const { return used_ids; }
     void clear() {
         usable_ids.clear();
         used_ids.clear();
@@ -99,8 +100,8 @@ public:
             std::forward<F>(f)(std::get<Err<E>>(result).error());
         }
     }
-    T &unwarp() { return std::get<Ok<T>>(result).value(); }
-    T &unwarp() const { return std::get<Ok<T>>(result).value(); }
+    T &unwrap() { return std::get<Ok<T>>(result).value(); }
+    const T &unwrap() const { return std::get<Ok<T>>(result).value(); }
 
 protected:
     std::variant<Ok<T>, Err<E>> result;

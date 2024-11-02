@@ -44,11 +44,17 @@ void SurfaceMesh::addFace(FaceId id, const std::vector<VertexId> &vertex_indices
     face_id_manager.allocateID(id);
     mesh_topo.addFace(id, vertex_indices);
     material_group[std::move(group_name)].face_indices.insert(id);
+
+    triangulate(id);
 }
 
 void SurfaceMesh::removeFace(FaceId id) {
-    face_id_manager.deallocateID(id);
-    mesh_topo.removeFace(id);
+    auto result = mesh_topo.removeFace(id);
+    if (result.ok()) {
+        face_id_manager.deallocateID(id);
+        for (auto &vid : result.unwrap())
+            VertexAttrPool::removeVertex(this, vid);
+    }
 }
 
 void SurfaceMesh::setVertexTextureCoord(VertexId id, const Eigen::VectorXf &uv, int slot_id) {
@@ -66,6 +72,50 @@ void SurfaceMesh::setVertexNormal(VertexId id, const Eigen::Vector3f &normal) {
 void SurfaceMesh::buildBVH() {}
 
 void SurfaceMesh::buildBounds() {}
+
+Eigen::Map<Eigen::Vector3f> SurfaceMesh::vertexPosition(VertexId id) { return VertexAttrPool::position(this, id); }
+
+void SurfaceMesh::triangulate(FaceId id) {
+    const BMeshFace *f = mesh_topo.face(id);
+    assert(f != nullptr && f->vertex_count >= 3);
+    // TODO: apply ear clip to triangulation,
+    // current impl only work for convex polygon
+    index_faces[id].fid = id;
+    Eigen::Vector3f face_normal(0, 0, 0);
+    for (auto &loop : f->loops) {
+        std::vector<BMeshPartialEdge *> face_circle = loop->faceCircle();
+        VertexId v0 = face_circle[0]->v->vertex_id;
+        for (size_t i = 1; i < face_circle.size(); ++i) {
+            VertexId v1 = face_circle[i]->v->vertex_id;
+            VertexId v2 = face_circle[(i + 1) % face_circle.size()]->v->vertex_id;
+            Eigen::Vector3f e1 = vertexPosition(v1) - vertexPosition(v0);
+            Eigen::Vector3f e2 = vertexPosition(v2) - vertexPosition(v1);
+            index_faces[id].triangles.emplace_back(IndexTriangle{v0, v1, v2, e1.cross(e2).normalized()});
+            face_normal += index_faces[id].triangles.back().normal;
+        }
+    }
+    index_faces[id].normal = (face_normal / index_faces[id].triangles.size()).normalized();
+}
+
+void SurfaceMesh::inferNormalFromPosition() {
+    for (auto &vid : vertex_id_manager.usedIds()) {
+        auto &disk_link = mesh_topo.vertex(vid)->disk_link;
+        int adj_face_num = 0;
+        Eigen::Vector3f normal(0, 0, 0);
+        for (auto &adj_v : disk_link.nodes()) {
+            DirectedEdge dir_edge(vid, adj_v.first->vertex_id);
+            for (auto &pe : mesh_topo.partialEdges(vid, adj_v.first->vertex_id)) {
+                FaceId fid = pe->f->face_id;
+                normal += index_faces[fid].normal;
+                ++adj_face_num;
+            }
+        }
+        if (adj_face_num) {
+            normal = (normal / adj_face_num).normalized();
+        }
+        VertexAttrPool::setVertexAttr(this, vid, Normal, normal);
+    }
+}
 
 void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
     _model = Utils::translate(_model, ref_frame.mapFromLocalToWorldVector(offset));

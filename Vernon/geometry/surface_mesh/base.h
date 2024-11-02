@@ -88,6 +88,7 @@ public:
             _attr_data[i].resize((offset + 1) * attr_elem[i].elem_num);
         }
     }
+    bool hasAttr(Primitive *primitive, VertexId id, VertexAttrTag tag) const { return false; }
     void removeVertex(Primitive *primitive, VertexId id) {
         if (attr_offset.count(primitive)) {
             if (attr_offset[primitive].count(id)) {
@@ -147,6 +148,12 @@ public:
             resizeLOD(level + 1);
         }
         instance().lod_buffers[level].setVertexAttr(primitive, id, tag, data);
+    }
+    static bool hasAttr(Primitive *primitive, VertexId id, VertexAttrTag tag, LODLevel level = 0) {
+        return instance().lod_buffers[level].hasAttr(primitive, id, tag);
+    }
+    static void removeVertex(Primitive *primitive, VertexId id, LODLevel level = 0) {
+        instance().lod_buffers[level].removeVertex(primitive, id);
     }
     static Eigen::Map<Eigen::Vector3f> position(Primitive *primitive, VertexId id, LODLevel level = 0) {
         return instance().lod_buffers[level].position(primitive, id);

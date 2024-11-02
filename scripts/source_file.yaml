@@ -77,7 +77,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/eigen_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/fsm_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/tree_system_test.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/view_field_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/transform_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/memento_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/parallel_test.cpp
@@ -127,12 +126,14 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/ddg/simplicial_complex.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/sphere.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/collider.hpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/plane.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/sphere_collider.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/capsule_collider.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/capsule.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/box_collider.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/bound.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/cylinder_collider.hpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/frustum.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/common.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/cylinder.hpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/common/box.hpp
@@ -156,6 +157,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/spatial_hashing_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/bmesh_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/collider_test.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/frustum_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/ddg_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/bound_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/tests/gjk_test.cpp

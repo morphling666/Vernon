@@ -197,23 +197,23 @@ public:
             vid_to_offset[vid] = _vertex_data.size() - 1;
         }
     }
-    // TODO: delete vertex implement
-    // void deleteVertex(VertexId vid) {
-    //     if (vid_to_offset.count(vid)) {
-    //         size_t offset = vid_to_offset[vid];
-    //         BMeshVertex *vertex = _vertex_data[offset].get();
-    //         // check manifold, only manifold vertex can be delete
-    //         if (vertex->isAdjacentManifold()) {
+    void deleteVertex(VertexId vid) {
+        // TODO: delete vertex implement
+        // if (vid_to_offset.count(vid)) {
+        //     size_t offset = vid_to_offset[vid];
+        //     BMeshVertex *vertex = _vertex_data[offset].get();
+        //     // check manifold, only manifold vertex can be delete
+        //     if (vertex->isAdjacentManifold()) {
 
-    //             vid_to_offset.erase(vid);
-    //             if (offset != _vertex_data.size() - 1) {
-    //                 vid_to_offset[_vertex_data.back()->vertex_id] = offset;
-    //                 std::swap(_vertex_data[offset], _vertex_data.back());
-    //             }
-    //             _vertex_data.pop_back();
-    //         }
-    //     }
-    // }
+        //         vid_to_offset.erase(vid);
+        //         if (offset != _vertex_data.size() - 1) {
+        //             vid_to_offset[_vertex_data.back()->vertex_id] = offset;
+        //             std::swap(_vertex_data[offset], _vertex_data.back());
+        //         }
+        //         _vertex_data.pop_back();
+        //     }
+        // }
+    }
     /// \brief add face in right-hand vertex sequence with holes
     void addFace(FaceId fid, const std::vector<VertexId> &ccw_bound,
                  const std::vector<std::vector<VertexId>> &holes = std::vector<std::vector<VertexId>>{}) {
@@ -233,7 +233,8 @@ public:
         }
     }
     /// \brief delete face by id
-    void removeFace(FaceId fid) {
+    /// \return ok: vertex to be delete, err: face not exist, need not to delete
+    Result<std::unordered_set<VertexId>, bool> removeFace(FaceId fid) {
         if (fid_to_offset.count(fid)) {
             size_t f_offset = fid_to_offset[fid];
             BMeshFace *face = _face_data[f_offset].get();
@@ -342,7 +343,9 @@ public:
                 std::swap(_face_data[f_offset], _face_data.back());
             }
             _face_data.pop_back();
+            return Ok(std::move(vertex_to_be_delete));
         }
+        return Err(false);
     }
     /// \brief delete edge
     void removeEdge(const UndirectedEdge &undir_edge) {
@@ -495,6 +498,16 @@ public:
             }
         }
         return nullptr;
+    }
+    std::vector<const BMeshPartialEdge *> partialEdges(VertexId a, VertexId b) const {
+        DirectedEdge dir_edge(a, b);
+        std::vector<const BMeshPartialEdge *> edges;
+        if (_partial_edge_data.count(dir_edge)) {
+            for (auto &pe : _partial_edge_data.at(dir_edge)) {
+                edges.emplace_back(pe.second.get());
+            }
+        }
+        return edges;
     }
     const BMeshEdge *edge(VertexId a, VertexId b) const {
         UndirectedEdge undir_edge(a, b);
