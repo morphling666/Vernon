@@ -64,6 +64,7 @@ inline std::array<VertexAttr, AttrNum> attr_elem = {
 
 class Primitive;
 
+/// \brief unified buffer for storing vertex attributions
 class LODBuffer {
 public:
     LODBuffer() : _attr_data(AttrNum) {}

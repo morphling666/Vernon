@@ -44,8 +44,9 @@ template <typename T> struct Frustum3 {
         return ShapeRelation::Intersect;
     }
     Eigen::Vector3<T> center() const {
-        return (near_left_top + near_left_bottom + near_right_top + near_right_bottom +
-                far_left_top + far_left_bottom + far_right_top + far_right_bottom) / 8;
+        return (near_left_top + near_left_bottom + near_right_top + near_right_bottom + far_left_top + far_left_bottom +
+                far_right_top + far_right_bottom) /
+               8;
     }
     PlaneSurface<T, 3> left_plane;
     PlaneSurface<T, 3> right_plane;

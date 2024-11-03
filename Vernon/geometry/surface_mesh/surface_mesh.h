@@ -78,6 +78,8 @@ public:
     size_t vertexNum() const { return mesh_topo.vertexNum(); }
     size_t edgeNum() const { return mesh_topo.edgeNum(); }
     size_t faceNum() const { return mesh_topo.faceNum(); }
+    // clear up mesh
+    void clear();
 
 protected:
     /// \brief convert n-polygon to triangle faces

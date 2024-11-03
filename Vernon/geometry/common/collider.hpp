@@ -37,10 +37,9 @@ using CollisionResult3d = CollisionResult3<double>;
 using CollisionResult2f = CollisionResult2<float>;
 using CollisionResult2d = CollisionResult2<double>;
 
-template <typename T, int DIM>
-class Colliders : public Utils::Transform<T, DIM>,
-                  Utils::TypeContainer<BoxCollider<T, DIM>, SphereCollider<T, DIM>, CapsuleCollider<T, DIM>> {
-    using base_t = Utils::TypeContainer<BoxCollider<T, DIM>, SphereCollider<T, DIM>, CapsuleCollider<T, DIM>>;
+template <typename T, int DIM, typename... ColliderTs>
+class ColliderGroup : public Utils::Transform<T, DIM>, Utils::TypeContainer<ColliderTs...> {
+    using base_t = Utils::TypeContainer<ColliderTs...>;
 
 public:
     using ColliderId = typename base_t::ItemId;
@@ -51,7 +50,7 @@ public:
     }
     void removeCollider(ColliderId id) { base_t::erase(id); }
     template <typename ColliderT> ColliderT &getCollider(ColliderId id) { return base_t::template get<ColliderT>(id); }
-    std::vector<CollisionResult3<T>> collisionDetection(const Colliders &group) {
+    std::vector<CollisionResult3<T>> collisionDetection(const ColliderGroup &group) {
         std::vector<CollisionResult3<T>> results;
         for (auto &cld1 : *this) {
             std::visit(
@@ -69,12 +68,18 @@ protected:
     Bounds<T, DIM> _bounds;
 };
 
-// template <typename T> using Colliders3 = ColliderGroup<T, 3, BoxCollider3<T>, SphereCollider3<T>,
-// CapsuleCollider3<T>>; using Colliders = ColliderGroup<T, DIM, BoxCollider<T, DIM>, SphereCollider<T, DIM>,
-// CapsuleCollider<T, DIM>, ConvexHullCollider<T, DIM>>;
-template <typename T> using Colliders3 = Colliders<T, 3>;
+// TODO: CylinderCollider, ConvexhullCollider need to be added
+template <typename T>
+using Colliders3 = ColliderGroup<T, 3, BoxCollider<T, 3>, SphereCollider<T, 3>, CapsuleCollider<T, 3>>;
+
+template <typename T>
+using Colliders2 = ColliderGroup<T, 2, BoxCollider<T, 2>, SphereCollider<T, 2>, CapsuleCollider<T, 2>>;
+
 using Colliders3f = Colliders3<float>;
 using Colliders3d = Colliders3<double>;
+
+using Colliders2f = Colliders2<float>;
+using Colliders2d = Colliders2<double>;
 
 } // namespace Geometry
 } // namespace Vernon
