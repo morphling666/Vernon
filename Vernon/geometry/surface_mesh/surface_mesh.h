@@ -3,8 +3,7 @@
 
 #include "bmesh.h"
 // #include "utils/bvh.h"
-#include "utils/container.h"
-#include "utils/graph.h"
+#include "primitive.h"
 
 #include <map>
 #include <memory>

@@ -1,16 +1,13 @@
 #ifndef VERNON_PRIMITIVE_H
 #define VERNON_PRIMITIVE_H
 
-#include "base.h"
-#include "geometry/common/collider.hpp"
+#include "geometry/common/bound.hpp"
 #include "utils/event.h"
 #include "utils/transform.hpp"
 
 namespace Vernon {
 
 namespace Geometry {
-
-class Object;
 
 class Primitive : Utils::Transform3f, Utils::EventBundle {
 public:
@@ -25,10 +22,7 @@ public:
     const Eigen::Vector3f &center() const { return _center; }
     AxisAlignedBound3f &axisAlignBoundBox() { return *_bounds.get<AxisAlignedBound3f>(); }
     const AxisAlignedBound3f &axisAlignBoundBox() const { return *_bounds.get<AxisAlignedBound3f>(); }
-
-    const Colliders3d &collider() const { return _colliders; }
-    void setGroup(Object *obj) { _group = obj; }
-    Object *group() const { return _group; }
+    const Bounds3f &bound() const { return _bounds; }
 
     Utils::Frame3f worldFrame() const { return Utils::Frame3f(_frame.origin(), Eigen::Matrix3f::Identity()); }
     Utils::Frame3f parentFrame() const {
@@ -49,13 +43,29 @@ public:
 protected:
     std::string _name;
     Bounds3f _bounds;
-    Colliders3d _colliders;
     Eigen::Vector3f _center;
     Utils::TransformCoordinate coord_mode;
     // transform matrix
     Eigen::Matrix4f _model;
-    Object *_group;
 };
+
+template<typename...GeometryTs>
+class GeometryGroup: public Primitive, public Utils::TypeContainer<GeometryTs...> {
+    using base_t = Utils::TypeContainer<GeometryTs...>;
+
+public:
+    using GeometryId = typename base_t::ItemId;
+    template <typename GeometryT, typename... Args> GeometryId addGeometry(Args &&...args) {
+        GeometryId id = base_t::template insert<GeometryT>(std::forward<Args>(args)...);
+        Primitive::_bounds.Union(getGeometry<GeometryT>(id).bound());
+        return id;
+    }
+    void removeGeometry(GeometryId id) { base_t::erase(id); }
+    template <typename GeometryT> GeometryT &getGeometry(GeometryId id) { return base_t::template get<GeometryT>(id); }
+
+};
+
+// using Geometries = GeometryGroup<Curve, SurfaceMesh, PolygonMesh, Cube, Sphere>
 
 } // namespace Geometry
 
