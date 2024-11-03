@@ -148,5 +148,18 @@ void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &tran
     _model = orient * trans * orient.transpose() * _model;
 }
 
+void SurfaceMesh::clear() {
+    for (auto &vid : vertex_id_manager.usedIds()) {
+        VertexAttrPool::removeVertex(this, vid);
+    }
+    index_faces.clear();
+    mesh_topo.clear();
+    vertex_id_manager.clear();
+    face_id_manager.clear();
+    index_faces.clear();
+    material_group.clear();
+    _static_mesh = true;
+}
+
 } // namespace Geometry
 } // namespace Vernon

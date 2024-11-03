@@ -12,11 +12,9 @@ namespace Geometry {
 
 class Object;
 
-enum PrimitiveType { BASE_PRIMITIVE = 0, POINT, EDGE, FACE, CURVE, SURFACE, POLYGON_MESH, PRIMITIVE_GROUP };
-
 class Primitive : Utils::Transform3f, Utils::EventBundle {
 public:
-    // ENABLE_ALL_REFLECTION(Primitive)
+    ENABLE_ALL_REFLECTION(Primitive)
     Primitive(std::string name = "");
 
     const std::string &name() const { return _name; }
@@ -29,7 +27,6 @@ public:
     const AxisAlignedBound3f &axisAlignBoundBox() const { return *_bounds.get<AxisAlignedBound3f>(); }
 
     const Colliders3d &collider() const { return _colliders; }
-    PrimitiveType primitiveType() const { return primitive_type; }
     void setGroup(Object *obj) { _group = obj; }
     Object *group() const { return _group; }
 
@@ -47,7 +44,7 @@ public:
     // virtual void regionSelection(ViewField &region, SurfaceRelation &relation,
     //                              std::function<bool(SurfaceRelationType)> filter) {}
 
-    virtual ~Primitive();
+    virtual ~Primitive() = default;
 
 protected:
     std::string _name;
@@ -55,13 +52,24 @@ protected:
     Colliders3d _colliders;
     Eigen::Vector3f _center;
     Utils::TransformCoordinate coord_mode;
-    PrimitiveType primitive_type;
     // transform matrix
     Eigen::Matrix4f _model;
     Object *_group;
 };
 
 } // namespace Geometry
+
+CLASS_REFLECTION(Geometry::Primitive)
+FIELD_BEGIN(Primitive)
+FIELD(_name, Geometry::Primitive, PROPERTY("Hint", "primitive name"), PROPERTY("Text", 100))
+FIELD(_frame, Geometry::Primitive, PROPERTY("Hint", "coordinator transform"))
+FIELD(coord_mode, Geometry::Primitive,
+      PROPERTY("Selection Option",
+               reflection::ElemList(STR(WorldCoordinate), STR(ParentCoordinate), STR(LocalCoordinate))),
+      PROPERTY("Hint", "coordinator mode"))
+FIELD_END
+CLASS_REFLECTION_END
+
 } // namespace Vernon
 
 #endif

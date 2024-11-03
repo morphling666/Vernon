@@ -586,7 +586,7 @@ void PolygonMesh::reconstructMesh(const std::string &pointsCloudFilePath) {
     float max_z = std::numeric_limits<float>::min();
     size_t n = points.size();
     // int mode = Biharmonic;
-    int mode = Triharmonic;
+    RBFMethod mode = RBFMethod::Triharmonic;
     std::vector<Eigen::Vector3f> normals(n, Eigen::Vector3f::Zero());
     std::vector<Eigen::Vector3f> centers(n, Eigen::Vector3f::Zero());
     std::vector<std::vector<int> *> vertex_index(n);
@@ -1583,7 +1583,7 @@ void PolygonMesh::meshUpdate() {
     _centroid /= vertex_map.size();
     ComputeVertexNormal();
     updateRenderBuffer(VERTEX_UPDATE | NORMAL_UPDATE | TEX_COORD_UPDATE);
-    buildHierachyBoundBox();
+    // buildHierachyBoundBox();
     if (_group) {
         // update object params and rebuild scene bvh
         _group->updatePrimitive(this);
