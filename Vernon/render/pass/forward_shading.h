@@ -11,7 +11,7 @@ namespace Render {
 class ForwardShading : public RenderPass {
 public:
     ForwardShading(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &mesh_pass);
-    void render(Scene *scene) override;
+    void render() override;
 
 protected:
     std::shared_ptr<SurfaceMeshPass> _mesh_pass;

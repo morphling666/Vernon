@@ -55,8 +55,8 @@ public:
     void updateSurfaceMesh(Geometry::PolygonMesh *mesh);
     void removeSurfaceMesh(Geometry::PolygonMesh *mesh);
 
-    void update() override;
-    void render(Scene *scene) override;
+    void update();
+    void render() override;
     void renderShadowMap();
 
 protected:

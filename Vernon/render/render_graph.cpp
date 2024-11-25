@@ -35,17 +35,11 @@ void RenderGraph::clear() {
     render_graph.clear();
 }
 
-void RenderGraph::render(Scene *scene) {
+void RenderGraph::render() {
     for (auto &pass : render_sequence) {
         pass->prolog();
-        pass->render(scene);
+        pass->render();
         pass->epilog();
-    }
-}
-
-void RenderGraph::update() {
-    for (auto &pass : render_sequence) {
-        pass->update();
     }
 }
 

@@ -6,15 +6,8 @@
 namespace Vernon {
 namespace Render {
 
-MeshRenderPass::MeshRenderPass(Geometry::PolygonMesh *mesh, int mode)
-    : ObjectRenderPass(mesh->name() + "_pass"), mesh(mesh), render_mode(mode) {
-    initShader();
-    updateWholeMeshRenderInfo();
-    render_face_func = [&](Scene *scene) { renderFace(scene); };
-}
-
-MeshRenderPass::MeshRenderPass(const std::string_view &name, Geometry::PolygonMesh *mesh, int mode)
-    : ObjectRenderPass(name), mesh(mesh), render_mode(mode) {
+MeshRenderPass::MeshRenderPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, int mode)
+    : ObjectRenderPass(mesh->name() + " Pass"), mesh(mesh), context(ctx), render_mode(mode) {
     initShader();
     updateWholeMeshRenderInfo();
     render_face_func = [&](Scene *scene) { renderFace(scene); };
@@ -308,7 +301,8 @@ void MeshRenderPass::prepareFlattenRuntimeResource() {
     VernonOpenGLBackend.glEnableVertexAttribArray(5);
 }
 
-void MeshRenderPass::render(Scene *scene) {
+void MeshRenderPass::render() {
+    Scene *scene = context->scene;
     if (render_mode & ENABLE_VERTEX) {
         renderVertex(scene);
     }
@@ -744,11 +738,12 @@ void MeshRenderPass::hightlightFaces(std::unordered_set<int> &f_id, const Eigen:
     face_hightlight_shader.shaderRelease();
 }
 
-ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(const std::string_view &name, Geometry::PolygonMesh *mesh,
-                                                     GBuffer gbuffer_, int mode)
-    : MeshRenderPass(name, mesh, mode), gbuffer(gbuffer_) {
+ScreenSpaceReflectionPass::ScreenSpaceReflectionPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, GBuffer gbuffer_,
+                                                     int mode)
+    : MeshRenderPass(ctx, mesh, mode), gbuffer(gbuffer_) {
     std::string vert = vernon_base_dir + "shaders/ssr.vert";
     std::string frag = vernon_base_dir + "shaders/ssr.frag";
+    _name = "ScreenSpaceReflection Pass";
     shader.shaderInit(vert, frag);
 }
 

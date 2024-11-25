@@ -2,7 +2,7 @@
 #define BLOOM_H
 
 #include "render/framebuffer.h"
-#include "render/render_graph.h"
+#include "render/render_pass.h"
 
 namespace Vernon {
 namespace Render {
@@ -17,19 +17,20 @@ struct BloomMip {
 /// \brief bloom pass
 class BloomPass : public RenderPass {
 public:
-    BloomPass(int width, int height, int mip_level);
+    BloomPass(RenderContext *ctx, int width, int height, int mip_level);
     void resize(int width, int height);
-    void update();
+
     void renderDownsamples(const Texture2D &src_texture);
     void renderUpsamples(float filter_radius);
     void renderBloomTexture(const Texture2D &src_texture, float filter_radius);
-    void render(Scene *scene);
+    void render() override;
     const Texture2D &bloomTexture() const { return mip_chain.at(0).texture; }
     const Texture2D &bloomMipTexture(int index) const;
 
 protected:
     int _width;
     int _height;
+    RenderContext *context;
     bool karis_average_on_downsample;
     float exposure;
     float bloom_filter_radius;
