@@ -55,6 +55,14 @@ public:
     }
     AxisAlignedBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v)
         : Box<T, DIM>(max_v - min_v, (min_v + max_v) / 2), min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
+    template <typename Iterator, typename ValueFunc>
+    AxisAlignedBound(Iterator begin, Iterator end, ValueFunc func) : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero()) {
+        buildBound(begin, end, func);
+    }
+    template <typename Iterator>
+    AxisAlignedBound(Iterator begin, Iterator end) : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero()) {
+        buildBound(begin, end);
+    }
     /// \brief build bound from iteratable container
     template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
         std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
@@ -70,6 +78,32 @@ public:
             min_vertex(i) = min_dim[i];
             max_vertex(i) = max_dim[i];
         }
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
+    }
+    template <typename Iterator, typename ValueFunc> void buildBound(Iterator begin, Iterator end, ValueFunc func) {
+        std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
+        std::vector<T> max_dim(DIM, std::numeric_limits<T>::lowest());
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = func(it);
+            for (int i = 0; i < DIM; ++i) {
+                min_dim[i] = min_dim[i] < point(i) ? min_dim[i] : point(i);
+                max_dim[i] = max_dim[i] > point(i) ? max_dim[i] : point(i);
+            }
+        }
+        for (int i = 0; i < DIM; ++i) {
+            min_vertex(i) = min_dim[i];
+            max_vertex(i) = max_dim[i];
+        }
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
+    }
+    /// \brief build bound directly with min and max vertex
+    void buildBound(const Eigen::Vector<T, DIM> &min_v, const Eigen::Vector<T, DIM> &max_v) {
+        min_vertex = min_v;
+        max_vertex = max_v;
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
     }
     bool valid() const {
         for (int i = 0; i < DIM; ++i)
@@ -179,6 +213,47 @@ public:
     SphereBound() : Sphere<T, DIM>(std::numeric_limits<T>::lowest()) {}
     SphereBound(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
         : Sphere<T, DIM>(radius, std::move(center)) {}
+    template <typename Iterator> SphereBound(Iterator begin, Iterator end) : Sphere<T, DIM>(0) {
+        buildBound(begin, end);
+    }
+    template <typename Iterator, typename ValueFunc>
+    SphereBound(Iterator begin, Iterator end, ValueFunc func) : Sphere<T, DIM>(0) {
+        buildBound(begin, end, func);
+    }
+    template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
+        Eigen::Vector<T, DIM> min_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::max();
+        Eigen::Vector<T, DIM> max_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::lowest();
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = *it;
+            for (int i = 0; i < DIM; ++i) {
+                min_dim(i) = min_dim(i) < point(i) ? min_dim(i) : point(i);
+                max_dim(i) = max_dim(i) > point(i) ? max_dim(i) : point(i);
+            }
+        }
+        T radius = 0;
+        for (int i = 0; i < DIM; ++i) {
+            radius = radius > (max_dim - min_dim)(i) ? radius : (max_dim - min_dim)(i);
+        }
+        Sphere<T, DIM>::_radius = radius;
+        Sphere<T, DIM>::_center = (max_dim + min_dim) / 2;
+    }
+    template <typename Iterator, typename ValueFunc> void buildBound(Iterator begin, Iterator end, ValueFunc func) {
+        Eigen::Vector<T, DIM> min_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::max();
+        Eigen::Vector<T, DIM> max_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::lowest();
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = func(it);
+            for (int i = 0; i < DIM; ++i) {
+                min_dim(i) = min_dim(i) < point(i) ? min_dim(i) : point(i);
+                max_dim(i) = max_dim(i) > point(i) ? max_dim(i) : point(i);
+            }
+        }
+        T radius = 0;
+        for (int i = 0; i < DIM; ++i) {
+            radius = radius > (max_dim - min_dim)(i) ? radius : (max_dim - min_dim)(i);
+        }
+        Sphere<T, DIM>::_radius = radius;
+        Sphere<T, DIM>::_center = (max_dim + min_dim) / 2;
+    }
 
     bool valid() const { return !(Sphere<T, DIM>::_radius < 0); }
 

@@ -1,7 +1,7 @@
 #ifndef CLOTH_H
 #define CLOTH_H
 
-#include "geometry/mesh/mesh.h"
+#include "geometry/common.h"
 #include "physics_material.h"
 
 namespace Vernon {
@@ -13,7 +13,7 @@ enum SolverType { IMPLICIT, PBD };
 class Cloth : public PhysicsMaterial {
 public:
     Cloth();
-    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Cloth>(*this); }
+
     void prepare() override;
     void reset() override;
     void update(float delta_t) override;
@@ -31,7 +31,7 @@ protected:
     float _elasticity;
     float _mass;
     SolverType solver_type;
-    std::vector<EdgePair> edges;
+    std::vector<Geometry::EdgePair> edges;
     std::unordered_map<int, Eigen::Vector3f> points;
     std::unordered_map<int, Eigen::Vector3f> init_points;
     std::unordered_map<int, Eigen::Vector3f> velocity;

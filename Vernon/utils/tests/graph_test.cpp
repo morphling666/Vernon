@@ -2,15 +2,7 @@
 #include <gtest/gtest.h>
 using namespace Vernon;
 
-class GraphTest : public testing::Test {
-protected:
-    // You can remove any or all of the following functions if their bodies would
-    // be empty.
-
-    GraphTest() {}
-};
-
-TEST_F(GraphTest, DiGraphBasic) {
+TEST(GraphTest, DiGraphBasic) {
     Utils::DirectedGraph<std::string, float> di_graph;
     di_graph.addEdge("a", "b");
     di_graph.addEdge("b", "c", 6.f);
@@ -50,9 +42,23 @@ TEST_F(GraphTest, DiGraphBasic) {
     for (size_t i = 0; i < topo.size(); ++i) {
         EXPECT_EQ(topo[i], topo_golden_ref[i]);
     }
+    // test copy
+    Utils::DirectedGraph<std::string, float> di_graph_copy(di_graph);
+    topo = di_graph_copy.determinateTopologicalSort<std::string>(
+        [](const std::string &node) -> std::string { return node; });
+    for (size_t i = 0; i < topo.size(); ++i) {
+        EXPECT_EQ(topo[i], topo_golden_ref[i]);
+    }
+    // test move
+    Utils::DirectedGraph<std::string, float> di_graph_move = std::move(di_graph);
+    topo = di_graph_move.determinateTopologicalSort<std::string>(
+        [](const std::string &node) -> std::string { return node; });
+    for (size_t i = 0; i < topo.size(); ++i) {
+        EXPECT_EQ(topo[i], topo_golden_ref[i]);
+    }
 }
 
-TEST_F(GraphTest, DiGraphOperation) {
+TEST(GraphTest, DiGraphOperation) {
     Utils::DirectedGraph<std::string, float> di_graph;
     di_graph.addEdge("a", "b");
     di_graph.addEdge("b", "c", 6.f);

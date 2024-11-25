@@ -5,7 +5,8 @@
 #include "reflection/reflection.h"
 #include "render/render_pass.h"
 #include "render/texture.h"
-#include "utils/sample_algorithm.h"
+#include "utils/container.h"
+#include "utils/copy_on_write.hpp"
 
 #include <optional>
 
@@ -14,11 +15,20 @@ namespace Render {
 
 enum MaterialType { GENERIC_MATERIAL, BLINPHONG_MATERIAL, PBR_MATERIAL };
 
-class Material {
+class MaterialTrait {
+public:
+    /// \brief render group need to classify transparent and opaque
+    virtual bool isTransparent() const { return false; }
+    std::string &name() { return _name; }
+    const std::string &name() const { return _name; }
+
+private:
+    std::string _name;
+};
+
+class Material : public MaterialTrait {
 public:
     Material();
-    std::string &name() { return material_name; }
-    const std::string &name() const { return material_name; }
     void setShader(const std::string &mat_shader);
     void releaseShader() { shader.shaderDelete(); }
     virtual void loadUniformData();
@@ -36,7 +46,6 @@ public:
     MaterialType type;
 
     Shader shader;
-    std::string material_name;
     std::vector<UniformAttribute> uniform_attrs;
 
     Texture2D basicEmuTexture;
@@ -128,9 +137,21 @@ public:
 };
 
 using MaterialId = size_t;
+// copy on write on material (polymorphsim version)
+using MaterialCOW = Utils::CopyOnWrite<Material>;
+
 class MaterialLibrary {
 public:
     MaterialLibrary();
+    // template<typename T, typename...Args>
+    // MaterialCOW registerMaterial(Args&&... args) {
+    //     MaterialCOW cow;
+    //     cow.create<T>(std::forward<Args>(args)...);
+    //     materials[cow.identifier().value()] = cow;
+    //     return cow;
+    // }
+    // void registerMaterial(const MaterialCOW &material);
+    // MaterialCOW getMaterialById(MaterialId id) const;
     MaterialId registerMaterial(const std::shared_ptr<Material> &material);
     std::optional<MaterialId> getMaterialId(const std::shared_ptr<Material> &material) const {
         if (name_to_id.count(material->name())) {
@@ -147,6 +168,10 @@ public:
     }
     void clear();
     friend std::ostream &operator<<(std::ostream &o, const MaterialLibrary &lib) {
+        // for (auto &material : lib.materials) {
+        //     o << "material id: " << material.first;
+        //     o << ", name: " << material.second.read<Material>()->name() << std::endl;
+        // }
         for (auto &material : lib.materials) {
             o << "material id: " << lib.name_to_id.at(material->name());
             o << ", name: " << material->name() << std::endl;
@@ -158,6 +183,7 @@ public:
 private:
     Utils::Container<std::shared_ptr<Material>> materials;
     std::unordered_map<std::string, MaterialId> name_to_id;
+    // std::unordered_map<MaterialId, MaterialCOW> materials;
 };
 
 } // namespace Render

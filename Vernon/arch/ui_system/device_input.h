@@ -255,13 +255,13 @@ enum DeviceAction : uint32_t {
     ActionTrigger
 };
 
-struct MouseEvent : public Event {
+struct MouseEvent {
 public:
     MouseEvent(KeyboardModifier modifiers, MouseButton buttons, DeviceAction action,
                const Eigen::Vector2f &pos = Eigen::Vector2f::Zero())
         : _modifiers(modifiers), _buttons(buttons), _action(action), _position(pos) {
-        encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
-                   static_cast<uint64_t>(buttons);
+        // encoding = (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
+        //            static_cast<uint64_t>(buttons);
     }
     const KeyboardModifier &modifiers() const { return _modifiers; }
     const MouseButton &buttons() const { return _buttons; }
@@ -279,12 +279,13 @@ private:
     Eigen::Vector2f _position;
 };
 
-struct KeyboardEvent : public Event {
+struct KeyboardEvent {
 public:
     KeyboardEvent(KeyboardModifier modifiers, Key key, DeviceAction action)
         : _modifiers(modifiers), _key(key), _action(action) {
-        encoding =
-            (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 | static_cast<uint64_t>(key);
+        // encoding =
+        //     (static_cast<uint64_t>(modifiers) << 56) | static_cast<uint64_t>(action) << 32 |
+        //     static_cast<uint64_t>(key);
     }
     KeyboardModifier modifiers() const { return _modifiers; }
     Key key() const { return _key; }
@@ -296,9 +297,9 @@ private:
     DeviceAction _action;
 };
 
-struct WheelEvent : public Event {
+struct WheelEvent {
     WheelEvent(const Eigen::Vector2f &offset = Eigen::Vector2f::Zero()) : _offset(offset) {
-        encoding = static_cast<uint64_t>(WheelMove) << 32;
+        // encoding = static_cast<uint64_t>(WheelMove) << 32;
     }
     Eigen::Vector2f offset() const { return _offset; }
 
@@ -311,9 +312,9 @@ struct TriggerEvent {
     bool trigger;
 };
 
-struct CommandEvent : public Event {
+struct CommandEvent {
     CommandEvent(uint32_t cmd_offset) : cmd_id(cmd_offset) {
-        encoding = static_cast<uint64_t>(ActionTrigger + cmd_offset) << 32;
+        // encoding = static_cast<uint64_t>(ActionTrigger + cmd_offset) << 32;
     }
     uint32_t cmd_id;
 };

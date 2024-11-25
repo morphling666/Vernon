@@ -1,7 +1,7 @@
 #ifndef VERNON_MESH_TOPO_H
 #define VERNON_MESH_TOPO_H
 
-#include "base.h"
+#include "geometry/common.h"
 #include "utils/common.hpp"
 #include "utils/graph.h"
 
@@ -486,6 +486,7 @@ public:
         }
         return true;
     }
+    const std::vector<std::unique_ptr<BMeshVertex>> &vertics() const { return _vertex_data; }
     const BMeshVertex *vertex(VertexId id) const {
         if (vid_to_offset.count(id)) {
             return _vertex_data.at(vid_to_offset.at(id)).get();

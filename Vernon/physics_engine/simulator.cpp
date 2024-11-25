@@ -7,7 +7,7 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-void SimulationCluster::addObject(Geometry::Object *object) {}
+void SimulationCluster::addObject(Object *object) {}
 
 void SimulationCluster::step(double delta_t) {}
 
@@ -49,7 +49,7 @@ void PhysicsSimulator::advance(float total_time) {
     }
 }
 
-void PhysicsSimulator::addObject(Geometry::Object *object) {}
+void PhysicsSimulator::addObject(Object *object) {}
 
 void PhysicsSimulator::collisionDetection() {
     broadPhase();
@@ -58,7 +58,33 @@ void PhysicsSimulator::collisionDetection() {
 
 void PhysicsSimulator::broadPhase() {}
 
-void PhysicsSimulator::narrowPhase() {}
+void PhysicsSimulator::narrowPhase() {
+    std::vector<std::pair<Object *, Object *>> pentential_pairs;
+    // SimulationCluster cluster;
+    std::vector<std::unordered_set<Object *>> clusters;
+    for (auto &ab : pentential_pairs) {
+        std::vector<Geometry::CollisionResult3f> results =
+            ab.first->colliders().collisionDetection(ab.second->colliders());
+        for (auto &result : results) {
+            if (result.collision()) {
+                bool find_cluster = false;
+                for (auto &cluster : clusters) {
+                    if (cluster.count(ab.first) || cluster.count(ab.second)) {
+                        cluster.insert(ab.first);
+                        cluster.insert(ab.second);
+                        find_cluster = true;
+                    }
+                }
+                if (!find_cluster) {
+                    // create new cluster
+                    auto &cluster = clusters.emplace_back(std::unordered_set<Object *>());
+                    cluster.insert(ab.first);
+                    cluster.insert(ab.second);
+                }
+            }
+        }
+    }
+}
 
 void PhysicsSimulator::step() {
     for (auto &cluster : clusters) {

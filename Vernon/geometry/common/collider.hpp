@@ -1,8 +1,7 @@
 #ifndef VERNON_COLLIDER_H
 #define VERNON_COLLIDER_H
 
-#include "bound.hpp"
-#include "utils/transform.hpp"
+#include "geometry/primitive.h"
 
 #include <memory>
 
@@ -37,49 +36,55 @@ using CollisionResult3d = CollisionResult3<double>;
 using CollisionResult2f = CollisionResult2<float>;
 using CollisionResult2d = CollisionResult2<double>;
 
-template <typename T, int DIM, typename... ColliderTs>
-class ColliderGroup : public Utils::Transform<T, DIM>, Utils::TypeContainer<ColliderTs...> {
-    using base_t = Utils::TypeContainer<ColliderTs...>;
+template <typename T, int DIM, typename... ColliderTs> class ColliderGroup : public ShapeTrait<T, DIM> {
+    using ShapeBase = ShapeTrait<T, DIM>;
 
 public:
-    using ColliderId = typename base_t::ItemId;
-    template <typename ColliderT, typename... Args> ColliderId addCollider(Args &&...args) {
-        ColliderId id = base_t::template insert<ColliderT>(std::forward<Args>(args)...);
-        _bounds.Union(getCollider<ColliderT>(id).bound());
-        return id;
+    template <typename ColliderT, typename... Args> ColliderT *addCollider(Args &&...args) {
+        static_assert(is_any_same_v<ColliderT, ColliderTs...>, "collider type should in types");
+        auto id = _container.template insert<std::unique_ptr<ColliderT>>(
+            std::make_unique<ColliderT>(std::forward<Args>(args)...));
+        ColliderT *cld = _container.template get<std::unique_ptr<ColliderT>>(id).get();
+        ptr_to_id[cld] = id;
+        ShapeBase::_bounds.Union(cld->bound());
+        return cld;
     }
-    void removeCollider(ColliderId id) { base_t::erase(id); }
-    template <typename ColliderT> ColliderT &getCollider(ColliderId id) { return base_t::template get<ColliderT>(id); }
-    std::vector<CollisionResult3<T>> collisionDetection(const ColliderGroup &group) {
-        std::vector<CollisionResult3<T>> results;
-        for (auto &cld1 : *this) {
+    template <typename ColliderT> void removeCollider(ColliderT *cld) {
+        static_assert(is_any_same_v<ColliderT, ColliderTs...>, "collider type should in types");
+        auto it = ptr_to_id.find(cld);
+        if (it != ptr_to_id.end()) {
+            _container.erase(it->second);
+            /// TODO: update bounds here
+        }
+    }
+
+    std::vector<CollisionResult<T, DIM>> collisionDetection(const ColliderGroup &group) {
+        std::vector<CollisionResult<T, DIM>> results;
+        // clang format off
+        for (auto &cld1 : _container) {
             std::visit(
                 [&](auto &&arg1) {
-                    for (auto &cld2 : group) {
-                        std::visit([&](auto &&arg2) { results.emplace_back(arg1.collisionDetection(arg2)); }, cld2);
+                    for (auto &cld2 : group._container) {
+                        std::visit([&](auto &&arg2) { results.emplace_back(arg1->collisionDetection(*arg2)); }, cld2);
                     }
                 },
                 cld1);
         }
+        // clang format on
         return results;
     }
+    template <typename Func> void visit(Func &&func) {
+        for (auto &cld : _container) {
+            std::visit([&](auto &&arg) { std::forward<Func>(func)(arg.get()); }, cld);
+        }
+    }
+    size_t size() const { return _container.size(); }
+    bool empty() const { return !_container.size(); }
 
 protected:
-    Bounds<T, DIM> _bounds;
+    std::unordered_map<void *, int> ptr_to_id;
+    Utils::TypeContainer<std::unique_ptr<ColliderTs>...> _container;
 };
-
-// TODO: CylinderCollider, ConvexhullCollider need to be added
-template <typename T>
-using Colliders3 = ColliderGroup<T, 3, BoxCollider<T, 3>, SphereCollider<T, 3>, CapsuleCollider<T, 3>>;
-
-template <typename T>
-using Colliders2 = ColliderGroup<T, 2, BoxCollider<T, 2>, SphereCollider<T, 2>, CapsuleCollider<T, 2>>;
-
-using Colliders3f = Colliders3<float>;
-using Colliders3d = Colliders3<double>;
-
-using Colliders2f = Colliders2<float>;
-using Colliders2d = Colliders2<double>;
 
 } // namespace Geometry
 } // namespace Vernon

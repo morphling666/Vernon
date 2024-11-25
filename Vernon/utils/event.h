@@ -1,5 +1,7 @@
 #pragma once
 
+#include "macro.h"
+
 #include <any>
 #include <functional>
 #include <queue>
@@ -12,6 +14,9 @@ namespace Utils {
 
 class EventBundle {
 public:
+    EventBundle() = default;
+    // delete copy and move constructor
+    DELETE_ALL(EventBundle)
     /// \brief register event handler for self, if event happen, handler will be called
     template <typename EventType> void addEventHandler(std::function<void(const EventType &)> handler) {
         addEventHandler(std::move(handler), this);
@@ -40,15 +45,11 @@ public:
     }
     /// \brief register event for source, when event happen in source, target handler will be called
     template <typename EventType>
-    void connect(EventBundle *source, EventBundle *target, std::function<void(const EventType &)> handler) {
-        source->addEventHandler(std::move(handler), target);
-        sources.insert(source);
+    static void connect(EventBundle *sender, EventBundle *reciever, std::function<void(const EventType &)> handler) {
+        sender->addEventHandler(std::move(handler), reciever);
+        // sources.insert(source);
     }
-    virtual ~EventBundle() {
-        for (auto &src : sources) {
-            src->removeHandler(this);
-        }
-    }
+    virtual ~EventBundle() = default;
 
 protected:
     void removeHandler(EventBundle *target) {
@@ -59,7 +60,6 @@ protected:
     void removeHandler() { removeHandler(this); }
     std::unordered_map<std::type_index, std::unordered_map<EventBundle *, std::function<void(const std::any &)>>>
         target_handler;
-    std::unordered_set<EventBundle *> sources;
     std::queue<std::function<void()>> action_queue;
 };
 

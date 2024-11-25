@@ -1,10 +1,11 @@
 #ifndef TRANSFORM_H
 #define TRANSFORM_H
 
-#include "graph.h"
 #include "macro.h"
 #include "reflection/reflection.h"
-#include "tree_system.h"
+#include "tree_system.hpp"
+
+#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 namespace Utils {
@@ -12,12 +13,11 @@ namespace Utils {
 /// \brief transform degree to rad
 template <typename T> T radians(T angle) { return angle * M_PI / 180; }
 
-template <typename T>
-Eigen::Matrix4<T> translate(const Eigen::Matrix4<T> &prev_trans, const Eigen::Vector3<T> &offset) {
-    Eigen::Matrix4<T> trans(Eigen::Matrix4<T>::Identity());
-    for (int i = 0; i < 3; ++i) {
-        trans(i, 3) = offset(i);
-    }
+template <typename T, int DIM>
+Eigen::Matrix<T, DIM + 1, DIM + 1> translate(const Eigen::Matrix<T, DIM + 1, DIM + 1> &prev_trans,
+                                             const Eigen::Vector<T, DIM> &offset) {
+    Eigen::Matrix<T, DIM + 1, DIM + 1> trans(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity());
+    trans.block(0, DIM, DIM, 1) = offset;
     return prev_trans * trans;
 }
 
@@ -35,10 +35,11 @@ Eigen::Matrix4<T> rotate(const Eigen::Matrix4<T> &prev_rot, T angle, const Eigen
     return prev_rot * rot;
 }
 
-template <typename T>
-Eigen::Matrix4<T> scale(const Eigen::Matrix4<T> &prev_scale, const Eigen::Vector3<T> &scale_factor) {
-    Eigen::Matrix4<T> sc(Eigen::Matrix4<T>::Identity());
-    for (int i = 0; i < 3; ++i) {
+template <typename T, int DIM>
+Eigen::Matrix<T, DIM + 1, DIM + 1> scale(const Eigen::Matrix<T, DIM + 1, DIM + 1> &prev_scale,
+                                         const Eigen::Vector<T, DIM> &scale_factor) {
+    Eigen::Matrix<T, DIM + 1, DIM + 1> sc(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity());
+    for (int i = 0; i < DIM; ++i) {
         sc(i, i) = scale_factor(i);
     }
     return prev_scale * sc;
@@ -149,39 +150,6 @@ Eigen::Matrix<T, Size, Size> GramSchmidtProcess(const Eigen::Matrix<T, Size, Siz
 enum AxisIndex { AXIS_X = 0, AXIS_Y = 1, AXIS_Z = 2 };
 enum CoordinateUpdateCMD { UpdateOrigin = 1, UpdateOrient = 2, UpdateObject = 4, UpdateSubTree = 8 };
 
-template <typename DataType> class MultiwayTree {
-public:
-    MultiwayTree() : _parent(nullptr) {}
-    DataType *parent() const { return _parent; }
-    const std::vector<DataType *> &children() const { return _children; }
-    void addChild(DataType *parent, DataType *child) {
-        if (!offset_map.count(child)) {
-            child->setParent(parent);
-            _children.emplace_back(child);
-        }
-    }
-    void removeChild(DataType *child) {
-        if (offset_map.count(child)) {
-            child->setParent(nullptr);
-            size_t pos = offset_map[child];
-            size_t size = _children.size();
-            if (pos != size - 1) {
-                DataType *last_elem = _children[size - 1];
-                offset_map[last_elem] = pos;
-                std::swap(_children[pos], _children[size - 1]);
-            }
-            _children.pop_back();
-            offset_map.erase(child);
-        }
-    }
-    // void setParent(DataType *parent) { _parent = parent; }
-protected:
-    void setParent(DataType *parent) { _parent = parent; }
-    DataType *_parent;
-    std::vector<DataType *> _children;
-    std::unordered_map<DataType *, size_t> offset_map;
-};
-
 template <typename T, int DIM> class Frame {
 public:
     Frame() {
@@ -254,10 +222,28 @@ template <typename T, int DIM> class Transform : public MultiwayTree<Transform<T
     using BaseType = MultiwayTree<Transform<T, DIM>>;
 
 public:
-    Transform(Frame<T, DIM> frame = Frame<T, DIM>()) : BaseType(), _frame(std::move(frame)) {}
+    Transform(Frame<T, DIM> frame = Frame<T, DIM>())
+        : BaseType(), _frame(std::move(frame)), _model(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity()) {}
+    // define copy and move because multiwaytree delete all
+    Transform(const Transform &transform) noexcept { *this = transform; }
+    Transform(Transform &&transform) noexcept { *this = std::move(transform); }
+    Transform &operator=(const Transform &transform) noexcept {
+        _frame = transform._frame;
+        _model = transform._model;
+        return *this;
+    }
+    Transform &operator=(Transform &&transform) noexcept {
+        _frame = std::move(transform._frame);
+        _model = std::move(transform._model);
+        return *this;
+    }
+
+    Eigen::Matrix<T, DIM + 1, DIM + 1> &model() { return _model; }
+    const Eigen::Matrix<T, DIM + 1, DIM + 1> &model() const { return _model; }
+
     Frame<T, DIM> &frame() { return _frame; }
     const Frame<T, DIM> &frame() const { return _frame; }
-    void addChild(Transform<T, DIM> *child) { BaseType::addChild(this, child); }
+
     Eigen::Vector<T, DIM> mapFromWorldToParentPosition(const Eigen::Vector<T, DIM> &world_pos) {
         if (BaseType::_parent) {
             return BaseType::_parent->frame().mapFromWorldToLocalPosition(world_pos);
@@ -437,11 +423,34 @@ public:
     }
 
 protected:
-    virtual void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame) {}
-    virtual void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame) {}
-    virtual void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame) {}
+    virtual void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame) {
+        _model = Utils::translate<T, DIM>(_model, ref_frame.mapFromLocalToWorldVector(offset));
+    }
+    virtual void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame) {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> orient(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity());
+        orient.block(0, 0, DIM, DIM) = ref_frame.getWorldRotation();
+        _model = Utils::translate<T, DIM>(_model, -ref_frame.origin());
+        // model = orient * scale * orient.transpose() * _model
+        _model = Utils::scale<T, DIM>(orient.transpose() * _model, scale_factor);
+        _model = orient * _model;
+    }
+    virtual void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame) {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> orient(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity());
+        orient.block(0, 0, DIM, DIM) = ref_frame.getWorldRotation();
+        _model = Utils::translate<T, DIM>(_model, -ref_frame.origin());
+        // model = rot * rotation * rot.transpose() * _model
+        Eigen::Matrix<T, DIM + 1, DIM + 1> rot(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity());
+        rot.block(0, 0, DIM, DIM) = rotation;
+        _model = orient * rot * orient.transpose() * _model;
+    }
     virtual void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
-                                                    const Frame<T, DIM> &ref_frame) {}
+                                                    const Frame<T, DIM> &ref_frame) {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> orient(Eigen::Matrix<T, DIM + 1, DIM + 1>::Identity());
+        orient.block(0, 0, DIM, DIM) = ref_frame.getWorldRotation();
+        _model = Utils::translate<T, DIM>(_model, -ref_frame.origin());
+        // model = rot * rotation * rot.transpose() * _model
+        _model = orient * trans * orient.transpose() * _model;
+    }
     void updateFrameLocal() {
         for (auto &child : BaseType::_children) {
             child->frame().localOrigin() = _frame.mapFromWorldToLocalPosition(child->frame().origin());
@@ -452,6 +461,7 @@ protected:
         }
     }
     Frame<T, DIM> _frame;
+    Eigen::Matrix<T, DIM + 1, DIM + 1> _model;
 };
 
 template <typename T> using Transform2 = Transform<T, 2>;

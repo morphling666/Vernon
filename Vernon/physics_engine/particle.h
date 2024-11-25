@@ -11,7 +11,7 @@ namespace PhysicsEngine {
 class Particle : public PhysicsMaterial {
 public:
     Particle();
-    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Particle>(*this); }
+
     void update(float delta_t) override;
     float mass() const { return _mass; }
     float &mass() { return _mass; }

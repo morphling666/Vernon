@@ -28,7 +28,7 @@ public:
     PhysicsMaterialType type() const { return _type; }
     bool &colidable() { return _colidable; }
     bool &freeze() { return _freeze; }
-    virtual std::shared_ptr<PhysicsMaterial> clone() const { return std::make_shared<PhysicsMaterial>(*this); }
+
     virtual void prepare() {}
     virtual void update(float delta_t) {}
     virtual void reset() {}

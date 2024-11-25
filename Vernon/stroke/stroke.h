@@ -4,6 +4,7 @@
 #include "geometry/curve.h"
 #include "geometry/mesh/polygon_mesh.h"
 #include "render/shader.h"
+#include "render/texture.h"
 
 namespace Vernon {
 
@@ -150,7 +151,7 @@ protected:
     bool uvValid(Eigen::Vector2f &uv);
     Render::Texture2D texture;
     std::vector<int> stroke_face_index;
-    std::unordered_map<int, ExponentialMap> stroke_local_coord;
+    std::unordered_map<int, Geometry::ExponentialMap> stroke_local_coord;
     // [min_u, max_u]
     Eigen::Vector2f u_range;
     // [min_v, max_v]

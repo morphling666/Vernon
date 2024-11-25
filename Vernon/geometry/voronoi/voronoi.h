@@ -4,6 +4,7 @@
 #include "AVL.h"
 #include "geometry/mesh/polygon_mesh.h"
 #include "render/framebuffer.h"
+#include "render/shader.h"
 
 #include <functional>
 #include <queue>
@@ -16,7 +17,7 @@ namespace Geometry {
 #define DELAUNAY 1
 #define VORONOI 2
 
-struct Triangle {
+struct VoroTriangle {
     std::unordered_map<int, Eigen::Vector3f> vertex;
     std::vector<std::pair<int, int>> edge;
     std::vector<std::vector<int>> face;
@@ -37,8 +38,8 @@ protected:
     std::shared_ptr<PolygonMesh> VoronoiMesh;
 
 private:
-    Triangle *generateDelaunay(int left, int right, std::vector<Eigen::Vector3f> &points);
-    Triangle *mergeDelaunay(Triangle *left, Triangle *right);
+    VoroTriangle *generateDelaunay(int left, int right, std::vector<Eigen::Vector3f> &points);
+    VoroTriangle *mergeDelaunay(VoroTriangle *left, VoroTriangle *right);
 };
 
 struct Event {

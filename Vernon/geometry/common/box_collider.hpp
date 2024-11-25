@@ -24,12 +24,12 @@ template <size_t N, size_t R> unsigned long nChooser() {
 }
 
 /// \brief oriented bounding box
-template <typename T, int DIM> class BoxCollider : public Box<T, DIM>, public Utils::Transform<T, DIM> {
+template <typename T, int DIM> class BoxCollider : public Box<T, DIM>, public ShapeTrait<T, DIM> {
 public:
     BoxCollider(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
                 Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
-        : Box<T, DIM>(std::move(size), std::move(center), std::move(orient)),
-          Utils::Transform<T, DIM>(Utils::Frame<T, DIM>(Box<T, DIM>::_center, Box<T, DIM>::_orient)) {
+        : Box<T, DIM>(std::move(size), std::move(center), std::move(orient)), ShapeTrait<T, DIM>() {
+        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Box<T, DIM>::_center, Box<T, DIM>::_orient);
         // build aabb and sbb
         buildBounds();
     }

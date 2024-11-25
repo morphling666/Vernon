@@ -70,6 +70,9 @@ template <typename T> struct Frustum3 {
 using Frustum3f = Frustum3<float>;
 using Frustum3d = Frustum3<double>;
 
+using RegionSelectFunction =
+    std::function<void(Frustum3f &, ShapeRelationResult &, std::function<bool(ShapeRelation)>)>;
+
 } // namespace Geometry
 } // namespace Vernon
 #endif

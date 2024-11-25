@@ -29,8 +29,8 @@ public:
 
 private:
     std::unique_ptr<Scene> scene;
-    std::shared_ptr<Render::ForwardShading> shading_pass;
-    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass;
+    Render::ForwardShading *shading_pass;
+    Render::CascadedShadowMapPass *shadow_pass;
 };
 
 class SimulationSystem : public SystemBase {
@@ -68,7 +68,7 @@ public:
 
     /// \brief load basic geometry(Plane, Sphere, Cube, Cone, Cylinder, Curve, Arrow and DoubleArrow) to scene
     /// \param type: basic enum object type
-    void createBasicGeometry(Geometry::BasicObjectType type);
+    void createBasicGeometry(BasicObjectType type);
 
     void clearResource();
     ~RobotSim();
@@ -76,7 +76,7 @@ public:
 private:
     void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
-    void recursiveBuildHierarchy(const Geometry::Object *obj, const std::shared_ptr<TreeNode> &parent_node);
+    void recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<TreeNode> &parent_node);
     void updateHierarchy();
     void cameraPositionMove(Direction dir);
     void cameraFocusMove(const Eigen::Vector2f &screen_pos);

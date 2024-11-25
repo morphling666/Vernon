@@ -16,7 +16,7 @@ struct CollsionInfo {
 
 struct ConstraintSystem {
     // rigid/multibody/particles
-    std::vector<Geometry::Object *> objects;
+    std::vector<Object *> objects;
     // q
     Eigen::VectorXd generalized_position;
     // q_dot
@@ -28,14 +28,14 @@ struct ConstraintSystem {
 /// \brief objects with constraints between each other should put into a Simulation Cluster
 class SimulationCluster {
 public:
-    void addObject(Geometry::Object *object);
+    void addObject(Object *object);
     void step(double delta_t);
 
 private:
     // rigid/multibody/particles
     ConstraintSystem system;
     // materials which can not be sim together (cloth, elastic, fluid)
-    std::vector<Geometry::Object *> remain_objects;
+    std::vector<Object *> remain_objects;
 };
 class PhysicsSimulator {
 public:
@@ -44,7 +44,7 @@ public:
     void unbindScene(Scene *scene);
 
     void addMultibody(MultiBody *multibody);
-    void addObject(Geometry::Object *object);
+    void addObject(Object *object);
     void advance(float total_time = -1);
     void update();
     void collisionDetection();
@@ -56,8 +56,8 @@ protected:
     // std::queue<CollisionEvent> collision_events;
     // SpatialHashing<float, Kinematics::VernonLink, 3> sph;
     std::vector<MultiBody *> multibodys;
-    std::vector<Geometry::Object *> leader_object;
-    std::vector<Geometry::Object *> leaf_objects;
+    std::vector<Object *> leader_object;
+    std::vector<Object *> leaf_objects;
     std::vector<SimulationCluster> clusters;
 
     float _time_step;

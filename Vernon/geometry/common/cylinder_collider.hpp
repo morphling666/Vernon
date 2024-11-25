@@ -11,10 +11,10 @@
 namespace Vernon {
 namespace Geometry {
 
-template <typename T> class CylinderCollider : public Cylinder<T>, public Utils::Transform3<T> {
+template <typename T> class CylinderCollider : public Cylinder<T>, public ShapeTrait3<T> {
 public:
     CylinderCollider(Eigen::Vector3<T> start, Eigen::Vector3<T> end, T radius)
-        : Cylinder<T>(std::move(start), std::move(end), radius) {
+        : Cylinder<T>(std::move(start), std::move(end), radius), ShapeTrait3<T>() {
         buildBounds();
         Eigen::Vector3<T> n = Cylinder<T>::direction().normalized();
         Eigen::Vector3<T> center = Cylinder<T>::center();
@@ -24,7 +24,7 @@ public:
         orient.col(0) = t.normalized();
         orient.col(1) = b.normalized();
         orient.col(2) = n;
-        Utils::Transform3<T>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
+        ShapeTrait3<T>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
     }
     // TODO: implement collision detection
     CollisionResult3<T> collisionDetection(const CylinderCollider<T> &collider) const {

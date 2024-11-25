@@ -8,11 +8,11 @@ namespace Vernon {
 namespace Geometry {
 
 /// \brief oriented bounding box
-template <typename T, int DIM> class SphereCollider : public Sphere<T, DIM>, public Utils::Transform<T, DIM> {
+template <typename T, int DIM> class SphereCollider : public Sphere<T, DIM>, public ShapeTrait<T, DIM> {
 public:
     SphereCollider(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
-        : Sphere<T, DIM>(radius, std::move(center)), Utils::Transform<T, DIM>(
-                                                         Utils::Frame<T, DIM>(Sphere<T, DIM>::_center)) {
+        : Sphere<T, DIM>(radius, std::move(center)), ShapeTrait<T, DIM>() {
+        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Sphere<T, DIM>::_center);
 
         buildBounds();
     }

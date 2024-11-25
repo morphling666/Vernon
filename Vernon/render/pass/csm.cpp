@@ -1,6 +1,7 @@
 #include "csm.h"
 #include "env.h"
 #include "logger/logger.h"
+#include "mesh_render.h"
 #include "scene/assets.h"
 
 namespace Vernon {
@@ -61,10 +62,10 @@ void CascadedShadowMapPass::update() {
     float dist = camera->zFar() - camera->zNear();
     float avg_dist = dist / cascaded_slice;
     cascaded_z_far[cascaded_slice - 1] = camera->zFar();
-    Geometry::BoundBox3f aabb = scene->getBoundBox();
+    Geometry::AxisAlignedBound3f aabb = scene->getBoundBox();
     for (int i = 0; i < cascaded_slice; ++i) {
         cascaded_z_far[i] = camera->zNear() + avg_dist * (i + 1);
-        Geometry::ViewField field = camera->getViewFieldBetweenZ(cascaded_z_far[i] - avg_dist, cascaded_z_far[i]);
+        ViewField field = camera->getViewFieldBetweenZ(cascaded_z_far[i] - avg_dist, cascaded_z_far[i]);
         // light_VP[i] = sun_light->calcLightVPMatrix(field, resolution_width, resolution_height);
         // light_VP[i] = sun_light->calcLightVPMatrix(aabb, scene->width(), scene->height());
         light_VP[i] = sun_light->calcLightVPMatrix(aabb, resolution_width, resolution_height);
@@ -84,6 +85,7 @@ void CascadedShadowMapPass::render(Scene *scene) {
         shader.shaderBind();
         shader.SetUniformLocation(light_VP[i].data(), MATRIX4x4, 1, "lightMVP");
         mesh_pass->renderShadowMap();
+
         shader.shaderRelease();
         // restore framebuffer
         _framebuffer.unbind();

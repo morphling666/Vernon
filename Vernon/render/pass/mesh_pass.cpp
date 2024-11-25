@@ -1,4 +1,5 @@
 #include "mesh_pass.h"
+#include "geometry/curve.h"
 #include "logger/logger.h"
 #include "scene/assets.h"
 
@@ -69,7 +70,7 @@ void RenderGroup::releaseRuntimeResource() {
     VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 }
 
-void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg) {
+void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg) {
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
@@ -122,7 +123,7 @@ void RenderGroup::addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg)
     }
 }
 
-void RenderGroup::updateGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg, int mask) {
+void RenderGroup::updateGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg, int mask) {
     std::unordered_map<int, Geometry::HalfEdgeVertex *> &vertex_map = mesh->getVertices();
     // {vertex_id, unique_vertex_id}
     size_t elem_per_vertex = 16;
@@ -164,7 +165,7 @@ void RenderGroup::updateGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &
     }
 }
 
-void RenderGroup::removeGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg) {}
+void RenderGroup::removeGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg) {}
 
 void RenderGroup::render(RenderContext *context) {
     Scene *scene = context->scene;
@@ -290,7 +291,7 @@ void SurfaceMeshPass::update() {
         for (auto &child : obj->children()) {
             if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
                 auto mg = mesh->getMaterialGroup();
-                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->center());
                 for (auto it = mg.begin(); it != mg.end(); ++it) {
                     std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
                     if (!id.has_value()) {
@@ -320,7 +321,7 @@ void SurfaceMeshPass::transparentGroupsUpdate() {
         for (auto &child : obj->children()) {
             if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
                 auto mg = mesh->getMaterialGroup();
-                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->center());
                 for (auto it = mg.begin(); it != mg.end(); ++it) {
                     std::optional<Render::MaterialId> id = assets_manager.getMaterialId(it->second.material);
                     // material id must be generated when adding object
@@ -336,31 +337,41 @@ void SurfaceMeshPass::transparentGroupsUpdate() {
     }
 }
 
-void SurfaceMeshPass::addObject(Geometry::Object *object) {
+void SurfaceMeshPass::addObject(Object *object) {
     // only add polygonmesh
-    for (auto &prim : object->primitives()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
-            addSurfaceMesh(mesh.get());
+    object->geometries().visit([this](auto &&geo) {
+        if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
+            addSurfaceMesh(mesh);
         }
-    }
+    });
+    // for (auto &geo : object->geometries()) {
+    //     if (std::holds_alternative<Geometry::PolygonMesh>(geo.second)) {
+    //         addSurfaceMesh(&std::get<Geometry::PolygonMesh>(geo.second));
+    //     }
+    // }
 }
 
-void SurfaceMeshPass::updateObject(Geometry::Object *object) {
+void SurfaceMeshPass::updateObject(Object *object) {
     // only remove polygonmesh
-    for (auto &prim : object->primitives()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
-            updateSurfaceMesh(mesh.get());
+    object->geometries().visit([this](auto &&geo) {
+        if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
+            addSurfaceMesh(mesh);
         }
-    }
+    });
+    // for (auto &geo : object->geometries()) {
+    //     if (std::holds_alternative<Geometry::PolygonMesh>(geo.second)) {
+    //         addSurfaceMesh(&std::get<Geometry::PolygonMesh>(geo.second));
+    //     }
+    // }
 }
 
-void SurfaceMeshPass::removeObject(Geometry::Object *object) {
+void SurfaceMeshPass::removeObject(Object *object) {
     // only remove polygonmesh
-    for (auto &prim : object->primitives()) {
-        if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(prim)) {
-            removeSurfaceMesh(mesh.get());
+    object->geometries().visit([this](auto &&geo) {
+        if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
+            addSurfaceMesh(mesh);
         }
-    }
+    });
 }
 
 void SurfaceMeshPass::addSurfaceMesh(Geometry::PolygonMesh *mesh) {

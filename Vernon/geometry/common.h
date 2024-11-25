@@ -1,10 +1,8 @@
-#ifndef MESH_H
-#define MESH_H
+#ifndef VERNON_GEOMETRY_COMMON_H
+#define VERNON_GEOMETRY_COMMON_H
 
-#include "geometry/primitive.h"
-#include "render/material/material.h"
+#include <eigen3/Eigen/Eigen>
 
-#include <iostream>
 #include <map>
 #include <memory>
 #include <queue>
@@ -15,27 +13,40 @@
 
 namespace Vernon {
 
+namespace Render {
+class Material;
+class RenderGroup;
+
+} // namespace Render
+
+namespace Geometry {
+
 struct UVInfo {
     std::vector<Eigen::Vector3f> position;
     std::vector<Eigen::VectorXf> texture;
 };
 
+using VertexId = int;
+using FaceId = int;
+using TriangleId = int;
+
 struct EdgePair {
     EdgePair() {}
-    EdgePair(int v1, int v2) : u(v1), v(v2) {}
-    int u;
-    int v;
+    EdgePair(VertexId v1, VertexId v2) : u(v1), v(v2) {}
+    VertexId u;
+    VertexId v;
     float length;
 };
 
 struct UndirectedEdge : public EdgePair {
     UndirectedEdge() {}
-    UndirectedEdge(int v1, int v2) : EdgePair(v1, v2) {}
+    UndirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
     bool operator==(const UndirectedEdge &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
+    bool operator!=(const UndirectedEdge &ep) const { return !(*this == ep); }
     struct Hash {
         size_t operator()(const UndirectedEdge &ue) const {
-            int v = ue.u > ue.v ? ue.v : ue.u;
-            int u = ue.u > ue.v ? ue.u : ue.v;
+            VertexId v = ue.u > ue.v ? ue.v : ue.u;
+            VertexId u = ue.u > ue.v ? ue.u : ue.v;
             return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
         }
     };
@@ -43,30 +54,14 @@ struct UndirectedEdge : public EdgePair {
 
 struct DirectedEdge : public EdgePair {
     DirectedEdge() {}
-    DirectedEdge(int v1, int v2) : EdgePair(v1, v2) {}
+    DirectedEdge(VertexId v1, VertexId v2) : EdgePair(v1, v2) {}
     bool operator==(const DirectedEdge &ep) const { return (u == ep.u && v == ep.v); }
+    bool operator!=(const DirectedEdge &ep) const { return !(*this == ep); }
     struct Hash {
         size_t operator()(const DirectedEdge &de) const {
             return static_cast<size_t>(de.u) << 32 | static_cast<size_t>(de.v);
         }
     };
-};
-
-struct QEMEdgePair : UndirectedEdge {
-    QEMEdgePair() {}
-    QEMEdgePair(int v1, int v2) : UndirectedEdge(v1, v2) {}
-    bool operator==(const QEMEdgePair &ep) const { return (u == ep.u && v == ep.v) || (u == ep.v && v == ep.u); }
-    bool operator<(const QEMEdgePair &ep) const { return error < ep.error; }
-    struct Hash {
-        size_t operator()(const QEMEdgePair &qep) const {
-            int v = qep.u > qep.v ? qep.v : qep.u;
-            int u = qep.u > qep.v ? qep.u : qep.v;
-            return static_cast<size_t>(u) << 32 | static_cast<size_t>(v);
-        }
-    };
-    Eigen::Vector3f newPos;
-    float error;
-    bool valid;
 };
 
 struct Grid {
@@ -83,34 +78,6 @@ struct Vector3iHash {
     size_t operator()(const Eigen::Vector3i &index) const {
         return std::hash<int>()(index(0)) ^ std::hash<int>()(index(1)) ^ std::hash<int>()(index(2));
     }
-};
-
-struct LocalCoord {
-    LocalCoord() {
-        u = 0.0f;
-        v = 0.0f;
-    }
-    LocalCoord(float u1, float u2) : u(u1), v(u2) {}
-    LocalCoord(const LocalCoord &lc) {
-        u = lc.u;
-        v = lc.v;
-    }
-    LocalCoord &operator=(const LocalCoord &lc) {
-        u = lc.u;
-        v = lc.v;
-        return *this;
-    }
-    LocalCoord &operator+(const LocalCoord &lc) {
-        u += lc.u;
-        v += lc.v;
-        return *this;
-    }
-    LocalCoord &operator-(const LocalCoord &lc) {
-        u -= lc.u;
-        v -= lc.v;
-        return *this;
-    }
-    float u, v;
 };
 
 // normal coordinates
@@ -163,21 +130,12 @@ struct ExponentialMap {
 class PolygonMesh;
 
 struct MeshGroup {
-    MeshGroup();
-
-    std::unordered_set<int> face_index;
-    std::unordered_set<int> vertex_index;
+    std::unordered_set<FaceId> face_index;
+    std::unordered_set<VertexId> vertex_index;
 
     int subdivision_level = 0;
     int smooth_level = 0;
-    // PolygonMesh *parent;
 };
-
-namespace Render {
-
-class RenderGroup;
-
-}
 
 struct MaterialGroup : public MeshGroup {
     MaterialGroup();
@@ -189,18 +147,12 @@ struct MaterialGroup : public MeshGroup {
     Render::RenderGroup *render_group;
 };
 
-struct HeatFlowBasedMethod {
-    float time_step;
-    float heat_miu;
-    float distance;
-};
-
 struct Boundry {
-    Boundry();
-    std::vector<int> boundry;
-    float length;
+    std::vector<VertexId> boundry;
+    float length = 0.0f;
 };
 
+} // namespace Geometry
 } // namespace Vernon
 
 #endif

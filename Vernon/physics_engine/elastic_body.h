@@ -1,7 +1,7 @@
 #ifndef ELASTIC_BODY_H
 #define ELASTIC_BODY_H
 
-#include "geometry/mesh/mesh.h"
+#include "geometry/common.h"
 #include "physics_material.h"
 #include "scene/object.h"
 
@@ -13,7 +13,7 @@ enum FEMBasicElement { TRIANGULAR, QUADRILATERAL, TETRAHEDRAL };
 class ElasticBody : public PhysicsMaterial {
 public:
     ElasticBody();
-    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<ElasticBody>(*this); }
+
     void postprocessStatus();
     void prepare() override;
     void update(float delta_t) override;
