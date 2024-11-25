@@ -7,12 +7,15 @@
 namespace Vernon {
 namespace Geometry {
 
-class CapsuleMesh : public SurfaceMesh, public Capsule3f {
+class CapsuleMesh : public SurfaceMesh {
 public:
-    CapsuleMesh();
-    CapsuleMesh(Eigen::Vector3f start_point, Eigen::Vector3f end_point, float radius);
-    void quadMesh();
-    void triangleMesh();
+    CapsuleMesh(float radius, float length);
+    CapsuleMesh(Capsule3f capsule);
+    const Capsule3f &param() const { return _capsule; }
+
+private:
+    void constructMesh();
+    Capsule3f _capsule;
 };
 
 } // namespace Geometry

@@ -1,4 +1,5 @@
 #include "plane.h"
+#include "render/material/material.h"
 
 namespace Vernon {
 namespace Geometry {

@@ -1,5 +1,6 @@
-#ifndef VERNON_COMMON_H
-#define VERNON_COMMON_H
+#pragma once
+#ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
+#define VERNON_GEOMETRY_COMMON_COMMON_HPP
 
 #include <cmath>
 #include <eigen3/Eigen/Eigen>
@@ -38,20 +39,34 @@ template <typename T, int DIM> struct Ray {
     Eigen::Vector<T, DIM> direction;
 };
 
+template <typename T> using Ray2 = Ray<T, 2>;
+template <typename T> using Ray3 = Ray<T, 3>;
+using Ray2f = Ray2<float>;
+using Ray2d = Ray2<double>;
+using Ray3f = Ray3<float>;
+using Ray3d = Ray3<double>;
+
 template <typename T> struct RayIntersection {
+    RayIntersection() : is_hit(false), t(0) {}
+    RayIntersection(bool hit, T _t) : is_hit(hit), t(_t) {}
     bool is_hit = false;
     T t = 0;
+    virtual ~RayIntersection() = default;
 };
 
 using RayIntersectionf = RayIntersection<float>;
 using RayIntersectiond = RayIntersection<double>;
 
+using RayIntersectFunction = std::function<void(const Ray3f &, RayIntersectionf &)>;
+
 /// \brief relationship between two set (such as geometry surface/volume)
 enum class SetRelation { Contain, Intersect, Disjoint };
 
 using ShapeRelation = SetRelation;
+
 struct ShapeRelationResult {
-    ShapeRelation flag;
+    std::vector<ShapeRelation> relation;
+    virtual ~ShapeRelationResult() = default;
 };
 
 template <typename T, int DIM> class Line {
@@ -244,13 +259,6 @@ template <typename T> void getTBFromN(const Eigen::Vector3<T> &n, Eigen::Vector3
     t = Eigen::Vector3<T>(1.0 + sign_ * n.x() * n.x() * a1, sign_ * a2, -sign_ * n.x());
     b = Eigen::Vector3<T>(a2, sign_ + n.y() * n.y() * a1, -n.y());
 }
-
-template <typename T> using Ray2 = Ray<T, 2>;
-template <typename T> using Ray3 = Ray<T, 3>;
-using Ray2f = Ray2<float>;
-using Ray2d = Ray2<double>;
-using Ray3f = Ray3<float>;
-using Ray3d = Ray3<double>;
 
 } // namespace Geometry
 } // namespace Vernon

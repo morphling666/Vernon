@@ -1,6 +1,6 @@
 #include "GJK.h"
 #include "base.h"
-#include "geometry/mesh/mesh.h"
+#include "geometry/common.h"
 namespace Vernon {
 namespace Geometry {
 

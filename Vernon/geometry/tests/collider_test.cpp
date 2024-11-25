@@ -1,4 +1,4 @@
-#include "geometry/common/capsule_collider.hpp"
+#include "geometry/geometry.hpp"
 
 #include <gtest/gtest.h>
 #include <iostream>
@@ -38,6 +38,20 @@ void boxColliderCollisionCases() {
         EXPECT_FLOAT_EQ(box_capsule.witness_b(i), Eigen::Vector3f(-1, 0, 0)(i));
         EXPECT_FLOAT_EQ(box_capsule.contact->normal(i), Eigen::Vector3f(-1, 0, 0)(i));
     }
+    // test copy
+    BoxCollider3f box_copy = box1;
+    EXPECT_EQ(box_copy.center(), Eigen::Vector3f(0, 0, 0));
+    EXPECT_EQ(box_copy.size(), Eigen::Vector3f(4, 4, 4));
+    EXPECT_EQ(box_copy.orient(), Eigen::Matrix3f::Identity());
+    EXPECT_EQ(box_copy.frame().origin(), Eigen::Vector3f(0, 0, 0));
+    EXPECT_EQ(box_copy.frame().axis(), Eigen::Matrix3f::Identity());
+    // test move
+    BoxCollider3f box_move = std::move(box_copy);
+    EXPECT_EQ(box_move.center(), Eigen::Vector3f(0, 0, 0));
+    EXPECT_EQ(box_move.size(), Eigen::Vector3f(4, 4, 4));
+    EXPECT_EQ(box_move.orient(), Eigen::Matrix3f::Identity());
+    EXPECT_EQ(box_move.frame().origin(), Eigen::Vector3f(0, 0, 0));
+    EXPECT_EQ(box_move.frame().axis(), Eigen::Matrix3f::Identity());
 }
 
 void boxColliderNonCollisionCases() {
@@ -234,7 +248,8 @@ TEST(ColliderTest, CollidersMixed) {
     Colliders3f colliders1;
     colliders1.addCollider<BoxCollider3f>(Eigen::Vector3f(4, 4, 4));
     colliders1.addCollider<SphereCollider3f>(2);
-    auto cp = colliders1.addCollider<CapsuleCollider3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 1, 0), 2);
+    CapsuleCollider3f *cp =
+        colliders1.addCollider<CapsuleCollider3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 1, 0), 2);
     colliders1.removeCollider(cp);
     Colliders3f colliders2;
     colliders2.addCollider<BoxCollider3f>(Eigen::Vector3f(4, 4, 4), Eigen::Vector3f(1, 1, 1));

@@ -32,7 +32,7 @@ public:
         usable_ids.insert(id);
         used_ids.erase(id);
     }
-    const std::unordered_set<size_t> usedIds() const { return used_ids; }
+    const std::unordered_set<size_t> &usedIds() const { return used_ids; }
     void clear() {
         usable_ids.clear();
         used_ids.clear();
@@ -45,6 +45,10 @@ protected:
     // Set of used IDs
     std::unordered_set<size_t> used_ids;
     size_t max_id;
+};
+
+struct EnumClassHash {
+    template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
 };
 
 /// \brief rust-like Ok

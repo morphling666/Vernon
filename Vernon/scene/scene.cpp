@@ -1,6 +1,7 @@
 #include "scene/scene.h"
 #include "backends/OpenGL/opengl_window.h"
 #include "logger/logger.h"
+#include "render/pass/mesh_render.h"
 
 #include <fstream>
 
@@ -12,7 +13,7 @@ float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ge
     float specular = pow(middle.dot(normal), 10.0);
     if (specular < 0.0)
         return 0.0;
-    Geometry::Intersection sect;
+    Geometry::RayIntersectionf sect;
     scene->rayIntersect(ray, sect);
     if (sect.is_hit)
         return 0.0;
@@ -86,14 +87,14 @@ void Scene::bvhRebuild() {
         singleton_object.begin(), singleton_object.end(),
         [](auto it) {
             Utils::BVHPrimitive prim;
-            std::shared_ptr<Geometry::Object> &obj = *it;
+            std::shared_ptr<Object> &obj = *it;
             prim.aabb = &(obj->axisAlignBoundBox());
-            prim.centroid = &(obj->centroid());
-            prim.ray_intersection = [obj](const Geometry::Ray3f &ray, Geometry::Intersection &intersection) {
+            prim.centroid = &(obj->center());
+            prim.ray_intersection = [obj](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
                 obj->rayIntersection(ray, intersection);
             };
-            prim.region_selection = [obj](Geometry::ViewField &region, Geometry::SurfaceRelation &relation,
-                                          std::function<bool(Geometry::SurfaceRelationType)> filter) {
+            prim.region_selection = [obj](Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
+                                          std::function<bool(Geometry::ShapeRelation)> filter) {
                 obj->regionSelection(region, relation, filter);
             };
             return prim;
@@ -123,7 +124,7 @@ void Scene::removeObjectByName(const std::string &name) {
     }
 }
 
-ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
+ObjectId Scene::addObject(const std::shared_ptr<Object> &obj) {
     ObjectId index = singleton_object.addItem(obj);
     // if object has no name, use default name
     if (!obj->name().size())
@@ -133,8 +134,8 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     mesh_pass->addObject(obj.get());
     // scene update handler
     bvhRebuild();
-    Geometry::BoundBox3f aabb_orig = bvh.getRootBoundBox();
-    Geometry::BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
+    Geometry::AxisAlignedBound3f aabb_orig = bvh.getRootBoundBox();
+    Geometry::AxisAlignedBound3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
     aabb_orig.Union(default_box);
     for (auto &camera : cameras)
         camera->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
@@ -152,9 +153,9 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     return index;
 }
 
-std::vector<std::shared_ptr<Geometry::Object>> Scene::rootObjects() {
+std::vector<std::shared_ptr<Object>> Scene::rootObjects() {
     // bvh rebuild
-    std::vector<std::shared_ptr<Geometry::Object>> objs;
+    std::vector<std::shared_ptr<Object>> objs;
     // visit singleton objects
     for (auto &singleton : singleton_object) {
         if (singleton->parent() == nullptr)
@@ -171,9 +172,9 @@ std::vector<std::shared_ptr<Geometry::Object>> Scene::rootObjects() {
 std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
     std::unordered_set<int> obj_ids;
     if (group_object.hasItem(group_id)) {
-        std::shared_ptr<Geometry::Object> group = group_object.getItem(group_id);
+        std::shared_ptr<Object> group = group_object.getItem(group_id);
         for (auto &child : group->children()) {
-            if (auto obj = dynamic_cast<Geometry::Object *>(child)) {
+            if (auto obj = dynamic_cast<Object *>(child)) {
                 obj_ids.insert(obj_name_to_index[obj->name()]);
             }
         }
@@ -181,22 +182,22 @@ std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
     return obj_ids;
 }
 
-void Scene::packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {
+void Scene::packIntoGroup(std::shared_ptr<Object> &group, int object_id) {
     if (singleton_object.hasItem(object_id)) {
-        group->addPrimitive(singleton_object.getItem(object_id));
+        // group->addPrimitive(singleton_object.getItem(object_id));
     }
 }
 
-void Scene::unPackFromGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {
+void Scene::unPackFromGroup(std::shared_ptr<Object> &group, int object_id) {
     if (singleton_object.hasItem(object_id)) {
-        group->removePrimitive(singleton_object.getItem(object_id));
+        // group->removePrimitive(singleton_object.getItem(object_id));
     }
 }
 
 int Scene::packToGroup(std::unordered_set<int> &object_id_set) {
     if (!object_id_set.size())
         return -1;
-    std::shared_ptr<Geometry::Object> group = std::make_shared<Geometry::Object>();
+    std::shared_ptr<Object> group = std::make_shared<Object>();
     ObjectGroupId group_id = group_object.addItem(group);
     group->name() = Utils::format("ObjectGroup {}", group_id);
     group_name_to_index[group->name()] = group_id;
@@ -214,7 +215,7 @@ int Scene::packToGroup(std::unordered_set<int> &object_id_set) {
 void Scene::unpackGroup(int group_id) {
     if (group_object.hasItem(group_id)) {
         auto group = group_object.getItem(group_id);
-        group->removeAllPrimitive();
+        // group->removeAllPrimitive();
         group_name_to_index.erase(group->name());
         group_object.deleteItem(group_id);
     }
@@ -224,7 +225,7 @@ void Scene::deleteGroup(int group_id) {
     if (group_object.hasItem(group_id)) {
         auto group = group_object.getItem(group_id);
         for (auto &child : group->children()) {
-            auto obj = dynamic_cast<Geometry::Object *>(child);
+            auto obj = dynamic_cast<Object *>(child);
             assert(obj != nullptr);
             ObjectId obj_id = obj_name_to_index[obj->name()];
             removeObjectById(obj_id);
@@ -283,12 +284,13 @@ int Scene::loadObject(const std::string &objPath, objectType type) {
     }
     file.close();
     if (type == POLY_MESH) {
-        std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>(objPath);
-        addObject(std::make_shared<Geometry::Object>(obj));
+        std::shared_ptr<Object> obj = std::make_shared<Object>();
+        obj->addGeometry<Geometry::PolygonMesh>(objPath);
+        addObject(obj);
     } else if (type == POINTS_CLOUD) {
-        std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>();
-        obj->reconstructMesh(objPath);
-        addObject(std::make_shared<Geometry::Object>(obj));
+        std::shared_ptr<Object> obj = std::make_shared<Object>();
+        obj->addGeometry<Geometry::PolygonMesh>()->reconstructMesh(objPath);
+        addObject(obj);
     }
     return 0;
 }
@@ -326,10 +328,10 @@ void tetrahedronTest(std::unique_ptr<Geometry::Delaunay::Delaunay3D> &tetra) {
     *tetra << *poly;
 }
 
-void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
-    terrain = std::make_unique<Terrain>(300, 300, 20);
+void terrainTest(Scene *scene) {
+    std::shared_ptr<Terrain> terrain = std::make_shared<Terrain>(300, 300, 20);
     terrain->generate();
-    terrain->addToScene(scene);
+    scene->addObject(terrain);
 }
 
 void Scene::initScene() {
@@ -385,8 +387,9 @@ void Scene::genLOD(int level) {
     for (auto &obj : singleton_object) {
         for (auto &child : obj->children()) {
             auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
-            if (mesh)
-                mesh->generateLOD(level);
+            /// TODO: use qem simplify instead
+            // if (mesh)
+            //     mesh->generateLOD(level);
         }
     }
 }
@@ -403,8 +406,6 @@ void Scene::render() {
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // faceCulling(active_camera->getViewField());
     render_graph.render(this);
-    if (terrain)
-        terrain->render();
     if (tetra) {
         std::cout << "render tetra" << std::endl;
         tetra->render(active_camera.get());
@@ -447,17 +448,17 @@ void Scene::updateMotion() {
     // motion.update();
 }
 
-void Scene::faceCulling(const Geometry::ViewField &region) {
+void Scene::faceCulling(const Geometry::Frustum3f &region) {
     // Utils::println("near plane={}", region.near_plane);
     // Utils::println("far plane={}", region.far_plane);
     // Utils::println("left plane={}", region.left_plane);
     // Utils::println("right plane={}", region.right_plane);
     // Utils::println("top plane={}", region.top_plane);
     // Utils::println("bottom plane={}", region.bottom_plane);
-    Geometry::ViewField rg = region;
-    Geometry::SurfaceObjectRelation relations;
-    std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
-        if (rel == Geometry::BELOW || rel == Geometry::INTERSECT)
+    Geometry::Frustum3f rg = region;
+    Geometry::FaceRelationResult relations;
+    std::function<bool(Geometry::ShapeRelation)> filter = [](Geometry::ShapeRelation rel) {
+        if (rel == Geometry::ShapeRelation::Contain || rel == Geometry::ShapeRelation::Intersect)
             return true;
         return false;
     };

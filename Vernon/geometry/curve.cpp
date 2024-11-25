@@ -4,10 +4,9 @@ using namespace std;
 
 namespace Vernon {
 namespace Geometry {
-Curve::Curve() : Primitive() { primitive_type = CURVE; }
+Curve::Curve() : Primitive() {}
 
 Curve::Curve(std::vector<Eigen::Vector2f> &points) : Primitive() {
-    primitive_type = CURVE;
     sample_size = points.size();
     for (auto &p : points) {
         ControlPoint.emplace_back(p.x());
@@ -17,7 +16,6 @@ Curve::Curve(std::vector<Eigen::Vector2f> &points) : Primitive() {
 }
 
 Curve::Curve(std::vector<Eigen::Vector3f> &points) : Primitive() {
-    primitive_type = CURVE;
     sample_size = points.size();
     for (auto &p : points) {
         ControlPoint.emplace_back(p.x());

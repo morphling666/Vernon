@@ -3,6 +3,8 @@
 #include "logger/logger.h"
 #include "scene/scene.h"
 
+#include <random>
+
 namespace Vernon {
 namespace Render {
 

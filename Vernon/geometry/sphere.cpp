@@ -4,21 +4,20 @@
 
 namespace Vernon {
 namespace Geometry {
-Sphere::Sphere() : PolygonMesh(), latitude_level(24), longitude_level(12), radius(0.6) {
-    _centroid.setZero();
+
+SphereMesh::SphereMesh() : PolygonMesh(), _sphere(1.0f), latitude_level(24), longitude_level(12), radius(0.6) {
     generateShpere();
 }
 
-Sphere::Sphere(float r, const Eigen::Vector3f &origin)
-    : PolygonMesh(), latitude_level(24), longitude_level(12), radius(r) {
-    _centroid = origin;
-    _frame.localOrigin() = origin;
-    _frame.origin() = origin;
+SphereMesh::SphereMesh(float r, Eigen::Vector3f origin)
+    : PolygonMesh(), _sphere(r, std::move(origin)), latitude_level(24), longitude_level(12), radius(r) {
+    _frame.localOrigin() = _sphere.center();
+    _frame.origin() = _sphere.center();
     generateShpere();
-    translate(origin);
+    translate(_sphere.center());
 }
 
-void Sphere::generateShpere() {
+void SphereMesh::generateShpere() {
     /* unique_ptr<ImplicitSurface> sphere_surface = make_unique<SphereSurface>(radius);
     float epislon = 0.1;
     float min_x = centroid.x() - radius - epislon;

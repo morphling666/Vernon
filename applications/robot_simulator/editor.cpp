@@ -6,6 +6,7 @@
 #include "geometry/plane.h"
 #include "geometry/sphere.h"
 #include "robotics/robot.h"
+#include "scene/object_loader.h"
 
 #include "imgui.h"
 #include "logger/logger.h"
@@ -62,7 +63,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    std::shared_ptr<Render::CubeMapEnvironmentPass> cubemap_pass =
+    Render::CubeMapEnvironmentPass *cubemap_pass =
         scene->buildRenderPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
     // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
@@ -98,7 +99,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
     Eigen::VectorXd x(2 * robot->degreeOfFreedom());
     x.setZero();
-    // x(0) = PI / 3;
+    x(0) = PI / 3;
     robot->setStateVector(x);
 }
 
@@ -353,27 +354,30 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     gltf.addToScene(scene);
 }
 
-void RobotSim::loadObjectFile(const std::string &path) {
-    scene->addObject(std::make_shared<Geometry::Object>(std::make_shared<Geometry::PolygonMesh>(path)));
-}
+void RobotSim::loadObjectFile(const std::string &path) { scene->addObject(ObjectLoader(path).object()); }
 
-void RobotSim::createBasicGeometry(Geometry::BasicObjectType type) {
-    std::shared_ptr<Geometry::Object> object;
+void RobotSim::createBasicGeometry(BasicObjectType type) {
+    std::shared_ptr<Object> object;
     switch (type) {
-    case Geometry::BasicObjectType::MeshPlane:
-        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Plane>());
+    case BasicObjectType::MeshPlane:
+        object = std::make_shared<Object>();
+        object->addGeometry<Geometry::Plane>();
         break;
-    case Geometry::BasicObjectType::MeshSphere:
-        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Sphere>());
+    case BasicObjectType::MeshSphere:
+        object = std::make_shared<Object>();
+        object->addGeometry<Geometry::SphereMesh>();
         break;
-    case Geometry::BasicObjectType::MeshCone:
-        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Cone>());
+    // case BasicObjectType::MeshCone:
+    //     object = std::make_shared<Object>();
+    //     object->addGeometry<Geometry::Cone>();
+    //     break;
+    case BasicObjectType::MeshCube:
+        object = std::make_shared<Object>();
+        object->addGeometry<Geometry::Cube>();
         break;
-    case Geometry::BasicObjectType::MeshCube:
-        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Cube>());
-        break;
-    case Geometry::BasicObjectType::MeshCylinder:
-        object = std::make_shared<Geometry::Object>(std::make_shared<Geometry::Cylinder>());
+    case BasicObjectType::MeshCylinder:
+        object = std::make_shared<Object>();
+        object->addGeometry<Geometry::Cylinder>();
         break;
     default:
         break;
@@ -408,9 +412,9 @@ void RobotSim::recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skel
     // }
 }
 
-void RobotSim::recursiveBuildHierarchy(const Geometry::Object *obj, const std::shared_ptr<TreeNode> &parent_node) {
+void RobotSim::recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<TreeNode> &parent_node) {
     for (auto &child : obj->children()) {
-        if (auto c = dynamic_cast<Geometry::Object *>(child)) {
+        if (auto c = dynamic_cast<Object *>(child)) {
             std::shared_ptr<TreeNode> node = parent_node->addNode(c->name());
             recursiveBuildHierarchy(c, node);
         }

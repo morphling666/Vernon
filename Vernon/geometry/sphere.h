@@ -22,14 +22,14 @@ private:
     float radius;
 };
 
-class Sphere : public PolygonMesh {
+class SphereMesh : public PolygonMesh {
 public:
-    Sphere();
-    Sphere(float r, const Eigen::Vector3f &origin = Eigen::Vector3f::Zero());
+    SphereMesh();
+    SphereMesh(float r, Eigen::Vector3f origin = Eigen::Vector3f::Zero());
     void generateShpere();
-    ~Sphere() {}
 
 private:
+    Sphere3f _sphere;
     int latitude_level;
     int longitude_level;
     float radius;

@@ -4,14 +4,14 @@
 #include <eigen3/Eigen/Eigen>
 #include <vector>
 
-#include "geometry/common/boundbox.h"
+#include "geometry/common/bound.hpp"
 
 namespace Vernon {
 namespace Utils {
 // TODO: use template to generalize value type
 struct OctreeNode {
     OctreeNode() {}
-    OctreeNode(const Geometry::BoundBox3f &bb) {
+    OctreeNode(const Geometry::AxisAlignedBound3f &bb) {
         box = bb;
         x_range = {bb.minVertex().x(), bb.maxVertex().x()};
         y_range = {bb.minVertex().y(), bb.maxVertex().y()};
@@ -27,17 +27,17 @@ struct OctreeNode {
     std::pair<float, float> x_range;
     std::pair<float, float> y_range;
     std::pair<float, float> z_range;
-    Geometry::BoundBox3f box;
+    Geometry::AxisAlignedBound3f box;
     std::vector<int> value;
 };
 
 class Octree {
 public:
-    Octree(const Geometry::BoundBox3f &box, int dep);
+    Octree(const Geometry::AxisAlignedBound3f &box, int dep);
     Octree(size_t dep);
     Octree();
     std::vector<OctreeNode *> getLeefNode();
-    std::vector<Geometry::BoundBox3f> getChildrenNode(OctreeNode *node);
+    std::vector<Geometry::AxisAlignedBound3f> getChildrenNode(OctreeNode *node);
     void buildHierarchy(std::vector<Eigen::Vector3f> &points, int max_level = 4);
     void deleteNode(OctreeNode *node);
     ~Octree();

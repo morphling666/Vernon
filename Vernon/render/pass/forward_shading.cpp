@@ -1,5 +1,6 @@
 #include "forward_shading.h"
 #include "env.h"
+#include "mesh_render.h"
 #include "scene/scene.h"
 
 namespace Vernon {

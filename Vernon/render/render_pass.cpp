@@ -285,7 +285,7 @@ void GBufferPass::render(Scene *scene) {
                     shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
                     Eigen::Matrix4f lightMVP = lightVP * obj_model;
                     shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                    mesh->renderGBuffers();
+                    // mesh->renderGBuffers();
                 }
             }
         }
@@ -323,7 +323,7 @@ void ForwardRenderPass::render(Scene *scene) {
             if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
                 if (mesh->isTransparent()) {
                     // make depthest transparetn object sort in the front
-                    Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
+                    Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->center());
                     sorted_objects.insert({1.0 - ndc_pos.z(), id});
                 } else {
                     // make opaque object sort in the front, index promise to less than -1
@@ -335,14 +335,14 @@ void ForwardRenderPass::render(Scene *scene) {
     for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
         auto obj = objects.getItem(it->second);
         for (auto &child : obj->children()) {
-            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
-                if (enableGlobalIllumination) {
-                    mesh->setGBuffer(gbuffer);
-                    mesh->enableGlobalIllumination();
-                } else
-                    mesh->disableGlobalIllumination();
-                mesh->render(scene);
-            }
+            // if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
+            //     if (enableGlobalIllumination) {
+            //         mesh->setGBuffer(gbuffer);
+            //         mesh->enableGlobalIllumination();
+            //     } else
+            //         mesh->disableGlobalIllumination();
+            //     mesh->render(scene);
+            // }
         }
     }
 }

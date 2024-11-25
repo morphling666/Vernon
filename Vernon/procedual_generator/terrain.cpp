@@ -1,12 +1,17 @@
 #include "geometry/plane.h"
 #include "scene/scene.h"
+#include "utils/sample_algorithm.h"
+
+using namespace Vernon::Geometry;
+
 namespace Vernon {
 
-Terrain::Terrain(int width_, int height_, int depth_) {
+Terrain::Terrain(int width_, int height_, int depth_) : Object(), terrain(nullptr) {
     width = width_;
     height = height_;
     depth = depth_;
     voro = std::make_unique<Geometry::Voronoi>();
+
     river_shader.shaderInit(vernon_base_dir + "shaders/terrain/river.vert",
                             vernon_base_dir + "shaders/terrain/river.frag");
     ridge_shader.shaderInit(vernon_base_dir + "shaders/terrain/ridge.vert",
@@ -15,7 +20,8 @@ Terrain::Terrain(int width_, int height_, int depth_) {
 
 void Terrain::diamondSquareMethod(size_t sz, std::vector<float> &heights) {
     size_t width = (1 << static_cast<size_t>(ceil(log2(sz))));
-    terrain.reset(new Geometry::Plane());
+
+    terrain = addGeometry<Geometry::Plane>();
     std::vector<std::vector<float>> height_map(width + 1, std::vector<float>(width + 1, 0.0f));
     height_map[0][0] = heights[0];
     height_map[0][width] = heights[1];
@@ -50,12 +56,7 @@ void Terrain::perlinNoiseMathod(size_t sz) {
         }
         x_offset += 0.1;
     }
-    terrain.reset(new Geometry::Plane(width, width, width, width, height_map));
-}
-
-void Terrain::addToScene(Scene *sc) {
-    sc->addObject(std::make_shared<Geometry::Object>(terrain));
-    scene = sc;
+    terrain = addGeometry<Geometry::Plane>(width, width, width, width, height_map);
 }
 
 bool Terrain::isInRange(Eigen::Vector3f &pos) {
@@ -67,7 +68,7 @@ bool Terrain::isInRange(Eigen::Vector3f &pos) {
 }
 
 void Terrain::render() {
-    std::shared_ptr<Camera> camera = scene->getActiveCamera();
+    std::shared_ptr<Camera> camera; // = scene->getActiveCamera();
     const Eigen::Matrix4f &projection = camera->projection();
     Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
     const Eigen::Matrix4f &view = camera->view();
@@ -439,7 +440,8 @@ void Terrain::generate() {
     material->setAlbedoMap(vernon_base_dir + "models/cave/siEoZ_2K_Albedo.jpg");
     material->setNormalMap(vernon_base_dir + "models/cave/siEoZ_2K_Normal_LOD0.jpg");
     voro->getDelaunay()->applyMaterial(material);
-    terrain = voro->getDelaunay();
+    // terrain = voro->getDelaunay();
+    terrain = addGeometry<Geometry::PolygonMesh>(*voro->getDelaunay());
     //    for(auto it = vertex.begin(); it != vertex.end(); ++it) {
     //        int i = it->first;
     //        if (render_buffer.size() / 3 <= i)

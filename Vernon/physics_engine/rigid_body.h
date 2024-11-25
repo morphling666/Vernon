@@ -1,13 +1,12 @@
 #ifndef RIGID_BODY_H
 #define RIGID_BODY_H
 
-#include "geometry/mesh/polygon_mesh.h"
+#include "geometry/geometry.hpp"
 #include "physics_material.h"
 
 namespace Vernon {
 namespace PhysicsEngine {
 
-using UpdateObjectFunction = std::function<void(const Eigen::Vector3f &, Eigen::Quaternionf &)>;
 struct RigidBodyStatus {
     // default 6 dof, 3 translate and 3 rotate
     Eigen::Vector3f translation = Eigen::Vector3f::Zero();
@@ -15,14 +14,14 @@ struct RigidBodyStatus {
     // init vertex set
     std::unordered_map<int, Eigen::Vector3f> points;
     Eigen::Vector3f centroid;
-    Geometry::Collider3f *collder;
+    Geometry::Colliders3d *collder;
 };
 
 class RigidBody : public PhysicsMaterial {
 public:
     RigidBody();
     RigidBody(const RigidBodyStatus &status);
-    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<RigidBody>(*this); }
+
     float &mass() { return _mass; }
     const float &mass() const { return _mass; }
     Eigen::Matrix3f &inertia() { return _inertia; }

@@ -85,11 +85,39 @@ template <typename NodeType, typename EdgeAttrType> struct GraphEdge {
 };
 
 template <typename NodeType, typename EdgeAttrType = int> class Graph {
+    static_assert(std::is_copy_constructible_v<EdgeAttrType>, "EdgeAttrType must be copy constructible");
+    static_assert(std::is_move_constructible_v<EdgeAttrType>, "EdgeAttrType must be move constructible");
+    static_assert(std::is_copy_assignable_v<EdgeAttrType>, "EdgeAttrType must be copy assignable");
+    static_assert(std::is_move_assignable_v<EdgeAttrType>, "EdgeAttrType must be copy assignable");
+
 public:
+    Graph() = default;
+    Graph(const Graph &graph) noexcept { *this = graph; }
+    Graph(Graph &&graph) noexcept { *this = std::move(graph); }
+    Graph &operator=(const Graph &graph) noexcept {
+        clear();
+        for (auto out_it = graph.adjacent_table.begin(); out_it != graph.adjacent_table.end(); ++out_it) {
+            auto &edges = out_it->second;
+            addNode(out_it->first);
+            for (auto in_it = edges.begin(); in_it != edges.end(); ++in_it) {
+                addNode(in_it->first);
+                GraphNode<NodeType> *o = graph_nodes[out_it->first].get();
+                GraphNode<NodeType> *i = graph_nodes[in_it->first].get();
+                adjacent_table[out_it->first][in_it->first] =
+                    std::make_unique<GraphEdge<NodeType, EdgeAttrType>>(o, i, in_it->second->attr);
+            }
+        }
+        return *this;
+    }
+    Graph &operator=(Graph &&graph) noexcept {
+        graph_nodes = std::move(graph.graph_nodes);
+        adjacent_table = std::move(graph.adjacent_table);
+        return *this;
+    }
     const GraphNode<NodeType> *node(const NodeType &id) const {
         auto it = graph_nodes.find(id);
         if (it != graph_nodes.end())
-            return graph_nodes.at(id).get();
+            return it->second.get();
         return nullptr;
     }
     const std::unordered_map<NodeType, std::unique_ptr<GraphNode<NodeType>>> &nodes() const { return graph_nodes; }
@@ -102,7 +130,7 @@ public:
         }
         return nullptr;
     }
-    bool isEmpty() const { return !graph_nodes.size(); }
+    bool empty() const { return !graph_nodes.size(); }
     size_t size() const { return graph_nodes.size(); }
     void deleteNode(const NodeType &id) {
         if (graph_nodes.find(id) != graph_nodes.end()) {
@@ -173,6 +201,27 @@ template <typename NodeType, typename EdgeAttrType = int> class DirectedGraph : 
     using GraphBaseType = Graph<NodeType, EdgeAttrType>;
 
 public:
+    DirectedGraph() = default;
+    DirectedGraph(const DirectedGraph &graph) { *this = graph; }
+    DirectedGraph(DirectedGraph &&graph) { *this = std::move(graph); }
+    DirectedGraph &operator=(const DirectedGraph &graph) {
+        clear();
+        for (auto out_it = graph.adjacent_table.begin(); out_it != graph.adjacent_table.end(); ++out_it) {
+            auto &edges = out_it->second;
+            for (auto in_it = edges.begin(); in_it != edges.end(); ++in_it) {
+                addEdge(out_it->first, in_it->first, in_it->second->attr);
+                succ_nodes[out_it->first][in_it->first] = GraphBaseType::graph_nodes[in_it->first].get();
+                pred_nodes[in_it->first][out_it->first] = GraphBaseType::graph_nodes[out_it->first].get();
+            }
+        }
+        return *this;
+    }
+    DirectedGraph &operator=(DirectedGraph &&graph) {
+        GraphBaseType::operator=(std::move(graph));
+        succ_nodes = std::move(graph.succ_nodes);
+        pred_nodes = std::move(graph.succ_nodes);
+        return *this;
+    }
     void substituteNode(const NodeType &from, const NodeType &to) {
         if (GraphBaseType::graph_nodes.find(from) != GraphBaseType::graph_nodes.end()) {
             for (auto it = GraphBaseType::adjacent_table[from].begin(); it != GraphBaseType::adjacent_table[from].end();
@@ -369,6 +418,23 @@ template <typename NodeType, typename EdgeAttrType = int> class UndirectedGraph 
     using GraphBaseType = Graph<NodeType, EdgeAttrType>;
 
 public:
+    UndirectedGraph() = default;
+    UndirectedGraph(const UndirectedGraph &graph) { *this = graph; }
+    UndirectedGraph(UndirectedGraph &&graph) { *this = std::move(graph); }
+    UndirectedGraph &operator=(const UndirectedGraph &graph) {
+        GraphBaseType::clear();
+        for (auto out_it = graph.adjacent_table.begin(); out_it != graph.adjacent_table.end(); ++out_it) {
+            auto &edges = out_it->second;
+            for (auto in_it = edges.begin(); in_it != edges.end(); ++in_it) {
+                addEdge(out_it->first, in_it->first, in_it->second->attr);
+            }
+        }
+        return *this;
+    }
+    UndirectedGraph &operator=(UndirectedGraph &&graph) {
+        GraphBaseType::operator=(std::move(graph));
+        return *this;
+    }
     void addEdge(const NodeType &a, const NodeType &b) { addEdge(a, b, EdgeAttrType()); }
     void addEdge(const NodeType &a, const NodeType &b, const EdgeAttrType &attr) {
         GraphBaseType::addNode(a);

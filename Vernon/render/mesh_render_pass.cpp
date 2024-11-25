@@ -77,7 +77,7 @@ void MeshRenderPass::updateRenderInfo(int update_mode) {
         // }
     }
     int unique_vertex_idx = 0;
-    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
@@ -143,7 +143,7 @@ void MeshRenderPass::updateWholeMeshRenderInfo() {
     }
     flatten_render_buffer.clear();
     int unique_vertex_idx = 0;
-    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     std::unordered_map<int, Geometry::HalfEdgeFace *> &face_map = mesh->getFaces();
     for (auto group = material_group.begin(); group != material_group.end(); ++group) {
@@ -330,7 +330,7 @@ void MeshRenderPass::renderFace(Scene *scene) {
     // return renderFlattenFace(scene);
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
-    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     int max_light_num = 4;
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         Shader &shader = mg->second.material->shader;
@@ -409,7 +409,7 @@ void MeshRenderPass::renderFlattenFace(Scene *scene) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model_mat = Eigen::Matrix4f::Identity();
     for (auto &light : scene->getLights()) {
-        std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+        std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             Shader &shader = mg->second.material->shader;
             shader.shaderBind();
@@ -482,7 +482,7 @@ void MeshRenderPass::renderEdge(Scene *scene) {
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     std::vector<int> triangle_index;
-    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     std::vector<std::vector<int>> &faces_index = mesh->getFaceIndex();
     for (auto comp = material_group.begin(); comp != material_group.end(); ++comp) {
         for (auto it = comp->second.face_index.begin(); it != comp->second.face_index.end(); ++it) {
@@ -592,13 +592,13 @@ void MeshRenderPass::renderSilhouette(Scene *scene) {
 
 void MeshRenderPass::findSilhouette(Scene *scene) {
     silhouette.clear();
-    std::unordered_map<DirectedEdge, Geometry::HalfEdgeEdge *, DirectedEdge::Hash> &half_edge_map =
+    std::unordered_map<Geometry::DirectedEdge, Geometry::HalfEdgeEdge *, Geometry::DirectedEdge::Hash> &half_edge_map =
         mesh->getHalfEdges();
     std::unordered_map<uint64_t, Geometry::MeshEdge *> &undirected_edge_map = mesh->getUndirectedEdges();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     for (auto it = undirected_edge_map.begin(); it != undirected_edge_map.end(); ++it) {
         std::pair<int, int> tmp_edge = Geometry::MeshEdge::getEdgeEndPoint(it->first);
-        Geometry::HalfEdgeEdge *edge = half_edge_map[DirectedEdge(tmp_edge.first, tmp_edge.second)];
+        Geometry::HalfEdgeEdge *edge = half_edge_map[Geometry::DirectedEdge(tmp_edge.first, tmp_edge.second)];
         Geometry::HalfEdgeFace *face1 = edge->face;
         Geometry::HalfEdgeFace *face2 = edge->pair->face;
         float sillhouette_val = 1.0;
@@ -617,7 +617,7 @@ void MeshRenderPass::findSilhouette(Scene *scene) {
 
 void MeshRenderPass::renderShadow() {
     prepareRuntimeResource();
-    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         GLuint EBO;
         VernonOpenGLBackend.glGenBuffers(1, &EBO);
@@ -634,7 +634,7 @@ void MeshRenderPass::renderShadow() {
 void MeshRenderPass::renderGbuffer() {
     Texture2D::bindTexture(GL_TEXTURE0, GL_TEXTURE_2D, shadow_map);
     prepareRuntimeResource();
-    std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+    std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
     for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
         mg->second.material->diffuseTexture.bindTexture(GL_TEXTURE1);
         mg->second.material->normalTexture.bindTexture(GL_TEXTURE2);
@@ -798,7 +798,7 @@ void ScreenSpaceReflectionPass::renderFace(Scene *scene) {
         Texture2D::bindTexture(GL_TEXTURE0 + posMap, GL_TEXTURE_2D, gbuffer.posTextureID);
 
         prepareRuntimeResource();
-        std::unordered_map<std::string, MaterialGroup> &material_group = mesh->getMaterialGroup();
+        std::unordered_map<std::string, Geometry::MaterialGroup> &material_group = mesh->getMaterialGroup();
         for (auto mg = material_group.begin(); mg != material_group.end(); ++mg) {
             GLuint EBO;
             VernonOpenGLBackend.glGenBuffers(1, &EBO);

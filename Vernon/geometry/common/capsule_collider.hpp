@@ -11,12 +11,11 @@
 namespace Vernon {
 namespace Geometry {
 
-template <typename T, int DIM> class CapsuleCollider : public Capsule<T, DIM>, public Utils::Transform<T, DIM> {
+template <typename T, int DIM> class CapsuleCollider : public Capsule<T, DIM>, public ShapeTrait<T, DIM> {
 public:
-    CapsuleCollider(Eigen::Vector<T, DIM> start, Eigen::Vector<T, DIM> end, T radius)
-        : Capsule<T, DIM>(std::move(start), std::move(end), radius), Utils::Transform<T, DIM>() {
-        buildBounds();
+    CapsuleCollider(T radius, T length) : Capsule<T, DIM>(radius, length), ShapeTrait<T, DIM>() {
 
+        buildBounds();
         Eigen::Vector<T, DIM> n = Capsule<T, 3>::direction().normalized();
         Eigen::Vector<T, DIM> center = Capsule<T, 3>::center();
         // calculate n-d orient
@@ -26,7 +25,22 @@ public:
         // orient.col(0) = t.normalized();
         // orient.col(1) = b.normalized();
         // orient.col(2) = n;
-        Utils::Transform<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
+        ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
+    }
+    CapsuleCollider(Eigen::Vector<T, DIM> start, Eigen::Vector<T, DIM> end, T radius)
+        : Capsule<T, DIM>(std::move(start), std::move(end), radius), ShapeTrait<T, DIM>() {
+
+        buildBounds();
+        Eigen::Vector<T, DIM> n = Capsule<T, 3>::direction().normalized();
+        Eigen::Vector<T, DIM> center = Capsule<T, 3>::center();
+        // calculate n-d orient
+        // Eigen::Vector<T, DIM> t, b;
+        // getTBFromN<T>(n, t, b);
+        // Eigen::Matrix3<T> orient;
+        // orient.col(0) = t.normalized();
+        // orient.col(1) = b.normalized();
+        // orient.col(2) = n;
+        ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
     }
 
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {

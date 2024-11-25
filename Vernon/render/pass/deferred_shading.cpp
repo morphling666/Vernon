@@ -123,10 +123,10 @@ void LightingPass::update() {
     light_render_group.resize(size);
     for (int i = 0; i < size; ++i) {
         if (auto sl = std::dynamic_pointer_cast<SpotLight>(derferred_lights[i])) {
-            Geometry::PolygonMesh *mesh = sl->attenuationGeometry().get();
+            Geometry::PolygonMesh *mesh = sl->attenuationGeometry();
             light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         } else if (auto pl = std::dynamic_pointer_cast<PointLight>(derferred_lights[i])) {
-            Geometry::PolygonMesh *mesh = pl->attenuationGeometry().get();
+            Geometry::PolygonMesh *mesh = pl->attenuationGeometry();
             light_render_group[i].addGroup(mesh, mesh->getMaterialGroup().begin()->second);
         }
     }
