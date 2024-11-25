@@ -25,8 +25,8 @@ public:
     void addDependency(const RenderPass *depender, const RenderPass *dependee);
     void clear();
     void finalize();
-    void render(Scene *scene);
-    void update();
+    void render();
+
     ~RenderGraph();
 
 protected:

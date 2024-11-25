@@ -12,13 +12,15 @@ class CascadedShadowMapPass : public RenderPass {
 public:
     CascadedShadowMapPass(RenderContext *ctx, const std::shared_ptr<SurfaceMeshPass> &pass,
                           const std::shared_ptr<DirectionalLight> &light, int width, int height, int slice = 1);
-    void render(Scene *scene) override;
-    void update() override;
+    void render() override;
+
     const Texture2D &getShadowTexture(int slice_id) const;
     std::shared_ptr<DirectionalLight> light() const { return sun_light; }
     const Eigen::Matrix4f &lightVP(int slice_id) const { return light_VP[slice_id]; }
 
 protected:
+    void updateLightVP();
+
     int resolution_width;
     int resolution_height;
     int cascaded_slice;

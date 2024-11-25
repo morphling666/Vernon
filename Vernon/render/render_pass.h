@@ -13,6 +13,7 @@
 namespace Vernon {
 
 class Scene;
+class Camera;
 
 namespace Render {
 
@@ -48,28 +49,17 @@ struct UniformAttribute {
     std::string name;
 };
 
-struct VertexAttribute {
-    size_t size;
-    size_t offset;
-};
-
-enum RenderStatus { RENDER_ENABLE, RENDER_DISABLE, RENDER_SUSPEND };
-typedef int RenderPassHandle;
-
-class RenderContext : public Utils::DynmaicResource {
-public:
+struct RenderContext {
     Scene *scene;
+    Camera *camera;
 };
 
-class RenderPass {
+class RenderPass : public Utils::EventBundle {
 public:
-    RenderPass(const std::string_view &name);
-    const std::string_view &name() const { return pass_name; }
-    RenderPassHandle handle() const { return _handle; }
-    RenderPassHandle &handle() { return _handle; }
+    RenderPass(std::string name);
+    const std::string &name() const { return _name; }
     static void renderQuad();
-    virtual void render(Scene *scene);
-    virtual void update() {}
+    virtual void render();
     virtual ~RenderPass() {}
     // customized action before render()
     std::function<void()> prolog;
@@ -77,22 +67,22 @@ public:
     std::function<void()> epilog;
 
 protected:
-    std::string_view pass_name;
-    RenderPassHandle _handle;
+    std::string _name;
 };
 
 class ObjectRenderPass : public RenderPass {
 public:
-    ObjectRenderPass(const std::string_view &name) : RenderPass(name) {}
+    ObjectRenderPass(std::string name) : RenderPass(std::move(name)) {}
 };
 
 class EnvironmentPass : public RenderPass {
 public:
-    EnvironmentPass(const std::string_view &name);
-    void render(Scene *scene) override;
+    EnvironmentPass(RenderContext *ctx);
+    void render() override;
 
 private:
     Shader shader;
+    RenderContext *context;
     std::vector<int> center_lines_element_id;
     std::vector<float> lines_buffer;
     std::vector<int> lines_element_id;
@@ -100,12 +90,13 @@ private:
 
 class CubeMapEnvironmentPass : public RenderPass {
 public:
-    CubeMapEnvironmentPass(const std::string_view &name, const std::array<std::string, 6> &paths);
+    CubeMapEnvironmentPass(RenderContext *ctx, const std::array<std::string, 6> &paths);
     void setCubeMap(const std::array<std::string, 6> &paths);
-    void render(Scene *scene) override;
+    void render() override;
 
 protected:
     Shader shader;
+    RenderContext *context;
     TextureCubeMap texture;
     PrecomputedRadianceTransfer prt;
     std::vector<float> light_coeff;
@@ -131,57 +122,13 @@ protected:
                                    1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f};
 };
 
-class GBufferPass : public RenderPass {
-public:
-    GBufferPass(const std::string_view &name, GLuint shadow_tex);
-    GBufferPass(const std::string_view &name, int width, int height, GLuint shadow_tex);
-    void render(Scene *scene) override;
-    GBuffer &getGbuffer() { return gbuffer; }
-
-protected:
-    int resolution_width;
-    int resolution_height;
-    GLuint shadow_texture;
-    GLuint gbuffer_framebuffer;
-    Shader shader;
-    GBuffer gbuffer;
-};
-
 class CustomedRenderPass : public RenderPass {
 public:
-    CustomedRenderPass(const std::string_view &name) : RenderPass(name) {}
-    void render(Scene *scene) override;
-    std::function<void(Scene *)> render_func;
-
-protected:
-    GLuint VAO;
-    GLuint VBO;
-    GLuint VEO;
-    std::vector<float> render_buffer;
+    CustomedRenderPass() : RenderPass("Customized Pass") {}
+    void render() override;
+    std::function<void()> render_func;
 };
 
-class MeshRenderPass;
-
-class ForwardRenderPass : public RenderPass {
-public:
-    ForwardRenderPass(const std::string_view &name);
-    ForwardRenderPass(const std::string_view &name, GBuffer &buffer);
-    void setRenderMode(Scene *scene, int mode);
-    void setGI(bool enable_gi);
-    void render(Scene *scene) override;
-
-protected:
-    int resolution_width;
-    int resolution_height;
-    GBuffer gbuffer;
-    bool enableGlobalIllumination = false;
-};
-
-class DeferredRenderPass : public RenderPass {
-public:
-    DeferredRenderPass(const std::string_view &name);
-    void render(Scene *scene) override;
-};
 } // namespace Render
 
 CLASS_REFLECTION(Render::Sampler2D)

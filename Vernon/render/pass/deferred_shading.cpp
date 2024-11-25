@@ -48,9 +48,8 @@ const Texture2D &GeometryPass::albedoTexture() const { return gbuffer.texture(GL
 
 void GeometryPass::resize(int width, int height) { gbuffer.resize(width, height); }
 
-void GeometryPass::update() {}
-
-void GeometryPass::render(Scene *scene) {
+void GeometryPass::render() {
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
     VernonOpenGLBackend.glViewport(0, 0, gbuffer.width(), gbuffer.height());
@@ -236,7 +235,8 @@ void LightingPass::directionalLightShading(const std::shared_ptr<DirectionalLigh
     glDisable(GL_BLEND);
 }
 
-void LightingPass::render(Scene *scene) {
+void LightingPass::render() {
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     // copy depth from gbuffer to shading buffer
     const FrameBuffer &default_fb = scene->framebuffer();

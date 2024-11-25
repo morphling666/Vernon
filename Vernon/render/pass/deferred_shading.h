@@ -21,8 +21,7 @@ public:
     const Texture2D &albedoTexture() const;
     const FrameBuffer &gBuffer() const { return gbuffer; }
     void resize(int width, int height);
-    void update() override;
-    void render(Scene *scene) override;
+    void render() override;
 
 protected:
     FrameBuffer gbuffer;
@@ -37,8 +36,8 @@ class LightingPass : public RenderPass {
 public:
     LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass,
                  const FrameBuffer &shading_framebuffer);
-    void update() override;
-    void render(Scene *scene) override;
+    void update();
+    void render() override;
     // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
 
 protected:

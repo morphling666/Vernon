@@ -435,7 +435,7 @@ void SurfaceMeshPass::removeSurfaceMesh(Geometry::PolygonMesh *mesh) {
     }
 }
 
-void SurfaceMeshPass::render(Scene *scene) {
+void SurfaceMeshPass::render() {
     // const FrameBuffer &framebuffer = scene->framebuffer();
     // VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
     // framebuffer.bind();

@@ -19,10 +19,10 @@ namespace Render {
 
 class MeshRenderPass : public ObjectRenderPass {
 public:
-    MeshRenderPass(Geometry::PolygonMesh *mesh, int mode = ENABLE_FACE);
-    MeshRenderPass(const std::string_view &name, Geometry::PolygonMesh *mesh, int mode = ENABLE_FACE);
+    MeshRenderPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, int mode = ENABLE_FACE);
+
     void updateRenderInfo(int update_mode);
-    void render(Scene *scene) override;
+    void render() override;
     virtual void renderFace(Scene *scene);
     void renderFlattenFace(Scene *scene);
     void renderEdge(Scene *scene);
@@ -56,6 +56,7 @@ protected:
     void findSilhouette(Scene *scene);
     void updateWholeMeshRenderInfo();
     Geometry::PolygonMesh *mesh;
+    RenderContext *context;
     Shader vertex_hightlight_shader;
     Shader edge_hightlight_shader;
     Shader face_hightlight_shader;
@@ -81,7 +82,7 @@ protected:
 
 class ScreenSpaceReflectionPass : public MeshRenderPass {
 public:
-    ScreenSpaceReflectionPass(const std::string_view &name, Geometry::PolygonMesh *mesh, GBuffer gbuffer_,
+    ScreenSpaceReflectionPass(RenderContext *ctx, Geometry::PolygonMesh *mesh, GBuffer gbuffer_,
                               int mode = ENABLE_FACE);
     void renderFace(Scene *scene) override;
 
