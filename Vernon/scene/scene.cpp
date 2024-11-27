@@ -1,7 +1,7 @@
 #include "scene/scene.h"
 #include "backends/OpenGL/opengl_window.h"
 #include "logger/logger.h"
-#include "render/pass/mesh_render.h"
+#include "render/pass/render_group.h"
 
 #include <fstream>
 
@@ -37,6 +37,7 @@ Scene::Scene(const std::string &name) : _name(name) {
     active_camera = nullptr;
     render_context.scene = this;
     mesh_pass = std::make_shared<Render::SurfaceMeshPass>(&render_context);
+    mesh_manager = std::make_unique<Render::MeshManager>();
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     Render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -79,6 +80,11 @@ void Scene::deserialize(BinaryDeserializer &s) {
     s >> camera_name_to_id;
     // s >> lights;
     s >> light_name_to_id;
+}
+
+Geometry::AxisAlignedBound3f Scene::getBoundBox() const {
+    return Geometry::AxisAlignedBound3f(Eigen::Vector3f(-1, -1, -1), Eigen::Vector3f(1, 1, 1));
+    // return bvh.getRootBoundBox();
 }
 
 void Scene::bvhRebuild() {
@@ -131,7 +137,9 @@ ObjectId Scene::addObject(const std::shared_ptr<Object> &obj) {
         obj->name() = Utils::format("Object {}", index);
     obj_name_to_index[obj->name()] = index;
     Utils::println("allocate object id={}", index);
+
     mesh_pass->addObject(obj.get());
+    mesh_manager->addObject(obj.get());
     // scene update handler
     bvhRebuild();
     Geometry::AxisAlignedBound3f aabb_orig = bvh.getRootBoundBox();

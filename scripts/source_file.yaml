@@ -190,11 +190,11 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/render_pass.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/draw.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/ssao.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/render_group.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/forward_shading.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/csm.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/bloom.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/deferred_shading.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_render.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_pass.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/IBL.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.h
@@ -218,7 +218,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/IBL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/ssao.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/csm.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/mesh_render.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/render/pass/render_group.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/light/light.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/brdf.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/material/material.cpp

@@ -5,7 +5,7 @@
 #include "reflection/reflection.h"
 #include "render/prt.h"
 #include "shader.h"
-#include "utils/resource.h"
+#include "utils/module.h"
 
 #include <any>
 #include <eigen3/Eigen/Eigen>
@@ -54,9 +54,13 @@ struct RenderContext {
     Camera *camera;
 };
 
-class RenderPass : public Utils::EventBundle {
+class RenderPass : public Utils::EventBundle, public Utils::Module {
 public:
-    RenderPass(std::string name);
+    template <typename... InputT>
+    RenderPass(std::string name, const InputT &...inputs) : Utils::Module(inputs...), _name(std::move(name)) {
+        prolog = []() {};
+        epilog = []() {};
+    }
     const std::string &name() const { return _name; }
     static void renderQuad();
     virtual void render();

@@ -39,11 +39,6 @@ UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
     return *this;
 }
 
-RenderPass::RenderPass(std::string name) : _name(std::move(name)) {
-    prolog = []() {};
-    epilog = []() {};
-}
-
 void RenderPass::render() {}
 
 void RenderPass::renderQuad() {

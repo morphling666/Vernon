@@ -96,10 +96,10 @@ public:
     void setSmoothLevel(int level, const std::string &mesh_group_name) {
         material_group[mesh_group_name].smooth_level = level;
     }
-    // runtime modify vertex data
-    void setVertexTextureCoord(VertexId id, const Eigen::VectorXf &uv, int slot_id = 0);
-    void setVertexPosition(VertexId id, const Eigen::Vector3f &position);
-    void setVertexNormal(VertexId id, const Eigen::Vector3f &normal);
+
+    /// \brief infer face normal from vertex position if normal data is not available
+    void inferNormalFromPosition(bool flatten = false);
+
     /// \brief build bvh if neccessary
     void buildBVH();
     void buildBounds();
@@ -128,7 +128,6 @@ public:
 protected:
     /// \brief convert n-polygon to triangle faces
     void triangulate(FaceId id);
-    void inferNormalFromPosition();
 
 private:
     // id manager, data will be add to lod buffers

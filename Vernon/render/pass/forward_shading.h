@@ -18,6 +18,26 @@ protected:
     RenderContext *context;
 };
 
+class ForwardPass : public RenderPass {
+public:
+    // light mvp and shadow map as inputs
+    ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const Utils::Port &light_mvp = Utils::Port(),
+                const Utils::Port &shadow_map = Utils::Port());
+    void render() override;
+
+protected:
+    void sortTransparent();
+    void renderFace(MaterialRenderGroup &group);
+    void renderMaterialFace(MaterialRenderGroup &group, FaceRenderGroup &face_group, const Eigen::Matrix4f &model);
+    RenderContext *context;
+    MeshManager *mesh_manager;
+    // render opaque faces groups first, then transparent faces groups
+    std::map<float, Render::MaterialId> sorted_transparent_groups;
+
+    const std::vector<Eigen::Matrix4f> *lightMVP;
+    const std::vector<Render::Texture2D> *shadow_map;
+};
+
 } // namespace Render
 } // namespace Vernon
 

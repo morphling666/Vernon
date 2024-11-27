@@ -127,9 +127,7 @@ void ObjectLoader::parser(const std::string &filename) {
     std::string cur_group_name = "";
     std::string cur_object_name = "";
     int smooth_level = 0;
-    size_t v_start = 0;
-    size_t vt_start = 0;
-    size_t vn_start = 0;
+
     std::vector<Eigen::Vector4f> v_data;
     std::vector<Eigen::Vector3f> vn_data;
     std::vector<Eigen::VectorXf> vt_data;
@@ -147,7 +145,7 @@ void ObjectLoader::parser(const std::string &filename) {
                 Eigen::Vector4f position(0, 0, 0, 1.0);
                 int i = 0;
                 while (ss >> value) {
-                    position(i++) = stof(value);
+                    position(i++) = stod(value);
                 }
                 v_data.emplace_back(std::move(position));
             } else if (value == "vn") {
@@ -155,7 +153,7 @@ void ObjectLoader::parser(const std::string &filename) {
                 Eigen::Vector3f normal;
                 int i = 0;
                 while (ss >> value) {
-                    normal(i++) = stof(value);
+                    normal(i++) = stod(value);
                 }
                 vn_data.emplace_back(std::move(normal));
 
@@ -164,7 +162,7 @@ void ObjectLoader::parser(const std::string &filename) {
                 Eigen::Vector3f tex_coord(0, 0, 0);
                 int i = 0;
                 while (ss >> value) {
-                    tex_coord(i++) = stof(value);
+                    tex_coord(i++) = stod(value);
                 }
                 // support 1D, 2D, 3D coord
                 vt_data.emplace_back(tex_coord.segment(0, i));
@@ -188,8 +186,8 @@ void ObjectLoader::parser(const std::string &filename) {
                     // add vertex when add face, vertex id will not be duplicated add
                     cur_mesh->addVertex(v_idx, v_data[v_idx].head<3>());
 
-                    Geometry::FaceVertexAttr attr;
-                    attr.id = v_idx;
+                    Geometry::FaceVertexAttr attr{v_idx};
+
                     for (int i = 1; i < v_vt_vn_idx.size(); ++i) {
                         item_idx[i] = stoi(v_vt_vn_idx[i].toValue());
                         if (i == 1) {
@@ -242,10 +240,6 @@ void ObjectLoader::parser(const std::string &filename) {
                 smooth_level = 0;
                 // reset material
                 cur_material = Render::MaterialCOW();
-                // reset vertex data
-                v_start = v_data.size();
-                vt_start = vt_data.size();
-                vn_start = vn_data.size();
             } else if (value == "g") {
                 // group start
                 ss >> value;

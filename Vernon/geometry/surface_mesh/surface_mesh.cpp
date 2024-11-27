@@ -1,5 +1,4 @@
 #include "surface_mesh.h"
-#include "render/pass/mesh_render.h"
 // #include "geometry/algorithm/marching_cubes.h"
 #include "logger/logger.h"
 #include "macro.h"
@@ -94,6 +93,9 @@ void SurfaceMesh::addVertex(VertexId id, Eigen::Vector3f position) {
     vertex_id_manager.allocateID(id);
     mesh_topo.addVertex(id);
     index_vertices[id].position = std::move(position);
+    // update bounds
+    _bounds.get<AxisAlignedBound3f>()->Union(index_vertices[id].position);
+    _bounds.get<SphereBound3f>()->Union(index_vertices[id].position);
 }
 
 FaceId SurfaceMesh::addFace(const std::vector<FaceVertexAttr> &ccw_vertex_attr, const std::string &group_name) {
@@ -180,7 +182,6 @@ void SurfaceMesh::triangulate(FaceId id) {
             const Eigen::VectorXf &pos_2 = index_vertices[v2].position;
             Eigen::Vector3f e1 = pos_1 - pos_0;
             Eigen::Vector3f e2 = pos_2 - pos_1;
-            // std::cout << "triangle:"<<tri_id<<",a="<<v0<<",v1="<<v1<<",v2="<<v2<<std::endl;
             index_faces[id].triangles.emplace_back(IndexTriangle{v0, v1, v2, e1.cross(e2).normalized()});
             face_normal += index_faces[id].triangles.back().normal;
         }
@@ -192,26 +193,27 @@ const IndexFace &SurfaceMesh::face(FaceId id) const { return index_faces.at(id);
 
 const std::unordered_map<FaceId, IndexFace> &SurfaceMesh::faces() const { return index_faces; }
 
-void SurfaceMesh::inferNormalFromPosition() {
-    for (auto &vertex : mesh_topo.vertics()) {
-        VertexId vid = vertex->vertex_id;
-        auto &disk_link = vertex->disk_link;
-        int adj_face_num = 0;
+void SurfaceMesh::inferNormalFromPosition(bool flatten) {
+    for (auto &vertex : index_vertices) {
         Eigen::Vector3f normal(0, 0, 0);
-        for (auto &adj_v : disk_link.nodes()) {
-            DirectedEdge dir_edge(vid, adj_v.first->vertex_id);
-            for (auto &pe : mesh_topo.partialEdges(vid, adj_v.first->vertex_id)) {
-                FaceId fid = pe->f->face_id;
-                normal += index_faces[fid].normal;
-                ++adj_face_num;
+        int adj_face_num = 0;
+        for (auto &adj_face : vertex.second.adj_attr) {
+            FaceId fid = adj_face.first;
+            // flatten normal
+            if (flatten) {
+                // flatten mode directly use face normal
+                adj_face.second.normal = index_faces[fid].normal;
             }
+            normal += index_faces[fid].normal;
+            ++adj_face_num;
         }
-        if (adj_face_num) {
+        if (adj_face_num)
             normal = (normal / adj_face_num).normalized();
-        }
-        // assign normal to all face vertex
-        for (auto &attr : index_vertices[vid].adj_attr) {
-            attr.second.normal = normal;
+        if (!flatten) {
+            // use average normal of adjacent faces
+            for (auto &adj_face : vertex.second.adj_attr) {
+                adj_face.second.normal = normal;
+            }
         }
     }
 }
