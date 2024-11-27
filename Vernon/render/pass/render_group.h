@@ -4,6 +4,9 @@
 #include "geometry/surface_mesh/surface_mesh.h"
 
 namespace Vernon {
+
+class Object;
+
 namespace Render {
 
 enum class VertexAttrTag { Position, Normal, UV1, UV2, UV3, Curvate };
@@ -110,7 +113,7 @@ class FaceRenderGroup : public RenderGroupBase {
         Geometry::FaceId fid;
         Geometry::VertexId vid;
     };
-    using VertexAttrCallback = std::function<VertexAttr(const Geometry::IndexVertex &vertex, Geometry::FaceId fid)>;
+    using VertexAttrCallback = std::function<VertexAttr(Geometry::SurfaceMesh *, Geometry::VertexId, Geometry::FaceId)>;
     using TriangleKey = std::string;
 
 public:
@@ -125,7 +128,7 @@ private:
     void addFace(Geometry::SurfaceMesh *mesh, Geometry::FaceId fid);
     void removeFace(Geometry::SurfaceMesh *mesh, Geometry::FaceId fid);
 
-    VertexAttr getVertexAttr(const Geometry::IndexVertex &vertex, Geometry::FaceId fid);
+    VertexAttr getVertexAttr(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid, Geometry::FaceId fid);
 
     IDManager mesh_id_manager;
     std::unordered_map<Geometry::SurfaceMesh *, int> surface_mesh_id;
@@ -140,6 +143,35 @@ private:
     std::unordered_map<size_t, std::pair<int, TriangleKey>> offset_to_triangle;
 
     VertexAttrCallback vertex_attr_callback;
+};
+
+/// \brief static group's have the same transform, dynamic group can have different transform
+struct MaterialRenderGroup {
+    void addGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name);
+    void removeGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name);
+
+    float transparency;
+    Material *material;
+    FaceRenderGroup static_group;
+    std::unordered_map<Geometry::SurfaceMesh *, FaceRenderGroup> dynamic_group;
+};
+
+class MeshManager : public Utils::EventBundle {
+public:
+    MeshManager();
+    void addObject(Object *obj);
+    void removeObject(Object *obj);
+    std::unordered_map<Render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return opaque_groups; }
+    std::unordered_map<Render::MaterialId, MaterialRenderGroup> &transparentGroups() { return transparent_groups; }
+    const std::unordered_set<Geometry::SurfaceMesh *> &getMeshes() const { return meshes; }
+
+private:
+    void addSurfaceMesh(Geometry::SurfaceMesh *mesh);
+    void removeSurfaceMesh(Geometry::SurfaceMesh *mesh);
+
+    std::unordered_set<Geometry::SurfaceMesh *> meshes;
+    std::unordered_map<Render::MaterialId, MaterialRenderGroup> opaque_groups;
+    std::unordered_map<Render::MaterialId, MaterialRenderGroup> transparent_groups;
 };
 
 } // namespace Render

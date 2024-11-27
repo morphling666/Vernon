@@ -36,7 +36,7 @@ class LightingPass : public RenderPass {
 public:
     LightingPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass,
                  const FrameBuffer &shading_framebuffer);
-    void update();
+    void update() override;
     void render() override;
     // GLuint getShadowTexture(int slice_id) { return shadow_texture[slice_id]; }
 

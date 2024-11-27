@@ -29,8 +29,10 @@ public:
 
 private:
     std::unique_ptr<Scene> scene;
-    Render::ForwardShading *shading_pass;
-    Render::CascadedShadowMapPass *shadow_pass;
+    // Render::ForwardShading *shading_pass;
+    // Render::CascadedShadowMapPass *shadow_pass;
+    Render::ShadowMapPass *shadow_pass;
+    Render::ForwardPass *forward_pass;
 };
 
 class SimulationSystem : public SystemBase {

@@ -1,5 +1,6 @@
-#include "mesh_render.h"
+#include "render_group.h"
 #include "logger/logger.h"
+#include "scene/scene.h"
 using namespace Vernon::Geometry;
 
 namespace Vernon {
@@ -27,18 +28,18 @@ auto VertexAttr::cbegin() const { return _attrs.cbegin(); }
 
 auto VertexAttr::cend() const { return _attrs.cend(); }
 
-std::vector<GLenum> gl_modes{GL_POINTS,
-                             GL_LINE_STRIP,
-                             GL_LINE_LOOP,
-                             GL_LINES,
-                             GL_LINE_STRIP_ADJACENCY,
-                             GL_LINES_ADJACENCY,
-                             GL_TRIANGLE_STRIP,
-                             GL_TRIANGLE_FAN,
-                             GL_TRIANGLES,
-                             GL_TRIANGLE_STRIP_ADJACENCY,
-                             GL_TRIANGLES_ADJACENCY,
-                             GL_PATCHES};
+GLenum gl_modes[] = {GL_POINTS,
+                     GL_LINE_STRIP,
+                     GL_LINE_LOOP,
+                     GL_LINES,
+                     GL_LINE_STRIP_ADJACENCY,
+                     GL_LINES_ADJACENCY,
+                     GL_TRIANGLE_STRIP,
+                     GL_TRIANGLE_FAN,
+                     GL_TRIANGLES,
+                     GL_TRIANGLE_STRIP_ADJACENCY,
+                     GL_TRIANGLES_ADJACENCY,
+                     GL_PATCHES};
 
 void RenderGroupBase::bindVertexAttrs() {
     VernonOpenGLBackend.glGenVertexArrays(1, &VAO);
@@ -72,7 +73,7 @@ void RenderGroupBase::bindVertexAttrs(const std::unordered_map<int, int> &locati
         GLuint VBO;
         VernonOpenGLBackend.glGenBuffers(1, &VBO);
         VernonOpenGLBackend.glBindBuffer(GL_ARRAY_BUFFER, VBO);
-        VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, _attr_buffers[tag].size() * sizeof(GLfloat),
+        VernonOpenGLBackend.glBufferData(GL_ARRAY_BUFFER, _attr_buffers[tag].size() * elem_num * sizeof(GLfloat),
                                          (void *)_attr_buffers[tag].attr().data(), GL_STATIC_DRAW);
         VernonOpenGLBackend.glVertexAttribPointer(loc, elem_num, GL_FLOAT, GL_FALSE, elem_num * sizeof(float),
                                                   (void *)0);
@@ -80,6 +81,7 @@ void RenderGroupBase::bindVertexAttrs(const std::unordered_map<int, int> &locati
 
         VBOs.emplace_back(VBO);
     }
+
     VernonOpenGLBackend.glGenBuffers(1, &EBO);
     VernonOpenGLBackend.glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     VernonOpenGLBackend.glBufferData(GL_ELEMENT_ARRAY_BUFFER, index_buffer.size() * sizeof(int), index_buffer.data(),
@@ -92,17 +94,16 @@ void RenderGroupBase::drawCall(DrawMode mode) {
 
 void RenderGroupBase::unbindVertexAttrs() {
     VernonOpenGLBackend.glDeleteBuffers(1, &EBO);
+    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
     for (int i = 0; i < VBOs.size(); ++i)
         VernonOpenGLBackend.glDeleteBuffers(1, &VBOs[i]);
-    VernonOpenGLBackend.glDeleteVertexArrays(1, &VAO);
 }
 
 FaceRenderGroup::FaceRenderGroup(VertexAttrCallback attr_get) {
     if (!attr_get) {
         // default callback, dump position, normal, uv in render buffer
-        vertex_attr_callback = [this](const Geometry::IndexVertex &vertex, Geometry::FaceId fid) -> VertexAttr {
-            return getVertexAttr(vertex, fid);
-        };
+        vertex_attr_callback = [this](Geometry::SurfaceMesh *mesh, Geometry::VertexId vid,
+                                      Geometry::FaceId fid) -> VertexAttr { return getVertexAttr(mesh, vid, fid); };
     } else {
         vertex_attr_callback = std::move(attr_get);
     }
@@ -131,7 +132,7 @@ void FaceRenderGroup::addFace(Geometry::SurfaceMesh *mesh, Geometry::FaceId fid)
     // face not exist, append face data
     if (!existed_face[mesh_id].count(fid)) {
         auto add_attr = [mesh, mesh_id, fid, this](VertexId vid) {
-            VertexAttr attrs = vertex_attr_callback(mesh->vertex(vid), fid);
+            VertexAttr attrs = vertex_attr_callback(mesh, vid, fid);
             for (auto &attr : attrs) {
                 int elem_num = attr.second.size();
                 if (!_attr_buffers.count(attr.first))
@@ -175,7 +176,7 @@ void FaceRenderGroup::addFace(Geometry::SurfaceMesh *mesh, Geometry::FaceId fid)
     } else {
         // face already exist, modify data
         auto update_attr = [mesh, mesh_id, fid, this](VertexId vid) {
-            VertexAttr attrs = vertex_attr_callback(mesh->vertex(vid), fid);
+            VertexAttr attrs = vertex_attr_callback(mesh, vid, fid);
             size_t offset = vertex_to_offset[mesh_id][vid][fid];
             for (auto &attr : attrs) {
                 _attr_buffers[attr.first][offset] = attr.second;
@@ -279,7 +280,7 @@ void FaceRenderGroup::updateVertex(Geometry::SurfaceMesh *mesh, Geometry::Vertex
             for (auto &face_to_offset : vertex_to_offset[mesh_id][vid]) {
                 auto fid = face_to_offset.first;
                 size_t offset = face_to_offset.second;
-                VertexAttr attrs = vertex_attr_callback(vertex, fid);
+                VertexAttr attrs = vertex_attr_callback(mesh, vid, fid);
                 for (auto &attr : attrs) {
                     _attr_buffers[attr.first][offset] = attr.second;
                 }
@@ -295,12 +296,92 @@ void FaceRenderGroup::substitute(Geometry::SurfaceMesh *from, Geometry::SurfaceM
     }
 }
 
-VertexAttr FaceRenderGroup::getVertexAttr(const Geometry::IndexVertex &vertex, Geometry::FaceId fid) {
+VertexAttr FaceRenderGroup::getVertexAttr(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid, Geometry::FaceId fid) {
     VertexAttr attr;
+    const IndexVertex &vertex = mesh->vertex(vid);
     attr.setAttr(VertexAttrTag::Position, vertex.position);
+    if (!vertex.adj_attr.at(fid).normal.has_value()) {
+        // infer normal according to position
+        mesh->inferNormalFromPosition();
+    }
+    if (!vertex.adj_attr.at(fid).uvs.size()) {
+        // default use (0, 0) as uv
+        mesh->vertex(vid).adj_attr[fid].uvs.emplace_back(Eigen::Vector2f::Zero());
+    }
     attr.setAttr(VertexAttrTag::Normal, vertex.adj_attr.at(fid).normal.value());
     attr.setAttr(VertexAttrTag::UV1, vertex.adj_attr.at(fid).uv(0));
     return attr;
+}
+
+void MaterialRenderGroup::addGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name) {
+    if (mesh->isStaticMesh()) {
+        static_group.addGroup(mesh, group_name);
+    } else {
+        dynamic_group[mesh].addGroup(mesh, group_name);
+    }
+}
+
+void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name) {
+    if (mesh->isStaticMesh()) {
+        static_group.removeGroup(mesh, group_name);
+    } else {
+        dynamic_group[mesh].removeGroup(mesh, group_name);
+    }
+}
+
+MeshManager::MeshManager() {}
+
+void MeshManager::addObject(Object *obj) {
+    obj->geometries().visit([this](auto &&geo) {
+        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(geo)) {
+            addSurfaceMesh(mesh);
+        }
+    });
+}
+
+void MeshManager::removeObject(Object *obj) {
+    obj->geometries().visit([this](auto &&geo) {
+        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(geo)) {
+            removeSurfaceMesh(mesh);
+        }
+    });
+}
+
+void MeshManager::addSurfaceMesh(Geometry::SurfaceMesh *mesh) {
+    for (auto &group : mesh->materialGroup()) {
+        const Material *raw_mat = group.second.material.read();
+        auto id = group.second.material.id().value();
+        if (raw_mat->isTransparent()) {
+            transparent_groups[id].material = group.second.material.sharedWrite();
+            transparent_groups[id].transparency = 0;
+            transparent_groups[id].addGroup(mesh, group.first);
+        } else {
+            opaque_groups[id].transparency = 0;
+            opaque_groups[id].material = group.second.material.sharedWrite();
+            opaque_groups[id].addGroup(mesh, group.first);
+        }
+    }
+    meshes.insert(mesh);
+    // connect event
+    // connect<AddObjectEvent>(context->scene, this, [](const AddObjectEvent &event) {
+    //     addObject(event.object);
+    // });
+    // connect<RemoveObjectEvent>(context->scene, this, [](const RemoveObjectEvent &event) {
+    //     removeObject(event.object);
+    // });
+}
+
+void MeshManager::removeSurfaceMesh(Geometry::SurfaceMesh *mesh) {
+    for (auto &group : mesh->materialGroup()) {
+        const Material *raw_mat = group.second.material.read();
+        auto id = group.second.material.id().value();
+        if (raw_mat->isTransparent()) {
+            transparent_groups[id].removeGroup(mesh, group.first);
+        } else {
+            opaque_groups[id].removeGroup(mesh, group.first);
+        }
+    }
+    meshes.erase(mesh);
 }
 
 } // namespace Render

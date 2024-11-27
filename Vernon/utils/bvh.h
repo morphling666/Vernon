@@ -117,7 +117,7 @@ class BVHTree {
 public:
     enum BVHSplitMethod { HLBVH, MIDDLE };
     BVHTree() : root(nullptr), total_nodes(0) {}
-    Geometry::AxisAlignedBound3f getRootBoundBox() {
+    Geometry::AxisAlignedBound3f getRootBoundBox() const {
         if (!root) {
             Eigen::Vector3f vert(0.0, 0.0, 0.0);
             return Geometry::AxisAlignedBound3f(vert, vert);

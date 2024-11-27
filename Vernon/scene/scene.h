@@ -83,7 +83,7 @@ public:
 
     // std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
     Utils::Container<std::shared_ptr<Object>> &getObjectGroup() { return group_object; }
-    Geometry::AxisAlignedBound3f getBoundBox() { return bvh.getRootBoundBox(); }
+    Geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
     /// \brief add light to scene, if name is not set, name will be set to Light {id}
     /// \param light: light to add which can be directinal, point, spot light
@@ -187,7 +187,7 @@ public:
     }
     /// \brief scene will store the surfacemesh pass
     std::shared_ptr<Render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
-
+    Render::MeshManager *meshManager() { return mesh_manager.get(); }
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
 
@@ -198,6 +198,7 @@ private:
     Render::RenderGraph render_graph;
     Render::RenderContext render_context;
     std::shared_ptr<Render::SurfaceMeshPass> mesh_pass;
+    std::unique_ptr<Render::MeshManager> mesh_manager;
     // objects
     std::unordered_map<std::string, ObjectId> obj_name_to_index;
     Utils::Container<std::shared_ptr<Object>> singleton_object;

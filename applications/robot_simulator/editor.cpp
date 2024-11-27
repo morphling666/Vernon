@@ -38,10 +38,10 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     float z_near = 0.1f;
     float z_far = 100.0f;
     // default camera
-    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
-    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
-                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
+                                                              Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
+    //                                                           Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -64,12 +64,17 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     };
     // cubemap
     Render::CubeMapEnvironmentPass *cubemap_pass =
-        scene->buildRenderPass<Render::CubeMapEnvironmentPass>("cubemap_pass", faces);
+        scene->buildRenderPass<Render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
     // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
-    shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
-    shadow_pass = scene->buildRenderPass<Render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
-                                                                        sun_light, 2048, 2048);
+    // shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
+    // shadow_pass = scene->buildRenderPass<Render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
+    //                                                                     sun_light, 2048, 2048);
+    shadow_pass = scene->buildRenderPass<Render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
+                                                                scene->meshManager(), 2048, 2048);
+    forward_pass = scene->buildRenderPass<Render::ForwardPass>(scene->renderContext(), scene->meshManager(),
+                                                               shadow_pass->outputs()["light mvp"],
+                                                               shadow_pass->outputs()["shadow map"]);
     // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
     //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
     // std::shared_ptr<Render::LightingPass> light_pass =
@@ -83,7 +88,8 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     };
     scene->addDependency(shadow_pass, cubemap_pass);
-    scene->addDependency(cubemap_pass, shading_pass);
+    // scene->addDependency(cubemap_pass, shading_pass);
+    scene->addDependency(cubemap_pass, forward_pass);
 }
 
 void SceneSystem::fixedUpdate() {}
@@ -298,9 +304,14 @@ void RobotSim::sceneSetup() {
     scene = scene_system->getScene();
     simulation_system->setScene(scene);
 
-    // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
+    loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
-    // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
+    loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
+    loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/bunny.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
 
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });

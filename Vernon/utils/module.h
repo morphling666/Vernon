@@ -62,7 +62,10 @@ public:
     Ports &outputs() { return _outputs; }
 
 private:
-    void connect(const Port &port) { _inputs[port.name()] = port; }
+    void connect(const Port &port) {
+        if (port.valid())
+            _inputs[port.name()] = port;
+    }
     Ports _inputs;
     Ports _outputs;
 };
