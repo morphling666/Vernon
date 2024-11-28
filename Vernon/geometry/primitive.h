@@ -81,72 +81,17 @@ struct PrimitiveRelationResult : public ShapeRelationResult {
     std::vector<Primitive *> primitives;
 };
 
-template <typename... GeometryTs> class GeometryGroup : public Primitive {
+template <typename... GeometryTs> class GeometryGroup {
     using value_iter_t = typename Utils::TypeContainer<std::unique_ptr<GeometryTs>...>::iterator;
     using const_value_iter_t = typename Utils::TypeContainer<std::unique_ptr<GeometryTs>...>::const_iterator;
 
 public:
-    // template <bool TIsConst = false> class iterator_base {
-    //     using value_iter = std::conditional_t<TIsConst, const_value_iter_t, value_iter_t>;
-    //     using value_type = std::conditional_t<TIsConst, const std::variant<GeometryTs...>,
-    //     std::variant<GeometryTs...>>; using iterator_category = std::random_access_iterator_tag; using
-    //     difference_type = std::ptrdiff_t; using pointer = value_type *; using reference = value_type &;
-
-    // public:
-    //     iterator_base(value_iter v_iter) : _v_iter(v_iter) {}
-    //     iterator_base(const iterator_base<false> &it) : _v_iter(it.v_iter) {}
-
-    //     reference operator*() const { return *_v_iter; }
-    //     pointer operator->() const { return &(*_v_iter); }
-    //     iterator_base &operator++() {
-    //         ++_v_iter;
-    //         return *this;
-    //     }
-    //     iterator_base operator++(int) {
-    //         iterator_base tmp = *this;
-    //         ++_v_iter;
-    //         return tmp;
-    //     }
-    //     iterator_base &operator--() {
-    //         --_v_iter;
-    //         return *this;
-    //     }
-    //     iterator_base operator--(int) {
-    //         iterator_base tmp = *this;
-    //         --_v_iter;
-    //         return tmp;
-    //     }
-    //     iterator_base &operator+=(difference_type offset) {
-    //         _v_iter += offset;
-    //         return *this;
-    //     }
-    //     iterator_base &operator-=(difference_type offset) {
-    //         _v_iter -= offset;
-    //         return *this;
-    //     }
-    //     iterator_base operator+(difference_type offset) const {
-    //         return iterator_base(_v_iter + offset);
-    //     }
-    //     iterator_base operator-(difference_type offset) const {
-    //         return iterator_base(_v_iter - offset);
-    //     }
-    //     difference_type operator-(const iterator_base &other) const { return _v_iter - other._v_iter; }
-    //     bool operator!=(const iterator_base &other) const {
-    //         return _v_iter != other._v_iter;
-    //     }
-
-    // private:
-    //     value_iter _v_iter;
-    // };
-    // using iterator = iterator_base<false>;
-    // using const_iterator = iterator_base<true>;
     template <typename GeometryT, typename... Args> GeometryT *addGeometry(Args &&...args) {
         static_assert(is_any_same_v<GeometryT, GeometryTs...>, "geometry type should in types");
         auto id = _container.template insert<std::unique_ptr<GeometryT>>(
             std::make_unique<GeometryT>(std::forward<Args>(args)...));
         GeometryT *geo = _container.template get<std::unique_ptr<GeometryT>>(id).get();
         ptr_to_id[geo] = id;
-        Primitive::_bounds.Union(geo->bound());
         return geo;
     }
     template <typename GeometryT> void removeGeometry(GeometryT *geometry) {
@@ -158,13 +103,13 @@ public:
         }
     }
 
-    void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const override {
+    void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const {
         for (auto &geo : _container) {
             std::visit([&](auto &&arg) { arg->rayIntersection(ray, intersection); }, geo);
         }
     }
     void regionSelection(Frustum3f &region, ShapeRelationResult &relation,
-                         std::function<bool(ShapeRelation)> filter) const override {
+                         std::function<bool(ShapeRelation)> filter) const {
         for (auto &geo : _container) {
             std::visit([&](auto &&arg) { arg->regionSelection(region, relation, filter); }, geo);
         }

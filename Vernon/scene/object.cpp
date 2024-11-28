@@ -11,4 +11,21 @@ void Object::regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelatio
     _geometries.regionSelection(region, relation, filter);
 }
 
+void Object::update() {
+    _center.setZero();
+    Geometry::Bounds3f bounds;
+    _geometries.visit([&bounds, this](auto &&geo) {
+        bounds.Union(geo->bound());
+        _center += geo->center();
+    });
+    _center /= _geometries.size();
+    _bounds = std::move(bounds);
+}
+
+void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj) { _objects.insert(obj); }
+
+void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) { _objects.erase(obj); }
+
+void ObjectGroup::unpack() { _objects.clear(); }
+
 } // namespace Vernon

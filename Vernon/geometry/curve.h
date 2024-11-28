@@ -30,6 +30,7 @@ public:
     Curve();
     Curve(std::vector<Eigen::Vector2f> &points);
     Curve(std::vector<Eigen::Vector3f> &points);
+    const Eigen::Vector3f &center() const { return _center; }
     void draw(int mode, int submode = 0, int method = 0);
     std::vector<Eigen::Vector3f> &cubicSpineFit();
     void renderCurve();
@@ -52,6 +53,7 @@ private:
     Eigen::Vector3f BezierCompute(int n, float t);
     void ChaikinMethod(int n, int power, int level);
     void InterpolationSubvision(int n, float alpha, int level);
+    Eigen::Vector3f _center;
     std::vector<GLfloat> ControlPoint;
     std::vector<GLfloat> InterpolationPoint;
     int sample_size;

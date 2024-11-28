@@ -1,6 +1,7 @@
 #ifndef VERNON_TYPE_TRAIT_H
 #define VERNON_TYPE_TRAIT_H
 
+#include <tuple>
 #include <type_traits>
 
 namespace Vernon {
@@ -20,6 +21,8 @@ struct is_any_same<T, U, Ts...> : std::conditional_t<std::is_same<T, U>::value, 
 
 // Helper function to simplify usage
 template <typename T, typename... Ts> constexpr bool is_any_same_v = is_any_same<T, Ts...>::value;
+
+template <typename... Ts> struct TypeCatagory { using type = std::tuple<Ts...>; };
 
 } // namespace Vernon
 

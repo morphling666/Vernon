@@ -55,7 +55,7 @@ TEST_F(SurfaceMeshTest, BuildMesh) {
 
     EXPECT_EQ(mesh.center(), Eigen::Vector3f(0, 0, 0));
 
-    // for (int i = 0; i < vertices.size(); ++i) {
-    //     EXPECT_EQ(mesh.vertexAttr(i).position().value(), vertices[i]);
-    // }
+    for (int i = 0; i < vertices.size(); ++i) {
+        EXPECT_EQ(mesh.vertex(i).position, vertices[i]);
+    }
 }

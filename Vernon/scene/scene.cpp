@@ -82,10 +82,7 @@ void Scene::deserialize(BinaryDeserializer &s) {
     s >> light_name_to_id;
 }
 
-Geometry::AxisAlignedBound3f Scene::getBoundBox() const {
-    return Geometry::AxisAlignedBound3f(Eigen::Vector3f(-1, -1, -1), Eigen::Vector3f(1, 1, 1));
-    // return bvh.getRootBoundBox();
-}
+Geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh.getRootBoundBox(); }
 
 void Scene::bvhRebuild() {
     bvh.clear();
