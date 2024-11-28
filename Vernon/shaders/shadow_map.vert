@@ -7,9 +7,10 @@ layout (location = 4) in vec4 weight;
 layout (location = 5) in float jointSize;
 
 uniform mat4 lightMVP;
+uniform mat4 model;
 // out vec4 shadowPos;
 
 void main() {
-    gl_Position = lightMVP * vec4(aPos, 1.0f);
+    gl_Position = lightMVP * model * vec4(aPos, 1.0f);
     // shadowPos = gl_Position;
 }

@@ -32,7 +32,10 @@ public:
         int old_size = _geometries.size();
         auto geo = _geometries.addGeometry<GeometryT>(std::forward<Args>(args)...);
         _center = _center * old_size + geo->center() / _geometries.size();
-        _bounds = _geometries.bound();
+        _bounds.Union(geo->bound());
+        // bind bounds, center update event
+        connect<Geometry::VertexUpdate>(geo, this, [this](const Geometry::VertexUpdate &event) { update(); });
+        connect<Geometry::TransformUpdate>(geo, this, [this](const Geometry::TransformUpdate &event) { update(); });
         return geo;
     }
 
@@ -43,7 +46,8 @@ public:
         int old_size = _geometries.size();
         _center = _center * old_size - geometry->center() / (old_size - 1);
         _geometries.removeGeometry(geometry);
-        _bounds = _geometries.bound();
+        /// TODO: update bounds
+        update();
     }
     template <typename ColliderT> void removeCollider(ColliderT *cld) { _colliders.removeCollider(cld); }
 
@@ -65,6 +69,9 @@ public:
     }
 
 protected:
+    /// \brief update object center, bounds
+    void update();
+
     Eigen::Vector3f _center;
     Geometry::Geometries _geometries;
     Geometry::Colliders3f _colliders;
@@ -77,7 +84,12 @@ protected:
 class ObjectGroup : public Geometry::Primitive {
 public:
     ObjectGroup() : Geometry::Primitive() {}
-    void packIntoGroup(Object *obj) {}
+    void packIntoGroup(const std::shared_ptr<Object> &obj);
+    void unpackFromGroup(const std::shared_ptr<Object> &obj);
+    void unpack();
+
+protected:
+    std::unordered_set<std::shared_ptr<Object>> _objects;
 };
 
 CLASS_REFLECTION(Object)

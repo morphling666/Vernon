@@ -26,7 +26,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     scene->initScene();
 
     std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene->addLight(sun_light);
     // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
@@ -305,13 +305,13 @@ void RobotSim::sceneSetup() {
     simulation_system->setScene(scene);
 
     loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
-    loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
+    loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
+    // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
     loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/bunny.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
+    loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
 
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
@@ -344,7 +344,7 @@ void RobotSim::sceneSetup() {
         // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
         // painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
         // painter.fillRectImage(rect, bloom_pass->bloomTexture());
-        // painter.fillRectImage(rect, shadow_pass->getShadowTexture(0));
+        // painter.fillRectImage(rect, scene_system->shadow_pass->getShadowTexture(0));
         Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
         painter.fillRectText(text_rect, Utils::format("fps: {}", fps()));
     });

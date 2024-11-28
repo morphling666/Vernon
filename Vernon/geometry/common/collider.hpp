@@ -36,8 +36,7 @@ using CollisionResult3d = CollisionResult3<double>;
 using CollisionResult2f = CollisionResult2<float>;
 using CollisionResult2d = CollisionResult2<double>;
 
-template <typename T, int DIM, typename... ColliderTs> class ColliderGroup : public ShapeTrait<T, DIM> {
-    using ShapeBase = ShapeTrait<T, DIM>;
+template <typename T, int DIM, typename... ColliderTs> class ColliderGroup {
 
 public:
     template <typename ColliderT, typename... Args> ColliderT *addCollider(Args &&...args) {
@@ -46,7 +45,6 @@ public:
             std::make_unique<ColliderT>(std::forward<Args>(args)...));
         ColliderT *cld = _container.template get<std::unique_ptr<ColliderT>>(id).get();
         ptr_to_id[cld] = id;
-        ShapeBase::_bounds.Union(cld->bound());
         return cld;
     }
     template <typename ColliderT> void removeCollider(ColliderT *cld) {

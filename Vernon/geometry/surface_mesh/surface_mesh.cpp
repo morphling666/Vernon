@@ -90,12 +90,28 @@ VertexId SurfaceMesh::addVertex(Eigen::Vector3f position) {
 }
 
 void SurfaceMesh::addVertex(VertexId id, Eigen::Vector3f position) {
-    vertex_id_manager.allocateID(id);
-    mesh_topo.addVertex(id);
-    index_vertices[id].position = std::move(position);
-    // update bounds
-    _bounds.get<AxisAlignedBound3f>()->Union(index_vertices[id].position);
-    _bounds.get<SphereBound3f>()->Union(index_vertices[id].position);
+    size_t vertex_num = vertexNum();
+    if (vertex_id_manager.usedIds().count(id)) {
+        // update center
+        _center = (_center * vertex_num - index_vertices[id].position + position) / vertex_num;
+        // already exist, update position
+        index_vertices[id].position = std::move(position);
+        // rebuild bounds
+        buildBounds();
+        // update vertex event
+        emit(VertexUpdate{id, false});
+    } else {
+        vertex_id_manager.allocateID(id);
+        mesh_topo.addVertex(id);
+        // update center
+        _center = (_center * vertex_num + position) / (vertex_num + 1);
+        index_vertices[id].position = std::move(position);
+        // update bounds
+        _bounds.get<AxisAlignedBound3f>()->Union(index_vertices[id].position);
+        _bounds.get<SphereBound3f>()->Union(index_vertices[id].position);
+        // add vertex event;
+        emit(VertexUpdate{id, true});
+    }
 }
 
 FaceId SurfaceMesh::addFace(const std::vector<FaceVertexAttr> &ccw_vertex_attr, const std::string &group_name) {
@@ -147,21 +163,27 @@ void SurfaceMesh::removeFace(FaceId id) {
 
 void SurfaceMesh::applyMaterial(const Render::MaterialCOW &material) {
     for (auto &group : material_group) {
-        group.second.material = material;
+        applyMaterial(material, group.first);
     }
 }
 
 void SurfaceMesh::applyMaterial(const Render::MaterialCOW &material, const std::string &group_name) {
     material_group[group_name].material = material;
+    /// TODO: emit material change event
+    emit(MaterialChange{material});
 }
 
 void SurfaceMesh::buildBVH() {}
 
-void SurfaceMesh::buildBounds() {}
+void SurfaceMesh::buildBounds() {
+    // build bounds with iterator
+    _bounds.get<AxisAlignedBound3f>()->buildBound(index_vertices.begin(), index_vertices.end(),
+                                                  [](auto &it) { return it->second.position; });
+    _bounds.get<SphereBound3f>()->buildBound(index_vertices.begin(), index_vertices.end(),
+                                             [](auto &it) { return it->second.position; });
+}
 
 const IndexVertex &SurfaceMesh::vertex(Geometry::VertexId vid) const { return index_vertices.at(vid); }
-
-IndexVertex &SurfaceMesh::vertex(Geometry::VertexId vid) { return index_vertices[vid]; }
 
 void SurfaceMesh::triangulate(FaceId id) {
     const BMeshFace *f = mesh_topo.face(id);

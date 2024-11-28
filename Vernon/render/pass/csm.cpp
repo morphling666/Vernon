@@ -179,12 +179,12 @@ void ShadowMapPass::render() {
         shader.shaderBind();
         shader.SetUniformLocation(light_VP[i].data(), MATRIX4x4, 1, "lightMVP");
         // draw faces which only produce depth
-        // for (auto &group: mesh_manager->opaqueGroups()) {
-        //     renderShadowMap(group.second);
-        // }
-        // for (auto &group: mesh_manager->transparentGroups()) {
-        //     renderShadowMap(group.second);
-        // }
+        for (auto &group : mesh_manager->opaqueGroups()) {
+            renderShadowMap(group.second);
+        }
+        for (auto &group : mesh_manager->transparentGroups()) {
+            renderShadowMap(group.second);
+        }
 
         shader.shaderRelease();
         // restore framebuffer

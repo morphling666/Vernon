@@ -65,6 +65,18 @@ struct IndexVertex {
     std::optional<float> curvate;
 };
 
+struct MaterialChange {
+    Render::MaterialCOW material;
+};
+
+/// \ brief update vertex data or new vertex data
+struct VertexUpdate {
+    VertexId id;
+    bool is_new;
+};
+
+struct TransformUpdate {};
+
 class SurfaceMesh : public Primitive {
     friend class Render::MeshManager;
 
@@ -78,6 +90,7 @@ public:
     SurfaceMesh &operator=(SurfaceMesh &&mesh) noexcept;
 
     VertexId addVertex(Eigen::Vector3f position);
+    /// \brief add vertex with id, if id already exists, will overwrite vertex data
     void addVertex(VertexId id, Eigen::Vector3f position);
 
     /// \brief support n-polygon face with ccw sequence
@@ -112,8 +125,6 @@ public:
     size_t faceNum() const { return mesh_topo.faceNum(); }
 
     const IndexVertex &vertex(Geometry::VertexId vid) const;
-
-    IndexVertex &vertex(Geometry::VertexId vid);
 
     const Eigen::Vector3f &center() const { return _center; }
 

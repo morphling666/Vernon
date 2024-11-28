@@ -306,10 +306,11 @@ VertexAttr FaceRenderGroup::getVertexAttr(Geometry::SurfaceMesh *mesh, Geometry:
     }
     if (!vertex.adj_attr.at(fid).uvs.size()) {
         // default use (0, 0) as uv
-        mesh->vertex(vid).adj_attr[fid].uvs.emplace_back(Eigen::Vector2f::Zero());
+        attr.setAttr(VertexAttrTag::UV1, Eigen::Vector2f::Zero());
+    } else {
+        attr.setAttr(VertexAttrTag::UV1, vertex.adj_attr.at(fid).uv(0));
     }
     attr.setAttr(VertexAttrTag::Normal, vertex.adj_attr.at(fid).normal.value());
-    attr.setAttr(VertexAttrTag::UV1, vertex.adj_attr.at(fid).uv(0));
     return attr;
 }
 
@@ -363,12 +364,7 @@ void MeshManager::addSurfaceMesh(Geometry::SurfaceMesh *mesh) {
     }
     meshes.insert(mesh);
     // connect event
-    // connect<AddObjectEvent>(context->scene, this, [](const AddObjectEvent &event) {
-    //     addObject(event.object);
-    // });
-    // connect<RemoveObjectEvent>(context->scene, this, [](const RemoveObjectEvent &event) {
-    //     removeObject(event.object);
-    // });
+    connect<VertexUpdate>(mesh, this, [mesh, this](const VertexUpdate &event) { updateVertex(mesh, event.id); });
 }
 
 void MeshManager::removeSurfaceMesh(Geometry::SurfaceMesh *mesh) {
@@ -382,6 +378,10 @@ void MeshManager::removeSurfaceMesh(Geometry::SurfaceMesh *mesh) {
         }
     }
     meshes.erase(mesh);
+}
+
+void MeshManager::updateVertex(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid) {
+    // update vertex
 }
 
 } // namespace Render
