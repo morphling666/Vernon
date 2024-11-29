@@ -30,15 +30,20 @@ std::string IndexTriangle::triangleKey() const {
     return key;
 }
 
-SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)), _center(0, 0, 0), _static_mesh(true) {}
+SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)) { bindEvents(); }
 
-SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) { *this = mesh; }
+SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) {
+    *this = mesh;
+    bindEvents();
+}
 
 SurfaceMesh &SurfaceMesh::operator=(const SurfaceMesh &mesh) {
     clear();
     Primitive::operator=(mesh);
     _static_mesh = mesh._static_mesh;
-
+    for (auto &vertex : mesh.index_vertices) {
+        addVertex(vertex.first, vertex.second.position);
+    }
     for (auto &group : mesh.material_group) {
         applyMaterial(group.second.material, group.first);
         setSmoothLevel(group.second.smooth_level, group.first);
@@ -60,7 +65,10 @@ SurfaceMesh &SurfaceMesh::operator=(const SurfaceMesh &mesh) {
     return *this;
 }
 
-SurfaceMesh::SurfaceMesh(SurfaceMesh &&mesh) noexcept { *this = std::move(mesh); }
+SurfaceMesh::SurfaceMesh(SurfaceMesh &&mesh) noexcept {
+    *this = std::move(mesh);
+    bindEvents();
+}
 
 SurfaceMesh &SurfaceMesh::operator=(SurfaceMesh &&mesh) noexcept {
     Primitive::operator=(std::move(mesh));
@@ -77,6 +85,8 @@ SurfaceMesh &SurfaceMesh::operator=(SurfaceMesh &&mesh) noexcept {
     material_group = std::move(mesh.material_group);
 
     mesh_topo = std::move(mesh.mesh_topo);
+
+    bvh = std::move(mesh.bvh);
 
     _static_mesh = mesh._static_mesh;
 
@@ -173,7 +183,47 @@ void SurfaceMesh::applyMaterial(const Render::MaterialCOW &material, const std::
     emit(MaterialChange{material});
 }
 
-void SurfaceMesh::buildBVH() {}
+void SurfaceMesh::buildBVH() {
+    if (bvh)
+        bvh->clear();
+    else
+        bvh = std::make_unique<Utils::BVHTree>();
+    bvh->buildBVHTree(
+        index_faces.begin(), index_faces.end(),
+        [this](auto it) {
+            Utils::BVHPrimitive prim;
+            IndexFace &face = it->second;
+            prim.centroid.setZero();
+            std::unordered_set<VertexId> vids;
+            for (auto &tri : face.triangles) {
+                if (!vids.count(tri.a)) {
+                    vids.insert(tri.a);
+                    prim.aabb.Union(vertex(tri.a).position);
+                    prim.centroid += vertex(tri.a).position;
+                }
+                if (!vids.count(tri.b)) {
+                    vids.insert(tri.b);
+                    prim.aabb.Union(vertex(tri.b).position);
+                    prim.centroid += vertex(tri.b).position;
+                }
+                if (!vids.count(tri.c)) {
+                    vids.insert(tri.c);
+                    prim.aabb.Union(vertex(tri.c).position);
+                    prim.centroid += vertex(tri.c).position;
+                }
+            }
+            prim.centroid /= vids.size();
+            prim.ray_intersection = [face](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
+                /// TODO: add ray intersection of face
+            };
+            prim.region_selection = [face](Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
+                                           std::function<bool(Geometry::ShapeRelation)> filter) {
+                /// TODO: add region selection of face
+            };
+            return prim;
+        },
+        Utils::BVHTree::HLBVH);
+}
 
 void SurfaceMesh::buildBounds() {
     // build bounds with iterator
@@ -238,6 +288,61 @@ void SurfaceMesh::inferNormalFromPosition(bool flatten) {
             }
         }
     }
+}
+
+void SurfaceMesh::bindEvents() {
+    // bind events
+    addEventHandler<TransformUpdate>([this](const TransformUpdate &event) {
+        // update bounds
+        buildBounds();
+        // update center
+        _center.setZero();
+        for (auto &vert : mesh_topo.vertices()) {
+            _center += index_vertices[vert->vertex_id].position;
+        }
+        _center /= vertexNum();
+        std::cout << "center: " << _center.transpose() << std::endl;
+        // update bvh, but it's too heavy, disable now
+    });
+}
+
+void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
+    Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+    for (auto &vert : mesh_topo.vertices()) {
+        // change position
+        index_vertices[vert->vertex_id].position += world_offset;
+    }
+    emit(TransformUpdate{});
+}
+
+void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) {
+    for (auto &vert : mesh_topo.vertices()) {
+        auto &pos = index_vertices[vert->vertex_id].position;
+        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos).cwiseProduct(scale_factor);
+        index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
+    }
+    emit(TransformUpdate{});
+}
+
+void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) {
+    for (auto &vert : mesh_topo.vertices()) {
+        auto &pos = index_vertices[vert->vertex_id].position;
+        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
+        local_pos = rotation * local_pos;
+        index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
+    }
+    emit(TransformUpdate{});
+}
+
+void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) {
+    for (auto &vert : mesh_topo.vertices()) {
+        auto &pos = index_vertices[vert->vertex_id].position;
+        Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
+        Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
+        tmp_pos = trans * tmp_pos;
+        index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
+    }
+    emit(TransformUpdate{});
 }
 
 void SurfaceMesh::clear() {

@@ -150,6 +150,8 @@ struct MaterialRenderGroup {
     void addGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name);
     void removeGroup(Geometry::SurfaceMesh *mesh, const std::string &group_name);
 
+    void updateVertex(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid, const std::string &group_name);
+
     float transparency;
     Material *material;
     FaceRenderGroup static_group;

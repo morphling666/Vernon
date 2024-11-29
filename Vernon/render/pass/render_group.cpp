@@ -330,6 +330,15 @@ void MaterialRenderGroup::removeGroup(Geometry::SurfaceMesh *mesh, const std::st
     }
 }
 
+void MaterialRenderGroup::updateVertex(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid,
+                                       const std::string &group_name) {
+    if (mesh->isStaticMesh()) {
+        static_group.updateVertex(mesh, vid);
+    } else {
+        dynamic_group[mesh].updateVertex(mesh, vid);
+    }
+}
+
 MeshManager::MeshManager() {}
 
 void MeshManager::addObject(Object *obj) {
@@ -365,6 +374,11 @@ void MeshManager::addSurfaceMesh(Geometry::SurfaceMesh *mesh) {
     meshes.insert(mesh);
     // connect event
     connect<VertexUpdate>(mesh, this, [mesh, this](const VertexUpdate &event) { updateVertex(mesh, event.id); });
+    connect<TransformUpdate>(mesh, this, [mesh, this](const TransformUpdate &event) {
+        for (auto &vert : mesh->index_vertices) {
+            updateVertex(mesh, vert.first);
+        }
+    });
 }
 
 void MeshManager::removeSurfaceMesh(Geometry::SurfaceMesh *mesh) {
@@ -382,6 +396,15 @@ void MeshManager::removeSurfaceMesh(Geometry::SurfaceMesh *mesh) {
 
 void MeshManager::updateVertex(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid) {
     // update vertex
+    for (auto &group : mesh->materialGroup()) {
+        const Material *raw_mat = group.second.material.read();
+        auto id = group.second.material.id().value();
+        if (raw_mat->isTransparent()) {
+            transparent_groups[id].updateVertex(mesh, vid, group.first);
+        } else {
+            opaque_groups[id].updateVertex(mesh, vid, group.first);
+        }
+    }
 }
 
 } // namespace Render
