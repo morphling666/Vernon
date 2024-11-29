@@ -33,10 +33,19 @@ template <typename T, int DIM> struct ClosestPoint {
     Eigen::Vector<T, DIM> direction;
 };
 
-template <typename T, int DIM> struct Ray {
-    Eigen::Vector<T, DIM> getHitPos(T t) const { return position + t * direction; }
-    Eigen::Vector<T, DIM> position;
-    Eigen::Vector<T, DIM> direction;
+template <typename T, int DIM> class Ray {
+public:
+    Ray(Eigen::Vector<T, DIM> position, const Eigen::Vector<T, DIM> &direction)
+        : _position(std::move(position)), _direction(direction.normalized()) {}
+    Eigen::Vector<T, DIM> getHitPos(T t) const { return _position + t * _direction; }
+    Eigen::Vector<T, DIM> &position() { return _position; }
+    const Eigen::Vector<T, DIM> &position() const { return _position; }
+    void setDirection(const Eigen::Vector<T, DIM> &direction) { _direction = direction.normalized(); }
+    const Eigen::Vector<T, DIM> &direction() const { return _direction; }
+
+protected:
+    Eigen::Vector<T, DIM> _position;
+    Eigen::Vector<T, DIM> _direction;
 };
 
 template <typename T> using Ray2 = Ray<T, 2>;
