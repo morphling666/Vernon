@@ -10,8 +10,8 @@ namespace Vernon {
 namespace Utils {
 
 struct BVHPrimitive {
-    const Eigen::Vector3f *centroid;
-    Geometry::AxisAlignedBound3f *aabb;
+    Eigen::Vector3f centroid;
+    Geometry::AxisAlignedBound3f aabb;
     Geometry::RayIntersectFunction ray_intersection;
     Geometry::RegionSelectFunction region_selection;
 };
@@ -31,7 +31,7 @@ struct MortonCode {
         morton_code = (LeftShift3(v.z()) << 2) | (LeftShift3(v.y()) << 1) | LeftShift3(v.x());
     }
     uint32_t morton_code;
-    BVHPrimitive prim;
+    BVHPrimitive *prim;
 };
 
 enum BVHNodeType { LEAF_NODE, INTERIOR_NODE };
@@ -158,7 +158,7 @@ public:
         ++total_nodes;
         Geometry::AxisAlignedBound3f bound;
         for (int i = start; i < end; ++i) {
-            Geometry::AxisAlignedBound3f &box = *primitives[i].aabb;
+            Geometry::AxisAlignedBound3f &box = primitives[i].aabb;
             bound.Union(box);
         }
         BVHNode *node = new BVHNode();
@@ -177,21 +177,21 @@ public:
         } else {
             Geometry::AxisAlignedBound3f centroid_bound;
             for (int i = start; i < end; ++i) {
-                centroid_bound.Union(*primitives[i].centroid);
+                centroid_bound.Union(primitives[i].centroid);
             }
             int axis = centroid_bound.longestDim();
             int mid = (start + end) / 2;
             if (prim_size <= 4) {
                 std::nth_element(primitives.begin() + start, primitives.begin() + mid, primitives.begin() + end,
                                  [axis](const BVHPrimitive &a, const BVHPrimitive &b) {
-                                     return a.aabb->center()[axis] < b.aabb->center()[axis];
+                                     return a.aabb.center()[axis] < b.aabb.center()[axis];
                                  });
             } else {
                 mid = partitionWithSAH(start, end, centroid_bound, axis);
             }
             BVHNode *child[2] = {recursiveBuildBVHTree(start, mid, ordered_prim, ordered_prim_offset),
                                  recursiveBuildBVHTree(mid, end, ordered_prim, ordered_prim_offset)};
-            // std::cout<<"child0="<<child[0]<<",child1="<<child[1]<<std::endl;
+
             node->initInterior(axis, child[0], child[1]);
         }
         return node;
@@ -201,11 +201,11 @@ public:
         int bucket_count[bucket_num] = {0};
         Geometry::AxisAlignedBound3f bucket_bound[bucket_num];
         for (int i = start; i < end; ++i) {
-            int bucket_index = bucket_num * centroid_bound.normalization(*primitives[i].centroid)[axis];
+            int bucket_index = bucket_num * centroid_bound.normalization(primitives[i].centroid)[axis];
             if (bucket_index >= bucket_num)
                 bucket_index = bucket_num - 1;
             ++bucket_count[bucket_index];
-            bucket_bound[bucket_index].Union(*primitives[i].aabb);
+            bucket_bound[bucket_index].Union(primitives[i].aabb);
         }
         // Compute costs for splitting after each bucket
         constexpr int split_num = bucket_num - 1;
@@ -239,7 +239,7 @@ public:
         }
         auto mid_iter =
             std::partition(primitives.begin() + start, primitives.begin() + end, [&](const BVHPrimitive &bp) {
-                int bucket_index = bucket_num * centroid_bound.normalization(*bp.centroid)[axis];
+                int bucket_index = bucket_num * centroid_bound.normalization(bp.centroid)[axis];
                 if (bucket_index >= bucket_num)
                     bucket_index = bucket_num - 1;
                 return bucket_index <= min_bucket_index;
@@ -332,7 +332,7 @@ public:
         int prim_size = primitives.size();
         Geometry::AxisAlignedBound3f res;
         for (auto &primitive : primitives) {
-            res.Union(*primitive.aabb);
+            res.Union(primitive.aabb);
         }
         std::vector<MortonCode> mortons(prim_size);
         // multi-thread execute loop
@@ -345,9 +345,9 @@ public:
         // }
         Parallel::parallelFor(0, prim_size, [&](int i) {
             float morton_scale = 1024;
-            Eigen::Vector3f offset = res.normalization(*primitives[i].centroid);
+            Eigen::Vector3f offset = res.normalization(primitives[i].centroid);
             mortons[i].EncodeMorton3(offset * morton_scale);
-            mortons[i].prim = primitives[i];
+            mortons[i].prim = &primitives[i];
         });
         radixSort(mortons, 30, 6, [](auto it) { return it->morton_code; });
         std::vector<BVHTreelet> treelets;
@@ -392,8 +392,8 @@ public:
             Geometry::AxisAlignedBound3f box;
             int first_prim_offset = ordered_prim_offset.fetch_add(primitive_size);
             for (int i = 0; i < primitive_size; ++i) {
-                ordered_prims[first_prim_offset + i] = mortons[i].prim;
-                box.Union(*mortons[i].prim.aabb);
+                ordered_prims[first_prim_offset + i] = *mortons[i].prim;
+                box.Union(mortons[i].prim->aabb);
             }
             node->initLeaf(first_prim_offset, primitive_size, box);
             return node;
@@ -448,9 +448,9 @@ public:
             intersection.is_hit = false;
             return;
         }
-        // cout << "before primtives=" << node->primtives << endl;
+
         Geometry::RayIntersectionf res = node->box.rayIntersection(ray);
-        // cout << "atfer=" << res.first << ",t=" << res.second << endl;
+        // std::cout << "atfer=" << res.is_hit << ",t=" << res.t << std::endl;
         // node intersection
         if (!res.is_hit) {
             intersection.is_hit = false;

@@ -72,7 +72,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     //                                                                     sun_light, 2048, 2048);
     shadow_pass = scene->buildRenderPass<Render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
                                                                 scene->meshManager(), 2048, 2048);
-    forward_pass = scene->buildRenderPass<Render::ForwardPass>(scene->renderContext(), scene->meshManager(),
+    shading_pass = scene->buildRenderPass<Render::ForwardPass>(scene->renderContext(), scene->meshManager(),
                                                                shadow_pass->outputs()["light mvp"],
                                                                shadow_pass->outputs()["shadow map"]);
     // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
@@ -89,7 +89,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     };
     scene->addDependency(shadow_pass, cubemap_pass);
     // scene->addDependency(cubemap_pass, shading_pass);
-    scene->addDependency(cubemap_pass, forward_pass);
+    scene->addDependency(cubemap_pass, shading_pass);
 }
 
 void SceneSystem::fixedUpdate() {}
@@ -130,117 +130,31 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     // imgui ini config setup
     setupIniConfig(IniConfig{vernon_base_dir + "../applications/robot_simulator/imgui.ini"});
     // fsm setup
-    fsm.transition<MouseEvent>(
-           BaseState,
-           [this](const MouseEvent &event) {
-               if (event.buttons() == LeftButton) {
-                   if (event.modifiers() == ControlModifier) {
-                       if (event.action() == MousePress) {
-                           cur_cursor_pos = event.position();
-                           return BaseState;
-                       } else if (event.action() == MouseMove) {
-                           cameraFocusMove(event.position());
-                           return BaseState;
-                       } else if (event.action() == MouseRelease) {
-                           cur_cursor_pos = event.position();
-                           return BaseState;
-                       }
-                   } else if (event.modifiers() == NoModifier) {
-                       if (event.action() == MousePress) {
-                           cur_cursor_pos = event.position();
-                           // Utils::println("1");
-                           return BaseState;
-                       } else if (event.action() == MouseMove) {
-                           cameraRotateByFocus(event.position());
-                           // Utils::println("2");
-                           return BaseState;
-                       } else if (event.action() == MouseRelease) {
-                           cur_cursor_pos = event.position();
-                           return BaseState;
-                       }
-                   }
-               } else if (event.buttons() == RightButton) {
-                   if (event.modifiers() == ControlModifier) {
-                       // nothing
-                   } else if (event.modifiers() == NoModifier) {
-                       if (event.action() == MousePress) {
-                           cur_cursor_pos = event.position();
-                           if (menu)
-                               menu->close();
-                           menu = visual_window->addChildElement<PopupMenu>();
-                           menu->addItem("Vertex Mode")
-                               ->addEventHandler<TriggerEvent>(
-                                   [this](const TriggerEvent &event) { Utils::println("vertex mode"); });
-                           menu->addItem("Edge Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
-                               Utils::println("edge mode");
-                           });
-                           menu->addItem("Face Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
-                               Utils::println("face mode");
-                           });
-                           menu->addItem("Normal")->addEventHandler<TriggerEvent>(
-                               [this](const TriggerEvent &event) { Utils::println("normal mode"); });
-                           return BaseState;
-                       }
-                   }
-               } else {
-                   // No Button
-                   if (event.modifiers() == NoModifier) {
-                       return BaseState;
-                   }
-               }
-               return BaseState;
-           })
-        .transition<WheelEvent>(BaseState,
-                                [this](const WheelEvent &event) {
-                                    cameraViewScale(event.offset());
-                                    return BaseState;
-                                })
-        .transition<KeyboardEvent>(BaseState,
-                                   [this](const KeyboardEvent &event) {
-                                       if (event.action() == KeyPress) {
-                                           switch (event.key()) {
-                                           case Key_W:
-                                               cameraPositionMove(FORWARD);
-                                               break;
-                                           case Key_A:
-                                               cameraPositionMove(LEFT);
-                                               break;
-                                           case Key_S:
-                                               cameraPositionMove(BACKWARD);
-                                               break;
-                                           case Key_D:
-                                               cameraPositionMove(RIGHT);
-                                               break;
-                                           case Key_Q:
-                                               cameraPositionMove(UP);
-                                               break;
-                                           case Key_E:
-                                               cameraPositionMove(DOWN);
-                                               break;
-                                           case Key_Y:
-                                               simulatorBegin();
-                                               return InSimState;
-                                           default:
-                                               // VLogging.getLogger("Editor").VWarning("key {} not support",
-                                               // event.key());
-                                               break;
-                                           }
-                                       }
-                                       return BaseState;
-                                   })
-        .transition<KeyboardEvent>(InSimState, [this](const KeyboardEvent &event) {
-            if (event.action() == KeyPress) {
-                switch (event.key()) {
-                case Key_U:
-                    simulatorEnd();
-                    return BaseState;
-                default:
-                    // VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
-                    break;
-                }
+    // clang-format off
+    fsm.transition<MouseEvent>(BaseState, [this](const MouseEvent &event) {
+        // handle mouse event in base state
+        return mouseEventHandler(event);
+    }).transition<WheelEvent>(BaseState, [this](const WheelEvent &event) {
+        cameraViewScale(event.offset());
+        return BaseState;
+    }).transition<KeyboardEvent>(BaseState, [this](const KeyboardEvent &event) {
+        // handle keyboard event in base state
+        return keyboardEventHandler(event);
+    }).transition<KeyboardEvent>(InSimState, [this](const KeyboardEvent &event) {
+        if (event.action() == KeyPress) {
+            switch (event.key()) {
+            case Key_U:
+                simulatorEnd();
+                return BaseState;
+            default:
+                // VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
+                break;
             }
-            return InSimState;
-        });
+        }
+        return InSimState;
+    });
+    // clang-format on
+
     // create dock space
     UIElementHandle dock_space = buildDockSpace();
     // visualized window
@@ -311,7 +225,7 @@ void RobotSim::sceneSetup() {
     // loadObjectFile(vernon_base_dir + "assets/models/bunny.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
-    loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
 
     // setup window handler
     visual_window->addMouseEventHandler([this](const MouseEvent &event) { fsm.step<MouseEvent>(event); });
@@ -458,6 +372,161 @@ void RobotSim::updateHierarchy() {
     // }
 }
 
+RobotSimState RobotSim::mouseEventHandler(const MouseEvent &event) {
+    if (event.buttons() == LeftButton) {
+        if (event.modifiers() == ControlModifier) {
+            if (event.action() == MousePress) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            } else if (event.action() == MouseMove) {
+                cameraFocusMove(event.position());
+                return BaseState;
+            } else if (event.action() == MouseRelease) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            }
+        } else if (event.modifiers() == ShiftModifier) {
+            if (event.action() == MousePress) {
+                cur_cursor_pos = event.position();
+                addToSelectObject(event.position());
+                return BaseState;
+            } else if (event.action() == MouseMove) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            } else if (event.action() == MouseRelease) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            }
+        } else {
+            // select object
+            if (event.action() == MousePress) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            } else if (event.action() == MouseMove) {
+                // nothing
+                selectObject(event.position());
+                return BaseState;
+            } else if (event.action() == MouseRelease) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            }
+        }
+    } else if (event.buttons() == RightButton) {
+        if (event.modifiers() == ControlModifier) {
+            // nothing
+        } else if (event.modifiers() == NoModifier) {
+            if (event.action() == MousePress) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            } else if (event.action() == MouseMove) {
+                cameraRotateByFocus(event.position());
+                return BaseState;
+            } else if (event.action() == MouseRelease) {
+                cur_cursor_pos = event.position();
+                return BaseState;
+            }
+        }
+    } else {
+        // No Button
+        if (event.modifiers() == NoModifier) {
+            return BaseState;
+        }
+    }
+    return BaseState;
+}
+
+RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
+    if (event.action() == KeyPress) {
+        switch (event.key()) {
+        case Key_W:
+            cameraPositionMove(FORWARD);
+            break;
+        case Key_A:
+            cameraPositionMove(LEFT);
+            break;
+        case Key_S:
+            cameraPositionMove(BACKWARD);
+            break;
+        case Key_D:
+            cameraPositionMove(RIGHT);
+            break;
+        case Key_Q:
+            cameraPositionMove(UP);
+            break;
+        case Key_E:
+            cameraPositionMove(DOWN);
+            break;
+        case Key_Y:
+            simulatorBegin();
+            return InSimState;
+        case Key_Space:
+            openOptionMenu();
+            break;
+        default:
+            // VLogging.getLogger("Editor").VWarning("key {} not support",
+            // event.key());
+            break;
+        }
+    } else if (event.action() == KeyRelease) {
+        switch (event.key()) {
+        case Key_Space:
+            closeOptionMenu();
+            break;
+        default:
+            break;
+        }
+    }
+    return BaseState;
+}
+
+void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
+    // auto &camera = scene->getActiveCamera();
+    // Eigen::Vector3f ndc_pos;
+    // ndc_pos.x() = (screen_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
+    // ndc_pos.y() = -(screen_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
+    // ndc_pos.z() = 1.0f;
+    // Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
+    // Eigen::Vector3f dir = (position - camera->position()).normalized();
+
+    // Geometry::Ray3f ray{camera->position(), dir};
+    // if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
+    //     ray.position = position - camera->zFar() * camera->direction();
+    //     ray.direction = camera->direction();
+    // }
+
+    // ObjectIntersection intersection;
+    // scene->rayIntersect(ray, intersection);
+    // // clear selected group
+    // selected_objects.clear();
+    // if (intersection.is_hit) {
+    //     // add to selected group
+    //     selected_objects.insert(intersection.object);
+    // }
+}
+
+void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
+    // auto &camera = scene->getActiveCamera();
+    // Eigen::Vector3f ndc_pos;
+    // ndc_pos.x() = (screen_pos.x() - (visual_window->width() >> 1)) / (visual_window->width() >> 1);
+    // ndc_pos.y() = -(screen_pos.y() - (visual_window->height() >> 1)) / (visual_window->height() >> 1);
+    // ndc_pos.z() = 1.0f;
+    // Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
+    // Eigen::Vector3f dir = (position - camera->position()).normalized();
+
+    // Geometry::Ray3f ray{camera->position(), dir};
+    // if (camera->type() == CameraType::ORTHOGRAPHIC_TYPE) {
+    //     ray.position = position - camera->zFar() * camera->direction();
+    //     ray.direction = camera->direction();
+    // }
+
+    // ObjectIntersection intersection;
+    // scene->rayIntersect(ray, intersection);
+    // if (intersection.is_hit) {
+    //     // append to selected group
+    //     selected_objects.insert(intersection.object);
+    // }
+}
+
 void RobotSim::cameraPositionMove(Direction dir) {
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     float move_rate = 0.01;
@@ -565,6 +634,29 @@ void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
             camera->NDCSpaceToWorldSpace(cur_ndc_pos) - camera->NDCSpaceToWorldSpace(prev_ndc_pos);
         camera->rotatePositionByFocus(world_offset);
     }
+}
+
+void RobotSim::openOptionMenu() {
+    /// TODO: open popup menu
+    // if (menu) {
+    //     menu->close();
+    // }
+    // menu = visual_window->addChildElement<PopupMenu>();
+    // menu->addItem("Vertex Mode")
+    //     ->addEventHandler<TriggerEvent>(
+    //         [this](const TriggerEvent &event) { Utils::println("vertex mode"); });
+    // menu->addItem("Edge Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
+    //     Utils::println("edge mode");
+    // });
+    // menu->addItem("Face Mode")->addEventHandler<TriggerEvent>([this](const TriggerEvent &event) {
+    //     Utils::println("face mode");
+    // });
+    // menu->addItem("Normal")->addEventHandler<TriggerEvent>(
+    //     [this](const TriggerEvent &event) { Utils::println("normal mode"); });
+}
+
+void RobotSim::closeOptionMenu() {
+    /// TODO: close popup menu
 }
 
 void RobotSim::simulatorBegin() { simulation_system->simulatorBegin(); }

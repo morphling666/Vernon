@@ -99,9 +99,9 @@ public:
         Box<T, DIM>::_size = max_vertex - min_vertex;
     }
     /// \brief build bound directly with min and max vertex
-    void buildBound(const Eigen::Vector<T, DIM> &min_v, const Eigen::Vector<T, DIM> &max_v) {
-        min_vertex = min_v;
-        max_vertex = max_v;
+    void buildBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v) {
+        min_vertex = std::move(min_v);
+        max_vertex = std::move(max_v);
         Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
         Box<T, DIM>::_size = max_vertex - min_vertex;
     }
@@ -146,37 +146,39 @@ public:
     Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
         Eigen::Vector<T, DIM> offset = point - min_vertex;
         T epsilon = 1e-8;
-        for (int i = 0; i < DIM; ++i)
-            offset(i) /= (max_vertex(i) - min_vertex(i) + epsilon);
+        for (int i = 0; i < DIM; ++i) {
+            // avoid divide by zero
+            offset(i) /= (length(i) + epsilon);
+        }
         return offset;
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point) const { return Box<T, DIM>::contain(point); }
+    bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const { return Box<T, DIM>::contain(point); }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
         T lowt = 0;
         T t;
         bool hit = false;
         Eigen::Vector<T, DIM> hitpoint;
 
-        if (inBound(ray.position)) {
+        if (inBound(ray.position())) {
             return RayIntersection<T>{true, 0};
         }
         for (int i = 0; i < DIM; ++i) {
-            if (ray.position(i) <= min_vertex(i) && ray.direction(i) > 0) {
-                t = (min_vertex(i) - ray.position(i)) / ray.direction(i);
+            if (ray.position()(i) <= min_vertex(i) && ray.direction()(i) > 0) {
+                t = (min_vertex(i) - ray.position()(i)) / ray.direction()(i);
                 if (t >= 0) {
                     // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position + ray.direction * t;
+                    hitpoint = ray.position() + ray.direction() * t;
                     if (inBound(hitpoint) && (!hit || t < lowt)) {
                         hit = true;
                         lowt = t;
                     }
                 }
             }
-            if (ray.position(i) >= max_vertex(i) && ray.direction(i) < 0) {
-                t = (max_vertex(i) - ray.position(i)) / ray.direction(i);
+            if (ray.position()(i) >= max_vertex(i) && ray.direction()(i) < 0) {
+                t = (max_vertex(i) - ray.position()(i)) / ray.direction()(i);
                 if (t >= 0) {
                     // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position + ray.direction * t;
+                    hitpoint = ray.position() + ray.direction() * t;
                     if (inBound(hitpoint) && (!hit || t < lowt)) {
                         hit = true;
                         lowt = t;
@@ -260,7 +262,7 @@ public:
     void Union(const SphereBound &sbb) {
         if (!sbb.valid())
             return;
-        if (Sphere<T, DIM>::_radius < 0) {
+        if (!valid()) {
             // not initialized
             *this = sbb;
         } else {
@@ -287,13 +289,15 @@ public:
             }
         }
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point) const { return Sphere<T, DIM>::contain(point); }
+    bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
+        return Sphere<T, DIM>::contain(point, tolerance);
+    }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
-        if (inBound(ray.position)) {
+        if (inBound(ray.position())) {
             return RayIntersection<T>{true, 0};
         }
-        Eigen::Vector<T, DIM> center_to_pos = Sphere<T, DIM>::_center - ray.position;
-        T projection_len = center_to_pos.dot(ray.direction);
+        Eigen::Vector<T, DIM> center_to_pos = Sphere<T, DIM>::_center - ray.position();
+        T projection_len = center_to_pos.dot(ray.direction());
         T dist_square = center_to_pos.squaredNorm() - projection_len * projection_len;
         if (dist_square < Sphere<T, DIM>::_radius * Sphere<T, DIM>::_radius) {
             T t = projection_len - std::sqrt(Sphere<T, DIM>::_radius * Sphere<T, DIM>::_radius - dist_square);

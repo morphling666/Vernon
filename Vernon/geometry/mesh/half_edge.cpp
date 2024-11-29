@@ -195,13 +195,13 @@ void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::RayInte
         Eigen::Vector3f v2 = vertices[i + 1]->position;
         Eigen::Vector3f e1 = v1 - v0;
         Eigen::Vector3f e2 = v2 - v0;
-        Eigen::Vector3f P = ray.direction.cross(e2);
+        Eigen::Vector3f P = ray.direction().cross(e2);
         Eigen::Vector3f T;
         float det = P.dot(e1);
         if (det > 0)
-            T = ray.position - v0;
+            T = ray.position() - v0;
         else {
-            T = v0 - ray.position;
+            T = v0 - ray.position();
             det = -det;
         }
         if (det < 1e-10) {
@@ -212,7 +212,7 @@ void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::RayInte
         if (u < 0.0 || u > det)
             continue;
         Eigen::Vector3f Q = T.cross(e1);
-        float v = ray.direction.dot(Q);
+        float v = ray.direction().dot(Q);
         // cout<<"v = "<<u<<endl;
         if (v < 0.0 || u + v > det)
             continue;

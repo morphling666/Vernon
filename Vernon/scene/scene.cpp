@@ -21,7 +21,7 @@ float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ge
 }
 
 float BRDF::computeDiffuse(Eigen::Vector3f &normal, Geometry::Ray3f &ray) {
-    float diffuse = ray.direction.dot(normal);
+    float diffuse = ray.direction().dot(normal);
     if (diffuse < 0.0)
         return 0.0;
     //    Intersection sect = scene->rayIntersect(ray);
@@ -91,8 +91,8 @@ void Scene::bvhRebuild() {
         [](auto it) {
             Utils::BVHPrimitive prim;
             std::shared_ptr<Object> &obj = *it;
-            prim.aabb = &(obj->axisAlignBoundBox());
-            prim.centroid = &(obj->center());
+            prim.aabb = obj->axisAlignBoundBox();
+            prim.centroid = obj->center();
             prim.ray_intersection = [obj](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
                 obj->rayIntersection(ray, intersection);
             };

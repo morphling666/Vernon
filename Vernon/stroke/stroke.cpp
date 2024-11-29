@@ -162,11 +162,11 @@ void Stroke::strokeDisplay() {
     if (mesh) {
         Vector3f position = scene->NDCSpaceToWorldSpace(screen_pos);
         Vector3f dir = (position - camera->position()).normalized();
-        Geometry::Ray3f ray{camera->position(), dir};
+        Geometry::Ray3f ray(camera->position(), dir);
         mesh->rayIntersection(ray, intersect);
         if (intersect.is_hit) {
             radius = 0.1;
-            centroid = ray.position + intersect.t * ray.direction;
+            centroid = ray.position() + intersect.t * ray.direction();
             coord.n = mesh->getFaces()[intersect.face_id]->normal;
             Utils::SampleAlgorithm::LocalBasis(coord.n, coord.e1, coord.e2);
         }
@@ -324,11 +324,11 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f position = scene->NDCSpaceToWorldSpace(Vector3f(p.x(), p.y(), 1.0f));
             Vector3f dir = (position - camera->position()).normalized();
 
-            Geometry::Ray3f ray{camera->position(), dir};
+            Geometry::Ray3f ray(camera->position(), dir);
             Geometry::FaceRayIntersection intersect;
             mesh->rayIntersection(ray, intersect);
             if (intersect.is_hit) {
-                mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
+                mesh_points.emplace_back(ray.position() + intersect.t * ray.direction());
                 mesh_faces.insert(intersect.face_id);
                 stroke_face_index.emplace_back(intersect.face_id);
             }
@@ -426,13 +426,13 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f position = scene->NDCSpaceToWorldSpace(Eigen::Vector3f(p.x(), p.y(), 1.0f));
             Vector3f dir = (position - camera->position()).normalized();
 
-            Geometry::Ray3f ray{camera->position(), dir};
+            Geometry::Ray3f ray(camera->position(), dir);
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
             Geometry::FaceRayIntersection intersect;
             mesh->rayIntersection(ray, intersect);
             if (intersect.is_hit) {
-                mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
+                mesh_points.emplace_back(ray.position() + intersect.t * ray.direction());
                 mesh_faces.insert(intersect.face_id);
                 stroke_face_index.emplace_back(intersect.face_id);
             }

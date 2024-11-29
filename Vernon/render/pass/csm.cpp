@@ -82,7 +82,9 @@ void CascadedShadowMapPass::render() {
         _framebuffer.bind();
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         shader.shaderBind();
+        Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
         shader.SetUniformLocation(light_VP[i].data(), MATRIX4x4, 1, "lightMVP");
+        shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
         mesh_pass->renderShadowMap();
 
         shader.shaderRelease();

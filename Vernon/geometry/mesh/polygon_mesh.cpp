@@ -140,7 +140,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersecti
         e_res->primitive = nullptr;
         e_res->edge_id = 0;
         if (mesh_inter.is_hit) {
-            Eigen::Vector3f hit_pos = ray.position + mesh_inter.t * ray.direction;
+            Eigen::Vector3f hit_pos = ray.position() + mesh_inter.t * ray.direction();
             float min_dist = std::numeric_limits<float>::max();
             std::pair<int, int> id{-1, -1};
             int vertex_size = faces_index[mesh_inter.face_id].size();
@@ -168,7 +168,7 @@ void PolygonMesh::rayIntersection(const Ray3f &ray, RayIntersectionf &intersecti
         v_res->primitive = nullptr;
         v_res->vertex_id = -1;
         if (mesh_inter.is_hit) {
-            Eigen::Vector3f hit_pos = ray.position + mesh_inter.t * ray.direction;
+            Eigen::Vector3f hit_pos = ray.position() + mesh_inter.t * ray.direction();
             float min_dist = std::numeric_limits<float>::max();
             int id = -1;
             for (auto &v_id : faces_index[mesh_inter.face_id]) {
@@ -356,8 +356,8 @@ void PolygonMesh::buildHierachyBoundBox() {
         [](auto it) {
             Utils::BVHPrimitive prim;
             HalfEdgeFace *face = it->second;
-            prim.aabb = &face->axisAlignBoundBox();
-            prim.centroid = &face->center;
+            prim.aabb = face->axisAlignBoundBox();
+            prim.centroid = face->center;
             prim.ray_intersection = [face](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
                 face->rayIntersection(ray, intersection);
             };

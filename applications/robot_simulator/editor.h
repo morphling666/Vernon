@@ -27,7 +27,7 @@ public:
     void update() override;
     Scene *getScene() { return scene.get(); }
     Render::ShadowMapPass *shadow_pass;
-    Render::ForwardPass *forward_pass;
+    Render::ForwardPass *shading_pass;
 
 private:
     std::unique_ptr<Scene> scene;
@@ -80,10 +80,19 @@ private:
                                  const std::string &link);
     void recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<TreeNode> &parent_node);
     void updateHierarchy();
+    /// \brief base state handler
+    RobotSimState mouseEventHandler(const MouseEvent &event);
+    RobotSimState keyboardEventHandler(const KeyboardEvent &event);
+
+    void selectObject(const Eigen::Vector2f &screen_pos);
+    void addToSelectObject(const Eigen::Vector2f &screen_pos);
+
     void cameraPositionMove(Direction dir);
     void cameraFocusMove(const Eigen::Vector2f &screen_pos);
     void cameraViewScale(const Eigen::Vector2f &delta);
     void cameraRotateByFocus(const Eigen::Vector2f &screen_pos);
+    void openOptionMenu();
+    void closeOptionMenu();
     void simulatorBegin();
     void simulatorEnd();
 
@@ -100,6 +109,8 @@ private:
 
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
+
+    std::unordered_set<Object *> selected_objects;
 };
 
 } // namespace Vernon
