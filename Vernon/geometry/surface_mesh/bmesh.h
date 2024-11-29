@@ -486,7 +486,7 @@ public:
         }
         return true;
     }
-    const std::vector<std::unique_ptr<BMeshVertex>> &vertics() const { return _vertex_data; }
+    const std::vector<std::unique_ptr<BMeshVertex>> &vertices() const { return _vertex_data; }
     const BMeshVertex *vertex(VertexId id) const {
         if (vid_to_offset.count(id)) {
             return _vertex_data.at(vid_to_offset.at(id)).get();

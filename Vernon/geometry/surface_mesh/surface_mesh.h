@@ -139,13 +139,20 @@ public:
 protected:
     /// \brief convert n-polygon to triangle faces
     void triangulate(FaceId id);
+    void bindEvents();
+
+    // transform model
+    void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
+    void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
+    void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
 
 private:
     // id manager, data will be add to lod buffers
     IDManager vertex_id_manager;
     IDManager face_id_manager;
 
-    Eigen::Vector3f _center;
+    Eigen::Vector3f _center{0, 0, 0};
     // vertex data
     std::unordered_map<VertexId, IndexVertex> index_vertices;
     // face data
@@ -155,9 +162,9 @@ private:
     // topo information
     BMesh mesh_topo;
     // bvh
-    // Utils::BVHTree bvh;
+    std::unique_ptr<Utils::BVHTree> bvh;
     // static mesh have no skin data
-    bool _static_mesh;
+    bool _static_mesh{true};
 };
 
 } // namespace Geometry
