@@ -44,40 +44,35 @@ void Robot::setStateVector(const Eigen::VectorXd &x) {
 
 void Robot::setJointForce(const Eigen::VectorXd &tau) { multibody->generalizedForce() = tau; }
 
-// using RobotArche = ECS::ArcheType<Configuration, PhysicsEngine::Kinematics::Skeleton, PhysicsEngine::MultiBody>;
+// new implement
 
-// ECS::Entity RobotSystem::addRobot(const std::string &filename) {
-//     Robotics::URDFLoader loader(filename);
-//     ECS::Entity robot = _manager->createEntity<RobotArche>();
-//     PhysicsEngine::Kinematics::Skeleton &skeleton =
-//     _manager->getComponent<PhysicsEngine::Kinematics::Skeleton>(robot); loader >> skeleton; int dof =
-//     skeleton.degreeOfFreedom(); PhysicsEngine::MultiBody &multibody =
-//     _manager->getComponent<PhysicsEngine::MultiBody>(robot); multibody.setSkeleton(&skeleton);
-//     _manager->getComponent<Robotics::Configuration>(robot).state_vector.resize(dof);
-//     _manager->getComponent<Robotics::Configuration>(robot).state_vector.setZero();
-//     Eigen::VectorXf x(2 * dof);
-//     x.setZero();
-//     // x(1) = PI / 3;
-//     x(2) = -PI / 24;
-//     x(3) = PI / 12;
-//     setStateVector(robot, x);
-//     return robot;
-// }
+RobotNew::RobotNew(std::string name) : ObjectGroup(std::move(name)) {}
 
-// void RobotSystem::setStateVector(ECS::Entity robot, const Eigen::VectorXf &x) {
-//     PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
-//     int dof = multibody.skeleton()->degreeOfFreedom();
-//     multibody.jointPosition() = x.block(0, 0, dof, 1);
-//     multibody.jointVelocity() = x.block(dof, 0, dof, 1);
-//     multibody.updateConfiguration(x.block(0, 0, dof, 1));
-//     multibody.initializeState();
-// }
+void RobotNew::addLink(const std::shared_ptr<Kinematics::Link> &link) {
+    packIntoGroup(link);
+    _skeleton.addLink(link);
+}
 
-// void RobotSystem::setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau) {
-//     PhysicsEngine::MultiBody &multibody = _manager->getComponent<PhysicsEngine::MultiBody>(robot);
-//     int dof = multibody.skeleton()->degreeOfFreedom();
-//     multibody.jointForce() = tau;
-// }
+void RobotNew::addJoint(const std::shared_ptr<Kinematics::Joint> &joint) {
+    packIntoGroup(joint);
+    _skeleton.addJoint(joint);
+}
+
+void RobotNew::build() {
+    _skeleton.finalize();
+    state_vector.resize(_skeleton.degreeOfFreedom());
+    state_vector.setZero();
+    Eigen::VectorXd x(2 * _skeleton.degreeOfFreedom());
+    x.setZero();
+    setStateVector(x);
+}
+
+void RobotNew::setStateVector(const Eigen::VectorXd &x) {
+    int dof = _skeleton.degreeOfFreedom();
+    // multibody->generalizedPosition() = x.segment(0, dof);
+    // multibody->generalizedVelocity() = x.segment(dof, dof);
+    // multibody->initializeState();
+}
 
 } // namespace Robotics
 } // namespace Vernon

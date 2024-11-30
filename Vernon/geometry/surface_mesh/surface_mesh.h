@@ -3,7 +3,6 @@
 
 #include "bmesh.h"
 #include "geometry/primitive.h"
-#include "lod.h"
 #include "render/material/material.h"
 #include "utils/bvh.h"
 

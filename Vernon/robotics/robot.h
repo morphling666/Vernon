@@ -4,18 +4,14 @@
 
 // #include "arch/ecs/system.h"
 #include "physics_engine/multibody.h"
+using namespace Vernon::PhysicsEngine;
+
 namespace Vernon {
 
 class Scene;
 
 namespace Robotics {
 
-struct Configuration {
-    // [q, q_dot]
-    Eigen::VectorXd state_vector;
-    // [tau] general force
-    Eigen::VectorXd input_vector;
-};
 class Controller;
 class Robot {
 public:
@@ -41,13 +37,23 @@ protected:
     std::shared_ptr<Controller> _controller;
 };
 
-// class RobotSystem : public ECS::System {
-// public:
-//     RobotSystem(ECS::EntityManager *manager = nullptr) : ECS::System(manager) {}
-//     ECS::Entity addRobot(const std::string &filename);
-//     void setStateVector(ECS::Entity robot, const Eigen::VectorXf &x);
-//     void setJointForce(ECS::Entity robot, const Eigen::VectorXf &tau);
-// };
+/// \brief robot
+class RobotNew : public ObjectGroup {
+public:
+    RobotNew(std::string name);
+
+    int degreeOfFreedom() const { return _skeleton.degreeOfFreedom(); }
+
+    void addLink(const std::shared_ptr<Kinematics::Link> &link);
+    void addJoint(const std::shared_ptr<Kinematics::Joint> &joint);
+    void build();
+
+    void setStateVector(const Eigen::VectorXd &x);
+
+private:
+    Eigen::VectorXd state_vector;
+    Kinematics::Skeleton _skeleton;
+};
 
 } // namespace Robotics
 } // namespace Vernon

@@ -83,7 +83,8 @@ protected:
 
 class ObjectGroup : public Geometry::Primitive {
 public:
-    ObjectGroup() : Geometry::Primitive() {}
+    ObjectGroup(std::string name = "") : Geometry::Primitive(std::move(name)) {}
+    const std::unordered_set<std::shared_ptr<Object>> &objects() const { return _objects; }
     void packIntoGroup(const std::shared_ptr<Object> &obj);
     void unpackFromGroup(const std::shared_ptr<Object> &obj);
     void unpack();

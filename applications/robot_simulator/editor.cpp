@@ -219,9 +219,9 @@ void RobotSim::sceneSetup() {
     simulation_system->setScene(scene);
 
     loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
-    loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
     // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
-    loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
+    // loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/bunny.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
@@ -352,7 +352,7 @@ void RobotSim::recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<
 void RobotSim::updateHierarchy() {
     // clear chidlren nodes
     treeview->clear();
-    for (auto &obj : scene->rootObjects()) {
+    for (auto &obj : scene->getObjects()) {
         std::shared_ptr<TreeNode> node = treeview->root()->addNode(obj->name());
         recursiveBuildHierarchy(obj.get(), node);
     }
