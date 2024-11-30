@@ -30,7 +30,7 @@ std::vector<Eigen::Vector3f> &Curve::cubicSpineFit() {
         return interpolation_points;
     }
     std::vector<float> stride(sample_size, 0.0f);
-    ComputeStride(stride, Chordal);
+    ComputeStride(stride, CurveStrideMode::Chordal);
     CubicSplineCurve(stride);
     return interpolation_points;
 }
@@ -57,43 +57,43 @@ void Curve::draw(int idx, vector<GLfloat> &point, int mode) {
     VernonOpenGLBackend.glDeleteBuffers(1, &VBO);
 }
 
-void Curve::draw(int mode, int submode, int method) {
+void Curve::draw(CurveFitMode mode, CurveStrideMode submode, CurveFitMethod method) {
     int n = ControlPoint.size() / 3;
     int m = n / 2 + 1;
     draw(n, ControlPoint, GL_POINTS);
     switch (mode) {
-    case PolynomialMode:
+    case CurveFitMode::PolynomialMode:
         Polynomial(n);
         break;
-    case GaussMode:
+    case CurveFitMode::GaussMode:
         Gauss(n);
         break;
-    case LeastSquaresMethodMode:
+    case CurveFitMode::LeastSquaresMethodMode:
         LeastSquaresMethod(n, m);
         break;
-    case RidgeRegressionMode:
+    case CurveFitMode::RidgeRegressionMode:
         RidgeRegression(n, m);
         break;
-    case SingleParameterMode:
+    case CurveFitMode::SingleParameterMode:
         SingleParameter(n, submode, method);
         break;
-    case Bezier:
+    case CurveFitMode::Bezier:
         BezierCurve(n);
         break;
-    case Chaikin:
-        ChaikinMethod(n, submode, method);
+    case CurveFitMode::Chaikin:
+        ChaikinMethod(n, static_cast<ChaikinPower>(submode), static_cast<int>(method));
         break;
-    case InterSubvision:
+    case CurveFitMode::InterSubvision:
         InterpolationSubvision(n, 1.0 / 16, 4);
         break;
     default:
-        cerr << "Unsupported Mode: " << mode << endl;
+        std::cerr << "Unsupported Mode: " << static_cast<int>(mode) << std::endl;
         break;
     }
     InterpolationPoint.clear();
 }
 
-void Curve::ComputeStride(std::vector<float> &t, int mode) {
+void Curve::ComputeStride(std::vector<float> &t, CurveStrideMode mode) {
     std::vector<float> dist;
     int n = t.size();
     float total_len = 0.0f;
@@ -101,9 +101,9 @@ void Curve::ComputeStride(std::vector<float> &t, int mode) {
         float delta_x = ControlPoint[3 * i] - ControlPoint[3 * (i - 1)];
         float delta_y = ControlPoint[3 * i + 1] - ControlPoint[3 * (i - 1) + 1];
         float distance = 1.0f / (n - 1);
-        if (mode == Chordal)
+        if (mode == CurveStrideMode::Chordal)
             distance = sqrt(delta_x * delta_x + delta_y * delta_y);
-        else if (mode == Centripetal)
+        else if (mode == CurveStrideMode::Centripetal)
             distance = pow(delta_x * delta_x + delta_y * delta_y, 0.25);
         total_len += distance;
         dist.push_back(distance);
@@ -220,11 +220,11 @@ void Curve::NormalCurve(int n, vector<float> &stride) {
         draw(101, InterpolationPoint, GL_LINE_STRIP);
     }
 }
-void Curve::SingleParameter(int n, int mode, int method) {
+void Curve::SingleParameter(int n, CurveStrideMode mode, CurveFitMethod method) {
     std::vector<float> stride(n, 0.0f);
     ComputeStride(stride, mode);
     switch (method) {
-    case CubicSpline:
+    case CurveFitMethod::CubicSpline:
         CubicSplineCurve(stride);
         break;
     default:
@@ -419,9 +419,9 @@ void Curve::BezierCurve(int n) {
     }
 }
 
-static Eigen::MatrixXf getSubdivisionMat(int row, int power) {
+static Eigen::MatrixXf getSubdivisionMat(int row, ChaikinPower power) {
     Eigen::MatrixXf mat_transform;
-    if (power == SquareChaikin) {
+    if (power == ChaikinPower::SquareChaikin) {
         mat_transform.resize((row << 1) - 2, row);
         for (int i = 0; i < (row << 1) - 2; ++i) {
             for (int j = 0; j < row; ++j) {
@@ -437,7 +437,7 @@ static Eigen::MatrixXf getSubdivisionMat(int row, int power) {
                     mat_transform(i, j) = 0.0;
             }
         }
-    } else if (power == CubicChaikin) {
+    } else if (power == ChaikinPower::CubicChaikin) {
         mat_transform.resize((row << 1) - 3, row);
         for (int i = 0; i < (row << 1) - 3; ++i) {
             for (int j = 0; j < row; ++j) {
@@ -459,8 +459,8 @@ static Eigen::MatrixXf getSubdivisionMat(int row, int power) {
     return mat_transform;
 }
 
-void Curve::ChaikinMethod(int n, int power, int level) {
-    if ((power == SquareChaikin && n > 1) || (power == CubicChaikin && n > 2)) {
+void Curve::ChaikinMethod(int n, ChaikinPower power, int level) {
+    if ((power == ChaikinPower::SquareChaikin && n > 1) || (power == ChaikinPower::CubicChaikin && n > 2)) {
         Eigen::MatrixXf mat_p0(n, 3);
         for (int i = 0; i < n; ++i) {
             mat_p0(i, 0) = ControlPoint[3 * i];
@@ -470,15 +470,15 @@ void Curve::ChaikinMethod(int n, int power, int level) {
         int row = n;
         for (int k = 0; k < level; ++k) {
             Eigen::MatrixXf mat_p1;
-            if (power == SquareChaikin)
+            if (power == ChaikinPower::SquareChaikin)
                 mat_p1.resize((row << 1) - 2, 3);
-            else if (power == CubicChaikin)
+            else if (power == ChaikinPower::CubicChaikin)
                 mat_p1.resize((row << 1) - 3, 3);
             Eigen::MatrixXf mat_transform = getSubdivisionMat(row, power);
             mat_p1 = mat_transform * mat_p0;
-            if (power == SquareChaikin)
+            if (power == ChaikinPower::SquareChaikin)
                 row = (row << 1) - 2;
-            else if (power == CubicChaikin)
+            else if (power == ChaikinPower::CubicChaikin)
                 row = (row << 1) - 3;
             if (k == level - 1) {
                 for (int i = 0; i < row; ++i) {

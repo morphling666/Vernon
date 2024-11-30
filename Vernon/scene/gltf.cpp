@@ -727,15 +727,15 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
                 if (samplers[j].isMember("output")) {
                     as.output = stoi(samplers[j]["output"].asString());
                 }
-                as.interpolation = LINEAR;
+                as.interpolation = InterpolationType::Linear;
                 if (samplers[j].isMember("interpolation")) {
                     string interpolation = samplers[j]["interpolation"].asString();
                     if (interpolation == "LINEAR")
-                        as.interpolation = LINEAR;
+                        as.interpolation = InterpolationType::Linear;
                     else if (interpolation == "CUBICSPLINE")
-                        as.interpolation = CUBICSPLINE;
+                        as.interpolation = InterpolationType::CubicSpline;
                     else if (interpolation == "STEP")
-                        as.interpolation = STEP;
+                        as.interpolation = InterpolationType::Step;
                 }
                 ga.samplers.emplace_back(as);
             }
@@ -1389,11 +1389,11 @@ void GLTF::addToScene(Scene *sc) {
             gltfKeyFrame[sampler_idx].node = node_idx;
             timestamp = gltfKeyFrame[sampler_idx].timeStamp;
             if (path == "translation") {
-                gltfKeyFrame[sampler_idx].type = TRANSLATION;
+                gltfKeyFrame[sampler_idx].type = TransformType::Translation;
             } else if (path == "scale") {
-                gltfKeyFrame[sampler_idx].type = SCALE;
+                gltfKeyFrame[sampler_idx].type = TransformType::Scale;
             } else if (path == "rotation") {
-                gltfKeyFrame[sampler_idx].type = ROTATION;
+                gltfKeyFrame[sampler_idx].type = TransformType::Rotation;
             }
             // int k = timestamp.size();
             // for(int dd = 0; dd < k; ++dd) {

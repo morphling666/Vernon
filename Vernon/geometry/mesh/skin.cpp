@@ -88,13 +88,13 @@ void Joint::setRotation(const Eigen::Matrix4f &r) { rotation = r; }
 
 void Joint::setTransform(const Eigen::Matrix4f &trans, TransformType type) {
     switch (type) {
-    case ROTATION:
+    case TransformType::Translation:
         rotation = trans;
         break;
-    case SCALE:
+    case TransformType::Scale:
         scale = trans;
         break;
-    case TRANSLATION:
+    case TransformType::Rotation:
         translation = trans;
         break;
     default:
@@ -138,12 +138,7 @@ void Skeleton::deleteJoint(Joint *joint) {
 
 void Skeleton::buildHeirachy() {}
 
-void Skeleton::printHierarchy() { printf("print\n"); }
-
-void Skeleton::set_skeleton(Joint *node) {
-    node->parent = NULL;
-    printf("chilren number=%lu\n", node->children.size());
-}
+void Skeleton::set_skeleton(Joint *node) { node->parent = NULL; }
 
 void Skeleton::calcBindPosMatrix(Joint *joint) {}
 

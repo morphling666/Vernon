@@ -172,7 +172,7 @@ struct AnimationChannel {
 
 struct AnimationSampler {
     int input;
-    InterpolationType interpolation = LINEAR;
+    InterpolationType interpolation{InterpolationType::Linear};
     int output;
 };
 

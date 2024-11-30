@@ -124,7 +124,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/capsule_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/bmesh.h
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/lod.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/box_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/surface_mesh.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/ddg/simplicial_complex.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/geometry.hpp
@@ -176,7 +176,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/voronoi.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/AVL.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/voronoi/delaunay3D.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/lod.cpp
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/box_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/surface_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/geometry/surface_mesh/capsule_mesh.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/render/shader.h

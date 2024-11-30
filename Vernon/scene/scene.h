@@ -35,54 +35,31 @@ public:
     void serialize(BinarySerializer &s);
     // restore scene
     void deserialize(BinaryDeserializer &s);
-    // object related functions
-    ObjectId addObject(const std::shared_ptr<Object> &object);
-    std::optional<ObjectId> getObjectId(const std::string &name) {
-        if (obj_name_to_index.find(name) != obj_name_to_index.end()) {
-            return obj_name_to_index[name];
-        }
-        return std::nullopt;
-    }
-    std::optional<std::string> getObjectName(ObjectId id) {
-        if (singleton_object.hasItem(id)) {
-            return singleton_object.getItem(id)->name();
-        }
-        return std::nullopt;
-    }
-    std::shared_ptr<Object> getObjectById(ObjectId id) {
-        if (singleton_object.hasItem(id))
-            return singleton_object.getItem(id);
-        return nullptr;
-    }
-    std::shared_ptr<Object> getObjectByName(const std::string &name) {
-        if (obj_name_to_index.count(name))
-            return getObjectById(obj_name_to_index[name]);
-        return nullptr;
-    }
+    /// \brief add object which will be auto managed and rendered
+    void addObject(const std::shared_ptr<Object> &object, bool auto_tune = true);
+    /// \brief get object id
+    std::optional<ObjectId> getObjectId(const Object *object) const;
+    /// \brief remove object
+    void removeObject(Object *object, bool auto_tune = true);
+    /// \brief get all the objects in the scene
+    const std::vector<std::shared_ptr<Object>> &getObjects() const;
+
+    /// \brief add object group which will be auto managed and rendered
+    void addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group);
+    /// \brief remove object group
+    void removeObjectGroup(ObjectGroup *object_group);
+    /// \brief pack objects into an existed group
+    ObjectGroup *packToGroup(const std::vector<std::shared_ptr<Object>> &objects, std::string group_name = "");
+    /// \brief get all the object groups in the scene
+    const std::vector<std::shared_ptr<ObjectGroup>> &getObjectGroups() const;
+
     Render::RenderContext *renderContext() { return &render_context; }
 
-    Utils::Container<std::shared_ptr<Object>> &getObjects() { return singleton_object; }
-    void removeObjectById(ObjectId object_id);
-    void removeObjectByName(const std::string &name);
-    // group related functions
-    int packToGroup(std::unordered_set<int> &object_id_set);
-    void unpackGroup(int group_id);
-    void deleteGroup(int group_id);
-    void packIntoGroup(std::shared_ptr<Object> &group, int object_id);
-    void unPackFromGroup(std::shared_ptr<Object> &group, int object_id);
-    std::pair<Utils::Frame3f, bool> getObjectGroupFrame(int group_id);
-    std::pair<Utils::Frame3f, bool> getObjectFrame(int obj_id);
-
-    void objectUpdate();
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
     void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     void animationStart() { animation_init = true; }
     void animationPlay(float ts);
-    // std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
-    std::unordered_set<int> getObjectInGroup(int group_id);
 
-    // std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
-    Utils::Container<std::shared_ptr<Object>> &getObjectGroup() { return group_object; }
     Geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
     /// \brief add light to scene, if name is not set, name will be set to Light {id}
@@ -154,22 +131,9 @@ public:
         bvh.regionSelect(region, relations, filter);
     }
     void faceCulling(const Geometry::Frustum3f &region);
-    int getGroupID(int obj_id) {
-        if (object_to_group.find(obj_id) != object_to_group.end())
-            return object_to_group[obj_id];
-        return -1;
-    }
-    int getGroupID(const std::string &obj_name) {
-        if (obj_name_to_index.find(obj_name) != obj_name_to_index.end()) {
-            int obj_id = obj_name_to_index[obj_name];
-            return getGroupID(obj_id);
-        }
-        return -1;
-    }
+
     /// \brief rebuild bvh when object update
     void bvhRebuild();
-    /// \brief get objects whose parent is null, mainly for traversing objects
-    std::vector<std::shared_ptr<Object>> rootObjects();
 
     void getRegionSelectFaces(const Geometry::Frustum3f &region,
                               std::unordered_map<int, std::unordered_set<int>> &faces);
@@ -192,6 +156,13 @@ public:
     std::unique_ptr<SkinAnimation> animation;
 
 private:
+    /// \brief rebuild bvh and adjust camera parameter
+    void autoTune();
+
+    struct Index {
+        size_t offset;
+        size_t id;
+    };
     std::string _name;
 
     Render::FrameBuffer _framebuffer;
@@ -200,20 +171,15 @@ private:
     std::shared_ptr<Render::SurfaceMeshPass> mesh_pass;
     std::unique_ptr<Render::MeshManager> mesh_manager;
     // objects
-    std::unordered_map<std::string, ObjectId> obj_name_to_index;
-    Utils::Container<std::shared_ptr<Object>> singleton_object;
-    // std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> singleton_object;
-    // std::unordered_map<std::shared_ptr<Geometry::Object>, int> object_to_index;
-    // std::unordered_set<int> current_object_ids;
+    std::vector<std::shared_ptr<Object>> _objects;
+    std::unordered_map<const Object *, Index> object_to_index;
+    IDManager object_id_manager;
+
     // objects group
-    std::unordered_map<std::string, int> group_name_to_index;
-    // std::unordered_map<int, PrimitiveGroup *> object_group;
-    // std::unordered_map<int, std::shared_ptr<Geometry::Object>> group_object;
-    Utils::Container<std::shared_ptr<Object>> group_object;
-    std::unordered_map<ObjectId, ObjectGroupId> object_to_group;
-    // selected objects set
-    IDManager group_id_manager;
-    // std::unordered_set<int> current_group_ids;
+    std::vector<std::shared_ptr<ObjectGroup>> _object_groups;
+    std::unordered_map<const ObjectGroup *, Index> object_group_to_index;
+    IDManager object_group_id_manager;
+
     // tetra
     std::unique_ptr<Geometry::Delaunay::Delaunay3D> tetra;
     // <id, camera>
