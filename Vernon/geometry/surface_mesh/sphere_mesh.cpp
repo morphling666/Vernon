@@ -4,12 +4,12 @@
 namespace Vernon {
 namespace Geometry {
 
-SphereSurfaceMesh::SphereSurfaceMesh(float radius, Eigen::Vector3f center)
+SphereMesh::SphereMesh(float radius, Eigen::Vector3f center)
     : SurfaceMesh(), _sphere(radius, std::move(center)), latitude_level(24), longitude_level(12) {
     buildMesh();
 }
 
-void SphereSurfaceMesh::buildMesh() {
+void SphereMesh::buildMesh() {
     float latitude_stride = 2 * M_PI / latitude_level;
     float longitude_stride = M_PI / longitude_level;
     int index = 0;

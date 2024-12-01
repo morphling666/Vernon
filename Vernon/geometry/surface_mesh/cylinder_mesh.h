@@ -9,7 +9,7 @@ namespace Geometry {
 
 class CylinderMesh : public SurfaceMesh {
 public:
-    CylinderMesh(float radius, float length);
+    CylinderMesh(float length = 1.0f, float radius = 0.2f);
 
 private:
     void buildMesh();

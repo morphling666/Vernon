@@ -1,6 +1,4 @@
 #include "light.h"
-#include "geometry/cone.h"
-#include "geometry/sphere.h"
 #include "logger/logger.h"
 #include "utils/transform.hpp"
 #include <limits>
@@ -15,7 +13,11 @@ PointLight::PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &i
     // generateAttenuationGeometry(1.4);
 }
 
-Geometry::PolygonMesh *PointLight::attenuationGeometry() { return mesh; }
+Geometry::PolygonMesh *PointLight::attenuationGeometry() {
+    return nullptr;
+    /// TODO: change to a surface mesh
+    // return mesh;
+}
 
 // limit_I = I_max / (constant + linear * distance + quadratic * distance ^ 2), limit_I should be a small value
 // distance = -linear + sqrt(linear^2 - 4 * quadratic * (constant - I_max / limit_I)) / (2 * quadratic)

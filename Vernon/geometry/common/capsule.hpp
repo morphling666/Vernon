@@ -8,7 +8,7 @@ namespace Geometry {
 
 template <typename T, int DIM> class Capsule {
 public:
-    Capsule(T radius, T length)
+    Capsule(T length, T radius)
         : middle_line(Eigen::Vector<T, DIM>::Zero(), Eigen::Vector<T, DIM>::Zero()), _radius(radius) {
         Eigen::Vector<T, DIM> start_point = middle_line.vertex(0);
         Eigen::Vector<T, DIM> end_point = middle_line.vertex(1);

@@ -9,7 +9,7 @@ namespace Geometry {
 
 class CapsuleMesh : public SurfaceMesh {
 public:
-    CapsuleMesh(float radius, float length);
+    CapsuleMesh(float length, float radius);
 
 private:
     void buildMesh();

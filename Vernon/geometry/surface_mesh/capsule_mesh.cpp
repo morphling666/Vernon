@@ -3,7 +3,7 @@
 namespace Vernon {
 namespace Geometry {
 
-CapsuleMesh::CapsuleMesh(float radius, float length) : _capsule(radius, length), latitude_level(8), longitude_level(8) {
+CapsuleMesh::CapsuleMesh(float length, float radius) : _capsule(length, radius), latitude_level(8), longitude_level(8) {
     buildMesh();
 }
 

@@ -2,18 +2,17 @@
 #define VERNON_GEOMETRY_H
 
 #include "common/capsule_collider.hpp"
+// #include "common/cylinder_collider.hpp"
 
 #include "cube.h"
 #include "curve.h"
-#include "cylinder.h"
 #include "plane.h"
-#include "sphere.h"
 #include "surface_mesh/box_mesh.h"
+#include "surface_mesh/capsule_mesh.h"
+#include "surface_mesh/cylinder_mesh.h"
 #include "surface_mesh/plane_mesh.h"
 #include "surface_mesh/sphere_mesh.h"
 #include "surface_mesh/surface_mesh.h"
-// #include "surface_mesh/cylinder_mesh.h"
-#include "surface_mesh/capsule_mesh.h"
 
 namespace Vernon {
 namespace Geometry {
@@ -31,8 +30,8 @@ using Colliders3d = Colliders3<double>;
 using Colliders2f = Colliders2<float>;
 using Colliders2d = Colliders2<double>;
 
-using Geometries = GeometryGroup<Curve, PolygonMesh, SphereMesh, Cube, Cylinder, Plane, SurfaceMesh, PlaneMesh, BoxMesh,
-                                 SphereSurfaceMesh, CapsuleMesh>;
+using Geometries = GeometryGroup<Curve, PolygonMesh, Cube, Plane, SurfaceMesh, PlaneMesh, BoxMesh, SphereMesh,
+                                 CylinderMesh, CapsuleMesh>;
 
 } // namespace Geometry
 } // namespace Vernon

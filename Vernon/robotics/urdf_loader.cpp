@@ -1,7 +1,7 @@
 #include "urdf_loader.h"
-#include "geometry/cube.h"
-#include "geometry/cylinder.h"
-#include "geometry/sphere.h"
+// #include "geometry/cube.h"
+// #include "geometry/cylinder.h"
+// #include "geometry/sphere.h"
 #include "robot.h"
 #include "scene/object_loader.h"
 #include "utils/string_utils.h"
@@ -48,7 +48,7 @@ void URDFLoader::operator>>(Robot &robot) { *this >> robot.skeleton(); }
 
 void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
     skeleton.name() = robot_name;
-    std::unordered_map<std::string, std::shared_ptr<Render::BlinnPhongMaterial>> materials;
+    std::unordered_map<std::string, Render::MaterialCOW> materials;
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
         std::shared_ptr<PhysicsEngine::Kinematics::Link> link =
@@ -68,41 +68,33 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                 geo_name = visual.name.value();
             }
 
-            std::shared_ptr<Render::BlinnPhongMaterial> material;
+            Render::MaterialCOW material;
             if (materials.count(visual.material.name)) {
                 material = materials[visual.material.name];
             } else {
-                material = std::make_shared<Render::BlinnPhongMaterial>();
-                material->name() = visual.material.name;
+                material = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();
+                Render::BlinnPhongMaterial *mat = dynamic_cast<Render::BlinnPhongMaterial *>(material.sharedWrite());
+                mat->name() = visual.material.name;
                 if (visual.material.rgba.has_value()) {
                     Eigen::Vector4f rgba = visual.material.rgba.value();
-                    material->setTransparency(1.0 - rgba(3));
+                    mat->setTransparency(1.0 - rgba(3));
                     std::cout << "color=" << rgba << std::endl;
-                    material->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
+                    mat->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
                 } else if (visual.material.texture_path.has_value()) {
-                    material->setDiffuseMap(visual.material.texture_path.value());
+                    mat->setDiffuseMap(visual.material.texture_path.value());
                 }
                 materials[visual.material.name] = material;
             }
 
-            if (visual.material.rgba.has_value()) {
-                Eigen::Vector4f rgba = visual.material.rgba.value();
-                material->setTransparency(1.0 - rgba(3));
-                std::cout << "color=" << rgba << std::endl;
-                material->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
-            } else if (visual.material.texture_path.has_value()) {
-                material->setDiffuseMap(visual.material.texture_path.value());
-            }
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
-                auto cube = link->addGeometry<Geometry::Cube>(visual.geometry.box_size.value());
-                // auto cube = link->addGeometry<Geometry::BoxMesh>(visual.geometry.box_size.value());
+                auto cube = link->addGeometry<Geometry::BoxMesh>(visual.geometry.box_size.value());
                 cube->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
                 cube->name() = geo_name;
                 cube->applyMaterial(material);
             } else if (geo_type == "cylinder") {
                 Eigen::Vector2f size = visual.geometry.cylinder_size.value();
-                auto cylinder = link->addGeometry<Geometry::Cylinder>(size.x(), size.y());
+                auto cylinder = link->addGeometry<Geometry::CylinderMesh>(size.x(), size.y());
                 cylinder->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
                 cylinder->name() = geo_name;
                 cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
@@ -125,18 +117,12 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                                           Utils::UpdateObject);
                     mesh->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
                     mesh->name() = geo_name;
-                    mesh->applyMaterial(Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>());
-                    std::cout << "load geo=" << geo_name << std::endl;
+                    mesh->applyMaterial(material);
                 }
-                // auto mesh = link->addGeometry<Geometry::PolygonMesh>(path);
-                // mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, Utils::Frame3f{},
-                // Utils::UpdateObject); mesh->frame().setLocalCoordinate(visual.origin.xyz,
-                // Utils::getRotation(visual.origin.rpy)); mesh->name() = geo_name; mesh->applyMaterial(material);
             } else if (geo_type == "capsule") {
                 /// TODO: use true capsule below, teperal use cylinder
                 Eigen::Vector2f size = visual.geometry.capsule_size.value();
-                auto capsule = link->addGeometry<Geometry::Cylinder>(size.x(), size.y());
-                // auto capsule = link->addGeometry<Geometry::CapsuleMesh>(size.x(), size.y());
+                auto capsule = link->addGeometry<Geometry::CapsuleMesh>(size.x(), size.y());
                 capsule->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
                 capsule->name() = geo_name;
                 capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
@@ -162,13 +148,15 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                 box->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation<float>(collider.origin.rpy));
                 box->name() = geo_name;
             } else if (geo_type == "cylinder") {
-                /// TODO: use true cylinder collider
-                // Eigen::Vector2f size = collider.geometry.cylinder_size.value();
-                // auto cylinder = link->addCollider<Geometry::CylinderColliderf>(size.x(), size.y()).second;
-                // cylinder.frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
-                // cylinder.name() = geo_name;
-                // cylinder.rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                //                            Utils::UpdateObject);
+                /// TODO: use true cylinder collider, use box collider as a hack now
+                Eigen::Vector2f size = collider.geometry.cylinder_size.value();
+                // auto cylinder = link->addCollider<Geometry::CylinderColliderf>(size.x(), size.y());
+                auto cylinder =
+                    link->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f{size.y(), size.y(), size.x()});
+                cylinder->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
+                cylinder->name() = geo_name;
+                cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
+                                           Utils::UpdateObject);
             } else if (geo_type == "sphere") {
                 auto sphere = link->addCollider<Geometry::SphereCollider3f>(collider.geometry.sphere_radius.value());
                 sphere->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation<float>(collider.origin.rpy));
@@ -188,11 +176,11 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             } else if (geo_type == "capsule") {
                 Eigen::Vector2f size = collider.geometry.capsule_size.value();
                 /// TODO: support length, radius constructor
-                // auto capsule = link->addCollider<Geometry::CapsuleCollider3f>(size.x(), size.y());
-                // capsule->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
-                // capsule->name() = geo_name;
-                // capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                //                           Utils::UpdateObject);
+                auto capsule = link->addCollider<Geometry::CapsuleCollider3f>(size.x(), size.y());
+                capsule->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
+                capsule->name() = geo_name;
+                capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
+                                          Utils::UpdateObject);
             }
             index++;
         }

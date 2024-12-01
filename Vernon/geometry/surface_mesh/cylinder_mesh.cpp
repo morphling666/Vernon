@@ -3,7 +3,7 @@
 namespace Vernon {
 namespace Geometry {
 
-CylinderMesh::CylinderMesh(float radius, float length) : SurfaceMesh(), _cylinder(radius, length), longitude_level(8) {
+CylinderMesh::CylinderMesh(float length, float radius) : SurfaceMesh(), _cylinder(length, radius), longitude_level(8) {
     buildMesh();
 }
 
