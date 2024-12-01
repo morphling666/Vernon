@@ -9,7 +9,7 @@ namespace Geometry {
 /// \brief only have 3d version
 template <typename T> class Cylinder {
 public:
-    Cylinder(T radius, T length) : middle_line(Eigen::Vector3<T>::Zero(), Eigen::Vector3<T>::Zero()), _radius(radius) {
+    Cylinder(T length, T radius) : middle_line(Eigen::Vector3<T>::Zero(), Eigen::Vector3<T>::Zero()), _radius(radius) {
         Eigen::Vector3<T> start_point = middle_line.vertex(0);
         Eigen::Vector3<T> end_point = middle_line.vertex(1);
         start_point(2) -= length / 2;

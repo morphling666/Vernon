@@ -49,7 +49,7 @@ protected:
     Eigen::Vector3f _intensity;
     // see https://wiki.ogre3d.org/tiki-index.php?page=-Point+Light+Attenuation for information
     LightAttenuation attenuation_param;
-    Geometry::PolygonMesh *mesh;
+    Geometry::SurfaceMesh *mesh;
 };
 
 class DirectionalLight : public Light {

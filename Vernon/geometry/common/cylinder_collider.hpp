@@ -13,6 +13,20 @@ namespace Geometry {
 
 template <typename T> class CylinderCollider : public Cylinder<T>, public ShapeTrait3<T> {
 public:
+    CylinderCollider(T length, T radius) : Cylinder<T>(length, radius), ShapeTrait3<T>() {
+
+        buildBounds();
+        Eigen::Vector3<T> n = Cylinder<T>::direction().normalized();
+        Eigen::Vector3<T> center = Cylinder<T>::center();
+        // calculate n-d orient
+        Eigen::Vector3<T> t, b;
+        getTBFromN<T>(n, t, b);
+        Eigen::Matrix3<T> orient;
+        orient.col(0) = t.normalized();
+        orient.col(1) = b.normalized();
+        orient.col(2) = n;
+        ShapeTrait3<T>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
+    }
     CylinderCollider(Eigen::Vector3<T> start, Eigen::Vector3<T> end, T radius)
         : Cylinder<T>(std::move(start), std::move(end), radius), ShapeTrait3<T>() {
         buildBounds();
@@ -79,19 +93,16 @@ protected:
     void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame3<T> &ref_frame) override {
         // scale should be same, if not, it will never be capsule
         T factor = scale_factor.norm();
-        Eigen::Vector3<T> local_start =
-            factor * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::startPoint());
-        Eigen::Vector3<T> local_end = factor * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::endPoint());
+        Eigen::Vector3<T> local_start = factor * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::startPoint());
+        Eigen::Vector3<T> local_end = factor * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::endPoint());
         Cylinder<T>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
         Cylinder<T>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
         Cylinder<T>::_radius *= factor;
         buildBounds();
     }
     void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> local_start =
-            rotation * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::startPoint());
-        Eigen::Vector3<T> local_end =
-            rotation * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::endPoint());
+        Eigen::Vector3<T> local_start = rotation * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::startPoint());
+        Eigen::Vector3<T> local_end = rotation * ref_frame.mapFromWorldToLocalPosition(Cylinder<T>::endPoint());
         Cylinder<T>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
         Cylinder<T>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
         buildBounds();

@@ -7,9 +7,9 @@
 namespace Vernon {
 namespace Geometry {
 
-class SphereSurfaceMesh : public SurfaceMesh {
+class SphereMesh : public SurfaceMesh {
 public:
-    SphereSurfaceMesh(float radius = 0.5f, Eigen::Vector3f center = Eigen::Vector3f::Zero());
+    SphereMesh(float radius = 0.5f, Eigen::Vector3f center = Eigen::Vector3f::Zero());
 
 private:
     void buildMesh();

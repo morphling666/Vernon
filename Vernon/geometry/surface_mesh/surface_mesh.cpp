@@ -1,11 +1,8 @@
 #include "surface_mesh.h"
-// #include "geometry/algorithm/marching_cubes.h"
 #include "logger/logger.h"
 #include "macro.h"
-// #include "scene/assets.h"
 #include "utils/kdtree.h"
-
-#include <fstream>
+#include "utils/parallel.h"
 
 namespace Vernon {
 namespace Geometry {
@@ -311,6 +308,11 @@ void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const U
         // change position
         index_vertices[vert->vertex_id].position += world_offset;
     }
+    // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
+    //     // change normal
+    //     auto &vert = mesh_topo.vertices()[i];
+    //     index_vertices[vert->vertex_id].position += world_offset;
+    // });
     emit(TransformUpdate{});
 }
 
@@ -320,6 +322,13 @@ void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos).cwiseProduct(scale_factor);
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
+    // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
+    //     // change normal
+    //     auto &vert = mesh_topo.vertices()[i];
+    //     auto &pos = index_vertices[vert->vertex_id].position;
+    //     Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos).cwiseProduct(scale_factor);
+    //     index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
+    // });
     emit(TransformUpdate{});
 }
 
@@ -330,6 +339,13 @@ void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
         local_pos = rotation * local_pos;
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
+    // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
+    //     auto &vert = mesh_topo.vertices()[i];
+    //     auto &pos = index_vertices[vert->vertex_id].position;
+    //     Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
+    //     local_pos = rotation * local_pos;
+    //     index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
+    // });
     emit(TransformUpdate{});
 }
 
@@ -341,6 +357,14 @@ void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &tran
         tmp_pos = trans * tmp_pos;
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
+    // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
+    //     auto &vert = mesh_topo.vertices()[i];
+    //     auto &pos = index_vertices[vert->vertex_id].position;
+    //     Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos);
+    //     Eigen::Vector4f tmp_pos(local_pos.x(), local_pos.y(), local_pos.z(), 1.0);
+    //     tmp_pos = trans * tmp_pos;
+    //     index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
+    // });
     emit(TransformUpdate{});
 }
 

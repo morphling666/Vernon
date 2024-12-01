@@ -1,10 +1,5 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
-#include "geometry/cone.h"
-#include "geometry/cube.h"
-#include "geometry/cylinder.h"
-#include "geometry/plane.h"
-#include "geometry/sphere.h"
 #include "robotics/robot.h"
 #include "scene/object_loader.h"
 
@@ -105,7 +100,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
     Eigen::VectorXd x(2 * robot->degreeOfFreedom());
     x.setZero();
-    x(0) = PI / 3;
+    // x(0) = PI / 3;
     robot->setStateVector(x);
 }
 
@@ -313,7 +308,7 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
         break;
     case BasicObjectType::MeshCylinder:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::Cylinder>();
+        object->addGeometry<Geometry::CylinderMesh>();
         break;
     default:
         break;
