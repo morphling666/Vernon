@@ -3,7 +3,7 @@
 #include "geometry/cylinder.h"
 #include "geometry/sphere.h"
 #include "robot.h"
-#include "scene/assets.h"
+#include "scene/object_loader.h"
 #include "utils/string_utils.h"
 #include <iostream>
 
@@ -48,6 +48,7 @@ void URDFLoader::operator>>(Robot &robot) { *this >> robot.skeleton(); }
 
 void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
     skeleton.name() = robot_name;
+    std::unordered_map<std::string, std::shared_ptr<Render::BlinnPhongMaterial>> materials;
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
         std::shared_ptr<PhysicsEngine::Kinematics::Link> link =
@@ -56,7 +57,7 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
         link->inertia() = it->second.inertial.inertia;
         link->frame().setLocalCoordinate(it->second.inertial.origin.xyz,
                                          Utils::getRotation(it->second.inertial.origin.rpy));
-        // link->shape()->transform.setLocalCoordinate(it->second.inertial.origin.xyz, it->second.inertial.origin.rpy);
+
         int index = 0;
         for (auto &visual : it->second.visual) {
             std::string &geo_type = visual.geometry.geo_type;
@@ -66,24 +67,24 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             } else {
                 geo_name = visual.name.value();
             }
-            // std::shared_ptr<Render::BlinnPhongMaterial> material;
-            // if (auto mat = assets_manager.getMaterialByName(visual.material.name)) {
-            //     material = std::dynamic_pointer_cast<Render::BlinnPhongMaterial>(mat);
-            // } else {
-            //     material = std::make_shared<Render::BlinnPhongMaterial>();
-            //     material->material_name = visual.material.name;
-            //     if (visual.material.rgba.has_value()) {
-            //         Eigen::Vector4f rgba = visual.material.rgba.value();
-            //         material->setTransparency(1.0 - rgba(3));
-            //         std::cout << "color=" << rgba << std::endl;
-            //         material->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
-            //     } else if (visual.material.texture_path.has_value()) {
-            //         material->setDiffuseMap(visual.material.texture_path.value());
-            //     }
-            //     assets_manager.registerMaterial(material);
-            // }
-            std::shared_ptr<Render::BlinnPhongMaterial> material = std::make_shared<Render::BlinnPhongMaterial>();
-            material->name() = visual.material.name;
+
+            std::shared_ptr<Render::BlinnPhongMaterial> material;
+            if (materials.count(visual.material.name)) {
+                material = materials[visual.material.name];
+            } else {
+                material = std::make_shared<Render::BlinnPhongMaterial>();
+                material->name() = visual.material.name;
+                if (visual.material.rgba.has_value()) {
+                    Eigen::Vector4f rgba = visual.material.rgba.value();
+                    material->setTransparency(1.0 - rgba(3));
+                    std::cout << "color=" << rgba << std::endl;
+                    material->setDiffuseColor(Eigen::Vector3f(rgba(0), rgba(1), rgba(2)));
+                } else if (visual.material.texture_path.has_value()) {
+                    material->setDiffuseMap(visual.material.texture_path.value());
+                }
+                materials[visual.material.name] = material;
+            }
+
             if (visual.material.rgba.has_value()) {
                 Eigen::Vector4f rgba = visual.material.rgba.value();
                 material->setTransparency(1.0 - rgba(3));
@@ -95,6 +96,7 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             std::cout << "geo type=" << geo_type << std::endl;
             if (geo_type == "box") {
                 auto cube = link->addGeometry<Geometry::Cube>(visual.geometry.box_size.value());
+                // auto cube = link->addGeometry<Geometry::BoxMesh>(visual.geometry.box_size.value());
                 cube->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
                 cube->name() = geo_name;
                 cube->applyMaterial(material);
@@ -117,16 +119,24 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
                 if ((pos = urdf_path.find_last_of('/')) != std::string::npos) {
                     path = urdf_path.substr(0, pos) + '/' + path;
                 }
-                std::cout << "path=" << path << std::endl;
-                auto mesh = link->addGeometry<Geometry::PolygonMesh>(path);
-                mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, Utils::Frame3f{}, Utils::UpdateObject);
-                mesh->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
-                mesh->name() = geo_name;
-                mesh->applyMaterial(material);
+                ObjectLoader loader(path);
+                for (auto &mesh : loader >> *link) {
+                    mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, Utils::Frame3f{},
+                                          Utils::UpdateObject);
+                    mesh->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
+                    mesh->name() = geo_name;
+                    mesh->applyMaterial(Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>());
+                    std::cout << "load geo=" << geo_name << std::endl;
+                }
+                // auto mesh = link->addGeometry<Geometry::PolygonMesh>(path);
+                // mesh->scaleInRefFrame(visual.geometry.mesh_info.value().second, Utils::Frame3f{},
+                // Utils::UpdateObject); mesh->frame().setLocalCoordinate(visual.origin.xyz,
+                // Utils::getRotation(visual.origin.rpy)); mesh->name() = geo_name; mesh->applyMaterial(material);
             } else if (geo_type == "capsule") {
                 /// TODO: use true capsule below, teperal use cylinder
                 Eigen::Vector2f size = visual.geometry.capsule_size.value();
                 auto capsule = link->addGeometry<Geometry::Cylinder>(size.x(), size.y());
+                // auto capsule = link->addGeometry<Geometry::CapsuleMesh>(size.x(), size.y());
                 capsule->frame().setLocalCoordinate(visual.origin.xyz, Utils::getRotation(visual.origin.rpy));
                 capsule->name() = geo_name;
                 capsule->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},

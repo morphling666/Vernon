@@ -24,12 +24,15 @@ private:
 /// \brief .obj file loader, include point, line, curve, surface and surface mesh
 class ObjectLoader {
 public:
-    ObjectLoader(const std::string &filename);
-    std::shared_ptr<Object> &object() { return _object; }
+    ObjectLoader(std::string filename);
+    /// \brief load obj file
+    std::vector<Geometry::SurfaceMesh *> operator>>(Object &object);
+    /// \brief save obj file
+    void operator<<(Object &object);
 
 private:
-    void parser(const std::string &filename);
-    std::shared_ptr<Object> _object;
+    std::vector<Geometry::SurfaceMesh *> parser(Object &object);
+    std::string _path;
 };
 
 } // namespace Vernon

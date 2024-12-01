@@ -26,7 +26,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     scene->initScene();
 
     std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
+        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, 1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
     scene->addLight(sun_light);
     // scene->addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
     // scene->addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
@@ -38,10 +38,10 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     float z_near = 0.1f;
     float z_far = 100.0f;
     // default camera
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
-                                                              Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
-    //                                                           Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
+    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
+    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
+                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -218,7 +218,13 @@ void RobotSim::sceneSetup() {
     scene = scene_system->getScene();
     simulation_system->setScene(scene);
 
-    loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
+    // std::shared_ptr<Object> obj = std::make_shared<Object>("Basic");
+    // obj->addGeometry<Geometry::BoxMesh>();
+    // obj->addGeometry<Geometry::SphereSurfaceMesh>();
+    // obj->addGeometry<Geometry::CapsuleMesh>(0.2, 1.0);
+    // obj->addGeometry<Geometry::PlaneMesh>(1.0, 1.0, 4, 4);
+    // scene->addObject(obj);
+    // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
     // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
     // loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
@@ -279,14 +285,19 @@ void RobotSim::loadSceneDescriptionFile(const std::string &path) {
     gltf.addToScene(scene);
 }
 
-void RobotSim::loadObjectFile(const std::string &path) { scene->addObject(ObjectLoader(path).object()); }
+void RobotSim::loadObjectFile(const std::string &path) {
+    ObjectLoader loader(path);
+    std::shared_ptr<Object> object = std::make_shared<Object>();
+    loader >> *object;
+    scene->addObject(object);
+}
 
 void RobotSim::createBasicGeometry(BasicObjectType type) {
     std::shared_ptr<Object> object;
     switch (type) {
     case BasicObjectType::MeshPlane:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::Plane>();
+        object->addGeometry<Geometry::PlaneMesh>();
         break;
     case BasicObjectType::MeshSphere:
         object = std::make_shared<Object>();
@@ -298,7 +309,7 @@ void RobotSim::createBasicGeometry(BasicObjectType type) {
     //     break;
     case BasicObjectType::MeshCube:
         object = std::make_shared<Object>();
-        object->addGeometry<Geometry::Cube>();
+        object->addGeometry<Geometry::BoxMesh>();
         break;
     case BasicObjectType::MeshCylinder:
         object = std::make_shared<Object>();
