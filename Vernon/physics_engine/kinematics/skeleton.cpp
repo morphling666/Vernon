@@ -142,13 +142,7 @@ void Skeleton::finalize() {
         joint->addChild(links[child_name].get());
         links[child_name]->geometries().visit([&](auto &&geo) { joint->addChild(geo); });
         links[child_name]->colliders().visit([&](auto &&cld) { joint->addChild(cld); });
-        // for (auto &geo : links[child_name]->geometries()) {
-        //     joint->addChild(&std::get<Geometry::PolygonMesh>(geo.second));
-        // }
-        // for (auto &cld : links[child_name]->colliders()) {
-        //     // add child collider, disable first
-        //     joint->addChild(cld.get());
-        // }
+
         // add child joints
         for (auto &succ : connect_graph.succ(child_name)) {
             std::shared_ptr<Joint> &child_joint = joints[connect_graph.edge(child_name, succ.first)->attr];
@@ -165,16 +159,13 @@ void Skeleton::finalize() {
                                             link->frame().origin(), link->frame().axis(Utils::AXIS_X),
                                             link->frame().axis(Utils::AXIS_Y), link->frame().axis(Utils::AXIS_Z));
         link->geometries().visit([&](auto &&geo) {
-            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(geo)) {
-                VLogging.getLogger("link").VWarning(
-                    "geometry name={} origin={},axis_x={},axis_y={},axis_z={}", mesh->name(), mesh->frame().origin(),
-                    mesh->frame().axis(Utils::AXIS_X), mesh->frame().axis(Utils::AXIS_Y),
-                    mesh->frame().axis(Utils::AXIS_Z));
-                VLogging.getLogger("link").VWarning("world rotation={}, center={}", mesh->frame().getWorldRotation(),
-                                                    mesh->center());
-                mesh->rotateInRefFrame(mesh->frame().getWorldRotation(), Utils::Frame3f(), Utils::UpdateObject);
-                mesh->translateInRefFrame(mesh->frame().origin(), Utils::Frame3f(), Utils::UpdateObject);
-            }
+            VLogging.getLogger("link").VWarning("geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->name(),
+                                                geo->frame().origin(), geo->frame().axis(Utils::AXIS_X),
+                                                geo->frame().axis(Utils::AXIS_Y), geo->frame().axis(Utils::AXIS_Z));
+            VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
+                                                geo->center());
+            geo->rotateInRefFrame(geo->frame().getWorldRotation(), Utils::Frame3f(), Utils::UpdateObject);
+            geo->translateInRefFrame(geo->frame().origin(), Utils::Frame3f(), Utils::UpdateObject);
         });
         link->colliders().visit([&](auto &&cld) {
             VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}", cld->name(),
@@ -183,24 +174,6 @@ void Skeleton::finalize() {
             cld->rotateInRefFrame(cld->frame().getWorldRotation(), Utils::Frame3f(), Utils::UpdateObject);
             cld->translateInRefFrame(cld->frame().origin(), Utils::Frame3f(), Utils::UpdateObject);
         });
-        // for (auto &geometry : link->geometries()) {
-        //     auto mesh = std::get<Geometry::PolygonMesh>(geometry.second);
-        //     VLogging.getLogger("link").VWarning("geometry name={} origin={},axis_x={},axis_y={},axis_z={}",
-        //     mesh.name(),
-        //                                         mesh.frame().origin(), mesh.frame().axis(Utils::AXIS_X),
-        //                                         mesh.frame().axis(Utils::AXIS_Y), mesh.frame().axis(Utils::AXIS_Z));
-        //     VLogging.getLogger("link").VWarning("world rotation={}, center={}", mesh.frame().getWorldRotation(),
-        //                                         mesh.center());
-        //     mesh.rotateInRefFrame(mesh.frame().getWorldRotation(), Utils::Frame3f{}, Utils::UpdateObject);
-        //     mesh.translateInRefFrame(mesh.frame().origin(), Utils::Frame3f{}, Utils::UpdateObject);
-        // }
-        // for (auto &cld : link->getCollider()) {
-        //     VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}",
-        //                 cld->name(), cld->frame().origin(), cld->frame().axis(Utils::AXIS_X),
-        //                 cld->frame().axis(Utils::AXIS_Y), cld->frame().axis(Utils::AXIS_Z));
-        //     cld->rotateInRefFrame(cld->frame().getWorldRotation(), Utils::Frame3f{}, Utils::UpdateObject);
-        //     cld->translateInRefFrame(cld->frame().origin(), Utils::Frame3f{}, Utils::UpdateObject);
-        // }
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         std::shared_ptr<Joint> &joint = it->second;

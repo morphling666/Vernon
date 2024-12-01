@@ -114,13 +114,20 @@ void MaterialLoader::parser(const std::string &dir_name, const std::string &file
 
 } // namespace Render
 
-ObjectLoader::ObjectLoader(const std::string &filename) { parser(filename); }
+ObjectLoader::ObjectLoader(std::string filename) : _path(std::move(filename)) {}
 
-void ObjectLoader::parser(const std::string &filename) {
-    std::ifstream file(filename);
+std::vector<Geometry::SurfaceMesh *> ObjectLoader::operator>>(Object &object) { return parser(object); }
+
+void ObjectLoader::operator<<(Object &object) {
+    /// TODO: write to obj file
+}
+
+std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
+    std::vector<Geometry::SurfaceMesh *> meshes;
+    std::ifstream file(_path);
     if (!file.is_open()) {
-        VLogging.getLogger("Geometry").VWarning("object file {} open failed", filename);
-        return;
+        VLogging.getLogger("Geometry").VWarning("object file {} open failed", _path);
+        return meshes;
     }
 
     std::string line;
@@ -134,7 +141,7 @@ void ObjectLoader::parser(const std::string &filename) {
 
     Render::MaterialCOW cur_material;
     std::unordered_map<std::string, Render::MaterialCOW> materials;
-    _object = std::make_shared<Object>();
+
     Geometry::SurfaceMesh *cur_mesh = nullptr;
     while (getline(file, line)) {
         std::string value;
@@ -168,7 +175,8 @@ void ObjectLoader::parser(const std::string &filename) {
                 vt_data.emplace_back(tex_coord.segment(0, i));
             } else if (value == "f") {
                 if (!cur_mesh) {
-                    cur_mesh = _object->addGeometry<Geometry::SurfaceMesh>(cur_object_name);
+                    cur_mesh = object.addGeometry<Geometry::SurfaceMesh>(cur_object_name);
+                    meshes.emplace_back(cur_mesh);
                     // set material
                     if (cur_material)
                         cur_mesh->applyMaterial(cur_material, cur_group_name);
@@ -222,9 +230,9 @@ void ObjectLoader::parser(const std::string &filename) {
             } else if (value == "mtllib") {
                 ss >> value;
                 std::string mtl_dir;
-                std::string::size_type pos = filename.find_last_of('/');
+                std::string::size_type pos = _path.find_last_of('/');
                 if (pos != std::string::npos) {
-                    mtl_dir = filename.substr(0, pos + 1);
+                    mtl_dir = _path.substr(0, pos + 1);
                 }
                 Render::MaterialLoader mtl_loader(mtl_dir, value);
                 materials = mtl_loader.materials();
@@ -252,6 +260,7 @@ void ObjectLoader::parser(const std::string &filename) {
     }
 
     file.close();
+    return meshes;
 }
 
 } // namespace Vernon

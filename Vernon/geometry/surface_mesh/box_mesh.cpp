@@ -70,7 +70,7 @@ void BoxMesh::buildMesh() {
     vert_attr[3].id = 3;
     addFace(vert_attr);
     // use flatten normal
-    inferNormalFromPosition(true);
+    inferNormalFromPosition();
 }
 
 } // namespace Geometry

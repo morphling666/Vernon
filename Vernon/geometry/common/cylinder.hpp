@@ -9,6 +9,13 @@ namespace Geometry {
 /// \brief only have 3d version
 template <typename T> class Cylinder {
 public:
+    Cylinder(T radius, T length) : middle_line(Eigen::Vector3<T>::Zero(), Eigen::Vector3<T>::Zero()), _radius(radius) {
+        Eigen::Vector3<T> start_point = middle_line.vertex(0);
+        Eigen::Vector3<T> end_point = middle_line.vertex(1);
+        start_point(2) -= length / 2;
+        end_point(2) += length / 2;
+        middle_line = LineSegment<T, 3>(std::move(start_point), std::move(end_point));
+    }
     Cylinder(Eigen::Vector3<T> start_point, Eigen::Vector3<T> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
     bool contain(const Eigen::Vector3<T> &point) const {
@@ -139,7 +146,7 @@ public:
     auto endPoint() { return middle_line.vertex(1); }
     LineSegment<T, 3> &middleLine() { return middle_line; }
     T &radius() { return _radius; }
-    T length() const { middle_line.length(); }
+    T length() const { return middle_line.length(); }
 
 protected:
     // Medial line segment

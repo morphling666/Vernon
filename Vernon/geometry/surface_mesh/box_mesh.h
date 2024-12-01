@@ -1,5 +1,5 @@
-#ifndef VERNON_GEOMETRY_SURFACE_MESH_LOD_H
-#define VERNON_GEOMETRY_SURFACE_MESH_LOD_H
+#ifndef VERNON_GEOMETRY_BOX_MESH_H
+#define VERNON_GEOMETRY_BOX_MESH_H
 
 #include "geometry/common/box.hpp"
 #include "surface_mesh.h"

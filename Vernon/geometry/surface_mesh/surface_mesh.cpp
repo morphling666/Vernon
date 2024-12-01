@@ -301,7 +301,6 @@ void SurfaceMesh::bindEvents() {
             _center += index_vertices[vert->vertex_id].position;
         }
         _center /= vertexNum();
-        std::cout << "center: " << _center.transpose() << std::endl;
         // update bvh, but it's too heavy, disable now
     });
 }
