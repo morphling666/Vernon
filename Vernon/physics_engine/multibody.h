@@ -128,20 +128,10 @@ public:
     Eigen::VectorX<T> &generalizedVelocity() { return generalized_velocity; }
     Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
 
-    // void setForce(const std::string &joint_name, const Eigen::VectorXd &force);
-    // void step(double delta_t);
-    // void updateConfiguration(const Eigen::VectorXd &q);
-    // AutoDiffVectord FK(const AutoDiffVectord &tau, const AutoDiffVectord &q_dot, const AutoDiffVectord &q);
-    // void getAB();
-
 protected:
-    // void constraintDetect();
     /// \brief update Jacobi, spatial_velocity, M and C matrix from generailized position and velocity
     void updateCurrentState();
-    // nonsmoothNewton method functions
-    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
-    // Eigen::VectorXd nonsmoothNewton(double delta_t);
-    // Eigen::MatrixXd calcConstraintMatrix();
+    /// \brief calculate joint traits according to joint type and given states
     JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &q_dot);
 
     Kinematics::Skeleton *_skeleton;

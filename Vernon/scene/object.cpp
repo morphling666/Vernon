@@ -28,4 +28,12 @@ void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) { _objects
 
 void ObjectGroup::unpack() { _objects.clear(); }
 
+std::vector<const Geometry::Colliders3f *> ObjectGroup::colliders() const {
+    std::vector<const Geometry::Colliders3f *> clds;
+    for (auto &obj : _objects) {
+        clds.emplace_back(&obj->colliders());
+    }
+    return clds;
+}
+
 } // namespace Vernon

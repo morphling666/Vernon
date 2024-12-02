@@ -58,15 +58,11 @@ public:
     const Geometry::Geometries &geometries() const { return _geometries; }
     const Geometry::Colliders3f &colliders() const { return _colliders; }
 
-    bool &colidable() { return _colidable; }
-    bool &freeze() { return _freeze; }
-
     void rayIntersection(const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) const override;
     void regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
                          std::function<bool(Geometry::ShapeRelation)> filter) const override;
-    template <typename PMaterial> PMaterial *physicsMaterial() const {
-        return dynamic_cast<PMaterial *>(physics_material.get());
-    }
+
+    PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
 
 protected:
     /// \brief update object center, bounds
@@ -75,10 +71,7 @@ protected:
     Eigen::Vector3f _center;
     Geometry::Geometries _geometries;
     Geometry::Colliders3f _colliders;
-
     std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
-    bool _colidable;
-    bool _freeze;
 };
 
 class ObjectGroup : public Geometry::Primitive {
@@ -88,16 +81,19 @@ public:
     void packIntoGroup(const std::shared_ptr<Object> &obj);
     void unpackFromGroup(const std::shared_ptr<Object> &obj);
     void unpack();
+    std::vector<const Geometry::Colliders3f *> colliders() const;
+    PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
 
 protected:
     std::unordered_set<std::shared_ptr<Object>> _objects;
+    std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
 };
 
 CLASS_REFLECTION(Object)
 FIELD_BEGIN(Object)
 FIELD(_name, Object, PROPERTY("Hint", "Name"))
-FIELD(_colidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
-FIELD(_freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+// FIELD(_collidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
+// FIELD(_freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
 FIELD_END CLASS_REFLECTION_END
 
 // FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))

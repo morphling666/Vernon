@@ -12,9 +12,20 @@ void SimulationCluster::addObject(Object *object) {}
 void SimulationCluster::step(double delta_t) {}
 
 void PhysicsSimulator::bindScene(Scene *scene) {
-    for (auto &object : scene->getObjects()) {
-        addObject(object.get());
+    for (auto &group : scene->getObjectGroups()) {
+        if (group->physicsMaterial()) {
+            objects[group.get()] = PhysicsObject{group->physicsMaterial(), group->colliders()};
+            for (auto &obj : group->objects()) {
+                obj_in_groups.insert(obj.get());
+            }
+        }
     }
+    for (auto &object : scene->getObjects()) {
+        if (object->physicsMaterial() && !obj_in_groups.count(object.get())) {
+            objects[object.get()] = PhysicsObject{object->physicsMaterial(), {&object->colliders()}};
+        }
+    }
+    spatial_hashing.buildSptialHashing(objects.begin(), objects.end(), [](auto &obj) { return obj.first; });
     // TODO: connect scene AddObjectEvent to add object to simulator
     // connect<AddObjectEvent>(scene, this, [](const AddObjectEvent &event) {
     //     addObject(event.objects);
@@ -56,15 +67,18 @@ void PhysicsSimulator::collisionDetection() {
     narrowPhase();
 }
 
-void PhysicsSimulator::broadPhase() {}
+void PhysicsSimulator::broadPhase() { potential_pairs = spatial_hashing.broadPhaseCollisionDetection(); }
 
 void PhysicsSimulator::narrowPhase() {
-    std::vector<std::pair<Object *, Object *>> pentential_pairs;
-    // SimulationCluster cluster;
-    std::vector<std::unordered_set<Object *>> clusters;
-    for (auto &ab : pentential_pairs) {
-        std::vector<Geometry::CollisionResult3f> results =
-            ab.first->colliders().collisionDetection(ab.second->colliders());
+    std::vector<std::unordered_set<Geometry::Primitive *>> clusters;
+    for (auto &ab : potential_pairs) {
+        std::vector<Geometry::CollisionResult3f> results;
+        for (auto &left : objects[ab.first].colliders) {
+            for (auto &right : objects[ab.second].colliders) {
+                auto res = left->collisionDetection(*right);
+                results.insert(results.end(), res.begin(), res.end());
+            }
+        }
         for (auto &result : results) {
             if (result.collision()) {
                 bool find_cluster = false;
@@ -77,7 +91,7 @@ void PhysicsSimulator::narrowPhase() {
                 }
                 if (!find_cluster) {
                     // create new cluster
-                    auto &cluster = clusters.emplace_back(std::unordered_set<Object *>());
+                    auto &cluster = clusters.emplace_back();
                     cluster.insert(ab.first);
                     cluster.insert(ab.second);
                 }

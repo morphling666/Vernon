@@ -56,7 +56,7 @@ public:
         }
     }
 
-    std::vector<CollisionResult<T, DIM>> collisionDetection(const ColliderGroup &group) {
+    std::vector<CollisionResult<T, DIM>> collisionDetection(const ColliderGroup &group) const {
         std::vector<CollisionResult<T, DIM>> results;
         // clang format off
         for (auto &cld1 : _container) {
