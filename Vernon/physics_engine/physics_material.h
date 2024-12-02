@@ -26,9 +26,8 @@ class PhysicsMaterial {
 public:
     PhysicsMaterial(PhysicsMaterialType type) : _type(type) {}
     PhysicsMaterialType type() const { return _type; }
-    bool &colidable() { return _colidable; }
-    bool &freeze() { return _freeze; }
-
+    bool collidable() const { return _collidable; }
+    bool freeze() const { return _freeze; }
     virtual void prepare() {}
     virtual void update(float delta_t) {}
     virtual void reset() {}
@@ -39,8 +38,9 @@ public:
 
 protected:
     PhysicsMaterialType _type;
-    bool _colidable;
-    bool _freeze;
+    bool _collidable{false};
+    // will be updated or not
+    bool _freeze{false};
 };
 
 } // namespace PhysicsEngine

@@ -8,7 +8,7 @@ class DummyObject {
 public:
     DummyObject() {}
     DummyObject(const Eigen::Vector3f &center, float radius) { bounds.emplace<SphereBound3f>(radius, center); }
-    template <typename BoundT> BoundT *getBound() { return bounds.get<BoundT>(); }
+    const Bounds3f &bound() const { return bounds; }
 
 private:
     Bounds3f bounds;

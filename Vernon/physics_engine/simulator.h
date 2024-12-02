@@ -1,6 +1,5 @@
-#include "arch/ecs/entity_manager.h"
+#include "geometry/common/spatial_hashing.h"
 #include "multibody.h"
-//#include "utils/spatial_hashing.h"
 
 namespace Vernon {
 
@@ -37,6 +36,12 @@ private:
     // materials which can not be sim together (cloth, elastic, fluid)
     std::vector<Object *> remain_objects;
 };
+
+struct PhysicsObject {
+    PhysicsMaterial *material;
+    std::vector<const Geometry::Colliders3f *> colliders;
+};
+
 class PhysicsSimulator {
 public:
     PhysicsSimulator(float time_step = 20.0) : _time_step(time_step) {}
@@ -53,12 +58,17 @@ public:
 protected:
     void broadPhase();
     void narrowPhase();
-    // std::queue<CollisionEvent> collision_events;
-    // SpatialHashing<float, Kinematics::VernonLink, 3> sph;
+
+    // tmp member
     std::vector<MultiBody *> multibodys;
-    std::vector<Object *> leader_object;
-    std::vector<Object *> leaf_objects;
+
     std::vector<SimulationCluster> clusters;
+    std::vector<PhysicsMaterial *> physics_materials;
+    SpatialHashing3f<Geometry::Primitive> spatial_hashing;
+    std::vector<std::pair<Geometry::Primitive *, Geometry::Primitive *>> potential_pairs;
+    std::unordered_set<Object *> obj_in_groups;
+    // std::vector<Object *> objects;
+    std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
 
     float _time_step;
     float _time_stamp;

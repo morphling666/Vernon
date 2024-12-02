@@ -85,7 +85,7 @@ void RigidBody::update(float delta_t) {
 }
 
 void RigidBody::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
-    if (_freeze || !_colidable)
+    if (_freeze || !_collidable)
         return;
     physics_material.collide(event, *this);
 }
