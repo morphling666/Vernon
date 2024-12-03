@@ -56,18 +56,13 @@ public:
     void bindScene(Scene *scene);
     void unbindScene(Scene *scene);
 
-    void addMultibody(MultiBody *multibody);
     void advance(float total_time = -1);
     void update();
     void collisionDetection();
-    void step();
 
 protected:
     void broadPhase();
     void narrowPhase();
-
-    // tmp member
-    std::vector<MultiBody *> multibodys;
 
     std::vector<SimulationCluster> clusters;
     std::vector<PhysicsMaterial *> physics_materials;

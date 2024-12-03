@@ -253,8 +253,6 @@ void PhysicsSimulator::unbindScene(Scene *scene) {
     // });
 }
 
-void PhysicsSimulator::addMultibody(MultiBody *multibody) { multibodys.emplace_back(multibody); }
-
 void PhysicsSimulator::advance(float total_time) {
     float ts = 0;
     while (ts < total_time) {
@@ -272,7 +270,7 @@ void PhysicsSimulator::advance(float total_time) {
 }
 
 void PhysicsSimulator::collisionDetection() {
-    broadPhase();
+    // broadPhase();
     narrowPhase();
 }
 
@@ -321,7 +319,7 @@ void PhysicsSimulator::narrowPhase() {
     }
 }
 
-void PhysicsSimulator::step() {
+void PhysicsSimulator::update() {
     collisionDetection();
     // parallel here
     // Parallel::parallelFor(0, clusters.size(), [this](size_t i) {
@@ -330,11 +328,6 @@ void PhysicsSimulator::step() {
     for (auto &cluster : clusters) {
         cluster.step(_time_step / 1000.0);
     }
-}
-
-void PhysicsSimulator::update() {
-    for (auto &multibody : multibodys)
-        multibody->step(_time_step / 1000.0);
 }
 
 } // namespace PhysicsEngine
