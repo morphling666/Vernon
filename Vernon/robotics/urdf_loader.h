@@ -56,8 +56,8 @@ struct URDFVisual {
 
 struct URDFInertial {
     URDFOrigin origin;
-    double mass = 0.0;
-    Eigen::Matrix3f inertia = Eigen::Matrix3f::Zero();
+    double mass{0.0};
+    Eigen::Matrix3d inertia{Eigen::Matrix3d::Zero()};
 };
 
 struct URDFLink {

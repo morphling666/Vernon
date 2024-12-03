@@ -68,10 +68,8 @@ public:
     int allocatePacketID();
     void prepare() override;
     void reset() override;
-    void update(float delta_t) override;
-    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
-    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
-    void collide(const CollisionEvent &event, Cloth &cloth) override;
+    void update(float delta_t);
+
     void postprocessStatus();
     ~Liquid() {}
 

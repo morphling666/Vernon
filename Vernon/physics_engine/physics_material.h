@@ -9,9 +9,7 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-enum class PhysicsMaterialType { Particle, RigidBody, Cloth, ElasticBody, Fluid };
-class RigidBody;
-class Cloth;
+enum class PhysicsMaterialType { Particle, RigidBody, MultiBody, Cloth, ElasticBody, Fluid };
 
 struct CollisionEvent {
     Eigen::Vector3f contact_point;
@@ -24,17 +22,19 @@ struct CollisionEvent {
 
 class PhysicsMaterial {
 public:
-    PhysicsMaterial(PhysicsMaterialType type) : _type(type) {}
-    PhysicsMaterialType type() const { return _type; }
+    PhysicsMaterial(PhysicsMaterialType type);
+    PhysicsMaterialType type() const;
     bool collidable() const { return _collidable; }
     bool freeze() const { return _freeze; }
     virtual void prepare() {}
-    virtual void update(float delta_t) {}
+
     virtual void reset() {}
-    virtual void collide(const CollisionEvent &event, PhysicsMaterial &physics_material);
-    virtual void collide(const CollisionEvent &event, RigidBody &rigid_body) {}
-    virtual void collide(const CollisionEvent &event, Cloth &cloth) {}
-    virtual ~PhysicsMaterial() {}
+    /// \brief update current state
+    virtual void updateCurrentState() {}
+    /// \brief update next state after delta_t
+    virtual void step(double delta_t) {}
+
+    virtual ~PhysicsMaterial() = default;
 
 protected:
     PhysicsMaterialType _type;
