@@ -329,6 +329,7 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/physics_material.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/liquid.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/simulator.h
+- /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/constraint.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/particle.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/cloth.h
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/physics_engine/fluid.h
