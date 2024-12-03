@@ -28,7 +28,7 @@ public:
 protected:
     void sortTransparent();
     void renderFace(MaterialRenderGroup &group);
-    void renderMaterialFace(MaterialRenderGroup &group, FaceRenderGroup &face_group, const Eigen::Matrix4f &model);
+    void renderMaterialFace(Shader &shader, FaceRenderGroup &face_group, const Eigen::Matrix4f &model);
     RenderContext *context;
     MeshManager *mesh_manager;
     // render opaque faces groups first, then transparent faces groups
