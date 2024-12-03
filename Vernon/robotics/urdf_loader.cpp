@@ -44,10 +44,8 @@ void URDFLoader::urdfParser(const std::string &filename) {
     }
 }
 
-void URDFLoader::operator>>(Robot &robot) { *this >> robot.skeleton(); }
-
-void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
-    skeleton.name() = robot_name;
+void URDFLoader::operator>>(Robot &robot) {
+    robot.name() = robot_name;
     std::unordered_map<std::string, Render::MaterialCOW> materials;
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::cout << "name=" << it->first << std::endl;
@@ -184,7 +182,7 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
             }
             index++;
         }
-        skeleton.addLink(link);
+        robot.addLink(link);
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         std::shared_ptr<PhysicsEngine::Kinematics::Joint> joint;
@@ -219,9 +217,9 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
         }
         joint->frame().setLocalCoordinate(it->second.origin.xyz, Utils::getRotation(it->second.origin.rpy));
         joint->setChildParentLink(it->second.child_name, it->second.parent_name);
-        skeleton.addJoint(joint);
+        robot.addJoint(joint);
     }
-    skeleton.finalize();
+    robot.build();
 }
 
 URDFLink URDFLoader::linkParser(tinyxml2::XMLElement *link_elem) {

@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
 #include "robotics/robot.h"
+#include "robotics/urdf_loader.h"
 #include "scene/object_loader.h"
 
 #include "imgui.h"
@@ -94,9 +95,12 @@ void SceneSystem::update() { scene->render(); }
 SimulationSystem::SimulationSystem() : SystemBase(), _scene(nullptr) {}
 
 void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
-    std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>(path);
+    Robotics::URDFLoader loader(path);
+    std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>();
+    loader >> *robot;
     robots[robot->name()] = robot;
-    robot->addToScene(_scene);
+
+    _scene->addObjectGroup(robot);
 
     Eigen::VectorXd x(2 * robot->degreeOfFreedom());
     x.setZero();
@@ -107,7 +111,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 void SimulationSystem::simulatorBegin() {
     sim.reset(new PhysicsEngine::PhysicsSimulator());
     for (auto &robot : robots) {
-        sim->addMultibody(robot.second->getMulltibody());
+        sim->addMultibody(dynamic_cast<PhysicsEngine::MultiBody *>(robot.second->physicsMaterial()));
     }
 }
 

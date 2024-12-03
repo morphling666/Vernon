@@ -119,7 +119,6 @@ class URDFLoader {
 public:
     URDFLoader(const std::string &filename);
     void operator>>(Robot &robot);
-    void operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton);
 
 protected:
     void urdfParser(const std::string &filename);

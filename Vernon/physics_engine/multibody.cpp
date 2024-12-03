@@ -87,7 +87,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
     if (!_skeleton)
         return;
     int DoF = _skeleton->degreeOfFreedom();
-    Utils::println("robot={}, DoF={}", skeleton->name(), DoF);
+
     generalized_position.resize(DoF);
     generalized_velocity.resize(DoF);
     generalized_accelerate.resize(DoF);

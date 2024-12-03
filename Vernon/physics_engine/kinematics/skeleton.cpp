@@ -8,8 +8,6 @@ namespace Kinematics {
 
 Skeleton::Skeleton() : DOF(0) {}
 
-Skeleton::Skeleton(const std::string &name) : DOF(0), _name(name) {}
-
 void Skeleton::addLink(const std::shared_ptr<Link> &link) {
     // joint_link_graph.addNode(link->name());
     // new connect graph
