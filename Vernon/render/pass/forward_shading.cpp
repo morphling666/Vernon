@@ -50,8 +50,23 @@ void ForwardPass::sortTransparent() {
     }
 }
 
-void ForwardPass::renderMaterialFace(MaterialRenderGroup &group, FaceRenderGroup &face_group,
-                                     const Eigen::Matrix4f &model) {
+void ForwardPass::renderMaterialFace(Shader &shader, FaceRenderGroup &face_group, const Eigen::Matrix4f &model) {
+
+    if (!face_group.index_buffer.size())
+        return;
+    shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
+
+    std::unordered_map<int, int> locations;
+    locations[static_cast<int>(VertexAttrTag::Position)] = 0;
+    locations[static_cast<int>(VertexAttrTag::Normal)] = 1;
+    locations[static_cast<int>(VertexAttrTag::UV1)] = 2;
+
+    face_group.bindVertexAttrs(locations);
+    face_group.drawCall(DrawMode::Triangles);
+    face_group.unbindVertexAttrs();
+}
+
+void ForwardPass::renderFace(MaterialRenderGroup &group) {
     Scene *scene = context->scene;
     auto &camera = scene->getActiveCamera();
 
@@ -81,7 +96,6 @@ void ForwardPass::renderMaterialFace(MaterialRenderGroup &group, FaceRenderGroup
     shader.SetUniformLocation(&i, SCALAR_INT, 1, "light_id");
     // camera parameter bind
     shader.SetUniformLocation(camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
     shader.SetUniformLocation(camera->view().data(), MATRIX4x4, 1, "view");
     shader.SetUniformLocation(camera->position().data(), VECTOR3, 1, "cameraPos");
 
@@ -124,25 +138,13 @@ void ForwardPass::renderMaterialFace(MaterialRenderGroup &group, FaceRenderGroup
     }
 
     material->loadUniformData();
-
-    std::unordered_map<int, int> locations;
-    locations[static_cast<int>(VertexAttrTag::Position)] = 0;
-    locations[static_cast<int>(VertexAttrTag::Normal)] = 1;
-    locations[static_cast<int>(VertexAttrTag::UV1)] = 2;
-
-    face_group.bindVertexAttrs(locations);
-    face_group.drawCall(DrawMode::Triangles);
-    face_group.unbindVertexAttrs();
+    // render static group
+    renderMaterialFace(shader, group.static_group, Eigen::Matrix4f::Identity());
+    for (auto &dyn_group : group.dynamic_group) {
+        renderMaterialFace(shader, dyn_group.second, dyn_group.first->model());
+    }
 
     shader.shaderRelease();
-}
-
-void ForwardPass::renderFace(MaterialRenderGroup &group) {
-    // render static group
-    renderMaterialFace(group, group.static_group, Eigen::Matrix4f::Identity());
-    for (auto &dyn_group : group.dynamic_group) {
-        renderMaterialFace(group, dyn_group.second, dyn_group.first->model());
-    }
 }
 
 } // namespace Render
