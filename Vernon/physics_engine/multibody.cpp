@@ -596,7 +596,7 @@ void MultiBody::updateCurrentState() { MultibodyMinimalCoordinates<double>::upda
 
 void MultiBody::step(double delta_t) {
     auto t1 = std::chrono::high_resolution_clock::now();
-    updateCurrentState();
+    // updateCurrentState();
     // constraintDetect();
     Eigen::VectorXd delta_q;
     if (constraints.size()) {

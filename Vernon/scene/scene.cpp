@@ -168,6 +168,15 @@ void Scene::removeObject(Object *object, bool auto_tune) {
 
 const std::vector<std::shared_ptr<Object>> &Scene::getObjects() const { return _objects; }
 
+std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
+    std::vector<std::shared_ptr<Object>> roots;
+    for (auto &obj : _objects) {
+        if (!obj->parent())
+            roots.emplace_back(obj);
+    }
+    return roots;
+}
+
 void Scene::addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group) {
     if (object_group_to_index.count(object_group.get())) {
         // promise no duplicate

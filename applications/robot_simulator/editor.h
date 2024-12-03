@@ -39,6 +39,7 @@ class SimulationSystem : public SystemBase {
 public:
     SimulationSystem();
     void setScene(Scene *scene) { _scene = scene; }
+    const std::unordered_map<std::string, Robotics::Robot *> &robots() const { return _robots; }
     void loadRobotDescriptionFile(const std::string &path);
     void simulatorBegin();
     void simulatorStop();
@@ -47,7 +48,7 @@ public:
 
 private:
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
-    std::unordered_map<std::string, std::shared_ptr<Robotics::Robot>> robots;
+    std::unordered_map<std::string, Robotics::Robot *> _robots;
     Scene *_scene;
 };
 

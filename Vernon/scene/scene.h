@@ -43,6 +43,8 @@ public:
     void removeObject(Object *object, bool auto_tune = true);
     /// \brief get all the objects in the scene
     const std::vector<std::shared_ptr<Object>> &getObjects() const;
+    /// \brief get root objects which do not have parent in the scene
+    std::vector<std::shared_ptr<Object>> getRootObjects() const;
 
     /// \brief add object group which will be auto managed and rendered
     void addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group);

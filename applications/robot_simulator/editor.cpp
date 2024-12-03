@@ -98,7 +98,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     Robotics::URDFLoader loader(path);
     std::shared_ptr<Robotics::Robot> robot = std::make_shared<Robotics::Robot>();
     loader >> *robot;
-    robots[robot->name()] = robot;
+    _robots[robot->name()] = robot.get();
 
     _scene->addObjectGroup(robot);
 
@@ -110,9 +110,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
 void SimulationSystem::simulatorBegin() {
     sim.reset(new PhysicsEngine::PhysicsSimulator());
-    for (auto &robot : robots) {
-        sim->addMultibody(dynamic_cast<PhysicsEngine::MultiBody *>(robot.second->physicsMaterial()));
-    }
+    sim->bindScene(_scene);
 }
 
 void SimulationSystem::simulatorStop() { sim.reset(); }
@@ -362,7 +360,7 @@ void RobotSim::recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<
 void RobotSim::updateHierarchy() {
     // clear chidlren nodes
     treeview->clear();
-    for (auto &obj : scene->getObjects()) {
+    for (auto &obj : scene->getRootObjects()) {
         std::shared_ptr<TreeNode> node = treeview->root()->addNode(obj->name());
         recursiveBuildHierarchy(obj.get(), node);
     }
