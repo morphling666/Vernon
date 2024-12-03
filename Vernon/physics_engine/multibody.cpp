@@ -1,6 +1,5 @@
 #include "multibody.h"
 #include "logger/logger.h"
-#include "particle.h"
 #include "rigid_body.h"
 #include "scene/scene.h"
 #include "utils/utils.h"
@@ -117,8 +116,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
         std::string &link_name = _skeleton->link_index[i];
         std::string &joint_name = _skeleton->joint_index[i];
         Eigen::Vector3d com = links[link_name]->frame().localOrigin().cast<double>();
-        spatial_inertia[i] =
-            spatialInertia<double>(links[link_name]->inertia().cast<double>(), com, links[link_name]->mass());
+        spatial_inertia[i] = spatialInertia<double>(links[link_name]->inertia(), com, links[link_name]->mass());
         Utils::println("link: {}, id={}, intertia={}", link_name, i, spatial_inertia[i]);
         X[i].resize(link_num);
         Jacobi[i].resize(6, DoF);
@@ -195,7 +193,7 @@ template <typename T> MultibodyMinimalCoordinates<T>::MultibodyMinimalCoordinate
     setSkeleton(skeleton);
 }
 
-template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentState() {
+template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImpl() {
     int DoF = _skeleton->degreeOfFreedom();
     int link_num = _skeleton->getLinks().size();
     const Eigen::VectorX<T> &q = generalized_position;
@@ -356,113 +354,8 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
     return fk_result;
 }
 
-// Both MinimumMap and FischerBurmeister are used to solve complement problem 0 <= a \bot b >= 0
-class FischerBurmeister {
-public:
-    // \phi_{FB}(a, rb) = a + rb − \sqrt{a^2 + (rb)^2} = 0.
-    static Eigen::VectorXd eval(const Eigen::VectorXd &a, const Eigen::VectorXd &b, const Eigen::VectorXd &r) {
-        Eigen::VectorXd res(a.size());
-        for (int i = 0; i < a.size(); ++i) {
-            res(i) = a(i) + r(i) * b(i) - std::sqrt(a(i) * a(i) + r(i) * r(i) * b(i) * b(i));
-        }
-        return res;
-    }
-    static double eval(double a, double b, double r = 1) { return a + r * b - std::sqrt(a * a + r * r * b * b); }
-    static Eigen::MatrixXd contactPartialQ(const Eigen::VectorXd &Cn, const Eigen::VectorXd &lambda_n,
-                                           const Eigen::MatrixXd &gradient, const Eigen::VectorXd &r) {
-        int contact_num = lambda_n.size();
-        int dof = gradient.cols();
-        Eigen::MatrixXd partial_phi_partial_q(contact_num, dof);
-        for (int i = 0; i < contact_num; ++i) {
-            partial_phi_partial_q.block(i, 0, 1, dof) =
-                (1.0 - Cn(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) *
-                gradient.block(i, 0, 1, dof);
-        }
-        return partial_phi_partial_q;
-    }
-    static Eigen::VectorXd contactPartialLambda(const Eigen::VectorXd &Cn, const Eigen::VectorXd &lambda_n,
-                                                const Eigen::VectorXd &r) {
-        int contact_num = lambda_n.size();
-        Eigen::VectorXd partial_phi_partial_lambda(contact_num);
-        for (int i = 0; i < contact_num; ++i) {
-            partial_phi_partial_lambda(i) =
-                (1.0 - r(i) * lambda_n(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) * r(i);
-        }
-        return partial_phi_partial_lambda;
-    }
-    static Eigen::VectorXd evalfrictionW(const Eigen::VectorXd &Dq_dot, const Eigen::VectorXd &lambda_f,
-                                         const Eigen::VectorXd &mu, const Eigen::VectorXd &lambda_n,
-                                         const Eigen::VectorXd &r) {
-        int contact_num = lambda_n.size();
-        Eigen::VectorXd w(contact_num);
-        for (int i = 0; i < contact_num; ++i) {
-            double scale_factor = r.segment(2 * i, 2).norm();
-            double a = Dq_dot.segment(2 * i, 2).norm();
-            double b = mu(i) * lambda_n(i) - lambda_f.segment(2 * i, 2).norm();
-            double fb_val = FischerBurmeister::eval(a, b, scale_factor);
-            double Dq_dot_next = a - fb_val;
-            double lambda_f_next = lambda_f.segment(2 * i, 2).norm() + fb_val / scale_factor;
-            w(i) = Dq_dot_next / lambda_f_next;
-        }
-        return w;
-    }
-};
-
-class MinimumMap {
-public:
-    // \phi_{min}(a, rb) = min(a, rb) = 0.
-    static Eigen::VectorXd eval(const Eigen::VectorXd &a, const Eigen::VectorXd &b, const Eigen::VectorXd &r) {
-        Eigen::VectorXd res(a.size());
-        for (int i = 0; i < a.size(); ++i) {
-            res(i) = std::min(a(i), b(i));
-        }
-        return res;
-    }
-    static double eval(double a, double b, double r = 1) { return std::min(a, r * b); }
-    static Eigen::MatrixXd contactPartialQ(const Eigen::VectorXd &Cn, const Eigen::VectorXd &lambda_n,
-                                           const Eigen::MatrixXd &gradient, const Eigen::VectorXd &r) {
-        int contact_num = lambda_n.size();
-        int dof = gradient.cols();
-        Eigen::MatrixXd partial_phi_partial_q(contact_num, dof);
-        partial_phi_partial_q.setZero();
-        for (int i = 0; i < contact_num; ++i) {
-            if (Cn(i) <= r(i) * lambda_n(i) + 1e-10) {
-                partial_phi_partial_q.block(i, 0, 1, dof) = gradient.block(i, 0, 1, dof);
-            }
-        }
-        return partial_phi_partial_q;
-    }
-    static Eigen::VectorXd contactPartialLambda(const Eigen::VectorXd &Cn, const Eigen::VectorXd &lambda_n,
-                                                const Eigen::VectorXd &r) {
-        int contact_num = lambda_n.size();
-        Eigen::VectorXd partial_phi_partial_lambda(contact_num);
-        for (int i = 0; i < contact_num; ++i) {
-            if (Cn(i) <= r(i) * lambda_n(i) + 1e-10) {
-                partial_phi_partial_lambda(i) = 0;
-            } else {
-                partial_phi_partial_lambda(i) = r(i);
-            }
-        }
-        return partial_phi_partial_lambda;
-    }
-    static Eigen::VectorXd evalfrictionW(const Eigen::VectorXd &Dq_dot, const Eigen::VectorXd &lambda_f,
-                                         const Eigen::VectorXd &mu, const Eigen::VectorXd &lambda_n,
-                                         const Eigen::VectorXd &r) {
-        int contact_num = lambda_n.size();
-        Eigen::VectorXd w(contact_num);
-        for (int i = 0; i < contact_num; ++i) {
-            double scale_factor = r.segment(2 * i, 2).norm();
-            double left_hand = Dq_dot.segment(2 * i, 2).norm();
-            double right_hand = scale_factor * (mu(i) * lambda_n(i) - lambda_f.segment(2 * i, 2).norm());
-            if (left_hand <= right_hand + 1e-10) {
-                w(i) = 0;
-            } else {
-                w(i) = (left_hand - right_hand) / (mu(i) * lambda_n(i));
-            }
-        }
-        return w;
-    }
-};
+MultiBody::MultiBody(Kinematics::Skeleton *skeleton)
+    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody) {}
 
 void MultiBody::constraintDetect() {
     auto &links = _skeleton->getLinks();
@@ -698,6 +591,8 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &q) {
         }
     }
 }
+
+void MultiBody::updateCurrentState() { MultibodyMinimalCoordinates<double>::updateCurrentStateImpl(); }
 
 void MultiBody::step(double delta_t) {
     auto t1 = std::chrono::high_resolution_clock::now();

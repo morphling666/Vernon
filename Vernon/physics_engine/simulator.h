@@ -5,41 +5,49 @@ namespace Vernon {
 
 namespace PhysicsEngine {
 
-struct CollsionInfo {
-    Eigen::Vector3f contact_point;
-    Eigen::Vector3f contact_normal;
-    std::optional<Eigen::Vector3f> edge_a; // edge from A
-    std::optional<Eigen::Vector3f> edge_b; // edge from B
-    bool vfcontact;                        // true if vertex-face, false if edge-edge
+struct PhysicsObject {
+    PhysicsMaterial *material;
+    std::vector<const Geometry::Colliders3f *> colliders;
 };
 
 struct ConstraintSystem {
+    struct StateRange {
+        int start;
+        int size;
+    };
+
+    void step(double delta_t);
     // rigid/multibody/particles
-    std::vector<Object *> objects;
+    std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
+
+    std::unordered_map<Geometry::Primitive *, StateRange> state_ranges;
     // q
     Eigen::VectorXd generalized_position;
     // q_dot
     Eigen::VectorXd generalized_velocity;
     // q_dot_dot
     Eigen::VectorXd generalized_accelerate;
+
+    int degree_of_freedom{0};
+    // nonsmoothNewton method functions
+    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
+    Eigen::VectorXd nonsmoothNewton(double delta_t);
+    // constrains
+    Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 
 /// \brief objects with constraints between each other should put into a Simulation Cluster
 class SimulationCluster {
 public:
-    void addObject(Object *object);
+    void addObject(Geometry::Primitive *prim, const PhysicsObject &object);
+    bool exist(Geometry::Primitive *prim) const;
     void step(double delta_t);
 
 private:
     // rigid/multibody/particles
     ConstraintSystem system;
     // materials which can not be sim together (cloth, elastic, fluid)
-    std::vector<Object *> remain_objects;
-};
-
-struct PhysicsObject {
-    PhysicsMaterial *material;
-    std::vector<const Geometry::Colliders3f *> colliders;
+    std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
 };
 
 class PhysicsSimulator {
@@ -49,7 +57,6 @@ public:
     void unbindScene(Scene *scene);
 
     void addMultibody(MultiBody *multibody);
-    void addObject(Object *object);
     void advance(float total_time = -1);
     void update();
     void collisionDetection();

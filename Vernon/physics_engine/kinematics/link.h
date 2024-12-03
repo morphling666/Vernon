@@ -11,13 +11,18 @@ namespace Kinematics {
 class Link : public Object {
 public:
     Link(std::string name);
-    float &mass();
-    const float &mass() const;
-    Eigen::Matrix3f &inertia();
-    const Eigen::Matrix3f &inertia() const;
 
-    RigidBody &rigidBody();
-    const RigidBody &rigidBody() const;
+    double mass() const;
+    Eigen::Matrix3d inertia() const;
+
+    void setMass(double mass);
+    void setInertia(Eigen::Matrix3d inertia);
+    // const float &mass() const;
+    // Eigen::Matrix3f &inertia();
+    // const Eigen::Matrix3f &inertia() const;
+
+    // RigidBody &rigidBody();
+    // const RigidBody &rigidBody() const;
     int link_id;
 };
 

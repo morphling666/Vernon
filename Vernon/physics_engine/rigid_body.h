@@ -1,65 +1,73 @@
 #ifndef RIGID_BODY_H
 #define RIGID_BODY_H
 
-#include "geometry/geometry.hpp"
 #include "physics_material.h"
+#include "spatial_algebra.hpp"
+
+#include <unsupported/Eigen/AutoDiff>
 
 namespace Vernon {
+
+class Object;
+
 namespace PhysicsEngine {
 
-struct RigidBodyStatus {
-    // default 6 dof, 3 translate and 3 rotate
-    Eigen::Vector3f translation = Eigen::Vector3f::Zero();
-    Eigen::Quaternionf q = Eigen::Quaternionf::Identity();
-    // init vertex set
-    std::unordered_map<int, Eigen::Vector3f> points;
-    Eigen::Vector3f centroid;
-    Geometry::Colliders3d *collder;
-};
-
-class RigidBody : public PhysicsMaterial {
+template <typename T> class RigidBodyBase {
 public:
-    RigidBody();
-    RigidBody(const RigidBodyStatus &status);
+    RigidBodyBase(Object *object = nullptr);
 
-    float &mass() { return _mass; }
-    const float &mass() const { return _mass; }
-    Eigen::Matrix3f &inertia() { return _inertia; }
-    const Eigen::Matrix3f &inertia() const { return _inertia; }
-    const Eigen::Vector3f &angularVelocity() const { return angular_velocity; }
-    const Eigen::Vector3f &linearVelocity() const { return linear_velocity; }
+    void setMass(T mass);
+    void setInertia(Eigen::Matrix3<T> inertia);
+    T mass() const;
+    Eigen::Matrix3<T> inertia() const;
+    auto angularVelocity() const;
+    auto linearVelocity() const;
 
-    void prepare() override;
-    void addForce(const Eigen::Vector3f &f, const Eigen::Vector3f &position);
-    void addGraviton(const Eigen::Vector3f &dir, float g = 9.8);
-    void update(float delta_t) override;
-    void reset() override;
-    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
-    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
-    void collide(const CollisionEvent &event, Cloth &cloth) override;
-    ~RigidBody() {}
+    void setForce(Eigen::Vector3<T> f, const Eigen::Vector3<T> &position);
 
 protected:
-    float _mass;
-    RigidBodyStatus init_status;
-    RigidBodyStatus runtime_status;
+    void updateCurrentStateImpl();
 
-    // std::optional<Eigen::Matrix3f> _inertia;
-    Eigen::Matrix3f _inertia;
-    // [w, v]
-    Eigen::Vector3f angular_velocity;
-    Eigen::Vector3f linear_velocity;
+    SpatialMatrix<T> inverseInertia() const;
+    // static state inertia matrix
+    SpatialMatrix<T> _inertia{SpatialMatrix<T>::Zero()};
     // default 6 dof, 3 translate and 3 rotate
     // Eigen::Vector3f translation;
-    // Eigen::Quaternionf q;
+    Eigen::Quaternion<T> orient{Eigen::Quaternion<T>::Identity()};
 
-    Eigen::Vector3f gravity;
+    Eigen::Vector3<T> gravity;
     // external force
-    Eigen::Vector3f externel_torque;
-    Eigen::Vector3f externel_force;
+    // I, block(0, 0, 3, 3) is inertia matrix, block(3, 3, 3, 3) is mass matrix
+    SpatialMatrix<T> inertia_term{SpatialMatrix<T>::Zero()};
+    // Coriolis and centrifugal forces and gravity term
+    SpatialVector<T> C_term{SpatialVector<T>::Zero()};
+    // fx[i]
+    // std::vector<ForceVectord> external_force;
+    // p / q, in 6 dof rigid body spatial vector is equvalent to generalized vector
+    MotionVector<T> generalized_position{MotionVector<T>::Zero()};
+    // v / q_dot, a.k.a. [w, v]
+    MotionVector<T> generalized_velocity{MotionVector<T>::Zero()};
+    // a / q_dot_dot
+    MotionVector<T> generalized_accelerate{MotionVector<T>::Zero()};
+    // f / tau
+    ForceVector<T> generalized_force{ForceVector<T>::Zero()};
+
+    Object *_object;
+};
+
+class RigidBody : public RigidBodyBase<double>, public PhysicsMaterial {
+public:
+    RigidBody(Object *object = nullptr);
+    void initializeState();
+    void updateCurrentState() override;
+    void step(double delta_t) override;
+    void updateConfiguration(const Eigen::VectorXd &q);
 };
 
 } // namespace PhysicsEngine
 } // namespace Vernon
+
+extern template class Vernon::PhysicsEngine::RigidBodyBase<double>;
+extern template class Vernon::PhysicsEngine::RigidBodyBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
 #endif

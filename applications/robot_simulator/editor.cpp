@@ -100,7 +100,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
     Eigen::VectorXd x(2 * robot->degreeOfFreedom());
     x.setZero();
-    // x(0) = PI / 3;
+    x(0) = PI / 3;
     robot->setStateVector(x);
 }
 

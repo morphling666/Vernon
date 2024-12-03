@@ -53,8 +53,8 @@ void URDFLoader::operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton) {
         std::cout << "name=" << it->first << std::endl;
         std::shared_ptr<PhysicsEngine::Kinematics::Link> link =
             std::make_shared<PhysicsEngine::Kinematics::Link>(it->first);
-        link->mass() = it->second.inertial.mass;
-        link->inertia() = it->second.inertial.inertia;
+        link->setMass(it->second.inertial.mass);
+        link->setInertia(it->second.inertial.inertia);
         link->frame().setLocalCoordinate(it->second.inertial.origin.xyz,
                                          Utils::getRotation(it->second.inertial.origin.rpy));
 

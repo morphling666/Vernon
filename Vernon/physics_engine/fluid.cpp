@@ -128,14 +128,6 @@ void Fluid::ShallowWaveSolver(float delta_t) {
     // }
 }
 
-void Fluid::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
-    physics_material.collide(event, *this);
-}
-
-void Fluid::collide(const CollisionEvent &event, RigidBody &rigid_body) {}
-
-void Fluid::collide(const CollisionEvent &event, Cloth &cloth) {}
-
 void Fluid::postprocessStatus() {
     // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
     // for (int i = 0; i <= plane->MLevel(); ++i) {
