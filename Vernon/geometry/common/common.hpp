@@ -2,8 +2,8 @@
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
 
+#include <Eigen/Eigen>
 #include <cmath>
-#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {

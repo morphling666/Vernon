@@ -1,7 +1,7 @@
 #ifndef OCTREE_H
 #define OCTREE_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <vector>
 
 #include "geometry/common/bound.hpp"

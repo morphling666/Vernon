@@ -1,7 +1,7 @@
 #ifndef PHYSICAL_ELEMENT_H
 #define PHYSICAL_ELEMENT_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 #include <optional>
 #include <unordered_map>

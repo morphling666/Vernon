@@ -4,7 +4,7 @@
 
 #include "tinyxml2.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <optional>
 #include <string>
 #include <unordered_map>

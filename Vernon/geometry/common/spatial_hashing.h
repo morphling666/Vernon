@@ -2,7 +2,7 @@
 #define SPATIAL_HASHING_H
 
 #include "bound.hpp"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <unordered_map>
 #include <unordered_set>
 

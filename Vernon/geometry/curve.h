@@ -3,7 +3,7 @@
 
 #include "backends/OpenGL/opengl_impl.h"
 #include "primitive.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <vector>
 
 namespace Vernon {

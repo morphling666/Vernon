@@ -9,7 +9,7 @@
 
 #include <vulkan/vulkan_beta.h>
 // #include <vulkan/vulkan.h>
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 #include <cstdlib>
 #include <fstream>

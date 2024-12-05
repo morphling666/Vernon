@@ -3,7 +3,7 @@
 
 #include "utils/fsm.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <functional>
 #include <unordered_map>
 

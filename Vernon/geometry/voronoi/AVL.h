@@ -1,6 +1,6 @@
 #ifndef AVL_H
 #define AVL_H
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <iostream>
 #include <limits>
 #include <vector>

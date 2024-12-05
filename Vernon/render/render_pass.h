@@ -7,8 +7,8 @@
 #include "shader.h"
 #include "utils/module.h"
 
+#include <Eigen/Eigen>
 #include <any>
-#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 

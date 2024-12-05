@@ -5,7 +5,7 @@
 #include "reflection/reflection.h"
 #include "tree_system.hpp"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Utils {
