@@ -24,7 +24,7 @@ message(STATUS "git dir=${GIT_DIR}")
 # pre-commit hook
 file(WRITE ${GIT_DIR}/hooks/pre-commit
     "#!/bin/bash\n\n"
-    "python3 ${CMAKE_SOURCE_DIR}/scripts/fix_code_style.py\n"
+    "${VENV_DIR}/bin/python ${CMAKE_SOURCE_DIR}/scripts/fix_code_style.py\n"
     "result=$?\n"
     "if [ \"$result\" != \"0\" ]; then\n"
     "   exit 1\n"

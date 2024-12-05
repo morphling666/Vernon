@@ -1,5 +1,5 @@
 # Define the virtual environment name and path
-set(VENV_DIR "${CMAKE_SOURCE_DIR}/venv")
+set(VENV_DIR "${CMAKE_SOURCE_DIR}/venv" CACHE STRING "Setup Venv dir")
 
 # Command to create the virtual environment
 execute_process(
