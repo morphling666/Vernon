@@ -1,6 +1,7 @@
 #include "mesh_loader.h"
 #include "logger/logger.h"
 #include "polygon_mesh.h"
+#include "render/material/material.h"
 
 namespace Vernon {
 namespace Render {
@@ -23,7 +24,7 @@ void MtlLoader::operator>>(std::unordered_map<std::string, std::shared_ptr<Blinn
             if (value == "newmtl") {
                 ss >> value;
                 mtl[value] = std::make_shared<BlinnPhongMaterial>();
-                mtl[value]->material_name = value;
+                mtl[value]->name() = value;
                 name = value;
             }
             if (value == "Ns") {

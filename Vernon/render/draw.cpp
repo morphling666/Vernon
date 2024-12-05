@@ -12,7 +12,7 @@ void drawArrow(const Eigen::Vector3f &start_point, const Eigen::Vector3f &direct
     float angle = std::acos(direction.y() / direction.norm());
     arrow->rotate(angle, axis);
     arrow->translate(start_point);
-    arrow->render(scene);
+    // arrow->render(scene);
 }
 
 } // namespace Vernon

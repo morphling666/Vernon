@@ -162,7 +162,7 @@ bool Delaunay3D::outsideTriangulation(int v_id) {
 }
 
 void Delaunay3D::giantTetrahedronImpl() {
-    Geometry::BoundBox3f box(points.begin(), points.end());
+    Geometry::AxisAlignedBound3f box(points.begin(), points.end());
     // normal.x() * (x-box.maxVertex.x()) + normal.y() * (y-box.maxVertex.y()) + normal.z() * (z-box.maxVertex.z())=0;
     Eigen::Vector3f giant_tetra_vertex[4];
     giant_tetra_vertex[0] = box.minVertex();

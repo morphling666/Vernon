@@ -1,6 +1,4 @@
 #include "light.h"
-#include "geometry/cone.h"
-#include "geometry/sphere.h"
 #include "logger/logger.h"
 #include "utils/transform.hpp"
 #include <limits>
@@ -9,13 +7,16 @@ namespace Vernon {
 
 PointLight::PointLight(const Eigen::Vector3f &position, const Eigen::Vector3f &intensity,
                        const LightAttenuation &attenuation)
-    : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation) {
+    : Light(LightType::POINT_LIGHT), _position(position), _intensity(intensity), attenuation_param(attenuation),
+      mesh(nullptr) {
     generateAttenuationGeometry(5.0 / 256.0);
     // generateAttenuationGeometry(1.4);
 }
 
-std::shared_ptr<Geometry::PolygonMesh> PointLight::attenuationGeometry() const {
-    return std::dynamic_pointer_cast<Geometry::PolygonMesh>(_primitives[0]);
+Geometry::PolygonMesh *PointLight::attenuationGeometry() {
+    return nullptr;
+    /// TODO: change to a surface mesh
+    // return mesh;
 }
 
 // limit_I = I_max / (constant + linear * distance + quadratic * distance ^ 2), limit_I should be a small value
@@ -29,11 +30,10 @@ void PointLight::generateAttenuationGeometry(float limit_intensity) {
         (2 * attenuation_param.quadratic);
     Utils::println("light max={}", lightMax);
     Utils::println("position={}, radius={}", _position, radius);
-    std::shared_ptr<Geometry::Sphere> sphere = std::make_shared<Geometry::Sphere>(radius, _position);
-    addPrimitive(sphere);
+    mesh = addGeometry<Geometry::SphereMesh>(radius, _position);
 }
 
-Eigen::Matrix4f PointLight::calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) {
+Eigen::Matrix4f PointLight::calcLightVPMatrix(const Geometry::Frustum3f &field, int width, int height) {
     Eigen::Vector3f direction = field.center() - _position;
     Eigen::Vector3f light_target = _position + direction;
 
@@ -84,7 +84,7 @@ Eigen::Matrix4f PointLight::calcLightVPMatrix(const Geometry::ViewField &field, 
     return projection * light_view;
 }
 
-Eigen::Matrix4f PointLight::calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) {
+Eigen::Matrix4f PointLight::calcLightVPMatrix(const Geometry::AxisAlignedBound3f &bound, int width, int height) {
     Eigen::Vector3f direction = bound.center() - _position;
     Eigen::Vector3f light_target = _position + direction;
 
@@ -136,7 +136,7 @@ Eigen::Matrix4f PointLight::calcLightVPMatrix(const Geometry::BoundBox3f &bound,
     return projection * light_view;
 }
 
-Eigen::Matrix4f DirectionalLight::calcLightVPMatrix(const Geometry::ViewField &field, int width, int height) {
+Eigen::Matrix4f DirectionalLight::calcLightVPMatrix(const Geometry::Frustum3f &field, int width, int height) {
     Eigen::Vector3f position = field.center() - _direction;
     Utils::println("near_left_bottom={}", field.near_left_bottom);
     Utils::println("near_left_top={}", field.near_left_top);
@@ -201,7 +201,7 @@ Eigen::Matrix4f DirectionalLight::calcLightVPMatrix(const Geometry::ViewField &f
     return projection * light_view;
 }
 
-Eigen::Matrix4f DirectionalLight::calcLightVPMatrix(const Geometry::BoundBox3f &bound, int width, int height) {
+Eigen::Matrix4f DirectionalLight::calcLightVPMatrix(const Geometry::AxisAlignedBound3f &bound, int width, int height) {
     Eigen::Vector3f position = bound.center() - _direction;
 
     Eigen::Matrix4f light_view = Utils::lookAt(position, bound.center(), Eigen::Vector3f(0.0, 1.0, 0.0));

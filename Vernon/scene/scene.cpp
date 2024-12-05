@@ -1,6 +1,7 @@
 #include "scene/scene.h"
 #include "backends/OpenGL/opengl_window.h"
 #include "logger/logger.h"
+#include "render/pass/render_group.h"
 
 #include <fstream>
 
@@ -12,7 +13,7 @@ float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ge
     float specular = pow(middle.dot(normal), 10.0);
     if (specular < 0.0)
         return 0.0;
-    Geometry::Intersection sect;
+    Geometry::RayIntersectionf sect;
     scene->rayIntersect(ray, sect);
     if (sect.is_hit)
         return 0.0;
@@ -20,7 +21,7 @@ float BRDF::computeSpecular(Eigen::Vector3f &normal, Eigen::Vector3f &middle, Ge
 }
 
 float BRDF::computeDiffuse(Eigen::Vector3f &normal, Geometry::Ray3f &ray) {
-    float diffuse = ray.direction.dot(normal);
+    float diffuse = ray.direction().dot(normal);
     if (diffuse < 0.0)
         return 0.0;
     //    Intersection sect = scene->rayIntersect(ray);
@@ -36,6 +37,7 @@ Scene::Scene(const std::string &name) : _name(name) {
     active_camera = nullptr;
     render_context.scene = this;
     mesh_pass = std::make_shared<Render::SurfaceMeshPass>(&render_context);
+    mesh_manager = std::make_unique<Render::MeshManager>();
     // use HDR, so use GL_RGBA16F and GL_FLOAT
     Render::GLTexImage2D tex_image;
     tex_image.internalformat = GL_RGBA16F;
@@ -69,31 +71,27 @@ void Scene::serialize(BinarySerializer &s) {
 
 void Scene::deserialize(BinaryDeserializer &s) {
     s >> _name;
-    // s >> objects;
-    // s >> object_to_index;
-    // s >> current_object_ids;
-    s >> object_to_group;
-    // s >> current_group_ids;
-    // s >> cameras;
     s >> camera_name_to_id;
     // s >> lights;
     s >> light_name_to_id;
 }
 
+Geometry::AxisAlignedBound3f Scene::getBoundBox() const { return bvh.getRootBoundBox(); }
+
 void Scene::bvhRebuild() {
     bvh.clear();
     bvh.buildBVHTree(
-        singleton_object.begin(), singleton_object.end(),
+        _objects.begin(), _objects.end(),
         [](auto it) {
             Utils::BVHPrimitive prim;
-            std::shared_ptr<Geometry::Object> &obj = *it;
-            prim.aabb = &(obj->axisAlignBoundBox());
-            prim.centroid = &(obj->centroid());
-            prim.ray_intersection = [obj](const Geometry::Ray3f &ray, Geometry::Intersection &intersection) {
+            std::shared_ptr<Object> &obj = *it;
+            prim.aabb = obj->axisAlignBoundBox();
+            prim.centroid = obj->center();
+            prim.ray_intersection = [obj](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) {
                 obj->rayIntersection(ray, intersection);
             };
-            prim.region_selection = [obj](Geometry::ViewField &region, Geometry::SurfaceRelation &relation,
-                                          std::function<bool(Geometry::SurfaceRelationType)> filter) {
+            prim.region_selection = [obj](Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
+                                          std::function<bool(Geometry::ShapeRelation)> filter) {
                 obj->regionSelection(region, relation, filter);
             };
             return prim;
@@ -101,40 +99,11 @@ void Scene::bvhRebuild() {
         Utils::BVHTree::HLBVH);
 }
 
-void Scene::objectUpdate() { bvhRebuild(); }
-
-void Scene::removeObjectById(ObjectId object_id) {
-    if (singleton_object.hasItem(object_id)) {
-        // int index = object_to_index[obj];
-        // system.deleteNode(objects[index]);
-        singleton_object.deleteItem(object_id);
-        // object_to_index.erase(obj);
-        object_to_group.erase(object_id);
-        // object_id_manager.deallocateID(index);
-        // hierarchy.deleteNode(object_id);
-        // current_object_ids.erase(index);
-        Utils::print("delete object id={}\n", object_id);
-    }
-}
-
-void Scene::removeObjectByName(const std::string &name) {
-    if (obj_name_to_index.count(name)) {
-        removeObjectById(obj_name_to_index[name]);
-    }
-}
-
-ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
-    ObjectId index = singleton_object.addItem(obj);
-    // if object has no name, use default name
-    if (!obj->name().size())
-        obj->name() = Utils::format("Object {}", index);
-    obj_name_to_index[obj->name()] = index;
-    Utils::println("allocate object id={}", index);
-    mesh_pass->addObject(obj.get());
-    // scene update handler
+void Scene::autoTune() {
     bvhRebuild();
-    Geometry::BoundBox3f aabb_orig = bvh.getRootBoundBox();
-    Geometry::BoundBox3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
+    // auto-tune camera when scene change
+    Geometry::AxisAlignedBound3f aabb_orig = bvh.getRootBoundBox();
+    Geometry::AxisAlignedBound3f default_box(Eigen::Vector3f(-2.0, -2.0, -2.0), Eigen::Vector3f(2.0, 2.0, 2.0));
     aabb_orig.Union(default_box);
     for (auto &camera : cameras)
         camera->scaleViewRegion(aabb_orig.minVertex(), aabb_orig.maxVertex());
@@ -149,131 +118,112 @@ ObjectId Scene::addObject(const std::shared_ptr<Geometry::Object> &obj) {
     // prt.PrecomputeGlossyLightTransportSH(normals, vertex, brdf);
     // light_transport_coeff[obj->get_mesh()] = prt.evalLightTransport(normals,
     // vertex, camera.position);
-    return index;
 }
 
-std::vector<std::shared_ptr<Geometry::Object>> Scene::rootObjects() {
-    // bvh rebuild
-    std::vector<std::shared_ptr<Geometry::Object>> objs;
-    // visit singleton objects
-    for (auto &singleton : singleton_object) {
-        if (singleton->parent() == nullptr)
-            objs.emplace_back(singleton);
+void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
+    if (object_to_index.count(obj.get())) {
+        // promise no duplicate
+        return;
     }
-    // visit group objects
-    for (auto &group : group_object) {
-        if (group->parent() == nullptr)
-            objs.emplace_back(group);
-    }
-    return objs;
+    ObjectId id = object_id_manager.allocateID();
+    object_to_index[obj.get()] = Index{_objects.size(), id};
+    _objects.emplace_back(obj);
+    // if object has no name, use default name
+    if (!obj->name().size())
+        obj->name() = Utils::format("Object {}", id);
+    // obj_name_to_index[obj->name()] = index;
+    Utils::println("object id={}", id);
+
+    mesh_pass->addObject(obj.get());
+    mesh_manager->addObject(obj.get());
+    // scene update handler
+    if (auto_tune)
+        autoTune();
 }
 
-std::unordered_set<int> Scene::getObjectInGroup(int group_id) {
-    std::unordered_set<int> obj_ids;
-    if (group_object.hasItem(group_id)) {
-        std::shared_ptr<Geometry::Object> group = group_object.getItem(group_id);
-        for (auto &child : group->children()) {
-            if (auto obj = dynamic_cast<Geometry::Object *>(child)) {
-                obj_ids.insert(obj_name_to_index[obj->name()]);
-            }
-        }
+std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
+    if (object_to_index.count(object)) {
+        return object_to_index.at(object).id;
     }
-    return obj_ids;
+    return std::nullopt;
 }
 
-void Scene::packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {
-    if (singleton_object.hasItem(object_id)) {
-        group->addPrimitive(singleton_object.getItem(object_id));
+void Scene::removeObject(Object *object, bool auto_tune) {
+    auto &index = object_to_index[object];
+    if (index.offset != _objects.size()) {
+        // swap with last object
+        object_to_index[_objects.back().get()].offset = index.offset;
+        std::swap(_objects[index.offset], _objects.back());
     }
+    // remove object from mesh manager
+    mesh_manager->removeObject(object);
+
+    object_to_index.erase(object);
+    _objects.pop_back();
+    object_id_manager.deallocateID(index.id);
+    // scene update handler
+    if (auto_tune)
+        autoTune();
 }
 
-void Scene::unPackFromGroup(std::shared_ptr<Geometry::Object> &group, int object_id) {
-    if (singleton_object.hasItem(object_id)) {
-        group->removePrimitive(singleton_object.getItem(object_id));
+const std::vector<std::shared_ptr<Object>> &Scene::getObjects() const { return _objects; }
+
+std::vector<std::shared_ptr<Object>> Scene::getRootObjects() const {
+    std::vector<std::shared_ptr<Object>> roots;
+    for (auto &obj : _objects) {
+        if (!obj->parent())
+            roots.emplace_back(obj);
     }
+    return roots;
 }
 
-int Scene::packToGroup(std::unordered_set<int> &object_id_set) {
-    if (!object_id_set.size())
-        return -1;
-    std::shared_ptr<Geometry::Object> group = std::make_shared<Geometry::Object>();
-    ObjectGroupId group_id = group_object.addItem(group);
-    group->name() = Utils::format("ObjectGroup {}", group_id);
-    group_name_to_index[group->name()] = group_id;
-    for (auto &id : object_id_set) {
-        // if object already in another group, unpack from that group, then pack into current group
-        if (object_to_group.count(id) && object_to_group[id] != group_id) {
-            unPackFromGroup(group_object.getItem(object_to_group[id]), id);
-        }
-        packIntoGroup(group, id);
-        object_to_group[id] = group_id;
+void Scene::addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group) {
+    if (object_group_to_index.count(object_group.get())) {
+        // promise no duplicate
+        return;
     }
-    return group_id;
+    ObjectGroupId id = object_group_id_manager.allocateID();
+    object_group_to_index[object_group.get()] = Index{_object_groups.size(), id};
+    _object_groups.emplace_back(object_group);
+    // if object has no name, use default name
+    if (!object_group->name().size())
+        object_group->name() = Utils::format("Object Group {}", id);
+    // add objects into scene
+    for (auto &obj : object_group->objects()) {
+        addObject(obj, false);
+    }
+
+    autoTune();
 }
 
-void Scene::unpackGroup(int group_id) {
-    if (group_object.hasItem(group_id)) {
-        auto group = group_object.getItem(group_id);
-        group->removeAllPrimitive();
-        group_name_to_index.erase(group->name());
-        group_object.deleteItem(group_id);
+void Scene::removeObjectGroup(ObjectGroup *object_group) {
+    auto &index = object_group_to_index[object_group];
+    if (index.offset != _object_groups.size()) {
+        // swap with last object
+        object_group_to_index[_object_groups.back().get()].offset = index.offset;
+        std::swap(_object_groups[index.offset], _object_groups.back());
     }
+    // remove objects from scene
+    for (auto &obj : object_group->objects()) {
+        removeObject(obj.get(), false);
+    }
+    object_group_to_index.erase(object_group);
+    _object_groups.pop_back();
+    object_group_id_manager.deallocateID(index.id);
+
+    autoTune();
 }
 
-void Scene::deleteGroup(int group_id) {
-    if (group_object.hasItem(group_id)) {
-        auto group = group_object.getItem(group_id);
-        for (auto &child : group->children()) {
-            auto obj = dynamic_cast<Geometry::Object *>(child);
-            assert(obj != nullptr);
-            ObjectId obj_id = obj_name_to_index[obj->name()];
-            removeObjectById(obj_id);
-        }
-        group_name_to_index.erase(group->name());
-        group_object.deleteItem(group_id);
-        Utils::print("delete group id={}\n", group_id);
+ObjectGroup *Scene::packToGroup(const std::vector<std::shared_ptr<Object>> &objects, std::string group_name) {
+    std::shared_ptr<ObjectGroup> group = std::make_shared<ObjectGroup>(std::move(group_name));
+    for (auto &obj : objects) {
+        group->packIntoGroup(obj);
     }
+    addObjectGroup(group);
+    return group.get();
 }
 
-std::pair<Utils::Frame3f, bool> Scene::getObjectGroupFrame(int group_id) {
-    auto group = group_object.getItem(group_id);
-    if (!group)
-        VLogging.getLogger("scene").VWarning("{} is not a group object", group->name());
-    switch (group->coordMode()) {
-    case Utils::WorldCoordinate:
-        return {group->worldFrame(), true};
-    case Utils::CameraCoordinate:
-        return {Utils::Frame3f(active_camera->position(),
-                               {active_camera->u(), active_camera->v(), active_camera->direction()}),
-                true};
-    case Utils::ParentCoordinate:
-        return {group->parentFrame(), true};
-    case Utils::LocalCoordinate:
-        return {group->localFrame(), false};
-    default:
-        break;
-    }
-    return {group->worldFrame(), true};
-}
-
-std::pair<Utils::Frame3f, bool> Scene::getObjectFrame(int obj_id) {
-    auto obj = singleton_object.getItem(obj_id);
-    switch (obj->coordMode()) {
-    case Utils::WorldCoordinate:
-        return {obj->worldFrame(), true};
-    case Utils::CameraCoordinate:
-        return {Utils::Frame3f(active_camera->position(),
-                               {active_camera->u(), active_camera->v(), active_camera->direction()}),
-                true};
-    case Utils::ParentCoordinate:
-        return {obj->parentFrame(), true};
-    case Utils::LocalCoordinate:
-        return {obj->localFrame(), false};
-    default:
-        break;
-    }
-    return {obj->worldFrame(), true};
-}
+const std::vector<std::shared_ptr<ObjectGroup>> &Scene::getObjectGroups() const { return _object_groups; }
 
 int Scene::loadObject(const std::string &objPath, objectType type) {
     std::ifstream file(objPath);
@@ -283,12 +233,13 @@ int Scene::loadObject(const std::string &objPath, objectType type) {
     }
     file.close();
     if (type == POLY_MESH) {
-        std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>(objPath);
-        addObject(std::make_shared<Geometry::Object>(obj));
+        std::shared_ptr<Object> obj = std::make_shared<Object>();
+        obj->addGeometry<Geometry::PolygonMesh>(objPath);
+        addObject(obj);
     } else if (type == POINTS_CLOUD) {
-        std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>();
-        obj->reconstructMesh(objPath);
-        addObject(std::make_shared<Geometry::Object>(obj));
+        std::shared_ptr<Object> obj = std::make_shared<Object>();
+        obj->addGeometry<Geometry::PolygonMesh>()->reconstructMesh(objPath);
+        addObject(obj);
     }
     return 0;
 }
@@ -326,10 +277,10 @@ void tetrahedronTest(std::unique_ptr<Geometry::Delaunay::Delaunay3D> &tetra) {
     *tetra << *poly;
 }
 
-void terrainTest(std::unique_ptr<Terrain> &terrain, Scene *scene) {
-    terrain = std::make_unique<Terrain>(300, 300, 20);
+void terrainTest(Scene *scene) {
+    std::shared_ptr<Terrain> terrain = std::make_shared<Terrain>(300, 300, 20);
     terrain->generate();
-    terrain->addToScene(scene);
+    scene->addObject(terrain);
 }
 
 void Scene::initScene() {
@@ -382,11 +333,12 @@ void Scene::removeCamerById(CameraId id) {
 void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_name_to_id[name]); }
 
 void Scene::genLOD(int level) {
-    for (auto &obj : singleton_object) {
+    for (auto &obj : _objects) {
         for (auto &child : obj->children()) {
             auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
-            if (mesh)
-                mesh->generateLOD(level);
+            /// TODO: use qem simplify instead
+            // if (mesh)
+            //     mesh->generateLOD(level);
         }
     }
 }
@@ -402,9 +354,7 @@ void Scene::render() {
     VernonOpenGLBackend.glClearColor(0.f, 0.f, 0.f, 1.0f);
     VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // faceCulling(active_camera->getViewField());
-    render_graph.render(this);
-    if (terrain)
-        terrain->render();
+    render_graph.render();
     if (tetra) {
         std::cout << "render tetra" << std::endl;
         tetra->render(active_camera.get());
@@ -447,17 +397,17 @@ void Scene::updateMotion() {
     // motion.update();
 }
 
-void Scene::faceCulling(const Geometry::ViewField &region) {
+void Scene::faceCulling(const Geometry::Frustum3f &region) {
     // Utils::println("near plane={}", region.near_plane);
     // Utils::println("far plane={}", region.far_plane);
     // Utils::println("left plane={}", region.left_plane);
     // Utils::println("right plane={}", region.right_plane);
     // Utils::println("top plane={}", region.top_plane);
     // Utils::println("bottom plane={}", region.bottom_plane);
-    Geometry::ViewField rg = region;
-    Geometry::SurfaceObjectRelation relations;
-    std::function<bool(Geometry::SurfaceRelationType)> filter = [](Geometry::SurfaceRelationType rel) {
-        if (rel == Geometry::BELOW || rel == Geometry::INTERSECT)
+    Geometry::Frustum3f rg = region;
+    Geometry::FaceRelationResult relations;
+    std::function<bool(Geometry::ShapeRelation)> filter = [](Geometry::ShapeRelation rel) {
+        if (rel == Geometry::ShapeRelation::Contain || rel == Geometry::ShapeRelation::Intersect)
             return true;
         return false;
     };

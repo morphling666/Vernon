@@ -2,7 +2,7 @@
 #define SAMPLEALGORITHM_H
 
 #include "utils.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <random>
 
 namespace Vernon {

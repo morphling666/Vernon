@@ -1,7 +1,7 @@
 #ifndef FLUID_H
 #define FLUID_H
 
-#include "geometry/mesh/mesh.h"
+#include "geometry/common.h"
 #include "physics_material.h"
 #include "scene/object.h"
 
@@ -13,14 +13,12 @@ enum FluidSolver { SHALLOW_WAVE, SPH };
 class Fluid : public PhysicsMaterial {
 public:
     Fluid();
-    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Fluid>(*this); }
+
     void prepare() override;
     void reset() override;
-    void update(float delta_t) override;
+    void update(float delta_t);
     void postprocessStatus();
-    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
-    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
-    void collide(const CollisionEvent &event, Cloth &cloth) override;
+
     ~Fluid() {}
 
 protected:

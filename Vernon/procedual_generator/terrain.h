@@ -3,15 +3,16 @@
 
 #include "erosion.h"
 #include "geometry/voronoi/voronoi.h"
+#include "render/shader.h"
+#include "scene/object.h"
 #include "utils/noise.h"
 #include "utils/perlin.h"
 
 namespace Vernon {
 
-class Terrain {
+class Terrain : public Object {
 public:
     Terrain(int width_, int height_, int depth_);
-    void addToScene(Scene *sc);
     // fractal method
     void diamondSquareMethod(size_t sz, std::vector<float> &heights);
     void diamondPhase(std::vector<std::vector<float>> &height_map, int iter);
@@ -28,7 +29,7 @@ protected:
     int height;
     int depth;
     std::unique_ptr<Geometry::Voronoi> voro;
-    std::shared_ptr<Geometry::PolygonMesh> terrain;
+    Geometry::PolygonMesh *terrain;
     std::vector<GLfloat> render_buffer;
     std::vector<int> ridge_edges;
     std::vector<int> river_edges;
@@ -41,11 +42,9 @@ protected:
     std::vector<Eigen::Vector2f> samples;
     std::vector<int> sample_index;
 
-    std::vector<EdgePair> constrained_edges;
+    std::vector<Geometry::EdgePair> constrained_edges;
     Render::Shader river_shader;
     Render::Shader ridge_shader;
-
-    Scene *scene;
 };
 
 } // namespace Vernon

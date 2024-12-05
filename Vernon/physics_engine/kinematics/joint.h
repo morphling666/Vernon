@@ -22,9 +22,9 @@ enum class JointType {
 
 class VernonLink;
 
-class Joint : public Geometry::Object {
+class Joint : public Object {
 public:
-    Joint(const std::string &name, JointType type, int dof);
+    Joint(std::string name, JointType type, int dof);
     int degreeOfFreedom() { return DOF; }
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
     std::string &childLinkName() { return child_link_name; }

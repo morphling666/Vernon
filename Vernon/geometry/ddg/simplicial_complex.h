@@ -1,7 +1,7 @@
 #pragma once
 
+#include <Eigen/Eigen>
 #include <array>
-#include <eigen3/Eigen/Eigen>
 #include <iostream>
 #include <optional>
 #include <set>

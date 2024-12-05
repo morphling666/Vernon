@@ -1,39 +1,32 @@
 #ifndef ANIMATION_H
 #define ANIMATION_H
 
+#include "arch/ecs/system.h"
 #include "geometry/mesh/skin.h"
 #include <memory>
 #include <unordered_map>
 
 namespace Vernon {
 
-enum InterpolationType { LINEAR, STEP, CUBICSPLINE };
+enum class InterpolationType { Linear, Step, CubicSpline };
 
 struct KeyFrame {
-    InterpolationType interpolation = LINEAR;
+    InterpolationType interpolation{InterpolationType::Linear};
     TransformType type;
-    int node = 1;
+    int node{1};
     std::vector<float> timeStamp;
     std::vector<Eigen::VectorXf> transform;
 };
 
 #define MAX_JOINT_SIZE 250
 
-class Animation {
-public:
-    Animation();
-    void setFrame(float frame);
-    virtual void update(float time_stamp);
-    virtual void reset();
-    virtual ~Animation();
-    float interval;
-};
-
-class SkinAnimation : public Animation {
+class SkinAnimation : public SystemBase {
 public:
     SkinAnimation();
     void loadSkeleton(std::vector<std::unique_ptr<Skeleton>> &skeleton);
     void loadSkinAnimation(std::vector<KeyFrame> &keyFrame, std::vector<std::unordered_map<int, Joint *>> &joint);
+    void fixedUpdate() override;
+    void update() override;
     void update(float time_stamp);
     void reset();
     ~SkinAnimation();

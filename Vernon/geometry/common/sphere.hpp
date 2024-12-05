@@ -14,8 +14,8 @@ public:
     T surfaceArea() const { return (2 * std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM - 1)) / std::tgamma(DIM / 2); }
     // V_n = (pi^(n/2) / gamma(n/2 + 1)) r ^n
     T volume() const { return std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM) / std::tgamma(DIM / 2 + 1); }
-    bool contain(const Eigen::Vector<T, DIM> &point) const {
-        if ((point - _center).norm() > _radius)
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
+        if ((point - _center).norm() > (_radius + tolerance))
             return false;
         return true;
     }

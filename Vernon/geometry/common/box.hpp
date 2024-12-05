@@ -2,6 +2,7 @@
 #define VERNON_BOX_H
 
 #include "common.hpp"
+#include <iostream>
 
 namespace Vernon {
 namespace Geometry {
@@ -21,12 +22,12 @@ public:
         }
         return 2 * area;
     }
-    bool contain(const Eigen::Vector<T, DIM> &point) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
         Eigen::Vector<T, DIM> offset = point - _center;
         // R * coord + center = point
         Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
         for (int i = 0; i < DIM; ++i) {
-            if (std::abs(coord(i)) > (_size(i) / 2))
+            if (std::abs(coord(i)) > (_size(i) / 2 + tolerance))
                 return false;
         }
         return true;

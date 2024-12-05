@@ -685,7 +685,7 @@ std::shared_ptr<Render::Material> EditorWidget::compile(const std::string &mat_n
     std::list<int> topo = material_graph.topologicalSort();
     std::string frag_shader;
     std::shared_ptr<Render::Material> material = std::make_shared<Render::Material>();
-    material->material_name = mat_name;
+    material->name() = mat_name;
     std::cout << "topological sort: ";
     for (auto &node_id : topo) {
         std::cout << node_id << " ";

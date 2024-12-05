@@ -6,35 +6,40 @@ namespace Render {
 
 RenderGraph::RenderGraph() {}
 
-void RenderGraph::setFixedThreadNumber(int thread_num) {}
-
 void RenderGraph::finalize() { render_sequence = render_graph.topologicalSort(); }
 
-void RenderGraph::addDependency(const std::shared_ptr<RenderPass> &depender,
-                                const std::shared_ptr<RenderPass> &dependee) {
-    render_graph.addEdge(depender->handle(), dependee->handle());
+void RenderGraph::addDependency(const RenderPass *depender, const RenderPass *dependee) {
+    render_graph.addEdge(const_cast<RenderPass *>(depender), const_cast<RenderPass *>(dependee));
     finalize();
+}
+
+void RenderGraph::removePass(const RenderPass *pass) {
+    RenderPass *nonconst_pass = const_cast<RenderPass *>(pass);
+    if (pass_offset.count(nonconst_pass)) {
+        size_t offset = pass_offset[nonconst_pass];
+        if (offset != render_passes.size() - 1) {
+            RenderPass *last_pass = render_passes.back().get();
+            std::swap(render_passes[offset], render_passes.back());
+            pass_offset[last_pass] = offset;
+        }
+        render_passes.pop_back();
+        pass_offset.erase(nonconst_pass);
+        finalize();
+    }
 }
 
 void RenderGraph::clear() {
     render_sequence.clear();
-    name_to_handle.clear();
-    render_pass_map.clear();
-    used_handles.clear();
+    render_passes.clear();
+    pass_offset.clear();
     render_graph.clear();
 }
 
-void RenderGraph::render(Scene *scene) {
-    for (auto &pass_handle : render_sequence) {
-        render_pass_map[pass_handle]->prolog();
-        render_pass_map[pass_handle]->render(scene);
-        render_pass_map[pass_handle]->epilog();
-    }
-}
-
-void RenderGraph::update() {
-    for (auto &pass_handle : render_sequence) {
-        render_pass_map[pass_handle]->update();
+void RenderGraph::render() {
+    for (auto &pass : render_sequence) {
+        pass->prolog();
+        pass->render();
+        pass->epilog();
     }
 }
 

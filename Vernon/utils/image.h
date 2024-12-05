@@ -1,8 +1,8 @@
 #ifndef IMAGE_H
 #define IMAGE_H
 
+#include <Eigen/Eigen>
 #include <array>
-#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 namespace Utils {

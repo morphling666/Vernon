@@ -3,7 +3,7 @@
 
 #include "geometry/mesh/half_edge.h"
 #include "macro.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <unordered_map>
 
 namespace Vernon {

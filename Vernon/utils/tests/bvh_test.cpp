@@ -33,7 +33,7 @@ struct VertexTest {
     Eigen::Vector3f centroid;
 };
 
-using VertexTestArche = ECS::ArcheType<VertexTest, Geometry::BoundBox3f, Geometry::RayIntersectFunction>;
+using VertexTestArche = ECS::ArcheType<VertexTest, Geometry::AxisAlignedBound3f, Geometry::RayIntersectFunction>;
 class TestSytem {
 public:
     TestSytem(ECS::EntityManager *manager) : _manager(manager) {}
@@ -42,20 +42,20 @@ public:
         _manager->getComponent<VertexTest>(vertex).centroid = pos;
         Eigen::Vector3f min_v = pos - Eigen::Vector3f(0.1, 0.1, 0.1);
         Eigen::Vector3f max_v = pos + Eigen::Vector3f(0.1, 0.1, 0.1);
-        _manager->getComponent<Geometry::BoundBox3f>(vertex).buildBox(min_v, max_v);
-        _manager->getComponent<Geometry::RayIntersectFunction>(vertex) = [this, vertex](const Geometry::Ray3f &ray,
-                                                                                        Geometry::Intersection &inter) {
-            // std::cout <<"inter vertex="<<vertex<<std::endl;
-            Eigen::Vector3f &position = _manager->getComponent<VertexTest>(vertex).position;
-            Eigen::Vector3f restrict_dir = position - ray.position;
-            float one_minus_costheta = 1.0 - restrict_dir.normalized().dot(ray.direction);
-            // std::cout<<"costheta pos="<<one_minus_costheta<<std::endl;
-            if (one_minus_costheta >= 0 && one_minus_costheta < 1e-6) {
-                inter.is_hit = true;
-                inter.t = restrict_dir.norm();
-                // std::cout<<"hit pos="<<ray.position + inter.t * ray.direction <<std::endl;
-            }
-        };
+        _manager->getComponent<Geometry::AxisAlignedBound3f>(vertex).buildBound(min_v, max_v);
+        _manager->getComponent<Geometry::RayIntersectFunction>(vertex) =
+            [this, vertex](const Geometry::Ray3f &ray, Geometry::RayIntersectionf &inter) {
+                // std::cout <<"inter vertex="<<vertex<<std::endl;
+                Eigen::Vector3f &position = _manager->getComponent<VertexTest>(vertex).position;
+                Eigen::Vector3f restrict_dir = position - ray.position();
+                float one_minus_costheta = 1.0 - restrict_dir.normalized().dot(ray.direction());
+                // std::cout<<"costheta pos="<<one_minus_costheta<<std::endl;
+                if (one_minus_costheta >= 0 && one_minus_costheta < 1e-6) {
+                    inter.is_hit = true;
+                    inter.t = restrict_dir.norm();
+                    // std::cout<<"hit pos="<<ray.position + inter.t * ray.direction <<std::endl;
+                }
+            };
     }
 
 protected:
@@ -95,17 +95,18 @@ TEST_F(BVHTest, BVHEcs) {
         primitives.begin(), primitives.end(),
         [this](auto it) {
             Utils::BVHPrimitive prim;
-            prim.centroid = &(manager.getComponent<VertexTest>(*it).centroid);
-            prim.aabb = &(manager.getComponent<Geometry::BoundBox3f>(*it));
+            prim.centroid = manager.getComponent<VertexTest>(*it).centroid;
+            prim.aabb = manager.getComponent<Geometry::AxisAlignedBound3f>(*it);
             prim.ray_intersection = manager.getComponent<Geometry::RayIntersectFunction>(*it);
             return prim;
         },
         Utils::BVHTree::HLBVH);
     // BVHTree bvh(primitives.begin(), primitives.end());
     std::cout << "build bvh end" << std::endl;
-    Geometry::Intersection intersect;
+    Geometry::RayIntersectionf intersect;
     bvh.rayIntersect(Geometry::Ray3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)), intersect);
     std::cout << "inter=" << intersect.is_hit << ",t=" << intersect.t << std::endl;
+    EXPECT_EQ(intersect.is_hit, true);
 }
 
 // TEST_F(BVHTest, BVHNormal) {
