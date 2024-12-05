@@ -64,6 +64,7 @@ include_tinyxml2()
 
 # Find the prebuilt packages
 find_package(OpenCV 4 REQUIRED)
+find_package(nlohmann_json REQUIRED)
 # find_package(GTest CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
 # find_package(Eigen3 REQUIRED)
@@ -78,7 +79,6 @@ include_directories(${eigen_SOURCE_DIR})
 include_directories(${glfw_SOURCE_DIR}/include)
 include_directories(${jsoncpp_SOURCE_DIR}/include)
 include_directories(${tinyxml2_SOURCE_DIR})
-# include_directories(${nlohmann_json_INCLUDE_DIRS})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 if (WIN32)
