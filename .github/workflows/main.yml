@@ -80,6 +80,7 @@ jobs:
         run: |
           cd build
           make tests -j4  # Build tests target
+          ctest
 
   # windows build will cost a lot of time, disable in current stage
   # build-windows:

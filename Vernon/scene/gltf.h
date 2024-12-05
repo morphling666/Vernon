@@ -4,80 +4,66 @@
 #include "scene/scene.h"
 #include <Eigen/Eigen>
 #include <fstream>
-#include <json/json.h>
+#include <nlohmann/json.hpp>
 #include <string>
 
 namespace Vernon {
 
 struct GLTFScene {
-    GLTFScene();
-    GLTFScene(const GLTFScene &gs);
-    GLTFScene &operator=(const GLTFScene &gs);
     std::string name;
     std::vector<int> nodes_index;
 };
 
 struct GLTFNode {
-    GLTFNode();
-    GLTFNode(const GLTFNode &sn);
-    GLTFNode &operator=(const GLTFNode &sn);
     std::string name;
-    Eigen::Quaterniond rotation;
-    Eigen::Vector3d translation;
-    Eigen::Vector3d scale;
-    Eigen::Matrix4d transform;
     std::vector<int> children;
-    int mesh_index = -1;
-    int skin = -1;
+    Eigen::Quaterniond rotation{Eigen::Quaterniond::Identity()};
+    Eigen::Vector3d translation{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d scale{Eigen::Vector3d::Ones()};
+    Eigen::Matrix4d transform{Eigen::Matrix4d::Identity()};
+    int mesh_index{-1};
+    int skin{-1};
 };
 
 struct TextureInfo {
-    int index = -1;
-    int texCoord = 0;
+    int index{-1};
+    int texCoord{0};
 };
 
 struct PBRMetallicRoughness {
-    PBRMetallicRoughness();
-    PBRMetallicRoughness(const PBRMetallicRoughness &pmr);
-    PBRMetallicRoughness &operator=(const PBRMetallicRoughness &pmr);
     TextureInfo baseColorTexture;
-    Eigen::Vector4f baseColorFactor;
-    double metallicFactor = 1.0;
-    double roughnessFactor = 1.0;
     TextureInfo metallicRoughnessTexture;
+    Eigen::Vector4f baseColorFactor{Eigen::Vector4f::Ones()};
+    double metallicFactor{1.0};
+    double roughnessFactor{1.0};
 };
 
 struct NormalTextureInfo : public TextureInfo {
-    float scale = 1.0;
+    float scale{1.0};
 };
 
 struct OcclusionTextureInfo : public TextureInfo {
-    float strength = 1.0;
+    float strength{1.0};
 };
 
 enum AlphaModeType { OPAQUE_MODE, MASK_MODE, BLEND_MODE };
 
 struct GLTFMaterial {
-    GLTFMaterial();
-    GLTFMaterial(const GLTFMaterial &gm);
-    GLTFMaterial &operator=(const GLTFMaterial &gm);
     std::string name;
     PBRMetallicRoughness pbrMetallicRoughness;
     NormalTextureInfo normalTexture;
     OcclusionTextureInfo occlusionTexture;
     TextureInfo emissiveTexture;
-    Eigen::Vector3f emissiveFactor;
-    AlphaModeType alphaMode = OPAQUE_MODE;
-    float alphaCutoff = 0.5;
-    bool doubleSided = false;
+    Eigen::Vector3f emissiveFactor{Eigen::Vector3f::Zero()};
+    AlphaModeType alphaMode{OPAQUE_MODE};
+    float alphaCutoff{0.5};
+    bool doubleSided{false};
 };
-
-#define MAX_ATTR_NUM 4
 
 struct Attribute {
     int POSITION;
-    int NORMAL = -1;
-    int TANGENT = -1;
+    int NORMAL{-1};
+    int TANGENT{-1};
     std::vector<int> TEXCOORD;
     std::vector<int> COLOR;
     std::vector<int> JOINTS;
@@ -87,7 +73,7 @@ struct Attribute {
 struct GLTFPrimitive {
     Attribute attributes;
     int indices;
-    int material = -1;
+    int material{-1};
     /* smae as OpenGL Draw
      0 POINTS
      1 LINES
@@ -100,68 +86,51 @@ struct GLTFPrimitive {
 };
 
 struct GLTFMesh {
-    GLTFMesh();
-    GLTFMesh(const GLTFMesh &gm);
-    GLTFMesh &operator=(const GLTFMesh &gm);
     std::string name;
     std::vector<GLTFPrimitive> primitives;
     std::vector<float> weights;
 };
 
 struct GLTFTexture {
-    GLTFTexture();
-    GLTFTexture(const GLTFTexture &gt);
-    GLTFTexture &operator=(const GLTFTexture &gt);
     int sampler;
     int source;
 };
 
-// enum ImageType { IMAGE_JPEG, IMAGE_PNG };
-
 struct GLTFImage {
-    int bufferView = -1;
+    int bufferView{-1};
     Render::ImageType mimeType;
     std::string name;
-    std::string uri = "";
+    std::string uri;
 };
 
 enum AccessorDataType { SCALAR, VEC2, VEC3, VEC4, MAT2, MAT3, MAT4 };
 enum AccessorComponentType { BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT, UNSIGNED_INT, FLOAT };
 
 struct GLTFAccessor {
-    GLTFAccessor();
-    GLTFAccessor(const GLTFAccessor &ga);
-    GLTFAccessor &operator=(const GLTFAccessor &ga);
     int bufferView;
     AccessorComponentType componentType;
     int count;
     Eigen::MatrixXd max_value;
     Eigen::MatrixXd min_value;
-    size_t byteOffset = 0;
+    size_t byteOffset{0};
     AccessorDataType type;
 };
 
 struct GLTFBufferView {
     int buffer;
     size_t byteLength;
-    size_t byteOffset = 0;
-    int byteStride = -1; //-1 means tighly pack
+    size_t byteOffset{0};
+    int byteStride{-1}; //-1 means tighly pack
 };
 
 struct GLTFSampler {
-    GLTFSampler();
-    GLTFSampler(const GLTFSampler &gs);
-    GLTFSampler &operator=(const GLTFSampler &gs);
     std::vector<Render::GLTextureParameter> texParams;
 };
 
 struct GLTFSkin {
-    GLTFSkin();
-    GLTFSkin(const GLTFSkin &gs);
-    GLTFSkin &operator=(const GLTFSkin &gs);
     int inverseBindMatrices;
     std::vector<int> joints;
-    int skeleton = -1;
+    int skeleton{-1};
 };
 
 struct AnimationChannel {
@@ -177,9 +146,6 @@ struct AnimationSampler {
 };
 
 struct GLTFAnimation {
-    GLTFAnimation();
-    GLTFAnimation(const GLTFAnimation &ga);
-    GLTFAnimation &operator=(const GLTFAnimation &ga);
     std::vector<AnimationChannel> channels;
     std::vector<AnimationSampler> samplers;
     std::string name;
@@ -206,12 +172,12 @@ struct GLTFChunk {
 
 class GLTF {
 public:
-    GLTF();
-    void loadGLTF(std::string &filename);
-    void parserBinaryFormat(std::string &filename, std::fstream &gltf);
-    void addToScene(Scene *sc);
-    void jsonParser(std::string &filename, Json::Value &root);
-    void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
+    GLTF() = default;
+    void loadGLTF(const std::string &filename);
+    void parserBinaryFormat(const std::string &filename, std::fstream &gltf);
+    void addToScene(Scene *scene);
+    void jsonParser(const std::string &filename, const nlohmann::json &root);
+    void recursiveGLTFNodeHandle(Scene *scene, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
                                 Eigen::Matrix4f &parent_trans);
     void fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primitive_id);
