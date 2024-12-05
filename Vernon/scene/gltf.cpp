@@ -1,190 +1,16 @@
 #include "gltf.h"
 #include "scene/assets.h"
 #include "utils/base64.h"
-#include <iostream>
+#include "logger/logger.h"
+
 using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
 
-GLTFScene::GLTFScene() {}
-GLTFScene::GLTFScene(const GLTFScene &gs) {
-    name = gs.name;
-    nodes_index = gs.nodes_index;
-}
+constexpr int max_attr_num = 4;
 
-GLTFScene &GLTFScene::operator=(const GLTFScene &gs) {
-    name = gs.name;
-    nodes_index = gs.nodes_index;
-    return *this;
-}
-
-GLTFNode::GLTFNode() {
-    rotation = Quaterniond::Identity();
-    scale.x() = 1.0f;
-    scale.y() = 1.0f;
-    scale.z() = 1.0f;
-    translation = Vector3d::Zero();
-    transform = Matrix4d::Identity();
-}
-
-GLTFNode::GLTFNode(const GLTFNode &sn) {
-    name = sn.name;
-    rotation = sn.rotation;
-    scale = sn.scale;
-    translation = sn.translation;
-    transform = sn.transform;
-    children = sn.children;
-    mesh_index = sn.mesh_index;
-    skin = sn.skin;
-}
-
-GLTFNode &GLTFNode::operator=(const GLTFNode &sn) {
-    name = sn.name;
-    rotation = sn.rotation;
-    scale = sn.scale;
-    translation = sn.translation;
-    transform = sn.transform;
-    children = sn.children;
-    mesh_index = sn.mesh_index;
-    skin = sn.skin;
-    return *this;
-}
-
-PBRMetallicRoughness::PBRMetallicRoughness() { baseColorFactor = Vector4f::Ones(); }
-
-PBRMetallicRoughness::PBRMetallicRoughness(const PBRMetallicRoughness &pmr) {
-    baseColorFactor = pmr.baseColorFactor;
-    baseColorTexture = pmr.baseColorTexture;
-    metallicFactor = pmr.metallicFactor;
-    roughnessFactor = pmr.roughnessFactor;
-}
-
-PBRMetallicRoughness &PBRMetallicRoughness::operator=(const PBRMetallicRoughness &pmr) {
-    baseColorFactor = pmr.baseColorFactor;
-    baseColorTexture = pmr.baseColorTexture;
-    metallicFactor = pmr.metallicFactor;
-    roughnessFactor = pmr.roughnessFactor;
-    return *this;
-}
-
-GLTFMaterial::GLTFMaterial() { emissiveFactor.setZero(); }
-
-GLTFMaterial::GLTFMaterial(const GLTFMaterial &gm) {
-    doubleSided = gm.doubleSided;
-    name = gm.name;
-    pbrMetallicRoughness = gm.pbrMetallicRoughness;
-    normalTexture = gm.normalTexture;
-    occlusionTexture = gm.occlusionTexture;
-    emissiveTexture = gm.emissiveTexture;
-    emissiveFactor = gm.emissiveFactor;
-    alphaMode = gm.alphaMode;
-    alphaCutoff = gm.alphaCutoff;
-}
-
-GLTFMaterial &GLTFMaterial::operator=(const GLTFMaterial &gm) {
-    doubleSided = gm.doubleSided;
-    name = gm.name;
-    pbrMetallicRoughness = gm.pbrMetallicRoughness;
-    normalTexture = gm.normalTexture;
-    occlusionTexture = gm.occlusionTexture;
-    emissiveTexture = gm.emissiveTexture;
-    emissiveFactor = gm.emissiveFactor;
-    alphaMode = gm.alphaMode;
-    alphaCutoff = gm.alphaCutoff;
-    return *this;
-}
-
-GLTFMesh::GLTFMesh() {}
-
-GLTFMesh::GLTFMesh(const GLTFMesh &gm) {
-    name = gm.name;
-    primitives = gm.primitives;
-}
-
-GLTFMesh &GLTFMesh::operator=(const GLTFMesh &gm) {
-    name = gm.name;
-    primitives = gm.primitives;
-    return *this;
-}
-
-GLTFTexture::GLTFTexture() {}
-
-GLTFTexture::GLTFTexture(const GLTFTexture &gt) {
-    sampler = gt.sampler;
-    source = gt.source;
-}
-
-GLTFTexture &GLTFTexture::operator=(const GLTFTexture &gt) {
-    sampler = gt.sampler;
-    source = gt.source;
-    return *this;
-}
-
-GLTFAccessor::GLTFAccessor() {}
-
-GLTFAccessor::GLTFAccessor(const GLTFAccessor &ga) {
-    bufferView = ga.bufferView;
-    componentType = ga.componentType;
-    count = ga.count;
-    max_value = ga.max_value;
-    min_value = ga.min_value;
-    byteOffset = ga.byteOffset;
-    type = ga.type;
-}
-
-GLTFAccessor &GLTFAccessor::operator=(const GLTFAccessor &ga) {
-    bufferView = ga.bufferView;
-    componentType = ga.componentType;
-    count = ga.count;
-    max_value = ga.max_value;
-    min_value = ga.min_value;
-    byteOffset = ga.byteOffset;
-    type = ga.type;
-    return *this;
-}
-
-GLTFSampler::GLTFSampler() { texParams.reserve(2); }
-
-GLTFSampler::GLTFSampler(const GLTFSampler &gs) { texParams = gs.texParams; }
-
-GLTFSampler &GLTFSampler::operator=(const GLTFSampler &gs) {
-    texParams = gs.texParams;
-    return *this;
-}
-
-GLTFSkin::GLTFSkin() {}
-
-GLTFSkin::GLTFSkin(const GLTFSkin &gs) {
-    inverseBindMatrices = gs.inverseBindMatrices;
-    joints = gs.joints;
-    skeleton = gs.skeleton;
-}
-
-GLTFSkin &GLTFSkin::operator=(const GLTFSkin &gs) {
-    inverseBindMatrices = gs.inverseBindMatrices;
-    joints = gs.joints;
-    skeleton = gs.skeleton;
-    return *this;
-}
-
-GLTFAnimation::GLTFAnimation() {}
-GLTFAnimation::GLTFAnimation(const GLTFAnimation &ga) {
-    channels = ga.channels;
-    samplers = ga.samplers;
-    name = ga.name;
-}
-
-GLTFAnimation &GLTFAnimation::operator=(const GLTFAnimation &ga) {
-    channels = ga.channels;
-    samplers = ga.samplers;
-    name = ga.name;
-    return *this;
-}
-
-GLTF::GLTF() {}
-
-void GLTF::parserBinaryFormat(std::string &filename, fstream &gltf) {
+void GLTF::parserBinaryFormat(const std::string &filename, fstream &gltf) {
     size_t chunk_bytes = header.length - sizeof(GLTFHeader);
     size_t chunk_pos = 0;
     while (chunk_pos < chunk_bytes) {
@@ -195,18 +21,19 @@ void GLTF::parserBinaryFormat(std::string &filename, fstream &gltf) {
         char *content = new char[chunkLength];
         gltf.read(content, chunkLength);
         if (chunk_header[1] == GLTF_CHUNK_JSON_TYPE) {
-            // cout << "json" << endl;
-            Json::Value root;
-            Json::Reader reader;
-            bool parsingSuccessful = reader.parse(content, content + chunkLength, root);
-            if (!parsingSuccessful) {
-                cout << "Error parsing the string" << endl;
-                return;
-            }
+            // Json::Value root;
+            // Json::Reader reader;
+            // nlohmann::json root = nlohmann::json::parse(content, content + chunkLength);
+            // bool parsingSuccessful = reader.parse(content, content + chunkLength, root);
+            // if (!parsingSuccessful) {
+            //     VLogging.getLogger("GLTF").VError("Parsing GLTF {} error", filename);
+            //     return;
+            // }
+            nlohmann::json root = nlohmann::json::parse(content, content + chunkLength);
             jsonParser(filename, root);
         } else if (chunk_header[1] == GLTF_CHUNK_BIN_TYPE) {
-            // cout << "bin=" << chunkLength << endl;
             unique_ptr<vector<uint8_t>> bin_data(new vector<uint8_t>(content, content + chunkLength));
+            Utils::println("bin buffer size={}", gltfBufferData.size());
             gltfBufferData[0] = std::move(bin_data);
         }
         chunk_pos += chunkLength;
@@ -215,41 +42,40 @@ void GLTF::parserBinaryFormat(std::string &filename, fstream &gltf) {
     gltf.close();
 }
 
-void GLTF::jsonParser(std::string &filename, Json::Value &root) {
-    const Json::Value asset = root["asset"];
-    const Json::Value scene = root["scene"];
-    const Json::Value scenes = root["scenes"];
-    const Json::Value nodes = root["nodes"];
-    const Json::Value materials = root["materials"];
-    const Json::Value meshes = root["meshes"];
-    const Json::Value textures = root["textures"];
-    const Json::Value images = root["images"];
-    const Json::Value accessors = root["accessors"];
-    const Json::Value bufferViews = root["bufferViews"];
-    const Json::Value samples = root["samplers"];
-    const Json::Value buffers = root["buffers"];
-    const Json::Value skins = root["skins"];
-    const Json::Value animations = root["animations"];
-    if (asset.isMember("generator")) {
-        generator = asset["generator"].asString();
+void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
+    const nlohmann::json &asset = root["asset"];
+    const nlohmann::json &scene = root["scene"];
+    const nlohmann::json &scenes = root["scenes"];
+    const nlohmann::json &nodes = root["nodes"];
+    const nlohmann::json &materials = root["materials"];
+    const nlohmann::json &meshes = root["meshes"];
+    const nlohmann::json &textures = root["textures"];
+    const nlohmann::json &images = root["images"];
+    const nlohmann::json &accessors = root["accessors"];
+    const nlohmann::json &bufferViews = root["bufferViews"];
+    const nlohmann::json &samples = root["samplers"];
+    const nlohmann::json &buffers = root["buffers"];
+
+    if (asset.contains("generator")) {
+        generator = asset["generator"];
     }
-    if (asset.isMember("version")) {
-        version = asset["version"].asString();
+    if (asset.contains("version")) {
+        version = asset["version"];
     }
-    int scene_index = stoi(scene.asString());
+    int scene_index = scene.get<int>();
     // cout << scene_index << endl;
     int scenes_size = scenes.size();
     for (int i = 0; i < scenes_size; ++i) {
         GLTFScene gs;
-        if (scenes[i].isMember("name")) {
+        if (scenes[i].contains("name")) {
             // cout << scenes[i]["name"].asString() << endl;
-            gs.name = scenes[i]["name"].asString();
+            gs.name = scenes[i]["name"];
         }
-        if (scenes[i].isMember("nodes")) {
-            const Json::Value nodes_vec = scenes[i]["nodes"];
+        if (scenes[i].contains("nodes")) {
+            const nlohmann::json &nodes_vec = scenes[i]["nodes"];
             int nodes_size = nodes_vec.size();
             for (int j = 0; j < nodes_size; ++j) {
-                gs.nodes_index.emplace_back(stoi(nodes_vec[j].asString()));
+                gs.nodes_index.emplace_back(nodes_vec[j].get<int>());
             }
         }
         gltfScene.emplace_back(gs);
@@ -258,55 +84,55 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     int nodes_size = nodes.size();
     for (int i = 0; i < nodes_size; ++i) {
         GLTFNode gn;
-        if (nodes[i].isMember("mesh")) {
+        if (nodes[i].contains("mesh")) {
             // cout << nodes[i]["mesh"].asString()<<endl;
-            gn.mesh_index = stoi(nodes[i]["mesh"].asString());
+            gn.mesh_index = nodes[i]["mesh"];
         }
-        if (nodes[i].isMember("name")) {
+        if (nodes[i].contains("name")) {
             // cout << nodes[i]["name"].asString() << endl;
-            gn.name = nodes[i]["name"].asString();
+            gn.name = nodes[i]["name"];
         }
-        if (nodes[i].isMember("rotation")) {
-            const Json::Value rotation_vec = nodes[i]["rotation"];
+        if (nodes[i].contains("rotation")) {
+            const nlohmann::json &rotation_vec = nodes[i]["rotation"];
             Quaterniond rotate;
-            rotate.x() = stod(rotation_vec[0].asString());
-            rotate.y() = stod(rotation_vec[1].asString());
-            rotate.z() = stod(rotation_vec[2].asString());
-            rotate.w() = stod(rotation_vec[3].asString());
+            rotate.x() = rotation_vec[0];
+            rotate.y() = rotation_vec[1];
+            rotate.z() = rotation_vec[2];
+            rotate.w() = rotation_vec[3];
             gn.rotation = rotate;
         }
-        if (nodes[i].isMember("scale")) {
-            const Json::Value scale_vec = nodes[i]["scale"];
+        if (nodes[i].contains("scale")) {
+            const nlohmann::json &scale_vec = nodes[i]["scale"];
             Vector3d scale;
-            scale.x() = stod(scale_vec[0].asString());
-            scale.y() = stod(scale_vec[1].asString());
-            scale.z() = stod(scale_vec[2].asString());
+            scale.x() = scale_vec[0];
+            scale.y() = scale_vec[1];
+            scale.z() = scale_vec[2];
             gn.scale = scale;
         }
-        if (nodes[i].isMember("translation")) {
-            const Json::Value translation_vec = nodes[i]["translation"];
+        if (nodes[i].contains("translation")) {
+            const nlohmann::json &translation_vec = nodes[i]["translation"];
             Vector3d trans;
-            trans.x() = stod(translation_vec[0].asString());
-            trans.y() = stod(translation_vec[1].asString());
-            trans.z() = stod(translation_vec[2].asString());
+            trans.x() = translation_vec[0];
+            trans.y() = translation_vec[1];
+            trans.z() = translation_vec[2];
             gn.translation = trans;
         }
-        if (nodes[i].isMember("matrix")) {
-            const Json::Value matrix_val = nodes[i]["matrix"];
+        if (nodes[i].contains("matrix")) {
+            const nlohmann::json &matrix_val = nodes[i]["matrix"];
             for (int j = 0; j < 4; ++j) {
                 for (int k = 0; k < 4; ++k) {
-                    gn.transform(k, j) = stod(matrix_val[j * 4 + k].asString());
+                    gn.transform(k, j) = matrix_val[j * 4 + k];
                 }
             }
         }
-        if (nodes[i].isMember("skin")) {
-            gn.skin = stoi(nodes[i]["skin"].asString());
+        if (nodes[i].contains("skin")) {
+            gn.skin = nodes[i]["skin"];
         }
-        if (nodes[i].isMember("children")) {
-            const Json::Value children_nodes = nodes[i]["children"];
+        if (nodes[i].contains("children")) {
+            const nlohmann::json &children_nodes = nodes[i]["children"];
             int nodes_size = children_nodes.size();
             for (int j = 0; j < nodes_size; ++j) {
-                int node_id = stoi(children_nodes[j].asString());
+                int node_id = children_nodes[j];
                 gn.children.emplace_back(node_id);
             }
         }
@@ -316,78 +142,75 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     int materials_size = materials.size();
     for (int i = 0; i < materials_size; ++i) {
         GLTFMaterial gm;
-        if (materials[i].isMember("doubleSided")) {
-            if (materials[i]["doubleSided"].asString() == "true")
-                gm.doubleSided = true;
-            else
-                gm.doubleSided = false;
+        if (materials[i].contains("doubleSided")) {
+            gm.doubleSided = (materials[i]["doubleSided"] == "true");
         }
-        if (materials[i].isMember("name")) {
-            gm.name = materials[i]["name"].asString();
+        if (materials[i].contains("name")) {
+            gm.name = materials[i]["name"];
         }
-        if (materials[i].isMember("normalTexture")) {
-            const Json::Value norm_tex = materials[i]["normalTexture"];
-            if (norm_tex.isMember("index"))
-                gm.normalTexture.index = stoi(norm_tex["index"].asString());
-            if (norm_tex.isMember("texCoord"))
-                gm.normalTexture.texCoord = stoi(norm_tex["texCoord"].asString());
-            if (norm_tex.isMember("scale"))
-                gm.normalTexture.scale = stof(norm_tex["scale"].asString());
+        if (materials[i].contains("normalTexture")) {
+            const nlohmann::json &norm_tex = materials[i]["normalTexture"];
+            if (norm_tex.contains("index"))
+                gm.normalTexture.index = norm_tex["index"];
+            if (norm_tex.contains("texCoord"))
+                gm.normalTexture.texCoord = norm_tex["texCoord"];
+            if (norm_tex.contains("scale"))
+                gm.normalTexture.scale = norm_tex["scale"];
         }
-        if (materials[i].isMember("pbrMetallicRoughness")) {
-            const Json::Value pbr_rough = materials[i]["pbrMetallicRoughness"];
-            if (pbr_rough.isMember("baseColorTexture")) {
-                const Json::Value base_color_tex = pbr_rough["baseColorTexture"];
-                if (base_color_tex.isMember("index"))
-                    gm.pbrMetallicRoughness.baseColorTexture.index = stoi(base_color_tex["index"].asString());
-                if (base_color_tex.isMember("texCoord"))
-                    gm.pbrMetallicRoughness.baseColorTexture.texCoord = stoi(base_color_tex["texCoord"].asString());
+        if (materials[i].contains("pbrMetallicRoughness")) {
+            const nlohmann::json &pbr_rough = materials[i]["pbrMetallicRoughness"];
+            if (pbr_rough.contains("baseColorTexture")) {
+                const nlohmann::json &base_color_tex = pbr_rough["baseColorTexture"];
+                if (base_color_tex.contains("index"))
+                    gm.pbrMetallicRoughness.baseColorTexture.index = base_color_tex["index"];
+                if (base_color_tex.contains("texCoord"))
+                    gm.pbrMetallicRoughness.baseColorTexture.texCoord = base_color_tex["texCoord"];
             }
-            if (pbr_rough.isMember("baseColorFactor")) {
-                const Json::Value base_color_factor = pbr_rough["baseColorFactor"];
-                gm.pbrMetallicRoughness.baseColorFactor.x() = stod(base_color_factor[0].asString());
-                gm.pbrMetallicRoughness.baseColorFactor.y() = stod(base_color_factor[1].asString());
-                gm.pbrMetallicRoughness.baseColorFactor.z() = stod(base_color_factor[2].asString());
-                gm.pbrMetallicRoughness.baseColorFactor.w() = stod(base_color_factor[3].asString());
+            if (pbr_rough.contains("baseColorFactor")) {
+                const nlohmann::json &base_color_factor = pbr_rough["baseColorFactor"];
+                gm.pbrMetallicRoughness.baseColorFactor.x() = base_color_factor[0];
+                gm.pbrMetallicRoughness.baseColorFactor.y() = base_color_factor[1];
+                gm.pbrMetallicRoughness.baseColorFactor.z() = base_color_factor[2];
+                gm.pbrMetallicRoughness.baseColorFactor.w() = base_color_factor[3];
             }
-            if (pbr_rough.isMember("metallicFactor")) {
-                gm.pbrMetallicRoughness.metallicFactor = stod(pbr_rough["metallicFactor"].asString());
+            if (pbr_rough.contains("metallicFactor")) {
+                gm.pbrMetallicRoughness.metallicFactor = pbr_rough["metallicFactor"];
             }
-            if (pbr_rough.isMember("roughnessFactor")) {
-                gm.pbrMetallicRoughness.roughnessFactor = stod(pbr_rough["roughnessFactor"].asString());
+            if (pbr_rough.contains("roughnessFactor")) {
+                gm.pbrMetallicRoughness.roughnessFactor = pbr_rough["roughnessFactor"];
             }
-            if (pbr_rough.isMember("metallicRoughnessTexture")) {
-                const Json::Value mr_tex = pbr_rough["metallicRoughnessTexture"];
-                if (mr_tex.isMember("index"))
-                    gm.pbrMetallicRoughness.metallicRoughnessTexture.index = stoi(mr_tex["index"].asString());
-                if (mr_tex.isMember("texCoord"))
-                    gm.pbrMetallicRoughness.metallicRoughnessTexture.texCoord = stoi(mr_tex["texCoord"].asString());
+            if (pbr_rough.contains("metallicRoughnessTexture")) {
+                const nlohmann::json &mr_tex = pbr_rough["metallicRoughnessTexture"];
+                if (mr_tex.contains("index"))
+                    gm.pbrMetallicRoughness.metallicRoughnessTexture.index = mr_tex["index"];
+                if (mr_tex.contains("texCoord"))
+                    gm.pbrMetallicRoughness.metallicRoughnessTexture.texCoord = mr_tex["texCoord"];
             }
         }
-        if (materials[i].isMember("occlusionTexture")) {
-            const Json::Value occ_tex = materials[i]["occlusionTexture"];
-            if (occ_tex.isMember("index"))
-                gm.occlusionTexture.index = stoi(occ_tex["index"].asString());
-            if (occ_tex.isMember("texCoord"))
-                gm.occlusionTexture.texCoord = stoi(occ_tex["texCoord"].asString());
-            if (occ_tex.isMember("strength"))
-                gm.occlusionTexture.strength = stof(occ_tex["strength"].asString());
+        if (materials[i].contains("occlusionTexture")) {
+            const nlohmann::json &occ_tex = materials[i]["occlusionTexture"];
+            if (occ_tex.contains("index"))
+                gm.occlusionTexture.index = occ_tex["index"];
+            if (occ_tex.contains("texCoord"))
+                gm.occlusionTexture.texCoord = occ_tex["texCoord"];
+            if (occ_tex.contains("strength"))
+                gm.occlusionTexture.strength = occ_tex["strength"];
         }
-        if (materials[i].isMember("emissiveTexture")) {
-            const Json::Value em_tex = materials[i]["emissiveTexture"];
-            if (em_tex.isMember("index"))
-                gm.emissiveTexture.index = stoi(em_tex["index"].asString());
-            if (em_tex.isMember("texCoord"))
-                gm.emissiveTexture.texCoord = stoi(em_tex["texCoord"].asString());
+        if (materials[i].contains("emissiveTexture")) {
+            const nlohmann::json &em_tex = materials[i]["emissiveTexture"];
+            if (em_tex.contains("index"))
+                gm.emissiveTexture.index = em_tex["index"];
+            if (em_tex.contains("texCoord"))
+                gm.emissiveTexture.texCoord = em_tex["texCoord"];
         }
-        if (materials[i].isMember("emissiveFactor")) {
-            const Json::Value em_factor = materials[i]["emissiveFactor"];
-            gm.emissiveFactor.x() = stof(em_factor[0].asString());
-            gm.emissiveFactor.y() = stof(em_factor[1].asString());
-            gm.emissiveFactor.z() = stof(em_factor[2].asString());
+        if (materials[i].contains("emissiveFactor")) {
+            const nlohmann::json &em_factor = materials[i]["emissiveFactor"];
+            gm.emissiveFactor.x() = em_factor[0];
+            gm.emissiveFactor.y() = em_factor[1];
+            gm.emissiveFactor.z() = em_factor[2];
         }
-        if (materials[i].isMember("alphaMode")) {
-            string mode = materials[i]["alphaMode"].asString();
+        if (materials[i].contains("alphaMode")) {
+            std::string mode = materials[i]["alphaMode"];
             if (mode == "OPAQUE")
                 gm.alphaMode = OPAQUE_MODE;
             else if (mode == "MASK")
@@ -395,77 +218,77 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             else if (mode == "BLEND")
                 gm.alphaMode = BLEND_MODE;
         }
-        if (materials[i].isMember("alphaCutoff"))
-            gm.alphaCutoff = stof(materials[i]["alphaCutoff"].asString());
+        if (materials[i].contains("alphaCutoff"))
+            gm.alphaCutoff = materials[i]["alphaCutoff"];
         gltfMaterial.emplace_back(gm);
     }
     int meshes_size = meshes.size();
     cout << "mesh begin " << endl;
     for (int i = 0; i < meshes_size; ++i) {
         GLTFMesh gm;
-        if (meshes[i].isMember("name")) {
+        if (meshes[i].contains("name")) {
             // cout<<meshes[i]["name"].asString()<<endl;
-            gm.name = meshes[i]["name"].asString();
+            gm.name = meshes[i]["name"];
         }
-        if (meshes[i].isMember("primitives")) {
-            const Json::Value primitive = meshes[i]["primitives"];
+        if (meshes[i].contains("primitives")) {
+            const nlohmann::json &primitive = meshes[i]["primitives"];
             int p_size = primitive.size();
             for (int j = 0; j < p_size; ++j) {
                 GLTFPrimitive pri;
-                if (primitive[j].isMember("attributes")) {
-                    const Json::Value attr = primitive[j]["attributes"];
-                    if (attr.isMember("POSITION")) {
+                if (primitive[j].contains("attributes")) {
+                    const nlohmann::json &attr = primitive[j]["attributes"];
+                    if (attr.contains("POSITION")) {
                         // cout<<attr["POSITION"].asString()<<endl;
-                        pri.attributes.POSITION = stoi(attr["POSITION"].asString());
+                        pri.attributes.POSITION = attr["POSITION"];
                     }
-                    if (attr.isMember("TANGENT")) {
-                        pri.attributes.TANGENT = stoi(attr["TANGENT"].asString());
+                    if (attr.contains("TANGENT")) {
+                        pri.attributes.TANGENT = attr["TANGENT"];
                     }
-                    if (attr.isMember("NORMAL")) {
+                    if (attr.contains("NORMAL")) {
                         // cout<<attr["NORMAL"].asString()<<endl;
-                        pri.attributes.NORMAL = stoi(attr["NORMAL"].asString());
+                        pri.attributes.NORMAL = attr["NORMAL"];
                     }
-                    for (int j = 0; j < MAX_ATTR_NUM; ++j) {
+                    for (int j = 0; j < max_attr_num; ++j) {
                         string prefix = "TEXCOORD_";
                         string suffix = to_string(j);
                         string val_name = prefix + suffix;
-                        if (attr.isMember(val_name)) {
+                        if (attr.contains(val_name)) {
                             // cout<<attr["TEXCOORD_0"].asString()<<endl;
-                            pri.attributes.TEXCOORD.emplace_back(stoi(attr[val_name].asString()));
+                            pri.attributes.TEXCOORD.emplace_back(attr[val_name].get<int>());
                         }
                         prefix = "COLOR_";
                         val_name = prefix + suffix;
-                        if (attr.isMember(val_name)) {
-                            pri.attributes.COLOR.emplace_back(stoi(attr[val_name].asString()));
+                        if (attr.contains(val_name)) {
+                            pri.attributes.COLOR.emplace_back(attr[val_name].get<int>());
                         }
                         prefix = "JOINTS_";
                         val_name = prefix + suffix;
-                        if (attr.isMember(val_name)) {
-                            pri.attributes.JOINTS.emplace_back(stoi(attr[val_name].asString()));
+                        if (attr.contains(val_name)) {
+                            pri.attributes.JOINTS.emplace_back(attr[val_name].get<int>());
                         }
                         prefix = "WEIGHTS_";
                         val_name = prefix + suffix;
-                        if (attr.isMember(val_name)) {
-                            pri.attributes.WEIGHTS.emplace_back(stoi(attr[val_name].asString()));
+                        if (attr.contains(val_name)) {
+                            pri.attributes.WEIGHTS.emplace_back(attr[val_name].get<int>());
                         }
                     }
                 }
-                if (primitive[j].isMember("indices")) {
+                if (primitive[j].contains("indices")) {
                     // cout<<primitive[j]["indices"].asString()<<endl;
-                    pri.indices = stoi(primitive[j]["indices"].asString());
+                    pri.indices = primitive[j]["indices"];
                 }
-                if (primitive[j].isMember("material")) {
+                if (primitive[j].contains("material")) {
                     // cout<<primitive[j]["material"].asString()<<endl;
-                    pri.material = stoi(primitive[j]["material"].asString());
+                    pri.material = primitive[j]["material"];
                 }
                 gm.primitives.emplace_back(pri);
             }
         }
-        if (meshes[i].isMember("weights")) {
-            const Json::Value weights = meshes[i]["weights"];
+        if (meshes[i].contains("weights")) {
+            const nlohmann::json &weights = meshes[i]["weights"];
             int weight_size = weights.size();
             for (int j = 0; j < weight_size; ++j) {
-                gm.weights.emplace_back(stof(weights[j].asString()));
+                gm.weights.emplace_back(weights[j].get<float>());
             }
         }
         gltfMesh.emplace_back(gm);
@@ -474,13 +297,13 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     int textures_size = textures.size();
     for (int i = 0; i < textures_size; ++i) {
         GLTFTexture gt;
-        if (textures[i].isMember("sampler")) {
+        if (textures[i].contains("sampler")) {
             // cout<<textures[i]["sampler"].asString()<<endl;
-            gt.sampler = stoi(textures[i]["sampler"].asString());
+            gt.sampler = textures[i]["sampler"];
         }
-        if (textures[i].isMember("source")) {
+        if (textures[i].contains("source")) {
             // cout<<textures[i]["source"].asString()<<endl;
-            gt.source = stoi(textures[i]["source"].asString());
+            gt.source = textures[i]["source"];
         }
         gltfTexture.emplace_back(gt);
     }
@@ -493,23 +316,23 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     cout << "image begin" << endl;
     for (int i = 0; i < images_size; ++i) {
         GLTFImage gi;
-        if (images[i].isMember("name")) {
+        if (images[i].contains("name")) {
             // cout<<images[i]["name"].asString()<<endl;
-            gi.name = images[i]["name"].asString();
+            gi.name = images[i]["name"];
         }
-        if (images[i].isMember("bufferView")) {
+        if (images[i].contains("bufferView")) {
             // cout<<images[i]["bufferView"].asString()<<endl;
-            gi.bufferView = stoi(images[i]["bufferView"].asString());
+            gi.bufferView = images[i]["bufferView"];
         }
-        if (images[i].isMember("mimeType")) {
-            string mt = images[i]["mimeType"].asString();
+        if (images[i].contains("mimeType")) {
+            std::string mt = images[i]["mimeType"];
             if (mt == "image/png")
                 gi.mimeType = Render::IMAGE_PNG;
             else if (mt == "image/jpeg")
                 gi.mimeType = Render::IMAGE_JPEG;
         }
-        if (images[i].isMember("uri")) {
-            string image_path = file_path + images[i]["uri"].asString();
+        if (images[i].contains("uri")) {
+            std::string image_path = file_path + images[i]["uri"].get<std::string>();
             gi.uri = image_path;
         }
         gltfImage.emplace_back(gi);
@@ -518,14 +341,14 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     cout << "accessor begin" << endl;
     for (int i = 0; i < accessors_size; ++i) {
         GLTFAccessor ga;
-        if (accessors[i].isMember("bufferView")) {
-            ga.bufferView = stoi(accessors[i]["bufferView"].asString());
+        if (accessors[i].contains("bufferView")) {
+            ga.bufferView = accessors[i]["bufferView"];
         }
-        if (accessors[i].isMember("byteOffset")) {
-            ga.byteOffset = stoul(accessors[i]["byteOffset"].asString());
+        if (accessors[i].contains("byteOffset")) {
+            ga.byteOffset = accessors[i]["byteOffset"];
         }
-        if (accessors[i].isMember("componentType")) {
-            int ct = stoi(accessors[i]["componentType"].asString());
+        if (accessors[i].contains("componentType")) {
+            int ct = accessors[i]["componentType"];
             if (ct == 5120)
                 ga.componentType = BYTE;
             else if (ct == 5121)
@@ -539,11 +362,11 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             else if (ct == 5126)
                 ga.componentType = FLOAT;
         }
-        if (accessors[i].isMember("count")) {
-            ga.count = stoi(accessors[i]["count"].asString());
+        if (accessors[i].contains("count")) {
+            ga.count = accessors[i]["count"];
         }
-        if (accessors[i].isMember("type")) {
-            string data_type = accessors[i]["type"].asString();
+        if (accessors[i].contains("type")) {
+            std::string data_type = accessors[i]["type"];
             if (data_type == "SCALAR")
                 ga.type = SCALAR;
             else if (data_type == "VEC2")
@@ -559,8 +382,8 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             else if (data_type == "MAT4")
                 ga.type = MAT4;
         }
-        if (accessors[i].isMember("max")) {
-            const Json::Value max_val = accessors[i]["max"];
+        if (accessors[i].contains("max")) {
+            const nlohmann::json &max_val = accessors[i]["max"];
             int m = 0;
             int n = 0;
             if (ga.type == SCALAR) {
@@ -584,13 +407,13 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             for (int row = 0; row < m; ++row) {
                 for (int col = 0; col < n; ++col) {
                     int linear_index = n * row + col;
-                    max_vec(row, col) = stod(max_val[linear_index].asString());
+                    max_vec(row, col) = max_val[linear_index];
                 }
             }
             ga.max_value = max_vec;
         }
-        if (accessors[i].isMember("min")) {
-            const Json::Value min_val = accessors[i]["min"];
+        if (accessors[i].contains("min")) {
+            const nlohmann::json &min_val = accessors[i]["min"];
             int m = 0;
             int n = 0;
             if (ga.type == SCALAR) {
@@ -614,7 +437,7 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
             for (int row = 0; row < m; ++row) {
                 for (int col = 0; col < n; ++col) {
                     int linear_index = n * row + col;
-                    min_vec(row, col) = stod(min_val[linear_index].asString());
+                    min_vec(row, col) = min_val[linear_index];
                 }
             }
             ga.min_value = min_vec;
@@ -625,17 +448,17 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     int bufferViews_size = bufferViews.size();
     for (int i = 0; i < bufferViews_size; ++i) {
         GLTFBufferView gb;
-        if (bufferViews[i].isMember("buffer")) {
-            gb.buffer = stoi(bufferViews[i]["buffer"].asString());
+        if (bufferViews[i].contains("buffer")) {
+            gb.buffer = bufferViews[i]["buffer"];
         }
-        if (bufferViews[i].isMember("byteLength")) {
-            gb.byteLength = stoul(bufferViews[i]["byteLength"].asString());
+        if (bufferViews[i].contains("byteLength")) {
+            gb.byteLength = bufferViews[i]["byteLength"];
         }
-        if (bufferViews[i].isMember("byteOffset")) {
-            gb.byteOffset = stoul(bufferViews[i]["byteOffset"].asString());
+        if (bufferViews[i].contains("byteOffset")) {
+            gb.byteOffset = bufferViews[i]["byteOffset"];
         }
-        if (bufferViews[i].isMember("byteStride")) {
-            gb.byteStride = stoi(bufferViews[i]["byteStride"].asString());
+        if (bufferViews[i].contains("byteStride")) {
+            gb.byteStride = bufferViews[i]["byteStride"];
         }
         gltfBufferView.emplace_back(gb);
     }
@@ -643,20 +466,20 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     int samplers_size = samples.size();
     for (int i = 0; i < samplers_size; ++i) {
         GLTFSampler gs;
-        if (samples[i].isMember("magFilter")) {
+        if (samples[i].contains("magFilter")) {
             Render::GLTextureParameter tex_param;
             tex_param.parameter_name = GL_TEXTURE_MAG_FILTER;
-            int value = stoi(samples[i]["magFilter"].asString());
+            int value = samples[i]["magFilter"];
             if (value == 9728)
                 tex_param.parameter = GL_NEAREST;
             else if (value == 9729)
                 tex_param.parameter = GL_LINEAR;
             gs.texParams.emplace_back(tex_param);
         }
-        if (samples[i].isMember("minFilter")) {
+        if (samples[i].contains("minFilter")) {
             Render::GLTextureParameter tex_param;
             tex_param.parameter_name = GL_TEXTURE_MIN_FILTER;
-            int value = stoi(samples[i]["minFilter"].asString());
+            int value = samples[i]["minFilter"];
             if (value == 9728)
                 tex_param.parameter = GL_NEAREST;
             else if (value == 9729)
@@ -673,90 +496,96 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
         }
         gltfSampler.emplace_back(gs);
     }
-    cout << "skin begin" << endl;
-    int skins_size = skins.size();
-    for (int i = 0; i < skins_size; ++i) {
-        GLTFSkin gs;
-        if (skins[i].isMember("inverseBindMatrices")) {
-            gs.inverseBindMatrices = stoi(skins[i]["inverseBindMatrices"].asString());
-        }
-        if (skins[i].isMember("joints")) {
-            const Json::Value joints = skins[i]["joints"];
-            int joints_size = joints.size();
-            for (int j = 0; j < joints_size; ++j) {
-                gs.joints.emplace_back(stoi(joints[j].asString()));
+    if (root.contains("skins")) {
+        cout << "skin begin" << endl;
+        const nlohmann::json &skins = root["skins"];
+        int skins_size = skins.size();
+        for (int i = 0; i < skins_size; ++i) {
+            GLTFSkin gs;
+            if (skins[i].contains("inverseBindMatrices")) {
+                gs.inverseBindMatrices = skins[i]["inverseBindMatrices"];
             }
+            if (skins[i].contains("joints")) {
+                const nlohmann::json &joints = skins[i]["joints"];
+                int joints_size = joints.size();
+                for (int j = 0; j < joints_size; ++j) {
+                    gs.joints.emplace_back(joints[j].get<int>());
+                }
+            }
+            if (skins[i].contains("skeleton")) {
+                gs.skeleton = skins[i]["skeleton"];
+            }
+            gltfSkin.emplace_back(gs);
         }
-        if (skins[i].isMember("skeleton")) {
-            gs.skeleton = stoi(skins[i]["skeleton"].asString());
-        }
-        gltfSkin.emplace_back(gs);
     }
-    cout << "animation begin" << endl;
-    int animations_size = animations.size();
-    for (int i = 0; i < animations_size; ++i) {
-        GLTFAnimation ga;
-        if (animations[i].isMember("channels")) {
-            const Json::Value channels = animations[i]["channels"];
-            int channels_size = channels.size();
+    if (root.contains("animations")) {
+        cout << "animation begin" << endl;
+        const nlohmann::json &animations = root["animations"];
+        int animations_size = animations.size();
+        for (int i = 0; i < animations_size; ++i) {
+            GLTFAnimation ga;
+            if (animations[i].contains("channels")) {
+                const nlohmann::json &channels = animations[i]["channels"];
+                int channels_size = channels.size();
 
-            for (int j = 0; j < channels_size; ++j) {
-                AnimationChannel ac;
-                if (channels[j].isMember("sampler")) {
-                    ac.sampler = stoi(channels[j]["sampler"].asString());
-                }
-                if (channels[j].isMember("target")) {
-                    if (channels[j]["target"].isMember("node")) {
-                        ac.node = stoi(channels[j]["target"]["node"].asString());
+                for (int j = 0; j < channels_size; ++j) {
+                    AnimationChannel ac;
+                    if (channels[j].contains("sampler")) {
+                        ac.sampler = channels[j]["sampler"];
                     }
-                    if (channels[j]["target"].isMember("path")) {
-                        ac.path = channels[j]["target"]["path"].asString();
+                    if (channels[j].contains("target")) {
+                        if (channels[j]["target"].contains("node")) {
+                            ac.node = channels[j]["target"]["node"];
+                        }
+                        if (channels[j]["target"].contains("path")) {
+                            ac.path = channels[j]["target"]["path"];
+                        }
                     }
+                    ga.channels.emplace_back(ac);
                 }
-                ga.channels.emplace_back(ac);
             }
-        }
-        if (animations[i].isMember("samplers")) {
-            const Json::Value samplers = animations[i]["samplers"];
-            int samplers_size = samplers.size();
-            for (int j = 0; j < samplers_size; ++j) {
-                AnimationSampler as;
-                if (samplers[j].isMember("input")) {
-                    as.input = stoi(samplers[j]["input"].asString());
+            if (animations[i].contains("samplers")) {
+                const nlohmann::json &samplers = animations[i]["samplers"];
+                int samplers_size = samplers.size();
+                for (int j = 0; j < samplers_size; ++j) {
+                    AnimationSampler as;
+                    if (samplers[j].contains("input")) {
+                        as.input = samplers[j]["input"];
+                    }
+                    if (samplers[j].contains("output")) {
+                        as.output = samplers[j]["output"];
+                    }
+                    as.interpolation = InterpolationType::Linear;
+                    if (samplers[j].contains("interpolation")) {
+                        std::string interpolation = samplers[j]["interpolation"];
+                        if (interpolation == "LINEAR")
+                            as.interpolation = InterpolationType::Linear;
+                        else if (interpolation == "CUBICSPLINE")
+                            as.interpolation = InterpolationType::CubicSpline;
+                        else if (interpolation == "STEP")
+                            as.interpolation = InterpolationType::Step;
+                    }
+                    ga.samplers.emplace_back(as);
                 }
-                if (samplers[j].isMember("output")) {
-                    as.output = stoi(samplers[j]["output"].asString());
-                }
-                as.interpolation = InterpolationType::Linear;
-                if (samplers[j].isMember("interpolation")) {
-                    string interpolation = samplers[j]["interpolation"].asString();
-                    if (interpolation == "LINEAR")
-                        as.interpolation = InterpolationType::Linear;
-                    else if (interpolation == "CUBICSPLINE")
-                        as.interpolation = InterpolationType::CubicSpline;
-                    else if (interpolation == "STEP")
-                        as.interpolation = InterpolationType::Step;
-                }
-                ga.samplers.emplace_back(as);
             }
+            gltfAnimation.emplace_back(ga);
         }
-        gltfAnimation.emplace_back(ga);
     }
     int buffers_size = buffers.size();
     Utils::Base64 decoder;
     cout << "buffer begin" << endl;
     for (int i = 0; i < buffers_size; ++i) {
         unique_ptr<vector<uint8_t>> buffer_data(new vector<uint8_t>());
-        if (buffers[i].isMember("byteLength")) {
+        if (buffers[i].contains("byteLength")) {
             // cout << buffers[i]["byteLength"].asString() << endl;
         }
-        if (buffers[i].isMember("uri")) {
-            string raw_data = buffers[i]["uri"].asString();
+        if (buffers[i].contains("uri")) {
+            std::string raw_data = buffers[i]["uri"];
             if (raw_data.find(".bin") != string::npos) {
                 string bin_file = file_path + raw_data;
                 ifstream bin(bin_file, ios::in | ios::binary);
                 if (!bin.is_open()) {
-                    cerr << "no data" << endl;
+                    VLogging.getLogger("GLTF").VError("bin file open failed!");
                     return;
                 }
                 char ch;
@@ -776,10 +605,10 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
     }
 }
 
-void GLTF::loadGLTF(std::string &filename) {
+void GLTF::loadGLTF(const std::string &filename) {
     fstream gltf(filename);
     if (!gltf.is_open()) {
-        cerr << "gltf file not found!" << endl;
+        VLogging.getLogger("GLTF").VError("gltf file {} not found!", filename);
         return;
     }
     gltf.read((char *)&header, sizeof(GLTFHeader));
@@ -789,16 +618,24 @@ void GLTF::loadGLTF(std::string &filename) {
     } else {
         gltf.seekg(0, ios::beg);
     }
-    Json::Value root;
-    Json::Reader reader;
-    bool parsingSuccessful = reader.parse(gltf, root);
-
-    if (!parsingSuccessful) {
-        cout << "Error parsing the string" << endl;
+    // Json::Value root;
+    // Json::Reader reader;
+    nlohmann::json root;
+    gltf >> root;
+    // Check if the parsing was successful
+    if (gltf.fail()) {
+        VLogging.getLogger("GLTF").VError("parsing gltf file {} failed!", filename);
         return;
     }
-    gltf.close();
+    // bool parsingSuccessful = reader.parse(gltf, root);
+
+    // if (!parsingSuccessful) {
+    //     cout << "Error parsing the string" << endl;
+    //     return;
+    // }
     jsonParser(filename, root);
+
+    gltf.close();
 }
 
 void GLTF::fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primitive_id) {
@@ -1121,7 +958,7 @@ void GLTF::fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame) {
     }
 }
 
-void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &parent_trans) {
+void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f &parent_trans) {
     int node_size = node.children.size();
     Matrix3d rot = node.rotation.toRotationMatrix();
     // cout<<"rot="<<rot<<endl;
@@ -1290,13 +1127,13 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
                 it->second->position = tmp.head<3>();
             }
             mesh->meshFinalized();
-            sc->addObject(obj);
+            scene->addObject(obj);
         }
     } else {
         for (int i = 0; i < node_size; ++i) {
             int node_idx = node.children[i];
             // cout<<"node idx="<<node_idx<<endl;
-            recursiveGLTFNodeHandle(sc, gltfNode[node_idx], transform);
+            recursiveGLTFNodeHandle(scene, gltfNode[node_idx], transform);
         }
     }
 }
@@ -1342,7 +1179,7 @@ void GLTF::recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index
     children.emplace_back(joint);
 }
 
-void GLTF::addToScene(Scene *sc) {
+void GLTF::addToScene(Scene *scene) {
     for (size_t i = 0; i < gltfScene.size(); ++i) {
         // build skeleton hierarchy
         Eigen::Matrix4f identity = Eigen::Matrix4f::Identity();
@@ -1363,7 +1200,7 @@ void GLTF::addToScene(Scene *sc) {
         for (size_t j = 0; j < gltfScene[i].nodes_index.size(); ++j) {
             int node_idx = gltfScene[i].nodes_index[j];
             Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-            recursiveGLTFNodeHandle(sc, gltfNode[node_idx], transform);
+            recursiveGLTFNodeHandle(scene, gltfNode[node_idx], transform);
         }
     }
     cout << "start animation" << endl;
@@ -1405,7 +1242,7 @@ void GLTF::addToScene(Scene *sc) {
     unique_ptr<SkinAnimation> animation(new SkinAnimation());
     animation->loadSkeleton(gltfSkeleton);
     animation->loadSkinAnimation(gltfKeyFrame, gltfJoint);
-    sc->loadGLTFAnimation(animation);
+    scene->loadGLTFAnimation(animation);
     gltfScene.clear();
     gltfNode.clear();
     gltfMaterial.clear();
