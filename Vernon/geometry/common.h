@@ -1,7 +1,7 @@
 #ifndef VERNON_GEOMETRY_COMMON_H
 #define VERNON_GEOMETRY_COMMON_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 #include <map>
 #include <memory>

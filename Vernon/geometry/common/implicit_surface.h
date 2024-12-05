@@ -1,7 +1,7 @@
 #ifndef IMPLICIT_SURFACE
 #define IMPLICIT_SURFACE
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {

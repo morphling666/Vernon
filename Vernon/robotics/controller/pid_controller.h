@@ -1,7 +1,7 @@
 #ifndef PID_CONTROLLER_H
 #define PID_CONTROLLER_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Controller {

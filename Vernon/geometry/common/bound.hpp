@@ -5,7 +5,7 @@
 #include "sphere.hpp"
 #include "utils/rec_base.hpp"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <typeindex>
 #include <variant>
 #include <vector>

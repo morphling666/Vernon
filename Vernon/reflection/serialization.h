@@ -1,7 +1,7 @@
 #ifndef SERIALIZATION_H
 #define SERIALIZATION_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <fstream>
 #include <iostream>
 #include <iterator>

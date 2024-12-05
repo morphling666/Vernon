@@ -3,7 +3,7 @@
 
 #include "geometry/primitive.h"
 #include "skin.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {

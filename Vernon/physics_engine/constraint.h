@@ -1,7 +1,7 @@
 #ifndef VERNON_CONSTRAINT_H
 #define VERNON_CONSTRAINT_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <variant>
 
 namespace Vernon {

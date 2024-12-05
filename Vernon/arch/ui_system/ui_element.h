@@ -6,7 +6,7 @@
 #include "utils/event.h"
 #include "utils/transform.hpp"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <functional>
 #include <queue>
 #include <string>

@@ -1,7 +1,7 @@
 #ifndef DRAW_h
 #define DRAW_h
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 

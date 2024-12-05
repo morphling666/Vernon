@@ -1,7 +1,7 @@
 #ifndef SKIN_H
 #define SKIN_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 

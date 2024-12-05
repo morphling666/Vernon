@@ -2,7 +2,7 @@
 #define GLTF_H
 
 #include "scene/scene.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <fstream>
 #include <json/json.h>
 #include <string>
