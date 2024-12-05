@@ -4,7 +4,7 @@
 
 #include "tinyxml2.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -56,8 +56,8 @@ struct URDFVisual {
 
 struct URDFInertial {
     URDFOrigin origin;
-    double mass = 0.0;
-    Eigen::Matrix3f inertia = Eigen::Matrix3f::Zero();
+    double mass{0.0};
+    Eigen::Matrix3d inertia{Eigen::Matrix3d::Zero()};
 };
 
 struct URDFLink {
@@ -119,7 +119,6 @@ class URDFLoader {
 public:
     URDFLoader(const std::string &filename);
     void operator>>(Robot &robot);
-    void operator>>(PhysicsEngine::Kinematics::Skeleton &skeleton);
 
 protected:
     void urdfParser(const std::string &filename);

@@ -1,7 +1,8 @@
-#include "polygon_mesh.h"
+#include "common.h"
 #include "scene/assets.h"
 
 namespace Vernon {
+namespace Geometry {
 
 NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &target_normal) {
     NormalCoord res;
@@ -26,8 +27,6 @@ NormalCoord NormalCoord::rotationToNormal(NormalCoord &coord, Eigen::Vector3f &t
     // printf("theta=%f, theta2=%f, dot=%f\n",cos_theta, cos_theta_check, orth_check);
     return res;
 }
-
-MeshGroup::MeshGroup() {}
 
 MaterialGroup::MaterialGroup() : render_group(nullptr) {
     material = assets_manager.getMaterialByName("DefaultBlinnPhongMaterial");
@@ -55,6 +54,5 @@ MaterialGroup &MaterialGroup::operator=(MaterialGroup &&mg) {
     return *this;
 }
 
-Boundry::Boundry() : length(0.0f) {}
-
+} // namespace Geometry
 } // namespace Vernon

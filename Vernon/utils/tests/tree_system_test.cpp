@@ -1,56 +1,36 @@
-#include "utils/tree_system.h"
+#include "utils/tree_system.hpp"
 #include <gtest/gtest.h>
 #include <queue>
 #include <string>
 
 using namespace Vernon;
 
-class A {
+class TNode : public Utils::MultiwayTree<TNode> {
 public:
-    A() : _val(0) {}
-    A(const std::string &name) : _name(name), _val(0) {}
-    A(const std::string &name, int val) : _name(name), _val(val) {}
-    std::string &name() { return _name; }
-    int &val() { return _val; }
-    friend std::ostream &operator<<(std::ostream &o, const A &a) {
-        o << "name=" << a._name << ",val=" << a._val << std::endl;
-        return o;
+    TNode(int v = 0) : _v(v) {}
+    TNode(const TNode &node) : _v(node._v) {}
+    TNode &operator=(const TNode &node) {
+        _v = node._v;
+        return *this;
     }
+    int value() const { return _v; }
 
 private:
-    std::string _name;
-    int _val;
+    int _v;
 };
 
-class TreeSystemTest : public testing::Test {
-protected:
-    // You can remove any or all of the following functions if their bodies would
-    // be empty.
+TEST(TreeSystemTest, BuildTreeNode) {
+    TNode parent(2);
 
-    TreeSystemTest() {}
-    Utils::TreeSystem<A> base_tree;
-};
+    std::vector<TNode> children{TNode(3), TNode(4), TNode(5), TNode(6)};
+    for (auto &child : children) {
+        parent.addChild(&child);
+    }
+    parent.removeChild(&children[2]);
 
-TEST_F(TreeSystemTest, BuildTreeNode) {
-    std::shared_ptr<A> obj1 = std::make_shared<A>("obj1", 1);
-    std::shared_ptr<A> obj2 = std::make_shared<A>("obj2", 2);
-    std::shared_ptr<A> obj3 = std::make_shared<A>("obj3", 3);
-    std::shared_ptr<A> obj4 = std::make_shared<A>("obj4", 4);
-    int node_1 = base_tree.buildNode(obj1.get());
-    int node_2 = base_tree.buildNode(obj2.get(), node_1);
-    int node_3 = base_tree.buildNode(obj3.get(), node_2);
-    int node_4 = base_tree.buildNode(obj4.get(), node_2);
-    std::cout << "init:" << std::endl;
-    // std::cout << "delete node:" << std::endl;
-    // base_tree.deleteNode(node_2);
-    // std::cout << base_tree << std::endl;
-    std::cout << "delete subtree:" << std::endl;
-    base_tree.deleteSubTree(node_2);
-    std::cout << base_tree << std::endl;
-    // Utils::TreeSystem<A, std::string> tree;
-    // int n1 = tree.buildNode(obj1.get(), -1, obj1->name());
-    // int n2 = tree.buildNode(obj2.get(), n1, obj2->name());
-    // int n3 = tree.buildNode(obj3.get(), n2, obj3->name());
-    // std::cout<<"1="<<n1<<",2="<<n2<<",3="<<n3<<std::endl;
-    // std::cout << tree << std::endl;
+    std::vector<int> result{3, 4, 6};
+    int i = 0;
+    for (auto &child : parent.children()) {
+        EXPECT_EQ(child->value(), result[i++]);
+    }
 }

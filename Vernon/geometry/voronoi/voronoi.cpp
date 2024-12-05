@@ -62,7 +62,7 @@ void DelaunayVoronoi2D::generateFast(std::vector<Vector3f> &points) {
     //    }
 }
 
-Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<Vector3f> &points) {
+VoroTriangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<Vector3f> &points) {
     //    if (right - left <= 3) {
     //        Triangle *triangles = new Triangle();
     //        for(int i = left; i < right; ++i)
@@ -93,7 +93,7 @@ Triangle *DelaunayVoronoi2D::generateDelaunay(int left, int right, std::vector<V
     return nullptr;
 }
 
-Triangle *DelaunayVoronoi2D::mergeDelaunay(Triangle *left, Triangle *right) { return nullptr; }
+VoroTriangle *DelaunayVoronoi2D::mergeDelaunay(VoroTriangle *left, VoroTriangle *right) { return nullptr; }
 
 void Voronoi::drawPoints(const Render::FrameBuffer &framebuffer, Render::Shader &shader) {
     size_t n = points_map.size();

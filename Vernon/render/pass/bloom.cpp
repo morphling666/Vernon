@@ -6,9 +6,9 @@
 namespace Vernon {
 namespace Render {
 
-BloomPass::BloomPass(int width, int height, int mip_level)
-    : RenderPass("Bloom Pass"), _width(width), _height(height), karis_average_on_downsample(true), exposure(1.0),
-      bloom_filter_radius(0.005), _framebuffer(width, height) {
+BloomPass::BloomPass(RenderContext *ctx, int width, int height, int mip_level)
+    : RenderPass("Bloom Pass"), _width(width), _height(height), context(ctx), karis_average_on_downsample(true),
+      exposure(1.0), bloom_filter_radius(0.005), _framebuffer(width, height) {
     bloom_shader.shaderInit(vernon_base_dir + "shaders/bloom/bloom.vert", vernon_base_dir + "shaders/bloom/bloom.frag");
     downsample_shader.shaderInit(vernon_base_dir + "shaders/bloom/downsample.vert",
                                  vernon_base_dir + "shaders/bloom/downsample.frag");
@@ -88,8 +88,6 @@ void BloomPass::resize(int width, int height) {
         mip_chain[i] = mip;
     }
 }
-
-void BloomPass::update() {}
 
 void BloomPass::renderDownsamples(const Texture2D &src_texture) {
 
@@ -175,7 +173,8 @@ void BloomPass::renderBloomTexture(const Texture2D &src_texture, float filter_ra
     // glViewport(0, 0, _width, _height);
 }
 
-void BloomPass::render(Scene *scene) {
+void BloomPass::render() {
+    Scene *scene = context->scene;
     const FrameBuffer &default_framebuffer = scene->framebuffer();
     renderBloomTexture(default_framebuffer.texture(GL_COLOR_ATTACHMENT1), bloom_filter_radius);
 

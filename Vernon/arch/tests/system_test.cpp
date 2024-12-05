@@ -29,25 +29,32 @@ TEST(SystemTest, SystemGraph) {
     SystemGraph garph;
     int i = 0;
     FunctionSystem *tmp = nullptr;
-    FunctionSystem *a = garph.addSystem<FunctionSystem>([&tmp, &i, &garph]() {
-        if (i == 0) {
-            tmp = garph.addSystem<FunctionSystem>([]() {
-                std::cout << "update3" << std::endl;
-            }, SystemExecTag::Update);
-            i++;
-        }
-        std::cout << "update1" << std::endl;
-    }, SystemExecTag::Update);
-    FunctionSystem *b = garph.addSystem<FunctionSystem>([&tmp, &i, &garph]() {
-        if (i == 2)
-            garph.removeSystem(tmp);
-        else {
-            i++;
-        }
-        std::cout << "update2" << std::endl;
-    }, SystemExecTag::Update, a);
+    FunctionSystem *a = garph.addSystem<FunctionSystem>(
+        [&tmp, &i, &garph]() {
+            if (i == 0) {
+                tmp = garph.addSystem<FunctionSystem>([]() { std::cout << "update3" << std::endl; },
+                                                      SystemExecTag::Update);
+                i++;
+            }
+            std::cout << "update1" << std::endl;
+        },
+        SystemExecTag::Update);
+
+    FunctionSystem *b = garph.addSystem<FunctionSystem>(
+        [&tmp, &i, &garph]() {
+            if (i == 2)
+                garph.removeSystem(tmp);
+            else {
+                i++;
+            }
+            std::cout << "update2" << std::endl;
+        },
+        SystemExecTag::Update, a);
     FunctionSystem *c = garph.addSystem<FunctionSystem>([]() { std::cout << "fixed update" << std::endl; },
-    SystemExecTag::FixedUpdate, a, b); int counter = 100000; while(counter--) {
+                                                        SystemExecTag::FixedUpdate, a, b);
+
+    int counter = 100000;
+    while (counter--) {
         garph.execute();
     }
 }

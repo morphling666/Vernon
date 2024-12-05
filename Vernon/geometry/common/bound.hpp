@@ -5,7 +5,7 @@
 #include "sphere.hpp"
 #include "utils/rec_base.hpp"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <typeindex>
 #include <variant>
 #include <vector>
@@ -55,7 +55,56 @@ public:
     }
     AxisAlignedBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v)
         : Box<T, DIM>(max_v - min_v, (min_v + max_v) / 2), min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
-
+    template <typename Iterator, typename ValueFunc>
+    AxisAlignedBound(Iterator begin, Iterator end, ValueFunc func) : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero()) {
+        buildBound(begin, end, func);
+    }
+    template <typename Iterator>
+    AxisAlignedBound(Iterator begin, Iterator end) : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero()) {
+        buildBound(begin, end);
+    }
+    /// \brief build bound from iteratable container
+    template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
+        std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
+        std::vector<T> max_dim(DIM, std::numeric_limits<T>::lowest());
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = *it;
+            for (int i = 0; i < DIM; ++i) {
+                min_dim[i] = min_dim[i] < point(i) ? min_dim[i] : point(i);
+                max_dim[i] = max_dim[i] > point(i) ? max_dim[i] : point(i);
+            }
+        }
+        for (int i = 0; i < DIM; ++i) {
+            min_vertex(i) = min_dim[i];
+            max_vertex(i) = max_dim[i];
+        }
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
+    }
+    template <typename Iterator, typename ValueFunc> void buildBound(Iterator begin, Iterator end, ValueFunc func) {
+        std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
+        std::vector<T> max_dim(DIM, std::numeric_limits<T>::lowest());
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = func(it);
+            for (int i = 0; i < DIM; ++i) {
+                min_dim[i] = min_dim[i] < point(i) ? min_dim[i] : point(i);
+                max_dim[i] = max_dim[i] > point(i) ? max_dim[i] : point(i);
+            }
+        }
+        for (int i = 0; i < DIM; ++i) {
+            min_vertex(i) = min_dim[i];
+            max_vertex(i) = max_dim[i];
+        }
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
+    }
+    /// \brief build bound directly with min and max vertex
+    void buildBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v) {
+        min_vertex = std::move(min_v);
+        max_vertex = std::move(max_v);
+        Box<T, DIM>::_center = (min_vertex + max_vertex) / 2;
+        Box<T, DIM>::_size = max_vertex - min_vertex;
+    }
     bool valid() const {
         for (int i = 0; i < DIM; ++i)
             if (max_vertex(i) < min_vertex(i))
@@ -97,37 +146,39 @@ public:
     Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) {
         Eigen::Vector<T, DIM> offset = point - min_vertex;
         T epsilon = 1e-8;
-        for (int i = 0; i < DIM; ++i)
-            offset(i) /= (max_vertex(i) - min_vertex(i) + epsilon);
+        for (int i = 0; i < DIM; ++i) {
+            // avoid divide by zero
+            offset(i) /= (length(i) + epsilon);
+        }
         return offset;
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point) const { return Box<T, DIM>::contain(point); }
+    bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const { return Box<T, DIM>::contain(point); }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
         T lowt = 0;
         T t;
         bool hit = false;
         Eigen::Vector<T, DIM> hitpoint;
 
-        if (inBound(ray.position)) {
+        if (inBound(ray.position())) {
             return RayIntersection<T>{true, 0};
         }
         for (int i = 0; i < DIM; ++i) {
-            if (ray.position(i) <= min_vertex(i) && ray.direction(i) > 0) {
-                t = (min_vertex(i) - ray.position(i)) / ray.direction(i);
+            if (ray.position()(i) <= min_vertex(i) && ray.direction()(i) > 0) {
+                t = (min_vertex(i) - ray.position()(i)) / ray.direction()(i);
                 if (t >= 0) {
                     // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position + ray.direction * t;
+                    hitpoint = ray.position() + ray.direction() * t;
                     if (inBound(hitpoint) && (!hit || t < lowt)) {
                         hit = true;
                         lowt = t;
                     }
                 }
             }
-            if (ray.position(i) >= max_vertex(i) && ray.direction(i) < 0) {
-                t = (max_vertex(i) - ray.position(i)) / ray.direction(i);
+            if (ray.position()(i) >= max_vertex(i) && ray.direction()(i) < 0) {
+                t = (max_vertex(i) - ray.position()(i)) / ray.direction()(i);
                 if (t >= 0) {
                     // Substitute t back into ray and check bounds and dist
-                    hitpoint = ray.position + ray.direction * t;
+                    hitpoint = ray.position() + ray.direction() * t;
                     if (inBound(hitpoint) && (!hit || t < lowt)) {
                         hit = true;
                         lowt = t;
@@ -164,13 +215,54 @@ public:
     SphereBound() : Sphere<T, DIM>(std::numeric_limits<T>::lowest()) {}
     SphereBound(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
         : Sphere<T, DIM>(radius, std::move(center)) {}
+    template <typename Iterator> SphereBound(Iterator begin, Iterator end) : Sphere<T, DIM>(0) {
+        buildBound(begin, end);
+    }
+    template <typename Iterator, typename ValueFunc>
+    SphereBound(Iterator begin, Iterator end, ValueFunc func) : Sphere<T, DIM>(0) {
+        buildBound(begin, end, func);
+    }
+    template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
+        Eigen::Vector<T, DIM> min_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::max();
+        Eigen::Vector<T, DIM> max_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::lowest();
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = *it;
+            for (int i = 0; i < DIM; ++i) {
+                min_dim(i) = min_dim(i) < point(i) ? min_dim(i) : point(i);
+                max_dim(i) = max_dim(i) > point(i) ? max_dim(i) : point(i);
+            }
+        }
+        T radius = 0;
+        for (int i = 0; i < DIM; ++i) {
+            radius = radius > (max_dim - min_dim)(i) ? radius : (max_dim - min_dim)(i);
+        }
+        Sphere<T, DIM>::_radius = radius;
+        Sphere<T, DIM>::_center = (max_dim + min_dim) / 2;
+    }
+    template <typename Iterator, typename ValueFunc> void buildBound(Iterator begin, Iterator end, ValueFunc func) {
+        Eigen::Vector<T, DIM> min_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::max();
+        Eigen::Vector<T, DIM> max_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::lowest();
+        for (Iterator it = begin; it != end; ++it) {
+            Eigen::Vector<T, DIM> point = func(it);
+            for (int i = 0; i < DIM; ++i) {
+                min_dim(i) = min_dim(i) < point(i) ? min_dim(i) : point(i);
+                max_dim(i) = max_dim(i) > point(i) ? max_dim(i) : point(i);
+            }
+        }
+        T radius = 0;
+        for (int i = 0; i < DIM; ++i) {
+            radius = radius > (max_dim - min_dim)(i) ? radius : (max_dim - min_dim)(i);
+        }
+        Sphere<T, DIM>::_radius = radius;
+        Sphere<T, DIM>::_center = (max_dim + min_dim) / 2;
+    }
 
     bool valid() const { return !(Sphere<T, DIM>::_radius < 0); }
 
     void Union(const SphereBound &sbb) {
         if (!sbb.valid())
             return;
-        if (Sphere<T, DIM>::_radius < 0) {
+        if (!valid()) {
             // not initialized
             *this = sbb;
         } else {
@@ -197,13 +289,15 @@ public:
             }
         }
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point) const { return Sphere<T, DIM>::contain(point); }
+    bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
+        return Sphere<T, DIM>::contain(point, tolerance);
+    }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
-        if (inBound(ray.position)) {
+        if (inBound(ray.position())) {
             return RayIntersection<T>{true, 0};
         }
-        Eigen::Vector<T, DIM> center_to_pos = Sphere<T, DIM>::_center - ray.position;
-        T projection_len = center_to_pos.dot(ray.direction);
+        Eigen::Vector<T, DIM> center_to_pos = Sphere<T, DIM>::_center - ray.position();
+        T projection_len = center_to_pos.dot(ray.direction());
         T dist_square = center_to_pos.squaredNorm() - projection_len * projection_len;
         if (dist_square < Sphere<T, DIM>::_radius * Sphere<T, DIM>::_radius) {
             T t = projection_len - std::sqrt(Sphere<T, DIM>::_radius * Sphere<T, DIM>::_radius - dist_square);

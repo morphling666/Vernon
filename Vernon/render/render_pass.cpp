@@ -39,12 +39,7 @@ UniformAttribute &UniformAttribute::operator=(const UniformAttribute &attr) {
     return *this;
 }
 
-RenderPass::RenderPass(const std::string_view &name) : pass_name(name), _handle(-1) {
-    prolog = []() {};
-    epilog = []() {};
-}
-
-void RenderPass::render(Scene *scene) {}
+void RenderPass::render() {}
 
 void RenderPass::renderQuad() {
     GLuint quad_vao;
@@ -72,7 +67,7 @@ void RenderPass::renderQuad() {
     VernonOpenGLBackend.glDeleteBuffers(1, &quad_vbo);
 }
 
-EnvironmentPass::EnvironmentPass(const std::string_view &name) : RenderPass(name) {
+EnvironmentPass::EnvironmentPass(RenderContext *ctx) : RenderPass("Environment Pass"), context(ctx) {
     std::string vert = vernon_base_dir + "shaders/scene.vert";
     std::string frag = vernon_base_dir + "shaders/scene.frag";
     shader.shaderInit(vert, frag);
@@ -112,7 +107,8 @@ EnvironmentPass::EnvironmentPass(const std::string_view &name) : RenderPass(name
     }
 }
 
-void EnvironmentPass::render(Scene *scene) {
+void EnvironmentPass::render() {
+    Scene *scene = context->scene;
     shader.shaderBind();
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Matrix4f model = Eigen::Matrix4f::Identity();
@@ -154,8 +150,8 @@ void EnvironmentPass::render(Scene *scene) {
     shader.shaderRelease();
 }
 
-CubeMapEnvironmentPass::CubeMapEnvironmentPass(const std::string_view &name, const std::array<std::string, 6> &paths)
-    : RenderPass(name) {
+CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, const std::array<std::string, 6> &paths)
+    : RenderPass("Cubemap Pass"), context(ctx) {
     shader = assets_manager.getShaderByName("CubeMap");
     texture.createTexture(paths);
     texture.loadCubeMapPixels(paths, env_wh, env_pixels);
@@ -170,7 +166,8 @@ void CubeMapEnvironmentPass::setCubeMap(const std::array<std::string, 6> &paths)
     light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
 }
 
-void CubeMapEnvironmentPass::render(Scene *scene) {
+void CubeMapEnvironmentPass::render() {
+    Scene *scene = context->scene;
     VernonOpenGLBackend.glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     GLuint skyboxVAO, skyboxVBO;
     VernonOpenGLBackend.glGenVertexArrays(1, &skyboxVAO);
@@ -208,150 +205,7 @@ void CubeMapEnvironmentPass::render(Scene *scene) {
     shader.shaderRelease();
 }
 
-GBufferPass::GBufferPass(const std::string_view &name, GLuint shadow_tex)
-    : RenderPass(name), shadow_texture(shadow_tex) {
-    resolution_width = -1;
-    resolution_height = -1;
-    std::string vert = vernon_base_dir + "shaders/gbuffer.vert";
-    std::string frag = vernon_base_dir + "shaders/gbuffer.frag";
-    shader.shaderInit(vert, frag);
-    GBufferStatus status = gbuffer.prepareGBufferTexture(gbuffer_framebuffer, resolution_width, resolution_height);
-
-    if (status != GBufferSuccess) {
-        std::cout << "prepare Gbuffer failed!" << std::endl;
-        // glDeleteTextures(1, &shadow_texture);
-        // glDeleteRenderbuffers(1, &rboDepth);
-        // glDeleteBuffers(1, attachments);
-        // glDeleteFramebuffers(1, &shadowMapFrameBuffer);
-        gbuffer.release();
-        return;
-    }
-}
-
-GBufferPass::GBufferPass(const std::string_view &name, int width, int height, GLuint shadow_tex)
-    : RenderPass(name), resolution_width(width), resolution_height(height), shadow_texture(shadow_tex) {
-    std::string vert = vernon_base_dir + "shaders/gbuffer.vert";
-    std::string frag = vernon_base_dir + "shaders/gbuffer.frag";
-    shader.shaderInit(vert, frag);
-    GBufferStatus status = gbuffer.prepareGBufferTexture(gbuffer_framebuffer, resolution_width, resolution_height);
-
-    if (status != GBufferSuccess) {
-        std::cout << "prepare Gbuffer failed!" << std::endl;
-        // glDeleteTextures(1, &shadow_texture);
-        // glDeleteRenderbuffers(1, &rboDepth);
-        // glDeleteBuffers(1, attachments);
-        // glDeleteFramebuffers(1, &shadowMapFrameBuffer);
-        gbuffer.release();
-        return;
-    }
-}
-
-void GBufferPass::render(Scene *scene) {
-    if (!resolution_width)
-        resolution_width = 2 * scene->width();
-    if (!resolution_height)
-        resolution_height = 2 * scene->height();
-    shader.shaderBind();
-
-    VernonOpenGLBackend.glViewport(0, 0, resolution_width, resolution_height);
-    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, gbuffer_framebuffer);
-
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    int shadowmap_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&shadowmap_sampler, SCALAR_INT, 1, "shadowMap");
-    shader.SetUniformLocation((void *)camera->projection().data(), MATRIX4x4, 1, "projection");
-    shader.SetUniformLocation((void *)camera->view().data(), MATRIX4x4, 1, "view");
-
-    int diffusemap_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&diffusemap_sampler, SCALAR_INT, 1, "Kd");
-
-    int normalmap_sampler = shader.allocateSamplerID();
-    shader.SetUniformLocation(&normalmap_sampler, SCALAR_INT, 1, "Nt");
-    for (auto &light : scene->getLights()) {
-        Eigen::Matrix4f lightVP = light->calcLightVPMatrix(camera->getViewField(), resolution_width, resolution_height);
-        LightType light_type = light->type();
-        shader.SetUniformLocation(&light_type, SCALAR_INT, 1, "lightType");
-        if (auto dir_light = std::dynamic_pointer_cast<DirectionalLight>(light)) {
-            shader.SetUniformLocation((void *)dir_light->direction().data(), VECTOR3, 1, "lightDir");
-        } else if (auto plight = std::dynamic_pointer_cast<PointLight>(light)) {
-            shader.SetUniformLocation((void *)plight->position().data(), VECTOR3, 1, "lightPos");
-        }
-        for (auto &obj : scene->getObjects()) {
-            for (auto &child : obj->children()) {
-                if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
-                    Eigen::Matrix4f obj_model = Eigen::Matrix4f::Identity();
-                    shader.SetUniformLocation(obj_model.data(), MATRIX4x4, 1, "model");
-                    Eigen::Matrix4f lightMVP = lightVP * obj_model;
-                    shader.SetUniformLocation(lightMVP.data(), MATRIX4x4, 1, "lightMVP");
-                    mesh->renderGBuffers();
-                }
-            }
-        }
-    }
-    shader.shaderRelease();
-    // restore framebuffer
-    VernonOpenGLBackend.glViewport(0, 0, 2 * scene->width(), 2 * scene->height());
-    VernonOpenGLBackend.glBindFramebuffer(GL_FRAMEBUFFER, scene->framebuffer().framebufferId());
-    VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-}
-
-ForwardRenderPass::ForwardRenderPass(const std::string_view &name) : RenderPass(name) {}
-
-ForwardRenderPass::ForwardRenderPass(const std::string_view &name, GBuffer &buffer)
-    : RenderPass(name), gbuffer(buffer) {}
-
-void ForwardRenderPass::setRenderMode(Scene *scene, int mode) {
-    // for (auto &obj : scene->getObjects()) {
-    //     if (auto mesh = std::dynamic_pointer_cast<Geometry::PolygonMesh>(obj.second->shape())) {
-    //         mesh->render_pass->setRenderMode(mode);
-    //     }
-    // }
-}
-
-void ForwardRenderPass::setGI(bool enable_gi) { enableGlobalIllumination = enable_gi; }
-
-void ForwardRenderPass::render(Scene *scene) {
-    bool enableGlobalIllumination = false;
-    std::shared_ptr<Camera> camera = scene->getActiveCamera();
-    auto &objects = scene->getObjects();
-    std::map<float, int> sorted_objects;
-    for (auto &obj : scene->getObjects()) {
-        ObjectId id = scene->getObjectId(obj->name()).value();
-        for (auto &child : obj->children()) {
-            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
-                if (mesh->isTransparent()) {
-                    // make depthest transparetn object sort in the front
-                    Eigen::Vector3f ndc_pos = camera->worldSpaceToNDCSpace(mesh->centroid());
-                    sorted_objects.insert({1.0 - ndc_pos.z(), id});
-                } else {
-                    // make opaque object sort in the front, index promise to less than -1
-                    sorted_objects.insert({-(2.0 + id), id});
-                }
-            }
-        }
-    }
-    for (auto it = sorted_objects.begin(); it != sorted_objects.end(); ++it) {
-        auto obj = objects.getItem(it->second);
-        for (auto &child : obj->children()) {
-            if (auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child)) {
-                if (enableGlobalIllumination) {
-                    mesh->setGBuffer(gbuffer);
-                    mesh->enableGlobalIllumination();
-                } else
-                    mesh->disableGlobalIllumination();
-                mesh->render(scene);
-            }
-        }
-    }
-}
-
-void CustomedRenderPass::render(Scene *scene) { render_func(scene); }
-
-DeferredRenderPass::DeferredRenderPass(const std::string_view &name) : RenderPass(name) {}
-
-void DeferredRenderPass::render(Scene *scene) {}
+void CustomedRenderPass::render() { render_func(); }
 
 } // namespace Render
 } // namespace Vernon

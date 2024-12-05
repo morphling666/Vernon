@@ -1,7 +1,7 @@
 #ifndef PBRPRECOMPUTE_H
 #define PBRPRECOMPUTE_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <string>
 
 namespace Vernon {

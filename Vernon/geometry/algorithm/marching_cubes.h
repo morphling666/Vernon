@@ -1,7 +1,6 @@
 #ifndef MARCHING_CUBES_H
 #define MARCHING_CUBES_H
 
-#include "geometry/common/boundbox.h"
 #include "utils/octree.h"
 #include <unordered_map>
 
@@ -23,7 +22,7 @@ struct Vector3fCmp {
 class MarchingCubes {
 public:
     MarchingCubes();
-    MarchingCubes(const BoundBox3f &box, int level);
+    MarchingCubes(const AxisAlignedBound3f &box, int level);
     MarchingCubes(int level);
     ~MarchingCubes() { octree.reset(); }
     std::unique_ptr<Utils::Octree> octree;

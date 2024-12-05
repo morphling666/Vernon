@@ -4,7 +4,7 @@
 #include "backends/OpenGL/opengl_impl.h"
 #include "utils/image.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/opencv.hpp>
 #include <string>

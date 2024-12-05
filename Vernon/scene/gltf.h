@@ -2,7 +2,7 @@
 #define GLTF_H
 
 #include "scene/scene.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <fstream>
 #include <json/json.h>
 #include <string>
@@ -172,7 +172,7 @@ struct AnimationChannel {
 
 struct AnimationSampler {
     int input;
-    InterpolationType interpolation = LINEAR;
+    InterpolationType interpolation{InterpolationType::Linear};
     int output;
 };
 
@@ -214,12 +214,12 @@ public:
     void recursiveGLTFNodeHandle(Scene *sc, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
                                 Eigen::Matrix4f &parent_trans);
-    void fillPositionData(int pos_idx, std::shared_ptr<Geometry::PolygonMesh> &obj, int primitive_id);
-    void fillFaceIndex(int indices_idx, std::shared_ptr<Geometry::PolygonMesh> &obj, int primitive_id);
-    void fillJointData(std::vector<int> &joint_idx, int skin_idx, std::shared_ptr<Geometry::PolygonMesh> &obj);
-    void fillTexCoordData(std::vector<int> &tex_idx, std::shared_ptr<Geometry::PolygonMesh> &obj);
-    void fillNormalData(int norm_idx, std::shared_ptr<Geometry::PolygonMesh> &obj);
-    void fillWeightData(std::vector<int> &weight_idx, std::shared_ptr<Geometry::PolygonMesh> &obj);
+    void fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primitive_id);
+    void fillFaceIndex(int indices_idx, Geometry::PolygonMesh *mesh, int primitive_id);
+    void fillJointData(std::vector<int> &joint_idx, int skin_idx, Geometry::PolygonMesh *mesh);
+    void fillTexCoordData(std::vector<int> &tex_idx, Geometry::PolygonMesh *mesh);
+    void fillNormalData(int norm_idx, Geometry::PolygonMesh *mesh);
+    void fillWeightData(std::vector<int> &weight_idx, Geometry::PolygonMesh *mesh);
     void fillSkinData(int skin_idx);
     void fillAnimationSamperInputData(int input_idx, KeyFrame &keyFrame);
     void fillAnimationSamperOutputData(int output_idx, KeyFrame &keyFrame);

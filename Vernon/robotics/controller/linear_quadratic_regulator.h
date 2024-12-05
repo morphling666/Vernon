@@ -1,7 +1,7 @@
 #ifndef LINEAR_QUADRATIC_REGULATOR_H
 #define LINEAR_QUADRATIC_REGULATOR_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Robotics {

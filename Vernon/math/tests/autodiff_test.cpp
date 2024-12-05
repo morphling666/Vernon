@@ -3,7 +3,7 @@
 // #include "math/formula.h"
 #include "math/symbolic/symbolic.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <eigen3/unsupported/Eigen/AutoDiff>
 #include <iostream>
 

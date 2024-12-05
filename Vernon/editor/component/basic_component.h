@@ -2,6 +2,7 @@
 #define BASIC_COMPONENT_H
 
 #include "reflection/reflection.h"
+#include <Eigen/Eigen>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -15,7 +16,6 @@
 #include <QStringList>
 #include <QToolButton>
 #include <QWidget>
-#include <eigen3/Eigen/Eigen>
 #include <functional>
 #include <iostream>
 #include <vector>

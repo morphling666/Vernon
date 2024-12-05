@@ -190,7 +190,7 @@ CoordinateComponentor::CoordinateComponentor(Scene *sc)
 }
 
 void CoordinateComponentor::resetCoordinate() {
-    Eigen::Matrix4f translate = Utils::translate<float>(Eigen::Matrix4f::Identity(), -origin);
+    Eigen::Matrix4f translate = Utils::translate<float, 3>(Eigen::Matrix4f::Identity(), -origin);
     Eigen::Matrix4f coord_rot = toRotationMatrix();
     Eigen::Matrix4f trans = coord_rot.transpose() * translate;
     origin.setZero();
@@ -500,17 +500,17 @@ Eigen::Matrix4f CoordinateComponentor::updatePosition(const Eigen::Vector2f &scr
 }
 
 void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
-    Geometry::Intersection intersect;
+    Geometry::RayIntersectionf intersect;
     intersect.t = std::numeric_limits<float>::max();
     switch (mode) {
     case MOVE_MODE: {
-        Geometry::Intersection intersect_c;
+        Geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
-        Geometry::Intersection intersect_x;
+        Geometry::RayIntersectionf intersect_x;
         move_x.rayIntersection(ray, intersect_x);
-        Geometry::Intersection intersect_y;
+        Geometry::RayIntersectionf intersect_y;
         move_y.rayIntersection(ray, intersect_y);
-        Geometry::Intersection intersect_z;
+        Geometry::RayIntersectionf intersect_z;
         move_z.rayIntersection(ray, intersect_z);
 
         intersect.is_hit = intersect_c.is_hit || intersect_x.is_hit || intersect_y.is_hit || intersect_z.is_hit;
@@ -533,15 +533,15 @@ void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
         break;
     }
     case SCALE_MODE: {
-        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         cube_x.rayIntersection(ray, intersect_x);
         cube_y.rayIntersection(ray, intersect_y);
         cube_z.rayIntersection(ray, intersect_z);
 
-        Geometry::Intersection intersect_c;
+        Geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
 
-        Geometry::Intersection intersect_sx, intersect_sy, intersect_sz;
+        Geometry::RayIntersectionf intersect_sx, intersect_sy, intersect_sz;
         scale_x.rayIntersection(ray, intersect_sx);
         scale_y.rayIntersection(ray, intersect_sy);
         scale_z.rayIntersection(ray, intersect_sz);
@@ -579,7 +579,7 @@ void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
         break;
     }
     case ROTATE_MODE:
-        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         rotate_x.rayIntersection(ray, intersect_x);
         rotate_y.rayIntersection(ray, intersect_y);
         rotate_z.rayIntersection(ray, intersect_z);
@@ -604,13 +604,13 @@ void CoordinateComponentor::updateActiveComponent(Geometry::Ray3f &ray) {
 }
 
 void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
-    Geometry::Intersection intersect;
+    Geometry::RayIntersectionf intersect;
     intersect.t = std::numeric_limits<float>::max();
     switch (mode) {
     case MOVE_MODE: {
-        Geometry::Intersection intersect_c;
+        Geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
-        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         move_x.rayIntersection(ray, intersect_x);
         move_y.rayIntersection(ray, intersect_y);
         move_z.rayIntersection(ray, intersect_z);
@@ -634,15 +634,15 @@ void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
         break;
     }
     case SCALE_MODE: {
-        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         cube_x.rayIntersection(ray, intersect_x);
         cube_y.rayIntersection(ray, intersect_y);
         cube_z.rayIntersection(ray, intersect_z);
 
-        Geometry::Intersection intersect_c;
+        Geometry::RayIntersectionf intersect_c;
         cube_center.rayIntersection(ray, intersect_c);
 
-        Geometry::Intersection intersect_sx, intersect_sy, intersect_sz;
+        Geometry::RayIntersectionf intersect_sx, intersect_sy, intersect_sz;
         scale_x.rayIntersection(ray, intersect_sx);
         scale_y.rayIntersection(ray, intersect_sy);
         scale_z.rayIntersection(ray, intersect_sz);
@@ -680,7 +680,7 @@ void CoordinateComponentor::highlightHitComponent(Geometry::Ray3f &ray) {
         break;
     }
     case ROTATE_MODE:
-        Geometry::Intersection intersect_x, intersect_y, intersect_z;
+        Geometry::RayIntersectionf intersect_x, intersect_y, intersect_z;
         rotate_x.rayIntersection(ray, intersect_x);
         rotate_y.rayIntersection(ray, intersect_y);
         rotate_z.rayIntersection(ray, intersect_z);
@@ -749,50 +749,50 @@ void CoordinateComponentor::render() {
     coord_scale_vec.z() = factor;
     switch (mode) {
     case MOVE_MODE:
-        if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
-            cube_center.renderSilhouette(scene);
-        else if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
-            move_x.renderSilhouette(scene);
-        else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y)
-            move_y.renderSilhouette(scene);
-        else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
-            move_z.renderSilhouette(scene);
-        cube_center.render(scene);
-        move_x.render(scene);
-        move_y.render(scene);
-        move_z.render(scene);
+        // if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
+        //     cube_center.renderSilhouette(scene);
+        // else if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
+        //     move_x.renderSilhouette(scene);
+        // else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y)
+        //     move_y.renderSilhouette(scene);
+        // else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
+        //     move_z.renderSilhouette(scene);
+        // cube_center.render(scene);
+        // move_x.render(scene);
+        // move_y.render(scene);
+        // move_z.render(scene);
         break;
     case SCALE_MODE:
-        if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
-            cube_center.renderSilhouette(scene);
-        else if (active_component == COMPONENT_X || hit_component == COMPONENT_X) {
-            cube_x.renderSilhouette(scene);
-            scale_x.renderSilhouette(scene);
-        } else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y) {
-            cube_y.renderSilhouette(scene);
-            scale_y.renderSilhouette(scene);
-        } else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z) {
-            cube_z.renderSilhouette(scene);
-            scale_z.renderSilhouette(scene);
-        }
-        cube_center.render(scene);
-        cube_x.render(scene);
-        cube_y.render(scene);
-        cube_z.render(scene);
-        scale_x.render(scene);
-        scale_y.render(scene);
-        scale_z.render(scene);
+        // if (active_component == COMPONENT_CENTER || hit_component == COMPONENT_CENTER)
+        //     cube_center.renderSilhouette(scene);
+        // else if (active_component == COMPONENT_X || hit_component == COMPONENT_X) {
+        //     cube_x.renderSilhouette(scene);
+        //     scale_x.renderSilhouette(scene);
+        // } else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y) {
+        //     cube_y.renderSilhouette(scene);
+        //     scale_y.renderSilhouette(scene);
+        // } else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z) {
+        //     cube_z.renderSilhouette(scene);
+        //     scale_z.renderSilhouette(scene);
+        // }
+        // cube_center.render(scene);
+        // cube_x.render(scene);
+        // cube_y.render(scene);
+        // cube_z.render(scene);
+        // scale_x.render(scene);
+        // scale_y.render(scene);
+        // scale_z.render(scene);
         break;
     case ROTATE_MODE:
-        if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
-            rotate_x.renderSilhouette(scene);
-        else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y)
-            rotate_y.renderSilhouette(scene);
-        else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
-            rotate_z.renderSilhouette(scene);
-        rotate_x.render(scene);
-        rotate_y.render(scene);
-        rotate_z.render(scene);
+        // if (active_component == COMPONENT_X || hit_component == COMPONENT_X)
+        //     rotate_x.renderSilhouette(scene);
+        // else if (active_component == COMPONENT_Y || hit_component == COMPONENT_Y)
+        //     rotate_y.renderSilhouette(scene);
+        // else if (active_component == COMPONENT_Z || hit_component == COMPONENT_Z)
+        //     rotate_z.renderSilhouette(scene);
+        // rotate_x.render(scene);
+        // rotate_y.render(scene);
+        // rotate_z.render(scene);
         break;
     }
 }

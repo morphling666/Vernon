@@ -1,4 +1,4 @@
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <gtest/gtest.h>
 #include <iostream>
 #include <map>
@@ -126,96 +126,28 @@ TEST(EigenTest, AutoDiffExample) {
     }
 }
 
-#include "utils/rec_base.hpp"
-
-class A {
-public:
-    A(int a) : v(a) {}
-    A(const A &a) : v(a.v) { std::cout << "copy" << std::endl; }
-    A(A &&a) : v(a.v) { std::cout << "move" << std::endl; }
-    A &operator=(const A &a) {
-        std::cout << "assign copy" << std::endl;
-        v = a.v;
-        return *this;
-    }
-    A &operator=(A &&a) {
-        std::cout << "assign move" << std::endl;
-        v = a.v;
-        return *this;
-    }
-    const int &value() const { return v; }
-    int &value() { return v; }
-
-protected:
-    int v;
-};
-
-class B {
-public:
-    B(int val) : a(val) {}
-    Vernon::Result<const A &, std::string> value() const { return Vernon::Ok<const A &>(a); }
-    Vernon::Result<A &, std::string> value() { return Vernon::Ok<A &>(a); }
-    void print() const { std::cout << "a=" << a.value() << std::endl; }
-
-protected:
-    A a;
-};
-
 TEST(EigenRefTest, RefBlock) {
-    // Eigen::Ref<Eigen::Vector3f> data;
-    Vernon::Utils::TypeSet<A, int, float> set;
-    set.emplace<A>(1);
-    set.emplace<float>(3.0);
-    std::cout << "get A: " << set.get<A>()->value() << std::endl;
-    std::cout << "get float: " << set.get<float>() << std::endl;
-    set.erase<float>();
-    std::cout << "get A: " << set.get<A>()->value() << std::endl;
-    Vernon::Utils::TypeContainer<A, int, float> container;
-    auto id1 = container.insert<A>(2);
-    auto id2 = container.insert<int>(1);
-    auto id3 = container.insert<float>(3.0);
-    auto id4 = container.insert<A>(4);
-    for (auto &v : container) {
-        if (std::holds_alternative<A>(v)) {
-            std::cout << "get A: " << std::get<A>(v).value() << std::endl;
-        } else if (std::holds_alternative<int>(v)) {
-            std::cout << "get int: " << std::get<int>(v) << std::endl;
-        } else if (std::holds_alternative<float>(v)) {
-            std::cout << "get float: " << std::get<float>(v) << std::endl;
-        }
-    }
-    // std::cout << "get A: " << std::get<A>(*it4).value() << std::endl;
-    container.erase(id1);
-    container.erase(container.begin());
-    for (auto &v : container) {
-        if (std::holds_alternative<A>(v)) {
-            std::cout << "get A: " << std::get<A>(v).value() << std::endl;
-        } else if (std::holds_alternative<int>(v)) {
-            std::cout << "get int: " << std::get<int>(v) << std::endl;
-        } else if (std::holds_alternative<float>(v)) {
-            std::cout << "get float: " << std::get<float>(v) << std::endl;
-        }
-    }
-
-    // Vernon::Result<A, int> good_result = Vernon::Ok(A(2));
-    // Vernon::Result<A, int> bad_result = Vernon::Err(4);
-    // std::cout << "good=" << good_result.unwarp().value() << std::endl;
-    // bad_result.orElse([](const Vernon::Err<int> &err) {
-    //     std::cout << "err=" << err.error() << std::endl;
-    // });
-    // B b(10);
-    // A &a = b.value().unwarp();
+    // A a(10);
+    // Vernon::Ok<A &> ok(a);
+    // std::cout << "a=" << ok.value().value() << std::endl;
+    // ok.value().value() = 5;
     // std::cout << "a=" << a.value() << std::endl;
-    // b.value().unwarp().value() = 2;
-    // std::cout << "a=" << b.value().unwarp().value() << std::endl;
-    A a(10);
-    Vernon::Ok<A &> ok(a);
-    std::cout << "a=" << ok.value().value() << std::endl;
-    ok.value().value() = 5;
-    std::cout << "a=" << a.value() << std::endl;
-    B b(4);
-    b.value().unwarp().value() = 7;
-    b.print();
-    Vernon::Ok<A> ok1(std::move(a));
-    std::cout << "a=" << ok1.value().value() << std::endl;
+    // B b(4);
+    // b.value().unwrap().value() = 7;
+    // b.print();
+    // Vernon::Ok<A> ok1(std::move(a));
+    // std::cout << "a=" << ok1.value().value() << std::endl;
+
+    // map test
+    std::vector<float> v_data1{2.0, 3.0, 1.5, 13.0};
+    std::vector<float> v_data2{4.0, 4.0, 4.5, 10.0};
+    Eigen::Map<Eigen::Vector3f> ref_vertex(v_data1.data());
+    std::cout << "v_data1=" << ref_vertex << std::endl;
+    ref_vertex = Eigen::Map<Eigen::Vector3f>(v_data2.data());
+    std::cout << "v_data2=" << ref_vertex << std::endl;
+    ref_vertex = Eigen::Vector3f(1, 0, 0);
+    std::cout << "v_data3=" << ref_vertex << std::endl;
+    for (int i = 0; i < v_data2.size(); ++i) {
+        std::cout << "v=" << v_data2[i] << std::endl;
+    }
 }

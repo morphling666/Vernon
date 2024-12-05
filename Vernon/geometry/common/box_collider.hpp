@@ -24,11 +24,13 @@ template <size_t N, size_t R> unsigned long nChooser() {
 }
 
 /// \brief oriented bounding box
-template <typename T, int DIM> class BoxCollider : public BoundTrait<T, DIM>, public Box<T, DIM> {
+template <typename T, int DIM> class BoxCollider : public Box<T, DIM>, public ShapeTrait<T, DIM> {
 public:
     BoxCollider(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
                 Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
-        : BoundTrait<T, DIM>(), Box<T, DIM>{std::move(size), std::move(center), std::move(orient)} {
+        : Box<T, DIM>(std::move(size), std::move(center), std::move(orient)), ShapeTrait<T, DIM>() {
+        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Box<T, DIM>::_center, Box<T, DIM>::_orient);
+        // build aabb and sbb
         buildBounds();
     }
 
@@ -130,11 +132,12 @@ public:
                 aabb.Union(p);
             }
         }
-        BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
+        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
-        BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
-                                                                          Box<T, DIM>::_center);
+        _bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2, Box<T, DIM>::_center);
     }
+    Bounds<T, DIM> &bound() { return _bounds; }
+    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
     static T projectOBB(const BoxCollider &obb, const Eigen::Vector<T, DIM> &axis) {
@@ -182,6 +185,42 @@ protected:
         }
         return true;
     }
+    // transform function
+    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+        Box<T, DIM>::_center += world_offset;
+        buildBounds();
+    }
+    void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
+                             const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> local_center =
+            ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::_center).cwiseProduct(scale_factor);
+
+        Box<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        Box<T, DIM>::_size = Box<T, DIM>::_size.cwiseProduct(scale_factor);
+        buildBounds();
+    }
+    void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
+                              const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Box<T, DIM>::_center);
+
+        Box<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+
+        // update world orient
+        Eigen::Matrix<T, DIM, DIM> world_axis;
+        for (int i = 0; i < DIM; ++i) {
+            Eigen::Vector<T, DIM> local_orient = rotation * ref_frame.mapFromWorldToLocalVector(Box<T, DIM>::orient(i));
+            world_axis.col(i) = ref_frame.mapFromLocalToWorldVector(local_orient);
+        }
+        Box<T, DIM>::_orient = Utils::GramSchmidtProcess<T, DIM>(world_axis);
+
+        buildBounds();
+    }
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
+                                            const Utils::Frame<T, DIM> &ref_frame) override {
+        // no implement because maybe lead to no more capsule
+    }
+    Bounds<T, DIM> _bounds;
 };
 
 template <typename T, int DIM>
@@ -194,51 +233,7 @@ CollisionResult<T, DIM> SphereCollider<T, DIM>::collisionDetection(const BoxColl
     return result;
 }
 
-/// \brief support 3d transform
-template <typename T> class BoxCollider3 : public BoxCollider<T, 3>, public Utils::Transform3<T> {
-public:
-    BoxCollider3(Eigen::Vector3<T> size, Eigen::Vector3<T> center = Eigen::Vector3<T>::Zero(),
-                 Eigen::Matrix3<T> orient = Eigen::Matrix3<T>::Identity())
-        : BoxCollider<T, 3>(std::move(size), std::move(center), std::move(orient)), Utils::Transform3<T>() {
-        Utils::Transform3<T>::_frame = Utils::Frame3<T>(BoxCollider<T, 3>::_center, BoxCollider<T, 3>::_orient);
-    }
-
-protected:
-    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        BoxCollider<T, 3>::_center += world_offset;
-        BoxCollider<T, 3>::buildBounds();
-    }
-    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> local_center =
-            ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_center).cwiseProduct(scale_factor);
-
-        BoxCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
-        BoxCollider<T, 3>::_size = BoxCollider<T, 3>::_size.cwiseProduct(scale_factor);
-        BoxCollider<T, 3>::buildBounds();
-    }
-    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(BoxCollider<T, 3>::_center);
-
-        BoxCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
-
-        // update world orient
-        Eigen::Vector3<T> local_orient_x = rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::orient(0));
-        Eigen::Vector3<T> local_orient_y = rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::orient(1));
-        Eigen::Vector3<T> local_orient_z = rotation * ref_frame.mapFromWorldToLocalVector(BoxCollider<T, 3>::orient(2));
-        Eigen::Matrix3<T> world_axis;
-        world_axis.col(0) = ref_frame.mapFromLocalToWorldVector(local_orient_x);
-        world_axis.col(1) = ref_frame.mapFromWorldToLocalVector(local_orient_y);
-        world_axis.col(2) = ref_frame.mapFromWorldToLocalVector(local_orient_z);
-        BoxCollider<T, 3>::_orient = Utils::GramSchmidtProcess<T, 3>(world_axis);
-
-        BoxCollider<T, 3>::buildBounds();
-    }
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans,
-                                            const Utils::Frame3<T> &ref_frame) override {
-        // no implement because maybe lead to no more capsule
-    }
-};
+template <typename T> using BoxCollider3 = BoxCollider<T, 3>;
 
 using BoxCollider3f = BoxCollider3<float>;
 using BoxCollider3d = BoxCollider3<double>;

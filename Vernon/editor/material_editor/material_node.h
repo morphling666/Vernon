@@ -1,8 +1,8 @@
 #ifndef MATERIALNODE_H
 #define MATERIALNODE_H
 
+#include <Eigen/Eigen>
 #include <any>
-#include <eigen3/Eigen/Eigen>
 #include <list>
 #include <regex>
 #include <string>

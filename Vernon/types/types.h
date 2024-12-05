@@ -2,7 +2,7 @@
 #define TYPES_H
 
 #include "reflection/reflection.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <memory>
 
 namespace Vernon {
