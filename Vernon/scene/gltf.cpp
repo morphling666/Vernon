@@ -1,7 +1,7 @@
 #include "gltf.h"
+#include "logger/logger.h"
 #include "scene/assets.h"
 #include "utils/base64.h"
-#include "logger/logger.h"
 
 using namespace std;
 using namespace Eigen;

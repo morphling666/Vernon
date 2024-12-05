@@ -5,9 +5,9 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <nlohmann/json.hpp>
 #include <list>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
 #include <string.h>
@@ -30,7 +30,7 @@ class JsonDeserializer;
         ret.append((const char *)&obj, sizeof(Type));                                                                  \
         s.outStream().write(ret.data(), ret.size());                                                                   \
     }                                                                                                                  \
-    template <> void serialize(nlohmann::json &val, const std::string &name, Type &obj) {                                 \
+    template <> void serialize(nlohmann::json &val, const std::string &name, Type &obj) {                              \
         std::string ret;                                                                                               \
         ret.append((const char *)&obj, sizeof(int));                                                                   \
         val[name] = ret;                                                                                               \
@@ -41,8 +41,8 @@ class JsonDeserializer;
         memcpy(&obj, s.str().data(), sizeof(Type));                                                                    \
         s.str() = s.str().substr(sizeof(Type));                                                                        \
     }                                                                                                                  \
-    template <> void deserialize(nlohmann::json &val, const std::string &name, Type &obj) {                               \
-        memcpy(&obj, val[name].get<std::string>().data(), sizeof(Type));                                                       \
+    template <> void deserialize(nlohmann::json &val, const std::string &name, Type &obj) {                            \
+        memcpy(&obj, val[name].get<std::string>().data(), sizeof(Type));                                               \
     }
 
 #define BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(Type)                                                                     \
@@ -392,7 +392,8 @@ private:
     std::string binary;
 };
 
-template <typename SerializableType> void serialize(nlohmann::json &val, const std::string &name, SerializableType &obj) {
+template <typename SerializableType>
+void serialize(nlohmann::json &val, const std::string &name, SerializableType &obj) {
     obj.serialize(val[name]);
 }
 
