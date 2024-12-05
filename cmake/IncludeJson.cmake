@@ -15,7 +15,7 @@ macro(include_json)
     include(FetchContent)
 
     message(STATUS "Fetching Json at revision ${JSON_REVISION}")
-    # Download and configure JSONCpp
+    # Download and configure JSON
     FetchContent_Declare(
         json
         GIT_REPOSITORY ${JSON_REPOSITORY}

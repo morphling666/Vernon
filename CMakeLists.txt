@@ -46,6 +46,8 @@ include(cmake/PythonVenv.cmake)
 # add git pre-commit hook which using python script
 include(cmake/GitHook.cmake)
 
+set(BUILD_TESTING OFF CACHE BOOL "Disable testing for external library" FORCE)
+
 include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
@@ -76,6 +78,7 @@ include_directories(${eigen_SOURCE_DIR})
 include_directories(${glfw_SOURCE_DIR}/include)
 include_directories(${jsoncpp_SOURCE_DIR}/include)
 include_directories(${tinyxml2_SOURCE_DIR})
+# include_directories(${nlohmann_json_INCLUDE_DIRS})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 if (WIN32)
@@ -141,6 +144,7 @@ elseif(APPLE)
     target_link_libraries(VCore PRIVATE jsoncpp_static tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
+    # nlohmann_json::nlohmann_json
 
     message(STATUS "${eigen_SOURCE_DIR}")
     message(STATUS "${glfw_SOURCE_DIR}")
@@ -177,5 +181,5 @@ add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests
+add_custom_target(tests DEPENDS jsoncpp_object jsoncpp_test UtilsUnitTests ReflectionUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
