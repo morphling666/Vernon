@@ -40,11 +40,11 @@ add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
 # add_compile_options(-g)
 # add_compile_options(-O3)
 
-# add git hooks
-include(cmake/GitHook.cmake)
-
 # install python venv
 include(cmake/PythonVenv.cmake)
+
+# add git pre-commit hook which using python script
+include(cmake/GitHook.cmake)
 
 include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGLFW.cmake)

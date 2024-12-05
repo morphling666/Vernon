@@ -6,7 +6,7 @@ file(GLOB UTILS_SOURCES ../*.cpp ../../arch/ecs_old/*.cpp)
 add_executable(UtilsUnitTests ${TEST_SOURCES} ${UTILS_SOURCES})
 
 # Link the test executable against GoogleTest and your target library (utils in this case)
-target_link_libraries(UtilsUnitTests jsoncpp tinyxml2 ${OpenCV_LIBS} GTest::gtest_main)
+target_link_libraries(UtilsUnitTests tinyxml2 ${OpenCV_LIBS} GTest::gtest_main)
 
 # Add the tests to the CTest suite
 include(GoogleTest)
