@@ -125,7 +125,7 @@ if (WIN32)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PRIVATE nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} glfw
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -138,7 +138,7 @@ if (WIN32)
     )
 elseif(APPLE)
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PRIVATE nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS}
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
 
@@ -179,5 +179,5 @@ add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS lib UtilsUnitTests ReflectionUnitTests
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
