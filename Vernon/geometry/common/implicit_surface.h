@@ -1,7 +1,7 @@
 #ifndef IMPLICIT_SURFACE
 #define IMPLICIT_SURFACE
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {
@@ -13,24 +13,21 @@ public:
     virtual ~ImplicitSurface() {}
 };
 
-#define ThinPlateSpline 0
-#define Multiquad 1
-#define Biharmonic 2
-#define Triharmonic 3
+enum class RBFMethod { ThinPlateSpline, Multiquad, Biharmonic, Triharmonic };
 
-inline float RBFfunction(int mode, float r) {
+inline float RBFfunction(RBFMethod mode, float r) {
     float res = 0.0f;
     switch (mode) {
-    case ThinPlateSpline:
+    case RBFMethod::ThinPlateSpline:
         res = pow(r, 2) * log(r);
         break;
-    case Multiquad:
+    case RBFMethod::Multiquad:
         res = sqrt(pow(r, 2) * pow(0.1, 2));
         break;
-    case Biharmonic:
+    case RBFMethod::Biharmonic:
         res = r;
         break;
-    case Triharmonic:
+    case RBFMethod::Triharmonic:
         res = pow(r, 3);
         break;
     default:
@@ -43,7 +40,7 @@ inline float RBFfunction(int mode, float r) {
 
 class RBFSurface : public ImplicitSurface {
 public:
-    RBFSurface(int m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x, std::vector<Eigen::Vector3f> &n) {
+    RBFSurface(RBFMethod m, Eigen::VectorXf &l, std::vector<Eigen::Vector3f> &x, std::vector<Eigen::Vector3f> &n) {
         mode = m;
         lambda = l;
         points = x;
@@ -84,7 +81,7 @@ private:
     Eigen::VectorXf lambda;
     std::vector<Eigen::Vector3f> points;
     std::vector<Eigen::Vector3f> normals;
-    int mode;
+    RBFMethod mode;
 };
 
 class SDFSurface : public ImplicitSurface {

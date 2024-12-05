@@ -8,19 +8,10 @@ namespace Vernon {
 namespace PhysicsEngine {
 namespace Kinematics {
 
-// class SkeletonTranformTree : public Utils::TransformTree<float> {
-//     void applyConfiguration(const Eigen::VectorXf &q)
-//     void reset() {}
-// public:
-//     std::unordered_map<int, std::shared_ptr<Geometry::Primitive>> primitives;
-// };
-
 class Skeleton {
 public:
     Skeleton();
-    Skeleton(const std::string &name);
-    const std::string &name() const { return _name; }
-    std::string &name() { return _name; }
+
     int degreeOfFreedom() const { return DOF; }
     void render(Scene *scene);
     void addLink(const std::shared_ptr<Link> &link);
@@ -51,9 +42,7 @@ public:
 protected:
     // update skeleton param
     void numbering();
-    // Utils::DirectedGraph<std::string> joint_link_graph;
-    // Utils::TransformTree<float> system;
-    // Utils::TransformTree<float> transform_tree;
+
     std::unordered_map<std::string, std::shared_ptr<Joint>> joints;
     std::unordered_map<std::string, std::shared_ptr<Link>> links;
     std::unordered_map<std::string, std::shared_ptr<Actuator>> actuators;
@@ -63,7 +52,6 @@ protected:
     // v(i) links starting at link i
     // std::unordered_map<int, std::vector<int>> path_links;
     int DOF;
-    std::string _name;
 };
 
 } // namespace Kinematics

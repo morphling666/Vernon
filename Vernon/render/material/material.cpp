@@ -34,7 +34,7 @@ void Material::setShader(const std::string &mat_shader) {
         FragColor = vec4(visibility * color, 1.0);\n \
     }\n";
     std::string line;
-    std::string target_frag = vernon_base_dir + "shaders/" + material_name + ".frag";
+    std::string target_frag = vernon_base_dir + "shaders/" + name() + ".frag";
     std::fstream template_file("shaders/material_template.frag");
     std::fstream target_file(target_frag, std::ios::out);
     if (!template_file.is_open() || !target_file.is_open()) {
@@ -289,6 +289,16 @@ MaterialId MaterialLibrary::registerMaterial(const std::shared_ptr<Material> &ma
     return id;
 }
 
+// void MaterialLibrary::registerMaterial(const MaterialCOW &material) {
+//     if (material.valid()) {
+//         MaterialId id = material.identifier().value();
+//         auto it = materials.find(id);
+//         if (it == materials.end()) {
+//             materials[id] = material;
+//         }
+//     }
+// }
+
 std::shared_ptr<Material> MaterialLibrary::getMaterialById(MaterialId id) const {
     std::shared_ptr<Material> material = materials.getItem(id);
     if (material->type == GENERIC_MATERIAL) {
@@ -301,7 +311,18 @@ std::shared_ptr<Material> MaterialLibrary::getMaterialById(MaterialId id) const 
     return nullptr;
 }
 
+// MaterialCOW MaterialLibrary::getMaterialById(MaterialId id) const {
+//     auto it = materials.find(id);
+//     if (it != materials.end()) {
+//         return it->second;
+//     }
+//     return MaterialCOW();
+// }
+
 MaterialLibrary::MaterialLibrary() {
+    // registerMaterial<BlinnPhongMaterial>();
+    // registerMaterial<PBRMaterial>();
+    /// TODO: GUI should visualize all the materials in library
     MaterialId blinnphong_id = materials.addItem(std::make_shared<BlinnPhongMaterial>());
     MaterialId pbr_id = materials.addItem(std::make_shared<PBRMaterial>());
     name_to_id["DefaultBlinnPhongMaterial"] = blinnphong_id;
@@ -309,12 +330,14 @@ MaterialLibrary::MaterialLibrary() {
     VLogging.getLogger("MaterialLib").VDebug("material construct");
 }
 
-MaterialLibrary::~MaterialLibrary() { VLogging.getLogger("MaterialLib").VDebug("material deconstruct"); }
+MaterialLibrary::~MaterialLibrary() {
+    /// TODO: serialize materials in libraries
+    VLogging.getLogger("MaterialLib").VDebug("material deconstruct");
+}
 
 void MaterialLibrary::clear() {
     materials.clear();
     name_to_id.clear();
-    // material_library.clear();
 }
 
 } // namespace Render

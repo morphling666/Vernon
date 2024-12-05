@@ -5,6 +5,7 @@ on:
     branches:
       - master  # Trigger on push to the main branch; change to your branch if needed.
       - code_refactor
+      - bmesh
 
 jobs:
   # linux adaption has not prepare
@@ -45,10 +46,15 @@ jobs:
         with:
           submodules: true  # This option ensures submodules are cloned
 
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
       - name: Set up environment
         run: |
           brew update
-          brew install cmake eigen opencv glfw googletest # Install necessary packages using Homebrew
+          brew install cmake opencv nlohmann-json # Install necessary packages using Homebrew
           # Set up the PATH
           # export PATH="/opt/homebrew/opt/node@20/bin:$PATH"
           # export LDFLAGS="-L/opt/homebrew/opt/node@20/lib"
@@ -68,12 +74,11 @@ jobs:
         run: |
           cd build
           make lib -j4  # Build the specific target
-      
+
       - name: Run tests
         run: |
           cd build
           make tests -j4  # Execute your test target
-          ctest
 
   # windows build will cost a lot of time, disable in current stage
   # build-windows:

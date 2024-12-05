@@ -1,7 +1,7 @@
 #ifndef LIQUID_H
 #define LIQUID_H
 
-#include "geometry/mesh/mesh.h"
+#include "geometry/common.h"
 #include "physics_material.h"
 #include "scene/object.h"
 
@@ -60,7 +60,7 @@ struct WavePacket {
 class Liquid : public PhysicsMaterial {
 public:
     Liquid();
-    std::shared_ptr<PhysicsMaterial> clone() const override { return std::make_shared<Liquid>(*this); }
+
     float evalPhi(float u, float v);
     float evalPhi(Eigen::Vector3f &x);
     void subdividePacket(float delta_t);
@@ -68,10 +68,8 @@ public:
     int allocatePacketID();
     void prepare() override;
     void reset() override;
-    void update(float delta_t) override;
-    void collide(const CollisionEvent &event, PhysicsMaterial &physics_material) override;
-    void collide(const CollisionEvent &event, RigidBody &rigid_body) override;
-    void collide(const CollisionEvent &event, Cloth &cloth) override;
+    void update(float delta_t);
+
     void postprocessStatus();
     ~Liquid() {}
 

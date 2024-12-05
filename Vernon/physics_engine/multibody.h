@@ -2,6 +2,7 @@
 #ifndef MULTIBODY_IMPL_H
 #define MULTIBODY_IMPL_H
 
+#include "constraint.h"
 #include "kinematics/skeleton.h"
 #include "robotics/controller/pid_controller.h"
 #include "spatial_algebra.hpp"
@@ -128,20 +129,10 @@ public:
     Eigen::VectorX<T> &generalizedVelocity() { return generalized_velocity; }
     Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
 
-    // void setForce(const std::string &joint_name, const Eigen::VectorXd &force);
-    // void step(double delta_t);
-    // void updateConfiguration(const Eigen::VectorXd &q);
-    // AutoDiffVectord FK(const AutoDiffVectord &tau, const AutoDiffVectord &q_dot, const AutoDiffVectord &q);
-    // void getAB();
-
 protected:
-    // void constraintDetect();
     /// \brief update Jacobi, spatial_velocity, M and C matrix from generailized position and velocity
-    void updateCurrentState();
-    // nonsmoothNewton method functions
-    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
-    // Eigen::VectorXd nonsmoothNewton(double delta_t);
-    // Eigen::MatrixXd calcConstraintMatrix();
+    void updateCurrentStateImpl();
+    /// \brief calculate joint traits according to joint type and given states
     JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &q_dot);
 
     Kinematics::Skeleton *_skeleton;
@@ -180,102 +171,13 @@ protected:
     // Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 
-/// \brief contact force is ortho to contact plane normal (\vec{n})
-/// when C_n(q) = n^T (C_a(q) - C_b(q)) = 0, contact force may exist
-/// 0 <= lambda_n \bot C_n >= 0
-/// partial{C_n(q)} / partial{q} = n^T (J_a(q) - J_b(q))
-/// f_n = (J_a - J_b)^T n lambda_n
-struct ContactConstraint {
-    size_t contactNum() const { return lambda.size(); }
-    // lambda_n [c x 1]
-    Eigen::VectorXd lambda;
-    // J_n = n^T (J_a - J_b) = [c x DoF]
-    Eigen::MatrixXd jacobi;
-    // normal vectors [c x 6]
-    Eigen::MatrixXd normal;
-};
-
-/// \brief friction force is direction is oppose with tagent velocity v_f
-/// friction should satisfy maximum disspation:
-/// argmin{lambda_f}: \dot{q}^T D lambda_f
-/// subject to: |lambda_f| <= \mu lambda_n
-/// f_t = J_t^T lambda_t
-struct FrictionConstraint {
-    size_t contactNum() const { return lambda.size() / 2; }
-    // lambda_f [2 * c x 1]
-    Eigen::VectorXd lambda;
-    // transform matrix T [DoF x 3] transform tangent vector to generalized coordinate
-    // each jacobi D = T [d1 d2], [Dof x 2]
-    // total jacobi J_f is pack D^T in vertical [2 * c x DoF]
-    Eigen::MatrixXd jacobi;
-    // [d1, d2] [6 x 2 * c]
-    Eigen::MatrixXd tangent;
-};
-
-struct ContactFrictionConstraint {
-    size_t paramNum() const {
-        // contact + friction:
-        // contact_num + 2 * contact_num
-        return 3 * contact.lambda.size();
-    }
-    size_t contactNum() const { return contact.lambda.size(); }
-    ContactConstraint contact;
-    FrictionConstraint friction;
-    // \mu friction coeff [c x 1]
-    Eigen::VectorXd mu;
-};
-
-/// \brief joint force is to make multibody satisfy q_min <= q <= q_max
-/// upper case: upper(q) = q_max - q >= 0, lambda_upper exist when q_max - q = 0
-/// 0 <= lambda_upper \bot upper(q) >= 0
-/// f_upper = J_upper^T *  lambda_upper
-/// lower case: lower(q) = q - q_min >= 0, lambda_lower exist when q - q_min = 0
-/// 0 <= lambda_lower \bot lower(q) >= 0
-/// f_lower = J_lower^T *  lambda_lower
-struct JointLimitConstraint {
-    size_t lowerLimitNum() const { return lambda_lower.size(); }
-    size_t upperLimitNum() const { return lambda_upper.size(); }
-    // lambda_lower [limit x 1]
-    Eigen::VectorXd lambda_lower;
-    // J_lower, [limit x DoF]
-    Eigen::MatrixXd jacobi_lower;
-    // lambda_upper [limit x 1]
-    Eigen::VectorXd lambda_upper;
-    // J_upper, [limit x DoF]
-    Eigen::MatrixXd jacobi_upper;
-};
-
-template <typename... ConstraintT> class Constraints {
-    using ConstraintIter = typename std::vector<std::variant<ConstraintT...>>::iterator;
-    using ConstraintConstIter = typename std::vector<std::variant<ConstraintT...>>::const_iterator;
-
+class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
 public:
-    template <typename T> void appendConstraint(const T &constraint) { constraints.emplace_back(constraint); }
-    size_t size() const { return constraints.size(); }
-    /// \brief return constraint num (Jacobi rows)
-    template <typename ConstraintNumFunc> size_t constraintNum(ConstraintNumFunc &&func) const {
-        size_t num = 0;
-        for (auto &constraint : constraints) {
-            num += std::forward<ConstraintNumFunc>(func)(constraint);
-        }
-        return num;
-    }
-    ConstraintIter begin() { return constraints.begin(); }
-    ConstraintConstIter end() { return constraints.end(); }
-    ConstraintConstIter begin() const { return constraints.begin(); }
-    ConstraintConstIter end() const { return constraints.end(); }
-    void clear() { constraints.clear(); }
-
-private:
-    std::vector<std::variant<ConstraintT...>> constraints;
-};
-
-class MultiBody : public MultibodyMinimalCoordinates<double> {
-public:
-    MultiBody(Kinematics::Skeleton *skeleton = nullptr) : MultibodyMinimalCoordinates<double>(skeleton) {}
+    MultiBody(Kinematics::Skeleton *skeleton = nullptr);
     void initializeState();
-    void step(double delta_t);
+    void step(double delta_t) override;
     void updateConfiguration(const Eigen::VectorXd &q);
+    void updateCurrentState() override;
 
 protected:
     void constraintDetect();

@@ -263,14 +263,6 @@ void Liquid::update(float delta_t) {
     subdividePacket(delta_t);
 }
 
-void Liquid::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
-    physics_material.collide(event, *this);
-}
-
-void Liquid::collide(const CollisionEvent &event, RigidBody &rigid_body) {}
-
-void Liquid::collide(const CollisionEvent &event, Cloth &cloth) {}
-
 void Liquid::postprocessStatus() {
     // Geometry::Plane *plane = dynamic_cast<Geometry::Plane *>(obj);
     // plane->updateVertex(particle);

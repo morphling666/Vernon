@@ -33,29 +33,27 @@ void Cloth::update(float delta_t) {
     }
 }
 
-void Cloth::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
-    physics_material.collide(event, *this);
-}
+// void Cloth::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {
+//     physics_material.collide(event, *this);
+// }
 
-void Cloth::collide(const CollisionEvent &event, RigidBody &rigid_body) {
-    float dampling = 0.5;
-    // if (rigid->box_type == Utils::SPHERE_BOX) {
-    //     Eigen::Vector3f centroid = rigid_body->sbb.getCenter();
-    //     float r = rigid_body->sbb.radius();
-    //     for (auto it = points.begin(); it != points.end(); ++it) {
-    //         int i = it->first;
-    //         if (fixed_points.find(i) == fixed_points.end() && rigid_body->sbb.isInBox(points[i])) {
-    //             Eigen::Vector3f delta_v =
-    //                 (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
-    //             delta_v *= dampling;
-    //             velocity[i] += delta_v;
-    //             points[i] = centroid + r * (points[i] - centroid).normalized();
-    //         }
-    //     }
-    // }
-}
-
-void Cloth::collide(const CollisionEvent &event, Cloth &cloth) {}
+// void Cloth::collide(const CollisionEvent &event, RigidBody &rigid_body) {
+//     float dampling = 0.5;
+//     // if (rigid->box_type == Utils::SPHERE_BOX) {
+//     //     Eigen::Vector3f centroid = rigid_body->sbb.getCenter();
+//     //     float r = rigid_body->sbb.radius();
+//     //     for (auto it = points.begin(); it != points.end(); ++it) {
+//     //         int i = it->first;
+//     //         if (fixed_points.find(i) == fixed_points.end() && rigid_body->sbb.isInBox(points[i])) {
+//     //             Eigen::Vector3f delta_v =
+//     //                 (centroid + r * (points[i] - centroid).normalized() - points[i]) / delta_t;
+//     //             delta_v *= dampling;
+//     //             velocity[i] += delta_v;
+//     //             points[i] = centroid + r * (points[i] - centroid).normalized();
+//     //         }
+//     //     }
+//     // }
+// }
 
 void Cloth::postprocessStatus() {
     // dynamic_cast<Geometry::PolygonMesh *>(obj)->updateVertex(points);

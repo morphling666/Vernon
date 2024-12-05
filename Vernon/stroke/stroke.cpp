@@ -2,6 +2,7 @@
 #include "logger/logger.h"
 #include "macro.h"
 #include "scene/scene.h"
+#include "utils/sample_algorithm.h"
 
 using namespace Eigen;
 using namespace std;
@@ -152,12 +153,12 @@ void Stroke::strokeDisplay() {
     Vector3f pos = scene->NDCSpaceToWorldSpace(Vector3f(centroid.x(), centroid.y(), 0.0));
     // cout<<pos<<endl;
     centroid = pos;
-    NormalCoord coord;
+    Geometry::NormalCoord coord;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     coord.n = camera->direction();
     coord.e1 = camera->u().normalized();
     coord.e2 = coord.n.cross(coord.e1);
-    Geometry::MeshFaceIntersection intersect;
+    Geometry::FaceRayIntersection intersect;
     if (mesh) {
         Vector3f position = scene->NDCSpaceToWorldSpace(screen_pos);
         Vector3f dir = (position - camera->position()).normalized();
@@ -165,7 +166,7 @@ void Stroke::strokeDisplay() {
         mesh->rayIntersection(ray, intersect);
         if (intersect.is_hit) {
             radius = 0.1;
-            centroid = ray.position + intersect.t * ray.direction;
+            centroid = ray.position() + intersect.t * ray.direction();
             coord.n = mesh->getFaces()[intersect.face_id]->normal;
             Utils::SampleAlgorithm::LocalBasis(coord.n, coord.e1, coord.e2);
         }
@@ -324,10 +325,10 @@ void EngraveStroke::strokeSampling(Eigen::Vector2f &pos) {
             Vector3f dir = (position - camera->position()).normalized();
 
             Geometry::Ray3f ray(camera->position(), dir);
-            Geometry::MeshFaceIntersection intersect;
+            Geometry::FaceRayIntersection intersect;
             mesh->rayIntersection(ray, intersect);
             if (intersect.is_hit) {
-                mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
+                mesh_points.emplace_back(ray.position() + intersect.t * ray.direction());
                 mesh_faces.insert(intersect.face_id);
                 stroke_face_index.emplace_back(intersect.face_id);
             }
@@ -428,10 +429,10 @@ void ShadingStroke::strokeSampling(Eigen::Vector2f &pos) {
             Geometry::Ray3f ray(camera->position(), dir);
             // Fixme: change texture in material
             // mesh->setExternalTexture(texture);
-            Geometry::MeshFaceIntersection intersect;
+            Geometry::FaceRayIntersection intersect;
             mesh->rayIntersection(ray, intersect);
             if (intersect.is_hit) {
-                mesh_points.emplace_back(ray.position + intersect.t * ray.direction);
+                mesh_points.emplace_back(ray.position() + intersect.t * ray.direction());
                 mesh_faces.insert(intersect.face_id);
                 stroke_face_index.emplace_back(intersect.face_id);
             }
@@ -487,8 +488,8 @@ void ShadingStroke::updateParameterization(unordered_map<int, bool> &boundry_ver
                 //                cout<<"e2="<<stroke_local_coord[adj_vert].local_coord.e2<<endl;
                 //                cout<<"n="<<stroke_local_coord[adj_vert].local_coord.n<<endl;
                 //                cout<<"local uv="<<stroke_local_coord[adj_vert].uv<<endl;
-                NormalCoord tmp_coord = NormalCoord::rotationToNormal(stroke_local_coord[adj_vert].local_coord,
-                                                                      vertices[it->first]->normal);
+                auto tmp_coord = Geometry::NormalCoord::rotationToNormal(stroke_local_coord[adj_vert].local_coord,
+                                                                         vertices[it->first]->normal);
                 // stroke_local_coord[it->first].local_coord.e1 += weight * tmp_coord.e1;
                 stroke_local_coord[it->first].local_coord.e1 += tmp_coord.e1;
             }
@@ -523,7 +524,7 @@ void ShadingStroke::strokeParameterize() {
         // cout<<"stroke param start: "<<points_size << endl;
         unordered_map<int, int> min_dist_vert;
 
-        vector<ExponentialMap> exp_map(points_size);
+        vector<Geometry::ExponentialMap> exp_map(points_size);
         unordered_map<int, Geometry::HalfEdgeFace *> &faces = mesh->getFaces();
         unordered_map<int, Geometry::HalfEdgeVertex *> &vertices = mesh->getVertices();
         Vector3f dir(Vector3f::Zero());
@@ -574,12 +575,12 @@ void ShadingStroke::strokeParameterize() {
             }
             int nearest_point = min_dist_vert[*it];
             Vector3f dist_vec = vertices[*it]->position - mesh_points[nearest_point];
-            NormalCoord coord = exp_map[nearest_point].local_coord;
+            Geometry::NormalCoord &coord = exp_map[nearest_point].local_coord;
             Vector3f proj = Utils::projection(coord.n, dist_vec);
             Vector3f tangent = proj * dist_vec.norm() / proj.norm();
             stroke_local_coord[*it].uv = exp_map[nearest_point].uv + coord.uv(tangent);
             // cout<<"uv="<<stroke_local_coord[*it].uv<<endl;
-            stroke_local_coord[*it].local_coord = NormalCoord::rotationToNormal(coord, vertices[*it]->normal);
+            stroke_local_coord[*it].local_coord = Geometry::NormalCoord::rotationToNormal(coord, vertices[*it]->normal);
             // cout<<"uv="<<stroke_local_coord[*it].uv<<endl;
             if (uvValid(stroke_local_coord[*it].uv))
                 boundry_vertex[*it] = true;
@@ -606,11 +607,11 @@ void ShadingStroke::strokeParameterize() {
 
 void ShadingStroke::drawTexture() {
     if (mesh) {
-        Geometry::PolygonMesh *uv_mapping = mesh->getUVMapping();
-        if (!uv_mapping) {
-            VLogging.getLogger("ShadingStroke").VError("please first generate UV");
-            return;
-        }
+        // Geometry::PolygonMesh *uv_mapping = mesh->getUVMap();
+        // if (!uv_mapping) {
+        //     VLogging.getLogger("ShadingStroke").VError("please first generate UV");
+        //     return;
+        // }
     }
 }
 

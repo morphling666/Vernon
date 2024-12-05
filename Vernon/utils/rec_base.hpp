@@ -2,6 +2,7 @@
 #define VERNON_REC_BASE_H
 
 #include "common.hpp"
+#include "type_trait.hpp"
 
 #include <iostream>
 #include <type_traits>
@@ -12,27 +13,11 @@
 namespace Vernon {
 namespace Utils {
 
-// Helper template to check if T is one of Ts
-template <typename T, typename... Ts> struct is_one_of;
-
-// Base case: If Ts is empty, T is not one of them
-template <typename T> struct is_one_of<T> : std::false_type {};
-
-// Recursive case: Check the first type, then check the rest
-template <typename T, typename U, typename... Ts>
-struct is_one_of<T, U, Ts...> : std::conditional_t<std::is_same<T, U>::value, // If T is same as U
-                                                   std::true_type,            // Yes, it's one of them
-                                                   is_one_of<T, Ts...>        // Check the rest of Ts
-                                                   > {};
-
-// Helper function to simplify usage
-template <typename T, typename... Ts> constexpr bool is_one_of_v = is_one_of<T, Ts...>::value;
-
 /// \brief only zero or one type(in Ts) should in typeset
 template <typename... Ts> class TypeSet {
 public:
     template <typename T, typename... Args> T &emplace(Args &&...args) {
-        static_assert(is_one_of_v<T, Ts...>, "type should in set");
+        static_assert(is_any_same_v<T, Ts...>, "type should in set");
         auto it = type_to_offset.find(std::type_index(typeid(T)));
         if (it != type_to_offset.end()) {
             values[it->second] = T(std::forward<Args>(args)...);
@@ -44,7 +29,7 @@ public:
         return std::get<T>(values.back());
     }
     template <typename T> void erase() {
-        static_assert(is_one_of_v<T, Ts...>, "type should in set");
+        static_assert(is_any_same_v<T, Ts...>, "type should in set");
         auto it = type_to_offset.find(std::type_index(typeid(T)));
         if (it != type_to_offset.end()) {
             size_t offset = it->second;
@@ -59,7 +44,7 @@ public:
         }
     }
     template <typename T> T *get() {
-        static_assert(is_one_of_v<T, Ts...>, "type should in set");
+        static_assert(is_any_same_v<T, Ts...>, "type should in set");
         auto it = type_to_offset.find(std::type_index(typeid(T)));
         if (it != type_to_offset.end()) {
             return &(std::get<T>(values[it->second]));
@@ -67,7 +52,7 @@ public:
         return nullptr;
     }
     template <typename T> const T *get() const {
-        static_assert(is_one_of_v<T, Ts...>, "type should in set");
+        static_assert(is_any_same_v<T, Ts...>, "type should in set");
         auto it = type_to_offset.find(std::type_index(typeid(T)));
         if (it != type_to_offset.end()) {
             return &(std::get<T>(values.at(it->second)));
@@ -156,7 +141,7 @@ public:
     using const_iterator = iterator_base<true>;
 
     template <typename T, typename... Args> ItemId insert(Args &&...args) {
-        static_assert(is_one_of_v<T, Ts...>, "type should in set");
+        static_assert(is_any_same_v<T, Ts...>, "type should in set");
         ItemId id = manager.allocateID();
         values.emplace_back(std::in_place_type<T>, std::forward<Args>(args)...);
         ids.emplace_back(id);
@@ -233,13 +218,6 @@ public:
         }
         (std::get<vector_t>(*this).emplace_back(std::forward<T>(v)), ...);
     }
-};
-
-class Object : public RecBase<Object, int, float> {
-    using rv_base_t = RecBase<Object, int, float>;
-
-public:
-    using rv_base_t::rv_base_t;
 };
 
 } // namespace Utils

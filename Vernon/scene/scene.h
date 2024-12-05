@@ -35,55 +35,34 @@ public:
     void serialize(BinarySerializer &s);
     // restore scene
     void deserialize(BinaryDeserializer &s);
-    // object related functions
-    ObjectId addObject(const std::shared_ptr<Geometry::Object> &object);
-    std::optional<ObjectId> getObjectId(const std::string &name) {
-        if (obj_name_to_index.find(name) != obj_name_to_index.end()) {
-            return obj_name_to_index[name];
-        }
-        return std::nullopt;
-    }
-    std::optional<std::string> getObjectName(ObjectId id) {
-        if (singleton_object.hasItem(id)) {
-            return singleton_object.getItem(id)->name();
-        }
-        return std::nullopt;
-    }
-    std::shared_ptr<Geometry::Object> getObjectById(ObjectId id) {
-        if (singleton_object.hasItem(id))
-            return singleton_object.getItem(id);
-        return nullptr;
-    }
-    std::shared_ptr<Geometry::Object> getObjectByName(const std::string &name) {
-        if (obj_name_to_index.count(name))
-            return getObjectById(obj_name_to_index[name]);
-        return nullptr;
-    }
+    /// \brief add object which will be auto managed and rendered
+    void addObject(const std::shared_ptr<Object> &object, bool auto_tune = true);
+    /// \brief get object id
+    std::optional<ObjectId> getObjectId(const Object *object) const;
+    /// \brief remove object
+    void removeObject(Object *object, bool auto_tune = true);
+    /// \brief get all the objects in the scene
+    const std::vector<std::shared_ptr<Object>> &getObjects() const;
+    /// \brief get root objects which do not have parent in the scene
+    std::vector<std::shared_ptr<Object>> getRootObjects() const;
+
+    /// \brief add object group which will be auto managed and rendered
+    void addObjectGroup(const std::shared_ptr<ObjectGroup> &object_group);
+    /// \brief remove object group
+    void removeObjectGroup(ObjectGroup *object_group);
+    /// \brief pack objects into an existed group
+    ObjectGroup *packToGroup(const std::vector<std::shared_ptr<Object>> &objects, std::string group_name = "");
+    /// \brief get all the object groups in the scene
+    const std::vector<std::shared_ptr<ObjectGroup>> &getObjectGroups() const;
+
     Render::RenderContext *renderContext() { return &render_context; }
 
-    Utils::Container<std::shared_ptr<Geometry::Object>> &getObjects() { return singleton_object; }
-    void removeObjectById(ObjectId object_id);
-    void removeObjectByName(const std::string &name);
-    // group related functions
-    int packToGroup(std::unordered_set<int> &object_id_set);
-    void unpackGroup(int group_id);
-    void deleteGroup(int group_id);
-    void packIntoGroup(std::shared_ptr<Geometry::Object> &group, int object_id);
-    void unPackFromGroup(std::shared_ptr<Geometry::Object> &group, int object_id);
-    std::pair<Utils::Frame3f, bool> getObjectGroupFrame(int group_id);
-    std::pair<Utils::Frame3f, bool> getObjectFrame(int obj_id);
-
-    void objectUpdate();
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
     void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
     void animationStart() { animation_init = true; }
     void animationPlay(float ts);
-    // std::unordered_set<int> &getSelectedGroup() { return selected_groups; }
-    std::unordered_set<int> getObjectInGroup(int group_id);
 
-    // std::unordered_map<int, std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
-    Utils::Container<std::shared_ptr<Geometry::Object>> &getObjectGroup() { return group_object; }
-    Geometry::BoundBox3f getBoundBox() { return bvh.getRootBoundBox(); }
+    Geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
     /// \brief add light to scene, if name is not set, name will be set to Light {id}
     /// \param light: light to add which can be directinal, point, spot light
@@ -132,7 +111,7 @@ public:
     }
 
     Eigen::Vector3f getCurrentCursorPos() { return Eigen::Vector3f::Zero(); }
-    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Geometry::Object *obj) {
+    std::unordered_map<int, std::vector<float>> &getLightTransportCoeff(Object *obj) {
         return light_transport_coeff[obj];
     }
     std::vector<float> &getLightCoeff() { return light_coeff; }
@@ -142,81 +121,67 @@ public:
     void resetMotion();
     void updateMotion();
     template <typename IntersectionType> void rayIntersect(const Geometry::Ray3f &ray, IntersectionType &intersection) {
-        static_assert(std::is_base_of_v<Geometry::Intersection, IntersectionType>,
+        static_assert(std::is_base_of_v<Geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
         bvh.rayIntersect(ray, intersection);
     }
     template <typename RelationType>
-    void regionSelect(Geometry::ViewField &region, RelationType &relations,
-                      std::function<bool(Geometry::SurfaceRelationType)> filter) {
-        static_assert(std::is_base_of_v<Geometry::SurfaceRelation, RelationType>,
+    void regionSelect(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relations,
+                      std::function<bool(Geometry::ShapeRelation)> filter) {
+        static_assert(std::is_base_of_v<Geometry::ShapeRelationResult, RelationType>,
                       "RelationType should be derived from SurfaceRelation");
         bvh.regionSelect(region, relations, filter);
     }
-    void faceCulling(const Geometry::ViewField &region);
-    int getGroupID(int obj_id) {
-        if (object_to_group.find(obj_id) != object_to_group.end())
-            return object_to_group[obj_id];
-        return -1;
-    }
-    int getGroupID(const std::string &obj_name) {
-        if (obj_name_to_index.find(obj_name) != obj_name_to_index.end()) {
-            int obj_id = obj_name_to_index[obj_name];
-            return getGroupID(obj_id);
-        }
-        return -1;
-    }
+    void faceCulling(const Geometry::Frustum3f &region);
+
     /// \brief rebuild bvh when object update
     void bvhRebuild();
-    /// \brief get objects whose parent is null, mainly for traversing objects
-    std::vector<std::shared_ptr<Geometry::Object>> rootObjects();
 
-    void getRegionSelectFaces(const Geometry::ViewField &region,
+    void getRegionSelectFaces(const Geometry::Frustum3f &region,
                               std::unordered_map<int, std::unordered_set<int>> &faces);
     void dumpScreenPixels(int width, int height, GLenum format, void *pixels);
 
     const std::unordered_map<std::string, std::unordered_set<int>> &queryCullingFaces() const { return culling_faces; }
 
     /// \brief build render pass into render graph
-    template <typename RenderPassType, typename... Args>
-    std::shared_ptr<RenderPassType> buildRenderPass(Args &&...args) {
+    template <typename RenderPassType, typename... Args> RenderPassType *buildRenderPass(Args &&...args) {
         return render_graph.buildPass<RenderPassType>(std::forward<Args>(args)...);
     }
     /// \brief build dependency of render pass to determine sequence
-    void addDependency(const std::shared_ptr<Render::RenderPass> &depender,
-                       const std::shared_ptr<Render::RenderPass> &dependee) {
+    void addDependency(Render::RenderPass *depender, Render::RenderPass *dependee) {
         render_graph.addDependency(depender, dependee);
     }
     /// \brief scene will store the surfacemesh pass
     std::shared_ptr<Render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
-
+    Render::MeshManager *meshManager() { return mesh_manager.get(); }
     ~Scene();
     std::unique_ptr<SkinAnimation> animation;
 
 private:
+    /// \brief rebuild bvh and adjust camera parameter
+    void autoTune();
+
+    struct Index {
+        size_t offset;
+        size_t id;
+    };
     std::string _name;
 
     Render::FrameBuffer _framebuffer;
     Render::RenderGraph render_graph;
     Render::RenderContext render_context;
     std::shared_ptr<Render::SurfaceMeshPass> mesh_pass;
+    std::unique_ptr<Render::MeshManager> mesh_manager;
     // objects
-    std::unordered_map<std::string, ObjectId> obj_name_to_index;
-    Utils::Container<std::shared_ptr<Geometry::Object>> singleton_object;
-    // std::unordered_map<ObjectId, std::shared_ptr<Geometry::Object>> singleton_object;
-    // std::unordered_map<std::shared_ptr<Geometry::Object>, int> object_to_index;
-    // std::unordered_set<int> current_object_ids;
+    std::vector<std::shared_ptr<Object>> _objects;
+    std::unordered_map<const Object *, Index> object_to_index;
+    IDManager object_id_manager;
+
     // objects group
-    std::unordered_map<std::string, int> group_name_to_index;
-    // std::unordered_map<int, PrimitiveGroup *> object_group;
-    // std::unordered_map<int, std::shared_ptr<Geometry::Object>> group_object;
-    Utils::Container<std::shared_ptr<Geometry::Object>> group_object;
-    std::unordered_map<ObjectId, ObjectGroupId> object_to_group;
-    // selected objects set
-    IDManager group_id_manager;
-    // std::unordered_set<int> current_group_ids;
-    // terrain
-    std::unique_ptr<Terrain> terrain;
+    std::vector<std::shared_ptr<ObjectGroup>> _object_groups;
+    std::unordered_map<const ObjectGroup *, Index> object_group_to_index;
+    IDManager object_group_id_manager;
+
     // tetra
     std::unique_ptr<Geometry::Delaunay::Delaunay3D> tetra;
     // <id, camera>
@@ -236,7 +201,7 @@ private:
     Utils::BVHTree bvh;
 
     std::vector<float> light_coeff;
-    std::unordered_map<Geometry::Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
+    std::unordered_map<Object *, std::unordered_map<int, std::vector<float>>> light_transport_coeff;
     std::unordered_map<std::string, std::unordered_set<int>> culling_faces;
 };
 

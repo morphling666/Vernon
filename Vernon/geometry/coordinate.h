@@ -3,8 +3,11 @@
 
 #include "cube.h"
 #include "mesh/polygon_mesh.h"
+#include "render/shader.h"
 
 namespace Vernon {
+
+class Scene;
 namespace Geometry {
 
 struct CoordinateTrait {

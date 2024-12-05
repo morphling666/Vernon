@@ -1,90 +1,111 @@
-#include <any>
-#include <functional>
+#include "utils/event.h"
 #include <gtest/gtest.h>
-#include <typeindex>
-#include <unordered_map>
-#include <unordered_set>
-// using namespace Vernon;
-
-class MessageBundle {
-public:
-    /// \brief register event handler for self, if event happen, handler will be called
-    template <typename MessageT> void subscribe(std::function<void(const MessageT &)> handler) {
-        subscribeFrom(this, std::move(handler));
-    }
-    /// \brief register event handler for target, if event happen, handler will be called
-    template <typename MessageT>
-    void subscribeFrom(MessageBundle *source, std::function<void(const MessageT &)> handler) {
-        source->subscribe_handler[std::type_index(typeid(MessageT))][this] =
-            [handler = std::move(handler)](const std::any &event) { handler(std::any_cast<const MessageT &>(event)); };
-        // target_handler[std::type_index(typeid(MessageT))][target] = [handler = std::move(handler)](const std::any
-        // &event) {
-        //     handler(std::any_cast<const MessageT &>(event));
-        // };
-    }
-    /// \brief emit event, any target registered handler will be called
-    template <typename MessageT> void publish(const MessageT &event) {
-        auto tid = std::type_index(typeid(MessageT));
-        auto it = subscribe_handler.find(tid);
-        if (it != subscribe_handler.end()) {
-            for (auto &handler : it->second) {
-                handler.second(event);
-            }
-        }
-    }
-    template <typename MessageT> void cancelSubscribe() {
-        auto tid = std::type_index(typeid(MessageT));
-        auto it = subscribe_handler.find(tid);
-        if (it != subscribe_handler.end()) {
-            it->second.erase(this);
-        }
-    }
-    template <typename MessageT> void cancelSubscribe(MessageBundle *source) {
-        auto tid = std::type_index(typeid(MessageT));
-        auto it = source->subscribe_handler.find(tid);
-        if (it != source->subscribe_handler.end()) {
-            it->second.erase(this);
-        }
-    }
-    /// \brief register event for source, when event happen in source, target handler will be called
-    template <typename MessageT>
-    static void connect(MessageBundle *source, MessageBundle *target, std::function<void(const MessageT &)> handler) {
-        target->subscribeFrom(source, std::move(handler));
-    }
-    virtual ~MessageBundle() {}
-
-protected:
-    std::unordered_map<std::type_index, std::unordered_map<MessageBundle *, std::function<void(const std::any &)>>>
-        subscribe_handler;
-};
+using namespace Vernon;
 
 struct Event1 {
     int val;
 };
 
-class Object1 : public MessageBundle {
+class Object1 : public Utils::EventBundle {
 public:
-    Object1() : MessageBundle() {}
+    Object1(int v = 0) : v1(v) {}
+    Object1(const Object1 &obj) : v1(obj.v1) {}
+    Object1(Object1 &&obj) noexcept : v1(obj.v1) {}
+    Object1 &operator=(const Object1 &obj) {
+        v1 = obj.v1;
+        return *this;
+    }
+    Object1 &operator=(Object1 &&obj) noexcept {
+        v1 = obj.v1;
+        return *this;
+    }
+    int &value() { return v1; }
+
+private:
+    int v1;
 };
 
 struct Event2 {
     float val;
 };
 
-class Object2 : public MessageBundle {
+class Object2 : public Utils::EventBundle {
 public:
-    Object2() : MessageBundle() {}
+    Object2(float v = 0.f) : v2(v) {}
+    Object2(const Object2 &obj) : v2(obj.v2) {}
+    Object2(Object2 &&obj) noexcept : v2(obj.v2) {}
+    Object2 &operator=(const Object2 &obj) {
+        v2 = obj.v2;
+        return *this;
+    }
+    Object2 &operator=(Object2 &&obj) noexcept {
+        v2 = obj.v2;
+        return *this;
+    }
+    float &value() { return v2; }
+
+private:
+    float v2;
 };
+
+class DeriveObject1 : public Object1 {
+public:
+    DeriveObject1(int v = 0) : Object1(v), val(std::make_unique<int>(v)) {}
+    int ptrVal() const { return *val; }
+
+private:
+    std::unique_ptr<int> val;
+};
+// template<typename BaseT>
+// class TypeSwitch {
+// public:
+//     template<typename T>
+//     TypeSwitch(T val): value(val) {}
+//     template<typename DeriveT, typename Func>
+//     TypeSwitch &Case(Func&& func) {
+//         if (auto dv = dynamic_cast<DeriveT>(value)) {
+//             std::forward<Func>(func)(dv);
+//         }
+//         return *this;
+//     }
+//     template<typename Func>
+//     TypeSwitch &Default(Func&& func) {
+//         std::forward<Func>(func)(value);
+//         return *this;
+//     }
+// private:
+//     BaseT value;
+// };
 
 TEST(EventTest, Communication) {
     Object1 obj1;
     Object2 obj2;
-    obj1.subscribe<Event1>([](const Event1 &event) { std::cout << "event1 val=" << event.val << std::endl; });
-    obj2.subscribe<Event2>([](const Event2 &event) { std::cout << "event2 val=" << event.val << std::endl; });
-    obj1.publish(Event1{1});
-    obj2.publish(Event2{2.5});
-    MessageBundle::connect<Event1>(&obj1, &obj2, [](const Event1 &event) {
-        std::cout << "recieve from obj1, event1 val=" << event.val << std::endl;
-    });
-    obj1.publish(Event1{3});
+    obj1.addEventHandler<Event1>([&](const Event1 &event) { obj1.value() += event.val; });
+    obj2.addEventHandler<Event2>([&](const Event2 &event) { obj2.value() += event.val; });
+    obj1.emit(Event1{1});
+    // expect
+    EXPECT_EQ(obj1.value(), 1);
+
+    obj2.emit(Event2{2.5});
+    EXPECT_FLOAT_EQ(obj2.value(), 2.5);
+
+    Utils::EventBundle::connect<Event1>(&obj1, &obj2, [&](const Event1 &event) { obj2.value() += event.val; });
+    obj1.emit(Event1{3});
+    EXPECT_EQ(obj1.value(), 4);
+    EXPECT_FLOAT_EQ(obj2.value(), 5.5);
+
+    Object1 obj1_copy = obj1;
+    Object2 obj2_copy = obj2;
+    EXPECT_EQ(obj1_copy.value(), 4);
+    EXPECT_FLOAT_EQ(obj2_copy.value(), 5.5);
+
+    obj1_copy.emit(Event1{3});
+    obj2_copy.emit(Event2{2.5});
+    // ecpect no impact
+    EXPECT_EQ(obj1_copy.value(), 4);
+    EXPECT_FLOAT_EQ(obj2_copy.value(), 5.5);
+
+    DeriveObject1 dv1(2);
+    DeriveObject1 dv2 = std::move(dv1);
+    std::cout << "dv2= " << dv2.ptrVal() << std::endl;
 }

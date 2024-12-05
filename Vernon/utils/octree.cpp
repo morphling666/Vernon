@@ -25,15 +25,15 @@ Octree::Octree(size_t dep) {
     generateTree();
 }
 
-Octree::Octree(const Geometry::BoundBox3f &box, int dep) {
+Octree::Octree(const Geometry::AxisAlignedBound3f &box, int dep) {
     root = new OctreeNode(box);
     depth = dep;
     generateTree();
 }
 
 // boundbox layout: think as Tensor HWC
-std::vector<Geometry::BoundBox3f> getChildrenNode(OctreeNode *node) {
-    std::vector<Geometry::BoundBox3f> boxes;
+std::vector<Geometry::AxisAlignedBound3f> getChildrenNode(OctreeNode *node) {
+    std::vector<Geometry::AxisAlignedBound3f> boxes;
     float mid_x = (node->box.minVertex().x() + node->box.maxVertex().x()) / 2.0;
     float mid_y = (node->box.minVertex().y() + node->box.maxVertex().y()) / 2.0;
     float mid_z = (node->box.minVertex().z() + node->box.maxVertex().z()) / 2.0;
@@ -42,35 +42,35 @@ std::vector<Geometry::BoundBox3f> getChildrenNode(OctreeNode *node) {
     // 0
     minVertex = Vector3f(node->box.minVertex().x(), mid_y, mid_z);
     maxVertex = Vector3f(mid_x, node->box.maxVertex().y(), node->box.maxVertex().z());
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 1
     minVertex = Vector3f(node->box.minVertex().x(), mid_y, node->box.minVertex().z());
     maxVertex = Vector3f(mid_x, node->box.maxVertex().y(), mid_z);
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 2
     minVertex = Vector3f(mid_x, mid_y, mid_z);
     maxVertex = Vector3f(node->box.maxVertex().x(), node->box.maxVertex().y(), node->box.maxVertex().z());
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 3
     minVertex = Vector3f(mid_x, mid_y, node->box.minVertex().z());
     maxVertex = Vector3f(node->box.maxVertex().x(), node->box.maxVertex().y(), mid_z);
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 4
     minVertex = Vector3f(node->box.minVertex().x(), node->box.minVertex().y(), mid_z);
     maxVertex = Vector3f(mid_x, mid_y, node->box.maxVertex().z());
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 5
     minVertex = Vector3f(node->box.minVertex().x(), node->box.minVertex().y(), node->box.minVertex().z());
     maxVertex = Vector3f(mid_x, mid_y, mid_z);
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 6
     minVertex = Vector3f(mid_x, node->box.minVertex().y(), mid_z);
     maxVertex = Vector3f(node->box.maxVertex().x(), mid_y, node->box.maxVertex().z());
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     // 7
     minVertex = Vector3f(mid_x, node->box.minVertex().y(), node->box.minVertex().z());
     maxVertex = Vector3f(node->box.maxVertex().x(), mid_y, mid_z);
-    boxes.emplace_back(Geometry::BoundBox3f(minVertex, maxVertex));
+    boxes.emplace_back(Geometry::AxisAlignedBound3f(minVertex, maxVertex));
     return boxes;
 }
 
@@ -152,7 +152,7 @@ vector<OctreeNode *> Octree::getLeefNode() {
 
 void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
     root = new OctreeNode();
-    root->box.buildBox(points.begin(), points.end());
+    root->box.buildBound(points.begin(), points.end());
     queue<OctreeNode *> q;
     q.push(root);
     depth = max_level;
@@ -164,40 +164,40 @@ void Octree::buildHierarchy(vector<Vector3f> &points, int max_level) {
             Vector3f centroid = node->box.center();
             for (int j = 0; j < 8; ++j) {
                 OctreeNode *newNode = new OctreeNode();
-                Geometry::BoundBox3f box;
+                Geometry::AxisAlignedBound3f box;
                 if (j == 0) {
-                    box = Geometry::BoundBox3f(node->box.minVertex(), centroid);
+                    box = Geometry::AxisAlignedBound3f(node->box.minVertex(), centroid);
                 } else if (j == 1) {
                     Vector3f minVertex(centroid.x(), node->box.minVertex().y(), node->box.minVertex().z());
                     Vector3f maxVertex(node->box.maxVertex().x(), centroid.y(), centroid.z());
-                    box = Geometry::BoundBox3f(minVertex, maxVertex);
+                    box = Geometry::AxisAlignedBound3f(minVertex, maxVertex);
                 } else if (j == 2) {
                     Vector3f minVertex(node->box.minVertex().x(), node->box.minVertex().y(), centroid.z());
                     Vector3f maxVertex(centroid.x(), centroid.y(), node->box.maxVertex().z());
-                    box = Geometry::BoundBox3f(minVertex, maxVertex);
+                    box = Geometry::AxisAlignedBound3f(minVertex, maxVertex);
                 } else if (j == 3) {
                     Vector3f minVertex(centroid.x(), node->box.minVertex().y(), centroid.z());
                     Vector3f maxVertex(node->box.maxVertex().x(), centroid.y(), node->box.maxVertex().z());
-                    box = Geometry::BoundBox3f(minVertex, maxVertex);
+                    box = Geometry::AxisAlignedBound3f(minVertex, maxVertex);
                 } else if (j == 4) {
                     Vector3f minVertex(node->box.minVertex().x(), centroid.y(), node->box.minVertex().z());
                     Vector3f maxVertex(centroid.x(), node->box.maxVertex().y(), centroid.z());
-                    box = Geometry::BoundBox3f(minVertex, maxVertex);
+                    box = Geometry::AxisAlignedBound3f(minVertex, maxVertex);
                 } else if (j == 5) {
                     Vector3f minVertex(centroid.x(), centroid.y(), node->box.minVertex().z());
                     Vector3f maxVertex(node->box.maxVertex().x(), node->box.maxVertex().y(), centroid.z());
-                    box = Geometry::BoundBox3f(minVertex, maxVertex);
+                    box = Geometry::AxisAlignedBound3f(minVertex, maxVertex);
                 } else if (j == 6) {
                     Vector3f minVertex(node->box.minVertex().x(), centroid.y(), centroid.z());
                     Vector3f maxVertex(centroid.x(), node->box.maxVertex().y(), node->box.maxVertex().z());
-                    box = Geometry::BoundBox3f(minVertex, maxVertex);
+                    box = Geometry::AxisAlignedBound3f(minVertex, maxVertex);
                 } else if (j == 7) {
-                    box = Geometry::BoundBox3f(centroid, node->box.maxVertex());
+                    box = Geometry::AxisAlignedBound3f(centroid, node->box.maxVertex());
                 }
                 bool is_empty_box = true;
                 vector<int> vert_idx;
                 for (size_t k = 0; k < points.size(); ++k) {
-                    if (box.isInBox(points[k])) {
+                    if (box.inBound(points[k])) {
                         is_empty_box = false;
                         vert_idx.emplace_back(k);
                     }

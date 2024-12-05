@@ -1,13 +1,13 @@
 #ifndef MESH_PASS_H
 #define MESH_PASS_H
 
+#include "render/material/material.h"
 #include "render/render_graph.h"
 
 namespace Vernon {
 
-namespace Geometry {
 class Object;
-}
+
 namespace Render {
 
 struct RenderGroup {
@@ -17,9 +17,9 @@ struct RenderGroup {
     void setLightVP(const std::vector<Eigen::Matrix4f> &lightVP);
     void render(RenderContext *ctx);
     void renderShadowMap(RenderContext *ctx);
-    void addGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg);
-    void updateGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg, int mask);
-    void removeGroup(Geometry::PolygonMesh *mesh, const MaterialGroup &mg);
+    void addGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg);
+    void updateGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg, int mask);
+    void removeGroup(Geometry::PolygonMesh *mesh, const Geometry::MaterialGroup &mg);
     ~RenderGroup();
     Shader edge_shader;
     Shader vertex_shader;
@@ -47,16 +47,16 @@ public:
     std::unordered_map<Render::MaterialId, RenderGroup> &transparentGroups() { return transparent_groups; }
     void transparentGroupsUpdate();
 
-    void addObject(Geometry::Object *object);
-    void updateObject(Geometry::Object *object);
-    void removeObject(Geometry::Object *object);
+    void addObject(Object *object);
+    void updateObject(Object *object);
+    void removeObject(Object *object);
 
     void addSurfaceMesh(Geometry::PolygonMesh *mesh);
     void updateSurfaceMesh(Geometry::PolygonMesh *mesh);
     void removeSurfaceMesh(Geometry::PolygonMesh *mesh);
 
     void update() override;
-    void render(Scene *scene) override;
+    void render() override;
     void renderShadowMap();
 
 protected:

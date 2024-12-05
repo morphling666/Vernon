@@ -11,11 +11,42 @@
 namespace Vernon {
 namespace Geometry {
 
-template <typename T, int DIM> class CapsuleCollider : public BoundTrait<T, DIM>, public Capsule<T, DIM> {
+template <typename T, int DIM> class CapsuleCollider : public Capsule<T, DIM>, public ShapeTrait<T, DIM> {
 public:
-    CapsuleCollider(Eigen::Vector<T, DIM> start, Eigen::Vector<T, DIM> end, T radius)
-        : BoundTrait<T, DIM>(), Capsule<T, DIM>(std::move(start), std::move(end), radius) {
+    CapsuleCollider(T length, T radius) : Capsule<T, DIM>(length, radius), ShapeTrait<T, DIM>() {
+
         buildBounds();
+        Eigen::Vector<T, DIM> n = Capsule<T, 3>::direction().normalized();
+        Eigen::Vector<T, DIM> center = Capsule<T, 3>::center();
+        // calculate n-d orient
+        if constexpr (DIM == 3) {
+            Eigen::Vector<T, DIM> t, b;
+            getTBFromN<T>(n, t, b);
+            Eigen::Matrix3<T> orient;
+            orient.col(0) = t.normalized();
+            orient.col(1) = b.normalized();
+            orient.col(2) = n;
+            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
+        } else
+            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
+    }
+    CapsuleCollider(Eigen::Vector<T, DIM> start, Eigen::Vector<T, DIM> end, T radius)
+        : Capsule<T, DIM>(std::move(start), std::move(end), radius), ShapeTrait<T, DIM>() {
+
+        buildBounds();
+        Eigen::Vector<T, DIM> n = Capsule<T, 3>::direction().normalized();
+        Eigen::Vector<T, DIM> center = Capsule<T, 3>::center();
+        // calculate n-d orient
+        if constexpr (DIM == 3) {
+            Eigen::Vector<T, DIM> t, b;
+            getTBFromN<T>(n, t, b);
+            Eigen::Matrix3<T> orient;
+            orient.col(0) = t.normalized();
+            orient.col(1) = b.normalized();
+            orient.col(2) = n;
+            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
+        } else
+            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
     }
 
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
@@ -186,11 +217,49 @@ public:
                 min_v(i) = (Capsule<T, DIM>::startPoint() - axis * (-dist + Capsule<T, DIM>::_radius))(i);
             }
         }
-        BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector<T, DIM> center = Capsule<T, DIM>::center();
-        BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
+        _bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
     }
+    Bounds<T, DIM> &bound() { return _bounds; }
+    const Bounds<T, DIM> &bound() const { return _bounds; }
+
+protected:
+    // transform function
+    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+        Capsule<T, DIM>::startPoint() += world_offset;
+        Capsule<T, DIM>::endPoint() += world_offset;
+        buildBounds();
+    }
+    void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
+                             const Utils::Frame<T, DIM> &ref_frame) override {
+        // scale should be same, if not, it will never be capsule
+        T factor = scale_factor.norm();
+        Eigen::Vector<T, DIM> local_start =
+            factor * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::startPoint());
+        Eigen::Vector<T, DIM> local_end = factor * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::endPoint());
+        Capsule<T, DIM>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
+        Capsule<T, DIM>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
+        Capsule<T, DIM>::_radius *= factor;
+        buildBounds();
+    }
+    void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
+                              const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> local_start =
+            rotation * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::startPoint());
+        Eigen::Vector<T, DIM> local_end = rotation * ref_frame.mapFromWorldToLocalPosition(Capsule<T, DIM>::endPoint());
+        Capsule<T, DIM>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
+        Capsule<T, DIM>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
+        buildBounds();
+    }
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
+                                            const Utils::Frame<T, DIM> &ref_frame) override {
+        // no implement because maybe lead to no more capsule
+    }
+
+    Bounds<T, DIM> _bounds;
 };
 
 template <typename T, int DIM>
@@ -213,54 +282,7 @@ CollisionResult<T, DIM> BoxCollider<T, DIM>::collisionDetection(const CapsuleCol
     return result;
 }
 
-/// \brief support 3d transform
-template <typename T> class CapsuleCollider3 : public CapsuleCollider<T, 3>, public Utils::Transform3<T> {
-public:
-    CapsuleCollider3(Eigen::Vector3<T> start, Eigen::Vector3<T> end, T radius)
-        : CapsuleCollider<T, 3>(std::move(start), std::move(end), radius), Utils::Transform3<T>() {
-        Eigen::Vector3<T> n = CapsuleCollider<T, 3>::direction().normalized();
-        Eigen::Vector3<T> center = CapsuleCollider<T, 3>::center();
-        Eigen::Vector3<T> t, b;
-        getTBFromN<T>(n, t, b);
-        Eigen::Matrix3<T> orient;
-        orient.col(0) = t.normalized();
-        orient.col(1) = b.normalized();
-        orient.col(2) = n;
-        Utils::Transform3<T>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
-    }
-
-protected:
-    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        CapsuleCollider<T, 3>::startPoint() += world_offset;
-        CapsuleCollider<T, 3>::endPoint() += world_offset;
-        CapsuleCollider<T, 3>::buildBounds();
-    }
-    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame3<T> &ref_frame) override {
-        // scale should be same, if not, it will never be capsule
-        T factor = scale_factor.norm();
-        Eigen::Vector3<T> local_start =
-            factor * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::startPoint());
-        Eigen::Vector3<T> local_end = factor * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::endPoint());
-        CapsuleCollider<T, 3>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
-        CapsuleCollider<T, 3>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
-        CapsuleCollider<T, 3>::_radius *= factor;
-        CapsuleCollider<T, 3>::buildBounds();
-    }
-    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> local_start =
-            rotation * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::startPoint());
-        Eigen::Vector3<T> local_end =
-            rotation * ref_frame.mapFromWorldToLocalPosition(CapsuleCollider<T, 3>::endPoint());
-        CapsuleCollider<T, 3>::startPoint() = ref_frame.mapFromLocalToWorldPosition(local_start);
-        CapsuleCollider<T, 3>::endPoint() = ref_frame.mapFromLocalToWorldPosition(local_end);
-        CapsuleCollider<T, 3>::buildBounds();
-    }
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans,
-                                            const Utils::Frame3<T> &ref_frame) override {
-        // no implement because maybe lead to no more capsule
-    }
-};
+template <typename T> using CapsuleCollider3 = CapsuleCollider<T, 3>;
 
 using CapsuleCollider3f = CapsuleCollider3<float>;
 using CapsuleCollider3d = CapsuleCollider3<double>;

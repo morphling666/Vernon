@@ -1,5 +1,6 @@
 #ifndef STRING_UTILS_H
 #define STRING_UTILS_H
+#include <cassert>
 #include <iostream>
 #include <sstream>
 #include <string>

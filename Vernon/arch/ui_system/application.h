@@ -62,7 +62,7 @@ public:
     const Eigen::Vector2f &dpi() const { return _dpi; }
     int width() const;
     int height() const;
-    void addPresentSystem(std::function<void()> present_func) { present_pass = present_func; }
+    auto fps() const { return _fps; }
     void run();
     void destroy(UIElementHandle cur_handle);
     void update(UIElementHandle cur_handle);
@@ -70,6 +70,7 @@ public:
     virtual ~Application();
 
     MouseCursor mouse_cursor;
+    SystemGraph system_graph;
 
 private:
     void push_closed_element(UIElementHandle handle) { closed_elem.push_back(handle); }
@@ -116,10 +117,12 @@ private:
     // closed element vector
     std::vector<UIElementHandle> closed_elem;
     std::function<void()> ui_elem_loader;
-    std::function<void()> present_pass;
     std::atomic<bool> reload;
     Eigen::Vector2f _dpi;
     IniConfig _ini_config;
+    std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
+    std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
+    long long _fps;
 };
 
 } // namespace Vernon

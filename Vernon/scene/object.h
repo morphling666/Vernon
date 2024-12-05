@@ -1,11 +1,10 @@
 #ifndef OBJECT_HEADER
 #define OBJECT_HEADER
 
-#include "geometry/primitive.h"
+#include "geometry/geometry.hpp"
 #include "physics_engine/physics_material.h"
-namespace Vernon {
 
-namespace Geometry {
+namespace Vernon {
 
 enum class BasicObjectType { MeshPlane, MeshCube, MeshSphere, MeshCylinder, MeshCone };
 
@@ -13,56 +12,88 @@ class Coordinator;
 class Cube;
 class Rotator;
 
-struct ObjectIntersection : public Intersection {
-    ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
-    ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
-    std::string obj_name;
-};
+// struct ObjectIntersection : public Intersection {
+//     ObjectIntersection() : Intersection() { type = OBJECT_INTERSECTION; }
+//     ObjectIntersection(bool hit_, float step) : Intersection(hit_, step) { type = OBJECT_INTERSECTION; }
+//     std::string obj_name;
+// };
 
-struct SurfaceObjectRelation : public SurfaceRelation {
-    SurfaceObjectRelation() : SurfaceRelation() { type = OBJECT_RELATION; }
-    std::vector<std::string> obj_name;
-};
+// struct SurfaceObjectRelation : public SurfaceRelation {
+//     SurfaceObjectRelation() : SurfaceRelation() { type = OBJECT_RELATION; }
+//     std::vector<std::string> obj_name;
+// };
 
-class Object : public Primitive {
+class Object : public Geometry::Primitive {
 public:
     ENABLE_ALL_REFLECTION(Object)
-    Object(const std::shared_ptr<Primitive> &primitive = nullptr);
-    Object(const std::string &name, const std::shared_ptr<Primitive> &primitive = nullptr);
+    Object(std::string name = "") : Geometry::Primitive(std::move(name)) {}
 
-    void addPrimitive(const std::shared_ptr<Primitive> &p, bool is_child = true);
-    void updatePrimitive(Primitive *p);
-    void removePrimitive(const std::shared_ptr<Primitive> &p);
-    void removeAllPrimitive();
-    const std::vector<std::shared_ptr<Primitive>> &primitives() const { return _primitives; }
-
-    bool &colidable() { return _colidable; }
-    bool &freeze() { return _freeze; }
-    // std::shared_ptr<Primitive> shape() const { return _shape; }
-    void rayIntersection(const Ray3f &ray, Intersection &intersection) override;
-    void regionSelection(ViewField &region, SurfaceRelation &relation,
-                         std::function<bool(SurfaceRelationType)> filter) override;
-    template <typename PMaterial> PMaterial *physicsMaterial() const {
-        return dynamic_cast<PMaterial *>(physics_material.get());
+    template <typename GeometryT, typename... Args> GeometryT *addGeometry(Args &&...args) {
+        int old_size = _geometries.size();
+        auto geo = _geometries.addGeometry<GeometryT>(std::forward<Args>(args)...);
+        _center = _center * old_size + geo->center() / _geometries.size();
+        _bounds.Union(geo->bound());
+        // bind bounds, center update event
+        connect<Geometry::VertexUpdate>(geo, this, [this](const Geometry::VertexUpdate &event) { update(); });
+        connect<Geometry::TransformUpdate>(geo, this, [this](const Geometry::TransformUpdate &event) { update(); });
+        return geo;
     }
 
-protected:
-    std::vector<std::shared_ptr<Primitive>> _primitives;
-    // Utils::Container<std::shared_ptr<Primitive>> _primitives;
-    std::unordered_map<Primitive *, size_t> prim_offset_map;
+    template <typename ColliderT, typename... Args> ColliderT *addCollider(Args &&...args) {
+        return _colliders.addCollider<ColliderT>(std::forward<Args>(args)...);
+    }
+    template <typename GeometryT> void removeGeometry(GeometryT *geometry) {
+        int old_size = _geometries.size();
+        _center = _center * old_size - geometry->center() / (old_size - 1);
+        _geometries.removeGeometry(geometry);
+        /// TODO: update bounds
+        update();
+    }
+    template <typename ColliderT> void removeCollider(ColliderT *cld) { _colliders.removeCollider(cld); }
 
-    std::shared_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
-    bool _colidable;
-    bool _freeze;
+    Geometry::Geometries &geometries() { return _geometries; }
+    Geometry::Colliders3f &colliders() { return _colliders; }
+    const Eigen::Vector3f &center() const { return _center; }
+
+    const Geometry::Geometries &geometries() const { return _geometries; }
+    const Geometry::Colliders3f &colliders() const { return _colliders; }
+
+    void rayIntersection(const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) const override;
+    void regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
+                         std::function<bool(Geometry::ShapeRelation)> filter) const override;
+
+    PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
+
+protected:
+    /// \brief update object center, bounds
+    void update();
+
+    Eigen::Vector3f _center;
+    Geometry::Geometries _geometries;
+    Geometry::Colliders3f _colliders;
+    std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
 };
 
-} // namespace Geometry
+class ObjectGroup : public Geometry::Primitive {
+public:
+    ObjectGroup(std::string name = "") : Geometry::Primitive(std::move(name)) {}
+    const std::unordered_set<std::shared_ptr<Object>> &objects() const { return _objects; }
+    void packIntoGroup(const std::shared_ptr<Object> &obj);
+    void unpackFromGroup(const std::shared_ptr<Object> &obj);
+    void unpack();
+    std::vector<const Geometry::Colliders3f *> colliders() const;
+    PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
 
-CLASS_REFLECTION(Geometry::Object)
+protected:
+    std::unordered_set<std::shared_ptr<Object>> _objects;
+    std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
+};
+
+CLASS_REFLECTION(Object)
 FIELD_BEGIN(Object)
-FIELD(_name, Geometry::Object, PROPERTY("Hint", "Name"))
-FIELD(_colidable, Geometry::Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
-FIELD(_freeze, Geometry::Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
+FIELD(_name, Object, PROPERTY("Hint", "Name"))
+// FIELD(_collidable, Object, PROPERTY("Hint", "Colidable"), PROPERTY("Check Box", false))
+// FIELD(_freeze, Object, PROPERTY("Hint", "Freeze"), PROPERTY("Check Box", false))
 FIELD_END CLASS_REFLECTION_END
 
 // FIELD(transparency, Geometry::Object, PROPERTY("Hint", "Transparency"), PROPERTY("Horizontal Slider", Range(0, 255)))

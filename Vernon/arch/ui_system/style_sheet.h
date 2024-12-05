@@ -1,7 +1,7 @@
 #ifndef STYLE_SHEET_H
 #define STYLE_SHEET_H
 
-#include "geometry/common/boundbox.h"
+#include "geometry/common/bound.hpp"
 #include "render/framebuffer.h"
 
 #include <functional>
@@ -27,7 +27,7 @@ struct Rectangle {
     Rectangle(const Eigen::Vector2f &v_min = Eigen::Vector2f(0_pct, 0_pct),
               const Eigen::Vector2f &v_max = Eigen::Vector2f(100_pct, 100_pct), float round = 0.f)
         : aabb(v_min, v_max), uv_min(Eigen::Vector2f(0, 0)), uv_max(Eigen::Vector2f(1, 1)), rounding(round) {}
-    Geometry::BoundBox2f aabb;
+    Geometry::AxisAlignedBound2f aabb;
     float rounding;
     Eigen::Vector2f uv_min;
     Eigen::Vector2f uv_max;

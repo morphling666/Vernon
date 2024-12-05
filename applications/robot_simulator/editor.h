@@ -19,6 +19,39 @@ class Robot;
 }
 enum RobotSimState { BaseState, InSimState };
 
+class SimulationSystem;
+class SceneSystem : public SystemBase {
+public:
+    SceneSystem(SimulationSystem *input);
+    void fixedUpdate() override;
+    void update() override;
+    Scene *getScene() { return scene.get(); }
+    Render::ShadowMapPass *shadow_pass;
+    Render::ForwardPass *shading_pass;
+
+private:
+    std::unique_ptr<Scene> scene;
+    // Render::ForwardShading *shading_pass;
+    // Render::CascadedShadowMapPass *shadow_pass;
+};
+
+class SimulationSystem : public SystemBase {
+public:
+    SimulationSystem();
+    void setScene(Scene *scene) { _scene = scene; }
+    const std::unordered_map<std::string, Robotics::Robot *> &robots() const { return _robots; }
+    void loadRobotDescriptionFile(const std::string &path);
+    void simulatorBegin();
+    void simulatorStop();
+    void fixedUpdate() override;
+    void update() override;
+
+private:
+    std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
+    std::unordered_map<std::string, Robotics::Robot *> _robots;
+    Scene *_scene;
+};
+
 class RobotSim : public Application {
 public:
     RobotSim();
@@ -38,7 +71,7 @@ public:
 
     /// \brief load basic geometry(Plane, Sphere, Cube, Cone, Cylinder, Curve, Arrow and DoubleArrow) to scene
     /// \param type: basic enum object type
-    void createBasicGeometry(Geometry::BasicObjectType type);
+    void createBasicGeometry(BasicObjectType type);
 
     void clearResource();
     ~RobotSim();
@@ -46,37 +79,39 @@ public:
 private:
     void recursiveBuildHierarchy(PhysicsEngine::Kinematics::Skeleton &skeleton, UIElementHandle parent_node,
                                  const std::string &link);
-    void recursiveBuildHierarchy(const Geometry::Object *obj, const std::shared_ptr<TreeNode> &parent_node);
+    void recursiveBuildHierarchy(const Object *obj, const std::shared_ptr<TreeNode> &parent_node);
     void updateHierarchy();
+    /// \brief base state handler
+    RobotSimState mouseEventHandler(const MouseEvent &event);
+    RobotSimState keyboardEventHandler(const KeyboardEvent &event);
+
+    void selectObject(const Eigen::Vector2f &screen_pos);
+    void addToSelectObject(const Eigen::Vector2f &screen_pos);
+
     void cameraPositionMove(Direction dir);
     void cameraFocusMove(const Eigen::Vector2f &screen_pos);
     void cameraViewScale(const Eigen::Vector2f &delta);
     void cameraRotateByFocus(const Eigen::Vector2f &screen_pos);
+    void openOptionMenu();
+    void closeOptionMenu();
     void simulatorBegin();
     void simulatorEnd();
-    std::unique_ptr<Scene> scene;
 
     std::shared_ptr<Window> visual_window;
     std::shared_ptr<PopupMenu> menu;
     // scene hierarchy tree
     std::shared_ptr<TreeView> treeview;
-    // render pass
-    std::shared_ptr<Render::ForwardShading> shading_pass;
-    std::shared_ptr<Render::CascadedShadowMapPass> shadow_pass;
 
     FiniteStateMachine<RobotSimState> fsm;
-    std::function<void()> default_render;
-    std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
-    std::unordered_map<std::string, std::shared_ptr<Robotics::Robot>> robots;
 
-    float _time_step = 20.0f;
-    float timestamp = 0;
-    bool in_sim = false;
+    SceneSystem *scene_system;
+    SimulationSystem *simulation_system;
+    Scene *scene;
+
     Eigen::Vector2f prev_cursor_pos;
     Eigen::Vector2f cur_cursor_pos;
-    std::chrono::time_point<std::chrono::high_resolution_clock> prev_timestamp;
-    std::optional<std::chrono::time_point<std::chrono::high_resolution_clock>> cur_timestamp;
-    std::string fps_str;
+
+    std::unordered_set<Object *> selected_objects;
 };
 
 } // namespace Vernon

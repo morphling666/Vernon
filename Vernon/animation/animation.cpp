@@ -2,26 +2,16 @@
 #include "utils/transform.hpp"
 #include <algorithm>
 #include <iostream>
-using namespace std;
 using namespace Eigen;
 
 namespace Vernon {
 
-Animation::Animation() { interval = 1000.0 / 30; }
+SkinAnimation::SkinAnimation() : SystemBase() {}
 
-void Animation::setFrame(float frame) { interval = 1000.0 / frame; }
+void SkinAnimation::loadSkeleton(std::vector<std::unique_ptr<Skeleton>> &skeleton) { skeletons = std::move(skeleton); }
 
-void Animation::update(float time_stamp) {}
-
-void Animation::reset() {}
-
-Animation::~Animation() {}
-
-SkinAnimation::SkinAnimation() { interval = 1000.0 / 30; }
-
-void SkinAnimation::loadSkeleton(vector<unique_ptr<Skeleton>> &skeleton) { skeletons = std::move(skeleton); }
-
-void SkinAnimation::loadSkinAnimation(vector<KeyFrame> &keyFrame, vector<unordered_map<int, Joint *>> &joint) {
+void SkinAnimation::loadSkinAnimation(std::vector<KeyFrame> &keyFrame,
+                                      std::vector<std::unordered_map<int, Joint *>> &joint) {
     keyFrames = keyFrame;
     joints = joint;
 }
@@ -30,11 +20,11 @@ Eigen::Matrix4f interpolationTransform(InterpolationType i_type, TransformType t
                                        float next_fs, VectorXf &prev_trans, VectorXf &next_trans) {
     Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
     switch (i_type) {
-    case LINEAR: {
+    case InterpolationType::Linear: {
         float interpolationValue = 0;
         if (abs(next_fs - prev_fs) > 1e-4)
             interpolationValue = (cur_fs - prev_fs) / (next_fs - prev_fs);
-        if (t_type == ROTATION) {
+        if (t_type == TransformType::Rotation) {
             Quaternionf prev_qua(prev_trans.w(), prev_trans.x(), prev_trans.y(), prev_trans.z());
             Quaternionf next_qua(next_trans.w(), next_trans.x(), next_trans.y(), next_trans.z());
             Quaternionf res = prev_qua.slerp(interpolationValue, next_qua);
@@ -49,7 +39,7 @@ Eigen::Matrix4f interpolationTransform(InterpolationType i_type, TransformType t
             // printMatrix(transform);
         } else {
             Vector3f res = prev_trans + interpolationValue * (next_trans - prev_trans);
-            if (t_type == SCALE) {
+            if (t_type == TransformType::Scale) {
                 transform = Utils::scale(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
             } else {
                 transform = Utils::translate(transform, Eigen::Vector3f(res.x(), res.y(), res.z()));
@@ -57,12 +47,20 @@ Eigen::Matrix4f interpolationTransform(InterpolationType i_type, TransformType t
         }
         break;
     }
-    case STEP:
+    case InterpolationType::Step:
         break;
-    case CUBICSPLINE:
+    case InterpolationType::CubicSpline:
         break;
     }
     return transform;
+}
+
+void SkinAnimation::fixedUpdate() {}
+
+void SkinAnimation::update() {
+    /// TODO: get elapse time and update animation
+    // float elapsed_time = _graph->elapsedTime();
+    // update(elapsed_time);
 }
 
 void SkinAnimation::update(float time_stamp) {
@@ -76,32 +74,29 @@ void SkinAnimation::update(float time_stamp) {
             pos = timeStamp_size - 1;
         float prev_ts = keyFrames[i].timeStamp[pos];
         VectorXf prev_trans = keyFrames[i].transform[pos];
-        //        cout<<"type="<<keyFrames[i].type<<",node="<<keyFrames[i].node<<endl;
-        //        cout<<"prev ts="<<prev_ts<<", prev trans="<<prev_trans<<endl;
+        // std::cout<<"type="<<keyFrames[i].type<<",node="<<keyFrames[i].node<<std::endl;
+        // std::cout<<"prev ts="<<prev_ts<<", prev trans="<<prev_trans<<std::endl;
         float next_ts = prev_ts;
         VectorXf next_trans = prev_trans;
         if (pos + 1 < timeStamp_size) {
             next_ts = keyFrames[i].timeStamp[pos + 1];
             next_trans = keyFrames[i].transform[pos + 1];
-            // cout<<"next ts="<<next_ts<<",next trans="<<next_trans<<endl;
+            // std::cout<<"next ts="<<next_ts<<",next trans="<<next_trans<<std::endl;
         }
         Eigen::Matrix4f transform = interpolationTransform(keyFrames[i].interpolation, keyFrames[i].type, time_stamp,
                                                            prev_ts, next_ts, prev_trans, next_trans);
 
         for (int j = 0; j < skin_size; ++j) {
             joints[j][keyFrames[i].node]->setTransform(transform, keyFrames[i].type);
-            // cout<<"joint="<<j<<", node="<<keyFrames[i].node<<endl;
+            // std::cout<<"joint="<<j<<", node="<<keyFrames[i].node<<std::endl;
             break;
         }
     }
     for (int i = 0; i < skin_size; ++i) {
         for (auto it = joints[i].begin(); it != joints[i].end(); ++it) {
             it->second->jointMatrix = it->second->calcJointMatrix() * it->second->invBindMatrix;
-            //            cout<<"invbind mat"<<endl;
-            //            printMatrix(it->second->invBindMatrix);
-            // cout<<"joint mat"<<endl;
-            // printMatrix(it->second->jointMatrix);
-            // cout << endl;
+            // std::cout<<"invbind mat:"<<it->second->invBindMatrix<<std::endl;
+            // std::cout<<"joint mat:"<<it->second->jointMatrix <<std::endl;
         }
     }
 }

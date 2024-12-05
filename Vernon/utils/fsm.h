@@ -1,19 +1,13 @@
 #ifndef FINITE_STATE_MACHINE
 #define FINITE_STATE_MACHINE
 
+#include "common.hpp"
+
 #include <any>
 #include <functional>
 #include <unordered_map>
 
 namespace Vernon {
-
-struct EnumClassHash {
-    template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
-};
-
-struct Event {
-    uint64_t encoding;
-};
 
 template <typename StateType> struct Transition {
     Transition() {}

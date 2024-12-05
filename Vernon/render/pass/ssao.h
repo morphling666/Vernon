@@ -9,14 +9,15 @@ namespace Render {
 /// \brief screen-space ambient occlution
 class SSAOPass : public RenderPass {
 public:
-    SSAOPass(const std::shared_ptr<GeometryPass> &gpass);
+    SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass);
     void resize(int width, int height);
-    void render(Scene *scene);
+    void render() override;
     const Texture2D &ssaoTexture() const { return ssao_fb.texture(GL_COLOR_ATTACHMENT0); }
     const Texture2D &ssaoBlurTexture() const { return ssao_blur_fb.texture(GL_COLOR_ATTACHMENT0); }
 
 protected:
     std::shared_ptr<GeometryPass> geometry_pass;
+    RenderContext *context;
     size_t ssao_sample_num;
     size_t noise_sample_num;
     FrameBuffer ssao_fb;

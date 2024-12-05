@@ -3,7 +3,7 @@
 
 #include "geometry/primitive.h"
 #include "skin.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {
@@ -13,7 +13,7 @@ struct HalfEdgeFace;
 
 struct HalfEdgeEdge {
     HalfEdgeEdge(HalfEdgeVertex *vert);
-    std::vector<HalfEdgeVertex *> getVertices();
+    std::vector<HalfEdgeVertex *> getVertices() const;
     HalfEdgeVertex *vertex;
     HalfEdgeEdge *pair;
     HalfEdgeEdge *next;
@@ -24,7 +24,7 @@ struct HalfEdgeEdge {
 
 struct MeshEdge : public Primitive {
     MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2);
-    std::vector<HalfEdgeVertex *> getVertices();
+    std::vector<HalfEdgeVertex *> getVertices() const;
     static uint64_t getEdgeId(int u, int v) {
         if (u < v)
             return static_cast<uint64_t>(u) << 32 | static_cast<uint64_t>(v);
@@ -50,15 +50,16 @@ class PolygonMesh;
 
 struct HalfEdgeFace : public Primitive {
     HalfEdgeFace(int index, HalfEdgeEdge *e);
-    std::vector<HalfEdgeVertex *> getVertices();
-    std::vector<HalfEdgeEdge *> getEdges();
+    std::vector<HalfEdgeVertex *> getVertices() const;
+    std::vector<HalfEdgeEdge *> getEdges() const;
     std::vector<std::vector<int>> triangle_index;
     HalfEdgeEdge *edge;
     Eigen::Vector3f normal;
+    Eigen::Vector3f center;
     int face_id;
-    void rayIntersection(const Geometry::Ray3f &ray, Geometry::Intersection &intersection) override;
-    void regionSelection(ViewField &region, SurfaceRelation &relation,
-                         std::function<bool(SurfaceRelationType)> filter) override;
+    void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const override;
+    void regionSelection(Frustum3f &region, ShapeRelationResult &relation,
+                         std::function<bool(ShapeRelation)> filter) const override;
 
 protected:
     void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
@@ -86,6 +87,41 @@ protected:
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;
     void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, const Utils::Frame3f &ref_frame) override;
+};
+
+/// intersection detail in vertex, edge and face
+struct VertexRayIntersection : public PrimitiveRayIntersection {
+    VertexRayIntersection() : PrimitiveRayIntersection(), vertex_id(-1) {}
+    VertexRayIntersection(bool hit_, float step) : PrimitiveRayIntersection(hit_, step), vertex_id(-1) {}
+    int vertex_id;
+};
+
+struct EdgeRayIntersection : public PrimitiveRayIntersection {
+    EdgeRayIntersection() : PrimitiveRayIntersection(), edge_id(0) {}
+    EdgeRayIntersection(bool hit_, float step) : PrimitiveRayIntersection(hit_, step), edge_id(0) {}
+    uint64_t edge_id;
+};
+
+struct FaceRayIntersection : public PrimitiveRayIntersection {
+    FaceRayIntersection() : PrimitiveRayIntersection(), face_id(-1) {}
+    FaceRayIntersection(bool hit_, float step) : PrimitiveRayIntersection(hit_, step), face_id(-1) {}
+    int face_id;
+};
+
+/// relation detail in vertex, edge and face
+struct FaceRelationResult : public PrimitiveRelationResult {
+    FaceRelationResult() : PrimitiveRelationResult() {}
+    std::vector<int> face_id;
+};
+
+struct EdgeRelationResult : public PrimitiveRelationResult {
+    EdgeRelationResult() : PrimitiveRelationResult() {}
+    std::vector<uint64_t> edge_id;
+};
+
+struct VertexRelationResult : public PrimitiveRelationResult {
+    VertexRelationResult() : PrimitiveRelationResult() {}
+    std::vector<int> vertex_id;
 };
 
 } // namespace Geometry

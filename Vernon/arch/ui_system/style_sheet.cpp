@@ -77,19 +77,19 @@ Rectangle Painter::calcGlobalRectSize(const Rectangle &rect) const {
     case SizePolicy::Relative: {
         Eigen::Vector2f min_vertex = global_pos + rect.aabb.minVertex().cwiseProduct(size);
         Eigen::Vector2f max_vertex = min_vertex + rel_size.cwiseProduct(size);
-        ui_rect.aabb.buildBox(min_vertex, max_vertex);
+        ui_rect.aabb.buildBound(min_vertex, max_vertex);
         break;
     }
     case SizePolicy::Fixed: {
         Eigen::Vector2f min_vertex = global_pos + rect.aabb.minVertex();
         Eigen::Vector2f max_vertex = min_vertex + rel_size;
-        ui_rect.aabb.buildBox(min_vertex, max_vertex);
+        ui_rect.aabb.buildBound(min_vertex, max_vertex);
         break;
     }
     case SizePolicy::Expand: {
         Eigen::Vector2f min_vertex = global_pos;
         Eigen::Vector2f max_vertex = min_vertex + size;
-        ui_rect.aabb.buildBox(min_vertex, max_vertex);
+        ui_rect.aabb.buildBound(min_vertex, max_vertex);
         break;
     }
     default:

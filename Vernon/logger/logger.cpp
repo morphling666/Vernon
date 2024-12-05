@@ -6,11 +6,12 @@
 namespace Vernon {
 
 Logger::Logger(const std::string_view &name)
-    : logger_name(name), level(VERNON_WARNING), message_format(LOGGING_MESSAGE), stream_type(STANDARD_OUT) {}
+    : logger_name(name), level(LoggerLevel::Warning), message_format(MessageLog),
+      stream_type(LoggerStreamType::StandardOut) {}
 
 void Logger::setStream(LoggerStreamType type, const std::string &filename) {
     stream_type = type;
-    if (type == USER_FILE) {
+    if (type == LoggerStreamType::UserFile) {
         if (file_path.has_value()) {
             if (log_file.is_open() && file_path.value() != filename) {
                 log_file.close();
@@ -23,15 +24,16 @@ void Logger::setStream(LoggerStreamType type, const std::string &filename) {
 
 std::ostream &Logger::getStream() {
     switch (stream_type) {
-    case STANDARD_OUT:
+    case LoggerStreamType::StandardOut:
         return std::cout;
-    case STANDARD_ERR:
+    case LoggerStreamType::StandardErr:
         return std::cerr;
-    case USER_FILE:
+    case LoggerStreamType::UserFile:
         return log_file.is_open() ? log_file : std::cout;
     default:
-        return std::cout;
+        break;
     }
+    return std::cout;
 }
 
 // cpp reference example of std::strftime
@@ -70,29 +72,31 @@ std::string Logger::getCurrentTimeString() {
 }
 
 std::string Logger::getLoggingLevelString() {
-    std::string level_str = " [UNKNOW]: ";
+    std::string level_str = " [UNKNOWN]: ";
     switch (level) {
-    case VERNON_DEBUG:
+    case LoggerLevel::Debug:
         level_str = " [DEBUG]: ";
         break;
-    case VERNON_INFO:
+    case LoggerLevel::Info:
         level_str = " [INFO]: ";
         break;
-    case VERNON_WARNING:
+    case LoggerLevel::Warning:
         level_str = " [WARNING]: ";
         break;
-    case VERNON_ERROR:
+    case LoggerLevel::Error:
         level_str = " [ERROR]: ";
         break;
-    case VERNON_FATAL:
+    case LoggerLevel::Fatal:
         level_str = " [FATAL]: ";
+        break;
+    default:
         break;
     }
     return level_str;
 }
 
 Logger::~Logger() {
-    if (stream_type == USER_FILE && log_file.is_open())
+    if (stream_type == LoggerStreamType::UserFile && log_file.is_open())
         log_file.close();
 }
 
