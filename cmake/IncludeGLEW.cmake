@@ -21,7 +21,7 @@ macro(include_glew)
         GIT_REPOSITORY ${GLEW_REPOSITORY}
         GIT_TAG        ${GLEW_REVISION}  # Specify a version or tag
     )
-    FetchContent_MakeAvailable(glfw)
+    FetchContent_MakeAvailable(glew)
     # FetchContent_GetProperties(glew)
     # if(NOT glew_POPULATED)
     #   FetchContent_Populate(glew)
