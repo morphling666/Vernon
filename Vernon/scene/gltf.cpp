@@ -727,15 +727,15 @@ void GLTF::jsonParser(std::string &filename, Json::Value &root) {
                 if (samplers[j].isMember("output")) {
                     as.output = stoi(samplers[j]["output"].asString());
                 }
-                as.interpolation = LINEAR;
+                as.interpolation = InterpolationType::Linear;
                 if (samplers[j].isMember("interpolation")) {
                     string interpolation = samplers[j]["interpolation"].asString();
                     if (interpolation == "LINEAR")
-                        as.interpolation = LINEAR;
+                        as.interpolation = InterpolationType::Linear;
                     else if (interpolation == "CUBICSPLINE")
-                        as.interpolation = CUBICSPLINE;
+                        as.interpolation = InterpolationType::CubicSpline;
                     else if (interpolation == "STEP")
-                        as.interpolation = STEP;
+                        as.interpolation = InterpolationType::Step;
                 }
                 ga.samplers.emplace_back(as);
             }
@@ -801,7 +801,7 @@ void GLTF::loadGLTF(std::string &filename) {
     jsonParser(filename, root);
 }
 
-void GLTF::fillPositionData(int pos_idx, std::shared_ptr<Geometry::PolygonMesh> &obj, int primitive_id) {
+void GLTF::fillPositionData(int pos_idx, Geometry::PolygonMesh *mesh, int primitive_id) {
     int pos_buffer_view = gltfAccessor[pos_idx].bufferView;
     int pos_buffer = gltfBufferView[pos_buffer_view].buffer;
     int pos_byte_stride = gltfBufferView[pos_buffer_view].byteStride;
@@ -819,13 +819,13 @@ void GLTF::fillPositionData(int pos_idx, std::shared_ptr<Geometry::PolygonMesh> 
     for (int l = 0; l < gltfAccessor[pos_idx].count; ++l) {
         assert(gltfAccessor[pos_idx].type == VEC3);
         Vector3f position(pos_data[0], pos_data[1], pos_data[2]);
-        obj->addVertex(vert_idx++, position, mesh_group_name);
+        mesh->addVertex(vert_idx++, position, mesh_group_name);
         pos_data += stride;
     }
     cout << "total vert=" << vert_idx << endl;
 }
 
-void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<Geometry::PolygonMesh> &obj, int primitive_id) {
+void GLTF::fillFaceIndex(int indices_idx, Geometry::PolygonMesh *mesh, int primitive_id) {
     int indices_buffer_view = gltfAccessor[indices_idx].bufferView;
     int indices_buffer = gltfBufferView[indices_buffer_view].buffer;
     int indices_byte_stride = gltfBufferView[indices_buffer_view].byteStride;
@@ -846,7 +846,7 @@ void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<Geometry::PolygonMesh>
                 vert[0] = indices_data[0];
                 vert[1] = indices_data[1];
                 vert[2] = indices_data[2];
-                if (!obj->addFace(face_idx, vert, mesh_group_name)) {
+                if (!mesh->addFace(face_idx, vert, mesh_group_name)) {
                     ++face_idx;
                 }
                 indices_data += stride;
@@ -866,7 +866,7 @@ void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<Geometry::PolygonMesh>
                 vert[1] = indices_data[1];
                 vert[2] = indices_data[2];
                 // cout<<vert[0]<<" "<<vert[1]<<" "<<vert[2]<<endl;
-                if (!obj->addFace(face_idx, vert, mesh_group_name)) {
+                if (!mesh->addFace(face_idx, vert, mesh_group_name)) {
                     ++face_idx;
                 }
                 indices_data += stride;
@@ -879,7 +879,7 @@ void GLTF::fillFaceIndex(int indices_idx, std::shared_ptr<Geometry::PolygonMesh>
     }
 }
 
-void GLTF::fillTexCoordData(vector<int> &tex_indices, std::shared_ptr<Geometry::PolygonMesh> &obj) {
+void GLTF::fillTexCoordData(vector<int> &tex_indices, Geometry::PolygonMesh *mesh) {
     if (!tex_indices.size())
         return;
     for (auto &tex_idx : tex_indices) {
@@ -896,14 +896,14 @@ void GLTF::fillTexCoordData(vector<int> &tex_indices, std::shared_ptr<Geometry::
         for (int l = 0; l < gltfAccessor[tex_idx].count; ++l) {
             if (gltfAccessor[tex_idx].type == VEC2) {
                 Vector2f tex(tex_data[0], tex_data[1]);
-                obj->setVertexTextureCoord(vert_idx++, tex);
+                mesh->setVertexTextureCoord(vert_idx++, tex);
                 tex_data += stride;
             }
         }
     }
 }
 
-void GLTF::fillNormalData(int norm_idx, std::shared_ptr<Geometry::PolygonMesh> &obj) {
+void GLTF::fillNormalData(int norm_idx, Geometry::PolygonMesh *mesh) {
     if (norm_idx == -1)
         return;
     int norm_buffer_view = gltfAccessor[norm_idx].bufferView;
@@ -919,13 +919,13 @@ void GLTF::fillNormalData(int norm_idx, std::shared_ptr<Geometry::PolygonMesh> &
     for (int l = 0; l < gltfAccessor[norm_idx].count; ++l) {
         if (gltfAccessor[norm_idx].type == VEC3) {
             Vector3f norm(norm_data[0], norm_data[1], norm_data[2]);
-            obj->setVertexNormal(vert_idx++, norm);
+            mesh->setVertexNormal(vert_idx++, norm);
             norm_data += stride;
         }
     }
 }
 
-void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, std::shared_ptr<Geometry::PolygonMesh> &obj) {
+void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, Geometry::PolygonMesh *mesh) {
     if (!joint_indices.size())
         return;
     for (auto &joint_idx : joint_indices) {
@@ -974,7 +974,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, std::shared_p
                     mesh_joint.emplace_back(tmp);
                 }
                 // cout<<"gltf vert="<<vert_idx<<endl;
-                obj->setVertexJoint(vert_idx++, mesh_joint);
+                mesh->setVertexJoint(vert_idx++, mesh_joint);
             }
         } else {
             cout << "joint type=" << gltfAccessor[joint_idx].componentType << endl;
@@ -982,7 +982,7 @@ void GLTF::fillJointData(vector<int> &joint_indices, int skin_idx, std::shared_p
     }
 }
 
-void GLTF::fillWeightData(vector<int> &weight_indices, std::shared_ptr<Geometry::PolygonMesh> &obj) {
+void GLTF::fillWeightData(vector<int> &weight_indices, Geometry::PolygonMesh *mesh) {
     if (!weight_indices.size())
         return;
     for (auto &weight_idx : weight_indices) {
@@ -1020,7 +1020,7 @@ void GLTF::fillWeightData(vector<int> &weight_indices, std::shared_ptr<Geometry:
                 if (weight_stride != -1)
                     stride = weight_stride / sizeof(float);
                 weight_data += stride;
-                obj->setVertexWeight(vert_idx++, weights);
+                mesh->setVertexWeight(vert_idx++, weights);
             }
         } else {
             cout << "weight type=" << gltfAccessor[weight_idx].componentType << endl;
@@ -1147,7 +1147,9 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
     transform = parent_trans * transform * translation * rotation * scale;
     if (!node_size) {
         if (node.mesh_index != -1) {
-            std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>();
+            // std::shared_ptr<Geometry::PolygonMesh> obj = std::make_shared<Geometry::PolygonMesh>();
+            std::shared_ptr<Object> obj = std::make_shared<Object>();
+            Geometry::PolygonMesh *mesh = obj->addGeometry<Geometry::PolygonMesh>();
             int mesh_idx = node.mesh_index;
             int skin_idx = node.skin;
             fillSkinData(skin_idx);
@@ -1159,21 +1161,21 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
                 int material_idx = gltfMesh[mesh_idx].primitives[k].material;
                 // position data fill
                 cout << "pos data" << endl;
-                fillPositionData(pos_idx, obj, k);
+                fillPositionData(pos_idx, mesh, k);
                 // face index fill
                 cout << "face data"
                      << ", index=" << indices_idx << endl;
-                fillFaceIndex(indices_idx, obj, k);
+                fillFaceIndex(indices_idx, mesh, k);
                 // tex coord data fill
                 cout << "tex data" << endl;
-                fillTexCoordData(gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD, obj);
+                fillTexCoordData(gltfMesh[mesh_idx].primitives[k].attributes.TEXCOORD, mesh);
                 // normal data fill
                 cout << "normal data" << endl;
-                fillNormalData(norm_idx, obj);
+                fillNormalData(norm_idx, mesh);
                 cout << "joint data" << endl;
-                fillJointData(gltfMesh[mesh_idx].primitives[k].attributes.JOINTS, skin_idx, obj);
+                fillJointData(gltfMesh[mesh_idx].primitives[k].attributes.JOINTS, skin_idx, mesh);
                 cout << "weight data" << endl;
-                fillWeightData(gltfMesh[mesh_idx].primitives[k].attributes.WEIGHTS, obj);
+                fillWeightData(gltfMesh[mesh_idx].primitives[k].attributes.WEIGHTS, mesh);
                 // material data fill
                 cout << "material data" << endl;
                 if (material_idx != -1) {
@@ -1181,7 +1183,7 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
                     if (materialIndexToId.count(material_idx)) {
                         // material already exist
                         Render::MaterialId id = materialIndexToId[material_idx];
-                        obj->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
+                        mesh->applyMaterial(assets_manager.getMaterialById(id), mesh_group_name);
                     } else {
                         int norm_tex_id = gltfMaterial[material_idx].normalTexture.index;
                         int base_color_id = gltfMaterial[material_idx].pbrMetallicRoughness.baseColorTexture.index;
@@ -1278,17 +1280,17 @@ void GLTF::recursiveGLTFNodeHandle(Scene *sc, GLTFNode &node, Eigen::Matrix4f &p
                             }
                         }
                         materialIndexToId[material_idx] = assets_manager.registerMaterial(pbr_material);
-                        obj->applyMaterial(pbr_material, mesh_group_name);
+                        mesh->applyMaterial(pbr_material, mesh_group_name);
                     }
                 }
             }
-            for (auto it = obj->getVertices().begin(); it != obj->getVertices().end(); ++it) {
+            for (auto it = mesh->getVertices().begin(); it != mesh->getVertices().end(); ++it) {
                 Eigen::Vector4f tmp(it->second->position.x(), it->second->position.y(), it->second->position.z(), 1.0);
                 tmp = transform * tmp;
                 it->second->position = tmp.head<3>();
             }
-            obj->meshFinalized();
-            sc->addObject(std::make_shared<Geometry::Object>(obj));
+            mesh->meshFinalized();
+            sc->addObject(obj);
         }
     } else {
         for (int i = 0; i < node_size; ++i) {
@@ -1387,11 +1389,11 @@ void GLTF::addToScene(Scene *sc) {
             gltfKeyFrame[sampler_idx].node = node_idx;
             timestamp = gltfKeyFrame[sampler_idx].timeStamp;
             if (path == "translation") {
-                gltfKeyFrame[sampler_idx].type = TRANSLATION;
+                gltfKeyFrame[sampler_idx].type = TransformType::Translation;
             } else if (path == "scale") {
-                gltfKeyFrame[sampler_idx].type = SCALE;
+                gltfKeyFrame[sampler_idx].type = TransformType::Scale;
             } else if (path == "rotation") {
-                gltfKeyFrame[sampler_idx].type = ROTATION;
+                gltfKeyFrame[sampler_idx].type = TransformType::Rotation;
             }
             // int k = timestamp.size();
             // for(int dd = 0; dd < k; ++dd) {

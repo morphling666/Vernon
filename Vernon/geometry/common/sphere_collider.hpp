@@ -8,10 +8,12 @@ namespace Vernon {
 namespace Geometry {
 
 /// \brief oriented bounding box
-template <typename T, int DIM> class SphereCollider : public BoundTrait<T, DIM>, public Sphere<T, DIM> {
+template <typename T, int DIM> class SphereCollider : public Sphere<T, DIM>, public ShapeTrait<T, DIM> {
 public:
     SphereCollider(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
-        : BoundTrait<T, DIM>(), Sphere<T, DIM>(radius, std::move(center)) {
+        : Sphere<T, DIM>(radius, std::move(center)), ShapeTrait<T, DIM>() {
+        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Sphere<T, DIM>::_center);
+
         buildBounds();
     }
 
@@ -58,48 +60,46 @@ public:
         // add aabb bound
         Eigen::Vector<T, DIM> min_v = Sphere<T, DIM>::_center - Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
         Eigen::Vector<T, DIM> max_v = Sphere<T, DIM>::_center + Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
-        BoundTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
-        BoundTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius,
-                                                                          Sphere<T, DIM>::_center);
+        _bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius, Sphere<T, DIM>::_center);
     }
-};
-
-/// \brief support 3d transform
-template <typename T> class SphereCollider3 : public SphereCollider<T, 3>, public Utils::Transform3<T> {
-public:
-    SphereCollider3(T radius, Eigen::Vector3<T> center = Eigen::Vector3<T>::Zero())
-        : SphereCollider<T, 3>(radius, std::move(center)), Utils::Transform3<T>() {
-        Utils::Transform3<T>::_frame = Utils::Frame3<T>(SphereCollider<T, 3>::_center);
-    }
+    Bounds<T, DIM> &bound() { return _bounds; }
+    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
-    void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
-        SphereCollider<T, 3>::_center += world_offset;
-        SphereCollider<T, 3>::buildBounds();
+    // transform function
+    void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
+        Sphere<T, DIM>::_center += world_offset;
+        buildBounds();
     }
-    void scaleInRefFrameImpl(const Eigen::Vector3<T> &scale_factor, const Utils::Frame3<T> &ref_frame) override {
+    void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor,
+                             const Utils::Frame<T, DIM> &ref_frame) override {
         // scale should be same, if not, it will never be capsule
         T factor = scale_factor.norm();
-        Eigen::Vector3<T> local_center = factor * ref_frame.mapFromWorldToLocalPosition(SphereCollider<T, 3>::_center);
+        Eigen::Vector<T, DIM> local_center = factor * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::_center);
 
-        SphereCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
-        SphereCollider<T, 3>::_radius *= factor;
-        SphereCollider<T, 3>::buildBounds();
+        Sphere<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        Sphere<T, DIM>::_radius *= factor;
+        buildBounds();
     }
-    void rotateInRefFrameImpl(const Eigen::Matrix3<T> &rotation, const Utils::Frame3<T> &ref_frame) override {
-        Eigen::Vector3<T> local_center =
-            rotation * ref_frame.mapFromWorldToLocalPosition(SphereCollider<T, 3>::_center);
+    void rotateInRefFrameImpl(const Eigen::Matrix<T, DIM, DIM> &rotation,
+                              const Utils::Frame<T, DIM> &ref_frame) override {
+        Eigen::Vector<T, DIM> local_center = rotation * ref_frame.mapFromWorldToLocalPosition(Sphere<T, DIM>::_center);
 
-        SphereCollider<T, 3>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
-        SphereCollider<T, 3>::buildBounds();
+        Sphere<T, DIM>::_center = ref_frame.mapFromLocalToWorldPosition(local_center);
+        buildBounds();
     }
-    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix4<T> &trans,
-                                            const Utils::Frame3<T> &ref_frame) override {
-        // no implement because maybe lead to no more sphere
+    void homogeneousTransformInRefFrameImpl(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
+                                            const Utils::Frame<T, DIM> &ref_frame) override {
+        // no implement because maybe lead to no more capsule
     }
+
+    Bounds<T, DIM> _bounds;
 };
+
+template <typename T> using SphereCollider3 = SphereCollider<T, 3>;
 
 using SphereCollider3f = SphereCollider3<float>;
 using SphereCollider3d = SphereCollider3<double>;

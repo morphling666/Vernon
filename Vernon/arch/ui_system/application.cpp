@@ -132,11 +132,18 @@ void Application::run() {
 
         ImGui::Render();
 
+        bool first_time = !cur_timestamp.has_value();
+        if (!first_time) {
+            prev_timestamp = cur_timestamp.value();
+        }
+        cur_timestamp = std::chrono::high_resolution_clock::now();
+        if (!first_time) {
+            _fps = (1s / (cur_timestamp.value() - prev_timestamp));
+        }
         VernonOpenGLBackend.glClearColor(0.4f, 0.4f, 0.4f, 1.0f);
         VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        if (present_pass) {
-            present_pass();
-        }
+        system_graph.execute();
+
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         ImGuiIO &io = ImGui::GetIO();
         _dpi.x() = io.DisplayFramebufferScale.x;

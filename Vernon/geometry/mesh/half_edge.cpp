@@ -13,10 +13,8 @@ HalfEdgeVertex::HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMes
     isBoundary = false;
     tex.setZero();
     normal.setZero();
-    _centroid = position;
     _frame.origin() = pos;
     _name = Utils::format("vertex_{}", index);
-    primitive_type = POINT;
 }
 
 void HalfEdgeVertex::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
@@ -54,7 +52,7 @@ HalfEdgeEdge::HalfEdgeEdge(HalfEdgeVertex *vert) {
     isBoundary = false;
 }
 
-std::vector<HalfEdgeVertex *> HalfEdgeEdge::getVertices() {
+std::vector<HalfEdgeVertex *> HalfEdgeEdge::getVertices() const {
     std::vector<HalfEdgeVertex *> vertices(2, nullptr);
     vertices[0] = vertex;
     vertices[1] = pair->vertex;
@@ -70,13 +68,9 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive() {
         edge_id = static_cast<uint64_t>(u) << 32 | static_cast<uint64_t>(v);
     else
         edge_id = static_cast<uint64_t>(v) << 32 | static_cast<uint64_t>(u);
-    _centroid.setZero();
-    _centroid += e1->vertex->position;
-    _centroid += e2->vertex->position;
-    _centroid /= 2.0;
-    _frame.origin() = _centroid;
+
+    _frame.origin() = (e1->vertex->position + e2->vertex->position) / 2.0;
     _name = Utils::format("edge_{}_{}", u, v);
-    primitive_type = EDGE;
 }
 
 void MeshEdge::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
@@ -121,14 +115,13 @@ void MeshEdge::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &trans, 
     parent->meshUpdate();
 }
 
-std::vector<HalfEdgeVertex *> MeshEdge::getVertices() { return positive_edge->getVertices(); }
+std::vector<HalfEdgeVertex *> MeshEdge::getVertices() const { return positive_edge->getVertices(); }
 
 HalfEdgeFace::HalfEdgeFace(int index, HalfEdgeEdge *e) : Primitive(), edge(e), face_id(index) {
     _name = Utils::format("face_{}", index);
-    primitive_type = FACE;
 }
 
-std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() {
+std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() const {
     std::vector<HalfEdgeVertex *> vertices;
     HalfEdgeEdge *tmp_edge = edge;
     do {
@@ -138,7 +131,7 @@ std::vector<HalfEdgeVertex *> HalfEdgeFace::getVertices() {
     return vertices;
 }
 
-std::vector<HalfEdgeEdge *> HalfEdgeFace::getEdges() {
+std::vector<HalfEdgeEdge *> HalfEdgeFace::getEdges() const {
     std::vector<HalfEdgeEdge *> edges;
     HalfEdgeEdge *tmp_edge = edge;
     do {
@@ -191,8 +184,8 @@ void HalfEdgeFace::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &tra
     parent->meshUpdate();
 }
 
-void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::Intersection &intersection) {
-    MeshFaceIntersection mesh_inter;
+void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::RayIntersectionf &intersection) const {
+    FaceRayIntersection mesh_inter;
     mesh_inter.t = std::numeric_limits<float>::max();
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     int face_vertex_size = vertices.size();
@@ -202,13 +195,13 @@ void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::Interse
         Eigen::Vector3f v2 = vertices[i + 1]->position;
         Eigen::Vector3f e1 = v1 - v0;
         Eigen::Vector3f e2 = v2 - v0;
-        Eigen::Vector3f P = ray.direction.cross(e2);
+        Eigen::Vector3f P = ray.direction().cross(e2);
         Eigen::Vector3f T;
         float det = P.dot(e1);
         if (det > 0)
-            T = ray.position - v0;
+            T = ray.position() - v0;
         else {
-            T = v0 - ray.position;
+            T = v0 - ray.position();
             det = -det;
         }
         if (det < 1e-10) {
@@ -219,7 +212,7 @@ void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::Interse
         if (u < 0.0 || u > det)
             continue;
         Eigen::Vector3f Q = T.cross(e1);
-        float v = ray.direction.dot(Q);
+        float v = ray.direction().dot(Q);
         // cout<<"v = "<<u<<endl;
         if (v < 0.0 || u + v > det)
             continue;
@@ -233,56 +226,56 @@ void HalfEdgeFace::rayIntersection(const Geometry::Ray3f &ray, Geometry::Interse
             break;
         }
     }
-    static_cast<MeshFaceIntersection &>(intersection) = mesh_inter;
+    static_cast<FaceRayIntersection &>(intersection) = mesh_inter;
 }
 
-void HalfEdgeFace::regionSelection(ViewField &region, SurfaceRelation &relation,
-                                   std::function<bool(SurfaceRelationType)> filter) {
+void HalfEdgeFace::regionSelection(Frustum3f &region, ShapeRelationResult &relation,
+                                   std::function<bool(ShapeRelation)> filter) const {
     std::vector<HalfEdgeVertex *> vertices = getVertices();
     std::vector<HalfEdgeEdge *> edges = getEdges();
     int face_vertex_size = vertices.size();
     int edge_size = edges.size();
     // std::vector<SurfaceRelationType> vertex_rel(face_vertex_size, BELOW);
-    std::unordered_map<int, SurfaceRelationType> vertex_rel;
-    SurfaceRelationType face_rel = BELOW;
+    std::unordered_map<int, ShapeRelation> vertex_rel;
+    ShapeRelation face_rel = ShapeRelation::Contain;
     for (int i = 0; i < face_vertex_size; ++i) {
-        SurfaceRelationType tmp = region.checkCollision(vertices[i]->position);
+        ShapeRelation tmp = region.checkRelation(vertices[i]->position);
         vertex_rel[vertices[i]->vertex_id] = tmp;
-        if (tmp != BELOW) {
-            face_rel = INTERSECT;
+        if (tmp != ShapeRelation::Contain) {
+            face_rel = ShapeRelation::Intersect;
         }
     }
-    if (relation.type == OBJECT_RELATION) {
-        if (filter(face_rel)) {
-            static_cast<SurfaceObjectRelation &>(relation).relation.emplace_back(face_rel);
-        }
-    } else if (relation.type == MESHFACE_RELATION) {
+    if (auto fr = dynamic_cast<FaceRelationResult *>(&relation)) {
         // VLogging.getLogger("geometry").VWarning("face_id={}, relation={}", face_id, face_rel);
         if (filter(face_rel)) {
-            static_cast<SurfaceFaceRelation &>(relation).relation.emplace_back(face_rel);
-            static_cast<SurfaceFaceRelation &>(relation).face_id.emplace_back(face_id);
+            fr->relation.emplace_back(face_rel);
+            fr->face_id.emplace_back(face_id);
         }
-    } else if (relation.type == MESHEDGE_RELATION) {
+    } else if (auto er = dynamic_cast<EdgeRelationResult *>(&relation)) {
         for (int i = 0; i < edge_size; ++i) {
             int u = edges[i]->vertex->vertex_id;
             int v = edges[i]->pair->vertex->vertex_id;
-            SurfaceRelationType edge_rel = BELOW;
-            if (vertex_rel[u] == BELOW && vertex_rel[v] == BELOW) {
-                edge_rel = BELOW;
+            ShapeRelation edge_rel = ShapeRelation::Contain;
+            if (vertex_rel[u] == ShapeRelation::Contain && vertex_rel[v] == ShapeRelation::Contain) {
+                edge_rel = ShapeRelation::Contain;
             } else
-                edge_rel = INTERSECT;
+                edge_rel = ShapeRelation::Intersect;
             if (filter(edge_rel)) {
                 uint64_t edge_id = MeshEdge::getEdgeId(u, v);
-                static_cast<SurfaceEdgeRelation &>(relation).relation.emplace_back(edge_rel);
-                static_cast<SurfaceEdgeRelation &>(relation).edge_id.emplace_back(edge_id);
+                er->relation.emplace_back(edge_rel);
+                er->edge_id.emplace_back(edge_id);
             }
         }
-    } else if (relation.type == MESHVERTEX_RELATION) {
+    } else if (auto vr = dynamic_cast<VertexRelationResult *>(&relation)) {
         for (auto &v_rel : vertex_rel) {
             if (filter(v_rel.second)) {
-                static_cast<SurfaceVertexRelation &>(relation).relation.emplace_back(v_rel.second);
-                static_cast<SurfaceVertexRelation &>(relation).vertex_id.emplace_back(v_rel.first);
+                vr->relation.emplace_back(v_rel.second);
+                vr->vertex_id.emplace_back(v_rel.first);
             }
+        }
+    } else {
+        if (filter(face_rel)) {
+            relation.relation.emplace_back(face_rel);
         }
     }
 }

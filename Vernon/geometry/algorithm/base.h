@@ -1,6 +1,6 @@
 #ifndef GEOMETRY_BASE_H
 #define GEOMETRY_BASE_H
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {

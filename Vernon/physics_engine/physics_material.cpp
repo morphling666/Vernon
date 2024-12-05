@@ -5,7 +5,8 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-void PhysicsMaterial::collide(const CollisionEvent &event, PhysicsMaterial &physics_material) {}
+PhysicsMaterial::PhysicsMaterial(PhysicsMaterialType type) : _type(type) {}
+PhysicsMaterialType PhysicsMaterial::type() const { return _type; }
 
 } // namespace PhysicsEngine
 } // namespace Vernon

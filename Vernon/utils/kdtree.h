@@ -1,6 +1,6 @@
 #ifndef KDTREE_H
 #define KDTREE_H
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <queue>
 #include <vector>
 

@@ -1,15 +1,17 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
-#include "geometry/common/view_field.h"
+#include "geometry/common/frustum.hpp"
 #include "scene/object.h"
 
 namespace Vernon {
 
 enum class CameraType { ORTHOGRAPHIC_TYPE, PERSPECTIVE_TYPE };
 
+using ViewField = Geometry::Frustum3f;
+
 /// \brief Camera common methods and data
-class Camera : public Geometry::Object {
+class Camera : public Object {
 public:
     void updateRotateMatrix();
     void updateTranslationMatrix();
@@ -45,13 +47,12 @@ public:
     Eigen::Vector3f worldSpaceToNDCSpace(const Eigen::Vector3f &world_pos);
     void updateViewMatrix();
     void updateView();
-    Geometry::ViewField &getViewField() { return view_field; }
-    virtual Geometry::ViewField getViewFieldBetweenZ(float near_z, float far_z) = 0;
+    ViewField &getViewField() { return view_field; }
+    virtual ViewField getViewFieldBetweenZ(float near_z, float far_z) = 0;
     virtual void setScaleFactor(float scale) = 0;
     virtual void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) = 0;
     virtual void updateViewField() = 0;
-    virtual Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
-                                                  const Eigen::Vector3f &right_top) = 0;
+    virtual ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) = 0;
     virtual ~Camera() = default;
 
 protected:
@@ -65,7 +66,7 @@ protected:
     Eigen::Vector3f _v;
     Eigen::Vector3f _u;
 
-    Geometry::ViewField view_field;
+    ViewField view_field;
 
     Eigen::Matrix4f _projection;
     Eigen::Matrix4f _view;
@@ -82,9 +83,8 @@ public:
     void setScaleFactor(float scale) override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
     void updateViewField() override;
-    Geometry::ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
-    Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
-                                          const Eigen::Vector3f &right_top) override;
+    ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
+    ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
     ~OrthographicCamera() {}
 
 private:
@@ -102,9 +102,8 @@ public:
     void setScaleFactor(float scale) override;
     void updateViewField() override;
     void scaleViewRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
-    Geometry::ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
-    Geometry::ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom,
-                                          const Eigen::Vector3f &right_top) override;
+    ViewField getViewFieldBetweenZ(float near_z, float far_z) override;
+    ViewField getSelectedRegion(const Eigen::Vector3f &left_bottom, const Eigen::Vector3f &right_top) override;
     ~PerspectiveCamera() {}
 
 private:

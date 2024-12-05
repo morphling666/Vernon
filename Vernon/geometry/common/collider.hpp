@@ -1,8 +1,7 @@
 #ifndef VERNON_COLLIDER_H
 #define VERNON_COLLIDER_H
 
-#include "bound.hpp"
-#include "utils/transform.hpp"
+#include "geometry/primitive.h"
 
 #include <memory>
 
@@ -12,11 +11,6 @@ namespace Geometry {
 template <typename T, int DIM> class BoxCollider;
 template <typename T, int DIM> class SphereCollider;
 template <typename T, int DIM> class CapsuleCollider;
-
-template <typename T> class BoxCollider3;
-template <typename T> class SphereCollider3;
-template <typename T> class CapsuleCollider3;
-// template <typename T> class ConvexHullCollider3;
 
 template <typename T, int DIM> struct Contact {
     Eigen::Vector<T, DIM> contact_point;
@@ -42,51 +36,53 @@ using CollisionResult3d = CollisionResult3<double>;
 using CollisionResult2f = CollisionResult2<float>;
 using CollisionResult2d = CollisionResult2<double>;
 
-template <typename T, int DIM> class BoundTrait {
-public:
-    const Bounds<T, DIM> &bound() const { return _bounds; }
-    Bounds<T, DIM> &bound() { return _bounds; }
-
-protected:
-    Bounds<T, DIM> _bounds;
-};
-
-template <typename T>
-class Colliders3 : public BoundTrait<T, 3>,
-                   Utils::TypeContainer<BoxCollider3<T>, SphereCollider3<T>, CapsuleCollider3<T>> {
-    using base_t = Utils::TypeContainer<BoxCollider3<T>, SphereCollider3<T>, CapsuleCollider3<T>>;
-    using bound_t = BoundTrait<T, 3>;
+template <typename T, int DIM, typename... ColliderTs> class ColliderGroup {
 
 public:
-    using ColliderId = typename base_t::ItemId;
-    template <typename ColliderT, typename... Args> ColliderId addCollider(Args &&...args) {
-        ColliderId id = base_t::template insert<ColliderT>(std::forward<Args>(args)...);
-        bound_t::_bounds.Union(getCollider<ColliderT>(id).bound());
-        return id;
+    template <typename ColliderT, typename... Args> ColliderT *addCollider(Args &&...args) {
+        static_assert(is_any_same_v<ColliderT, ColliderTs...>, "collider type should in types");
+        auto id = _container.template insert<std::unique_ptr<ColliderT>>(
+            std::make_unique<ColliderT>(std::forward<Args>(args)...));
+        ColliderT *cld = _container.template get<std::unique_ptr<ColliderT>>(id).get();
+        ptr_to_id[cld] = id;
+        return cld;
     }
-    void removeCollider(ColliderId id) { base_t::erase(id); }
-    template <typename ColliderT> ColliderT &getCollider(ColliderId id) { return base_t::template get<ColliderT>(id); }
-    std::vector<CollisionResult3<T>> collisionDetection(const Colliders3 &group) {
-        std::vector<CollisionResult3<T>> results;
-        for (auto &cld1 : *this) {
+    template <typename ColliderT> void removeCollider(ColliderT *cld) {
+        static_assert(is_any_same_v<ColliderT, ColliderTs...>, "collider type should in types");
+        auto it = ptr_to_id.find(cld);
+        if (it != ptr_to_id.end()) {
+            _container.erase(it->second);
+            /// TODO: update bounds here
+        }
+    }
+
+    std::vector<CollisionResult<T, DIM>> collisionDetection(const ColliderGroup &group) const {
+        std::vector<CollisionResult<T, DIM>> results;
+        // clang format off
+        for (auto &cld1 : _container) {
             std::visit(
                 [&](auto &&arg1) {
-                    for (auto &cld2 : group) {
-                        std::visit([&](auto &&arg2) { results.emplace_back(arg1.collisionDetection(arg2)); }, cld2);
+                    for (auto &cld2 : group._container) {
+                        std::visit([&](auto &&arg2) { results.emplace_back(arg1->collisionDetection(*arg2)); }, cld2);
                     }
                 },
                 cld1);
         }
+        // clang format on
         return results;
     }
-};
+    template <typename Func> void visit(Func &&func) {
+        for (auto &cld : _container) {
+            std::visit([&](auto &&arg) { std::forward<Func>(func)(arg.get()); }, cld);
+        }
+    }
+    size_t size() const { return _container.size(); }
+    bool empty() const { return !_container.size(); }
 
-// template <typename T> using Colliders3 = ColliderGroup<T, 3, BoxCollider3<T>, SphereCollider3<T>,
-// CapsuleCollider3<T>>; using Colliders = ColliderGroup<T, DIM, BoxCollider<T, DIM>, SphereCollider<T, DIM>,
-// CapsuleCollider<T, DIM>,
-//                                 ConvexHullCollider<T, DIM>>;
-using Colliders3f = Colliders3<float>;
-using Colliders3d = Colliders3<double>;
+protected:
+    std::unordered_map<void *, int> ptr_to_id;
+    Utils::TypeContainer<std::unique_ptr<ColliderTs>...> _container;
+};
 
 } // namespace Geometry
 } // namespace Vernon

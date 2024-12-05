@@ -16,17 +16,39 @@ public:
             usable_ids.erase(id);
             return id;
         }
-        return max_id++;
+        // try max_id without confict with used id
+        size_t id = max_id++;
+        while (used_ids.count(id)) {
+            id = max_id++;
+        }
+        used_ids.insert(id);
+        return id;
     }
-    void deallocateID(size_t id) { usable_ids.insert(id); }
+    void allocateID(size_t id) {
+        used_ids.insert(id);
+        usable_ids.erase(id);
+    }
+    void deallocateID(size_t id) {
+        usable_ids.insert(id);
+        used_ids.erase(id);
+    }
+    const std::unordered_set<size_t> &usedIds() const { return used_ids; }
     void clear() {
         usable_ids.clear();
+        used_ids.clear();
         max_id = 0;
     }
 
 protected:
+    // Set of unused IDs
     std::unordered_set<size_t> usable_ids;
+    // Set of used IDs
+    std::unordered_set<size_t> used_ids;
     size_t max_id;
+};
+
+struct EnumClassHash {
+    template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
 };
 
 /// \brief rust-like Ok
@@ -82,12 +104,61 @@ public:
             std::forward<F>(f)(std::get<Err<E>>(result).error());
         }
     }
-    T &unwarp() { return std::get<Ok<T>>(result).value(); }
-    T &unwarp() const { return std::get<Ok<T>>(result).value(); }
+    T &unwrap() { return std::get<Ok<T>>(result).value(); }
+    const T &unwrap() const { return std::get<Ok<T>>(result).value(); }
 
 protected:
     std::variant<Ok<T>, Err<E>> result;
 };
+
+template <typename IteratableT, bool IsConst = false> class View {
+    using const_iterator = typename IteratableT::const_iterator;
+    using iterator = std::conditional_t<IsConst, typename IteratableT::const_iterator, typename IteratableT::iterator>;
+    using value_type = typename iterator::value_type;
+    using size_type = typename IteratableT::size_type;
+    using reference = value_type &;
+    using pointer = value_type *;
+    using const_reference = const value_type &;
+    using const_pointer = const value_type *;
+
+public:
+    View(iterator begin, iterator end) : _begin(begin), _end(end) {}
+    View(const View<IteratableT, false> &view) : _begin(view._begin), _end(view._end) {}
+    IteratableT toValue() const { return IteratableT(_begin, _end); }
+    size_type size() const { return _end - _begin; }
+    reference operator[](int i) { return *(_begin + i); }
+    const_reference operator[](int i) const { return *(_begin + i); }
+
+    iterator begin() { return _begin; }
+    iterator end() { return _end; }
+    const_iterator begin() const { return _begin; }
+    const_iterator end() const { return _end; }
+    const_iterator cbegin() const { return _begin; }
+    const_iterator cend() const { return _end; }
+
+private:
+    iterator _begin;
+    iterator _end;
+};
+
+template <typename IteratableT> using ConstView = View<IteratableT, true>;
+
+template <typename IteratableT>
+std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const IteratableT &ref_value) {
+    using Iterator = decltype(split_target.begin());
+    std::vector<ConstView<IteratableT>> split_list;
+    Iterator begin_iter = split_target.begin();
+    Iterator new_pos;
+    while ((new_pos = std::search(begin_iter, split_target.end(), ref_value.begin(), ref_value.end())) !=
+           split_target.end()) {
+        split_list.emplace_back(ConstView<IteratableT>(begin_iter, new_pos));
+        begin_iter = new_pos + ref_value.size(); // Move past the last found position
+    }
+
+    if (begin_iter != split_target.end())
+        split_list.emplace_back(ConstView<IteratableT>(begin_iter, split_target.end()));
+    return split_list;
+}
 
 } // namespace Vernon
 

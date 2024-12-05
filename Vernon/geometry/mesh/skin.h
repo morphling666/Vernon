@@ -1,11 +1,11 @@
 #ifndef SKIN_H
 #define SKIN_H
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Vernon {
 
-enum TransformType { TRANSLATION, SCALE, ROTATION };
+enum TransformType { Translation, Scale, Rotation };
 
 struct Joint {
     Joint();
@@ -54,7 +54,6 @@ public:
     void insertChildrenJoints(Joint *joint, std::vector<Joint *> &joints);
     void deleteJoint(Joint *joint);
     void buildHeirachy();
-    void printHierarchy();
     void calcBindPosMatrix();
     void calcBindPosMatrix(Joint *joint);
     ~Skeleton();

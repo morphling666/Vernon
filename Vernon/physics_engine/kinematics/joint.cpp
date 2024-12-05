@@ -4,7 +4,7 @@ namespace Vernon {
 namespace PhysicsEngine {
 namespace Kinematics {
 
-Joint::Joint(const std::string &name, JointType type, int dof) : Geometry::Object(name), jtype(type), DOF(dof) {}
+Joint::Joint(std::string name, JointType type, int dof) : Object(std::move(name)), jtype(type), DOF(dof) {}
 
 void Joint::setChildParentLink(const std::string &child_name, const std::string &parent_name) {
     child_link_name = child_name;

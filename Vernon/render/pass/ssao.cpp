@@ -3,11 +3,13 @@
 #include "logger/logger.h"
 #include "scene/scene.h"
 
+#include <random>
+
 namespace Vernon {
 namespace Render {
 
-SSAOPass::SSAOPass(const std::shared_ptr<GeometryPass> &gpass)
-    : RenderPass("SSAO Pass"), geometry_pass(gpass), ssao_sample_num(64), noise_sample_num(16) {
+SSAOPass::SSAOPass(RenderContext *ctx, const std::shared_ptr<GeometryPass> &gpass)
+    : RenderPass("SSAO Pass"), geometry_pass(gpass), context(ctx), ssao_sample_num(64), noise_sample_num(16) {
     ssao_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert", vernon_base_dir + "shaders/ssao/ssao.frag");
     ssao_blur_shader.shaderInit(vernon_base_dir + "shaders/ssao/ssao.vert",
                                 vernon_base_dir + "shaders/ssao/ssao_blur.frag");
@@ -71,7 +73,8 @@ void SSAOPass::resize(int width, int height) {
     ssao_blur_fb.resize(width, height);
 }
 
-void SSAOPass::render(Scene *scene) {
+void SSAOPass::render() {
+    Scene *scene = context->scene;
     std::shared_ptr<Camera> camera = scene->getActiveCamera();
     Eigen::Vector2f noise_scale((float)scene->width() / 4.0, (float)scene->height() / 4.0);
     // 2. generate SSAO texture

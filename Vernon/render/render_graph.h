@@ -12,39 +12,28 @@ namespace Render {
 class RenderGraph {
 public:
     RenderGraph();
-    void setFixedThreadNumber(int thread_num);
-    inline RenderPassHandle allocateHandle() { return Utils::firstMissingNonNegative(used_handles); }
-    template <typename T, typename... Args> std::shared_ptr<T> buildPass(Args &&...args) {
-        RenderPassHandle handle = allocateHandle();
-        std::shared_ptr<T> pass = std::make_shared<T>(std::forward<Args>(args)...);
-        pass->handle() = handle;
-        render_pass_map[handle] = pass;
-        render_graph.addNode(handle);
-        used_handles.insert(handle);
+
+    template <typename T, typename... Args> T *buildPass(Args &&...args) {
+        auto &pass = render_passes.emplace_back(std::make_unique<T>(std::forward<Args>(args)...));
+        pass_offset[pass.get()] = render_passes.size() - 1;
+        render_graph.addNode(pass.get());
         finalize();
-        return pass;
+        return dynamic_cast<T *>(pass.get());
     }
-    template <typename T> std::shared_ptr<T> getPass(RenderPassHandle handle) {
-        if (!render_pass_map.count(handle)) {
-            printf("not find render pass\n");
-            return nullptr;
-        }
-        return std::dynamic_pointer_cast<T>(render_pass_map[handle]);
-    }
-    void addDependency(const std::shared_ptr<RenderPass> &depender, const std::shared_ptr<RenderPass> &dependee);
+    void removePass(const RenderPass *pass);
+
+    void addDependency(const RenderPass *depender, const RenderPass *dependee);
     void clear();
     void finalize();
-    void render(Scene *scene);
-    void update();
+    void render();
+
     ~RenderGraph();
 
 protected:
-    int thread_num;
-    std::vector<RenderPassHandle> render_sequence;
-    std::unordered_map<std::string_view, RenderPassHandle> name_to_handle;
-    std::unordered_set<RenderPassHandle> used_handles;
-    std::unordered_map<RenderPassHandle, std::shared_ptr<RenderPass>> render_pass_map;
-    Utils::DirectedGraph<RenderPassHandle> render_graph;
+    std::vector<std::unique_ptr<RenderPass>> render_passes;
+    std::unordered_map<RenderPass *, size_t> pass_offset;
+    Utils::DirectedGraph<RenderPass *> render_graph;
+    std::vector<RenderPass *> render_sequence;
 };
 
 } // namespace Render

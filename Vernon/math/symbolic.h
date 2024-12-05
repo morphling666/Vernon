@@ -3,7 +3,7 @@
 
 #include "base_function.h"
 #include "utils/graph.h"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 
 namespace Eigen {
 

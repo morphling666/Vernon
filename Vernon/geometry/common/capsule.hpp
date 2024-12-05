@@ -8,6 +8,14 @@ namespace Geometry {
 
 template <typename T, int DIM> class Capsule {
 public:
+    Capsule(T length, T radius)
+        : middle_line(Eigen::Vector<T, DIM>::Zero(), Eigen::Vector<T, DIM>::Zero()), _radius(radius) {
+        Eigen::Vector<T, DIM> start_point = middle_line.vertex(0);
+        Eigen::Vector<T, DIM> end_point = middle_line.vertex(1);
+        start_point(DIM - 1) -= length / 2;
+        end_point(DIM - 1) += length / 2;
+        middle_line = LineSegment<T, DIM>(std::move(start_point), std::move(end_point));
+    }
     Capsule(Eigen::Vector<T, DIM> start_point, Eigen::Vector<T, DIM> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
     bool contain(const Eigen::Vector<T, DIM> &point) const {

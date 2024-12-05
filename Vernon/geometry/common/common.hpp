@@ -1,8 +1,9 @@
-#ifndef VERNON_COMMON_H
-#define VERNON_COMMON_H
+#pragma once
+#ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
+#define VERNON_GEOMETRY_COMMON_COMMON_HPP
 
+#include <Eigen/Eigen>
 #include <cmath>
-#include <eigen3/Eigen/Eigen>
 
 namespace Vernon {
 namespace Geometry {
@@ -32,46 +33,71 @@ template <typename T, int DIM> struct ClosestPoint {
     Eigen::Vector<T, DIM> direction;
 };
 
-template <typename T, int DIM> struct Cylinder {
-    Eigen::Vector<T, DIM> center;
-    Eigen::Vector<T, DIM> direction;
-    T length;
-    T radius;
+template <typename T, int DIM> class Ray {
+public:
+    Ray(Eigen::Vector<T, DIM> position, const Eigen::Vector<T, DIM> &direction)
+        : _position(std::move(position)), _direction(direction.normalized()) {}
+    Eigen::Vector<T, DIM> getHitPos(T t) const { return _position + t * _direction; }
+    Eigen::Vector<T, DIM> &position() { return _position; }
+    const Eigen::Vector<T, DIM> &position() const { return _position; }
+    void setDirection(const Eigen::Vector<T, DIM> &direction) { _direction = direction.normalized(); }
+    const Eigen::Vector<T, DIM> &direction() const { return _direction; }
+
+protected:
+    Eigen::Vector<T, DIM> _position;
+    Eigen::Vector<T, DIM> _direction;
 };
 
-template <typename T, int DIM> struct Ray {
-    Eigen::Vector<T, DIM> getHitPos(T t) const { return position + t * direction; }
-    Eigen::Vector<T, DIM> position;
-    Eigen::Vector<T, DIM> direction;
-};
+template <typename T> using Ray2 = Ray<T, 2>;
+template <typename T> using Ray3 = Ray<T, 3>;
+using Ray2f = Ray2<float>;
+using Ray2d = Ray2<double>;
+using Ray3f = Ray3<float>;
+using Ray3d = Ray3<double>;
 
 template <typename T> struct RayIntersection {
+    RayIntersection() : is_hit(false), t(0) {}
+    RayIntersection(bool hit, T _t) : is_hit(hit), t(_t) {}
     bool is_hit = false;
     T t = 0;
+    virtual ~RayIntersection() = default;
 };
 
 using RayIntersectionf = RayIntersection<float>;
 using RayIntersectiond = RayIntersection<double>;
 
-enum class ShapeRelation { Contain, Intersection, Detached };
+using RayIntersectFunction = std::function<void(const Ray3f &, RayIntersectionf &)>;
 
-/// \brief all points X on the plane satify n.dot(X) = d
-template <typename T, int DIM> struct HyperPlane {
-    /// \brief assume the closest point is q, we must have q = p - t * n with a t, insert q into the plane
-    /// n.dot(p - t*n) = d, n.dot(p) - t * n.dot(n) = d
-    /// t = (n.dot(p) - d) / n.dot(n)
-    /// so q = p - t * n
-    Eigen::Vector<T, DIM> closestPointOnPlane(const Eigen::Vector<T, DIM> &point) const {
-        T t = (normal.dot(point) - distance) / normal.dot(normal);
-        return point - t * normal;
+/// \brief relationship between two set (such as geometry surface/volume)
+enum class SetRelation { Contain, Intersect, Disjoint };
+
+using ShapeRelation = SetRelation;
+
+struct ShapeRelationResult {
+    std::vector<ShapeRelation> relation;
+    virtual ~ShapeRelationResult() = default;
+};
+
+template <typename T, int DIM> class Line {
+public:
+    Line(const Eigen::Vector<T, DIM> &direction, Eigen::Vector<T, DIM> point)
+        : _direction(direction.normalized()), _point(std::move(point)) {}
+    /// \brief get the closest point on line to point
+    /// the point on line is a, and target point is b,
+    /// ab = b - a
+    /// t = direction.dot(ab)
+    /// q = a + t * direction
+    Eigen::Vector<T, DIM> closestPointOnLine(const Eigen::Vector<T, DIM> &point) const {
+        Eigen::Vector<T, DIM> ab = point - _point;
+        T dist = ab.dot(_direction);
+        return _point + dist * _direction;
     }
-    /// \brief dist = p - q = t * n, dist.norm() = t * n.norm()
-    T signedDistance(const Eigen::Vector<T, DIM> &point) const {
-        return (normal.dot(point) - distance) / normal.norm();
-    }
-    // might not be unit normal
-    Eigen::Vector<T, DIM> normal;
-    T distance;
+    const Eigen::Vector<T, DIM> &direction() const { return _direction; }
+    Eigen::Vector<T, DIM> &direction() { return _direction; }
+
+private:
+    Eigen::Vector<T, DIM> _direction;
+    Eigen::Vector<T, DIM> _point;
 };
 
 /// \brief line segment with endpoint
@@ -170,6 +196,10 @@ public:
         T EPSILON = 1e-8;
         return ab1.cross(ab2).isZero(EPSILON);
     }
+    Line<T, DIM> toLine() const {
+        return Line<T, DIM>(Simplex<T, 1, DIM>::vertex(0) - Simplex<T, 1, DIM>::vertex(1),
+                            Simplex<T, 1, DIM>::vertex(1));
+    }
 };
 
 /// \brief triangle in DIM space
@@ -238,20 +268,6 @@ template <typename T> void getTBFromN(const Eigen::Vector3<T> &n, Eigen::Vector3
     t = Eigen::Vector3<T>(1.0 + sign_ * n.x() * n.x() * a1, sign_ * a2, -sign_ * n.x());
     b = Eigen::Vector3<T>(a2, sign_ + n.y() * n.y() * a1, -n.y());
 }
-
-template <typename T> using Ray2 = Ray<T, 2>;
-template <typename T> using Ray3 = Ray<T, 3>;
-using Ray2f = Ray2<float>;
-using Ray2d = Ray2<double>;
-using Ray3f = Ray3<float>;
-using Ray3d = Ray3<double>;
-
-template <typename T> using Cylinder2 = Cylinder<T, 2>;
-template <typename T> using Cylinder3 = Cylinder<T, 3>;
-using Cylinder2f = Cylinder2<float>;
-using Cylinder2d = Cylinder2<double>;
-using Cylinder3f = Cylinder3<float>;
-using Cylinder3d = Cylinder3<double>;
 
 } // namespace Geometry
 } // namespace Vernon

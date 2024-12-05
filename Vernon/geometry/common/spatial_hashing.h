@@ -2,7 +2,7 @@
 #define SPATIAL_HASHING_H
 
 #include "bound.hpp"
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -66,9 +66,9 @@ public:
         int idx = 0;
         for (auto it = begin; it != end; ++it, ++idx) {
             InternalT *obj = std::forward<GetFunc>(get_func)(*it);
-            Geometry::SphereBound<T, DIM> *bound = obj->template getBound<Geometry::SphereBound<T, DIM>>();
+            const Geometry::SphereBound<T, DIM> *bound = obj->bound().template get<Geometry::SphereBound<T, DIM>>();
             if (bound) {
-                Geometry::SphereBound<T, DIM> &sbb = *bound;
+                const Geometry::SphereBound<T, DIM> &sbb = *bound;
                 objects.emplace_back(InternalObject{obj, sbb});
                 object_offset[obj] = idx;
                 max_radius = max_radius > sbb.radius() ? max_radius : sbb.radius();

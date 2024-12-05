@@ -5,6 +5,8 @@
 #include "geometry/mesh/polygon_mesh.h"
 #include "geometry/mesh/tetrahedral_mesh.h"
 
+#include "render/shader.h"
+
 namespace Vernon {
 
 class Camera;

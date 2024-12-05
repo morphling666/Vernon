@@ -1,5 +1,5 @@
-#ifndef VERNON_CAPSULE_MESH_H
-#define VERNON_CAPSULE_MESH_H
+#ifndef VERNON_GEOMETRY_CAPSULE_MESH_H
+#define VERNON_GEOMETRY_CAPSULE_MESH_H
 
 #include "geometry/common/capsule.hpp"
 #include "surface_mesh.h"
@@ -7,12 +7,15 @@
 namespace Vernon {
 namespace Geometry {
 
-class CapsuleMesh : public SurfaceMesh, public Capsule3f {
+class CapsuleMesh : public SurfaceMesh {
 public:
-    CapsuleMesh();
-    CapsuleMesh(Eigen::Vector3f start_point, Eigen::Vector3f end_point, float radius);
-    void quadMesh();
-    void triangleMesh();
+    CapsuleMesh(float length, float radius);
+
+private:
+    void buildMesh();
+    Capsule3f _capsule;
+    int latitude_level;
+    int longitude_level;
 };
 
 } // namespace Geometry

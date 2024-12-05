@@ -8,19 +8,21 @@ namespace Vernon {
 namespace PhysicsEngine {
 namespace Kinematics {
 
-class Link : public Geometry::Object {
+class Link : public Object {
 public:
-    Link(const std::string &name);
-    float &mass();
-    const float &mass() const;
-    Eigen::Matrix3f &inertia();
-    const Eigen::Matrix3f &inertia() const;
-    void addGeometry(const std::shared_ptr<Geometry::PolygonMesh> &geometry);
-    std::vector<std::shared_ptr<Geometry::PolygonMesh>> getGeometry();
-    std::vector<std::shared_ptr<Geometry::PolygonMesh>> getCollider();
-    RigidBody &rigidBody();
-    const RigidBody &rigidBody() const;
-    void addCollider(const std::shared_ptr<Geometry::PolygonMesh> &cld);
+    Link(std::string name);
+
+    double mass() const;
+    Eigen::Matrix3d inertia() const;
+
+    void setMass(double mass);
+    void setInertia(Eigen::Matrix3d inertia);
+    // const float &mass() const;
+    // Eigen::Matrix3f &inertia();
+    // const Eigen::Matrix3f &inertia() const;
+
+    // RigidBody &rigidBody();
+    // const RigidBody &rigidBody() const;
     int link_id;
 };
 

@@ -3,8 +3,8 @@
 namespace Vernon {
 namespace Geometry {
 
-Intersection ConvexHull::intersection(const Ray3f &ray) {
-    Intersection inter;
+RayIntersectionf ConvexHull::intersection(const Ray3f &ray) {
+    RayIntersectionf inter;
     mesh->rayIntersection(ray, inter);
     return inter;
 }

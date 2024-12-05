@@ -2,9 +2,9 @@
 #define EXPRESSION_H
 
 #include "numeric.h"
+#include <Eigen/Eigen>
 #include <any>
 #include <atomic>
-#include <eigen3/Eigen/Eigen>
 #include <iostream>
 #include <string>
 #include <unordered_set>

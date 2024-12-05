@@ -1,0 +1,266 @@
+#include "object_loader.h"
+#include "geometry/surface_mesh/surface_mesh.h"
+#include "logger/logger.h"
+// #include <fstream>
+
+namespace Vernon {
+namespace Render {
+
+MaterialLoader::MaterialLoader(const std::string &dir_name, const std::string &filename) { parser(dir_name, filename); }
+
+void MaterialLoader::parser(const std::string &dir_name, const std::string &filename) {
+    std::string mtl_file_path = dir_name + filename;
+    std::fstream mtl_stream(mtl_file_path);
+    if (!mtl_stream.is_open()) {
+        VLogging.getLogger("Render").VWarning("material file {} open failed", mtl_file_path);
+        return;
+    }
+    std::string line;
+    std::string cur_mtl_name;
+    /// TODO: handle PBR extension
+    while (getline(mtl_stream, line)) {
+        std::string value;
+        std::stringstream ss(line);
+        if (ss >> value) {
+            if (value == "newmtl") {
+                ss >> value;
+                std::cout << "newmtl:" << value << std::endl;
+                mtls[value] = Utils::makeCopyOnWrite<BlinnPhongMaterial>();
+                mtls[value].sharedWrite()->name() = value;
+                cur_mtl_name = value;
+            } else if (value == "Ns") {
+                ss >> value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setShininess(stof(value));
+                }
+            } else if (value == "Ni") {
+                ss >> value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setNi(stof(value));
+                }
+            } else if (value == "Ka") {
+                int i = 0;
+                Eigen::Vector3f ka;
+                while (ss >> value) {
+                    ka(i++) = stof(value);
+                }
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setAmbientColor(ka);
+                }
+            } else if (value == "Kd") {
+                int i = 0;
+                Eigen::Vector3f kd;
+                while (ss >> value) {
+                    kd(i++) = stof(value);
+                }
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setDiffuseColor(kd);
+                }
+            } else if (value == "Ks") {
+                int i = 0;
+                Eigen::Vector3f ks;
+                while (ss >> value) {
+                    ks(i++) = stof(value);
+                }
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setSpecularColor(ks);
+                }
+            } else if (value == "Ke") {
+                int i = 0;
+                Eigen::Vector3f ke;
+                while (ss >> value) {
+                    ke(i++) = stof(value);
+                }
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setSpecularColor(ke);
+                }
+            } else if (value == "d") {
+                ss >> value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setTransparency(stof(value));
+                }
+            } else if (value == "illum") {
+                ss >> value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setIllumModel(stoi(value));
+                }
+            } else if (value == "map_Kd") {
+                ss >> value;
+                std::string diffuse_texture = dir_name + value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setDiffuseMap(diffuse_texture);
+                }
+            } else if (value == "map_Ks") {
+                ss >> value;
+                std::string specular_texture = dir_name + value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    mtl.sharedWrite()->setSpecularMap(specular_texture);
+                }
+            } else if (value == "map_Bump") {
+                ss >> value;
+                std::string bump_texture = dir_name + value;
+                if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
+                    /// TODO: add bump texture support
+                }
+            } else if (value == "#") {
+                // comment in mtl file, skip it
+            } else {
+                VLogging.getLogger("Render").VWarning(".mtl keyword {} do not support yet", value);
+            }
+        }
+    }
+    mtl_stream.close();
+}
+
+} // namespace Render
+
+ObjectLoader::ObjectLoader(std::string filename) : _path(std::move(filename)) {}
+
+std::vector<Geometry::SurfaceMesh *> ObjectLoader::operator>>(Object &object) { return parser(object); }
+
+void ObjectLoader::operator<<(Object &object) {
+    /// TODO: write to obj file
+}
+
+std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
+    std::vector<Geometry::SurfaceMesh *> meshes;
+    std::ifstream file(_path);
+    if (!file.is_open()) {
+        VLogging.getLogger("Geometry").VWarning("object file {} open failed", _path);
+        return meshes;
+    }
+
+    std::string line;
+    std::string cur_group_name = "";
+    std::string cur_object_name = "";
+    int smooth_level = 0;
+
+    std::vector<Eigen::Vector4f> v_data;
+    std::vector<Eigen::Vector3f> vn_data;
+    std::vector<Eigen::VectorXf> vt_data;
+
+    Render::MaterialCOW cur_material;
+    std::unordered_map<std::string, Render::MaterialCOW> materials;
+
+    Geometry::SurfaceMesh *cur_mesh = nullptr;
+    while (getline(file, line)) {
+        std::string value;
+        std::stringstream ss(line);
+        if (ss >> value) {
+            if (value == "v") {
+                // vertex position, with (x, y, z, [w]) coordinates, w is optional and default is 1.0
+                Eigen::Vector4f position(0, 0, 0, 1.0);
+                int i = 0;
+                while (ss >> value) {
+                    position(i++) = stod(value);
+                }
+                v_data.emplace_back(std::move(position));
+            } else if (value == "vn") {
+                // vertex normal, with (x, y, z) coordinates, might not be unit vector
+                Eigen::Vector3f normal;
+                int i = 0;
+                while (ss >> value) {
+                    normal(i++) = stod(value);
+                }
+                vn_data.emplace_back(std::move(normal));
+
+            } else if (value == "vt") {
+                // vertex texture coordinates (u, [v], [w]), v is optional default is 0, w is optional, default is 0
+                Eigen::Vector3f tex_coord(0, 0, 0);
+                int i = 0;
+                while (ss >> value) {
+                    tex_coord(i++) = stod(value);
+                }
+                // support 1D, 2D, 3D coord
+                vt_data.emplace_back(tex_coord.segment(0, i));
+            } else if (value == "f") {
+                if (!cur_mesh) {
+                    cur_mesh = object.addGeometry<Geometry::SurfaceMesh>(cur_object_name);
+                    meshes.emplace_back(cur_mesh);
+                    // set material
+                    if (cur_material)
+                        cur_mesh->applyMaterial(cur_material, cur_group_name);
+                    // set smooth level
+                    cur_mesh->setSmoothLevel(smooth_level, cur_group_name);
+                }
+                std::vector<Geometry::FaceVertexAttr> vertex_indice;
+                while (ss >> value) {
+                    // extract v/vt/vn data
+                    auto v_vt_vn_idx = split<std::string>(value, "/");
+                    std::vector<int> item_idx(v_vt_vn_idx.size());
+                    // position is always required
+                    item_idx[0] = stoi(v_vt_vn_idx[0].toValue());
+                    int v_idx = item_idx[0] - 1;
+                    // add vertex when add face, vertex id will not be duplicated add
+                    cur_mesh->addVertex(v_idx, v_data[v_idx].head<3>());
+
+                    Geometry::FaceVertexAttr attr{v_idx};
+
+                    for (int i = 1; i < v_vt_vn_idx.size(); ++i) {
+                        item_idx[i] = stoi(v_vt_vn_idx[i].toValue());
+                        if (i == 1) {
+                            // position and texture index
+                            int vt_idx = item_idx[i] - 1;
+                            int uv_dim = vt_data[vt_idx].size();
+                            attr.uvs.emplace_back(vt_data[vt_idx]);
+                        } else if (i == 2) {
+                            // position, texture and normal index
+                            int vn_idx = item_idx[i] - 1;
+                            attr.normal = vn_data[vn_idx];
+                        }
+                    }
+                    vertex_indice.emplace_back(std::move(attr));
+                }
+                Geometry::FaceId fid = cur_mesh->addFace(vertex_indice, cur_group_name);
+            } else if (value == "#") {
+                // comment
+                continue;
+            } else if (value == "usemtl") {
+                ss >> value;
+                if (materials.find(value) != materials.end()) {
+                    cur_material = materials[value];
+                }
+            } else if (value == "s") {
+                ss >> value;
+                smooth_level = 0;
+                if (value != "off") {
+                    smooth_level = stoi(value);
+                }
+
+            } else if (value == "mtllib") {
+                ss >> value;
+                std::string mtl_dir;
+                std::string::size_type pos = _path.find_last_of('/');
+                if (pos != std::string::npos) {
+                    mtl_dir = _path.substr(0, pos + 1);
+                }
+                Render::MaterialLoader mtl_loader(mtl_dir, value);
+                materials = mtl_loader.materials();
+            } else if (value == "o") {
+                // object start
+                ss >> value;
+                // new object
+                cur_object_name = value;
+                std::cout << "cur_object_name=" << cur_object_name << std::endl;
+                // reset geometry
+                cur_mesh = nullptr;
+                // reset smooth level
+                smooth_level = 0;
+                // reset material
+                cur_material = Render::MaterialCOW();
+            } else if (value == "g") {
+                // group start
+                ss >> value;
+                cur_group_name = value;
+            } else {
+                VLogging.getLogger("Geometry").VWarning("keyword {} do not support yet", value);
+                continue;
+            }
+        }
+    }
+
+    file.close();
+    return meshes;
+}
+
+} // namespace Vernon
