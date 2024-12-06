@@ -73,12 +73,13 @@ jobs:
       - name: Build project
         run: |
           cd build
-          make lib -j4  # Build the specific target
+          make lib -j4  # Build VCore
+          make veditor -j4 # Build Editor
 
       - name: Run tests
         run: |
           cd build
-          make tests -j4  # Execute your test target
+          make tests -j4  # Build tests target
 
   # windows build will cost a lot of time, disable in current stage
   # build-windows:
