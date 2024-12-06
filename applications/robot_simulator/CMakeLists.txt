@@ -8,4 +8,3 @@ add_executable(Editor ${BASE_SOURCES})
 
 target_link_libraries(Editor PRIVATE VCore)
 # target_link_libraries(Editor PUBLIC VCore nlohmann_json::nlohmann_json ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB})
-
