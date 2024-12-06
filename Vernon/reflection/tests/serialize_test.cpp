@@ -1,3 +1,4 @@
+#include "env.h"
 #include "reflection/serialization.h"
 #include <gtest/gtest.h>
 #include <iostream>
@@ -5,9 +6,9 @@
 struct A {
     A() { a = 1; }
     virtual void serialize(Vernon::BinarySerializer &s) { s << a; }
-    virtual void serialize(Json::Value &val) { Vernon::serialize(val, "a", a); }
+    virtual void serialize(nlohmann::json &val) { Vernon::serialize(val, "a", a); }
     virtual void deserialize(Vernon::BinaryDeserializer &s) { s >> a; }
-    virtual void deserialize(Json::Value &val) { Vernon::deserialize(val, "a", a); }
+    virtual void deserialize(nlohmann::json &val) { Vernon::deserialize(val, "a", a); }
     virtual void print() { std::cout << "a = " << a << std::endl; }
     int a;
 };
@@ -18,7 +19,7 @@ struct B : public A {
         A::serialize(s);
         s << b;
     }
-    void serialize(Json::Value &val) override {
+    void serialize(nlohmann::json &val) override {
         A::serialize(val);
         Vernon::serialize(val, "b", b);
     }
@@ -26,7 +27,7 @@ struct B : public A {
         A::deserialize(s);
         s >> b;
     }
-    void deserialize(Json::Value &val) override {
+    void deserialize(nlohmann::json &val) override {
         A::deserialize(val);
         Vernon::deserialize(val, "b", b);
     }
@@ -109,14 +110,14 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     deserialier >> qua_new;
     std::cout << qua_new << std::endl;
     // 2. json serializer and deserializer test
-    Vernon::JsonSerializer json_serializer("test_serial");
+    Vernon::JsonSerializer json_serializer(Vernon::vernon_base_dir + "test_serial");
     // serialize 3-level stl vector
     std::vector<std::vector<std::vector<int>>> vector_level_3(2);
     vector_level_3[0] = vector_level_2;
     vector_level_3[1] = vector_level_2;
     json_serializer.transferToJson("vector_level_3", vector_level_3);
     // deserialize 3-level stl vector
-    Vernon::JsonDeserializer json_deserializer("test_serial");
+    Vernon::JsonDeserializer json_deserializer(Vernon::vernon_base_dir + "test_serial");
     std::vector<std::vector<std::vector<int>>> vector_level_3_new;
     json_deserializer.transferToObject("vector_level_3", vector_level_3_new);
     for (int i = 0; i < (int)vector_level_3_new.size(); ++i) {
