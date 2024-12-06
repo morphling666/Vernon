@@ -154,16 +154,16 @@ CubeMapEnvironmentPass::CubeMapEnvironmentPass(RenderContext *ctx, const std::ar
     : RenderPass("Cubemap Pass"), context(ctx) {
     shader = assets_manager.getShaderByName("CubeMap");
     texture.createTexture(paths);
-    texture.loadCubeMapPixels(paths, env_wh, env_pixels);
-    prt.init(env_wh.first, env_wh.second);
-    light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
+    // texture.loadCubeMapPixels(paths, env_wh, env_pixels);
+    // prt.init(env_wh.first, env_wh.second);
+    // light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
 }
 
 void CubeMapEnvironmentPass::setCubeMap(const std::array<std::string, 6> &paths) {
     texture.createTexture(paths);
-    texture.loadCubeMapPixels(paths, env_wh, env_pixels);
-    prt.init(env_wh.first, env_wh.second);
-    light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
+    // texture.loadCubeMapPixels(paths, env_wh, env_pixels);
+    // prt.init(env_wh.first, env_wh.second);
+    // light_coeff = prt.PrecomputeCubemapSH(env_wh.first, env_wh.second, env_pixels);
 }
 
 void CubeMapEnvironmentPass::render() {
