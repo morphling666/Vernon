@@ -17,7 +17,7 @@ else()
 endif()
 
 execute_process(
-    COMMAND "${VCPKG_DIR}/vcpkg" install opencv nlohmann-json
+    COMMAND "${VCPKG_DIR}/vcpkg" install opencv4 nlohmann-json
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     RESULT_VARIABLE VCPKG_INSTALL_RESULT
 )

@@ -63,7 +63,7 @@ include_tinyxml2()
 # include_vcpkg()
 
 # Find the prebuilt packages
-find_package(OpenCV 4 REQUIRED)
+find_package(OpenCV REQUIRED)
 find_package(nlohmann_json REQUIRED)
 # find_package(GTest CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
