@@ -53,12 +53,14 @@ include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
 include(cmake/IncludeTinyxml2.cmake)
+include(cmake/VcpkgEnv.cmake)
 
 include_eigen()
 include_glfw()
 include_gtest()
 # include_json()
 include_tinyxml2()
+# include_vcpkg()
 
 # Find the prebuilt packages
 find_package(OpenCV 4 REQUIRED)
