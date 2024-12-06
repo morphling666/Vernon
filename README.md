@@ -25,7 +25,7 @@ cmake:
 ```
 $ mkdir build && cd build
 $ cmake ..
-$ make -j4
+$ cmake --build . --target veditor -- -j4
 ```
 if you have installed visual studio. you can directly try:
 ```
@@ -35,25 +35,21 @@ $ ./setup.bat build
 ### Install the tools
 first make sure you have install qt6 opensource version.
 ```
-$ brew install cmake eigen opencv glfw googletest
+$ brew install cmake opencv nlohmann-json
 ```
 
-### Download Qt Creator
 you can use cmake to build system:
 ```
 $ mkdir build && cd build
 $ cmake ..
 $ make -j4
 ```
-
-
-### Generate binary and run
-macos cmake build binary path
+if you want to run editor, you can use cutomized target
 ```
-$ ./build/Vernon.app/Contents/MacOS/Vernon
+$ make veditor -j4
 ```
-
-windows cmake build binary path
+or build tests and run tests with ctest
 ```
-$ ./build/applications/robot_simulator/Release/Editor
+$ make tests -j4
+$ ctest
 ```
