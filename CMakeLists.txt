@@ -60,11 +60,10 @@ include_glfw()
 include_gtest()
 # include_json()
 include_tinyxml2()
-# include_vcpkg()
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
-find_package(nlohmann_json REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 # find_package(GTest CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
 # find_package(Eigen3 REQUIRED)
@@ -81,12 +80,11 @@ include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 if (WIN32)
-    include(cmake/IncludeGLEW.cmake)
-    include_glew()
 
-    include_directories(${glew_SOURCE_DIR})
-    # find_package(OpenGL REQUIRED)
-    # find_package(GLEW REQUIRED)
+    string(APPEND CMAKE_CXX_FLAGS " /bigobj")
+    # include_directories(${glew_SOURCE_DIR})
+    find_package(OpenGL REQUIRED)
+    find_package(GLEW REQUIRED)
     # include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
     # link_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\lib)
     # include_directories(.\\vcpkg\\installed\\x64-windows\\include)
@@ -127,12 +125,12 @@ if (WIN32)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
     message("${GLEW_LIBRARIES}")
-    set_target_properties(Vernon PROPERTIES WIN32_EXECUTABLE TRUE)
+    # set_target_properties(VCore PROPERTIES WIN32_EXECUTABLE TRUE)
     set_target_properties(VCore PROPERTIES
        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
        WIN64 ON
