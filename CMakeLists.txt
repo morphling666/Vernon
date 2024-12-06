@@ -60,7 +60,6 @@ include_glfw()
 include_gtest()
 # include_json()
 include_tinyxml2()
-# include_vcpkg()
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
