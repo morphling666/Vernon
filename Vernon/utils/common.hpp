@@ -3,6 +3,7 @@
 
 #include <unordered_set>
 #include <variant>
+#include <optional>
 
 namespace Vernon {
 

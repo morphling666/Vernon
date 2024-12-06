@@ -22,14 +22,25 @@ execute_process(
 file(MAKE_DIRECTORY ${GIT_DIR}/hooks)
 message(STATUS "git dir=${GIT_DIR}")
 # pre-commit hook
-file(WRITE ${GIT_DIR}/hooks/pre-commit
+if(WIN32)
+    file(WRITE ${GIT_DIR}/hooks/pre-commit
     "#!/bin/bash\n\n"
-    "${VENV_DIR}/bin/python ${CMAKE_SOURCE_DIR}/scripts/fix_code_style.py\n"
-    "result=$?\n"
-    "if [ \"$result\" != \"0\" ]; then\n"
-    "   exit 1\n"
-    "fi\n"
-    "exit 0\n")
+        "${VENV_DIR}/Scripts/python.exe ${CMAKE_SOURCE_DIR}/scripts/fix_code_style.py\n"
+        "result=$?\n"
+        "if [ \"$result\" != \"0\" ]; then\n"
+        "   exit 1\n"
+        "fi\n"
+        "exit 0\n")
+else()
+    file(WRITE ${GIT_DIR}/hooks/pre-commit
+        "#!/bin/bash\n\n"
+        "${VENV_DIR}/bin/python ${CMAKE_SOURCE_DIR}/scripts/fix_code_style.py\n"
+        "result=$?\n"
+        "if [ \"$result\" != \"0\" ]; then\n"
+        "   exit 1\n"
+        "fi\n"
+        "exit 0\n")
+endif()
 
 execute_process(
     COMMAND chmod +x ${GIT_DIR}/hooks/pre-commit
