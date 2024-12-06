@@ -36,9 +36,10 @@ endif()
 
 add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
 
-# add_compile_options(-O2)
-# add_compile_options(-g)
-# add_compile_options(-O3)
+# Set default build type if none is specified
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Default to Release build type" FORCE)
+endif()
 
 # install python venv
 include(cmake/PythonVenv.cmake)
@@ -51,19 +52,17 @@ set(BUILD_TESTING OFF CACHE BOOL "Disable testing for external library" FORCE)
 include(cmake/IncludeEigen.cmake)
 include(cmake/IncludeGLFW.cmake)
 include(cmake/IncludeGTest.cmake)
-# include(cmake/IncludeJson.cmake)
-include(cmake/IncludeJsoncpp.cmake)
 include(cmake/IncludeTinyxml2.cmake)
 
 include_eigen()
 include_glfw()
 include_gtest()
 # include_json()
-include_jsoncpp()
 include_tinyxml2()
 
 # Find the prebuilt packages
 find_package(OpenCV 4 REQUIRED)
+find_package(nlohmann_json REQUIRED)
 # find_package(GTest CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
 # find_package(Eigen3 REQUIRED)
@@ -76,9 +75,7 @@ include_directories(Vernon/external/imgui/backends)
 # external include
 include_directories(${eigen_SOURCE_DIR})
 include_directories(${glfw_SOURCE_DIR}/include)
-include_directories(${jsoncpp_SOURCE_DIR}/include)
 include_directories(${tinyxml2_SOURCE_DIR})
-# include_directories(${nlohmann_json_INCLUDE_DIRS})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 if (WIN32)
@@ -128,7 +125,7 @@ if (WIN32)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
     add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PRIVATE jsoncpp tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} glfw
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} glfw
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -141,15 +138,14 @@ if (WIN32)
     )
 elseif(APPLE)
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PRIVATE jsoncpp_static tinyxml2 ${OpenCV_LIBS}
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
-    # nlohmann_json::nlohmann_json
 
     message(STATUS "${eigen_SOURCE_DIR}")
     message(STATUS "${glfw_SOURCE_DIR}")
-    message(STATUS "${jsoncpp_SOURCE_DIR}")
     message(STATUS "${tinyxml2_SOURCE_DIR}")
+    message(STATUS "${googletest_SOURCE_DIR}")
     message(STATUS "${OpenCV_INCLUDE_DIRS}")
 
     set_target_properties(VCore PROPERTIES
@@ -172,6 +168,8 @@ add_custom_target(veditor DEPENDS lib Editor)
 
 enable_testing()
 
+include_directories(${googletest_SOURCE_DIR}/googletest/include)
+
 add_subdirectory(Vernon/utils/tests)
 add_subdirectory(Vernon/reflection/tests)
 add_subdirectory(Vernon/logger/tests)
@@ -181,5 +179,5 @@ add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS jsoncpp_object jsoncpp_test UtilsUnitTests ReflectionUnitTests
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)

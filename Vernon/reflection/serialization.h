@@ -5,9 +5,9 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <json/json.h>
 #include <list>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
 #include <string.h>
@@ -30,7 +30,7 @@ class JsonDeserializer;
         ret.append((const char *)&obj, sizeof(Type));                                                                  \
         s.outStream().write(ret.data(), ret.size());                                                                   \
     }                                                                                                                  \
-    template <> void serialize(Json::Value &val, const std::string &name, Type &obj) {                                 \
+    template <> void serialize(nlohmann::json &val, const std::string &name, Type &obj) {                              \
         std::string ret;                                                                                               \
         ret.append((const char *)&obj, sizeof(int));                                                                   \
         val[name] = ret;                                                                                               \
@@ -41,8 +41,8 @@ class JsonDeserializer;
         memcpy(&obj, s.str().data(), sizeof(Type));                                                                    \
         s.str() = s.str().substr(sizeof(Type));                                                                        \
     }                                                                                                                  \
-    template <> void deserialize(Json::Value &val, const std::string &name, Type &obj) {                               \
-        memcpy(&obj, val[name].asString().data(), sizeof(Type));                                                       \
+    template <> void deserialize(nlohmann::json &val, const std::string &name, Type &obj) {                            \
+        memcpy(&obj, val[name].get<std::string>().data(), sizeof(Type));                                               \
     }
 
 #define BASIC_TYPE_SERIALIZE_AND_DESERIALIZE(Type)                                                                     \
@@ -392,12 +392,13 @@ private:
     std::string binary;
 };
 
-template <typename SerializableType> void serialize(Json::Value &val, const std::string &name, SerializableType &obj) {
+template <typename SerializableType>
+void serialize(nlohmann::json &val, const std::string &name, SerializableType &obj) {
     obj.serialize(val[name]);
 }
 
 template <typename SerializableType>
-void serialize(Json::Value &val, const std::string &name, std::vector<SerializableType> &obj) {
+void serialize(nlohmann::json &val, const std::string &name, std::vector<SerializableType> &obj) {
     int len = obj.size();
     serialize(val[name], "size", len);
     for (int i = 0; i < len; ++i) {
@@ -407,7 +408,7 @@ void serialize(Json::Value &val, const std::string &name, std::vector<Serializab
 }
 
 template <typename SerializableType>
-void serialize(Json::Value &val, const std::string &name, std::list<SerializableType> &obj) {
+void serialize(nlohmann::json &val, const std::string &name, std::list<SerializableType> &obj) {
     int len = obj.size();
     serialize(val[name], "size", len);
     int i = 0;
@@ -418,14 +419,14 @@ void serialize(Json::Value &val, const std::string &name, std::list<Serializable
 }
 
 template <typename SerializableType>
-void serialize(Json::Value &val, const std::string &name, std::set<SerializableType> &obj) {
+void serialize(nlohmann::json &val, const std::string &name, std::set<SerializableType> &obj) {
     std::vector<SerializableType> tmp;
     std::copy(obj.begin(), obj.end(), std::back_inserter(tmp));
     serialize(val, name, tmp);
 }
 
 template <typename SerializableTypeA, typename SerializableTypeB>
-void serialize(Json::Value &val, const std::string &name, std::map<SerializableTypeA, SerializableTypeB> &obj) {
+void serialize(nlohmann::json &val, const std::string &name, std::map<SerializableTypeA, SerializableTypeB> &obj) {
     std::vector<SerializableTypeA> tmp_key;
     std::vector<SerializableTypeB> tmp_value;
 
@@ -439,7 +440,7 @@ void serialize(Json::Value &val, const std::string &name, std::map<SerializableT
 }
 
 template <typename SerializableTypeA, typename SerializableTypeB>
-void serialize(Json::Value &val, const std::string &name,
+void serialize(nlohmann::json &val, const std::string &name,
                std::unordered_map<SerializableTypeA, SerializableTypeB> &obj) {
     std::vector<SerializableTypeA> tmp_key;
     std::vector<SerializableTypeB> tmp_value;
@@ -453,18 +454,18 @@ void serialize(Json::Value &val, const std::string &name,
     serialize(val, name + "_value", tmp_value);
 }
 
-template <> void serialize(Json::Value &val, const std::string &name, char &obj);
-template <> void serialize(Json::Value &val, const std::string &name, unsigned char &obj);
-template <> void serialize(Json::Value &val, const std::string &name, short int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, unsigned short int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, unsigned int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, long int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, unsigned long int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, long long int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, unsigned long long int &obj);
-template <> void serialize(Json::Value &val, const std::string &name, float &obj);
-template <> void serialize(Json::Value &val, const std::string &name, double &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, char &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, unsigned char &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, short int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, unsigned short int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, unsigned int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, long int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, unsigned long int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, long long int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, unsigned long long int &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, float &obj);
+template <> void serialize(nlohmann::json &val, const std::string &name, double &obj);
 
 class JsonSerializer {
 public:
@@ -473,7 +474,7 @@ public:
     JsonSerializer &transferToJson(const std::string &name, SerializableType &obj) {
         serialize(root, name, obj);
         std::ofstream file_stream(filename, std::ios::out | std::ios::app);
-        file_stream << json_writer.write(root);
+        file_stream << root.dump(4);
         file_stream.close();
         root.clear();
         return *this;
@@ -488,7 +489,7 @@ public:
             serialize(root[name], data, obj[i]);
         }
         std::ofstream file_stream(filename, std::ios::out | std::ios::app);
-        file_stream << json_writer.write(root);
+        file_stream << root.dump(4);
         file_stream.close();
         root.clear();
         return *this;
@@ -503,7 +504,7 @@ public:
             serialize(root[name], data, *it);
         }
         std::ofstream file_stream(filename, std::ios::out | std::ios::app);
-        file_stream << json_writer.write(root);
+        file_stream << root.dump(4);
         file_stream.close();
         root.clear();
         return *this;
@@ -514,7 +515,7 @@ public:
         std::copy(obj.begin(), obj.end(), std::back_inserter(tmp));
         serialize(root, name, tmp);
         std::ofstream file_stream(filename, std::ios::out | std::ios::app);
-        file_stream << json_writer.write(root);
+        file_stream << root.dump(4);
         file_stream.close();
         root.clear();
         return *this;
@@ -531,7 +532,7 @@ public:
         serialize(root, name + "_key", tmp_key);
         serialize(root, name + "_value", tmp_value);
         std::ofstream file_stream(filename, std::ios::out | std::ios::app);
-        file_stream << json_writer.write(root);
+        file_stream << root.dump(4);
         file_stream.close();
         root.clear();
         return *this;
@@ -549,7 +550,7 @@ public:
         serialize(root, name + "_key", tmp_key);
         serialize(root, name + "_value", tmp_value);
         std::ofstream file_stream(filename, std::ios::out | std::ios::app);
-        file_stream << json_writer.write(root);
+        file_stream << root.dump(4);
         file_stream.close();
         root.clear();
         return *this;
@@ -561,17 +562,16 @@ public:
 
 private:
     std::string filename;
-    Json::Value root;
-    Json::StyledWriter json_writer;
+    nlohmann::json root;
 };
 
 template <typename SerializableType>
-void deserialize(Json::Value &val, const std::string &name, SerializableType &obj) {
+void deserialize(nlohmann::json &val, const std::string &name, SerializableType &obj) {
     obj.deserialize(val[name]);
 }
 
 template <typename SerializableType>
-void deserialize(Json::Value &val, const std::string &name, std::vector<SerializableType> &obj) {
+void deserialize(nlohmann::json &val, const std::string &name, std::vector<SerializableType> &obj) {
     int len = 0;
     deserialize(val[name], "size", len);
     for (int i = 0; i < len; ++i) {
@@ -582,32 +582,32 @@ void deserialize(Json::Value &val, const std::string &name, std::vector<Serializ
     }
 }
 
-template <> void deserialize(Json::Value &val, const std::string &name, char &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, unsigned char &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, short int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, unsigned short int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, unsigned int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, long int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, unsigned long int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, long long int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, unsigned long long int &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, float &obj);
-template <> void deserialize(Json::Value &val, const std::string &name, double &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, char &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned char &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, short int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned short int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, long int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned long int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, long long int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, unsigned long long int &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, float &obj);
+template <> void deserialize(nlohmann::json &val, const std::string &name, double &obj);
 
 class JsonDeserializer {
 public:
     JsonDeserializer(const std::string &name) { filename = name + ".json"; }
     template <typename SerializableType> void transferToObject(const std::string &name, SerializableType &obj) {
         std::ifstream file_stream(filename, std::ios::in);
-        json_reader.parse(file_stream, root);
+        file_stream >> root;
         deserialize(root, name, obj);
         file_stream.close();
     }
     template <typename SerializableType>
     void transferToObject(const std::string &name, std::vector<SerializableType> &obj) {
         std::ifstream file_stream(filename, std::ios::in);
-        json_reader.parse(file_stream, root);
+        file_stream >> root;
         int len = 0;
         deserialize(root[name], "size", len);
         for (int i = 0; i < len; ++i) {
@@ -621,7 +621,7 @@ public:
     template <typename SerializableTypeA, typename SerializableTypeB>
     void transferToObject(const std::string &name, std::map<SerializableTypeA, SerializableTypeB> &obj) {
         std::ifstream file_stream(filename, std::ios::in);
-        json_reader.parse(file_stream, root);
+        file_stream >> root;
 
         std::vector<SerializableTypeA> tmp_key;
         std::vector<SerializableTypeB> tmp_value;
@@ -636,7 +636,7 @@ public:
     template <typename SerializableTypeA, typename SerializableTypeB>
     void transferToObject(const std::string &name, std::unordered_map<SerializableTypeA, SerializableTypeB> &obj) {
         std::ifstream file_stream(filename, std::ios::in);
-        json_reader.parse(file_stream, root);
+        file_stream >> root;
 
         std::vector<SerializableTypeA> tmp_key;
         std::vector<SerializableTypeB> tmp_value;
@@ -651,8 +651,7 @@ public:
 
 private:
     std::string filename;
-    Json::Value root;
-    Json::Reader json_reader;
+    nlohmann::json root;
 };
 
 } // namespace Vernon
