@@ -964,9 +964,9 @@ void GLTF::recursiveGLTFNodeHandle(Scene *scene, GLTFNode &node, Eigen::Matrix4f
     // cout<<"rot="<<rot<<endl;
     Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
     // scale = glm::scale(scale, glm::vec3(node.scale.x(), node.scale.y(), node.scale.z()));
-    Eigen::Matrix4f scale = Utils::scale<float>(Eigen::Matrix4f::Identity(),
+    Eigen::Matrix4f scale = Utils::scale<float, 3>(Eigen::Matrix4f::Identity(),
                                                 Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
-    Eigen::Matrix4f translation = Utils::translate<float>(
+    Eigen::Matrix4f translation = Utils::translate<float, 3>(
         Eigen::Matrix4f::Identity(), Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
     // cout<<"trans="<<node.translation<<endl;
     for (int i = 0; i < 3; ++i) {
@@ -1146,8 +1146,8 @@ void GLTF::recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index
     Eigen::Matrix4f scale = Eigen::Matrix4f::Identity();
     Eigen::Matrix4f translation = Eigen::Matrix4f::Identity();
     Eigen::Matrix4f rotation = Eigen::Matrix4f::Identity();
-    scale = Utils::scale(scale, Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
-    translation = Utils::translate(translation,
+    scale = Utils::scale<float, 3>(scale, Eigen::Vector3f(node.scale.x(), node.scale.y(), node.scale.z()));
+    translation = Utils::translate<float, 3>(translation,
                                    Eigen::Vector3f(node.translation.x(), node.translation.y(), node.translation.z()));
     // cout<<"trans="<<node.translation<<endl;
     for (int i = 0; i < 3; ++i) {
