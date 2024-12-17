@@ -2,8 +2,7 @@
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
 
-#include <Eigen/Eigen>
-#include <cmath>
+#include "utils/utils.h"
 
 namespace Vernon {
 namespace Geometry {
@@ -248,25 +247,20 @@ public:
     }
 };
 
-template <typename T> T sign(T x) {
-    T epi = 1e-8;
-    if (std::abs(x) < epi)
-        return 0.0;
-    else if (x > epi)
-        return 1.0;
-    else
-        return -1.0;
-}
-
-template <typename T> void getTBFromN(const Eigen::Vector3<T> &n, Eigen::Vector3<T> &t, Eigen::Vector3<T> &b) {
-    T sign_ = sign(n.z());
-    if (std::abs(n.z()) < 1e-8) {
-        sign_ = 1.0;
+/// \brief get tagent and bitagent from normal
+/// \param normal: normal should be normalized
+/// \return tagent and bitagent
+template <typename T>
+std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<T> &normal) {
+    T sign_z = Utils::sign(normal.z());
+    if (std::abs(normal.z()) < 1e-8) {
+        sign_z = 1.0;
     }
-    T a1 = -1.0 / (sign_ + n.z());
-    T a2 = n.x() * n.y() * a1;
-    t = Eigen::Vector3<T>(1.0 + sign_ * n.x() * n.x() * a1, sign_ * a2, -sign_ * n.x());
-    b = Eigen::Vector3<T>(a2, sign_ + n.y() * n.y() * a1, -n.y());
+    T a1 = -1.0 / (sign_z + normal.z());
+    T a2 = normal.x() * normal.y() * a1;
+    // return tagent and bitagent
+    return {Eigen::Vector3<T>(1.0 + sign_z * normal.x() * normal.x() * a1, sign_z * a2, -sign_z * normal.x()),
+        Eigen::Vector3<T>(a2, sign_z + normal.y() * normal.y() * a1, -normal.y())};
 }
 
 } // namespace Geometry

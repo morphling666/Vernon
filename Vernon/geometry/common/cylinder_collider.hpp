@@ -19,8 +19,7 @@ public:
         Eigen::Vector3<T> n = Cylinder<T>::direction().normalized();
         Eigen::Vector3<T> center = Cylinder<T>::center();
         // calculate n-d orient
-        Eigen::Vector3<T> t, b;
-        getTBFromN<T>(n, t, b);
+        auto [t, b] = getTBFromN<T>(n);
         Eigen::Matrix3<T> orient;
         orient.col(0) = t.normalized();
         orient.col(1) = b.normalized();
@@ -32,8 +31,8 @@ public:
         buildBounds();
         Eigen::Vector3<T> n = Cylinder<T>::direction().normalized();
         Eigen::Vector3<T> center = Cylinder<T>::center();
-        Eigen::Vector3<T> t, b;
-        getTBFromN<T>(n, t, b);
+
+        auto [t, b] = getTBFromN<T>(n);
         Eigen::Matrix3<T> orient;
         orient.col(0) = t.normalized();
         orient.col(1) = b.normalized();

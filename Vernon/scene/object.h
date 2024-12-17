@@ -25,6 +25,9 @@ class Rotator;
 
 class Object : public Geometry::Primitive {
 public:
+    // declare events
+    struct UpdateEvent {};
+
     ENABLE_ALL_REFLECTION(Object)
     Object(std::string name = "") : Geometry::Primitive(std::move(name)) {}
 
@@ -62,6 +65,11 @@ public:
     void regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
                          std::function<bool(Geometry::ShapeRelation)> filter) const override;
 
+    template <typename PM, typename... Args>
+    PM *setPhysicsMaterial(Args&&... args) {
+        physics_material = std::make_unique<PM>(std::forward<Args>(args)...);
+        return dynamic_cast<PM *>(physics_material.get());
+    }
     PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
 
 protected:
@@ -76,6 +84,9 @@ protected:
 
 class ObjectGroup : public Geometry::Primitive {
 public:
+    // declare events
+    struct UpdateEvent {};
+    
     ObjectGroup(std::string name = "") : Geometry::Primitive(std::move(name)) {}
     const std::unordered_set<std::shared_ptr<Object>> &objects() const { return _objects; }
     void packIntoGroup(const std::shared_ptr<Object> &obj);
@@ -85,6 +96,7 @@ public:
     PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
 
 protected:
+    void buildBounds();
     std::unordered_set<std::shared_ptr<Object>> _objects;
     std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
 };

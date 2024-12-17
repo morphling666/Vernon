@@ -193,6 +193,16 @@ template <typename T> MultibodyMinimalCoordinates<T>::MultibodyMinimalCoordinate
     setSkeleton(skeleton);
 }
 
+template <typename T>
+const MotionVector<T> &MultibodyMinimalCoordinates<T>::spatialVelocity(int link_id) const {
+    return spatial_velocity[link_id];
+}
+
+template <typename T>
+const Eigen::MatrixX<T> &MultibodyMinimalCoordinates<T>::jacobian(int link_id) const {
+    return Jacobi[link_id];
+}
+
 template <typename T> void MultibodyMinimalCoordinates<T>::updateCurrentStateImpl() {
     int DoF = _skeleton->degreeOfFreedom();
     int link_num = _skeleton->getLinks().size();
@@ -374,6 +384,10 @@ void MultiBody::constraintDetect() {
         contact_normal.setZero();
         SpatialTransform<float> helper(last_joint->frame(), contact_frame);
         SpatialMatrixd X = helper.motionSpatialTransformAtoB().cast<double>();
+
+        // Eigen::Vector3d contact_normal3d = Eigen::Vector3d(0, 0, 1);
+        // Eigen::Vector3d contact_tangent1 = Eigen::Vector3d(1, 0, 0);
+        // Eigen::Vector3d contact_tangent2 = Eigen::Vector3d(0, 1, 0);
         Eigen::Vector3d contact_normal3d =
             last_joint->frame().mapFromWorldToLocalVector(Eigen::Vector3f(0, 0, 1)).cast<double>();
         Eigen::Vector3d contact_tangent1 =
@@ -390,10 +404,18 @@ void MultiBody::constraintDetect() {
             Utils::println("v={}, will detach soon", contact_v);
             return;
         }
+        SpatialMatrixd X_force =helper.forceSpatialTransformBtoA().cast<double>().transpose();
         ContactFrictionConstraint constraint;
         // J_n = n^T (J_a - J_b)
         // Utils::println("X={}", X);
         // Utils::println("J_n={}", Jacobi[link_id]);
+        // [0   0][0] [ 0 ]
+        // [0 E^T][n] [E*n]
+        // [  E   0][w] [E*w]
+        // [-E*rx E][v] [E*(v+wxr)]
+        // [E^T  rx*E^T] [   0    ] = [lambda * (rx)*E^T*n] = 
+        // [0      E^T ] [lambda*n]   [lambda * E^T*n]
+        // constraint.contact.jacobi = contact_normal.transpose() * X_force * Jacobi[link_id];
         constraint.contact.jacobi = contact_normal.transpose() * X * Jacobi[link_id];
         constraint.contact.normal = contact_normal;
         constraint.contact.lambda.resize(1);
@@ -404,6 +426,7 @@ void MultiBody::constraintDetect() {
         contact_tangent.block(3, 1, 3, 1) = contact_tangent2;
         constraint.friction.tangent = contact_tangent;
         // J_f = tangent^T (J_a - J_b)
+        // constraint.friction.jacobi = contact_tangent.transpose() * X_force * Jacobi[link_id];
         constraint.friction.jacobi = contact_tangent.transpose() * X * Jacobi[link_id];
         constraint.friction.lambda.resize(2);
 
@@ -443,7 +466,7 @@ Eigen::VectorXd MultiBody::nonsmoothNewton(double delta_t) {
     q_dot_dot.setZero();
 
     for (int i = 0; i < newton_iters - 1; ++i) {
-        auto ik_result = inverseKinematics(q_dot_dot, q_dot[i], q[i]);
+        auto ik_result = inverseKinematics(q_dot_dot, q_dot[i], generalized_position);
         Eigen::MatrixXd M = calcInertiaTerm(ik_result.X, ik_result.joint_param);
         Eigen::MatrixXd H = M;
         // double r = 1;
@@ -535,8 +558,8 @@ Eigen::VectorXd MultiBody::nonsmoothNewton(double delta_t) {
                 }
             }
         }
-        // Utils::println("C={}", C);
-        // Utils::println("J={}", J);
+        Utils::println("C={}", C);
+        Utils::println("J={}", J);
         Eigen::VectorXd q_dot_flow = q_dot_minus + delta_t * M.inverse() * f;
         Eigen::VectorXd g = M * (q_dot[i] - q_dot_flow) - delta_t * J.transpose() * lambda[i];
         // Utils::println("g={}", g);
@@ -603,6 +626,8 @@ void MultiBody::step(double delta_t) {
         Eigen::VectorXd next_q = nonsmoothNewton(delta_t);
         delta_q = next_q - generalized_position;
         generalized_position = next_q;
+        // Utils::println("next_q={}", next_q);
+        // Utils::println("delta_q={}", delta_q);
         constraints.clear();
     } else {
         // pid test

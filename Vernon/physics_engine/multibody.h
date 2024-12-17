@@ -129,6 +129,11 @@ public:
     Eigen::VectorX<T> &generalizedVelocity() { return generalized_velocity; }
     Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
 
+    const MotionVector<T> &spatialVelocity(int link_id) const;
+    const Eigen::MatrixX<T> &jacobian(int link_id) const;
+    const Eigen::MatrixX<T> &inertiaTerm() const { return inertia_term; }
+    const Eigen::VectorX<T> &CTerm() const { return C_term; }
+
 protected:
     /// \brief update Jacobi, spatial_velocity, M and C matrix from generailized position and velocity
     void updateCurrentStateImpl();

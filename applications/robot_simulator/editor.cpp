@@ -2,6 +2,8 @@
 #include "arch/ui_system/dialog.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
+#include "physics_engine/rigid_body.h"
+#include "physics_engine/particle.h"
 #include "scene/object_loader.h"
 
 #include "imgui.h"
@@ -36,7 +38,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     // default camera
     // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
     //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
                                                               Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
@@ -106,6 +108,18 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     x.setZero();
     x(0) = PI / 3;
     robot->setStateVector(x);
+
+    // add plane as ground
+    std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
+    auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
+    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0));
+    plane->translate(Eigen::Vector3f(0, -2, 0));
+    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -3));
+    // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
+    auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
+    // collidable but no update
+    particle->freeze() = true;
+    _scene->addObject(ground);
 }
 
 void SimulationSystem::simulatorBegin() {
