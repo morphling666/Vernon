@@ -1,19 +1,18 @@
 #include "simulator.h"
+#include "geometry/common/common.hpp"
+#include "logger/logger.h"
 #include "particle.h"
 #include "rigid_body.h"
 #include "scene/scene.h"
-#include "logger/logger.h"
-#include "geometry/common/common.hpp"
 #include <chrono>
 
 namespace Vernon {
 namespace PhysicsEngine {
 
-
 Eigen::MatrixXd ConstraintSystem::calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const {
     Eigen::MatrixXd M(dof, dof);
     M.setZero();
-    for (auto &object: objects) {
+    for (auto &object : objects) {
         PhysicsMaterial *material = object.second.material;
         const StateRange &state_range = state_ranges.at(object.first);
         if (auto *particle = dynamic_cast<Particle *>(material)) {
@@ -25,8 +24,10 @@ Eigen::MatrixXd ConstraintSystem::calcInertiaTerm(const Eigen::VectorXd &q_dot, 
         } else if (auto *multibody = dynamic_cast<MultiBody *>(material)) {
             Eigen::VectorXd q_dot_dot(state_range.size);
             q_dot_dot.setZero();
-            Utils::println("qdot={},q={}", q_dot.segment(state_range.start, state_range.size), q.segment(state_range.start, state_range.size));
-            auto ik_result = multibody->inverseKinematics(q_dot_dot, q_dot.segment(state_range.start, state_range.size), q.segment(state_range.start, state_range.size));
+            Utils::println("qdot={},q={}", q_dot.segment(state_range.start, state_range.size),
+                           q.segment(state_range.start, state_range.size));
+            auto ik_result = multibody->inverseKinematics(q_dot_dot, q_dot.segment(state_range.start, state_range.size),
+                                                          q.segment(state_range.start, state_range.size));
             M.block(state_range.start, state_range.start, state_range.size, state_range.size) =
                 multibody->calcInertiaTerm(ik_result.X, ik_result.joint_param);
         }
@@ -213,11 +214,11 @@ void ConstraintSystem::findConstraints() {
 
     // record param and see if there true collision
     std::vector<ContactParam> contact_params;
-    for (auto &collision: collision_pairs) {
+    for (auto &collision : collision_pairs) {
         // a from b
         Object *obj_a = collision.obj_a;
         Object *obj_b = collision.obj_b;
-        for (auto &result: collision.results) {
+        for (auto &result : collision.results) {
             Eigen::Vector3f contact_point = result.contact->contact_point;
             Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
             Utils::println("contact point={}", contact_point);
@@ -245,7 +246,8 @@ void ConstraintSystem::findConstraints() {
             Eigen::Vector3d t_b = frame_b.mapFromWorldToLocalVector(t).cast<double>();
             Eigen::Vector3d b_b = frame_b.mapFromWorldToLocalVector(b).cast<double>();
             // relative velocity in contact frame
-            Utils::println("link id={}, contact velocity={}", dynamic_cast<Kinematics::Link *>(obj_a)->link_id, spatial_velocity[obj_a]);
+            Utils::println("link id={}, contact velocity={}", dynamic_cast<Kinematics::Link *>(obj_a)->link_id,
+                           spatial_velocity[obj_a]);
             MotionVectord contact_v = X_a * spatial_velocity[obj_a] - X_b * spatial_velocity[obj_b];
             // Utils::println("a velocity={}", spatial_velocity[obj_a]);
             // Utils::println("b velocity={}", spatial_velocity[obj_b]);
@@ -257,10 +259,10 @@ void ConstraintSystem::findConstraints() {
                 continue;
             }
 
-            contact_params.emplace_back(ContactParam{obj_a, obj_b, std::move(X_a), std::move(X_b),
-                std::move(n_a), std::move(t_a), std::move(b_a), std::move(n_b), std::move(t_b), std::move(b_b)});
+            contact_params.emplace_back(ContactParam{obj_a, obj_b, std::move(X_a), std::move(X_b), std::move(n_a),
+                                                     std::move(t_a), std::move(b_a), std::move(n_b), std::move(t_b),
+                                                     std::move(b_b)});
         }
-
     }
 
     int contact_num = contact_params.size();
@@ -275,7 +277,7 @@ void ConstraintSystem::findConstraints() {
     constraint.friction.jacobi.resize(2 * contact_num, dof);
     constraint.friction.tangent.resize(2 * contact_num, 6);
     constraint.mu.resize(contact_num);
-    
+
     for (int i = 0; i < contact_num; ++i) {
         auto &param = contact_params[i];
         Object *obj_a = param.obj_a;
@@ -310,8 +312,8 @@ void ConstraintSystem::findConstraints() {
         //       [n^T] [-E[rx]  E]
         // Utils::println("J_a={}", Jacobi[obj_a]);
         // Utils::println("J_b={}", Jacobi[obj_b]);
-        constraint.contact.jacobi.block(i, 0, 1, dof) = normal_b.transpose() * X_a * Jacobi[obj_a] -
-            normal_b.transpose() * X_b * Jacobi[obj_b];
+        constraint.contact.jacobi.block(i, 0, 1, dof) =
+            normal_b.transpose() * X_a * Jacobi[obj_a] - normal_b.transpose() * X_b * Jacobi[obj_b];
         // constraint.contact.jacobi.block(i, 0, 1, dof) = normal_a.transpose() * X_a * Jacobi[obj_a];
         constraint.contact.normal.block(i, 0, 1, 6) = normal_a.transpose();
 
@@ -326,8 +328,8 @@ void ConstraintSystem::findConstraints() {
         tangent_b.block(3, 1, 3, 1) = param.b_b;
         constraint.friction.tangent.block(2 * i, 0, 2, 6) = tangent_a.transpose();
         // J_f = tangent^T (J_a - J_b)
-        constraint.friction.jacobi.block(2 * i, 0, 2, dof) = tangent_b.transpose() * X_a * Jacobi[obj_a] -
-            tangent_b.transpose() * X_b * Jacobi[obj_b];
+        constraint.friction.jacobi.block(2 * i, 0, 2, dof) =
+            tangent_b.transpose() * X_a * Jacobi[obj_a] - tangent_b.transpose() * X_b * Jacobi[obj_b];
         // constraint.friction.jacobi.block(2 * i, 0, 2, dof) = tangent_a.transpose() * X_a * Jacobi[obj_a];
         // set mu
         constraint.mu(i) = 10;
@@ -434,14 +436,15 @@ void ConstraintSystem::updateCurrentState() {
         obj.second.material->updateCurrentState();
         StateRange &state_range = state_ranges[obj.first];
         // set spatial velocity and jacobi
-        for (auto &sub_obj: obj.second.objects) {
+        for (auto &sub_obj : obj.second.objects) {
             spatial_velocity[sub_obj] = getSpatialVelocity(sub_obj, obj.second.material);
             Jacobi[sub_obj].resize(6, dof);
             Eigen::MatrixXd jacobi = getJacobian(sub_obj, obj.second.material);
             int obj_dof = jacobi.cols();
             Jacobi[sub_obj].block(0, state_range.start, 6, obj_dof) = jacobi;
         }
-        inertia_term.block(state_range.start, state_range.start, state_range.size, state_range.size) = getInertiaTerm(obj.second.material);
+        inertia_term.block(state_range.start, state_range.start, state_range.size, state_range.size) =
+            getInertiaTerm(obj.second.material);
         C_term.segment(state_range.start, state_range.size) = getCTerm(obj.second.material);
         generalized_position.segment(state_range.start, state_range.size) = getGeneralizedPosition(obj.second.material);
         generalized_velocity.segment(state_range.start, state_range.size) = getGeneralizedVelocity(obj.second.material);
@@ -470,7 +473,7 @@ void ConstraintSystem::step(double delta_t) {
             PhysicsMaterial *material = obj.second.material;
             if (!material->freeze()) {
                 Utils::println("obj name={}", obj.first->name());
-                Utils::println("next q={}",  next_q.segment(state_range.start, state_range.size));
+                Utils::println("next q={}", next_q.segment(state_range.start, state_range.size));
                 Utils::println("delta q={}", delta_q.segment(state_range.start, state_range.size));
                 if (auto particle = dynamic_cast<Particle *>(material)) {
                     particle->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
@@ -482,7 +485,8 @@ void ConstraintSystem::step(double delta_t) {
                     rigid_body->updateConfiguration(delta_q.segment(state_range.start, state_range.size));
                 } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
                     multibody->generalizedPosition() = next_q.segment(state_range.start, state_range.size);
-                    multibody->generalizedVelocity() = generalized_velocity.segment(state_range.start, state_range.size);
+                    multibody->generalizedVelocity() =
+                        generalized_velocity.segment(state_range.start, state_range.size);
                     multibody->updateConfiguration(delta_q.segment(state_range.start, state_range.size));
                 }
             }
@@ -516,8 +520,8 @@ void SimulationCluster::addObject(Geometry::Primitive *prim, const PhysicsObject
         // update state range in multibody
         int joint_num = multibody->skeleton()->getJoints().size();
         for (int i = 1; i <= joint_num; ++i) {
-            auto& joint = multibody->skeleton()->getJoint(i);
-            auto& link = multibody->skeleton()->getLink(i);
+            auto &joint = multibody->skeleton()->getJoint(i);
+            auto &link = multibody->skeleton()->getLink(i);
             Utils::println("link name={},dof={}", link->name(), joint->degreeOfFreedom());
             system.state_ranges[link.get()] = ConstraintSystem::StateRange{system.dof, joint->degreeOfFreedom()};
             system.dof += joint->degreeOfFreedom();
@@ -541,7 +545,7 @@ void SimulationCluster::step(double delta_t) {
     system.step(delta_t);
 
     // step for other materials
-    for (auto &free_obj: objects) {
+    for (auto &free_obj : objects) {
         free_obj.second.material->step(delta_t);
     }
 }
@@ -562,9 +566,8 @@ void PhysicsSimulator::addObject(Object *obj) {
         objects[obj].objects.insert(obj);
         spatial_hashing.addObject(obj);
 
-        connect<Object::UpdateEvent>(obj, this, [obj, this](const Object::UpdateEvent &event) {
-            spatial_hashing.updateObject(obj);
-        });
+        connect<Object::UpdateEvent>(
+            obj, this, [obj, this](const Object::UpdateEvent &event) { spatial_hashing.updateObject(obj); });
     }
 }
 
@@ -635,7 +638,7 @@ void PhysicsSimulator::narrowPhase() {
         // Utils::println("potential pair=({}, {})", ab.first->name(), ab.second->name());
         for (auto &left : objects[ab.first].objects) {
             for (auto &right : objects[ab.second].objects) {
-                for (auto &res: left->colliders().collisionDetection(right->colliders())) {
+                for (auto &res : left->colliders().collisionDetection(right->colliders())) {
                     // res.distance < 0.001
                     if (res.collision()) {
                         collision.obj_a = left;
@@ -692,7 +695,7 @@ void PhysicsSimulator::narrowPhase() {
             }
         }
     }
-    
+
     // add remain object to clusters
     for (auto &obj : objects) {
         if (!already_in_clusters.count(obj.first)) {

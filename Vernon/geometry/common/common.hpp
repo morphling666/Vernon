@@ -250,8 +250,7 @@ public:
 /// \brief get tagent and bitagent from normal
 /// \param normal: normal should be normalized
 /// \return tagent and bitagent
-template <typename T>
-std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<T> &normal) {
+template <typename T> std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<T> &normal) {
     T sign_z = Utils::sign(normal.z());
     if (std::abs(normal.z()) < 1e-8) {
         sign_z = 1.0;
@@ -260,7 +259,7 @@ std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<
     T a2 = normal.x() * normal.y() * a1;
     // return tagent and bitagent
     return {Eigen::Vector3<T>(1.0 + sign_z * normal.x() * normal.x() * a1, sign_z * a2, -sign_z * normal.x()),
-        Eigen::Vector3<T>(a2, sign_z + normal.y() * normal.y() * a1, -normal.y())};
+            Eigen::Vector3<T>(a2, sign_z + normal.y() * normal.y() * a1, -normal.y())};
 }
 
 } // namespace Geometry

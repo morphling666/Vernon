@@ -65,8 +65,7 @@ public:
     void regionSelection(Geometry::Frustum3f &region, Geometry::ShapeRelationResult &relation,
                          std::function<bool(Geometry::ShapeRelation)> filter) const override;
 
-    template <typename PM, typename... Args>
-    PM *setPhysicsMaterial(Args&&... args) {
+    template <typename PM, typename... Args> PM *setPhysicsMaterial(Args &&...args) {
         physics_material = std::make_unique<PM>(std::forward<Args>(args)...);
         return dynamic_cast<PM *>(physics_material.get());
     }
@@ -86,7 +85,7 @@ class ObjectGroup : public Geometry::Primitive {
 public:
     // declare events
     struct UpdateEvent {};
-    
+
     ObjectGroup(std::string name = "") : Geometry::Primitive(std::move(name)) {}
     const std::unordered_set<std::shared_ptr<Object>> &objects() const { return _objects; }
     void packIntoGroup(const std::shared_ptr<Object> &obj);

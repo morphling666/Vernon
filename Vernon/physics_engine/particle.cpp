@@ -5,8 +5,7 @@ namespace Vernon {
 namespace PhysicsEngine {
 
 // v0, a0, f0
-template <typename T>
-ParticleBase<T>::ParticleBase(Object *object): _object(object) {}
+template <typename T> ParticleBase<T>::ParticleBase(Object *object) : _object(object) {}
 
 template <typename T> T ParticleBase<T>::mass() const { return _inertia(0, 0); }
 
@@ -39,9 +38,7 @@ void Particle::step(double delta_t) {
 
 void Particle::updateConfiguration(const Eigen::VectorXd &q) {
     // _object->translate(q.cast<float>());
-    _object->geometries().visit([&](auto&& geo) {
-        geo->translate(q.cast<float>());
-    });
+    _object->geometries().visit([&](auto &&geo) { geo->translate(q.cast<float>()); });
 }
 
 template class Vernon::PhysicsEngine::ParticleBase<double>;

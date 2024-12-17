@@ -58,26 +58,23 @@ private:
 };
 
 /// \brief similar with llvm::TypeSwitch, to be refined
-template<typename BaseT>
-class TypeSwitch {
+template <typename BaseT> class TypeSwitch {
 public:
-    template<typename T>
-    TypeSwitch(T *val): value(val) {}
-    template<typename DeriveT, typename Func>
-    TypeSwitch &Case(Func&& func) {
+    template <typename T> TypeSwitch(T *val) : value(val) {}
+    template <typename DeriveT, typename Func> TypeSwitch &Case(Func &&func) {
         if (auto dv = dynamic_cast<DeriveT *>(value)) {
             std::forward<Func>(func)(dv);
             _match = true;
         }
         return *this;
     }
-    template<typename Func>
-    TypeSwitch &Default(Func&& func) {
+    template <typename Func> TypeSwitch &Default(Func &&func) {
         if (!_match) {
             std::forward<Func>(func)(value);
         }
         return *this;
     }
+
 private:
     BaseT *value;
     bool _match{false};
@@ -116,13 +113,7 @@ TEST(EventTest, Communication) {
     std::cout << "dv2= " << dv2.ptrVal() << std::endl;
 
     TypeSwitch<Utils::EventBundle>(&obj1_copy)
-        .Case<Object1>([](Object1 *obj) {
-            std::cout << "obj1" << std::endl;
-        })
-        .Case<Object2>([](Object2 *obj) {
-            std::cout << "obj2" << std::endl;
-        })
-        .Default([](Utils::EventBundle *event) {
-            std::cout << "default" << std::endl;
-        });
+        .Case<Object1>([](Object1 *obj) { std::cout << "obj1" << std::endl; })
+        .Case<Object2>([](Object2 *obj) { std::cout << "obj2" << std::endl; })
+        .Default([](Utils::EventBundle *event) { std::cout << "default" << std::endl; });
 }

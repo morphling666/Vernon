@@ -25,7 +25,7 @@ public:
     MotionVector<T> &position();
     MotionVector<T> &velocity();
     ForceVector<T> &force();
-    
+
     const SpatialMatrix<T> &inertiaTerm() const { return inertia_term; }
     const SpatialVector<T> &CTerm() const { return C_term; }
 
