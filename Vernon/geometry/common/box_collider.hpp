@@ -61,7 +61,7 @@ public:
                     }
                 }
             }
-            std::cout << "pen=" << penetration << ",normal=" << contact_normal << std::endl;
+            // std::cout << "pen=" << penetration << ",normal=" << contact_normal << std::endl;
             // If collision is detected, store contact normal and penetration depth
             // result.witness_a = center() - contact_normal * (size() / 2).norm(); // Simple approximation
             // result.witness_b = collider.center() + contact_normal * (collider.size() / 2).norm(); // Simple
@@ -150,7 +150,7 @@ protected:
     }
     static bool testAxis(const Eigen::Vector<T, DIM> &axis, const BoxCollider &obb1, const BoxCollider &obb2,
                          T &penetration, Eigen::Vector<T, DIM> &contact_normal, CollisionResult<T, DIM> &result) {
-        std::cout << "test axis=" << axis << std::endl;
+        // std::cout << "test axis=" << axis << std::endl;
         T epislon = 1e-6;
         if (axis.isZero(epislon))
             return true; // Skip near-zero axis vectors
@@ -167,7 +167,7 @@ protected:
         }
 
         T overlap = projection1 + projection2 - distance;
-        std::cout << "proj1=" << projection1 << ",proj2=" << projection2 << ",dist=" << distance << std::endl;
+        // std::cout << "proj1=" << projection1 << ",proj2=" << projection2 << ",dist=" << distance << std::endl;
         if (overlap < 0) {
             T dist = std::abs(overlap);
             if (dist < result.distance) {

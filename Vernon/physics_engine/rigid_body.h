@@ -20,8 +20,16 @@ public:
     void setInertia(Eigen::Matrix3<T> inertia);
     T mass() const;
     Eigen::Matrix3<T> inertia() const;
-    auto angularVelocity() const;
-    auto linearVelocity() const;
+    Eigen::Vector3<T> angularVelocity() const;
+    Eigen::Vector3<T> linearVelocity() const;
+    MotionVector<T> &position();
+    MotionVector<T> &velocity();
+    ForceVector<T> &force();
+    
+    const SpatialMatrix<T> &inertiaTerm() const { return inertia_term; }
+    const SpatialVector<T> &CTerm() const { return C_term; }
+
+    SpatialMatrix<T> calcInertiaTerm(const MotionVector<T> &q) const;
 
     void setForce(Eigen::Vector3<T> f, const Eigen::Vector3<T> &position);
 

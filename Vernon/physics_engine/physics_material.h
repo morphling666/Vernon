@@ -26,6 +26,10 @@ public:
     PhysicsMaterialType type() const;
     bool collidable() const { return _collidable; }
     bool freeze() const { return _freeze; }
+
+    bool &collidable() { return _collidable; }
+    bool &freeze() { return _freeze; }
+    
     virtual void prepare() {}
 
     virtual void reset() {}

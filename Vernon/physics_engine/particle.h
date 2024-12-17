@@ -21,14 +21,18 @@ public:
     void addForce(const Eigen::Vector3<T> &force) { _force += force; }
     void setForce(const Eigen::Vector3<T> &force) { _force = force; }
 
+    Eigen::Vector3<T> &velocity() { return _velocity; }
+    Eigen::Vector3<T> &position() { return _position; }
+    Eigen::Vector3<T> &force() { return _force; }
+
 protected:
     void updateCurrentStateImpl();
-    Eigen::Matrix3<T> _inertia{Eigen::Matrix3<T>::Zero()};
+    Eigen::Matrix3<T> _inertia{Eigen::Matrix3<T>::Identity()};
 
-    Eigen::Vector3<T> _position;
-    Eigen::Vector3<T> _velocity;
-    Eigen::Vector3<T> _accelerate;
-    Eigen::Vector3<T> _force;
+    Eigen::Vector3<T> _position{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> _velocity{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> _accelerate{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> _force{Eigen::Vector3<T>::Zero()};
     Object *_object;
 };
 

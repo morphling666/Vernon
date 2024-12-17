@@ -150,11 +150,11 @@ void URDFLoader::operator>>(Robot &robot) {
                 Eigen::Vector2f size = collider.geometry.cylinder_size.value();
                 // auto cylinder = link->addCollider<Geometry::CylinderColliderf>(size.x(), size.y());
                 auto cylinder =
-                    link->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f{size.y(), size.y(), size.x()});
+                    link->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f{2 * size.y(), 2 * size.y(), size.x()});
                 cylinder->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation(collider.origin.rpy));
                 cylinder->name() = geo_name;
-                cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
-                                           Utils::UpdateObject);
+                // cylinder->rotateInRefFrame(PI / 2, Eigen::Vector3f(1.0, 0.0, 0.0), Utils::Frame3f{},
+                //                            Utils::UpdateObject);
             } else if (geo_type == "sphere") {
                 auto sphere = link->addCollider<Geometry::SphereCollider3f>(collider.geometry.sphere_radius.value());
                 sphere->frame().setLocalCoordinate(collider.origin.xyz, Utils::getRotation<float>(collider.origin.rpy));
