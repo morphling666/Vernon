@@ -49,12 +49,11 @@ public:
         sender->addEventHandler(std::move(handler), reciever);
     }
     /// \brief register event for source, when event happen in source, target handler will be called
-    template <typename EventType>
-    static void disconnect(EventBundle *sender, EventBundle *reciever) {
+    template <typename EventType> static void disconnect(EventBundle *sender, EventBundle *reciever) {
         auto tid = std::type_index(typeid(EventType));
         sender->target_handler[tid].erase(reciever);
     }
-    
+
     virtual ~EventBundle() = default;
 
 protected:

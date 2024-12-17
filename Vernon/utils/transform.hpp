@@ -21,8 +21,7 @@ Eigen::Matrix<T, DIM + 1, DIM + 1> translate(const Eigen::Matrix<T, DIM + 1, DIM
     return prev_trans * trans;
 }
 
-template <typename T>
-Eigen::Matrix4<T> rotate(const Eigen::Matrix4<T> &prev_rot, const Eigen::Matrix3<T> &rotation) {
+template <typename T> Eigen::Matrix4<T> rotate(const Eigen::Matrix4<T> &prev_rot, const Eigen::Matrix3<T> &rotation) {
     Eigen::Matrix4<T> rot4{Eigen::Matrix4<T>::Identity()};
     rot4.block(0, 0, 3, 3) = rotation;
     return prev_rot * rot4;

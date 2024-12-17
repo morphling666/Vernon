@@ -193,13 +193,11 @@ template <typename T> MultibodyMinimalCoordinates<T>::MultibodyMinimalCoordinate
     setSkeleton(skeleton);
 }
 
-template <typename T>
-const MotionVector<T> &MultibodyMinimalCoordinates<T>::spatialVelocity(int link_id) const {
+template <typename T> const MotionVector<T> &MultibodyMinimalCoordinates<T>::spatialVelocity(int link_id) const {
     return spatial_velocity[link_id];
 }
 
-template <typename T>
-const Eigen::MatrixX<T> &MultibodyMinimalCoordinates<T>::jacobian(int link_id) const {
+template <typename T> const Eigen::MatrixX<T> &MultibodyMinimalCoordinates<T>::jacobian(int link_id) const {
     return Jacobi[link_id];
 }
 
@@ -404,7 +402,7 @@ void MultiBody::constraintDetect() {
             Utils::println("v={}, will detach soon", contact_v);
             return;
         }
-        SpatialMatrixd X_force =helper.forceSpatialTransformBtoA().cast<double>().transpose();
+        SpatialMatrixd X_force = helper.forceSpatialTransformBtoA().cast<double>().transpose();
         ContactFrictionConstraint constraint;
         // J_n = n^T (J_a - J_b)
         // Utils::println("X={}", X);
@@ -413,7 +411,7 @@ void MultiBody::constraintDetect() {
         // [0 E^T][n] [E*n]
         // [  E   0][w] [E*w]
         // [-E*rx E][v] [E*(v+wxr)]
-        // [E^T  rx*E^T] [   0    ] = [lambda * (rx)*E^T*n] = 
+        // [E^T  rx*E^T] [   0    ] = [lambda * (rx)*E^T*n] =
         // [0      E^T ] [lambda*n]   [lambda * E^T*n]
         // constraint.contact.jacobi = contact_normal.transpose() * X_force * Jacobi[link_id];
         constraint.contact.jacobi = contact_normal.transpose() * X * Jacobi[link_id];

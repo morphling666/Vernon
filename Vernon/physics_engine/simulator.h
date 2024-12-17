@@ -78,7 +78,7 @@ private:
     std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
 };
 
-class PhysicsSimulator: public Utils::EventBundle {
+class PhysicsSimulator : public Utils::EventBundle {
 public:
     PhysicsSimulator(float time_step = 20.0) : _time_step(time_step) {}
     void bindScene(Scene *scene);

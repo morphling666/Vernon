@@ -27,24 +27,21 @@ template <typename T> T RigidBodyBase<T>::mass() const { return _inertia(3, 3); 
 
 template <typename T> Eigen::Matrix3<T> RigidBodyBase<T>::inertia() const { return _inertia.block(0, 0, 3, 3); }
 
-template <typename T> Eigen::Vector3<T> RigidBodyBase<T>::angularVelocity() const { return generalized_velocity.segment(0, 3); }
-
-template <typename T> Eigen::Vector3<T> RigidBodyBase<T>::linearVelocity() const { return generalized_velocity.segment(3, 3); }
-
-template <typename T> MotionVector<T> &RigidBodyBase<T>::position() {
-    return generalized_position;
+template <typename T> Eigen::Vector3<T> RigidBodyBase<T>::angularVelocity() const {
+    return generalized_velocity.segment(0, 3);
 }
 
-template <typename T> MotionVector<T> &RigidBodyBase<T>::velocity() {
-    return generalized_velocity;
+template <typename T> Eigen::Vector3<T> RigidBodyBase<T>::linearVelocity() const {
+    return generalized_velocity.segment(3, 3);
 }
 
-template <typename T> ForceVector<T> &RigidBodyBase<T>::force() {
-    return generalized_force;
-}
+template <typename T> MotionVector<T> &RigidBodyBase<T>::position() { return generalized_position; }
 
-template <typename T> 
-SpatialMatrix<T> RigidBodyBase<T>::calcInertiaTerm(const MotionVector<T> &q) const {
+template <typename T> MotionVector<T> &RigidBodyBase<T>::velocity() { return generalized_velocity; }
+
+template <typename T> ForceVector<T> &RigidBodyBase<T>::force() { return generalized_force; }
+
+template <typename T> SpatialMatrix<T> RigidBodyBase<T>::calcInertiaTerm(const MotionVector<T> &q) const {
     SpatialMatrix<T> M{SpatialMatrix<T>::Zero()};
     Eigen::Matrix3<T> R = Utils::getRotation<T>(q(0), q(1), q(2));
     M.block(0, 0, 3, 3) = R * _inertia.block(0, 0, 3, 3) * R.transpose();
@@ -103,8 +100,7 @@ template <typename T> SpatialMatrix<T> RigidBodyBase<T>::inverseInertia() const 
     return inv_inertia;
 }
 
-RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsMaterial(PhysicsMaterialType::RigidBody) {
-}
+RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsMaterial(PhysicsMaterialType::RigidBody) {}
 
 void RigidBody::initializeState() { updateConfiguration(generalized_position); }
 
@@ -141,9 +137,8 @@ void RigidBody::updateConfiguration(const Eigen::VectorXd &q) {
     transform.block(0, 3, 3, 1) = q.segment(4, 3).cast<float>();
 
     // _object->homogeneousTransform(transform);
-    _object->geometries().visit([&transform](auto&& geo) {
-        geo->homogeneousTransformInRefFrame(transform, Utils::Frame3f{});
-    });
+    _object->geometries().visit(
+        [&transform](auto &&geo) { geo->homogeneousTransformInRefFrame(transform, Utils::Frame3f{}); });
 }
 // void RigidBody::prepare() {
 //     _inertia.setZero();

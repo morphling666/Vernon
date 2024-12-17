@@ -120,7 +120,7 @@ public:
     }
     void removeObject(InternalT *obj) {
         if (objects.count(obj)) {
-            for (auto &grid: objects[obj]) {
+            for (auto &grid : objects[obj]) {
                 h_cells[grid].erase(obj);
                 p_cells[grid].erase(obj);
             }
@@ -144,7 +144,7 @@ public:
         //         }
         //     }
         // }
-        for (auto &h_cell: h_cells) {
+        for (auto &h_cell : h_cells) {
             for (auto first_iter = h_cell.second.begin(); first_iter != h_cell.second.end(); ++first_iter) {
                 InternalT *obj1 = *first_iter;
                 // std::cout << "First: " << obj1->name() << std::endl;
@@ -152,7 +152,7 @@ public:
                 // std::cout << "First sbb radius " << getSphereBound(obj1).radius() << std::endl;
                 for (auto second_iter = std::next(first_iter); second_iter != h_cell.second.end(); ++second_iter) {
                     // Handle first_iter and second_iter here
-                    InternalT * obj2 = *second_iter;
+                    InternalT *obj2 = *second_iter;
                     // std::cout << "Second: " << obj2->name() << std::endl;
                     // std::cout << "Second sbb center " << getSphereBound(obj2).center() << std::endl;
                     // std::cout << "Second sbb radius " << getSphereBound(obj2).radius() << std::endl;
@@ -162,8 +162,8 @@ public:
                         collide_pairs.emplace_back(PotentialPair{obj1, obj2});
                     }
                 }
-                for (auto &p_cell: p_cells[h_cell.first]) {
-                    InternalT * obj2 = p_cell;
+                for (auto &p_cell : p_cells[h_cell.first]) {
+                    InternalT *obj2 = p_cell;
                     // std::cout << "Second: " << obj2->name() << std::endl;
                     // std::cout << "Second sbb center " << getSphereBound(obj2).center() << std::endl;
                     // std::cout << "Second sbb radius " << getSphereBound(obj2).radius() << std::endl;
@@ -198,7 +198,6 @@ private:
     const Geometry::SphereBound<T, DIM> &getSphereBound(InternalT *obj) const {
         return *obj->bound().template get<Geometry::SphereBound<T, DIM>>();
     }
-
 
     // void prepareDetectionGroup() {
     //     // sort array
@@ -247,7 +246,7 @@ private:
         for (int i = -1; i <= 1; ++i) {
             grid(dim) = grid_idx(dim) + i;
             addNeighbourGrid(grid_idx, sbb, grid, obj, dim + 1);
-            if ((dim == DIM - 1) && grid != grid_idx ) {
+            if ((dim == DIM - 1) && grid != grid_idx) {
                 Geometry::AxisAlignedBound<T, DIM> aabb = getBoundBox(grid);
                 if (aabb.boundIntersection(sbb)) {
                     // grid_map[grid].insert({obj, CellType::PCell});

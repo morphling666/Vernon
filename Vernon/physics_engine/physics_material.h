@@ -29,7 +29,7 @@ public:
 
     bool &collidable() { return _collidable; }
     bool &freeze() { return _freeze; }
-    
+
     virtual void prepare() {}
 
     virtual void reset() {}

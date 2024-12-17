@@ -29,7 +29,7 @@ void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj) {
     _objects.insert(obj);
     _bounds.Union(obj->bound());
 
-    connect<Object::UpdateEvent>(obj.get(), this, [this] (const Object::UpdateEvent &event) {
+    connect<Object::UpdateEvent>(obj.get(), this, [this](const Object::UpdateEvent &event) {
         // recalculate bounds
         buildBounds();
         emit(UpdateEvent{});
@@ -47,7 +47,7 @@ void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) {
 }
 
 void ObjectGroup::unpack() {
-    for (auto &obj: _objects) {
+    for (auto &obj : _objects) {
         disconnect<Object::UpdateEvent>(obj.get(), this);
     }
     _objects.clear();
@@ -67,7 +67,7 @@ std::vector<const Geometry::Colliders3f *> ObjectGroup::colliders() const {
 void ObjectGroup::buildBounds() {
     // recalculate bounds
     Geometry::Bounds3f bounds;
-    for (auto &obj: _objects) {
+    for (auto &obj : _objects) {
         bounds.Union(obj->bound());
     }
     _bounds = std::move(bounds);
