@@ -381,17 +381,17 @@ void PerspectiveCamera::setScaleFactor(float scale) {
     if (fov >= 45.0f)
         fov = 45.0f;
     _projection = Utils::perspective(Utils::radians(fov), aspect, z_near, z_far);
-    //    left_ /= scale;
-    //    right_ /= scale;
-    //    bottom_ /= scale;
-    //    top_ /= scale;
-    //    if (top_ >= 1000.0f) {
-    //        top_ = 1000.0f;
-    //        bottom_ = -top_;
-    //        right_ = top_ * aspect;
-    //        left_ = -right_;
-    //    }
-    //    projection = glm::frustum(left_, right_, bottom_, top_, z_near, z_far);
+    // left_ /= scale;
+    // right_ /= scale;
+    // bottom_ /= scale;
+    // top_ /= scale;
+    // if (top_ >= 1000.0f) {
+    //     top_ = 1000.0f;
+    //     bottom_ = -top_;
+    //     right_ = top_ * aspect;
+    //     left_ = -right_;
+    // }
+    // projection = glm::frustum(left_, right_, bottom_, top_, z_near, z_far);
 }
 
 } // namespace Vernon
