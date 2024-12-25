@@ -217,13 +217,11 @@ public:
                 min_v(i) = (Capsule<T, DIM>::startPoint() - axis * (-dist + Capsule<T, DIM>::_radius))(i);
             }
         }
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector<T, DIM> center = Capsule<T, DIM>::center();
-        _bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
+        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
     }
-    Bounds<T, DIM> &bound() { return _bounds; }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
     // transform function
@@ -258,8 +256,6 @@ protected:
                                             const Utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-
-    Bounds<T, DIM> _bounds;
 };
 
 template <typename T, int DIM>

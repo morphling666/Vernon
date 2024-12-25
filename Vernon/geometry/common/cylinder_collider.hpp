@@ -74,13 +74,11 @@ public:
                 min_v(i) = (Cylinder<T>::startPoint() - axis * (-dist + Cylinder<T>::_radius))(i);
             }
         }
-        _bounds.template emplace<AxisAlignedBound<T, 3>>(std::move(min_v), std::move(max_v));
+        ShapeTrait3<T>::_bounds.template emplace<AxisAlignedBound<T, 3>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector3<T> center = Cylinder<T>::center();
-        _bounds.template emplace<SphereBound<T, 3>>(Cylinder<T>::_radius, std::move(center));
+        ShapeTrait3<T>::_bounds.template emplace<SphereBound<T, 3>>(Cylinder<T>::_radius, std::move(center));
     }
-    Bounds3<T> &bound() { return _bounds; }
-    const Bounds3<T> &bound() const { return _bounds; }
 
 protected:
     void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
@@ -110,7 +108,6 @@ protected:
                                             const Utils::Frame3<T> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-    Bounds3<T> _bounds;
 };
 
 using CylinderColliderf = CylinderCollider<float>;

@@ -60,12 +60,11 @@ public:
         // add aabb bound
         Eigen::Vector<T, DIM> min_v = Sphere<T, DIM>::_center - Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
         Eigen::Vector<T, DIM> max_v = Sphere<T, DIM>::_center + Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
-        _bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius, Sphere<T, DIM>::_center);
+        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius,
+                                                                          Sphere<T, DIM>::_center);
     }
-    Bounds<T, DIM> &bound() { return _bounds; }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
     // transform function
@@ -95,8 +94,6 @@ protected:
                                             const Utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-
-    Bounds<T, DIM> _bounds;
 };
 
 template <typename T> using SphereCollider3 = SphereCollider<T, 3>;

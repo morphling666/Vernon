@@ -132,12 +132,11 @@ public:
                 aabb.Union(p);
             }
         }
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
+        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
-        _bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2, Box<T, DIM>::_center);
+        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
+                                                                          Box<T, DIM>::_center);
     }
-    Bounds<T, DIM> &bound() { return _bounds; }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
     static T projectOBB(const BoxCollider &obb, const Eigen::Vector<T, DIM> &axis) {
@@ -220,7 +219,6 @@ protected:
                                             const Utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-    Bounds<T, DIM> _bounds;
 };
 
 template <typename T, int DIM>
