@@ -18,15 +18,14 @@ public:
     }
     Cylinder(Eigen::Vector3<T> start_point, Eigen::Vector3<T> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
-    bool contain(const Eigen::Vector3<T> &point) const {
+    bool contain(const Eigen::Vector3<T> &point, T tolerance = 1e-6) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
-        T epi = 1e-8;
         // should between top and bottom
-        if ((q1 - q2).norm() < epi) {
+        if ((q1 - q2).norm() < tolerance) {
             T dist = (point - q1).norm();
             // proj distance should less than radius
-            if (dist < _radius + epi) {
+            if (dist < _radius + tolerance) {
                 return true;
             }
         }

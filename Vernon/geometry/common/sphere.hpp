@@ -15,9 +15,7 @@ public:
     // V_n = (pi^(n/2) / gamma(n/2 + 1)) r ^n
     T volume() const { return std::pow(M_PI, DIM / 2) * std::pow(_radius, DIM) / std::tgamma(DIM / 2 + 1); }
     bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
-        if ((point - _center).norm() > (_radius + tolerance))
-            return false;
-        return true;
+        return (point - _center).norm() < (_radius + tolerance);
     }
     /// \brief closest point on sphere relative to point
     ClosestPoint<T, DIM> closestPointOnSurface(const Eigen::Vector<T, DIM> &point) const {

@@ -18,13 +18,9 @@ public:
     }
     Capsule(Eigen::Vector<T, DIM> start_point, Eigen::Vector<T, DIM> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
-    bool contain(const Eigen::Vector<T, DIM> &point) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
-        T epi = 1e-8;
-        if ((point - q).norm() < _radius + epi) {
-            return true;
-        }
-        return false;
+        return (point - q).norm() < (_radius + tolerance);
     }
     /// \brief closest point on sphere relative to point
     ClosestPoint<T, DIM> closestPointOnSurface(const Eigen::Vector<T, DIM> &point) const {
