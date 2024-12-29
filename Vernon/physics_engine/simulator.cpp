@@ -222,9 +222,9 @@ void ConstraintSystem::findConstraints() {
             Eigen::Vector3f contact_point = result.contact->contact_point;
             Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
             Utils::println("contact point={}", contact_point);
-            Eigen::Vector3f normal(0, 0, 1);
-            // Eigen::Vector3f normal = -result.contact->normal;
-            auto [t, b] = Geometry::getTBFromN<float>(normal);
+
+            Eigen::Vector3f normal = -result.contact->normal;
+            auto [t, b] = Geometry::getOrthogonalVectors<float, 3>(normal);
             Utils::println("t={}, b={}", t, b);
 
             SpatialVectord contact_normal(SpatialVectord::Zero());

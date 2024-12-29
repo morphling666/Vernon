@@ -262,6 +262,49 @@ template <typename T> std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN
             Eigen::Vector3<T>(a2, sign_z + normal.y() * normal.y() * a1, -normal.y())};
 }
 
+/// \brief Function to generate n-1 orthogonal vectors to a given n-dimensional normal vector
+/// \param normal: should be an unit vector
+/// \return n-1 othogonal vectors
+template <typename T, int DIM>
+std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vector<T, DIM> &normal) {
+    int ortho_size = 0;
+    std::array<Eigen::Vector<T, DIM>, DIM - 1> orthogonal_vectors;
+
+    // Step 1: Generate an initial set of arbitrary independent vectors (using the identity matrix)
+    Eigen::Matrix<T, DIM, DIM> initial_vectors =
+        Eigen::Matrix<T, DIM, DIM>::Identity(); // Identity matrix as initial basis
+
+    // Step 2: Apply the Gram-Schmidt process to ensure orthogonality
+    for (int i = 0; i < DIM; ++i) {
+        Eigen::Vector<T, DIM> candidate = initial_vectors.col(i); // Take one of the independent vectors
+
+        // Check if this candidate vector is linearly independent (not collinear with the normal vector)
+        if (normal.dot(candidate) != 0.0) {
+            // Make the candidate orthogonal to the normal vector
+            candidate -= (candidate.dot(normal) / normal.dot(normal)) * normal;
+        }
+
+        // Now, orthogonalize the candidate vector against all previously calculated orthogonal vectors
+        for (int j = 0; j < ortho_size; ++j) {
+            auto &vec = orthogonal_vectors[j];
+            candidate -= (candidate.dot(vec) / vec.dot(vec)) * vec; // Subtract the projection of "vec" on the candidate
+        }
+
+        // Normalize the candidate vector
+        if (candidate.norm() > 1e-8) { // Avoid adding zero vectors after orthogonalization
+            candidate.normalize();
+            orthogonal_vectors[ortho_size++] = std::move(candidate); // Store the final orthogonal vector
+        }
+
+        // Stop when we have n-1 orthogonal vectors
+        if (ortho_size == DIM - 1) {
+            break;
+        }
+    }
+
+    return orthogonal_vectors;
+}
+
 } // namespace Geometry
 } // namespace Vernon
 

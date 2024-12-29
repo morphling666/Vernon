@@ -13,7 +13,7 @@ public:
     }
 
 protected:
-    void alignToRestFrame() override { position = rest_frame.worldOrigin(); }
+    void alignToRestFrame(const Frame3f &old_rest_frame) override { position = rest_frame.worldOrigin(); }
 
 private:
     Eigen::Vector3f position;
@@ -37,14 +37,14 @@ private:
 TEST(TransformNewTest, TransformObj) {
     Point point1(Eigen::Vector3f(1, 1, 1));
     point1.setRelativeFrame(Eigen::Vector3f(0, 1, 0),
-                            Eigen::AngleAxisf(M_PI / 6, Eigen::Vector3f(0, 0, 1)).toRotationMatrix(),
-                            Eigen::Vector3f(2, 4, 8));
+                            Eigen::AngleAxisf(M_PI / 6, Eigen::Vector3f(0, 0, 1)).toRotationMatrix());
+    point1.setLocalScale(Eigen::Vector3f(2, 4, 8));
 
     Point point2(Eigen::Vector3f(1, 3, 2));
-    point2.setRelativeFrame(Eigen::Vector3f(0, 1, 0), Eigen::AngleAxisf(0, Eigen::Vector3f(0, 0, 1)).toRotationMatrix(),
-                            Eigen::Vector3f(1, 1, 1));
+    point2.setRelativeFrame(Eigen::Vector3f(0, 1, 0),
+                            Eigen::AngleAxisf(0, Eigen::Vector3f(0, 0, 1)).toRotationMatrix());
 
-    point2.setTransformParent(&point1, TransformUpdateRule::KeepRelativeTransform);
+    point2.setTransformParent(&point1, FrameUpdateRule::KeepRelativeFrame);
     // [2, 5, 3].cwiseProduct(2, 4, 8) = [4, 20, 24]
     // [0.866025   -0.5   0] [  4 ]   [-6.5359]
     // [   0.5   0.866025 0] [ 20 ] = [20.3205]
@@ -53,15 +53,15 @@ TEST(TransformNewTest, TransformObj) {
     Eigen::Vector4f method1 = (worldTransform * Eigen::Vector4f(2, 4, 3, 1));
     Eigen::Vector3f method2 = point2.mapFromLocalToWorldPosition(Eigen::Vector3f(2, 4, 3));
 
-    std::cout << "points1 origin=" << point1.frame().worldOrigin() << std::endl;
-    std::cout << "points1 local origin=" << point1.frame().relativeOrigin() << std::endl;
-    std::cout << "points1 axis=" << point1.frame().worldAxis() << std::endl;
-    std::cout << "points1 local axis=" << point1.frame().relativeAxis() << std::endl;
+    std::cout << "points1 origin=" << point1.worldOrigin() << std::endl;
+    std::cout << "points1 local origin=" << point1.relativeOrigin() << std::endl;
+    std::cout << "points1 axis=" << point1.worldAxis() << std::endl;
+    std::cout << "points1 local axis=" << point1.relativeAxis() << std::endl;
 
-    std::cout << "points2 origin=" << point2.frame().worldOrigin() << std::endl;
-    std::cout << "points2 local origin=" << point2.frame().relativeOrigin() << std::endl;
-    std::cout << "points2 axis=" << point2.frame().worldAxis() << std::endl;
-    std::cout << "points2 local axis=" << point2.frame().relativeAxis() << std::endl;
+    std::cout << "points2 origin=" << point2.worldOrigin() << std::endl;
+    std::cout << "points2 local origin=" << point2.relativeOrigin() << std::endl;
+    std::cout << "points2 axis=" << point2.worldAxis() << std::endl;
+    std::cout << "points2 local axis=" << point2.relativeAxis() << std::endl;
 
     std::cout << "method1=" << method1.head<3>() << std::endl;
     std::cout << "method2=" << method2 << std::endl;
@@ -71,9 +71,9 @@ TEST(TransformNewTest, TransformObj) {
 }
 
 void setConfiguration(Object &joint, const Eigen::VectorXf &q) {
-    Transform rest(joint.restFrame());
-    rest.rotate(q(0), Eigen::Vector3f(0, -1, 0));
-    joint.setRelativeFrame(rest.frame().relativeOrigin(), rest.frame().relativeAxis());
+    Frame3f rest_frame = joint.restFrame();
+    rest_frame.rotate(q(0), Eigen::Vector3f(0, -1, 0));
+    joint.setRelativeFrame(rest_frame.worldOrigin(), rest_frame.worldAxis());
 }
 
 TEST(TransformNewTest, JointLinkTransform) {
@@ -94,25 +94,25 @@ TEST(TransformNewTest, JointLinkTransform) {
 
     link.setTransformParent(&joint);
 
-    std::cout << "joint world origin=" << joint.frame().worldOrigin() << std::endl;
-    std::cout << "joint relative origin=" << joint.frame().relativeOrigin() << std::endl;
-    std::cout << "joint world axis=" << joint.frame().worldAxis() << std::endl;
-    std::cout << "joint relative axis=" << joint.frame().relativeAxis() << std::endl;
+    std::cout << "joint world origin=" << joint.worldOrigin() << std::endl;
+    std::cout << "joint relative origin=" << joint.relativeOrigin() << std::endl;
+    std::cout << "joint world axis=" << joint.worldAxis() << std::endl;
+    std::cout << "joint relative axis=" << joint.relativeAxis() << std::endl;
 
-    std::cout << "link world origin=" << link.frame().worldOrigin() << std::endl;
-    std::cout << "link relative origin=" << link.frame().relativeOrigin() << std::endl;
-    std::cout << "link world axis=" << link.frame().worldAxis() << std::endl;
-    std::cout << "link relative axis=" << link.frame().relativeAxis() << std::endl;
+    std::cout << "link world origin=" << link.worldOrigin() << std::endl;
+    std::cout << "link relative origin=" << link.relativeOrigin() << std::endl;
+    std::cout << "link world axis=" << link.worldAxis() << std::endl;
+    std::cout << "link relative axis=" << link.relativeAxis() << std::endl;
 
-    std::cout << "p1 world origin=" << p1.frame().worldOrigin() << std::endl;
-    std::cout << "p1 relative origin=" << p1.frame().relativeOrigin() << std::endl;
-    std::cout << "p1 world axis=" << p1.frame().worldAxis() << std::endl;
-    std::cout << "p1 relative axis=" << p1.frame().relativeAxis() << std::endl;
+    std::cout << "p1 world origin=" << p1.worldOrigin() << std::endl;
+    std::cout << "p1 relative origin=" << p1.relativeOrigin() << std::endl;
+    std::cout << "p1 world axis=" << p1.worldAxis() << std::endl;
+    std::cout << "p1 relative axis=" << p1.relativeAxis() << std::endl;
 
-    std::cout << "p2 world origin=" << p2.frame().worldOrigin() << std::endl;
-    std::cout << "p2 relative origin=" << p2.frame().relativeOrigin() << std::endl;
-    std::cout << "p2 world axis=" << p2.frame().worldAxis() << std::endl;
-    std::cout << "p2 relative axis=" << p2.frame().relativeAxis() << std::endl;
+    std::cout << "p2 world origin=" << p2.worldOrigin() << std::endl;
+    std::cout << "p2 relative origin=" << p2.relativeOrigin() << std::endl;
+    std::cout << "p2 world axis=" << p2.worldAxis() << std::endl;
+    std::cout << "p2 relative axis=" << p2.relativeAxis() << std::endl;
 
     joint.setRestFrame(joint.frame());
     link.setRestFrame(link.frame());
