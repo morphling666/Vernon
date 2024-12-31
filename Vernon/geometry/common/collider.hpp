@@ -62,8 +62,14 @@ public:
         for (auto &cld1 : _container) {
             std::visit(
                 [&](auto &&arg1) {
+                    auto transformed_collider = arg1->getTransformedCollider();
                     for (auto &cld2 : group._container) {
-                        std::visit([&](auto &&arg2) { results.emplace_back(arg1->collisionDetection(*arg2)); }, cld2);
+                        std::visit(
+                            [&](auto &&arg2) {
+                                results.emplace_back(
+                                    transformed_collider.collisionDetection(arg2->getTransformedCollider()));
+                            },
+                            cld2);
                     }
                 },
                 cld1);

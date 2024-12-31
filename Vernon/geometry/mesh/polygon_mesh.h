@@ -116,8 +116,8 @@ public:
     void setTransformOrigin(const Eigen::Vector3f &origin) {
         // frame().origin() = origin;
         // frame().localOrigin() = origin;
-        _frame.origin() = origin;
-        _frame.localOrigin() = origin;
+        worldOrigin() = origin;
+        relativeOrigin() = origin;
     }
     // calculate intersection between mesh and ray
     void rayIntersection(const Ray3f &ray, RayIntersectionf &intersection) const override;

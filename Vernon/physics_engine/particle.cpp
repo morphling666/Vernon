@@ -36,9 +36,19 @@ void Particle::step(double delta_t) {
     updateConfiguration(delta_q);
 }
 
+void Particle::reset() {
+    // rest frame to rest frame
+    _object->frame() = _object->restFrame();
+    _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
+    _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
+    // recompute relative frame
+    _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
+}
+
 void Particle::updateConfiguration(const Eigen::VectorXd &q) {
-    // _object->translate(q.cast<float>());
-    _object->geometries().visit([&](auto &&geo) { geo->translate(q.cast<float>()); });
+    reset();
+    // only transform frame and subtree
+    _object->translate(q.cast<float>(), Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
 }
 
 template class Vernon::PhysicsEngine::ParticleBase<double>;

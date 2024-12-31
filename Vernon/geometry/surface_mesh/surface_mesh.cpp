@@ -27,7 +27,10 @@ std::string IndexTriangle::triangleKey() const {
     return key;
 }
 
-SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)) { bindEvents(); }
+SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)) {
+    _static_mesh = false;
+    bindEvents();
+}
 
 SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) {
     *this = mesh;
@@ -302,6 +305,21 @@ void SurfaceMesh::bindEvents() {
     });
 }
 
+Eigen::Matrix4f SurfaceMesh::model() const {
+    return _frame.getWorldTransform() * rest_frame.getWorldTransform().inverse();
+}
+
+void SurfaceMesh::chasingFrame(const Utils::Frame3f &from_frame, const Utils::Frame3f &to_frame) {
+    Eigen::Matrix4f model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+    for (auto &vert : mesh_topo.vertices()) {
+        auto &pos = index_vertices[vert->vertex_id].position;
+        Eigen::Vector4f tmp_pos(pos.x(), pos.y(), pos.z(), 1.0);
+        index_vertices[vert->vertex_id].position = (model * tmp_pos).head<3>();
+    }
+    /// TODO: update normal data
+    emit(TransformUpdate{});
+}
+
 void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
     Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
     for (auto &vert : mesh_topo.vertices()) {
@@ -339,6 +357,7 @@ void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
         local_pos = rotation * local_pos;
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
+    // inferNormalFromPosition();
     // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
     //     auto &vert = mesh_topo.vertices()[i];
     //     auto &pos = index_vertices[vert->vertex_id].position;
@@ -357,6 +376,7 @@ void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &tran
         tmp_pos = trans * tmp_pos;
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
+    // inferNormalFromPosition();
     // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
     //     auto &vert = mesh_topo.vertices()[i];
     //     auto &pos = index_vertices[vert->vertex_id].position;

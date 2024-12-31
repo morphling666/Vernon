@@ -29,11 +29,17 @@ public:
     BoxCollider(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
                 Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
         : Box<T, DIM>(std::move(size), std::move(center), std::move(orient)), ShapeTrait<T, DIM>() {
-        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Box<T, DIM>::_center, Box<T, DIM>::_orient);
+        // setup frame which is align to box center and orient
+        ShapeTrait<T, DIM>::setRelativeFrame(Box<T, DIM>::_center, Box<T, DIM>::_orient);
+        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
         // build aabb and sbb
         buildBounds();
     }
-
+    BoxCollider getTransformedCollider() const {
+        BoxCollider box = *this;
+        box.setRestFrame(box.frame(), true);
+        return box;
+    }
     CollisionResult<T, DIM> collisionDetection(const BoxCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
@@ -183,6 +189,26 @@ protected:
             result.witness_b = obb2.center() - normal * projection2;
         }
         return true;
+    }
+    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> model =
+            to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+        Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
+        center_homo.template segment<DIM>(0) = Box<T, DIM>::_center;
+        Eigen::Vector<T, DIM> new_center = (model * center_homo).template head<DIM>();
+
+        Eigen::Matrix<T, DIM, DIM> new_axis;
+        for (int i = 0; i < DIM; ++i) {
+            Eigen::Vector<T, DIM + 1> axis_homo(Eigen::Vector<T, DIM + 1>::Zero());
+            axis_homo.template segment<DIM>(0) = Box<T, DIM>::_orient.col(i) * Box<T, DIM>::_size(i);
+            new_axis.col(i) = (model * axis_homo).template head<DIM>();
+        }
+        Box<T, DIM>::_center = new_center;
+        for (int i = 0; i < DIM; ++i) {
+            Box<T, DIM>::_size(i) = new_axis.col(i).norm();
+            Box<T, DIM>::_orient.col(i) = new_axis.col(i) / Box<T, DIM>::_size(i);
+        }
+        buildBounds();
     }
     // transform function
     void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {

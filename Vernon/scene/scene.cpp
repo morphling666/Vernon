@@ -332,16 +332,7 @@ void Scene::removeCamerById(CameraId id) {
 
 void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_name_to_id[name]); }
 
-void Scene::genLOD(int level) {
-    for (auto &obj : _objects) {
-        for (auto &child : obj->children()) {
-            auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
-            /// TODO: use qem simplify instead
-            // if (mesh)
-            //     mesh->generateLOD(level);
-        }
-    }
-}
+void Scene::genLOD(int level) {}
 
 void Scene::render() {
     // render_graph.update();
@@ -407,9 +398,7 @@ void Scene::faceCulling(const Geometry::Frustum3f &region) {
     Geometry::Frustum3f rg = region;
     Geometry::FaceRelationResult relations;
     std::function<bool(Geometry::ShapeRelation)> filter = [](Geometry::ShapeRelation rel) {
-        if (rel == Geometry::ShapeRelation::Contain || rel == Geometry::ShapeRelation::Intersect)
-            return true;
-        return false;
+        return (rel == Geometry::ShapeRelation::Contain || rel == Geometry::ShapeRelation::Intersect);
     };
     bvh.regionSelect(rg, relations, filter);
     // Utils::println("object size={}", relations.obj_name.size());

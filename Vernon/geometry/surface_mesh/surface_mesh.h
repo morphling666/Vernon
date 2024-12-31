@@ -74,8 +74,6 @@ struct VertexUpdate {
     bool is_new;
 };
 
-struct TransformUpdate {};
-
 class SurfaceMesh : public Primitive {
     friend class Render::MeshManager;
 
@@ -123,6 +121,8 @@ public:
     size_t edgeNum() const { return mesh_topo.edgeNum(); }
     size_t faceNum() const { return mesh_topo.faceNum(); }
 
+    Eigen::Matrix4f model() const;
+
     const IndexVertex &vertex(Geometry::VertexId vid) const;
 
     const Eigen::Vector3f &center() const { return _center; }
@@ -141,6 +141,7 @@ protected:
     void bindEvents();
 
     // transform model
+    void chasingFrame(const Utils::Frame3f &from_frame, const Utils::Frame3f &to_frame) override;
     void translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) override;
     void scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const Utils::Frame3f &ref_frame) override;
     void rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Utils::Frame3f &ref_frame) override;

@@ -69,6 +69,7 @@ public:
     void initializeState();
     void updateCurrentState() override;
     void step(double delta_t) override;
+    void reset() override;
     void updateConfiguration(const Eigen::VectorXd &q);
 };
 

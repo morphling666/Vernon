@@ -37,7 +37,7 @@ void Robot::setStateVector(const Eigen::VectorXd &x) {
     if (auto multibody = dynamic_cast<PhysicsEngine::MultiBody *>(physicsMaterial())) {
         multibody->generalizedPosition() = x.segment(0, dof);
         multibody->generalizedVelocity() = x.segment(dof, dof);
-        multibody->initializeState();
+        multibody->updateConfiguration(multibody->generalizedPosition());
     }
 }
 
