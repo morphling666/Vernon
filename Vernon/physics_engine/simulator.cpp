@@ -78,8 +78,18 @@ Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
                 // contact jacobi block
                 int contact_begin_index = begin_index;
                 /// TODO: calculate collider distance each step
+
+                Object *obj_a = collision_pairs[0].obj_a;
+                Object *obj_b = collision_pairs[0].obj_b;
+                updateConfiguration(q[i]);
+                double min_dist = std::numeric_limits<double>::max();
+                for (auto &result : obj_a->colliders().collisionDetection(obj_b->colliders())) {
+                    Utils::println("dist={}", result.distance);
+                    min_dist = (result.distance < min_dist) ? result.distance : min_dist;
+                }
+                Utils::println("min dist={}", min_dist);
                 Eigen::VectorXd C_n(contact_num);
-                C_n.setConstant(-0.005);
+                C_n.setConstant(min_dist + 1e-6);
                 Eigen::VectorXd lambda_n = lambda[i].segment(begin_index, contact_num);
                 const Eigen::MatrixXd &contact_jacobi = ct.contact.jacobi;
                 Eigen::VectorXd contact_r(contact_num);
@@ -332,7 +342,7 @@ void ConstraintSystem::findConstraints() {
             tangent_b.transpose() * X_a * Jacobi[obj_a] - tangent_b.transpose() * X_b * Jacobi[obj_b];
         // constraint.friction.jacobi.block(2 * i, 0, 2, dof) = tangent_a.transpose() * X_a * Jacobi[obj_a];
         // set mu
-        constraint.mu(i) = 10;
+        constraint.mu(i) = 0.5;
     }
     constraints.appendConstraint<ContactFrictionConstraint>(constraint);
 }
@@ -454,43 +464,42 @@ void ConstraintSystem::updateCurrentState() {
     // Utils::println("C={}", C_term);
 }
 
+void ConstraintSystem::updateConfiguration(const Eigen::VectorXd &q) {
+    for (auto &obj : objects) {
+        StateRange &state_range = state_ranges[obj.first];
+        PhysicsMaterial *material = obj.second.material;
+        if (!material->freeze()) {
+            Utils::println("obj name={}", obj.first->name());
+            Utils::println("next q={}", q.segment(state_range.start, state_range.size));
+            if (auto particle = dynamic_cast<Particle *>(material)) {
+                particle->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
+                particle->position() = q.segment(state_range.start, state_range.size);
+                particle->updateConfiguration(q.segment(state_range.start, state_range.size));
+            } else if (auto rigid_body = dynamic_cast<RigidBody *>(material)) {
+                rigid_body->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
+                rigid_body->position() = q.segment(state_range.start, state_range.size);
+                rigid_body->updateConfiguration(q.segment(state_range.start, state_range.size));
+            } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
+                multibody->generalizedPosition() = q.segment(state_range.start, state_range.size);
+                multibody->generalizedVelocity() = generalized_velocity.segment(state_range.start, state_range.size);
+                multibody->updateConfiguration(q.segment(state_range.start, state_range.size));
+            }
+        }
+    }
+}
+
 void ConstraintSystem::step(double delta_t) {
     // update current state (X, Jacobi, M_term, C_term)
     updateCurrentState();
     // add contraints for solver
     findConstraints();
     // handle constraints
-    Eigen::VectorXd delta_q;
     if (constraints.size()) {
         Eigen::VectorXd next_q = nonsmoothNewton(delta_t);
         Utils::println("next q={}", next_q);
-        delta_q = next_q - generalized_position;
-        Utils::println("delta q={}", delta_q);
         generalized_position = next_q;
         constraints.clear();
-        for (auto &obj : objects) {
-            StateRange &state_range = state_ranges[obj.first];
-            PhysicsMaterial *material = obj.second.material;
-            if (!material->freeze()) {
-                Utils::println("obj name={}", obj.first->name());
-                Utils::println("next q={}", next_q.segment(state_range.start, state_range.size));
-                Utils::println("delta q={}", delta_q.segment(state_range.start, state_range.size));
-                if (auto particle = dynamic_cast<Particle *>(material)) {
-                    particle->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
-                    particle->position() = next_q.segment(state_range.start, state_range.size);
-                    particle->updateConfiguration(next_q.segment(state_range.start, state_range.size));
-                } else if (auto rigid_body = dynamic_cast<RigidBody *>(material)) {
-                    rigid_body->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
-                    rigid_body->position() = next_q.segment(state_range.start, state_range.size);
-                    rigid_body->updateConfiguration(next_q.segment(state_range.start, state_range.size));
-                } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
-                    multibody->generalizedPosition() = next_q.segment(state_range.start, state_range.size);
-                    multibody->generalizedVelocity() =
-                        generalized_velocity.segment(state_range.start, state_range.size);
-                    multibody->updateConfiguration(next_q.segment(state_range.start, state_range.size));
-                }
-            }
-        }
+        updateConfiguration(next_q);
     } else {
         // update next state when no collision
         for (auto &obj : objects) {
@@ -632,7 +641,6 @@ void PhysicsSimulator::narrowPhase() {
     clusters.clear();
     std::unordered_set<Geometry::Primitive *> already_in_clusters;
     for (auto &ab : potential_pairs) {
-        // std::vector<Geometry::CollisionResult3f> results;
         // collision from A to B
         ObjectCollision collision;
         // Utils::println("potential pair=({}, {})", ab.first->name(), ab.second->name());
@@ -643,29 +651,7 @@ void PhysicsSimulator::narrowPhase() {
                     if (res.collision()) {
                         collision.obj_a = left;
                         collision.obj_b = right;
-                        // if (!res.collision()) {
-                        //     Geometry::Contact<float, 3> contact;
-                        //     contact.contact_point = (res.witness_a + res.witness_b) / 2;
-                        //     contact.normal = (res.witness_b - res.witness_a).normalized();
-                        //     res.contact = contact;
-                        // }
                         collision.results.emplace_back(res);
-                        // left->colliders().visit([](auto&&cld) {
-                        //     if (auto box = dynamic_cast<Geometry::BoxCollider3f *>(cld)) {
-                        //         Utils::println("left center={}, size={}", box->center(), box->size());
-                        //     }
-                        // });
-                        // right->colliders().visit([](auto&&cld) {
-                        //     if (auto box = dynamic_cast<Geometry::BoxCollider3f *>(cld)) {
-                        //         Utils::println("right center={}, size={}", box->center(), box->size());
-                        //     }
-                        // });
-                        // Utils::println("collsion pair=({}, {})", ab.first->name(), ab.second->name());
-                        // Utils::println("true collision=({}, {})", left->name(), right->name());
-                        // Utils::println("contact point={}", res.contact->contact_point);
-                        // Utils::println("contact normal={}", res.contact->normal);
-                        // auto [t, b] = Geometry::getTBFromN<float>(res.contact->normal);
-                        // Utils::println("t={}, b={}", t, b);
                     }
                 }
             }

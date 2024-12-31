@@ -24,13 +24,16 @@ struct ConstraintSystem {
     };
     void findConstraints();
     void updateCurrentState();
-    [[nodiscard]] Eigen::MatrixXd calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const;
-    // [[nodiscard]] MotionVectord getSpatialVelocity(Object *obj, PhysicsMaterial *material) const;
-    // [[nodiscard]] Eigen::MatrixXd getJacobian(Object *obj, PhysicsMaterial *material) const;
-    // [[nodiscard]] Eigen::MatrixXd getInertiaTerm(PhysicsMaterial *material) const;
-    // [[nodiscard]] Eigen::VectorXd getCTerm(PhysicsMaterial *material) const;
-
     void step(double delta_t);
+
+    [[nodiscard]] Eigen::MatrixXd calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const;
+    // nonsmoothNewton method functions
+    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
+    [[nodiscard]] Eigen::VectorXd nonsmoothNewton(double delta_t);
+
+    void updateConfiguration(const Eigen::VectorXd &q);
+
+    int dof{0};
     // rigid/multibody/particles
     std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
 
@@ -52,11 +55,6 @@ struct ConstraintSystem {
 
     // tau
     Eigen::VectorXd generalized_force;
-
-    int dof{0};
-    // nonsmoothNewton method functions
-    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
-    Eigen::VectorXd nonsmoothNewton(double delta_t);
 
     std::vector<ObjectCollision> collision_pairs;
     // constrains
