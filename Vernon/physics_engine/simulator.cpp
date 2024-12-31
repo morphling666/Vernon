@@ -79,7 +79,7 @@ Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
                 int contact_begin_index = begin_index;
                 /// TODO: calculate collider distance each step
                 Eigen::VectorXd C_n(contact_num);
-                C_n.setConstant(0);
+                C_n.setConstant(-0.005);
                 Eigen::VectorXd lambda_n = lambda[i].segment(begin_index, contact_num);
                 const Eigen::MatrixXd &contact_jacobi = ct.contact.jacobi;
                 Eigen::VectorXd contact_r(contact_num);
@@ -478,16 +478,16 @@ void ConstraintSystem::step(double delta_t) {
                 if (auto particle = dynamic_cast<Particle *>(material)) {
                     particle->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
                     particle->position() = next_q.segment(state_range.start, state_range.size);
-                    particle->updateConfiguration(delta_q.segment(state_range.start, state_range.size));
+                    particle->updateConfiguration(next_q.segment(state_range.start, state_range.size));
                 } else if (auto rigid_body = dynamic_cast<RigidBody *>(material)) {
                     rigid_body->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
                     rigid_body->position() = next_q.segment(state_range.start, state_range.size);
-                    rigid_body->updateConfiguration(delta_q.segment(state_range.start, state_range.size));
+                    rigid_body->updateConfiguration(next_q.segment(state_range.start, state_range.size));
                 } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
                     multibody->generalizedPosition() = next_q.segment(state_range.start, state_range.size);
                     multibody->generalizedVelocity() =
                         generalized_velocity.segment(state_range.start, state_range.size);
-                    multibody->updateConfiguration(delta_q.segment(state_range.start, state_range.size));
+                    multibody->updateConfiguration(next_q.segment(state_range.start, state_range.size));
                 }
             }
         }

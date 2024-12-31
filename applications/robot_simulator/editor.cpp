@@ -11,7 +11,7 @@
 #include "physics_engine/simulator.h"
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
-//#include "render/pass/forward_shading.h"
+// #include "render/pass/forward_shading.h"
 #include "render/pass/ssao.h"
 #include "scene/gltf.h"
 
@@ -112,8 +112,8 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
     auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
-    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0));
-    plane->translate(Eigen::Vector3f(0, -2, 0));
+    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), Utils::Transform3f::ImplUpdate);
+    plane->translate(Eigen::Vector3f(0, 0, -2), Utils::Transform3f::FrameUpdate);
     ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -3));
     // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());

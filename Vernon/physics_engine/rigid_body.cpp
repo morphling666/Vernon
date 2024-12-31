@@ -129,16 +129,25 @@ void RigidBody::step(double delta_t) {
     updateConfiguration(status_delta);
 }
 
+void RigidBody::reset() {
+    // rest frame to rest frame
+    _object->frame() = _object->restFrame();
+    _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
+    _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
+    // recompute relative frame
+    _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
+}
+
 void RigidBody::updateConfiguration(const Eigen::VectorXd &q) {
+    reset();
+    // calculate transform matrix
     Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
     Eigen::Quaternionf tmp_orient(q(3), q(0), q(1), q(2));
 
     transform.block(0, 0, 3, 3) = tmp_orient.toRotationMatrix();
-    transform.block(0, 3, 3, 1) = q.segment(4, 3).cast<float>();
-
-    // _object->homogeneousTransform(transform);
-    _object->geometries().visit(
-        [&transform](auto &&geo) { geo->homogeneousTransformInRefFrame(transform, Utils::Frame3f{}); });
+    transform.block(0, 3, 3, 1) = q.segment<3>(4).cast<float>();
+    // only transform frame and subtree
+    _object->homogeneousTransform(transform, Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
 }
 // void RigidBody::prepare() {
 //     _inertia.setZero();

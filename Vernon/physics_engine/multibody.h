@@ -179,12 +179,13 @@ protected:
 class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
-    void initializeState();
     void step(double delta_t) override;
+    void reset() override;
     void updateConfiguration(const Eigen::VectorXd &q);
     void updateCurrentState() override;
 
 protected:
+    void recursiveResetFrame(Utils::Transform3f *obj);
     void constraintDetect();
     // nonsmoothNewton method functions
     // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics

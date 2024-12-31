@@ -139,47 +139,46 @@ void Skeleton::finalize() {
         Utils::println("parent link={}, child link={}", parent_name, child_name);
 
         // add child links and geometry
-        joint->addChild(links[child_name].get());
-        links[child_name]->geometries().visit([joint](auto &&geo) { joint->addChild(geo); });
-        links[child_name]->colliders().visit([joint](auto &&cld) { joint->addChild(cld); });
+        links[child_name]->setTransformParent(joint);
+        // joint->addChild(links[child_name].get());
+        links[child_name]->geometries().visit([joint](auto &&geo) { geo->setTransformParent(joint); });
+        links[child_name]->colliders().visit([joint](auto &&cld) { cld->setTransformParent(joint); });
 
         // add child joints
         for (const auto &succ : connect_graph.succ(child_name)) {
             std::shared_ptr<Joint> &child_joint = joints[connect_graph.edge(child_name, succ.first)->attr];
-            joint->addChild(child_joint.get());
+            child_joint->setTransformParent(joint);
         }
         DOF += joint->degreeOfFreedom();
+        joint->setRestFrame(joint->frame());
     }
-    // update frame parameters
-    getJoint(1)->updateFrameFromLocal();
 
     for (auto it = links.begin(); it != links.end(); ++it) {
         std::shared_ptr<Link> &link = it->second;
+        link->setRestFrame(link->frame());
         VLogging.getLogger("link").VWarning("link name={}, origin={},axis_x={},axis_y={},axis_z={}", link->name(),
-                                            link->frame().origin(), link->frame().axis(Utils::AXIS_X),
-                                            link->frame().axis(Utils::AXIS_Y), link->frame().axis(Utils::AXIS_Z));
+                                            link->worldOrigin(), link->worldAxis(Utils::AXIS_X),
+                                            link->worldAxis(Utils::AXIS_Y), link->worldAxis(Utils::AXIS_Z));
         link->geometries().visit([](auto &&geo) {
+            geo->setRestFrame(geo->frame(), true);
             VLogging.getLogger("link").VWarning("geometry name={} origin={},axis_x={},axis_y={},axis_z={}", geo->name(),
-                                                geo->frame().origin(), geo->frame().axis(Utils::AXIS_X),
-                                                geo->frame().axis(Utils::AXIS_Y), geo->frame().axis(Utils::AXIS_Z));
+                                                geo->worldOrigin(), geo->worldAxis(Utils::AXIS_X),
+                                                geo->worldAxis(Utils::AXIS_Y), geo->worldAxis(Utils::AXIS_Z));
             VLogging.getLogger("link").VWarning("world rotation={}, center={}", geo->frame().getWorldRotation(),
                                                 geo->center());
-            geo->rotateInRefFrame(geo->frame().getWorldRotation(), Utils::Frame3f(), Utils::UpdateObject);
-            geo->translateInRefFrame(geo->frame().origin(), Utils::Frame3f(), Utils::UpdateObject);
         });
         link->colliders().visit([](auto &&cld) {
+            cld->setRestFrame(cld->frame(), true);
             VLogging.getLogger("link").VWarning("collider name={} origin={},axis_x={},axis_y={},axis_z={}", cld->name(),
-                                                cld->frame().origin(), cld->frame().axis(Utils::AXIS_X),
-                                                cld->frame().axis(Utils::AXIS_Y), cld->frame().axis(Utils::AXIS_Z));
-            cld->rotateInRefFrame(cld->frame().getWorldRotation(), Utils::Frame3f(), Utils::UpdateObject);
-            cld->translateInRefFrame(cld->frame().origin(), Utils::Frame3f(), Utils::UpdateObject);
+                                                cld->worldOrigin(), cld->worldAxis(Utils::AXIS_X),
+                                                cld->worldAxis(Utils::AXIS_Y), cld->worldAxis(Utils::AXIS_Z));
         });
     }
     for (auto it = joints.begin(); it != joints.end(); ++it) {
         std::shared_ptr<Joint> &joint = it->second;
         VLogging.getLogger("joint").VWarning("joint name={}, origin={},axis_x={},axis_y={},axis_z={}", joint->name(),
-                                             joint->frame().origin(), joint->frame().axis(Utils::AXIS_X),
-                                             joint->frame().axis(Utils::AXIS_Y), joint->frame().axis(Utils::AXIS_Z));
+                                             joint->worldOrigin(), joint->worldAxis(Utils::AXIS_X),
+                                             joint->worldAxis(Utils::AXIS_Y), joint->worldAxis(Utils::AXIS_Z));
     }
 }
 

@@ -2,6 +2,7 @@
 #define VERNON_PRIMITIVE_H
 
 #include "geometry/common/frustum.hpp"
+#include "reflection/reflection.h"
 #include "utils/event.h"
 #include "utils/transform.hpp"
 #include <type_traits>
@@ -9,6 +10,9 @@
 namespace Vernon {
 
 namespace Geometry {
+
+// define event
+struct TransformUpdate {};
 
 template <typename T, int DIM> class ShapeTrait : public Utils::Transform<T, DIM> {
     using TransformBase = Utils::Transform<T, DIM>;
@@ -31,7 +35,7 @@ public:
     const Bounds<T, DIM> &bound() const { return _bounds; }
 
     Utils::Frame<T, DIM> worldFrame() const {
-        return Utils::Frame<T, DIM>(TransformBase::_frame.origin(), Eigen::Matrix<T, DIM, DIM>::Identity());
+        return Utils::Frame<T, DIM>(TransformBase::worldOrigin(), Eigen::Matrix<T, DIM, DIM>::Identity());
     }
     Utils::Frame<T, DIM> parentFrame() const {
         if (TransformBase::_parent) {

@@ -115,7 +115,7 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
     for (int i = 0; i < link_num; ++i) {
         std::string &link_name = _skeleton->link_index[i];
         std::string &joint_name = _skeleton->joint_index[i];
-        Eigen::Vector3d com = links[link_name]->frame().localOrigin().cast<double>();
+        Eigen::Vector3d com = links[link_name]->relativeOrigin().cast<double>();
         spatial_inertia[i] = spatialInertia<double>(links[link_name]->inertia(), com, links[link_name]->mass());
         Utils::println("link: {}, id={}, intertia={}", link_name, i, spatial_inertia[i]);
         X[i].resize(link_num);
@@ -373,10 +373,9 @@ void MultiBody::constraintDetect() {
     Kinematics::Link *last_link = _skeleton->getLink(link_num - 1).get();
     Kinematics::Joint *last_joint = _skeleton->getJoint(link_num - 1).get();
     // contact and friction constraint
-    if (last_link->frame().origin().z() < -1.8) {
-        Utils::println("contact origin={}", last_link->frame().origin());
-        Eigen::Vector3f contact_point(last_link->frame().origin().x(), last_link->frame().origin().y(),
-                                      last_link->frame().origin().z());
+    if (last_link->worldOrigin().z() < -1.8) {
+        Utils::println("contact origin={}", last_link->worldOrigin());
+        Eigen::Vector3f contact_point = last_link->worldOrigin();
         Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
         SpatialVectord contact_normal;
         contact_normal.setZero();
@@ -589,18 +588,37 @@ Eigen::VectorXd MultiBody::nonsmoothNewton(double delta_t) {
     return generalized_position + delta_t * generalized_velocity;
 }
 
-void MultiBody::initializeState() { updateConfiguration(generalized_position); }
+void MultiBody::reset() {
+    // recursive reset frame to rest frame
+    auto base_link = _skeleton->getLink(0);
+    base_link->frame() = base_link->restFrame();
+    auto base_joint = _skeleton->getJoint(1);
+    recursiveResetFrame(base_joint.get());
+    base_joint->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
+}
+
+void MultiBody::recursiveResetFrame(Utils::Transform3f *obj) {
+    obj->frame() = obj->restFrame();
+    for (auto &child : obj->children()) {
+        recursiveResetFrame(child);
+    }
+}
 
 void MultiBody::updateConfiguration(const Eigen::VectorXd &q) {
+    // reset to rest frame
+    reset();
+    // update frame only
+    Utils::Transform3f::UpdateAction action = Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate;
     for (auto it = _skeleton->getJoints().begin(); it != _skeleton->getJoints().end(); ++it) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
+        Utils::Frame3f rest_frame = it->second->restFrame();
         if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
-            joint->rotate(q(start_idx), joint->axis());
+            joint->rotate(q(start_idx), joint->axis(), action);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
-            joint->rotate(q(start_idx), joint->axis());
+            joint->rotate(q(start_idx), joint->axis(), action);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
-            joint->translate(q(start_idx) * joint->axis());
+            joint->translate(q(start_idx) * joint->axis(), action);
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PlanarJoint>(it->second)) {
             Utils::println("planar");
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::FloatingJoint>(it->second)) {
@@ -608,7 +626,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &q) {
             Eigen::Matrix3f rot = Utils::getRotation<float>(q.segment(start_idx, 3).cast<float>());
             general_trans.block(0, 0, 3, 3) = rot;
             general_trans.block(0, 3, 3, 1) = q.segment(start_idx + 3, 3).cast<float>();
-            joint->homogeneousTransformInRefFrame(general_trans, joint->frame());
+            joint->homogeneousTransformInRefFrame(general_trans, joint->frame(), action);
         }
     }
 }
@@ -643,7 +661,8 @@ void MultiBody::step(double delta_t) {
     }
     auto t2 = std::chrono::high_resolution_clock::now();
     Utils::println("sim time={}", (t2 - t1).count());
-    updateConfiguration(delta_q);
+    // updateConfiguration(delta_q);
+    updateConfiguration(generalized_position);
     auto t3 = std::chrono::high_resolution_clock::now();
     Utils::println("update time={}", (t3 - t2).count());
 }

@@ -213,9 +213,9 @@ void CoordinateComponentor::setFrame(const Utils::Frame3f &frame, bool fixed) {
     ref_frame = frame;
     is_fixed = fixed;
     resetCoordinate();
-    coord_x = frame.axis(Utils::AXIS_X);
-    coord_y = frame.axis(Utils::AXIS_Y);
-    coord_z = frame.axis(Utils::AXIS_Z);
+    coord_x = frame.worldAxis(Utils::AXIS_X);
+    coord_y = frame.worldAxis(Utils::AXIS_Y);
+    coord_z = frame.worldAxis(Utils::AXIS_Z);
     Eigen::Matrix3f rot = frame.getWorldRotation();
     cube_center.rotate(rot);
     cube_x.rotate(rot);
@@ -234,7 +234,7 @@ void CoordinateComponentor::setFrame(const Utils::Frame3f &frame, bool fixed) {
     rotate_y.rotate(rot);
     rotate_z.rotate(rot);
 
-    updateOrigin(frame.origin());
+    updateOrigin(frame.worldOrigin());
 }
 
 Utils::Frame3f CoordinateComponentor::getFrame() {

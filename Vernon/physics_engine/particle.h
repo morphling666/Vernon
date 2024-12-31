@@ -41,6 +41,7 @@ public:
     Particle(Object *object = nullptr);
     void step(double delta_t) override;
     void updateCurrentState() override;
+    void reset() override;
     void updateConfiguration(const Eigen::VectorXd &q);
 };
 
