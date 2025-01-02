@@ -167,7 +167,7 @@ public:
         Eigen::MatrixXd partial_phi_partial_q(contact_num, dof);
         partial_phi_partial_q.setZero();
         for (int i = 0; i < contact_num; ++i) {
-            if (Cn(i) <= r(i) * lambda_n(i) + 1e-10) {
+            if (Cn(i) < r(i) * lambda_n(i) + 1e-10) {
                 partial_phi_partial_q.block(i, 0, 1, dof) = gradient.block(i, 0, 1, dof);
             }
         }
@@ -178,7 +178,7 @@ public:
         int contact_num = lambda_n.size();
         Eigen::VectorXd partial_phi_partial_lambda(contact_num);
         for (int i = 0; i < contact_num; ++i) {
-            if (Cn(i) <= r(i) * lambda_n(i) + 1e-10) {
+            if (Cn(i) < r(i) * lambda_n(i) + 1e-10) {
                 partial_phi_partial_lambda(i) = 0;
             } else {
                 partial_phi_partial_lambda(i) = r(i);
@@ -195,7 +195,7 @@ public:
             double scale_factor = r.segment(2 * i, 2).norm();
             double left_hand = Dq_dot.segment(2 * i, 2).norm();
             double right_hand = scale_factor * (mu(i) * lambda_n(i) - lambda_f.segment(2 * i, 2).norm());
-            if (left_hand <= right_hand + 1e-10) {
+            if (left_hand < right_hand + 1e-10) {
                 w(i) = 0;
             } else {
                 w(i) = (left_hand - right_hand) / (mu(i) * lambda_n(i));

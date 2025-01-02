@@ -36,7 +36,7 @@ Eigen::MatrixXd ConstraintSystem::calcInertiaTerm(const Eigen::VectorXd &q_dot, 
 }
 
 Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
-    int newton_iters = 100;
+    int newton_iters = 40;
 
     size_t constraint_num = constraints.constraintNum([](auto &constraint) -> size_t {
         if (std::holds_alternative<ContactFrictionConstraint>(constraint)) {
@@ -88,8 +88,9 @@ Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
                     min_dist = (result.distance < min_dist) ? result.distance : min_dist;
                 }
                 Utils::println("min dist={}", min_dist);
+                min_dist = min_dist < -0.0006 ? -0.0006 : min_dist;
                 Eigen::VectorXd C_n(contact_num);
-                C_n.setConstant(min_dist + 1e-6);
+                C_n.setConstant(min_dist);
                 Eigen::VectorXd lambda_n = lambda[i].segment(begin_index, contact_num);
                 const Eigen::MatrixXd &contact_jacobi = ct.contact.jacobi;
                 Eigen::VectorXd contact_r(contact_num);
@@ -194,6 +195,7 @@ Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
         lambda[i + 1] = lambda[i] + t * delta_lambda;
         q_dot[i + 1] = q_dot[i] + t * delta_q_dot;
         q[i + 1] = q[0] + delta_t * q_dot[i + 1];
+        // q[i + 1] = q[i];
         // q[i + 1] = q[i] + delta_t * q_dot[i + 1];
     }
     // Utils::println("final q_dot={}", q_dot[newton_iters - 1]);
@@ -204,16 +206,13 @@ Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
     // return Eigen::VectorXd{};
 }
 struct ContactParam {
-    Object *obj_a;
-    Object *obj_b;
-    SpatialMatrixd X_a;
-    SpatialMatrixd X_b;
-    Eigen::Vector3d n_a;
-    Eigen::Vector3d t_a;
-    Eigen::Vector3d b_a;
-    Eigen::Vector3d n_b;
-    Eigen::Vector3d t_b;
-    Eigen::Vector3d b_b;
+    Object *obj_a{nullptr};
+    Object *obj_b{nullptr};
+    std::optional<SpatialMatrixd> X_a{std::nullopt};
+    std::optional<SpatialMatrixd> X_b{std::nullopt};
+    Eigen::Vector3d normal;
+    Eigen::Vector3d tangent;
+    Eigen::Vector3d bitangent;
 };
 
 void ConstraintSystem::findConstraints() {
@@ -232,35 +231,46 @@ void ConstraintSystem::findConstraints() {
             Eigen::Vector3f contact_point = result.contact->contact_point;
             Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
             Utils::println("contact point={}", contact_point);
-
+            // the contact direction of normal is pointing from a to b, so flip here
             Eigen::Vector3f normal = -result.contact->normal;
             auto [t, b] = Geometry::getOrthogonalVectors<float, 3>(normal);
             Utils::println("t={}, b={}", t, b);
 
+            ContactParam param;
+            param.obj_a = obj_a;
+            param.obj_b = obj_b;
+            param.normal = normal.cast<double>();
+            param.tangent = t.cast<double>();
+            param.bitangent = b.cast<double>();
+
             SpatialVectord contact_normal(SpatialVectord::Zero());
-
-            SpatialTransform<float> helper_a(obj_a->parentFrame(), contact_frame);
-            SpatialMatrixd X_a = helper_a.motionSpatialTransformAtoB().cast<double>();
-
-            Eigen::Vector3d n_a = obj_a->parentFrame().mapFromWorldToLocalVector(normal).cast<double>();
-            Eigen::Vector3d t_a = obj_a->parentFrame().mapFromWorldToLocalVector(t).cast<double>();
-            Eigen::Vector3d b_a = obj_a->parentFrame().mapFromWorldToLocalVector(b).cast<double>();
-
-            contact_normal.segment(3, 3) = normal.cast<double>();
-
-            Utils::Frame3f frame_b(Eigen::Vector3f(0, 0, -2));
-            SpatialTransform<float> helper_b(frame_b, contact_frame);
-            SpatialMatrixd X_b = helper_b.motionSpatialTransformAtoB().cast<double>();
-
-            Eigen::Vector3d n_b = frame_b.mapFromWorldToLocalVector(normal).cast<double>();
-            Eigen::Vector3d t_b = frame_b.mapFromWorldToLocalVector(t).cast<double>();
-            Eigen::Vector3d b_b = frame_b.mapFromWorldToLocalVector(b).cast<double>();
+            // velocity of obj_a on contact point
+            MotionVectord velocity_a(MotionVectord::Zero());
+            if (spatial_velocity.count(obj_a)) {
+                // if not freeze
+                SpatialTransform<float> helper_a(obj_a->parentFrame(), contact_frame);
+                SpatialMatrixd X_a = helper_a.motionSpatialTransformAtoB().cast<double>();
+                velocity_a = X_a * spatial_velocity[obj_a];
+                param.X_a = X_a;
+                Utils::println("obj_a origin={}", obj_a->parentFrame().worldOrigin());
+                Utils::println("obj_a axis={}", obj_a->parentFrame().worldAxis());
+                param.normal = obj_a->parentFrame().mapFromWorldToLocalVector(normal).cast<double>();
+                param.tangent = obj_a->parentFrame().mapFromWorldToLocalVector(t).cast<double>();
+                param.bitangent = obj_a->parentFrame().mapFromWorldToLocalVector(b).cast<double>();
+            }
+            // velocity of obj_b on contact point
+            MotionVectord velocity_b(MotionVectord::Zero());
+            if (spatial_velocity.count(obj_b)) {
+                /// FIXME: if obj is link use parent frame (joint frame), otherwise it uses itself's frame
+                // Utils::Frame3f frame_b(Eigen::Vector3f(0, 0, -2));
+                SpatialTransform<float> helper_b(obj_b->frame(), contact_frame);
+                SpatialMatrixd X_b = helper_b.motionSpatialTransformAtoB().cast<double>();
+                velocity_b = X_b * spatial_velocity[obj_b];
+                param.X_b = X_b;
+            }
+            contact_normal.segment<3>(3) = param.normal;
             // relative velocity in contact frame
-            Utils::println("link id={}, contact velocity={}", dynamic_cast<Kinematics::Link *>(obj_a)->link_id,
-                           spatial_velocity[obj_a]);
-            MotionVectord contact_v = X_a * spatial_velocity[obj_a] - X_b * spatial_velocity[obj_b];
-            // Utils::println("a velocity={}", spatial_velocity[obj_a]);
-            // Utils::println("b velocity={}", spatial_velocity[obj_b]);
+            MotionVectord contact_v = velocity_a - velocity_b;
             double epsilon = 1e-8;
             // Utils::println("dot val={}", contact_v.dot(contact_normal));
             if (contact_v.norm() > epsilon && contact_v.dot(contact_normal) > epsilon) {
@@ -269,9 +279,7 @@ void ConstraintSystem::findConstraints() {
                 continue;
             }
 
-            contact_params.emplace_back(ContactParam{obj_a, obj_b, std::move(X_a), std::move(X_b), std::move(n_a),
-                                                     std::move(t_a), std::move(b_a), std::move(n_b), std::move(t_b),
-                                                     std::move(b_b)});
+            contact_params.emplace_back(std::move(param));
         }
     }
 
@@ -292,55 +300,42 @@ void ConstraintSystem::findConstraints() {
         auto &param = contact_params[i];
         Object *obj_a = param.obj_a;
         Object *obj_b = param.obj_b;
-        const SpatialMatrixd &X_a = param.X_a;
-        const SpatialMatrixd &X_b = param.X_b;
 
-        SpatialVectord normal_a(SpatialVectord::Zero());
-        normal_a.segment(3, 3) = param.n_a;
+        SpatialVectord normal(SpatialVectord::Zero());
+        normal.segment<3>(3) = param.normal;
 
-        SpatialVectord normal_b(SpatialVectord::Zero());
-        normal_b.segment(3, 3) = param.n_b;
-        // J^T [[rx]*(E^T * n)] = J^T [E^T  [rx]*E^T] [0]
-        //     [    E^T * n   ]       [ 0      E^T  ] [n]
-        // J_n = n^T (J_a - J_b)
-        // new_n = [0   0][0] = [ 0 ]
-        //         [0 E^T][n]   [E^T*n]
-        // X = [  E   0]
-        //     [-E*rx E]
-        // J^T*X^T*new_n = J^T*[  E^T     0 ] [   0   ] = J^T *[     0   ]
-        //                     [-E*[rx] E^T ] [ E^T*n ]        [E^T*E^T*n]
-        // n*lambda on contact point
-        // r = c - parent_frame.origin
-        //         [x^T]
-        // new_n = [y^T]*n = E^T*n
-        //         [z^T]
-        // [torque] = [[rx]E^T*n*lambda] = [E^T  [rx]E^T][0] * lambda
-        // [   f  ]   [  E^T*n*lambda  ]   [ 0     E^T  ][n]
-        // tau = J^T*[torque] = J^T*[E^T  [rx]E^T][0] * lambda
-        //           [   f  ]       [ 0     E^T  ][n]
-        // J_n = [0  ]*[  E     0]
-        //       [n^T] [-E[rx]  E]
-        // Utils::println("J_a={}", Jacobi[obj_a]);
-        // Utils::println("J_b={}", Jacobi[obj_b]);
-        constraint.contact.jacobi.block(i, 0, 1, dof) =
-            normal_b.transpose() * X_a * Jacobi[obj_a] - normal_b.transpose() * X_b * Jacobi[obj_b];
-        // constraint.contact.jacobi.block(i, 0, 1, dof) = normal_a.transpose() * X_a * Jacobi[obj_a];
-        constraint.contact.normal.block(i, 0, 1, 6) = normal_a.transpose();
+        Eigen::Matrix<double, 6, 2> tangent(Eigen::Matrix<double, 6, 2>::Zero());
+        tangent.block<3, 1>(3, 0) = param.tangent;
+        tangent.block<3, 1>(3, 1) = param.bitangent;
+        // force on obj_a: n*lambda, force on obj_b: -n*lambda
+        // torque_a = [r_ax]*(E_a^T * n)*lambda
+        // torque_b = -[r_bx]*(E_b^T * n)*lambda
+        // tau_a = J_a^T * [torque_a] =  J_a^T * [E_a^T  [r_ax]E_a^T] [0] * lambda
+        //                 [force_a ]            [  0       E_a^T   ] [n]
+        // tau_b = -J_b^T * [torque_b] = -J_b^T * [E_b^T  [r_bx]E_b^T] [0] * lambda
+        //                  [force_b ]            [  0       E_b^T   ] [n]
+        // tau = tau_a + tau_b
+        // tau = gradient^T * lambda
+        // gradient = normal^T * (X_a * J_a - X_b * J_b)
 
-        Eigen::Matrix<double, 6, 2> tangent_a;
-        tangent_a.setZero();
-        tangent_a.block(3, 0, 3, 1) = param.t_a;
-        tangent_a.block(3, 1, 3, 1) = param.b_a;
-
-        Eigen::Matrix<double, 6, 2> tangent_b;
-        tangent_b.setZero();
-        tangent_b.block(3, 0, 3, 1) = param.t_b;
-        tangent_b.block(3, 1, 3, 1) = param.b_b;
-        constraint.friction.tangent.block(2 * i, 0, 2, 6) = tangent_a.transpose();
-        // J_f = tangent^T (J_a - J_b)
-        constraint.friction.jacobi.block(2 * i, 0, 2, dof) =
-            tangent_b.transpose() * X_a * Jacobi[obj_a] - tangent_b.transpose() * X_b * Jacobi[obj_b];
-        // constraint.friction.jacobi.block(2 * i, 0, 2, dof) = tangent_a.transpose() * X_a * Jacobi[obj_a];
+        // [E_a^T [rx]E_a^T] [0    0  ] [0]= [0   [rx]E_a*E_a][0] = []
+        // [  0      E_a^T ] [0  E_a^T] [n]  [0    E_a*E_a   ][n]
+        if (param.X_a.has_value()) {
+            // support force gradient
+            constraint.contact.jacobi.block(i, 0, 1, dof) = normal.transpose() * param.X_a.value() * Jacobi[obj_a];
+            // friction force gradient
+            constraint.friction.jacobi.block(2 * i, 0, 2, dof) =
+                tangent.transpose() * param.X_a.value() * Jacobi[obj_a];
+        }
+        if (param.X_b.has_value()) {
+            // support force gradient
+            constraint.contact.jacobi.block(i, 0, 1, dof) -= normal.transpose() * param.X_b.value() * Jacobi[obj_b];
+            // friction force gradient
+            constraint.friction.jacobi.block(2 * i, 0, 2, dof) -=
+                tangent.transpose() * param.X_b.value() * Jacobi[obj_b];
+        }
+        constraint.contact.normal.block(i, 0, 1, 6) = normal.transpose();
+        constraint.friction.tangent.block(2 * i, 0, 2, 6) = tangent.transpose();
         // set mu
         constraint.mu(i) = 0.5;
     }
@@ -356,8 +351,6 @@ MotionVectord getSpatialVelocity(Object *obj, PhysicsMaterial *material) {
         velocity.segment(3, 3) = rigid_body->linearVelocity();
     } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
         velocity = multibody->spatialVelocity(dynamic_cast<Kinematics::Link *>(obj)->link_id);
-        Utils::println("link id={}", dynamic_cast<Kinematics::Link *>(obj)->link_id);
-        Utils::println("sp velocity={}", velocity);
     }
     return velocity;
 }
@@ -468,22 +461,20 @@ void ConstraintSystem::updateConfiguration(const Eigen::VectorXd &q) {
     for (auto &obj : objects) {
         StateRange &state_range = state_ranges[obj.first];
         PhysicsMaterial *material = obj.second.material;
-        if (!material->freeze()) {
-            Utils::println("obj name={}", obj.first->name());
-            Utils::println("next q={}", q.segment(state_range.start, state_range.size));
-            if (auto particle = dynamic_cast<Particle *>(material)) {
-                particle->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
-                particle->position() = q.segment(state_range.start, state_range.size);
-                particle->updateConfiguration(q.segment(state_range.start, state_range.size));
-            } else if (auto rigid_body = dynamic_cast<RigidBody *>(material)) {
-                rigid_body->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
-                rigid_body->position() = q.segment(state_range.start, state_range.size);
-                rigid_body->updateConfiguration(q.segment(state_range.start, state_range.size));
-            } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
-                multibody->generalizedPosition() = q.segment(state_range.start, state_range.size);
-                multibody->generalizedVelocity() = generalized_velocity.segment(state_range.start, state_range.size);
-                multibody->updateConfiguration(q.segment(state_range.start, state_range.size));
-            }
+        Utils::println("obj name={}", obj.first->name());
+        Utils::println("next q={}", q.segment(state_range.start, state_range.size));
+        if (auto particle = dynamic_cast<Particle *>(material)) {
+            particle->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
+            particle->position() = q.segment(state_range.start, state_range.size);
+            particle->updateConfiguration(q.segment(state_range.start, state_range.size));
+        } else if (auto rigid_body = dynamic_cast<RigidBody *>(material)) {
+            rigid_body->velocity() = generalized_velocity.segment(state_range.start, state_range.size);
+            rigid_body->position() = q.segment(state_range.start, state_range.size);
+            rigid_body->updateConfiguration(q.segment(state_range.start, state_range.size));
+        } else if (auto multibody = dynamic_cast<MultiBody *>(material)) {
+            multibody->generalizedPosition() = q.segment(state_range.start, state_range.size);
+            multibody->generalizedVelocity() = generalized_velocity.segment(state_range.start, state_range.size);
+            multibody->updateConfiguration(q.segment(state_range.start, state_range.size));
         }
     }
 }
@@ -503,8 +494,7 @@ void ConstraintSystem::step(double delta_t) {
     } else {
         // update next state when no collision
         for (auto &obj : objects) {
-            if (!obj.second.material->freeze())
-                obj.second.material->step(delta_t);
+            obj.second.material->step(delta_t);
         }
     }
 }
@@ -513,6 +503,11 @@ void SimulationCluster::addObject(Geometry::Primitive *prim, const PhysicsObject
     // make sure no duplicate
     if (exist(prim))
         return;
+    if (object.material->freeze()) {
+        // freeze but collidable object should not add to state vector
+        objects[prim] = object;
+        return;
+    }
     /// TODO: add other material to constraint system, now only support particle, rigid body and multibody
     if (auto rigid_body = dynamic_cast<Particle *>(object.material)) {
         system.objects[prim] = object;
@@ -555,7 +550,8 @@ void SimulationCluster::step(double delta_t) {
 
     // step for other materials
     for (auto &free_obj : objects) {
-        free_obj.second.material->step(delta_t);
+        if (!free_obj.second.material->freeze())
+            free_obj.second.material->step(delta_t);
     }
 }
 

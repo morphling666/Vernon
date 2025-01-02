@@ -182,7 +182,7 @@ JointParam<T> MultibodyMinimalCoordinates<T>::calcJointParam(int joint_id, const
         Eigen::Vector3<T> translate = q.segment(start_idx + 3, 3);
         param.XJ.block(0, 0, 3, 3) = E;
         param.XJ.block(3, 3, 3, 3) = std::move(E);
-        param.XJ.block(3, 0, 3, 3) = -Utils::euclideanCross(translate);
+        param.XJ.block(3, 0, 3, 3) = -E * Utils::euclideanCross(translate);
         param.S.setIdentity();
         param.vJ = q_dot.segment(start_idx, dof);
     }
@@ -248,8 +248,21 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
 
         int parent_idx = _skeleton->parent_link[i];
         int dof = joints[joint_name]->degreeOfFreedom();
+        // fix: direct use current frame info
+        Utils::Frame3f prev_joint_coord;
+        if (parent_idx) {
+            prev_joint_coord = _skeleton->getJoint(parent_idx)->frame();
+        }
+        SpatialTransform<float> helper(prev_joint_coord, joints[joint_name]->frame());
+        ik_result.X[parent_idx][i] = helper.motionSpatialTransformAtoB().cast<double>();
         // joint runtime transform * basic transform from prev joint to current joint
-        ik_result.X[parent_idx][i] = param.XJ * XT[i];
+        // [R^T  0 ][B^T*A   0 ] = [(B*R)^T*A    0     ]
+        // [ 0  R^T][  0  B^T*A]   [   0      (B*R)^T*A]
+        // [R*B_x, R*B_y R*B_z] = R*B
+        // because R and B are all rotation matrix with the same axis, so R*B = B*R
+        /// FIXME: floating joint/ball joint may exist risk, the rotation matrix could rotate with any axis, but in most
+        /// case B is Identity matrix, so R*B=B*R
+        // ik_result.X[parent_idx][i] = param.XJ * XT[i];
         ik_result.X[i][parent_idx] = spatialTransformReverse<T>(ik_result.X[parent_idx][i]);
         if (parent_idx) {
             ik_result.X[0][i] = ik_result.X[parent_idx][i] * ik_result.X[0][parent_idx];
