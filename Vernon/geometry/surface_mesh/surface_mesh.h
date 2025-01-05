@@ -109,6 +109,7 @@ public:
 
     /// \brief infer face normal from vertex position if normal data is not available
     void inferNormalFromPosition(bool flatten = false);
+    void updateNormalFromTransform(const Eigen::Matrix4f &trs);
 
     /// \brief build bvh if neccessary
     void buildBVH();
