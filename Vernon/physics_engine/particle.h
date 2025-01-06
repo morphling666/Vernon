@@ -21,8 +21,8 @@ public:
     void addForce(const Eigen::Vector3<T> &force) { _force += force; }
     void setForce(const Eigen::Vector3<T> &force) { _force = force; }
 
-    Eigen::Vector3<T> &velocity() { return _velocity; }
-    Eigen::Vector3<T> &position() { return _position; }
+    const Eigen::Vector3<T> &velocity() const { return _velocity; }
+    const Eigen::Vector3<T> &position() const { return _position; }
     Eigen::Vector3<T> &force() { return _force; }
 
 protected:
@@ -42,7 +42,7 @@ public:
     void step(double delta_t) override;
     void updateCurrentState() override;
     void reset() override;
-    void updateConfiguration(const Eigen::VectorXd &q);
+    void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
 };
 
 } // namespace PhysicsEngine

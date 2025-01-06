@@ -22,8 +22,8 @@ public:
     Eigen::Matrix3<T> inertia() const;
     Eigen::Vector3<T> angularVelocity() const;
     Eigen::Vector3<T> linearVelocity() const;
-    MotionVector<T> &position();
-    MotionVector<T> &velocity();
+    const MotionVector<T> &position() const;
+    const MotionVector<T> &velocity() const;
     ForceVector<T> &force();
 
     const SpatialMatrix<T> &inertiaTerm() const { return inertia_term; }
@@ -70,7 +70,7 @@ public:
     void updateCurrentState() override;
     void step(double delta_t) override;
     void reset() override;
-    void updateConfiguration(const Eigen::VectorXd &q);
+    void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
 };
 
 } // namespace PhysicsEngine

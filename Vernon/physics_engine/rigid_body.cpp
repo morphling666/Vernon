@@ -35,9 +35,9 @@ template <typename T> Eigen::Vector3<T> RigidBodyBase<T>::linearVelocity() const
     return generalized_velocity.segment(3, 3);
 }
 
-template <typename T> MotionVector<T> &RigidBodyBase<T>::position() { return generalized_position; }
+template <typename T> const MotionVector<T> &RigidBodyBase<T>::position() const { return generalized_position; }
 
-template <typename T> MotionVector<T> &RigidBodyBase<T>::velocity() { return generalized_velocity; }
+template <typename T> const MotionVector<T> &RigidBodyBase<T>::velocity() const { return generalized_velocity; }
 
 template <typename T> ForceVector<T> &RigidBodyBase<T>::force() { return generalized_force; }
 
@@ -102,7 +102,7 @@ template <typename T> SpatialMatrix<T> RigidBodyBase<T>::inverseInertia() const 
 
 RigidBody::RigidBody(Object *object) : RigidBodyBase<double>(object), PhysicsMaterial(PhysicsMaterialType::RigidBody) {}
 
-void RigidBody::initializeState() { updateConfiguration(generalized_position); }
+void RigidBody::initializeState() { updateConfiguration(MotionVectord::Zero(), MotionVectord::Zero()); }
 
 void RigidBody::updateCurrentState() { RigidBodyBase<double>::updateCurrentStateImpl(); }
 
@@ -110,23 +110,18 @@ void RigidBody::step(double delta_t) {
     generalized_accelerate = inverseInertia() * (generalized_force - C_term);
 
     // update w and v
-    generalized_velocity += generalized_accelerate * delta_t;
-    MotionVectord delta_q = generalized_velocity * delta_t;
-    generalized_position += delta_q;
+    MotionVectord next_q_dot = generalized_velocity + generalized_accelerate * delta_t;
+    MotionVectord next_q = generalized_position + next_q_dot * delta_t;
     // quaternion update
     // orient_dot = (1 / 2) * w * orient;
-    Eigen::Vector3d tmp_omega = delta_t * angularVelocity() / 2.0;
+    Eigen::Vector3d tmp_omega = delta_t * next_q_dot.segment<3>(0) / 2.0;
     Eigen::Quaterniond tmp_q(0.0, tmp_omega.x(), tmp_omega.y(), tmp_omega.z());
     Eigen::Quaterniond delta_orient = tmp_q * orient;
     orient = Eigen::Quaternion(orient.w() + delta_orient.w(), orient.x() + delta_orient.x(),
                                orient.y() + delta_orient.y(), orient.z() + delta_orient.z());
     orient.normalize();
-    // [orient, delta_x]
-    Eigen::Vector<double, 7> status_delta;
-    status_delta.segment(0, 4) = delta_orient.coeffs();
-    status_delta.segment(4, 3) = delta_q.segment(3, 3);
 
-    updateConfiguration(status_delta);
+    updateConfiguration(next_q_dot, next_q);
 }
 
 void RigidBody::reset() {
@@ -138,14 +133,15 @@ void RigidBody::reset() {
     _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
 }
 
-void RigidBody::updateConfiguration(const Eigen::VectorXd &q) {
+void RigidBody::updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) {
+    generalized_velocity = q_dot;
+    generalized_position = q;
+
     reset();
     // calculate transform matrix
     Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
-    Eigen::Quaternionf tmp_orient(q(3), q(0), q(1), q(2));
-
-    transform.block(0, 0, 3, 3) = tmp_orient.toRotationMatrix();
-    transform.block(0, 3, 3, 1) = q.segment<3>(4).cast<float>();
+    transform.block(0, 0, 3, 3) = orient.toRotationMatrix().cast<float>();
+    transform.block(0, 3, 3, 1) = q.segment<3>(3).cast<float>();
     // only transform frame and subtree
     _object->homogeneousTransform(transform, Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
 }

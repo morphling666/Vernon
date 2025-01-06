@@ -125,8 +125,8 @@ public:
     Eigen::MatrixX<T> calcInertiaTerm(const std::vector<std::vector<SpatialMatrix<T>>> &transform,
                                       const std::vector<JointParam<T>> &joint_param);
 
-    Eigen::VectorX<T> &generalizedPosition() { return generalized_position; }
-    Eigen::VectorX<T> &generalizedVelocity() { return generalized_velocity; }
+    const Eigen::VectorX<T> &generalizedPosition() const { return generalized_position; }
+    const Eigen::VectorX<T> &generalizedVelocity() const { return generalized_velocity; }
     Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
 
     const MotionVector<T> &spatialVelocity(int link_id) const;
@@ -172,8 +172,6 @@ protected:
     Eigen::VectorX<T> generalized_force;
     // Jacobi, v[i] = J[i] \dot{q}
     std::vector<Eigen::MatrixX<T>> Jacobi;
-
-    // Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 
 class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
@@ -181,17 +179,11 @@ public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
     void step(double delta_t) override;
     void reset() override;
-    void updateConfiguration(const Eigen::VectorXd &q);
+    void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
     void updateCurrentState() override;
 
 protected:
     void recursiveResetFrame(Utils::Transform3f *obj);
-    void constraintDetect();
-    // nonsmoothNewton method functions
-    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
-    Eigen::VectorXd nonsmoothNewton(double delta_t);
-    // constrains
-    Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 
 using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
