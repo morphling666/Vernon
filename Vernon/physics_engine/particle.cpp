@@ -28,12 +28,11 @@ void Particle::step(double delta_t) {
     // v = a * t + v0; v0 = _velocity
     // x = a * t * t / 2 + v0 * t + x0; x0 = _position
     _accelerate = _force / mass();
-    _velocity += _accelerate * delta_t;
+    Eigen::Vector3d next_q_dot = _velocity + _accelerate * delta_t;
 
-    Eigen::Vector3d delta_q = _velocity * delta_t;
-    _position += delta_q;
+    Eigen::Vector3d next_q = _position + next_q_dot * delta_t;
 
-    updateConfiguration(delta_q);
+    updateConfiguration(next_q_dot, next_q);
 }
 
 void Particle::reset() {
@@ -45,7 +44,9 @@ void Particle::reset() {
     _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
 }
 
-void Particle::updateConfiguration(const Eigen::VectorXd &q) {
+void Particle::updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) {
+    _velocity = q_dot;
+    _position = q;
     reset();
     // only transform frame and subtree
     _object->translate(q.cast<float>(), Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);

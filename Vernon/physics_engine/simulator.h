@@ -31,7 +31,7 @@ struct ConstraintSystem {
     // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
     [[nodiscard]] Eigen::VectorXd nonsmoothNewton(double delta_t);
 
-    void updateConfiguration(const Eigen::VectorXd &q);
+    void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
 
     int dof{0};
     // rigid/multibody/particles
