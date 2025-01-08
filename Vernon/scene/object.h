@@ -70,6 +70,11 @@ public:
         return dynamic_cast<PM *>(physics_material.get());
     }
     PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
+    bool collidable() const { return _colliders.size() && _collidable; }
+    bool freeze() const { return _freeze; }
+
+    bool &collidable() { return _collidable; }
+    bool &freeze() { return _freeze; }
 
 protected:
     /// \brief update object center, bounds
@@ -79,6 +84,8 @@ protected:
     Geometry::Geometries _geometries;
     Geometry::Colliders3f _colliders;
     std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
+    bool _collidable{true};
+    bool _freeze{false};
 };
 
 class ObjectGroup : public Geometry::Primitive {
@@ -93,11 +100,18 @@ public:
     void unpack();
     std::vector<const Geometry::Colliders3f *> colliders() const;
     PhysicsEngine::PhysicsMaterial *physicsMaterial() { return physics_material.get(); }
+    bool collidable() const { return colliders().size() && _collidable; }
+    bool freeze() const { return _freeze; }
+
+    bool &collidable() { return _collidable; }
+    bool &freeze() { return _freeze; }
 
 protected:
     void buildBounds();
     std::unordered_set<std::shared_ptr<Object>> _objects;
     std::unique_ptr<PhysicsEngine::PhysicsMaterial> physics_material;
+    bool _collidable{true};
+    bool _freeze{false};
 };
 
 CLASS_REFLECTION(Object)

@@ -52,6 +52,11 @@ struct EnumClassHash {
     template <typename T> std::size_t operator()(T t) const { return static_cast<std::size_t>(t); }
 };
 
+template <typename T> void hashCombine(std::size_t &seed, const T &v) {
+    std::hash<T> hasher;
+    seed ^= hasher(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+}
+
 /// \brief rust-like Ok
 template <typename T> class Ok {
 public:

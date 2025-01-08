@@ -1,20 +1,16 @@
-#include "geometry/common/spatial_hashing.h"
+#ifndef SIMULATOR_H
+#define SIMULATOR_H
 #include "multibody.h"
+#include "scene/collision_system.h"
 
 namespace Vernon {
 
 namespace PhysicsEngine {
 
 struct PhysicsObject {
-    PhysicsMaterial *material;
-    // std::vector<const Geometry::Colliders3f *> colliders;
+    PhysicsMaterial *material{nullptr};
     std::unordered_set<Object *> objects;
-};
-
-struct ObjectCollision {
-    Object *obj_a;
-    Object *obj_b;
-    std::vector<Geometry::CollisionResult3f> results;
+    bool freeze{false};
 };
 
 struct ConstraintSystem {
@@ -89,16 +85,9 @@ public:
     void collisionDetection();
 
 protected:
-    void broadPhase();
-    void narrowPhase();
-
     std::vector<SimulationCluster> clusters;
-    std::vector<PhysicsMaterial *> physics_materials;
-    SpatialHashing3f<Geometry::Primitive> spatial_hashing;
-    std::vector<std::pair<Geometry::Primitive *, Geometry::Primitive *>> potential_pairs;
-    std::unordered_map<Object *, ObjectGroup *> obj_in_groups;
-    // std::vector<Object *> objects;
-    std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
+    std::unordered_map<Geometry::Primitive *, PhysicsObject> phyx_object_map;
+    CollisionSystem collision_system;
 
     float _time_step;
     float _time_stamp;
@@ -106,3 +95,5 @@ protected:
 
 } // namespace PhysicsEngine
 } // namespace Vernon
+
+#endif

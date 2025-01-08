@@ -36,6 +36,51 @@ using CollisionResult3d = CollisionResult3<double>;
 using CollisionResult2f = CollisionResult2<float>;
 using CollisionResult2d = CollisionResult2<double>;
 
+template <typename T, int DIM, bool IsConst> class ColliderRefBase {
+    using ColliderPointer = std::conditional_t<
+        IsConst, std::variant<BoxCollider<T, DIM> *, SphereCollider<T, DIM> *, CapsuleCollider<T, DIM> *>,
+        std::variant<const BoxCollider<T, DIM> *, const SphereCollider<T, DIM> *, const CapsuleCollider<T, DIM> *>>;
+
+public:
+    ColliderRefBase() = default;
+    ColliderRefBase(const ColliderPointer &collider) : collider_ref(collider) {}
+    ColliderRefBase(const ColliderRefBase<T, DIM, false> &non_const_ref) : collider_ref(non_const_ref.collider_ref) {}
+    ColliderRefBase &operator=(const ColliderPointer &collider) {
+        collider_ref = collider;
+        return *this;
+    }
+    ColliderRefBase &operator=(const ColliderRefBase<T, DIM, false> &non_const_ref) {
+        collider_ref = non_const_ref.collider_ref;
+        return *this;
+    }
+    CollisionResult<T, DIM> collisionDetection(const ColliderRefBase &cld_ref) const {
+        return std::visit(
+            [&](auto &&cld1) {
+                auto transformed_cld1 = cld1->getTransformedCollider();
+                return std::visit(
+                    [&](auto &&cld2) { return transformed_cld1.collisionDetection(cld2->getTransformedCollider()); },
+                    cld_ref.collider_ref);
+            },
+            collider_ref);
+    }
+
+private:
+    ColliderPointer collider_ref;
+};
+
+template <typename T, int DIM> using ColliderRef = ColliderRefBase<T, DIM, false>;
+template <typename T, int DIM> using ColliderConstRef = ColliderRefBase<T, DIM, true>;
+
+template <typename T, int DIM> struct ColliderPair {
+    ColliderConstRef<T, DIM> collider_a;
+    ColliderConstRef<T, DIM> collider_b;
+};
+
+template <typename T> using ColliderPair3 = ColliderPair<T, 3>;
+
+using ColliderPair3f = ColliderPair3<float>;
+using ColliderPair3d = ColliderPair3<double>;
+
 template <typename T, int DIM, typename... ColliderTs> class ColliderGroup {
 
 public:
@@ -56,8 +101,9 @@ public:
         }
     }
 
-    std::vector<CollisionResult<T, DIM>> collisionDetection(const ColliderGroup &group) const {
-        std::vector<CollisionResult<T, DIM>> results;
+    std::vector<std::pair<ColliderPair<T, DIM>, CollisionResult<T, DIM>>>
+    collisionDetection(const ColliderGroup &group) const {
+        std::vector<std::pair<ColliderPair<T, DIM>, CollisionResult<T, DIM>>> results;
         // clang format off
         for (auto &cld1 : _container) {
             std::visit(
@@ -66,8 +112,11 @@ public:
                     for (auto &cld2 : group._container) {
                         std::visit(
                             [&](auto &&arg2) {
+                                ColliderPair<T, DIM> cld_pair;
+                                cld_pair.collider_a = arg1.get();
+                                cld_pair.collider_b = arg2.get();
                                 results.emplace_back(
-                                    transformed_collider.collisionDetection(arg2->getTransformedCollider()));
+                                    cld_pair, transformed_collider.collisionDetection(arg2->getTransformedCollider()));
                             },
                             cld2);
                     }
