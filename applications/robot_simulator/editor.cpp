@@ -118,7 +118,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
     // collidable but no update
-    particle->freeze() = true;
+    ground->freeze() = true;
     _scene->addObject(ground);
 }
 

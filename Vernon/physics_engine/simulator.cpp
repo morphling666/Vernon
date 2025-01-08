@@ -114,16 +114,16 @@ Eigen::VectorXd ConstraintSystem::nonsmoothNewton(double delta_t) {
                 int contact_begin_index = begin_index;
                 /// TODO: calculate collider distance each step
 
-                Object *obj_a = collision_pairs[0].obj_a;
-                Object *obj_b = collision_pairs[0].obj_b;
+                Object *obj_a = collision_pairs[0].sub_obj_a;
+                Object *obj_b = collision_pairs[0].sub_obj_b;
                 updateConfiguration(q_dot[i], q[i]);
                 updateCurrentState();
                 // Utils::println("inertia term={}", inertia_term);
                 double min_dist = std::numeric_limits<double>::max();
                 Eigen::Vector3f witness_pos;
                 for (auto &result : obj_a->colliders().collisionDetection(obj_b->colliders())) {
-                    min_dist = (result.distance < min_dist) ? result.distance : min_dist;
-                    witness_pos = result.witness_a;
+                    min_dist = (result.second.distance < min_dist) ? result.second.distance : min_dist;
+                    witness_pos = result.second.witness_a;
                 }
                 Utils::Frame3f contact_frame(witness_pos);
                 SpatialTransform<float> helper_a(obj_a->parentFrame(), contact_frame);
@@ -280,14 +280,14 @@ void ConstraintSystem::findConstraints() {
     std::vector<ContactParam> contact_params;
     for (auto &collision : collision_pairs) {
         // a from b
-        Object *obj_a = collision.obj_a;
-        Object *obj_b = collision.obj_b;
+        Object *obj_a = collision.sub_obj_a;
+        Object *obj_b = collision.sub_obj_b;
         for (auto &result : collision.results) {
-            Eigen::Vector3f contact_point = result.contact->contact_point;
+            Eigen::Vector3f contact_point = result.second.contact->contact_point;
             Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
             Utils::println("contact point={}", contact_point);
-            // the contact direction of normal is pointing from a to b, so flip here
-            Eigen::Vector3f normal = result.contact->normal;
+            // the contact direction of normal is pointing from b to a
+            Eigen::Vector3f normal = result.second.contact->normal;
             auto [t, b] = Geometry::getOrthogonalVectors<float, 3>(normal);
             Utils::println("normal={}, tangent={}, bitangent={}", normal.transpose(), t.transpose(), b.transpose());
 
@@ -307,9 +307,6 @@ void ConstraintSystem::findConstraints() {
                 SpatialMatrixd X_a = helper_a.motionSpatialTransformAtoB().cast<double>();
                 velocity_a = X_a * spatial_velocity[obj_a];
                 param.X_a = X_a;
-                // param.normal = obj_a->parentFrame().mapFromWorldToLocalVector(normal).cast<double>();
-                // param.tangent = obj_a->parentFrame().mapFromWorldToLocalVector(t).cast<double>();
-                // param.bitangent = obj_a->parentFrame().mapFromWorldToLocalVector(b).cast<double>();
             }
             // velocity of obj_b on contact point
             MotionVectord velocity_b(MotionVectord::Zero());
@@ -552,7 +549,7 @@ void SimulationCluster::addObject(Geometry::Primitive *prim, const PhysicsObject
     // make sure no duplicate
     if (exist(prim))
         return;
-    if (object.material->freeze()) {
+    if (object.freeze) {
         // freeze but collidable object should not add to state vector
         objects[prim] = object;
         return;
@@ -598,7 +595,7 @@ void SimulationCluster::step(double delta_t) {
 
     // step for other materials
     for (auto &free_obj : objects) {
-        if (!free_obj.second.material->freeze())
+        if (!free_obj.second.freeze)
             free_obj.second.material->step(delta_t);
     }
 }
@@ -614,35 +611,29 @@ void PhysicsSimulator::bindScene(Scene *scene) {
 
 void PhysicsSimulator::addObject(Object *obj) {
     // have physics material and not in any obj_group
-    if (obj->physicsMaterial() && obj->colliders().size() && !obj_in_groups.count(obj) && !objects.count(obj)) {
-        objects[obj].material = obj->physicsMaterial();
-        objects[obj].objects.insert(obj);
-        spatial_hashing.addObject(obj);
-
-        connect<Object::UpdateEvent>(
-            obj, this, [obj, this](const Object::UpdateEvent &event) { spatial_hashing.updateObject(obj); });
+    if (obj->physicsMaterial()) {
+        if (collision_system.addObject(obj)) {
+            std::unordered_set<Object *> sub_objs;
+            sub_objs.insert(obj);
+            phyx_object_map[obj] = PhysicsObject{obj->physicsMaterial(), std::move(sub_objs), obj->freeze()};
+        }
     }
 }
 
 void PhysicsSimulator::addObjectGroup(ObjectGroup *obj_group) {
     // have physics material and don't repeat add
-    if (obj_group->physicsMaterial() && !objects.count(obj_group)) {
-        objects[obj_group].material = obj_group->physicsMaterial();
-        for (auto &obj : obj_group->objects()) {
-            if (obj->physicsMaterial() && obj->colliders().size()) {
-                if (obj_in_groups.count(obj.get())) {
-                    // if some objects already in group, remove from spatial hasing
-                    spatial_hashing.removeObject(obj.get());
-                    objects.erase(obj.get());
+    if (obj_group->physicsMaterial()) {
+        if (collision_system.addObjectGroup(obj_group)) {
+            phyx_object_map[obj_group].freeze = obj_group->freeze();
+            std::unordered_set<Object *> sub_objs;
+            for (auto &obj : obj_group->objects()) {
+                if (obj->physicsMaterial()) {
+                    sub_objs.insert(obj.get());
                 }
-                objects[obj_group].objects.insert(obj.get());
-                obj_in_groups[obj.get()] = obj_group;
             }
+            phyx_object_map[obj_group] =
+                PhysicsObject{obj_group->physicsMaterial(), std::move(sub_objs), obj_group->freeze()};
         }
-        spatial_hashing.addObject(obj_group);
-        connect<ObjectGroup::UpdateEvent>(obj_group, this, [obj_group, this](const ObjectGroup::UpdateEvent &event) {
-            spatial_hashing.updateObject(obj_group);
-        });
     }
 }
 
@@ -673,41 +664,19 @@ void PhysicsSimulator::advance(float total_time) {
 }
 
 void PhysicsSimulator::collisionDetection() {
-    broadPhase();
-    narrowPhase();
-}
-
-void PhysicsSimulator::broadPhase() { potential_pairs = spatial_hashing.broadPhaseCollisionDetection(); }
-
-void PhysicsSimulator::narrowPhase() {
     clusters.clear();
     std::unordered_set<Geometry::Primitive *> already_in_clusters;
-    for (auto &ab : potential_pairs) {
-        // collision from A to B
-        ObjectCollision collision;
-        // Utils::println("potential pair=({}, {})", ab.first->name(), ab.second->name());
-        for (auto &left : objects[ab.first].objects) {
-            for (auto &right : objects[ab.second].objects) {
-                for (auto &res : left->colliders().collisionDetection(right->colliders())) {
-                    // res.distance < 0.001
-                    if (res.collision()) {
-                        collision.obj_a = left;
-                        collision.obj_b = right;
-                        collision.results.emplace_back(res);
-                    }
-                }
-            }
-        }
+    for (auto &collision : collision_system.collisionDetection()) {
         // have collision
         if (collision.results.size()) {
             bool find_cluster = false;
             for (auto &cluster : clusters) {
-                if (cluster.exist(ab.first) || cluster.exist(ab.second)) {
-                    cluster.addObject(ab.first, objects[ab.first]);
-                    cluster.addObject(ab.second, objects[ab.second]);
+                if (cluster.exist(collision.obj_a) || cluster.exist(collision.obj_b)) {
+                    cluster.addObject(collision.obj_a, phyx_object_map[collision.obj_a]);
+                    cluster.addObject(collision.obj_b, phyx_object_map[collision.obj_b]);
                     cluster.addCollision(collision);
-                    already_in_clusters.insert(ab.first);
-                    already_in_clusters.insert(ab.second);
+                    already_in_clusters.insert(collision.obj_a);
+                    already_in_clusters.insert(collision.obj_b);
                     find_cluster = true;
                     break;
                 }
@@ -715,17 +684,16 @@ void PhysicsSimulator::narrowPhase() {
             if (!find_cluster) {
                 // create new cluster
                 auto &cluster = clusters.emplace_back();
-                cluster.addObject(ab.first, objects[ab.first]);
-                cluster.addObject(ab.second, objects[ab.second]);
+                cluster.addObject(collision.obj_a, phyx_object_map[collision.obj_a]);
+                cluster.addObject(collision.obj_b, phyx_object_map[collision.obj_b]);
                 cluster.addCollision(collision);
-                already_in_clusters.insert(ab.first);
-                already_in_clusters.insert(ab.second);
+                already_in_clusters.insert(collision.obj_a);
+                already_in_clusters.insert(collision.obj_b);
             }
         }
     }
-
     // add remain object to clusters
-    for (auto &obj : objects) {
+    for (auto &obj : phyx_object_map) {
         if (!already_in_clusters.count(obj.first)) {
             auto &cluster = clusters.emplace_back();
             cluster.addObject(obj.first, obj.second);

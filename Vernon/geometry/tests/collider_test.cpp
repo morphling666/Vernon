@@ -256,6 +256,6 @@ TEST(ColliderTest, CollidersMixed) {
     colliders2.addCollider<SphereCollider3f>(2, Eigen::Vector3f(1, 1, 1));
     colliders2.addCollider<CapsuleCollider3f>(Eigen::Vector3f(1, 0, 0), Eigen::Vector3f(1, 1, 0), 2);
     for (auto &result : colliders1.collisionDetection(colliders2)) {
-        EXPECT_EQ(result.collision(), true);
+        EXPECT_EQ(result.second.collision(), true);
     }
 }

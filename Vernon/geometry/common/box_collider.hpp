@@ -184,7 +184,7 @@ protected:
         }
         if (overlap < penetration) {
             penetration = overlap;
-            contact_normal = normal;
+            contact_normal = -normal;
             result.witness_a = obb1.center() + normal * projection1;
             result.witness_b = obb2.center() - normal * projection2;
         }
