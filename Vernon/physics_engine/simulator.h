@@ -7,6 +7,15 @@ namespace Vernon {
 
 namespace PhysicsEngine {
 
+struct ContactParam {
+    Object *obj_a{nullptr};
+    Object *obj_b{nullptr};
+    Geometry::ColliderPair3f collider_pair;
+    Eigen::Vector3d normal;
+    Eigen::Vector3d tangent;
+    Eigen::Vector3d bitangent;
+};
+
 struct PhysicsObject {
     PhysicsMaterial *material{nullptr};
     std::unordered_set<Object *> objects;
@@ -23,11 +32,14 @@ struct ConstraintSystem {
     void step(double delta_t);
 
     [[nodiscard]] Eigen::MatrixXd calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const;
-    // nonsmoothNewton method functions
-    // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
-    [[nodiscard]] Eigen::VectorXd nonsmoothNewton(double delta_t);
+    /// \brief nonsmoothNewton method solver, Siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
+    /// \param: delta_t: time step of simulation
+    /// \return: q and q_dot after step
+    [[nodiscard]] std::pair<Eigen::VectorXd, Eigen::VectorXd> nonsmoothNewton(double delta_t);
 
     void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
+
+    std::tuple<double, Eigen::MatrixXd, Eigen::MatrixXd> getContactParam(const ContactParam &param);
 
     int dof{0};
     // rigid/multibody/particles
@@ -53,7 +65,8 @@ struct ConstraintSystem {
     Eigen::VectorXd generalized_force;
 
     std::vector<ObjectCollision> collision_pairs;
-    // constrains
+    // constrains param
+    std::vector<ContactParam> contact_params;
     Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 
