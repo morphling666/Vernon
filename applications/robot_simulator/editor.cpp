@@ -104,17 +104,28 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 
     _scene->addObjectGroup(robot);
 
-    Eigen::VectorXd x(2 * robot->degreeOfFreedom());
-    x.setZero();
-    x(0) = PI / 3;
-    robot->setStateVector(x);
+    Eigen::VectorXd gv(robot->degreeOfFreedom());
+    gv.setZero();
+    Eigen::VectorXd configuration(robot->configLength());
+    configuration.setZero();
+    configuration(0) = PI / 3;
+    // state of little dog
+    // configuration(0) = 1;
+    // configuration(1) = 0;
+    // configuration(2) = 0;
+    // configuration(3) = 0;
+    // configuration(0) = std::cos(PI / 6);
+    // configuration(1) = 0.5;
+    // configuration(2) = 0;
+    // configuration(3) = 0;
+    robot->setStateVector(configuration, gv);
 
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
     auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
     plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), Utils::Transform3f::ImplUpdate);
-    plane->translate(Eigen::Vector3f(0, 0, -2), Utils::Transform3f::FrameUpdate);
-    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -3));
+    plane->translate(Eigen::Vector3f(0, 0, -1.8), Utils::Transform3f::FrameUpdate);
+    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -2.8));
     // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
     // collidable but no update

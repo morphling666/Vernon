@@ -7,12 +7,8 @@ namespace Vernon {
 namespace PhysicsEngine {
 
 template <typename T> RigidBodyBase<T>::RigidBodyBase(Object *object) : _object(object) {
-    // _inertia.block(3, 3, 3, 3).setIdentity();
-    // inertia_term.block(3, 3, 3, 3).setIdentity();
     _inertia.setIdentity();
     inertia_term.setIdentity();
-    gravity = Eigen::Vector3<T>(0, 0, -9.8);
-    // generalized_velocity(5) = 1;
 }
 
 template <typename T> void RigidBodyBase<T>::setMass(T mass) {
