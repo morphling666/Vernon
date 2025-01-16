@@ -116,7 +116,7 @@ public:
         Eigen::MatrixXd partial_phi_partial_q(contact_num, dof);
         for (int i = 0; i < contact_num; ++i) {
             partial_phi_partial_q.block(i, 0, 1, dof) =
-                (1.0 - Cn(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) *
+                (1.0 - Cn(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i) + 1e-8)) *
                 gradient.block(i, 0, 1, dof);
         }
         return partial_phi_partial_q;
@@ -127,7 +127,8 @@ public:
         Eigen::VectorXd partial_phi_partial_lambda(contact_num);
         for (int i = 0; i < contact_num; ++i) {
             partial_phi_partial_lambda(i) =
-                (1.0 - r(i) * lambda_n(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) * r(i);
+                (1.0 - r(i) * lambda_n(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i) + 1e-8)) *
+                r(i);
         }
         return partial_phi_partial_lambda;
     }
