@@ -14,45 +14,6 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
-// struct JointForce {
-//     // joint force = jacobi^T lambda
-//     Eigen::VectorXd lambda;
-//     Eigen::MatrixXd jacobi;
-// };
-
-// /// \dot{q} = Gu
-// /// rigid body q = [x^T theta^T], theta is the orient quaternion
-// /// \dot{theta} = \frac{1}{2} w theta
-// /// kinematic map G = \begin{bmatrix}
-// ///                     I_{3} & 0 \\
-// ///                     0 &  Q / 2 \\
-// ///                   \end{bmatrix}
-// /// rigid body u = [v^T w^T]
-// /// particle q = [x^T] because particle doesn't need
-// class MultiBodyMaximalCoordinates {
-// public:
-//     MultiBodyMaximalCoordinates() {}
-//     void step(double delta_t);
-
-// protected:
-//     Eigen::MatrixXd constraintJacobi(Kinematics::Joint *joint, Geometry::Object *parent, Geometry::Object *child)
-//     const;
-//     // used for asign joint constraint
-//     std::vector<Kinematics::Joint *> joints;
-//     // lambda
-//     std::unordered_map<Kinematics::Joint *, JointForce> joint_force;
-//     // std::vector<Kinematics::Link *> links;
-//     std::vector<Geometry::Object *> objects;
-//     std::unordered_map<int, int> pos_offset;
-//     // compact of v and w, particle has only v
-//     Eigen::VectorXd u;
-//     Eigen::MatrixXd M;
-//     Eigen::MatrixXd H;
-//     Eigen::VectorXd F;
-//     Eigen::VectorXd C;
-//     Scene *scene;
-// };
-
 /// \brief joint parameterize, vJ = S \dot{q} + sigma
 template <typename T> struct JointParam {
     JointParam(int DoF = 0) {
@@ -110,22 +71,30 @@ template <typename T> struct FKResult {
     Eigen::MatrixX<T> C_term;
 };
 
-/// \brief system which solve M \dot{\dot{q}} + C = \tau + constraint_force, \tau is applied force on joint,
+/// \brief system which solve M*q_dot_dot + C = \tau + constraint_force, \tau is applied force on joint,
 /// C is Coriolis and centrifugal forces and gravity
+/// also we can transform to G^T*M*G*v_dot + C = \tau + constraint_force
 template <typename T> class MultibodyMinimalCoordinates {
 public:
     MultibodyMinimalCoordinates(Kinematics::Skeleton *skeleton = nullptr);
     void setSkeleton(Kinematics::Skeleton *skeleton);
     Kinematics::Skeleton *skeleton() { return _skeleton; }
-
-    IKResult<T> inverseKinematics(const Eigen::VectorX<T> &q_dot_dot, const Eigen::VectorX<T> &q_dot,
-                                  const Eigen::VectorX<T> &q);
-    FKResult<T> forwardKinematics(const Eigen::VectorX<T> &tau, const Eigen::VectorX<T> &q_dot,
-                                  const Eigen::VectorX<T> &q);
+    /// \brief inverse kinematics helper function
+    /// \param gv_dot: generalized accelerate in local frame
+    /// \param gv: generalized velocity in rest frame
+    /// \param q: configuration in rest frame
+    IKResult<T> inverseKinematics(const Eigen::VectorX<T> &gv_dot, const Eigen::VectorX<T> &gv,
+                                  const Eigen::VectorX<T> &q) const;
+    /// \brief forward kinematics helper function
+    /// \param tau: generalized force in local frame
+    /// \param gv: generalized velocity in rest frame
+    /// \param q: configuration in rest frame
+    FKResult<T> forwardKinematics(const Eigen::VectorX<T> &tau, const Eigen::VectorX<T> &gv,
+                                  const Eigen::VectorX<T> &q) const;
     Eigen::MatrixX<T> calcInertiaTerm(const std::vector<std::vector<SpatialMatrix<T>>> &transform,
-                                      const std::vector<JointParam<T>> &joint_param);
+                                      const std::vector<JointParam<T>> &joint_param) const;
 
-    const Eigen::VectorX<T> &generalizedPosition() const { return generalized_position; }
+    const Eigen::VectorX<T> &configurationState() const { return configuration; }
     const Eigen::VectorX<T> &generalizedVelocity() const { return generalized_velocity; }
     Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
 
@@ -138,12 +107,15 @@ protected:
     /// \brief update Jacobi, spatial_velocity, M and C matrix from generailized position and velocity
     void updateCurrentStateImpl();
     /// \brief calculate joint traits according to joint type and given states
-    JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &q_dot);
+    JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &gv) const;
 
     Kinematics::Skeleton *_skeleton;
     std::vector<Kinematics::Joint *> joints;
     std::vector<Kinematics::Link *> links;
+    // generalized_velocity/generalized_accelerate start index
     std::vector<int> joint_start_index;
+    // configuration start index
+    std::vector<int> joint_config_start_index;
 
     // inertia term
     Eigen::MatrixX<T> inertia_term;
@@ -156,21 +128,37 @@ protected:
     // std::vector<ForceVectord> external_force;
     // I[i]
     std::vector<SpatialMatrix<T>> spatial_inertia;
-    // v[i]
+    // v[i] in M^6
     std::vector<MotionVector<T>> spatial_velocity;
-    // a[i]
+    // a[i] in M^6
     std::vector<MotionVector<T>> spatial_accelerate;
-    // f[i]
+    // f[i] in F^6
     std::vector<ForceVector<T>> spatial_force;
-    // q
-    Eigen::VectorX<T> generalized_position;
-    // q_dot
+    // q, in most case q is a DOF length vector, but in floating base, we use quatanion
+    // in floating joint which may not be DOF length
+    Eigen::VectorX<T> configuration;
+    // v, always a DOF length vector, in floating base, it composed with angular/linear velocity
     Eigen::VectorX<T> generalized_velocity;
-    // q_dot_dot
+    // v_dot, always a DOF length vector
     Eigen::VectorX<T> generalized_accelerate;
+    // G(q) map from generalized_velocity to q_dot
+    // q_dot = G(q)*v
+    // q_dot_dot = G_dot*v+G*v_dot
+    // floating base q = [quat translate], quat is a quaternion which represent
+    // quat = [theta1  theta2  theta3  theta4]
+    // quat_dot = angular_velocity*quat/2
+    // kinematic map G = [I_{3}   0 ]
+    //                   [  0    Q/2]
+    // Q = [-theta2 -theta3 -theta4]
+    //     [theta1  theta4  -theta3]
+    //     [-theta4 theta1   theta2]
+    //     [theta3 -theta2   theta1]
+    // rigid body v = [v^T w^T]
+    // particle q = [x^T] because particle doesn't need
+    // Eigen::MatrixX<T> kinematic_map;
     // tau
     Eigen::VectorX<T> generalized_force;
-    // Jacobi, v[i] = J[i] \dot{q}
+    // Jacobi, v[i] = J[i] * gv
     std::vector<Eigen::MatrixX<T>> Jacobi;
 };
 
@@ -180,7 +168,12 @@ public:
     void step(double delta_t) override;
     void reset() override;
     void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
+    /// \brief get next configuration and generalized velocity
+    std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &delta_gv, double delta_t);
+    std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
+                                                            const Eigen::VectorXd &delta_gv, double delta_t) const;
     void updateCurrentState() override;
+    Eigen::Matrix4f general_trans{Eigen::Matrix4f::Identity()};
 
 protected:
     void recursiveResetFrame(Utils::Transform3f *obj);

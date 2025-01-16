@@ -9,6 +9,9 @@
 namespace Vernon {
 namespace PhysicsEngine {
 
+// standard acceleration of gravity on earth
+inline constexpr double gravity_acc = 9.80665;
+
 enum class PhysicsMaterialType { Particle, RigidBody, MultiBody, Cloth, ElasticBody, Fluid };
 
 class PhysicsMaterial {

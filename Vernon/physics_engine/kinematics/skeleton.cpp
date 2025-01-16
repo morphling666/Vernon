@@ -6,7 +6,7 @@ namespace Vernon {
 namespace PhysicsEngine {
 namespace Kinematics {
 
-Skeleton::Skeleton() : DOF(0) {}
+Skeleton::Skeleton() {}
 
 void Skeleton::addLink(const std::shared_ptr<Link> &link) {
     // joint_link_graph.addNode(link->name());
@@ -150,6 +150,7 @@ void Skeleton::finalize() {
             child_joint->setTransformParent(joint);
         }
         DOF += joint->degreeOfFreedom();
+        config_length += joint->configLength();
         joint->setRestFrame(joint->frame());
     }
 

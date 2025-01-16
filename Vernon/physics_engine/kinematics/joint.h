@@ -24,8 +24,9 @@ class VernonLink;
 
 class Joint : public Object {
 public:
-    Joint(std::string name, JointType type, int dof);
+    Joint(std::string name, JointType type, int dof, int config_len);
     int degreeOfFreedom() { return DOF; }
+    int configLength() { return config_length; }
     void setChildParentLink(const std::string &child_name, const std::string &parent_name);
     std::string &childLinkName() { return child_link_name; }
     std::string &parentLinkName() { return parent_link_name; }
@@ -37,24 +38,26 @@ protected:
     std::string child_link_name;
     // degrees of freedom
     int DOF;
+    // length of q
+    int config_length;
     JointType jtype;
 };
 
 class FixedJoint : public Joint {
 public:
-    FixedJoint(const std::string &name) : Joint(name, JointType::FixedJoint, 0) {}
+    FixedJoint(const std::string &name) : Joint(name, JointType::FixedJoint, 0, 0) {}
 };
 
 class FloatingJoint : public Joint {
 public:
-    FloatingJoint(const std::string &name) : Joint(name, JointType::FloatingJoint, 6) {}
+    FloatingJoint(const std::string &name) : Joint(name, JointType::FloatingJoint, 6, 7) {}
 };
 
 class PrismaticJoint : public Joint {
 public:
     PrismaticJoint(const std::string &name, const Eigen::Vector3f &dir,
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : Joint(name, JointType::PrismaticJoint, 1), direction(dir), origin(pos) {}
+        : Joint(name, JointType::PrismaticJoint, 1, 1), direction(dir), origin(pos) {}
     void setAxis(const Eigen::Vector3f &axis) { direction = axis; }
     double &damping() { return _damping; }
     double damping() const { return _damping; }
@@ -70,7 +73,7 @@ class RevolauteJoint : public Joint {
 public:
     RevolauteJoint(const std::string &name, const Eigen::Vector3f &axis,
                    const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : Joint(name, JointType::RevolauteJoint, 1), _axis(axis), origin(pos) {}
+        : Joint(name, JointType::RevolauteJoint, 1, 1), _axis(axis), origin(pos) {}
     void setAxis(const Eigen::Vector3f &axis) { _axis = axis; }
     double &friction() { return _friction; }
     double friction() const { return _friction; }
@@ -99,7 +102,7 @@ class PlanarJoint : public Joint {
 public:
     PlanarJoint(const std::string &name, const Eigen::Vector3f &normal_,
                 const Eigen::Vector3f &pos = Eigen::Vector3f::Zero())
-        : Joint(name, JointType::PlanarJoint, 2), normal(normal_), origin(pos) {}
+        : Joint(name, JointType::PlanarJoint, 2, 2), normal(normal_), origin(pos) {}
 
 protected:
     Eigen::Vector3f normal;
@@ -108,7 +111,7 @@ protected:
 
 class SphericalJoint : public Joint {
 public:
-    SphericalJoint(const std::string &name) : Joint(name, JointType::SphericalJoint, 3) {}
+    SphericalJoint(const std::string &name) : Joint(name, JointType::SphericalJoint, 3, 4) {}
 };
 
 class Actuator {

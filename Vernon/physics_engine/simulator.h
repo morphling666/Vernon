@@ -36,16 +36,22 @@ struct ConstraintSystem {
     /// \param: delta_t: time step of simulation
     /// \return: q and q_dot after step
     [[nodiscard]] std::pair<Eigen::VectorXd, Eigen::VectorXd> nonsmoothNewton(double delta_t);
-
-    void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
+    /// \brief get next gv and q
+    std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q_minus,
+                                                            const Eigen::VectorXd &gv_minus,
+                                                            const Eigen::VectorXd &next_step_gv, double delta_t);
+    void updateConfiguration(const Eigen::VectorXd &gv, const Eigen::VectorXd &q);
 
     std::tuple<double, Eigen::MatrixXd, Eigen::MatrixXd> getContactParam(const ContactParam &param);
 
     int dof{0};
+    int config_length{0};
     // rigid/multibody/particles
     std::unordered_map<Geometry::Primitive *, PhysicsObject> objects;
-
+    // state range of generalized velocity
     std::unordered_map<Geometry::Primitive *, StateRange> state_ranges;
+    // state range of q
+    std::unordered_map<Geometry::Primitive *, StateRange> config_state_ranges;
 
     std::unordered_map<Object *, MotionVectord> spatial_velocity;
 
@@ -55,8 +61,8 @@ struct ConstraintSystem {
     Eigen::VectorXd C_term;
 
     // q
-    Eigen::VectorXd generalized_position;
-    // q_dot
+    Eigen::VectorXd configuration;
+    // gv
     Eigen::VectorXd generalized_velocity;
     // q_dot_dot
     // Eigen::VectorXd generalized_accelerate;

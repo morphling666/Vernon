@@ -40,10 +40,10 @@ protected:
     // static state inertia matrix
     SpatialMatrix<T> _inertia{SpatialMatrix<T>::Zero()};
     // default 6 dof, 3 translate and 3 rotate
-    // Eigen::Vector3f translation;
     Eigen::Quaternion<T> orient{Eigen::Quaternion<T>::Identity()};
+    Eigen::Vector3<T> displacement{Eigen::Vector3<T>::Zero()};
 
-    Eigen::Vector3<T> gravity;
+    Eigen::Vector3<T> gravity{0, 0, -gravity_acc};
     // external force
     // I, block(0, 0, 3, 3) is inertia matrix, block(3, 3, 3, 3) is mass matrix
     SpatialMatrix<T> inertia_term{SpatialMatrix<T>::Zero()};
@@ -51,6 +51,7 @@ protected:
     SpatialVector<T> C_term{SpatialVector<T>::Zero()};
     // fx[i]
     // std::vector<ForceVectord> external_force;
+
     // p / q, in 6 dof rigid body spatial vector is equvalent to generalized vector
     MotionVector<T> generalized_position{MotionVector<T>::Zero()};
     // v / q_dot, a.k.a. [w, v]

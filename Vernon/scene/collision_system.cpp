@@ -88,10 +88,10 @@ std::vector<ObjectCollision> CollisionSystem::narrowPhase(const std::vector<Pote
     std::vector<ObjectCollision> results;
     for (auto &ab : potential_pairs) {
         // collision from A to B
-        ObjectCollision collision;
         // Utils::println("potential pair=({}, {})", ab.first->name(), ab.second->name());
         for (auto &left : objects[ab.first]) {
             for (auto &right : objects[ab.second]) {
+                ObjectCollision collision;
                 for (auto &res : left->colliders().collisionDetection(right->colliders())) {
                     if (res.second.collision()) {
                         collision.obj_a = ab.first;
@@ -101,10 +101,10 @@ std::vector<ObjectCollision> CollisionSystem::narrowPhase(const std::vector<Pote
                         collision.results.emplace_back(res);
                     }
                 }
+                if (collision.results.size()) {
+                    results.emplace_back(collision);
+                }
             }
-        }
-        if (collision.results.size()) {
-            results.emplace_back(collision);
         }
     }
     return results;
