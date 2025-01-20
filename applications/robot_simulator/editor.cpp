@@ -100,6 +100,11 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     loader >> *robot;
     _robots[robot->name()] = robot.get();
 
+    std::shared_ptr<Robotics::LinearQuadraticRegulator> controller =
+        std::make_shared<Robotics::LinearQuadraticRegulator>();
+    controller->setMultibody(static_cast<PhysicsEngine::MultiBody *>(robot->physicsMaterial()));
+    _controller[robot->name()] = controller;
+
     _scene->addObjectGroup(robot);
 
     Eigen::VectorXd x(2 * robot->degreeOfFreedom());
@@ -117,7 +122,21 @@ void SimulationSystem::simulatorStop() { sim.reset(); }
 
 void SimulationSystem::fixedUpdate() {
     if (sim) {
+        controllerUpdate();
         sim->update();
+    }
+}
+
+void SimulationSystem::controllerUpdate() {
+    // todo: select different controller update here
+    for (const auto &[key, value] : _controller) {
+        // a hack for the targetPosition
+        int dof = static_cast<PhysicsEngine::MultiBody *>(_robots[key]->physicsMaterial())->get_dof();
+        Eigen::VectorXd targetPosition(2 * dof);
+        targetPosition.setZero();
+        targetPosition[0] = -0.4;
+        assert(value);
+        value->step(targetPosition);
     }
 }
 
