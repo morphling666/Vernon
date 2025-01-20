@@ -19,3 +19,5 @@ release
 *.plist
 *.lock
 .vs
+.idea
+cmake-build-debug-visual-studio

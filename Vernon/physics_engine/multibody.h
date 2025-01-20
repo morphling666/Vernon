@@ -4,6 +4,7 @@
 
 #include "constraint.h"
 #include "kinematics/skeleton.h"
+//#include "math/symbolic/expression.h"
 #include "robotics/controller/pid_controller.h"
 #include "spatial_algebra.hpp"
 
@@ -128,6 +129,10 @@ public:
     Eigen::VectorX<T> &generalizedPosition() { return generalized_position; }
     Eigen::VectorX<T> &generalizedVelocity() { return generalized_velocity; }
     Eigen::VectorX<T> &generalizedForce() { return generalized_force; }
+    Eigen::VectorX<T> &targetPosition() { return target_position; }
+    Eigen::VectorX<T> get_delta_x(const Eigen::VectorX<T> &targetPosition);
+    void setForce_direct(const Eigen::VectorX<T> &force);
+    int get_dof() { return _skeleton->degreeOfFreedom(); }
 
 protected:
     /// \brief update Jacobi, spatial_velocity, M and C matrix from generailized position and velocity
@@ -163,6 +168,8 @@ protected:
     Eigen::VectorX<T> generalized_velocity;
     // q_dot_dot
     Eigen::VectorX<T> generalized_accelerate;
+    // q_target
+    Eigen::VectorX<T> target_position;
     // tau
     Eigen::VectorX<T> generalized_force;
     // Jacobi, v[i] = J[i] \dot{q}
@@ -171,6 +178,8 @@ protected:
     // Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 
+using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+
 class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
@@ -178,17 +187,23 @@ public:
     void step(double delta_t) override;
     void updateConfiguration(const Eigen::VectorXd &q);
     void updateCurrentState() override;
+    void getAB();
+    Eigen::MatrixXd &getA() { return A; }
+    Eigen::MatrixXd &getB() { return B; }
 
 protected:
     void constraintDetect();
+    // A for linearize, x_dot = Ax + Bu
+    Eigen::MatrixXd A;
+    // B for linearize
+    Eigen::MatrixXd B;
     // nonsmoothNewton method functions
     // siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
     Eigen::VectorXd nonsmoothNewton(double delta_t);
     // constrains
     Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
+    std::unique_ptr<PhysicsEngine::MultiBodyAutoDiff> multibody_autodiff;
 };
-
-using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
 using AutoDiffScalarXd = Eigen::AutoDiffScalar<Eigen::VectorXd>;
 using AutoDiffVectord = Eigen::VectorX<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
@@ -203,5 +218,5 @@ using AutoDiffSpatialMatrixd = SpatialMatrix<Eigen::AutoDiffScalar<Eigen::Vector
 
 extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<double>;
 extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
-
+// extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Vernon::Symbolic::Expression>;
 #endif
