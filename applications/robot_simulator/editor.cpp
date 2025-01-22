@@ -39,7 +39,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
     //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
     auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
-                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
+                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -108,12 +108,12 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     gv.setZero();
     Eigen::VectorXd configuration(robot->configLength());
     configuration.setZero();
-    configuration(0) = PI / 3;
+    // configuration(0) = PI / 3;
     // state of little dog
-    // configuration(0) = 1;
-    // configuration(1) = 0;
-    // configuration(2) = 0;
-    // configuration(3) = 0;
+    configuration(0) = 1;
+    configuration(1) = 0;
+    configuration(2) = 0;
+    configuration(3) = 0;
     // configuration(0) = std::cos(PI / 6);
     // configuration(1) = 0.5;
     // configuration(2) = 0;
@@ -124,10 +124,13 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
     auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
     plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), Utils::Transform3f::ImplUpdate);
-    plane->translate(Eigen::Vector3f(0, 0, -1.8), Utils::Transform3f::FrameUpdate);
-    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -2.8));
+    plane->translate(Eigen::Vector3f(0, 0, -0.2), Utils::Transform3f::FrameUpdate);
+    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -1.2));
     // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
+    auto tile = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();
+    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
+    plane->applyMaterial(tile);
     // collidable but no update
     ground->freeze() = true;
     _scene->addObject(ground);
@@ -146,7 +149,11 @@ void SimulationSystem::fixedUpdate() {
     }
 }
 
-void SimulationSystem::update() {}
+void SimulationSystem::update() {
+    // if (sim) {
+    //     sim->update();
+    // }
+}
 
 RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     // imgui ini config setup

@@ -82,13 +82,16 @@ public:
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const SphereCollider<T, DIM> &collider) const {
+        std::cout << "a name=" << ShapeTrait<T, DIM>::name() << ",b name=" << collider.name() << std::endl;
         CollisionResult<T, DIM> result;
         Eigen::Vector<T, DIM> closest = Box<T, DIM>::closestPointInVolume(collider.center()).point;
+        std::cout << "closest=" << closest << ",sphere center=" << collider.center() << std::endl;
+        std::cout << "radius=" << collider.radius() << std::endl;
         Eigen::Vector<T, DIM> dir = closest - collider.center();
 
         T radius = collider.radius();
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
         T dist = dir.norm();
         if (dist > radius) {
@@ -107,8 +110,9 @@ public:
                 closest = cp.point;
                 dir_norm = -cp.direction;
                 ct.penetration = radius + (closest - collider.center()).norm();
+                std::cout << "sphere-box 1=" << -dir_norm << std::endl;
             }
-
+            std::cout << "sphere-box 2=" << -dir_norm << std::endl;
             result.witness_a = closest;
             result.witness_b = collider.center() + radius * dir_norm;
 
@@ -156,7 +160,7 @@ protected:
     static bool testAxis(const Eigen::Vector<T, DIM> &axis, const BoxCollider &obb1, const BoxCollider &obb2,
                          T &penetration, Eigen::Vector<T, DIM> &contact_normal, CollisionResult<T, DIM> &result) {
         // std::cout << "test axis=" << axis << std::endl;
-        T epislon = 1e-6;
+        T epislon = Utils::epsilon<T>();
         if (axis.isZero(epislon))
             return true; // Skip near-zero axis vectors
 

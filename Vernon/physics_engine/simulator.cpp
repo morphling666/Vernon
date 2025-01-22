@@ -34,6 +34,22 @@ Eigen::MatrixXd ConstraintSystem::calcInertiaTerm(const Eigen::VectorXd &gv, con
     return M;
 }
 
+Eigen::VectorXd ConstraintSystem::getLocalGeneralizedVelocity(const Eigen::VectorXd &q,
+                                                              const Eigen::VectorXd &gv) const {
+    Eigen::VectorXd local_gv = gv;
+    for (auto &object : objects) {
+        PhysicsMaterial *material = object.second.material;
+        const StateRange &state_range = state_ranges.at(object.first);
+        const StateRange &config_state_range = config_state_ranges.at(object.first);
+        if (auto *multibody = dynamic_cast<MultiBody *>(material)) {
+            local_gv.segment(state_range.start, state_range.size) =
+                multibody->getLocalGeneralizedVelocity(q.segment(config_state_range.start, config_state_range.size),
+                                                       gv.segment(state_range.start, state_range.size));
+        }
+    }
+    return local_gv;
+}
+
 std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(double delta_t) {
     size_t constraint_num = constraints.constraintNum([](auto &constraint) -> size_t {
         if (std::holds_alternative<ContactFrictionConstraint>(constraint)) {
@@ -54,7 +70,8 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
     q[0].setZero();
     q[0] = configuration;
 
-    Eigen::VectorXd gv_minus = generalized_velocity;
+    Eigen::VectorXd gv_world_minus = generalized_velocity;
+    Eigen::VectorXd gv_minus = getLocalGeneralizedVelocity(configuration, generalized_velocity);
     Eigen::VectorXd f = generalized_force - C_term;
     // equations
     // M*(q_dot+ - q_dot-)/h - f - Jn^T*lambda_n - Jf^T*lambda_f = 0
@@ -84,6 +101,8 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
     // [    Jf^T      0     W  ][delta_lambda_f] = -[Jf^T d_fot^n + W*lambda_f^n]
     Eigen::MatrixXd M_minus = calcInertiaTerm(generalized_velocity, configuration);
     // generalized velocity relative to rest frame
+    // q_dot(n+1) = q_dot(n) + h*q_dot_dot(n+1)
+    // q_dot_dot(n+1) = (q_dot(n+1)-q_dot(n))/h
     Eigen::VectorXd rest_gv(dof);
     rest_gv.setZero();
     Eigen::VectorXd g_prev;
@@ -91,10 +110,12 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
         // Utils::println("q={}", q[i].transpose());
         // Utils::println("generalized v={}", gv[i].transpose());
         // update state at each step
-        updateConfiguration(rest_gv, q[i]);
-        updateCurrentState();
+        if (i > 0) {
+            updateConfiguration(rest_gv, q[i]);
+            updateCurrentState();
+        }
 
-        Eigen::MatrixXd M = inertia_term; // calcInertiaTerm(q_dot[i], q[i]);
+        Eigen::MatrixXd M = M_minus; // calcInertiaTerm(q_dot[i], q[i]);
         Eigen::MatrixXd inverse_M = M.inverse();
         // Utils::println("M={}", M);
         // Utils::println("inverse_M={}", inverse_M);
@@ -114,13 +135,10 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
                 ContactFrictionConstraint &ct = std::get<ContactFrictionConstraint>(constraint);
                 size_t contact_num = ct.contactNum();
                 // contact jacobi block
-                int contact_begin_index = begin_index;
-
                 Eigen::VectorXd C_n(contact_num);
                 for (int i = 0; i < contact_num; ++i) {
                     auto [dist, Jn, Jf] = getContactParam(contact_params[i]);
                     Utils::println("dist={}", dist);
-                    // dist = (dist > -1e-6 && dist <= 0) ? 0 : dist;
                     C_n(i) = dist;
                     ct.contact.jacobi.block(i, 0, 1, dof) = Jn;
                     ct.friction.jacobi.block(i * 2, 0, 2, dof) = Jf;
@@ -136,11 +154,11 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
                 for (int j = 0; j < contact_num; ++j) {
                     contact_r(j) = (delta_t * delta_t) * contact_precompute(j, j);
                 }
-                // Utils::println("contact_r={}", contact_r);
+                Utils::println("contact_r={}", contact_r);
                 // J_n = partial_phi / partial_q
                 J.block(begin_index, 0, contact_num, dof) =
                     FischerBurmeister::contactPartialQ(C_n, lambda_n, contact_jacobi, contact_r);
-                // Utils::println("J_n={}", J.block(begin_index, 0, contact_num, DoF));
+                // Utils::println("J_n={}", J.block(begin_index, 0, contact_num, dof));
                 Eigen::MatrixXd S(contact_num, contact_num);
                 S.setZero();
                 Eigen::VectorXd s_ii = FischerBurmeister::contactPartialLambda(C_n, lambda_n, contact_r);
@@ -159,7 +177,7 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
                 // friction jacobi block, D^T = friction_jacobi, f_f = friction_jacobi^T*lambda_f
                 const Eigen::MatrixXd &friction_jacobi = ct.friction.jacobi;
                 J.block(begin_index, 0, 2 * contact_num, dof) = friction_jacobi;
-                // Utils::println("J_f={}", J.block(begin_index, 0, 2 * contact_num, DoF));
+                // Utils::println("J_f={}", J.block(begin_index, 0, 2 * contact_num, dof));
                 Eigen::VectorXd friction_r(2 * contact_num);
                 // calculate scale factor r for friction constraint
                 Eigen::MatrixXd friction_precompute = friction_jacobi * inverse_M * friction_jacobi.transpose();
@@ -188,6 +206,14 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
                 C.block(begin_index, col_index, 2 * contact_num, 2 * contact_num) = W / delta_t;
                 // friction h block
                 h.segment(begin_index, 2 * contact_num) = friction_jacobi * gv[i] + W * lambda_f;
+                for (int j = 0; j < lambda_n.size(); ++j) {
+                    // zero friction if no contact
+                    if (lambda_n(j) < 0) {
+                        J.block(begin_index + 2 * j, 0, 2, dof).setZero();
+                        C.block(begin_index + 2 * j, col_index + 2 * j, 2, 2).setZero();
+                        h.segment(begin_index + 2 * j, 2).setZero();
+                    }
+                }
                 begin_index += contact_num;
                 col_index += 2 * contact_num;
             } else if (std::holds_alternative<JointLimitConstraint>(constraint)) {
@@ -207,20 +233,19 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
         // Utils::println("J={}", J);
         Eigen::VectorXd gv_minus_flow = gv_minus + delta_t * inverse_M * f;
         Eigen::VectorXd g = M * (gv[i] - gv_minus_flow) - delta_t * J.transpose() * lambda[i];
+
+        if (i > 0) {
+            const Eigen::VectorXd &g_cur = g;
+            Eigen::VectorXd delta_gv = gv[i] - gv[i - 1];
+            for (int k = 0; k < dof; ++k) {
+                double ck = -(g_cur(k) - g_prev(k) + (M * delta_gv)(k)) / (delta_gv(k));
+                // Utils::println("k={}, ck={}", k, ck);
+                H(k, k) -= std::min(0.0, ck);
+            }
+        }
+        g_prev = g;
         // Utils::println("g={}", g);
         // Utils::println("h={}", h);
-
-        // if (i > 0) {
-        //     const Eigen::VectorXd &g_cur = g;
-        //     Eigen::VectorXd delta_gv = gv[i] - gv[i - 1];
-        //     for (int k = 0; k < dof; ++k) {
-        //         double ck = -(g_cur(k) - g_prev(k) + (M * delta_gv)(k)) / (delta_gv(k));
-        //         Utils::println("k={}, ck={}", k, ck);
-        //         H(k, k) -= std::min(0.0, ck);
-        //     }
-        // }
-        g_prev = g;
-        // Utils::println("H={}", H);
         Eigen::MatrixXd H_inv = H.inverse();
         Eigen::VectorXd b = (J * H_inv * g - h) / delta_t;
         // Utils::println("b={}", b);
@@ -229,11 +254,11 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
         regulization_term = regulization_term * 1e-6;
         Eigen::MatrixXd left_term = J * H_inv * J.transpose() + C;
         // Eigen::VectorXd delta_lambda = (left_term + regulization_term).lu().solve(b);
-        Eigen::VectorXd delta_lambda = (left_term + regulization_term).fullPivLu().solve(b);
+        Eigen::VectorXd delta_lambda = (left_term).fullPivLu().solve(b);
         Eigen::VectorXd delta_q_dot = H_inv * (J.transpose() * delta_lambda * delta_t - g);
         // Utils::println("result={}", (left_term + regulization_term) * delta_lambda);
-        // Utils::println("delta_lambda={}", delta_lambda.transpose());
-        // Utils::println("delta_q_dot={}", delta_q_dot.transpose());
+        Utils::println("delta_lambda={}", delta_lambda.transpose());
+        Utils::println("delta_q_dot={}", delta_q_dot.transpose());
         // lambda[i + 1] = lambda[i] + t * delta_lambda;
         //  q_dot[i + 1] = q_dot[i] + t * delta_q_dot;
         //      q[i + 1] = q[0] + delta_t * q_dot[i + 1];
@@ -241,19 +266,19 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
         // Utils::println("lambda={}", lambda.back());
         gv.emplace_back(gv[i] + t * delta_q_dot);
         // gv is in local frame, we need to get the gv and q in rest frame
-        auto [next_rest_gv, next_q] = integration(q[0], gv_minus, gv[i + 1], delta_t);
+        auto [next_rest_gv, next_q] = integration(q[0], gv_world_minus, gv[i + 1], delta_t);
         rest_gv = next_rest_gv;
         q.emplace_back(next_q);
         // q.emplace_back(q[0] + delta_t * gv[i + 1]);
         // if step is small, break
-        if (delta_lambda.squaredNorm() < 1e-4 || (i == 200)) {
+        if ((delta_lambda.norm() < 1e-2 && delta_q_dot.norm() < 1e-2)) {
             Utils::println("iteration number={}", i);
             break;
         }
     }
     Utils::println("lambda={}", lambda.back());
-    // Utils::println("q back={}", q.back());
-    // Utils::println("q={}", generalized_position + delta_t * q_dot.back());
+    Utils::println("q={}", q.back());
+    Utils::println("gv={}", rest_gv);
     return {q.back(), rest_gv};
     // return {generalized_position + delta_t * q_dot.back(), q_dot.back()};
 }
@@ -263,13 +288,14 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::integration(const 
                                                                           const Eigen::VectorXd &next_step_gv,
                                                                           double delta_t) {
     std::pair<Eigen::VectorXd, Eigen::VectorXd> next_step(next_step_gv, q_minus);
+    Eigen::VectorXd local_gv = getLocalGeneralizedVelocity(q_minus, gv_minus);
     for (auto &obj : objects) {
         obj.second.material->updateCurrentState();
         const StateRange &state_range = state_ranges[obj.first];
         const StateRange &config_state_range = config_state_ranges[obj.first];
         // set spatial velocity and jacobi
         if (auto multibody = dynamic_cast<MultiBody *>(obj.second.material)) {
-            auto [next_gv, next_config] = multibody->integration(q_minus, gv_minus, next_step_gv - gv_minus, delta_t);
+            auto [next_gv, next_config] = multibody->integration(q_minus, gv_minus, next_step_gv - local_gv, delta_t);
             next_step.first.segment(state_range.start, state_range.size) = next_gv;
             next_step.second.segment(config_state_range.start, config_state_range.size) = next_config;
         } else {
@@ -298,7 +324,7 @@ std::tuple<double, Eigen::MatrixXd, Eigen::MatrixXd> ConstraintSystem::getContac
         SpatialMatrixd X_a = helper_a.motionSpatialTransformAtoB().cast<double>();
         contact_jacobi = normal.transpose() * X_a * Jacobi[param.obj_a];
         friction_jacobi = tangent.transpose() * X_a * Jacobi[param.obj_a];
-        // Utils::println("obj name={}", param.obj_a->name());
+        Utils::println("obj name={}", param.obj_a->name());
         // Utils::println("witness={}", cld_result.witness_a);
         // Utils::println("Xa={}", X_a);
         // Utils::println("Jacobi={}", Jacobi[param.obj_a]);
@@ -324,11 +350,13 @@ void ConstraintSystem::findConstraints() {
         // a from b
         Object *obj_a = collision.sub_obj_a;
         Object *obj_b = collision.sub_obj_b;
+        Utils::println("obj a={}, obj b={}", obj_a->name(), obj_b->name());
         for (auto &result : collision.results) {
             Eigen::Vector3f contact_point = result.second.contact->contact_point;
             Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
             Utils::println("contact point={}", contact_point);
             // the contact direction of normal is pointing from b to a
+            // Eigen::Vector3f normal(0, 0, 1);
             Eigen::Vector3f normal = result.second.contact->normal;
             auto [t, b] = Geometry::getOrthogonalVectors<float, 3>(normal);
             Utils::println("normal={}, tangent={}, bitangent={}", normal.transpose(), t.transpose(), b.transpose());

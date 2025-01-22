@@ -18,7 +18,7 @@ public:
     }
     Capsule(Eigen::Vector<T, DIM> start_point, Eigen::Vector<T, DIM> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
-    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = Utils::epsilon<T>()) const {
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
         return (point - q).norm() < (_radius + tolerance);
     }
@@ -27,7 +27,7 @@ public:
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
         Eigen::Vector<T, DIM> dir = point - q;
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
-        T epi = 1e-8;
+        T epi = Utils::epsilon<T>();
         if (dir.isZero(epi)) {
             // collide with center, select any direction
             dir_norm.setZero();
@@ -41,7 +41,7 @@ public:
         Eigen::Vector<T, DIM> q = middle_line.closestPointOnSegment(point);
         Eigen::Vector<T, DIM> dir = point - q;
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
-        T epi = 1e-8;
+        T epi = Utils::epsilon<T>();
         if (dir.norm() < (_radius + epi)) {
             // in volume, closest point is itself
             return ClosestPoint<T, DIM>{point, Eigen::Vector<T, DIM>::Zero()};
