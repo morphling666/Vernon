@@ -1,5 +1,5 @@
+#include "utils/common.hpp"
 #include "utils/image.h"
-#include "utils/string_utils.h"
 
 #include <gtest/gtest.h>
 #include <iostream>

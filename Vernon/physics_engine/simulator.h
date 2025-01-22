@@ -32,6 +32,7 @@ struct ConstraintSystem {
     void step(double delta_t);
 
     [[nodiscard]] Eigen::MatrixXd calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const;
+    Eigen::VectorXd getLocalGeneralizedVelocity(const Eigen::VectorXd &q, const Eigen::VectorXd &gv) const;
     /// \brief nonsmoothNewton method solver, Siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
     /// \param: delta_t: time step of simulation
     /// \return: q and q_dot after step

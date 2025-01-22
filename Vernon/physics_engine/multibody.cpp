@@ -196,6 +196,8 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const Eigen::Vecto
         // SpatialTransform<float> helper(prev_joint_coord, joints[joint_name]->frame());
         // ik_result.X[parent_idx][i] = helper.motionSpatialTransformAtoB().cast<double>();
         // joint runtime transform * basic transform from prev joint to current joint
+        // [][    B^T*A       0  ] [w]
+        // [][-B^T*A*[rx]   B^T*A] [v]
         // [R^T  0 ][B^T*A   0 ] = [(B*R)^T*A    0     ]
         // [ 0  R^T][  0  B^T*A]   [   0      (B*R)^T*A]
         // [R*B_x, R*B_y R*B_z] = R*B
@@ -364,6 +366,27 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
     }
 }
 
+Eigen::VectorXd MultiBody::getLocalGeneralizedVelocity(const Eigen::VectorXd &q, const Eigen::VectorXd &gv) const {
+    Eigen::VectorXd local_gv = gv;
+    for (auto it = _skeleton->getJoints().begin(); it != _skeleton->getJoints().end(); ++it) {
+        int j_id = it->second->joint_id;
+        int start_idx = joint_start_index[j_id];
+        int config_idx = joint_config_start_index[j_id];
+        // intergration for floating joint
+        if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::FloatingJoint>(it->second)) {
+            // rotate to rest orient
+            Eigen::Quaterniond orient{q(config_idx), q(config_idx + 1), q(config_idx + 2), q(config_idx + 3)};
+            Eigen::Matrix3d rot = orient.toRotationMatrix();
+            // next w and v
+            Eigen::Vector3d angular_velocity = gv.segment<3>(start_idx);
+            Eigen::Vector3d linear_velocity = gv.segment<3>(start_idx + 3);
+            local_gv.segment<3>(start_idx) = rot.transpose() * angular_velocity;
+            local_gv.segment<3>(start_idx + 3) = rot.transpose() * linear_velocity;
+        }
+    }
+    return local_gv;
+}
+
 std::pair<Eigen::VectorXd, Eigen::VectorXd> MultiBody::integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                                    const Eigen::VectorXd &delta_gv,
                                                                    double delta_t) const {
@@ -428,6 +451,11 @@ void MultiBody::step(double delta_t) {
     // Utils::println("inertia_term inverse={}", inertia_term.inverse());
     // Utils::println("generalized_force={}", generalized_force);
     // Utils::println("C_term={}", C_term);
+    // [  q_dot  ] = [  q_dot ]
+    // [q_dot_dot]   [M-1(f-C)]
+    // x_dot = f(x, u)
+    // x(n) + delta_x = x(n) + hf(x(n) + delta_x) = x(n) + h(f(x) + delta_x*df(n)/dx)
+    // (I - hdf(x(n))/dx) = hf(x)
     generalized_accelerate = inertia_term.inverse() * (generalized_force - C_term);
     Utils::println("q_dot_dot={}", generalized_accelerate);
     // update transform

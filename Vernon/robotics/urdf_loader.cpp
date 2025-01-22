@@ -4,7 +4,7 @@
 // #include "geometry/sphere.h"
 #include "robot.h"
 #include "scene/object_loader.h"
-#include "utils/string_utils.h"
+#include "utils/common.hpp"
 #include <iostream>
 
 namespace Vernon {
@@ -378,10 +378,11 @@ URDFGeometry URDFLoader::geometryParser(tinyxml2::XMLElement *geometry_elem) {
         std::string geo_type(geo->Value());
         geometry.geo_type = geo_type;
         if (geo_type == "box") {
-            std::vector<std::string> box_size_list =
-                Vernon::Utils::splitString(geo->ToElement()->Attribute("size"), " ");
+            std::string size_str(geo->ToElement()->Attribute("size"));
+            std::vector<ConstView<std::string>> box_size_list = split<std::string>(size_str, " ");
             geometry.box_size =
-                Eigen::Vector3f(std::stof(box_size_list[0]), std::stof(box_size_list[1]), std::stof(box_size_list[2]));
+                Eigen::Vector3f(std::stof(box_size_list[0].toValue()), std::stof(box_size_list[1].toValue()),
+                                std::stof(box_size_list[2].toValue()));
             std::cout << "box size=" << geometry.box_size.value() << std::endl;
         } else if (geo_type == "cylinder") {
             double length = std::stof(geo->ToElement()->Attribute("length"));
@@ -401,9 +402,10 @@ URDFGeometry URDFLoader::geometryParser(tinyxml2::XMLElement *geometry_elem) {
         } else if (geo_type == "mesh") {
             Eigen::Vector3f scale(1.0, 1.0, 1.0);
             if (geo->ToElement()->Attribute("scale")) {
-                std::vector<std::string> scale_list =
-                    Vernon::Utils::splitString(geo->ToElement()->Attribute("scale"), " ");
-                scale = Eigen::Vector3f(std::stof(scale_list[0]), std::stof(scale_list[1]), std::stof(scale_list[2]));
+                std::string scale_str(geo->ToElement()->Attribute("scale"));
+                std::vector<ConstView<std::string>> scale_list = split<std::string>(scale_str, " ");
+                scale = Eigen::Vector3f(std::stof(scale_list[0].toValue()), std::stof(scale_list[1].toValue()),
+                                        std::stof(scale_list[2].toValue()));
             }
             geometry.mesh_info =
                 std::pair<std::string, Eigen::Vector3f>{geo->ToElement()->Attribute("filename"), scale};
@@ -419,12 +421,16 @@ URDFOrigin URDFLoader::originParser(tinyxml2::XMLElement *origin_elem) {
     if (!origin_elem)
         return origin;
     if (origin_elem->Attribute("xyz")) {
-        std::vector<std::string> xyz_list = Vernon::Utils::splitString(origin_elem->Attribute("xyz"), " ");
-        origin.xyz = Eigen::Vector3f(std::stof(xyz_list[0]), std::stof(xyz_list[1]), std::stof(xyz_list[2]));
+        std::string xyz_str(origin_elem->Attribute("xyz"));
+        std::vector<ConstView<std::string>> xyz_list = split<std::string>(xyz_str, " ");
+        origin.xyz = Eigen::Vector3f(std::stof(xyz_list[0].toValue()), std::stof(xyz_list[1].toValue()),
+                                     std::stof(xyz_list[2].toValue()));
     }
     if (origin_elem->Attribute("rpy")) {
-        std::vector<std::string> rpy_list = Vernon::Utils::splitString(origin_elem->Attribute("rpy"), " ");
-        origin.rpy = Eigen::Vector3f(std::stof(rpy_list[0]), std::stof(rpy_list[1]), std::stof(rpy_list[2]));
+        std::string rpy_str(origin_elem->Attribute("rpy"));
+        std::vector<ConstView<std::string>> rpy_list = split<std::string>(rpy_str, " ");
+        origin.rpy = Eigen::Vector3f(std::stof(rpy_list[0].toValue()), std::stof(rpy_list[1].toValue()),
+                                     std::stof(rpy_list[2].toValue()));
     }
     std::cout << "xyz=" << origin.xyz << ", rpy=" << origin.rpy << std::endl;
     return origin;
@@ -450,9 +456,10 @@ std::optional<Eigen::Vector4f> URDFLoader::colorParser(tinyxml2::XMLElement *col
         return {};
     Eigen::Vector4f rgba(0.0, 0.0, 0.0, 1.0);
     if (color_elem->Attribute("rgba")) {
-        std::vector<std::string> rgba_list = Vernon::Utils::splitString(color_elem->Attribute("rgba"), " ");
-        rgba = Eigen::Vector4f(std::stof(rgba_list[0]), std::stof(rgba_list[1]), std::stof(rgba_list[2]),
-                               std::stof(rgba_list[3]));
+        std::string rgba_str(color_elem->Attribute("rgba"));
+        std::vector<ConstView<std::string>> rgba_list = split<std::string>(rgba_str, " ");
+        rgba = Eigen::Vector4f(std::stof(rgba_list[0].toValue()), std::stof(rgba_list[1].toValue()),
+                               std::stof(rgba_list[2].toValue()), std::stof(rgba_list[3].toValue()));
         std::cout << "color=" << rgba << std::endl;
     }
     return rgba;
@@ -487,8 +494,10 @@ std::optional<Eigen::Vector3f> URDFLoader::axisParser(tinyxml2::XMLElement *axis
         return {};
     Eigen::Vector3f axis(1.0, 0.0, 0.0);
     if (axis_elem->Attribute("xyz")) {
-        std::vector<std::string> axis_list = Vernon::Utils::splitString(axis_elem->Attribute("xyz"), " ");
-        axis = Eigen::Vector3f(std::stof(axis_list[0]), std::stof(axis_list[1]), std::stof(axis_list[2]));
+        std::string axis_str(axis_elem->Attribute("xyz"));
+        std::vector<ConstView<std::string>> axis_list = split<std::string>(axis_str, " ");
+        axis = Eigen::Vector3f(std::stof(axis_list[0].toValue()), std::stof(axis_list[1].toValue()),
+                               std::stof(axis_list[2].toValue()));
     }
     std::cout << "axis=" << axis << std::endl;
     return axis;

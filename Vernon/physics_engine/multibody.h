@@ -173,7 +173,7 @@ public:
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                             const Eigen::VectorXd &delta_gv, double delta_t) const;
     void updateCurrentState() override;
-    Eigen::Matrix4f general_trans{Eigen::Matrix4f::Identity()};
+    Eigen::VectorXd getLocalGeneralizedVelocity(const Eigen::VectorXd &q, const Eigen::VectorXd &gv) const;
 
 protected:
     void recursiveResetFrame(Utils::Transform3f *obj);

@@ -1,7 +1,9 @@
 #ifndef VERNON_UTILS_COMMON_H
 #define VERNON_UTILS_COMMON_H
 
+#include <iostream>
 #include <optional>
+#include <sstream>
 #include <unordered_set>
 #include <variant>
 
@@ -165,6 +167,39 @@ std::vector<ConstView<IteratableT>> split(const IteratableT &split_target, const
         split_list.emplace_back(ConstView<IteratableT>(begin_iter, split_target.end()));
     return split_list;
 }
+
+namespace Utils {
+
+inline void format(std::ostream &os, const std::string &fmt) { os << fmt; }
+
+template <typename T, typename... Args> void format(std::ostream &os, const std::string &fmt, T &&arg, Args &&...args) {
+    auto pos = fmt.find("{}");
+    if (pos != std::string::npos) {
+        os << fmt.substr(0, pos) << arg;
+        return format(os, fmt.substr(pos + 2), std::forward<Args>(args)...);
+    }
+    os << fmt;
+}
+
+template <typename... Args> void format(std::ostream &os, const std::string &fmt, Args &&...args) {
+    format(os, fmt, std::forward<Args>(args)...);
+}
+
+template <typename... Args> std::string format(const std::string &fmt, Args &&...args) {
+    std::ostringstream ss;
+    format(ss, fmt, std::forward<Args>(args)...);
+    return ss.str();
+}
+
+template <typename... Args> void print(const std::string &fmt, Args &&...args) {
+    format(std::cout, fmt, std::forward<Args>(args)...);
+}
+
+template <typename... Args> void println(const std::string &fmt, Args &&...args) {
+    format(std::cout, fmt + '\n', std::forward<Args>(args)...);
+}
+
+} // namespace Utils
 
 } // namespace Vernon
 

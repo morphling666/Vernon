@@ -2,7 +2,7 @@
 #include "application.h"
 #include "env.h"
 #include "imgui.h"
-#include "utils/string_utils.h"
+#include "utils/common.hpp"
 #include <filesystem>
 #include <iostream>
 
@@ -10,7 +10,11 @@ namespace Vernon {
 
 FileDialog::FileDialog(const std::string &name) : _name(name), current_dir(vernon_base_dir + "robotics/models") {}
 
-void FileDialog::setSuffix(const std::string &suffix) { suffixes = Utils::splitString(suffix, ";"); }
+void FileDialog::setSuffix(const std::string &suffix) {
+    for (auto &str : split<std::string>(suffix, ";")) {
+        suffixes.emplace_back(str.toValue());
+    }
+}
 
 void FileDialog::begin() {
     if (ImGui::Button("previous level")) {

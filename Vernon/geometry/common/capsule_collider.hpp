@@ -62,7 +62,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
 
         const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middle_line;
         const LineSegment<T, DIM> &line2 = collider.middleLine();
@@ -122,7 +122,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const SphereCollider<T, DIM> &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
 
         const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middleLine();
         // return closest1, closest2
@@ -172,6 +172,7 @@ public:
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const BoxCollider<T, DIM> &collider) const {
+        std::cout << "a name=" << ShapeTrait<T, DIM>::name() << ",b name=" << collider.name() << std::endl;
         CollisionResult<T, DIM> result;
         const LineSegment<T, DIM> &line = Capsule<T, DIM>::middleLine();
         Eigen::Vector<T, DIM> segment_point = line.closestPointOnSegment(collider.center());
@@ -180,7 +181,7 @@ public:
         Eigen::Vector<T, DIM> dir = obb_point - segment_point;
         T radius = Capsule<T, DIM>::_radius;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
         T dist = dir.norm();
         if (dist > radius) {
@@ -197,8 +198,9 @@ public:
                 obb_point = cp.point;
                 dir_norm = -cp.direction;
                 ct.penetration = radius + (cp.point - segment_point).norm();
+                std::cout << "capsule-box 1=" << -dir_norm << std::endl;
             }
-
+            std::cout << "capsule-box 2=" << -dir_norm << std::endl;
             result.witness_a = segment_point + radius * dir_norm;
             result.witness_b = obb_point;
 

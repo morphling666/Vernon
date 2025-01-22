@@ -26,7 +26,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const SphereCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
 
         Eigen::Vector<T, DIM> world_center1 = Sphere<T, DIM>::center();
         Eigen::Vector<T, DIM> world_center2 = collider.center();

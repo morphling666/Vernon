@@ -18,7 +18,7 @@ public:
     }
     Cylinder(Eigen::Vector3<T> start_point, Eigen::Vector3<T> end_point, T radius)
         : middle_line(std::move(start_point), std::move(end_point)), _radius(radius) {}
-    bool contain(const Eigen::Vector3<T> &point, T tolerance = 1e-6) const {
+    bool contain(const Eigen::Vector3<T> &point, T tolerance = Utils::epsilon<T>()) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
         // should between top and bottom
@@ -35,7 +35,7 @@ public:
     ClosestPoint<T, 3> closestPointOnSurface(const Eigen::Vector3<T> &point) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
-        T epi = 1e-8;
+        T epi = Utils::epsilon<T>();
         Eigen::Vector3<T> dir = point - q2;
         T dist = dir.norm();
         Eigen::Vector3<T> dir_norm = dir.normalized();
@@ -92,7 +92,7 @@ public:
     T signedDistance(const Eigen::Vector3<T> &point) const {
         Eigen::Vector3<T> q1 = middle_line.closestPointOnSegment(point);
         Eigen::Vector3<T> q2 = middle_line.toLine().closestPointOnLine(point);
-        T epi = 1e-8;
+        T epi = Utils::epsilon<T>();
         Eigen::Vector3<T> dir = point - q2;
         T dist = dir.norm();
         Eigen::Vector3<T> dir_norm = dir.normalized();

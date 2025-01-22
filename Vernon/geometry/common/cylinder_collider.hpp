@@ -53,13 +53,13 @@ public:
     CollisionResult3<T> collisionDetection(const CylinderCollider<T> &collider) const {
         CollisionResult3<T> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         return result;
     }
     CollisionResult3<T> collisionDetection(const SphereCollider<T, 3> &collider) const {
         CollisionResult3<T> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         return result;
     }
     CollisionResult3<T> collisionDetection(const BoxCollider<T, 3> &collider) const {

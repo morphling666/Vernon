@@ -53,6 +53,18 @@ template <typename T> void downSampling(std::vector<T> &data, float freq) {
 /// \return result of (1 - t) * a + t * b
 template <typename T> T lerp(T a, T b, T t) { return a + t * (b - a); }
 
+/// \brief helper function to get epsilon with different type
+template <typename T> constexpr T epsilon() {
+    if constexpr (std::is_same_v<T, float>) {
+        // f32 type we often use 1e-5~1e-6
+        return static_cast<T>(1e-6);
+    } else if constexpr (std::is_same_v<T, double>) {
+        // f64 type we often use 1e-10~1e-12
+        return static_cast<T>(1e-10);
+    }
+    return static_cast<T>(0);
+}
+
 /// \brief get the vector rotated along axis with theta in right-hand coord
 /// \param vec: origin vector
 /// \param axis: axis vector

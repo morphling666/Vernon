@@ -22,7 +22,7 @@ public:
         }
         return 2 * area;
     }
-    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
+    bool contain(const Eigen::Vector<T, DIM> &point, T tolerance = Utils::epsilon<T>()) const {
         Eigen::Vector<T, DIM> offset = point - _center;
         // R * coord + center = point
         Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
@@ -38,7 +38,7 @@ public:
         Eigen::Vector<T, DIM> offset = point - _center;
         // R * coord + center = point
         Eigen::Vector<T, DIM> coord = _orient.transpose() * offset;
-        T epi = 1e-8;
+        T epi = Utils::epsilon<T>();
         if (offset.isZero(epi)) {
             // point is collide with center, select shortest direction
             T dist = _size(0);
