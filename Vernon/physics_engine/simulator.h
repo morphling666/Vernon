@@ -16,6 +16,11 @@ struct ContactParam {
     Eigen::Vector3d bitangent;
 };
 
+struct LimitParam {
+    Object *link{nullptr};
+    Kinematics::JointLimit limit;
+};
+
 struct PhysicsObject {
     PhysicsMaterial *material{nullptr};
     std::unordered_set<Object *> objects;
@@ -32,7 +37,6 @@ struct ConstraintSystem {
     void step(double delta_t);
 
     [[nodiscard]] Eigen::MatrixXd calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const;
-    Eigen::VectorXd getLocalGeneralizedVelocity(const Eigen::VectorXd &q, const Eigen::VectorXd &gv) const;
     /// \brief nonsmoothNewton method solver, Siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
     /// \param: delta_t: time step of simulation
     /// \return: q and q_dot after step
@@ -44,6 +48,8 @@ struct ConstraintSystem {
     void updateConfiguration(const Eigen::VectorXd &gv, const Eigen::VectorXd &q);
 
     std::tuple<double, Eigen::MatrixXd, Eigen::MatrixXd> getContactParam(const ContactParam &param);
+    std::tuple<double, Eigen::MatrixXd> getLimitParam(double h, const Eigen::VectorXd &q_minus,
+                                                      const LimitParam &param);
 
     int dof{0};
     int config_length{0};
@@ -54,8 +60,6 @@ struct ConstraintSystem {
     // state range of q
     std::unordered_map<Geometry::Primitive *, StateRange> config_state_ranges;
 
-    std::unordered_map<Object *, MotionVectord> spatial_velocity;
-
     std::unordered_map<Object *, Eigen::MatrixXd> Jacobi;
 
     Eigen::MatrixXd inertia_term;
@@ -65,15 +69,13 @@ struct ConstraintSystem {
     Eigen::VectorXd configuration;
     // gv
     Eigen::VectorXd generalized_velocity;
-    // q_dot_dot
-    // Eigen::VectorXd generalized_accelerate;
-
     // tau
     Eigen::VectorXd generalized_force;
 
     std::vector<ObjectCollision> collision_pairs;
     // constrains param
     std::vector<ContactParam> contact_params;
+    std::vector<LimitParam> limit_params;
     Constraints<ContactFrictionConstraint, JointLimitConstraint> constraints;
 };
 

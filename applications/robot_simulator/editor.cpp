@@ -119,6 +119,16 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     // configuration(2) = 0;
     // configuration(3) = 0;
     robot->setStateVector(configuration, gv);
+    // rigidbody test
+    // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
+    // auto *capsule = pen->addGeometry<Geometry::CapsuleMesh>(1, 0.1);
+    // capsule->setTransformParent(pen.get());
+    // auto *cld = pen->addCollider<Geometry::CapsuleCollider3f>(1, 0.1);
+    // cld->setTransformParent(pen.get());
+    // auto *rigid = pen->setPhysicsMaterial<PhysicsEngine::RigidBody>(pen.get());
+    // rigid->setMass(10);
+    // rigid->setInertia(Eigen::Matrix3d::Identity());
+    // _scene->addObject(pen);
 
     // add plane as ground
     std::shared_ptr<Object> ground = std::make_shared<Object>("ground");

@@ -74,10 +74,17 @@ struct URDFJoint {
         double friction = 0;
     };
     struct Limit {
-        double lower = 0;
-        double upper = 0;
-        double effort;
-        double velocity;
+        // An attribute specifying the lower joint limit (in radians for revolute joints, in metres for prismatic
+        // joints). Omit if joint is continuous.
+        double lower{std::numeric_limits<double>::lowest()};
+        // An attribute specifying the upper joint limit (in radians for revolute joints, in metres for prismatic
+        // joints). Omit if joint is continuous.
+        double upper{std::numeric_limits<double>::max()};
+        // An attribute for enforcing the maximum joint effort (|applied effort| < |effort|). See safety limits.
+        double effort{std::numeric_limits<double>::max()};
+        // An attribute for enforcing the maximum joint velocity (in radians per second [rad/s] for revolute joints, in
+        // metres per second [m/s] for prismatic joints).
+        double velocity{std::numeric_limits<double>::max()};
     };
     struct SafetyController {
         double soft_lower_limit = 0;

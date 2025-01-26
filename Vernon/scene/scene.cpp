@@ -139,6 +139,8 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
     // scene update handler
     if (auto_tune)
         autoTune();
+    // broadcast event
+    emit(AddObject{obj.get()});
 }
 
 std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
@@ -149,6 +151,9 @@ std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
 }
 
 void Scene::removeObject(Object *object, bool auto_tune) {
+    // broadcast event
+    emit(RemoveObject{object});
+    // release resource
     auto &index = object_to_index[object];
     if (index.offset != _objects.size()) {
         // swap with last object

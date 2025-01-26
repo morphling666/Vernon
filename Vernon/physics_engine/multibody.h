@@ -47,6 +47,7 @@ template <typename T> struct IKResult {
         joint_param.resize(link_num);
         for (int i = 0; i < link_num; ++i) {
             X[i].resize(link_num);
+            X[i][i].setIdentity();
             Jacobi[i].resize(6, dof);
             Jacobi[i].setZero();
         }
@@ -124,6 +125,8 @@ protected:
     // spatial transform, X[i][j] indicate motion vector transform from frame i to frame j
     std::vector<std::vector<SpatialMatrix<T>>> X;
     std::vector<SpatialMatrix<T>> XT;
+    std::vector<Eigen::Vector3<T>> rest_origin;
+    std::vector<Eigen::Matrix3<T>> rest_orient;
     // fx[i]
     // std::vector<ForceVectord> external_force;
     // I[i]
@@ -173,7 +176,6 @@ public:
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                             const Eigen::VectorXd &delta_gv, double delta_t) const;
     void updateCurrentState() override;
-    Eigen::VectorXd getLocalGeneralizedVelocity(const Eigen::VectorXd &q, const Eigen::VectorXd &gv) const;
 
 protected:
     void recursiveResetFrame(Utils::Transform3f *obj);
