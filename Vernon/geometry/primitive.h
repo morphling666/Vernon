@@ -41,7 +41,7 @@ public:
         if (TransformBase::_parent) {
             return TransformBase::_parent->frame();
         }
-        return worldFrame();
+        return localFrame();
     }
     const Utils::Frame<T, DIM> &localFrame() const { return TransformBase::_frame; }
 

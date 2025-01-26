@@ -59,17 +59,15 @@ struct ContactFrictionConstraint {
 /// lower case: lower(q) = q - q_min >= 0, lambda_lower exist when q - q_min = 0
 /// 0 <= lambda_lower \bot lower(q) >= 0
 /// f_lower = J_lower^T *  lambda_lower
+/// g(q) = (q_upper - q)(q - q_lower) >= 0, when f = 0, constraint force exist
+/// q = q_minus + hq_dot
+/// 0 <= g(q) \bot lambda >= 0
 struct JointLimitConstraint {
-    size_t lowerLimitNum() const { return lambda_lower.size(); }
-    size_t upperLimitNum() const { return lambda_upper.size(); }
-    // lambda_lower [limit x 1]
-    Eigen::VectorXd lambda_lower;
-    // J_lower, [limit x DoF]
-    Eigen::MatrixXd jacobi_lower;
-    // lambda_upper [limit x 1]
-    Eigen::VectorXd lambda_upper;
-    // J_upper, [limit x DoF]
-    Eigen::MatrixXd jacobi_upper;
+    size_t paramNum() const { return lambda.size(); }
+    // lambda [limit x 1]
+    Eigen::VectorXd lambda;
+    // J_l, [limit x DoF]
+    Eigen::MatrixXd jacobi;
 };
 
 template <typename... ConstraintT> class Constraints {

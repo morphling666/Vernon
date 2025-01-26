@@ -188,22 +188,28 @@ void URDFLoader::operator>>(Robot &robot) {
         if (it->second.type == "fixed") {
             joint = std::make_shared<PhysicsEngine::Kinematics::FixedJoint>(it->first);
         } else if (it->second.type == "continuous") {
-            auto cj = std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value(),
-                                                                                  it->second.origin.xyz);
-            if (it->second.dynamics) {
-                cj->friction() = it->second.dynamics->friction;
-            }
+            auto cj = std::make_shared<PhysicsEngine::Kinematics::ContinousJoint>(it->first, it->second.axis.value());
             joint = cj;
         } else if (it->second.type == "revolute") {
-            auto rj = std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value(),
-                                                                                  it->second.origin.xyz);
+            auto rj = std::make_shared<PhysicsEngine::Kinematics::RevolauteJoint>(it->first, it->second.axis.value());
+            if (it->second.limit) {
+                rj->limit().lower = it->second.limit->lower;
+                rj->limit().upper = it->second.limit->upper;
+                rj->limit().effort = it->second.limit->effort;
+                rj->limit().velocity = it->second.limit->velocity;
+            }
             if (it->second.dynamics) {
                 rj->friction() = it->second.dynamics->friction;
             }
             joint = rj;
         } else if (it->second.type == "prismatic") {
-            auto pj = std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value(),
-                                                                                  it->second.origin.xyz);
+            auto pj = std::make_shared<PhysicsEngine::Kinematics::PrismaticJoint>(it->first, it->second.axis.value());
+            if (it->second.limit) {
+                pj->limit().lower = it->second.limit->lower;
+                pj->limit().upper = it->second.limit->upper;
+                pj->limit().effort = it->second.limit->effort;
+                pj->limit().velocity = it->second.limit->velocity;
+            }
             if (it->second.dynamics) {
                 pj->damping() = it->second.dynamics->damping;
             }
@@ -211,8 +217,7 @@ void URDFLoader::operator>>(Robot &robot) {
         } else if (it->second.type == "floating") {
             joint = std::make_shared<PhysicsEngine::Kinematics::FloatingJoint>(it->first);
         } else if (it->second.type == "planar") {
-            joint = std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value(),
-                                                                             it->second.origin.xyz);
+            joint = std::make_shared<PhysicsEngine::Kinematics::PlanarJoint>(it->first, it->second.axis.value());
         }
         joint->setRelativeFrame(it->second.origin.xyz, Utils::getRotation(it->second.origin.rpy));
         joint->setChildParentLink(it->second.child_name, it->second.parent_name);

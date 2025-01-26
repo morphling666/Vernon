@@ -42,7 +42,7 @@ public:
     void step(double delta_t) override;
     void updateCurrentState() override;
     void reset() override;
-    void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
+    void updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector3d &q);
 };
 
 } // namespace PhysicsEngine

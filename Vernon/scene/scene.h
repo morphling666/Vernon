@@ -23,8 +23,16 @@ using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
-class Scene {
+class Scene : public Utils::EventBundle {
 public:
+    // event list
+    struct AddObject {
+        Object *obj{nullptr};
+    };
+    struct RemoveObject {
+        Object *obj{nullptr};
+    };
+
     Scene(const std::string &name = "");
     const std::string &name() const { return _name; }
     int width() const;
