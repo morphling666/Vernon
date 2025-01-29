@@ -24,12 +24,13 @@ Eigen::MatrixXd ComputeKernel(const Eigen::Ref<const Eigen::MatrixXd> &F) {
     return P;
 }
 
-void LinearQuadraticRegulator::setMultibody(PhysicsEngine::MultiBody *multibody,
-                                            const Eigen::Ref<const Eigen::MatrixXd> &Q_f,
-                                            const Eigen::Ref<const Eigen::MatrixXd> &R_f) {
-    _multibody = multibody;
+template <typename T>
+void LinearQuadraticRegulator<T>::setAffineSystem(const Eigen::Ref<const Eigen::MatrixXd> &Q_f,
+                                                  const Eigen::Ref<const Eigen::MatrixXd> &R_f) {
+
+    _origSystem = _affineSystem.getSystem();
     if (Q_f.rows() == 0) {
-        int dof = _multibody->get_dof();
+        int dof = _origSystem->degreeOfFreedom();
         Q = Eigen::MatrixXd::Zero(2 * dof, 2 * dof);
         // Set the first 'dof' entries of the diagonal to 100
         Q.diagonal().segment(0, dof).setConstant(100);
@@ -46,14 +47,23 @@ void LinearQuadraticRegulator::setMultibody(PhysicsEngine::MultiBody *multibody,
     }
 }
 
-LinearQuadraticRegulator::LinearQuadraticRegulator() {}
+template <typename T> void LinearQuadraticRegulator<T>::setTargetPosition(const Eigen::VectorXd &targetPosition) {
+    // todo: a hack for the targetPosition
+    int dof = _origSystem->degreeOfFreedom();
+    Eigen::VectorXd TargetPosition(2 * dof);
+    TargetPosition.setZero();
+    TargetPosition[0] = -0.4;
 
-void LinearQuadraticRegulator::CalLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                           const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                           const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                           const Eigen::Ref<const Eigen::MatrixXd> &R,
-                                                           const Eigen::Ref<const Eigen::MatrixXd> &N,
-                                                           const Eigen::Ref<const Eigen::MatrixXd> &F) {
+    _targetPosition = TargetPosition;
+}
+
+template <typename T>
+void LinearQuadraticRegulator<T>::CalLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                              const Eigen::Ref<const Eigen::MatrixXd> &B,
+                                                              const Eigen::Ref<const Eigen::MatrixXd> &Q,
+                                                              const Eigen::Ref<const Eigen::MatrixXd> &R,
+                                                              const Eigen::Ref<const Eigen::MatrixXd> &N,
+                                                              const Eigen::Ref<const Eigen::MatrixXd> &F) {
     Eigen::Index n = A.rows(), m = B.cols();
 
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
@@ -109,10 +119,11 @@ void LinearQuadraticRegulator::CalLinearQuadraticRegulator(const Eigen::Ref<cons
     }
 }
 
-void LinearQuadraticRegulator::CalDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                                       const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                                       const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                                       const Eigen::Ref<const Eigen::MatrixXd> &R) {
+template <typename T>
+void LinearQuadraticRegulator<T>::CalDiscreteTimeLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                                          const Eigen::Ref<const Eigen::MatrixXd> &B,
+                                                                          const Eigen::Ref<const Eigen::MatrixXd> &Q,
+                                                                          const Eigen::Ref<const Eigen::MatrixXd> &R) {
     Eigen::Index n = A.rows(), m = B.cols();
 
     S = DiscreteAlgebraicRiccatiEquation(A, B, Q, R);
@@ -121,24 +132,28 @@ void LinearQuadraticRegulator::CalDiscreteTimeLinearQuadraticRegulator(const Eig
     K = tmp.llt().solve(B.transpose() * S * A);
 }
 
-void LinearQuadraticRegulator::step(const Eigen::VectorXd &targetPosition) {
+template <typename T> void LinearQuadraticRegulator<T>::step() {
     Eigen::VectorXd LQR_force;
     // Record the start time
     // auto start_time = std::chrono::high_resolution_clock::now();
-    _multibody->getAB();
+    _affineSystem.linearize();
     // Record the end time
     // auto end_time = std::chrono::high_resolution_clock::now();
     // Calculate the duration
     // auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time);
     // std::cout << "Execution time: " << duration.count() << " microseconds\n";
 
-    auto A = _multibody->getA();
-    auto B = _multibody->getB();
+    auto A = _affineSystem.getA();
+    auto B = _affineSystem.getB();
     this->CalLinearQuadraticRegulator(A, B, Q, R);
-    auto delta_x = _multibody->get_delta_x(targetPosition);
+
+    Eigen::VectorXd current_x(_targetPosition.size());
+    current_x << _origSystem->generalizedPosition(), _origSystem->generalizedVelocity();
+    Eigen::VectorXd delta_x = current_x - _targetPosition;
+
     auto uD = -(B.transpose() * B).inverse() * B.transpose() * A;
-    LQR_force = uD * targetPosition - K * delta_x;
-    _multibody->setForce_direct(LQR_force);
+    LQR_force = uD * _targetPosition - K * delta_x;
+    _origSystem->generalizedForce() = LQR_force;
 }
 
 /* helper functions */
@@ -453,10 +468,10 @@ void reorder_eigen(Eigen::Ref<Eigen::MatrixXd> S, Eigen::Ref<Eigen::MatrixXd> T,
         throw std::runtime_error("fail to find enough stable eigenvalues");
 }
 
-Eigen::MatrixXd LinearQuadraticRegulator::DiscreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &R) {
+template <typename T>
+Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
+    const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
+    const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R) {
     int n = B.rows(), m = B.cols();
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(Q);
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
@@ -491,17 +506,18 @@ Eigen::MatrixXd LinearQuadraticRegulator::DiscreteAlgebraicRiccatiEquation(const
     return X;
 }
 
-Eigen::MatrixXd LinearQuadraticRegulator::DiscreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &B,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &Q,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &R,
-                                                                           const Eigen::Ref<const Eigen::MatrixXd> &N) {
+template <typename T>
+Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
+    const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
+    const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R,
+    const Eigen::Ref<const Eigen::MatrixXd> &N) {
     Eigen::MatrixXd A2 = A - B * R.llt().solve(N.transpose());
     Eigen::MatrixXd Q2 = Q - N * R.llt().solve(N.transpose());
     return DiscreteAlgebraicRiccatiEquation(A2, B, Q2, R);
 }
 
-Eigen::MatrixXd LinearQuadraticRegulator::ContinuousAlgebraicRiccatiEquation(
+template <typename T>
+Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R) {
 
@@ -514,7 +530,8 @@ Eigen::MatrixXd LinearQuadraticRegulator::ContinuousAlgebraicRiccatiEquation(
 /// This is functionally the same as
 /// ContinuousAlgebraicRiccatiEquation(A, B, Q, R).
 /// The Cholesky decomposition of R is passed in instead of R.
-Eigen::MatrixXd LinearQuadraticRegulator::ContinuousAlgebraicRiccatiEquation(
+template <typename T>
+Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::LLT<Eigen::MatrixXd> &R_cholesky) {
     const Eigen::Index n = B.rows(), m = B.cols();
@@ -595,6 +612,9 @@ Eigen::MatrixXd LinearQuadraticRegulator::ContinuousAlgebraicRiccatiEquation(
 
     return svd.solve(rhs);
 }
+
+template class AffineSystem<PhysicsEngine::MultiBody>;
+template class LinearQuadraticRegulator<PhysicsEngine::MultiBody>;
 
 } // namespace Robotics
 } // namespace Vernon

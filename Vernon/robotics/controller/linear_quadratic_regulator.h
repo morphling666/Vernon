@@ -2,7 +2,9 @@
 #define LINEAR_QUADRATIC_REGULATOR_H
 
 #include "physics_engine/multibody.h"
+#include <Eigen/Dense>
 #include <Eigen/Eigen>
+#include <tuple>
 
 namespace Vernon {
 namespace Robotics {
@@ -13,6 +15,28 @@ namespace Robotics {
 //    ControllerBase() {}
 //};
 
+template <typename T> class AffineSystem {
+public:
+    explicit AffineSystem(T *affine_system) : _system(affine_system) {}
+
+    /// \brief First-order Taylor expansion to get 'x_dot = Ax + Bu', generates A and B
+    void linearize() {
+        // linearize() should return a tuple
+        std::tie(_A, _B) = _system->linearize();
+    }
+
+    const Eigen::MatrixXd &getA() const { return _A; }
+    const Eigen::MatrixXd &getB() const { return _B; }
+
+    /// \brief Getter for the underlying system.
+    T *getSystem() { return _system; }
+
+private:
+    T *_system{nullptr};
+    Eigen::MatrixXd _A;
+    Eigen::MatrixXd _B;
+};
+
 /// Computes the optimal feedback controller, u=-Kx, and the optimal
 /// cost-to-go J = x'Sx for the problem:
 ///
@@ -20,7 +44,7 @@ namespace Robotics {
 ///   @f[ \dot{x} = Ax + Bu @f]
 ///   @f[ Fx = 0 @f]
 ///
-class LinearQuadraticRegulator {
+template <typename T> class LinearQuadraticRegulator {
 public:
     /// @param A The state-space dynamics matrix of size num_states x num_states.
     /// @param B The state-space input matrix of size num_states x num_inputs.
@@ -35,7 +59,7 @@ public:
     /// num_states zero matrix.
     /// @returns A structure that contains the optimal feedback gain K and the
     /// quadratic cost term S. The optimal feedback control is u = -Kx;
-    LinearQuadraticRegulator();
+    LinearQuadraticRegulator(T *affine_system) : _affineSystem(affine_system) {}
     void CalLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                      const Eigen::Ref<const Eigen::MatrixXd> &B,
                                      const Eigen::Ref<const Eigen::MatrixXd> &Q,
@@ -46,14 +70,15 @@ public:
                                                  const Eigen::Ref<const Eigen::MatrixXd> &B,
                                                  const Eigen::Ref<const Eigen::MatrixXd> &Q,
                                                  const Eigen::Ref<const Eigen::MatrixXd> &R);
-    void step(const Eigen::VectorXd &targetPosition);
+    void step();
 
     Eigen::MatrixXd getK() const { return K; }
     Eigen::MatrixXd getS() const { return S; }
 
-    void setMultibody(PhysicsEngine::MultiBody *multibody,
-                      const Eigen::Ref<const Eigen::MatrixXd> &Q_f = Eigen::Matrix<double, 0, 0>::Zero(),
-                      const Eigen::Ref<const Eigen::MatrixXd> &R_f = Eigen::Matrix<double, 0, 0>::Zero());
+    void setAffineSystem(const Eigen::Ref<const Eigen::MatrixXd> &Q_f = Eigen::Matrix<double, 0, 0>::Zero(),
+                         const Eigen::Ref<const Eigen::MatrixXd> &R_f = Eigen::Matrix<double, 0, 0>::Zero());
+
+    void setTargetPosition(const Eigen::VectorXd &targetPosition = Eigen::VectorXd::Zero(0));
 
 private:
     Eigen::MatrixXd DiscreteAlgebraicRiccatiEquation(const Eigen::Ref<const Eigen::MatrixXd> &A,
@@ -84,7 +109,10 @@ private:
     Eigen::MatrixXd K;
     Eigen::MatrixXd S;
 
-    PhysicsEngine::MultiBody *_multibody;
+    Eigen::VectorXd _targetPosition;
+
+    T *_origSystem;
+    AffineSystem<T> _affineSystem;
 };
 
 } // namespace Robotics
