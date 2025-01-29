@@ -52,7 +52,8 @@ public:
 private:
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
     std::unordered_map<std::string, Robotics::Robot *> _robots;
-    std::unordered_map<std::string, std::shared_ptr<Robotics::LinearQuadraticRegulator>> _controller;
+    std::unordered_map<std::string, std::shared_ptr<Robotics::LinearQuadraticRegulator<PhysicsEngine::MultiBody>>>
+        _controller;
     Scene *_scene;
 };
 

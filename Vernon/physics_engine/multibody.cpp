@@ -91,7 +91,6 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
     int DoF = _skeleton->degreeOfFreedom();
 
     generalized_position.resize(DoF);
-    target_position.resize(DoF);
     generalized_velocity.resize(DoF);
     generalized_accelerate.resize(DoF);
     generalized_force.resize(DoF);
@@ -99,7 +98,6 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
     C_term.resize(DoF);
     // init to zero
     generalized_position.setZero();
-    target_position.setZero();
     generalized_velocity.setZero();
     generalized_accelerate.setZero();
     generalized_force.setZero();
@@ -343,19 +341,7 @@ MultibodyMinimalCoordinates<T>::calcInertiaTerm(const std::vector<std::vector<Sp
     return H;
 }
 
-template <typename T> void MultibodyMinimalCoordinates<T>::setForce_direct(const Eigen::VectorX<T> &force) {
-    generalized_force.segment(0, this->get_dof()) = force;
-}
-
-template <typename T>
-Eigen::VectorX<T> MultibodyMinimalCoordinates<T>::get_delta_x(const Eigen::VectorX<T> &targetPosition) {
-    Eigen::VectorX<T> x(targetPosition.size());
-    x << generalized_position, generalized_velocity;
-    Eigen::VectorX<T> delta_x = x - targetPosition;
-    return delta_x;
-}
-
-void MultiBody::getAB() {
+std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> MultiBody::linearize() {
     auto skeleton = multibody_autodiff->skeleton();
     int DoF = skeleton->degreeOfFreedom();
     AutoDiffVectord q(DoF);
@@ -379,6 +365,11 @@ void MultiBody::getAB() {
     }
     auto fk_result = multibody_autodiff->forwardKinematics(u, q_dot, q);
     AutoDiffVectord q_dot_dot = std::move(fk_result.q_dot_dot);
+
+    // A for linearize, x_dot = Ax + Bu
+    Eigen::MatrixXd A;
+    // B for linearize
+    Eigen::MatrixXd B;
     // x = [q, q_dot]
     // x_dot = f(x, u) = [q_dot, q_dot_dot]
     // df / dx
@@ -402,6 +393,7 @@ void MultiBody::getAB() {
     }
     // Utils::println("A = {}", A);
     // Utils::println("B = {}", B);
+    return std::make_tuple(A, B);
 }
 
 template <typename T>
