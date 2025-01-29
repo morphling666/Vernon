@@ -16,9 +16,7 @@ ColliderRenderPass::ColliderRenderPass(Scene *scene) : RenderPass("Collider Pass
 
 void ColliderRenderPass::addObject(Object *obj) {
     obj->colliders().visit([this](auto &&cld) {
-        Utils::CopyOnWrite<BlinnPhongMaterial> base_material = Utils::makeCopyOnWrite<BlinnPhongMaterial>();
-        // default use red color
-        base_material.sharedWrite()->setDiffuseColor(Eigen::Vector3f(1, 0, 0));
+        Utils::CopyOnWrite<ColorMaterial> base_material = Utils::makeCopyOnWrite<ColorMaterial>();
         addCollider(cld, base_material);
     });
 }
@@ -70,10 +68,23 @@ void ColliderRenderPass::removeCollider(Geometry::CapsuleCollider3f *capsule) {
 
 void ColliderRenderPass::render() {
     for (auto &group : manager.opaqueGroups()) {
+        renderEdge(group.second);
     }
 }
 
-void ColliderRenderPass::renderEdge() {}
+void ColliderRenderPass::renderEdge(MaterialRenderGroup &group) {
+    Scene *scene = context->scene;
+    auto &camera = scene->getActiveCamera();
+
+    Material *material = group.material;
+    Shader &shader = group.material->shader;
+    shader.shaderBind();
+    material->loadUniformData();
+    // render static group
+    for (auto &dyn_group : group.dynamic_group) {
+    }
+    shader.shaderRelease();
+}
 
 } // namespace Render
 } // namespace Vernon

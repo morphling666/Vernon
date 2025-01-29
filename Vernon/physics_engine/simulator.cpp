@@ -90,13 +90,9 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
     // q_dot_dot(n+1) = (q_dot(n+1)-q_dot(n))/h
     Eigen::VectorXd g_prev;
     for (int i = 0; i >= 0; ++i) {
-        // Utils::println("q={}", q[i].transpose());
-        // Utils::println("generalized v={}", gv[i].transpose());
         // update state at each step
-        if (i > 0) {
-            updateConfiguration(gv[i], q[i]);
-            updateCurrentState();
-        }
+        updateConfiguration(gv[i], q[i]);
+        updateCurrentState();
 
         Eigen::MatrixXd M = M_minus;
         Eigen::MatrixXd inverse_M = M.inverse();
@@ -189,14 +185,14 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
                 C.block(begin_index, col_index, 2 * contact_num, 2 * contact_num) = W / delta_t;
                 // friction h block
                 h.segment(begin_index, 2 * contact_num) = friction_jacobi * gv[i] + W * lambda_f;
-                for (int j = 0; j < lambda_n.size(); ++j) {
-                    // zero friction if no contact
-                    if (lambda_n(j) < 0) {
-                        J.block(begin_index + 2 * j, 0, 2, dof).setZero();
-                        C.block(begin_index + 2 * j, col_index + 2 * j, 2, 2).setZero();
-                        h.segment(begin_index + 2 * j, 2).setZero();
-                    }
-                }
+                // for (int j = 0; j < lambda_n.size(); ++j) {
+                //     // zero friction if no contact
+                //     if (lambda_n(j) < 0) {
+                //         J.block(begin_index + 2 * j, 0, 2, dof).setZero();
+                //         C.block(begin_index + 2 * j, col_index + 2 * j, 2, 2).setZero();
+                //         h.segment(begin_index + 2 * j, 2).setZero();
+                //     }
+                // }
                 begin_index += 2 * contact_num;
                 col_index += 2 * contact_num;
             } else if (std::holds_alternative<JointLimitConstraint>(constraint)) {
@@ -263,11 +259,11 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> ConstraintSystem::nonsmoothNewton(do
         Eigen::VectorXd b = (J * H_inv * g - h) / delta_t;
         // Utils::println("b={}", b);
         double t = 0.25;
-        Eigen::MatrixXd regulization_term(constraint_num, constraint_num);
-        regulization_term = regulization_term * 1e-6;
+        Eigen::MatrixXd regulization_term = Eigen::MatrixXd::Zero(constraint_num, constraint_num);
+        regulization_term.diagonal().setConstant(1e-6);
         Eigen::MatrixXd left_term = J * H_inv * J.transpose() + C;
         // Eigen::VectorXd delta_lambda = (left_term + regulization_term).lu().solve(b);
-        Eigen::VectorXd delta_lambda = (left_term).fullPivLu().solve(b);
+        Eigen::VectorXd delta_lambda = (left_term + regulization_term).fullPivLu().solve(b);
         Eigen::VectorXd delta_q_dot = H_inv * (J.transpose() * delta_lambda * delta_t - g);
         // Utils::println("result={}", (left_term + regulization_term) * delta_lambda);
         Utils::println("delta_lambda={}", delta_lambda.transpose());
@@ -819,7 +815,7 @@ void PhysicsSimulator::update() {
     // });
     Utils::println("cluster num={}", clusters.size());
     for (auto &cluster : clusters) {
-        cluster.step(_time_step / 1000.0);
+        cluster.step(_time_step / 4000.0);
     }
     auto t2 = std::chrono::high_resolution_clock::now();
     Utils::println("step time={}", (t2 - t1).count());

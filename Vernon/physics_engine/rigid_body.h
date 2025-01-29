@@ -71,6 +71,8 @@ public:
     std::pair<MotionVectord, Eigen::Vector<double, 7>> integration(const Eigen::Vector<double, 7> &q,
                                                                    const MotionVectord &v, const MotionVectord &delta_v,
                                                                    double delta_t) const;
+
+    void inferInertiaFromGeometry();
 };
 
 } // namespace PhysicsEngine

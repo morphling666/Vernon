@@ -56,7 +56,7 @@ template <typename T> void RigidBodyBase<T>::addForce(const Eigen::Vector3<T> &f
 }
 
 template <typename T> void RigidBodyBase<T>::updateCurrentStateImpl() {
-    const MotionVector<T> &q_dot = generalized_velocity;
+    const MotionVector<T> &v = generalized_velocity;
     Eigen::Quaternion<T> orient(_configuration(0), _configuration(1), _configuration(2), _configuration(3));
 
     // P = m * v
@@ -79,8 +79,7 @@ template <typename T> void RigidBodyBase<T>::updateCurrentStateImpl() {
     inertia_term.block(0, 0, 3, 3) = R * _inertia.block(0, 0, 3, 3) * R.transpose();
     // C = [w x I w, 0] - [0, gravity]
     // C = [w x I w, -gravity]
-    C_term.segment(0, 3) =
-        Utils::euclideanCross<T>(q_dot.segment(0, 3)) * inertia_term.block(0, 0, 3, 3) * q_dot.segment(0, 3);
+    C_term.segment(0, 3) = Utils::euclideanCross<T>(v.segment(0, 3)) * inertia_term.block(0, 0, 3, 3) * v.segment(0, 3);
     C_term.segment(3, 3) = -gravity * mass();
 }
 
@@ -141,14 +140,15 @@ std::pair<MotionVectord, Eigen::Vector<double, 7>> RigidBody::integration(const 
     // update displacement
     next_q.segment<3>(4) += next_v.segment<3>(3) * delta_t;
     // quaternion update
-    // orient_dot = (1 / 2) * w * orient;
+    // orient_dot = (1 / 2) * omega * orient;
     Eigen::Quaterniond orient(q(0), q(1), q(2), q(3));
-    Eigen::Vector3d tmp_omega = delta_t * next_v.segment<3>(0) / 2.0;
-    Eigen::Quaterniond tmp_q(0.0, tmp_omega.x(), tmp_omega.y(), tmp_omega.z());
-    Eigen::Quaterniond delta_orient = tmp_q * orient;
-    orient = Eigen::Quaternion(orient.w() + delta_orient.w(), orient.x() + delta_orient.x(),
-                               orient.y() + delta_orient.y(), orient.z() + delta_orient.z());
+    Eigen::Vector3d omega = next_v.segment<3>(0);
+
+    Eigen::Quaterniond omega_quat(0, omega.x(), omega.y(), omega.z());
+    Eigen::Quaterniond orient_dot(0.5 * (omega_quat * orient).coeffs());
+    orient.coeffs() += orient_dot.coeffs() * delta_t;
     orient.normalize();
+
     next_q(0) = orient.w();
     next_q(1) = orient.x();
     next_q(2) = orient.y();
@@ -170,14 +170,23 @@ void RigidBody::updateConfiguration(const MotionVectord &v, const Eigen::Vector<
     // only transform frame and subtree
     _object->homogeneousTransform(transform, Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
 }
-// void RigidBody::prepare() {
-//     _inertia.setZero();
-//     float mass_per_point = _mass / init_status.points.size();
-//     for (auto it = init_status.points.begin(); it != init_status.points.end(); ++it) {
-//         Eigen::Vector3f ri = it->second - init_status.centroid;
-//         _inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
-//     }
-// }
+
+void RigidBody::inferInertiaFromGeometry() {
+    // auto-gen inertia
+    Eigen::Matrix3f inertia(Eigen::Matrix3f::Zero());
+    double mass = _inertia(3, 3);
+    _object->geometries().visit([this, &inertia, mass](auto &&geo) {
+        if (auto mesh = dynamic_cast<Geometry::SurfaceMesh *>(geo)) {
+            float mass_per_point = mass / mesh->vertexNum();
+            Eigen::Vector3f center = mesh->center();
+            for (auto &v : mesh->topology().vertices()) {
+                Eigen::Vector3f ri = mesh->vertex(v->vertex_id).position - center;
+                inertia += mass_per_point * (ri.transpose() * ri * Eigen::Matrix3f::Identity() - ri * ri.transpose());
+            }
+        }
+    });
+    _inertia.block(0, 0, 3, 3) = inertia.cast<double>();
+}
 
 } // namespace PhysicsEngine
 } // namespace Vernon

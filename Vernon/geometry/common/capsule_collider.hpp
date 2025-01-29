@@ -1,5 +1,5 @@
-#ifndef CAPSULE_H
-#define CAPSULE_H
+#ifndef VERNON_CAPSULE_COLLIDER_H
+#define VERNON_CAPSULE_COLLIDER_H
 
 #include "box_collider.hpp"
 #include "capsule.hpp"

@@ -121,13 +121,23 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     robot->setStateVector(configuration, gv);
     // rigidbody test
     // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
-    // auto *capsule = pen->addGeometry<Geometry::CapsuleMesh>(1, 0.1);
+    // auto *capsule = pen->addGeometry<Geometry::CapsuleMesh>(0.2, 0.1);
     // capsule->setTransformParent(pen.get());
-    // auto *cld = pen->addCollider<Geometry::CapsuleCollider3f>(1, 0.1);
+    // auto *cld = pen->addCollider<Geometry::CapsuleCollider3f>(0.2, 0.1);
+    // // auto *cld = pen->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(0.2, 0.1, 0.1));
     // cld->setTransformParent(pen.get());
     // auto *rigid = pen->setPhysicsMaterial<PhysicsEngine::RigidBody>(pen.get());
     // rigid->setMass(10);
-    // rigid->setInertia(Eigen::Matrix3d::Identity());
+    // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
+    // inertia.diagonal() = Eigen::Vector3d(0.271442, 0.271442, 0.0615385);
+    // rigid->setInertia(inertia);
+    // // rigid->inferInertiaFromGeometry();
+    // Eigen::Vector<double, 7> q(Eigen::Vector<double, 7>::Zero());
+    // q(0) = std::cos(M_PI / 6);
+    // q(1) = 0;
+    // q(2) = 0.5;
+    // q(3) = 0;
+    // rigid->updateConfiguration(PhysicsEngine::MotionVectord::Zero(), q);
     // _scene->addObject(pen);
 
     // add plane as ground
@@ -135,7 +145,7 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
     plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), Utils::Transform3f::ImplUpdate);
     plane->translate(Eigen::Vector3f(0, 0, -0.2), Utils::Transform3f::FrameUpdate);
-    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 2), Eigen::Vector3f(0, 0, -1.2));
+    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
     // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
     auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
     auto tile = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();

@@ -424,11 +424,9 @@ std::pair<Eigen::VectorXd, Eigen::VectorXd> MultiBody::integration(const Eigen::
             Eigen::Vector3d angular_velocity = next_gv.segment<3>(start_idx);
             Eigen::Vector3d linear_velocity = next_gv.segment<3>(start_idx + 3);
             // orient_dot = omega*orient/2
-            Eigen::Quaterniond omega{0, delta_t * angular_velocity(0) / 2, delta_t * angular_velocity(1) / 2,
-                                     delta_t * angular_velocity(2) / 2};
-            Eigen::Quaterniond delta_orient = omega * orient;
-            orient = Eigen::Quaterniond(orient.w() + delta_orient.w(), orient.x() + delta_orient.x(),
-                                        orient.y() + delta_orient.y(), orient.z() + delta_orient.z());
+            Eigen::Quaterniond omega(0, angular_velocity.x(), angular_velocity.y(), angular_velocity.z());
+            Eigen::Quaterniond orient_dot(0.5 * (omega * orient).coeffs());
+            orient.coeffs() += delta_t * orient_dot.coeffs();
             orient.normalize();
 
             next_configuration(config_idx) = orient.w();
