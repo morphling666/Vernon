@@ -52,6 +52,17 @@ public:
     Texture2D basicEavgTexture;
 };
 
+class ColorMaterial : public Material {
+public:
+    ColorMaterial();
+    void setColor(const Eigen::Vector4f &rgba);
+    void loadUniformData() override;
+
+private:
+    // default use red color
+    Eigen::Vector4f _color{1, 0, 0, 1};
+};
+
 // see http://devernay.free.fr/cours/opengl/materials.html get information
 
 class BlinnPhongMaterial : public Material {

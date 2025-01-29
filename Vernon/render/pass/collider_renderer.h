@@ -23,7 +23,8 @@ public:
     void render() override;
 
 private:
-    void renderEdge();
+    void renderEdge(MaterialRenderGroup &group);
+    RenderContext *context;
     std::unordered_map<void *, std::unique_ptr<Geometry::SurfaceMesh>> proxy_mesh;
     MeshManager manager;
 };
