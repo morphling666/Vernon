@@ -28,9 +28,9 @@ template <typename T>
 void LinearQuadraticRegulator<T>::setAffineSystem(const Eigen::Ref<const Eigen::MatrixXd> &Q_f,
                                                   const Eigen::Ref<const Eigen::MatrixXd> &R_f) {
 
-    _origSystem = _affineSystem.getSystem();
+    orig_system = affine_system.getSystem();
     if (Q_f.rows() == 0) {
-        int dof = _origSystem->degreeOfFreedom();
+        int dof = orig_system->degreeOfFreedom();
         Q = Eigen::MatrixXd::Zero(2 * dof, 2 * dof);
         // Set the first 'dof' entries of the diagonal to 100
         Q.diagonal().segment(0, dof).setConstant(100);
@@ -47,14 +47,15 @@ void LinearQuadraticRegulator<T>::setAffineSystem(const Eigen::Ref<const Eigen::
     }
 }
 
-template <typename T> void LinearQuadraticRegulator<T>::setTargetPosition(const Eigen::VectorXd &targetPosition) {
+template <typename T>
+void LinearQuadraticRegulator<T>::setTargetPosition(const Eigen::VectorXd &input_target_position) {
     // todo: a hack for the targetPosition
-    int dof = _origSystem->degreeOfFreedom();
-    Eigen::VectorXd TargetPosition(2 * dof);
-    TargetPosition.setZero();
-    TargetPosition[0] = -0.4;
+    int dof = orig_system->degreeOfFreedom();
+    Eigen::VectorXd default_target_position(2 * dof);
+    default_target_position.setZero();
+    default_target_position[0] = -PI / 3;
 
-    _targetPosition = TargetPosition;
+    target_position = default_target_position;
 }
 
 template <typename T>
@@ -133,27 +134,38 @@ void LinearQuadraticRegulator<T>::CalDiscreteTimeLinearQuadraticRegulator(const 
 }
 
 template <typename T> void LinearQuadraticRegulator<T>::step() {
+    int dof = orig_system->degreeOfFreedom();
     Eigen::VectorXd LQR_force;
     // Record the start time
     // auto start_time = std::chrono::high_resolution_clock::now();
-    _affineSystem.linearize();
+    affine_system.linearize();
     // Record the end time
     // auto end_time = std::chrono::high_resolution_clock::now();
     // Calculate the duration
     // auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time);
     // std::cout << "Execution time: " << duration.count() << " microseconds\n";
 
-    auto A = _affineSystem.getA();
-    auto B = _affineSystem.getB();
+    auto A = affine_system.getA();
+    auto B = affine_system.getB();
     this->CalLinearQuadraticRegulator(A, B, Q, R);
+    std::cout << "currentpos: " << orig_system->generalizedPosition() << std::endl;
+    Eigen::VectorXd current_x(target_position.size());
+    current_x << orig_system->generalizedPosition(), orig_system->generalizedVelocity();
+    Eigen::VectorXd delta_x = current_x - target_position;
 
-    Eigen::VectorXd current_x(_targetPosition.size());
-    current_x << _origSystem->generalizedPosition(), _origSystem->generalizedVelocity();
-    Eigen::VectorXd delta_x = current_x - _targetPosition;
+    // auto uD = -(B.transpose() * B).inverse() * B.transpose() * A;
+    // directly use ik to get tau of steady state
+    Eigen::VectorXd zero_q_dot_dot(dof);
+    zero_q_dot_dot.setZero();
+    auto uD =
+        orig_system
+            ->inverseKinematics(zero_q_dot_dot, target_position.segment(dof, dof), target_position.segment(0, dof))
+            .tau;
 
-    auto uD = -(B.transpose() * B).inverse() * B.transpose() * A;
-    LQR_force = uD * _targetPosition - K * delta_x;
-    _origSystem->generalizedForce() = LQR_force;
+    LQR_force = uD - K * delta_x;
+
+    // std::cout << "currentlqrforce: " << LQR_force << std::endl;
+    orig_system->generalizedForce() = LQR_force;
 }
 
 /* helper functions */
