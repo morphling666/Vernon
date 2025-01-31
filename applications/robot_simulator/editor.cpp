@@ -124,7 +124,8 @@ void SimulationSystem::simulatorStop() { sim.reset(); }
 
 void SimulationSystem::fixedUpdate() {
     if (sim) {
-        controllerUpdate();
+        // todo: design a user friendly method of adding controller
+        // controllerUpdate();
         sim->update();
     }
 }

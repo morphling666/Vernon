@@ -59,7 +59,7 @@ public:
     /// num_states zero matrix.
     /// @returns A structure that contains the optimal feedback gain K and the
     /// quadratic cost term S. The optimal feedback control is u = -Kx;
-    LinearQuadraticRegulator(T *affine_system) : _affineSystem(affine_system) {}
+    LinearQuadraticRegulator(T *affine_system) : affine_system(affine_system) {}
     void CalLinearQuadraticRegulator(const Eigen::Ref<const Eigen::MatrixXd> &A,
                                      const Eigen::Ref<const Eigen::MatrixXd> &B,
                                      const Eigen::Ref<const Eigen::MatrixXd> &Q,
@@ -109,10 +109,10 @@ private:
     Eigen::MatrixXd K;
     Eigen::MatrixXd S;
 
-    Eigen::VectorXd _targetPosition;
+    Eigen::VectorXd target_position;
 
-    T *_origSystem;
-    AffineSystem<T> _affineSystem;
+    T *orig_system;
+    AffineSystem<T> affine_system;
 };
 
 } // namespace Robotics
