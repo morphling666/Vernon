@@ -3,8 +3,10 @@
 
 #include "backends/OpenGL/opengl_impl.h"
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace Vernon {
 namespace Render {

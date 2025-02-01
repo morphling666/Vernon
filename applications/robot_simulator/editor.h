@@ -4,6 +4,8 @@
 #include "arch/ecs/entity_manager.h"
 #include "arch/ui_system/application.h"
 #include "render/pass/forward_shading.h"
+#include "robotics/controller/controller.h"
+#include "robotics/controller/linear_quadratic_regulator.h"
 #include "scene/scene.h"
 #include "utils/tick.h"
 
@@ -45,10 +47,13 @@ public:
     void simulatorStop();
     void fixedUpdate() override;
     void update() override;
+    void controllerUpdate();
 
 private:
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
     std::unordered_map<std::string, Robotics::Robot *> _robots;
+    std::unordered_map<std::string, std::shared_ptr<Robotics::LinearQuadraticRegulator<PhysicsEngine::MultiBody>>>
+        _controller;
     Scene *_scene;
 };
 

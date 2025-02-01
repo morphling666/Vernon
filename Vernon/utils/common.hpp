@@ -1,9 +1,9 @@
 #ifndef VERNON_UTILS_COMMON_H
 #define VERNON_UTILS_COMMON_H
 
+#include <optional>
 #include <unordered_set>
 #include <variant>
-#include <optional>
 
 namespace Vernon {
 
