@@ -1,8 +1,10 @@
 #include "multibody.h"
+
 #include "logger/logger.h"
 #include "rigid_body.h"
 #include "scene/scene.h"
 #include "utils/utils.h"
+#include <memory>
 // #include "math/symbolic/symbolic.h"
 
 namespace Vernon {
@@ -339,6 +341,61 @@ MultibodyMinimalCoordinates<T>::calcInertiaTerm(const std::vector<std::vector<Sp
     return H;
 }
 
+std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> MultiBody::linearize() {
+    auto skeleton = multibody_autodiff->skeleton();
+    int DoF = skeleton->degreeOfFreedom();
+    AutoDiffVectord q(DoF);
+    AutoDiffVectord q_dot(DoF);
+    AutoDiffVectord u(DoF);
+    for (int i = 0; i < DoF; ++i) {
+        q(i).value() = generalizedPosition()(i);
+        q(i).derivatives().resize(3 * DoF);
+        q(i).derivatives().setZero();
+        q(i).derivatives()(i) = 1;
+
+        q_dot(i).value() = generalizedVelocity()(i);
+        q_dot(i).derivatives().resize(3 * DoF);
+        q_dot(i).derivatives().setZero();
+        q_dot(i).derivatives()(i + DoF) = 1;
+
+        u(i).value() = generalizedForce()(i);
+        u(i).derivatives().resize(3 * DoF);
+        u(i).derivatives().setZero();
+        u(i).derivatives()(i + 2 * DoF) = 1;
+    }
+    auto fk_result = multibody_autodiff->forwardKinematics(u, q_dot, q);
+    AutoDiffVectord q_dot_dot = std::move(fk_result.q_dot_dot);
+
+    // A for linearize, x_dot = Ax + Bu
+    Eigen::MatrixXd A;
+    // B for linearize
+    Eigen::MatrixXd B;
+    // x = [q, q_dot]
+    // x_dot = f(x, u) = [q_dot, q_dot_dot]
+    // df / dx
+    // Eigen::MatrixXd A(2 * DoF, 2 * DoF);
+    // df / du
+    // Eigen::MatrixXd B(2 * DoF, DoF);
+    A.resize(2 * DoF, 2 * DoF);
+    // df / du
+    B.resize(2 * DoF, DoF);
+    // d{q_dot} / dq = 0
+    A.block(0, 0, DoF, DoF).setZero();
+    // d{q_dot} / d{q_dot} = 1
+    A.block(0, DoF, DoF, DoF).setIdentity();
+    // d{q_dot} / du = 0
+    B.block(0, 0, DoF, DoF).setZero();
+    for (int i = 0; i < DoF; ++i) {
+        // Utils::println("autodiff q_dot_dot {}, {}", i, q_dot_dot(i).value());
+        A.block(i + DoF, 0, 1, 2 * DoF) = q_dot_dot(i).derivatives().segment(0, 2 * DoF).transpose();
+        B.block(i + DoF, 0, 1, DoF) = q_dot_dot(i).derivatives().segment(2 * DoF, DoF).transpose();
+        // q_dot_dot(i).derivatives();
+    }
+    // Utils::println("A = {}", A);
+    // Utils::println("B = {}", B);
+    return std::make_tuple(A, B);
+}
+
 template <typename T>
 FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::VectorX<T> &tau,
                                                               const Eigen::VectorX<T> &q_dot,
@@ -355,7 +412,9 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
 }
 
 MultiBody::MultiBody(Kinematics::Skeleton *skeleton)
-    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody) {}
+    : MultibodyMinimalCoordinates<double>(skeleton), PhysicsMaterial(PhysicsMaterialType::MultiBody) {
+    multibody_autodiff = std::make_unique<PhysicsEngine::MultiBodyAutoDiff>(skeleton);
+}
 
 void MultiBody::constraintDetect() {
     auto &links = _skeleton->getLinks();
