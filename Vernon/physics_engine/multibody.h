@@ -93,7 +93,7 @@ public:
     FKResult<T> forwardKinematics(const Eigen::VectorX<T> &tau, const Eigen::VectorX<T> &gv,
                                   const Eigen::VectorX<T> &q) const;
     Eigen::MatrixX<T> calcInertiaTerm(const std::vector<std::vector<SpatialMatrix<T>>> &transform,
-                                      const std::vector<JointParam<T>> &joint_param) const;
+                                      const std::vector<JointParam<T>> &joint_param, const Eigen::VectorX<T> &q) const;
 
     const Eigen::VectorX<T> &configurationState() const { return configuration; }
     const Eigen::VectorX<T> &generalizedVelocity() const { return generalized_velocity; }
@@ -109,6 +109,7 @@ protected:
     void updateCurrentStateImpl();
     /// \brief calculate joint traits according to joint type and given states
     JointParam<T> calcJointParam(int joint_id, const Eigen::VectorX<T> &q, const Eigen::VectorX<T> &gv) const;
+    SpatialMatrix<T> calcSpatialInertia(int joint_id, const Eigen::VectorX<T> &q) const;
 
     Kinematics::Skeleton *_skeleton;
     std::vector<Kinematics::Joint *> joints;

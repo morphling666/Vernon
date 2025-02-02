@@ -36,6 +36,7 @@ struct ConstraintSystem {
     void updateCurrentState();
     void step(double delta_t);
 
+    void updateTransform(const Eigen::VectorXd &origin_q, const Eigen::VectorXd &q);
     [[nodiscard]] Eigen::MatrixXd calcInertiaTerm(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q) const;
     /// \brief nonsmoothNewton method solver, Siggraph 19: Non-smooth Newton Methods for Deformable Multi-body Dynamics
     /// \param: delta_t: time step of simulation
@@ -64,6 +65,9 @@ struct ConstraintSystem {
 
     Eigen::MatrixXd inertia_term;
     Eigen::VectorXd C_term;
+
+    // [dofxdof] from local to rest
+    Eigen::MatrixXd transform;
 
     // q
     Eigen::VectorXd configuration;
