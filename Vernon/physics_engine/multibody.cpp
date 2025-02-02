@@ -428,7 +428,6 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
             general_trans.block(0, 0, 3, 3) = orient.toRotationMatrix();
             general_trans.block(0, 3, 3, 1) = q.segment<3>(config_idx + 4).cast<float>();
             joint->homogeneousTransform(general_trans, action);
-            Utils::println("general_trans={}", general_trans);
         }
     }
 }
@@ -503,7 +502,7 @@ void MultiBody::step(double delta_t) {
     // x(n) + delta_x = x(n) + hf(x(n) + delta_x) = x(n) + h(f(x) + delta_x*df(n)/dx)
     // (I - hdf(x(n))/dx) = hf(x)
     generalized_accelerate = inertia_term.inverse() * (generalized_force - C_term);
-    Utils::println("q_dot_dot={}", generalized_accelerate);
+    Utils::println("gv_dot={}", generalized_accelerate);
     // update transform
     auto [next_gv, next_configuration] = integration(generalized_accelerate * delta_t, delta_t);
     updateConfiguration(next_gv, next_configuration);
