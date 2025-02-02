@@ -14,6 +14,7 @@ if (WIN32)
         COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
+    set(pybind11_DIR "${VENV_DIR}/Lib/site-packages/pybind11/share/cmake/pybind11")
 else()
     execute_process(
         COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip

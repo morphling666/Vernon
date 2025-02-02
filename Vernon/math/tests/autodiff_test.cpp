@@ -4,8 +4,9 @@
 #include "math/symbolic/symbolic.h"
 
 #include <Eigen/Eigen>
-#include <eigen3/unsupported/Eigen/AutoDiff>
+#include <cmath>
 #include <iostream>
+#include <unsupported/Eigen/AutoDiff>
 
 using namespace std;
 

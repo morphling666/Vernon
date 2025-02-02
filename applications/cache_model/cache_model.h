@@ -1,6 +1,6 @@
 #include "logger/logger.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>

@@ -64,6 +64,8 @@ include_tinyxml2()
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(NLopt CONFIG REQUIRED)
+find_package(pybind11 REQUIRED)
 # find_package(GTest CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
 # find_package(Eigen3 REQUIRED)
@@ -113,6 +115,7 @@ add_subdirectory(Vernon/physics_engine)
 add_subdirectory(Vernon/robotics)
 add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/arch)
+add_subdirectory(Vernon/math)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 
@@ -124,8 +127,8 @@ if (WIN32)
     # generate_export_header(VCore)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -137,8 +140,8 @@ if (WIN32)
        VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     )
 elseif(APPLE)
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS}
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11 NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
 
@@ -177,7 +180,8 @@ add_subdirectory(Vernon/geometry/tests)
 add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
+add_subdirectory(Vernon/math/tests)
 
 # create tests target for Makefile
 add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests
-    LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests)
+    LoggerUnitTests ArchUnitTests GeometryUnitTests RoboticsUnitTests SceneUnitTests MathUnitTests)

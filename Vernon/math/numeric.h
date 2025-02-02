@@ -3,6 +3,7 @@
 
 #include <complex>
 #include <typeindex>
+#include <unordered_map>
 
 namespace Vernon {
 namespace Math {

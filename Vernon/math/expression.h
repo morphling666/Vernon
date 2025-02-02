@@ -187,8 +187,8 @@ protected:
 class Enviroment {
 public:
     Enviroment() {
-        values["e"] = M_E;
-        values["pi"] = M_PI;
+        values["e"] = 2.71828;
+        values["pi"] = 3.14159;
     }
     void assign(Symbol &s, double v) { values[s.to_string()] = v; }
     double getVal(Symbol &s) { return values[s.to_string()]; }
