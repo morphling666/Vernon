@@ -172,7 +172,6 @@ public:
         return result;
     }
     CollisionResult<T, DIM> collisionDetection(const BoxCollider<T, DIM> &collider) const {
-        std::cout << "a name=" << ShapeTrait<T, DIM>::name() << ",b name=" << collider.name() << std::endl;
         CollisionResult<T, DIM> result;
         const LineSegment<T, DIM> &line = Capsule<T, DIM>::middleLine();
         Eigen::Vector<T, DIM> segment_point = line.closestPointOnSegment(collider.center());
@@ -198,9 +197,7 @@ public:
                 obb_point = cp.point;
                 dir_norm = -cp.direction;
                 ct.penetration = radius + (cp.point - segment_point).norm();
-                std::cout << "capsule-box 1=" << -dir_norm << std::endl;
             }
-            std::cout << "capsule-box 2=" << -dir_norm << std::endl;
             result.witness_a = segment_point + radius * dir_norm;
             result.witness_b = obb_point;
 
