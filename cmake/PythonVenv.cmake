@@ -23,20 +23,24 @@ execute_process(
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 
-execute_process(
-    COMMAND ${MYPYTHON} -c "import site; print(site.getsitepackages()[0])"
-    OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
 # Command to install packages in the virtual environment
 if (WIN32)
+    execute_process(
+        COMMAND "${VENV_DIR}/Scripts/python.exe" -c "import site; print(site.getsitepackages()[0])"
+        OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
     execute_process(
         # COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install --upgrade pip
         COMMAND "${VENV_DIR}/Scripts/python.exe" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
 else()
+    execute_process(
+        COMMAND "${VENV_DIR}/bin/python" -c "import site; print(site.getsitepackages()[0])"
+        OUTPUT_VARIABLE PYTHON_SITE_PACKAGES
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
     execute_process(
         COMMAND "${VENV_DIR}/bin/python" -m pip install --upgrade pip
         COMMAND "${VENV_DIR}/bin/python" -m pip install -r "${CMAKE_SOURCE_DIR}/requirements.txt"
