@@ -30,9 +30,6 @@ public:
     /** The key name for the string-valued algorithm. */
     static std::string AlgorithmName();
 
-    /// Type of details stored in MathematicalProgramResult.
-    using Details = NloptSolverDetails;
-
     static SolverId id();
 
     static bool is_available();

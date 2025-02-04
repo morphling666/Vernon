@@ -141,7 +141,7 @@ if (WIN32)
     )
 elseif(APPLE)
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11 NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
 

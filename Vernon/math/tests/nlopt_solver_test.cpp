@@ -4,10 +4,11 @@
 #include <gtest/gtest.h>
 #include <regex>
 
-//#include "drake/common/test_utilities/expect_throws_message.h"
+// #include "drake/common/test_utilities/expect_throws_message.h"
 #include "math/solvers/nlopt_solver.h"
 #include "robotics/planning/mathematical_program.h"
 
+using namespace Vernon;
 // TEST_F(UnboundedLinearProgramTest0, TestNlopt) {
 //    prog_->SetInitialGuessForAllVariables(Eigen::Vector2d::Zero());
 //    NloptSolver solver;
@@ -75,7 +76,7 @@
     DRAKE_EXPECT_THROWS_MESSAGE_HELPER(expression, regexp, true /*must_throw*/, false /*non-fatal*/)
 
 GTEST_TEST(NloptSolverTest, SetAlgorithm) {
-    Vernon::Symbolic::SymbolicEnv::initialize();
+    Symbolic::SymbolicEnv::initialize();
     {
         MathematicalProgram prog;
         auto x = prog.NewContinuousVariables<2>();
@@ -92,7 +93,7 @@ GTEST_TEST(NloptSolverTest, SetAlgorithm) {
         DRAKE_EXPECT_THROWS_MESSAGE(solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options),
                                     ".*Unknown.*algorithm.*");
     }
-    Vernon::Symbolic::SymbolicEnv::finalize();
+    Symbolic::SymbolicEnv::finalize();
 }
 
 // TEST_F(QuadraticEqualityConstrainedProgram1, Test) {
