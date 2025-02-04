@@ -58,7 +58,6 @@ include(cmake/VcpkgEnv.cmake)
 include_eigen()
 include_glfw()
 include_gtest()
-# include_json()
 include_tinyxml2()
 
 # Find the prebuilt packages
@@ -82,33 +81,19 @@ include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 if (WIN32)
-
+    # MSVC build need bigobj
     string(APPEND CMAKE_CXX_FLAGS " /bigobj")
-    # include_directories(${glew_SOURCE_DIR})
+    # windows need OpenGL and GLEW
     find_package(OpenGL REQUIRED)
     find_package(GLEW REQUIRED)
-    # include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
-    # link_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\lib)
-    # include_directories(.\\vcpkg\\installed\\x64-windows\\include)
-    # link_directories(.\\vcpkg\\installed\\x64-windows\\lib)
-    # include_directories(${OPENGL_INCLUDE_DIR})
-    # include_directories(${GLEW_INCLUDE_DIRS})
+
 elseif(APPLE)
-    # include_directories(/usr/local/Cellar/jsoncpp/1.9.6/include)
-    # include_directories(/usr/local/Cellar/tinyxml2/10.0.0/include)
-    # link_directories(/usr/local/Cellar/jsoncpp/1.9.6/lib)
-    # link_directories(/usr/local/Cellar/tinyxml2/10.0.0/lib)
 
     find_library(OpenGLLIB OpenGL)
     find_library(CocoaLIB Cocoa)
     find_library(IOKitLIB IOKit)
     find_library(CoreVideoLIB CoreVideo)
 endif()
-
-# find_package(Python3 REQUIRED)
-# set(pybind11_DIR /usr/local/lib/python3.11/site-packages/pybind11/share/cmake/pybind11)
-# find_package(pybind11 REQUIRED)
-# find_package(pybind11 REQUIRED HINTS "${Python3_SITELIB}")
 
 add_subdirectory(Vernon/geometry)
 add_subdirectory(Vernon/physics_engine)
