@@ -3,21 +3,30 @@
 
 using namespace Vernon;
 
-class ModuleA : public Utils::Module {
+class UpdateModule : public Utils::Module {
 public:
-    ModuleA(int a) : _val(a) { outputs().emplace("val", Utils::Port("val", &_val, this)); }
+    template <typename... PortT> UpdateModule(PortT &&...ports) : Utils::Module(std::forward<PortT>(ports)...) {}
+    virtual void update() {}
+};
+class ModuleA : public UpdateModule {
+public:
+    ModuleA(int a) : _val(a) { addOutPort(Utils::Port("out_a", &_val, this)); }
+    const Utils::Port &valPort() const { return *outputs().begin(); }
     void update() override { _val += 1; }
+    int value() const { return _val; }
 
 private:
     int _val;
 };
 
-class ModuleB : public Utils::Module {
+class ModuleB : public UpdateModule {
 public:
-    ModuleB(int val, const Utils::Port &port) : _val(val), Utils::Module(port) {
-        outputs().emplace("out_b", Utils::Port("out_b", &_val, this));
+    ModuleB(int val, const Utils::Port &port) : UpdateModule(port), _val(*port.get<int>() + val) {
+        addOutPort(Utils::Port("out_b", &_val, this));
     }
-    void update() override { _val = *inputs().begin()->second.get<int>(); }
+    const Utils::Port &valPort() const { return *outputs().begin(); }
+    void update() override { _val += *(inputs().begin()->get<int>()); }
+    int value() const { return _val; }
 
 private:
     int _val;
@@ -25,9 +34,10 @@ private:
 
 class ModuleGraph {
 public:
-    template <typename T, typename... Args> Utils::Module::Ports &buildModule(Args &&...args) {
+    template <typename T, typename... Args> T *buildModule(Args &&...args) {
         modules.emplace_back(std::make_unique<T>(std::forward<Args>(args)...));
-        return modules.back()->outputs();
+        T *module = dynamic_cast<T *>(modules.back().get());
+        return module;
     }
     void update() {
         for (auto &module : modules)
@@ -35,15 +45,15 @@ public:
     }
 
 private:
-    std::vector<std::unique_ptr<Utils::Module>> modules;
+    std::vector<std::unique_ptr<UpdateModule>> modules;
 };
 
 TEST(ModuleTest, Port) {
     ModuleGraph graph;
-    auto &output_a = graph.buildModule<ModuleA>(2);
-    auto &output_b = graph.buildModule<ModuleB>(0, output_a["val"]);
+    auto module_a = graph.buildModule<ModuleA>(2);
+    auto module_b = graph.buildModule<ModuleB>(2, module_a->valPort());
     for (int i = 0; i < 100; ++i) {
         graph.update();
-        std::cout << *output_b["out_b"].get<int>() << std::endl;
+        std::cout << module_b->value() << std::endl;
     }
 }

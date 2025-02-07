@@ -2,6 +2,7 @@
 #define SIMULATOR_H
 #include "multibody.h"
 #include "scene/collision_system.h"
+#include "utils/common.hpp"
 
 namespace Vernon {
 
@@ -96,13 +97,12 @@ private:
 
 class PhysicsSimulator : public Utils::EventBundle {
 public:
-    PhysicsSimulator(float time_step = 20.0) : _time_step(time_step) {}
+    PhysicsSimulator(Duration time_step = 20ms) : _time_step(time_step) {}
     void bindScene(Scene *scene);
     void unbindScene(Scene *scene);
     void addObject(Object *obj);
     void addObjectGroup(ObjectGroup *obj_group);
 
-    void advance(float total_time = -1);
     void update();
     void collisionDetection();
 
@@ -111,8 +111,7 @@ protected:
     std::unordered_map<Geometry::Primitive *, PhysicsObject> phyx_object_map;
     CollisionSystem collision_system;
 
-    float _time_step;
-    float _time_stamp;
+    Duration _time_step;
 };
 
 } // namespace PhysicsEngine

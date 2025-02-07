@@ -754,22 +754,6 @@ void PhysicsSimulator::unbindScene(Scene *scene) {
     // });
 }
 
-void PhysicsSimulator::advance(float total_time) {
-    float ts = 0;
-    while (ts < total_time) {
-        auto prev = std::chrono::steady_clock::now();
-        update();
-        auto after = std::chrono::steady_clock::now();
-        auto ms_prev = std::chrono::duration_cast<std::chrono::milliseconds>(prev.time_since_epoch());
-        auto ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-        while (ms_after.count() - ms_prev.count() < _time_step) {
-            after = std::chrono::steady_clock::now();
-            ms_after = std::chrono::duration_cast<std::chrono::milliseconds>(after.time_since_epoch());
-        }
-        ts += _time_step;
-    }
-}
-
 void PhysicsSimulator::collisionDetection() {
     clusters.clear();
     std::unordered_set<Geometry::Primitive *> already_in_clusters;
@@ -817,7 +801,7 @@ void PhysicsSimulator::update() {
     // });
     Utils::println("cluster num={}", clusters.size());
     for (auto &cluster : clusters) {
-        cluster.step(_time_step / 1000.0);
+        cluster.step(_time_step / 1000ms);
     }
     auto t2 = std::chrono::high_resolution_clock::now();
     Utils::println("step time={}", (t2 - t1).count());

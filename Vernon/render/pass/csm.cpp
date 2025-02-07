@@ -123,8 +123,9 @@ ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshMa
     _framebuffer.build();
     shadow_texture[0] = _framebuffer.texture(GL_DEPTH_ATTACHMENT);
 
-    outputs()["light mvp"] = Utils::Port("light mvp", &light_VP, this);
-    outputs()["shadow map"] = Utils::Port("shadow map", &shadow_texture, this);
+    // expose outports
+    addPort(Utils::Port("light mvp", &light_VP, this), outputs());
+    addPort(Utils::Port("shadow map", &shadow_texture, this), outputs());
 }
 
 const Texture2D &ShadowMapPass::getShadowTexture(int slice_id) const {

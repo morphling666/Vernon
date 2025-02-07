@@ -29,7 +29,7 @@ TEST(SystemTest, SystemGraph) {
     SystemGraph garph;
     int i = 0;
     FunctionSystem *tmp = nullptr;
-    FunctionSystem *a = garph.addSystem<FunctionSystem>(
+    auto *sys_a = garph.addSystem<FunctionSystem>(
         [&tmp, &i, &garph]() {
             if (i == 0) {
                 tmp = garph.addSystem<FunctionSystem>([]() { std::cout << "update3" << std::endl; },
@@ -40,7 +40,7 @@ TEST(SystemTest, SystemGraph) {
         },
         SystemExecTag::Update);
 
-    FunctionSystem *b = garph.addSystem<FunctionSystem>(
+    auto *sys_b = garph.addSystem<FunctionSystem>(
         [&tmp, &i, &garph]() {
             if (i == 2)
                 garph.removeSystem(tmp);
@@ -49,9 +49,15 @@ TEST(SystemTest, SystemGraph) {
             }
             std::cout << "update2" << std::endl;
         },
-        SystemExecTag::Update, a);
-    FunctionSystem *c = garph.addSystem<FunctionSystem>([]() { std::cout << "fixed update" << std::endl; },
-                                                        SystemExecTag::FixedUpdate, a, b);
+        SystemExecTag::Update);
+    // dependency a->b
+    garph.addDependency(sys_a, sys_b);
+    auto *sys_c =
+        garph.addSystem<FunctionSystem>([]() { std::cout << "fixed update" << std::endl; }, SystemExecTag::FixedUpdate);
+    // dependency a->c
+    garph.addDependency(sys_a, sys_c);
+    // dependency b->c
+    garph.addDependency(sys_b, sys_c);
 
     int counter = 100000;
     while (counter--) {
