@@ -1,13 +1,18 @@
 #ifndef VERNON_UTILS_COMMON_H
 #define VERNON_UTILS_COMMON_H
 
+#include <chrono>
 #include <iostream>
 #include <optional>
 #include <sstream>
 #include <unordered_set>
 #include <variant>
+using namespace std::chrono_literals;
 
 namespace Vernon {
+
+using Duration = std::chrono::duration<double>;
+using TimePoint = std::chrono::time_point<std::chrono::high_resolution_clock>;
 
 /// \brief automatic id allocator with O(1)
 class IDManager {

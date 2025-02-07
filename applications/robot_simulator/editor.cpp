@@ -20,7 +20,7 @@
 
 namespace Vernon {
 
-SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std::make_unique<Scene>()) {
+SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     scene->initScene();
 
     std::shared_ptr<DirectionalLight> sun_light =
@@ -61,8 +61,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    Render::CubeMapEnvironmentPass *cubemap_pass =
-        scene->buildRenderPass<Render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
+    auto *cubemap_pass = scene->buildRenderPass<Render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
     // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
     // shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
@@ -70,9 +69,8 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     //                                                                     sun_light, 2048, 2048);
     shadow_pass = scene->buildRenderPass<Render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
                                                                 scene->meshManager(), 2048, 2048);
-    shading_pass = scene->buildRenderPass<Render::ForwardPass>(scene->renderContext(), scene->meshManager(),
-                                                               shadow_pass->outputs()["light mvp"],
-                                                               shadow_pass->outputs()["shadow map"]);
+    shading_pass = scene->buildRenderPass<Render::ForwardPass>(
+        scene->renderContext(), scene->meshManager(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
     // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
     //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
     // std::shared_ptr<Render::LightingPass> light_pass =
@@ -94,7 +92,7 @@ void SceneSystem::fixedUpdate() {}
 
 void SceneSystem::update() { scene->render(); }
 
-SimulationSystem::SimulationSystem() : SystemBase(), _scene(nullptr) {}
+SimulationSystem::SimulationSystem(Scene *scene) : _scene(scene) {}
 
 void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     Robotics::URDFLoader loader(path);
@@ -157,14 +155,17 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
 }
 
 void SimulationSystem::simulatorBegin() {
-    sim.reset(new PhysicsEngine::PhysicsSimulator());
-    sim->bindScene(_scene);
+    if (!sim) {
+        sim = std::make_unique<PhysicsEngine::PhysicsSimulator>(tickInterval());
+        sim->bindScene(_scene);
+        start = true;
+    }
 }
 
-void SimulationSystem::simulatorStop() { sim.reset(); }
+void SimulationSystem::simulatorStop() { start = false; }
 
 void SimulationSystem::fixedUpdate() {
-    if (sim) {
+    if (sim && start) {
         sim->update();
     }
 }
@@ -260,13 +261,12 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
 }
 
 void RobotSim::sceneSetup() {
-    // init scene
-    simulation_system = system_graph.addSystem<SimulationSystem>();
-    scene_system = system_graph.addSystem<SceneSystem>(simulation_system);
-
+    // build system graph
+    scene_system = system_graph.addSystem<SceneSystem>();
     scene = scene_system->getScene();
-    simulation_system->setScene(scene);
-
+    simulation_system = system_graph.addSystem<SimulationSystem>(scene);
+    // make scene system update after simulation system
+    system_graph.addDependency(simulation_system, scene_system);
     // std::shared_ptr<Object> obj = std::make_shared<Object>("Basic");
     // obj->addGeometry<Geometry::BoxMesh>();
     // obj->addGeometry<Geometry::SphereSurfaceMesh>();

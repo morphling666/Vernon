@@ -372,26 +372,10 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
     Utils::dumpPixelToFile("runtime_frames/screen" + std::to_string(render_num) + ".jpg", width, height, pixels);
 }
 
-void Scene::animationPlay(float ts) {
-    if (animation)
-        animation->update(ts);
-    // motion.update();
-}
-
-void Scene::initMotion(float fps) {
-    // motion.setFrame(fps);
-    // for (auto &obj : objects) {
-    //     motion.addObject(obj.second);
-    // }
-}
-
-void Scene::resetMotion() {
-    // motion.reset();
-}
-
-void Scene::updateMotion() {
-    // motion.update();
-}
+// void Scene::animationPlay(float ts) {
+//     if (animation)
+//         animation->update(ts);
+// }
 
 void Scene::faceCulling(const Geometry::Frustum3f &region) {
     // Utils::println("near plane={}", region.near_plane);
