@@ -11,34 +11,36 @@
 #include <string>
 #include <unordered_set>
 
+namespace Vernon {
+
 enum class ProgramAttribute {
-    kGenericCost, ///< A generic cost, doesn't belong to any specific cost type
+    GenericCost, ///< A generic cost, doesn't belong to any specific cost type
     /// below.
-    kGenericConstraint, ///< A generic constraint, doesn't belong to any specific
+    GenericConstraint, ///< A generic constraint, doesn't belong to any specific
     /// constraint type below.
 
-    kQuadraticCost,       ///< A quadratic function as the cost.
-    kQuadraticConstraint, ///< A constraint on a quadratic function.
+    QuadraticCost,       ///< A quadratic function as the cost.
+    QuadraticConstraint, ///< A constraint on a quadratic function.
 
-    kLinearCost,               ///< A linear function as the cost.
-    kLinearConstraint,         ///< A constraint on a linear function.
-    kLinearEqualityConstraint, ///< An equality constraint on a linear function.
+    LinearCost,               ///< A linear function as the cost.
+    LinearConstraint,         ///< A constraint on a linear function.
+    LinearEqualityConstraint, ///< An equality constraint on a linear function.
 
-    kLinearComplementarityConstraint, ///< A linear complementarity constraint in
+    LinearComplementarityConstraint, ///< A linear complementarity constraint in
     /// the form 0 ≤ z ⊥ Mz+q ≥ 0.
 
-    kLorentzConeConstraint,        ///< A Lorentz cone constraint.
-    kRotatedLorentzConeConstraint, ///< A rotated Lorentz cone constraint.
+    LorentzConeConstraint,        ///< A Lorentz cone constraint.
+    RotatedLorentzConeConstraint, ///< A rotated Lorentz cone constraint.
 
-    kPositiveSemidefiniteConstraint, ///< A positive semidefinite constraint.
+    PositiveSemidefiniteConstraint, ///< A positive semidefinite constraint.
 
-    kExponentialConeConstraint, ///< An exponential cone constraint.
+    ExponentialConeConstraint, ///< An exponential cone constraint.
 
-    kL2NormCost, ///< An L2 norm |Ax+b|
+    L2NormCost, ///< An L2 norm |Ax+b|
 
-    kBinaryVariable, ///< Variable taking binary value {0, 1}.
+    BinaryVariable, ///< Variable taking binary value {0, 1}.
 
-    kCallback, ///< Supports callback during solving the problem.
+    Callback, ///< Supports callback during solving the problem.
 };
 
 ///// The FNV1a hash algorithm, used for @ref hash_append.
@@ -102,37 +104,38 @@ std::ostream &operator<<(std::ostream &, const ProgramAttributes &);
  * we have a specific solver for equality-constrained convex QP.
  */
 enum class ProgramType {
-    kLP, ///< Linear Programming, with a linear cost and linear constraints.
-    kQP, ///< Quadratic Programming, with a convex quadratic cost and linear
+    LP, ///< Linear Programming, with a linear cost and linear constraints.
+    QP, ///< Quadratic Programming, with a convex quadratic cost and linear
     ///< constraints.
-    kSOCP, ///< Second-order Cone Programming, with a linear cost and
+    SOCP, ///< Second-order Cone Programming, with a linear cost and
     ///< second-order cone constraints.
-    kSDP, ///< Semidefinite Programming, with a linear cost and positive
+    SDP, ///< Semidefinite Programming, with a linear cost and positive
     ///< semidefinite matrix constraints.
-    kGP, ///< Geometric Programming, with a linear cost and exponential cone
+    GP, ///< Geometric Programming, with a linear cost and exponential cone
     ///< constraints.
-    kCGP, ///< Conic Geometric Programming, this is a superset that unifies
+    CGP, ///< Conic Geometric Programming, this is a superset that unifies
     ///< GP and SDP. Refer to
     ///< http://people.lids.mit.edu/pari/cgp_preprint.pdf for more
     ///< details.
-    kMILP, ///< Mixed-integer Linear Programming. LP with some variables
+    MILP, ///< Mixed-integer Linear Programming. LP with some variables
     ///< taking binary values.
-    kMIQP, ///< Mixed-integer Quadratic Programming. QP with some variables
+    MIQP, ///< Mixed-integer Quadratic Programming. QP with some variables
     ///< taking binary values.
-    kMISOCP, ///< Mixed-integer Second-order Cone Programming. SOCP with some
+    MISOCP, ///< Mixed-integer Second-order Cone Programming. SOCP with some
     ///< variables taking binary values.
-    kMISDP, ///< Mixed-integer Semidefinite Programming. SDP with some
+    MISDP, ///< Mixed-integer Semidefinite Programming. SDP with some
     ///< variables taking binary values.
-    kQuadraticCostConicConstraint, ///< convex quadratic cost with nonlinear
+    QuadraticCostConicConstraint, ///< convex quadratic cost with nonlinear
     ///< conic constraints.
-    kNLP, ///< nonlinear programming. Programs with generic costs or
+    NLP, ///< nonlinear programming. Programs with generic costs or
     ///< constraints.
-    kLCP, ///< Linear Complementarity Programs. Programs with linear
+    LCP, ///< Linear Complementarity Programs. Programs with linear
     ///< complementary constraints and no cost.
-    kUnknown, ///< Does not fall into any of the types above.
+    Unknown, ///< Does not fall into any of the types above.
 };
 
 std::string to_string(const ProgramType &);
 std::ostream &operator<<(std::ostream &, const ProgramType &);
 
+} // namespace Vernon
 #endif // VERNON_PROGRAM_ATTRIBUTE_H

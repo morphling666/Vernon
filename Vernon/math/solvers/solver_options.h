@@ -72,30 +72,11 @@ public:
     retrieve the variant's value in a future-proof way. */
     using OptionValue = std::variant<double, int, std::string>;
 
-    /** Sets a double-valued solver option for a specific solver. */
-    void SetOption(const SolverId &solver_id, const std::string &solver_option, double option_value);
+    /** Sets a solver option (with any of the three types: double, int, string) for a specific solver. */
+    void SetOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value);
 
-    /** Sets an integer-valued solver option for a specific solver. */
-    void SetOption(const SolverId &solver_id, const std::string &solver_option, int option_value);
-
-    /** Sets a string-valued solver option for a specific solver. */
-    void SetOption(const SolverId &solver_id, const std::string &solver_option, const std::string &option_value);
-
-    const std::unordered_map<std::string, double> &GetOptionsDouble(const SolverId &solver_id) const;
-
-    const std::unordered_map<std::string, int> &GetOptionsInt(const SolverId &solver_id) const;
-
-    const std::unordered_map<std::string, std::string> &GetOptionsStr(const SolverId &solver_id) const;
-
-    template <typename T> const std::unordered_map<std::string, T> &GetOptions(const SolverId &solver_id) const {
-        if constexpr (std::is_same_v<T, double>) {
-            return GetOptionsDouble(solver_id);
-        } else if constexpr (std::is_same_v<T, int>) {
-            return GetOptionsInt(solver_id);
-        } else if constexpr (std::is_same_v<T, std::string>) {
-            return GetOptionsStr(solver_id);
-        }
-    }
+    const std::unordered_map<std::string, SolverOptions::OptionValue> &
+    SolverOptions::GetOptions(const SolverId &solver_id) const;
 
     /**  Merges the other solver options into this. If `other` and `this` option
     both define the same option for the same solver, we ignore then one from
@@ -117,22 +98,17 @@ public:
       @param solver_id If this SolverOptions has set options for this solver_id,
       then we check if the option keys are a subset of `double_keys`, `int_keys` and
       `str_keys`.
-      @param double_keys The set of allowable keys for double options.
-      @param int_keys The set of allowable keys for int options.
-      @param str_keys The set of allowable keys for string options.
+      @param keys The set of allowable keys for options.
       @throws std::exception if the solver contains un-allowed options. */
-    void CheckOptionKeysForSolver(const SolverId &solver_id,
-                                  const std::unordered_set<std::string> &allowable_double_keys,
-                                  const std::unordered_set<std::string> &allowable_int_keys,
-                                  const std::unordered_set<std::string> &allowable_str_keys) const;
+    void CheckOptionKeysForSolver(const SolverId &solver_id, const std::unordered_set<std::string> &keys) const;
 
 private:
-    std::unordered_map<SolverId, std::unordered_map<std::string, double>> solver_options_double_{};
-    std::unordered_map<SolverId, std::unordered_map<std::string, int>> solver_options_int_{};
-    std::unordered_map<SolverId, std::unordered_map<std::string, std::string>> solver_options_str_{};
+    /** Unified storage for all solver options. */
+    std::unordered_map<SolverId, std::unordered_map<std::string, OptionValue>> solver_options_;
 };
 
-std::string to_string(const SolverOptions &);
-std::ostream &operator<<(std::ostream &, const SolverOptions &);
+// std::string to_string(const SolverOptions &);
+// std::string ToString(const SolverOptions::OptionValue &value);
+// std::ostream &operator<<(std::ostream &, const SolverOptions &);
 
 #endif // VERNON_SOLVER_OPTIONS_H

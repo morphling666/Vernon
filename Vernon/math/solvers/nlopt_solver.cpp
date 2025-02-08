@@ -17,7 +17,6 @@ NloptSolver::NloptSolver() : SolverBase(id(), &is_available) {}
 
 NloptSolver::~NloptSolver() = default;
 
-// Assuming SolverId is a class or type that can be constructed with a string
 SolverId NloptSolver::id() {
     static const SolverId singleton("NLopt");
     return singleton;
@@ -350,29 +349,24 @@ void WrapConstraint(const MathematicalProgram &prog, const Binding<C> &binding, 
 KnownOptions ParseOptions(const SolverOptions *options) {
     KnownOptions parsed_options;
 
-    // Retrieve double options
-    const auto &double_options = options->GetOptionsDouble(NloptSolver::id());
-    if (double_options.find("constraint_tol") != double_options.end()) {
-        parsed_options.constraint_tol = double_options.at("constraint_tol");
-    }
-    if (double_options.find("xtol_rel") != double_options.end()) {
-        parsed_options.xtol_rel = double_options.at("xtol_rel");
-    }
-    if (double_options.find("xtol_abs") != double_options.end()) {
-        parsed_options.xtol_abs = double_options.at("xtol_abs");
-    }
+    // Retrieve all options for NloptSolver
+    const auto &options_map = options->GetOptions(NloptSolver::id());
 
-    // Retrieve integer options
-    const auto &int_options = options->GetOptionsInt(NloptSolver::id());
-    if (int_options.find("max_eval") != int_options.end()) {
-        parsed_options.max_eval = int_options.at("max_eval");
-    }
+    auto set_if_present = [&](const std::string &key, auto &target) {
+        auto it = options_map.find(key);
+        if (it != options_map.end()) {
+            if (std::holds_alternative<std::decay_t<decltype(target)>>(it->second)) {
+                target = std::get<std::decay_t<decltype(target)>>(it->second);
+            }
+        }
+    };
 
-    // Retrieve string options
-    const auto &string_options = options->GetOptionsStr(NloptSolver::id());
-    if (string_options.find("algorithm") != string_options.end()) {
-        parsed_options.algorithm = string_options.at("algorithm");
-    }
+    // Extract values safely
+    set_if_present("constraint_tol", parsed_options.constraint_tol);
+    set_if_present("xtol_rel", parsed_options.xtol_rel);
+    set_if_present("xtol_abs", parsed_options.xtol_abs);
+    set_if_present("max_eval", parsed_options.max_eval);
+    set_if_present("algorithm", parsed_options.algorithm);
 
     return parsed_options;
 }

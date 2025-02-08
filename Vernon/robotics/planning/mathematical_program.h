@@ -161,7 +161,7 @@ public:
         auto names =
             internal::CreateNewVariableNames<Eigen::Matrix<double, Rows, Cols>::SizeAtCompileTime>(rows * cols);
         internal::SetVariableNames(name, rows, cols, &names);
-        return NewVariables<Rows, Cols>(VarType::CONTINUOUS, names, rows, cols);
+        return NewVariables<Rows, Cols>(VarType::Continuous, names, rows, cols);
     }
 
     /**
@@ -266,7 +266,7 @@ public:
 
     /// Getter for the required capability on the solver, given the
     /// cost/constraint/variable types in the program.
-    const ProgramAttributes &required_capabilities() const { return required_capabilities_; }
+    const Vernon::ProgramAttributes &required_capabilities() const { return required_capabilities_; }
 
     /**
      * See @ref set_solver_option for more details.
@@ -806,7 +806,7 @@ public:
     std::vector<Binding<Constraint>> generic_constraints_;
     std::vector<Binding<LinearConstraint>> linear_constraints_;
     std::vector<Binding<LinearEqualityConstraint>> linear_equality_constraints_;
-    ProgramAttributes required_capabilities_;
+    Vernon::ProgramAttributes required_capabilities_;
 
     std::vector<Binding<Cost>> generic_costs_;
     std::vector<Binding<QuadraticCost>> quadratic_costs_;

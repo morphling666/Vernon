@@ -39,15 +39,15 @@ public:
     typedef size_t Id;
     /** Supported types of symbolic variables. */
     enum class Type : uint8_t {
-        CONTINUOUS,     ///< A CONTINUOUS variable takes a `double` value.
-        INTEGER,        ///< An INTEGER variable takes an `int` value.
-        BINARY,         ///< A BINARY variable takes an integer value from {0, 1}.
-        BOOLEAN,        ///< A BOOLEAN variable takes a `bool` value.
-        RANDOM_UNIFORM, ///< A random variable whose value will be drawn from
+        Continuous,    ///< A CONTINUOUS variable takes a `double` value.
+        Integer,       ///< An INTEGER variable takes an `int` value.
+        Binary,        ///< A BINARY variable takes an integer value from {0, 1}.
+        Boolean,       ///< A BOOLEAN variable takes a `bool` value.
+        RandomUniform, ///< A random variable whose value will be drawn from
         ///< uniform real distributed ∈ [0,1).
-        RANDOM_GAUSSIAN, ///< A random variable whose value will be drawn from
+        RandomGaussian, ///< A random variable whose value will be drawn from
         ///< mean-zero, unit-variance normal.
-        RANDOM_EXPONENTIAL, ///< A random variable whose value will be drawn from
+        RandomExponential, ///< A random variable whose value will be drawn from
         ///< exponential distribution with λ=1.
     };
 
@@ -59,7 +59,7 @@ public:
     //    id_ = get_next_id(Type::CONTINUOUS);
     //}
 
-    Symbol(const std::string &name, Type type = Type::CONTINUOUS) {
+    Symbol(const std::string &name, Type type = Type::Continuous) {
         sym = SymEnv::symModule().attr("Symbol")(name);
         sym_name = name;
         id_ = get_next_id(type);

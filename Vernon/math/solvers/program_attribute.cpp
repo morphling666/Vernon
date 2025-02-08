@@ -8,6 +8,8 @@
 #include <sstream>
 #include <vector>
 
+namespace Vernon {
+
 bool AreRequiredAttributesSupported(const ProgramAttributes &required, const ProgramAttributes &supported,
                                     std::string *unsupported_message) {
     // Quick short-circuit if we're guaranteed to fail.
@@ -66,35 +68,35 @@ bool AreRequiredAttributesSupported(const ProgramAttributes &required, const Pro
 
 std::string to_string(const ProgramAttribute &attr) {
     switch (attr) {
-    case ProgramAttribute::kGenericCost:
+    case ProgramAttribute::GenericCost:
         return "GenericCost";
-    case ProgramAttribute::kGenericConstraint:
+    case ProgramAttribute::GenericConstraint:
         return "GenericConstraint";
-    case ProgramAttribute::kQuadraticCost:
+    case ProgramAttribute::QuadraticCost:
         return "QuadraticCost";
-    case ProgramAttribute::kQuadraticConstraint:
+    case ProgramAttribute::QuadraticConstraint:
         return "QuadraticConstraint";
-    case ProgramAttribute::kLinearCost:
+    case ProgramAttribute::LinearCost:
         return "LinearCost";
-    case ProgramAttribute::kLinearConstraint:
+    case ProgramAttribute::LinearConstraint:
         return "LinearConstraint";
-    case ProgramAttribute::kLinearEqualityConstraint:
+    case ProgramAttribute::LinearEqualityConstraint:
         return "LinearEqualityConstraint";
-    case ProgramAttribute::kLinearComplementarityConstraint:
+    case ProgramAttribute::LinearComplementarityConstraint:
         return "LinearComplementarityConstraint";
-    case ProgramAttribute::kLorentzConeConstraint:
+    case ProgramAttribute::LorentzConeConstraint:
         return "LorentzConeConstraint";
-    case ProgramAttribute::kRotatedLorentzConeConstraint:
+    case ProgramAttribute::RotatedLorentzConeConstraint:
         return "RotatedLorentzConeConstraint";
-    case ProgramAttribute::kPositiveSemidefiniteConstraint:
+    case ProgramAttribute::PositiveSemidefiniteConstraint:
         return "PositiveSemidefiniteConstraint";
-    case ProgramAttribute::kExponentialConeConstraint:
+    case ProgramAttribute::ExponentialConeConstraint:
         return "ExponentialConeConstraint";
-    case ProgramAttribute::kL2NormCost:
+    case ProgramAttribute::L2NormCost:
         return "L2NormCost";
-    case ProgramAttribute::kBinaryVariable:
+    case ProgramAttribute::BinaryVariable:
         return "BinaryVariable";
-    case ProgramAttribute::kCallback:
+    case ProgramAttribute::Callback:
         return "Callback";
     }
 }
@@ -129,33 +131,33 @@ std::ostream &operator<<(std::ostream &os, const ProgramAttributes &attrs) {
 
 std::string to_string(const ProgramType &program_type) {
     switch (program_type) {
-    case ProgramType::kLP:
+    case ProgramType::LP:
         return "linear programming";
-    case ProgramType::kQP:
+    case ProgramType::QP:
         return "quadratic programming";
-    case ProgramType::kSOCP:
+    case ProgramType::SOCP:
         return "second order cone programming";
-    case ProgramType::kSDP:
+    case ProgramType::SDP:
         return "semidefinite programming";
-    case ProgramType::kGP:
+    case ProgramType::GP:
         return "geometric programming";
-    case ProgramType::kCGP:
+    case ProgramType::CGP:
         return "conic geometric programming";
-    case ProgramType::kMILP:
+    case ProgramType::MILP:
         return "mixed-integer linear programming";
-    case ProgramType::kMIQP:
+    case ProgramType::MIQP:
         return "mixed-integer quadratic programming";
-    case ProgramType::kMISOCP:
+    case ProgramType::MISOCP:
         return "mixed-integer second order cone programming";
-    case ProgramType::kMISDP:
+    case ProgramType::MISDP:
         return "mixed-integer semidefinite programming";
-    case ProgramType::kQuadraticCostConicConstraint:
+    case ProgramType::QuadraticCostConicConstraint:
         return "conic-constrained quadratic programming";
-    case ProgramType::kNLP:
+    case ProgramType::NLP:
         return "nonlinear programming";
-    case ProgramType::kLCP:
+    case ProgramType::LCP:
         return "linear complementarity programming";
-    case ProgramType::kUnknown:
+    case ProgramType::Unknown:
         return "uncategorized mathematical programming type";
     }
 }
@@ -164,3 +166,4 @@ std::ostream &operator<<(std::ostream &os, const ProgramType &program_type) {
     os << to_string(program_type);
     return os;
 }
+} // namespace Vernon

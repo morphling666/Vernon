@@ -93,7 +93,7 @@ Binding<Constraint> MathematicalProgram::AddConstraint(const Binding<Constraint>
         if (!CheckBinding(binding)) {
             return binding;
         }
-        required_capabilities_.insert(ProgramAttribute::kGenericConstraint);
+        required_capabilities_.insert(Vernon::ProgramAttribute::GenericConstraint);
         generic_constraints_.push_back(binding);
         return generic_constraints_.back();
     }
@@ -123,7 +123,7 @@ Binding<BoundingBoxConstraint> MathematicalProgram::AddConstraint(const Binding<
     // return binding;
     //}
     assert(binding.evaluator()->num_outputs() == static_cast<int>(binding.GetNumElements()));
-    required_capabilities_.insert(ProgramAttribute::kLinearConstraint);
+    required_capabilities_.insert(Vernon::ProgramAttribute::LinearConstraint);
     bbox_constraints_.push_back(binding);
     return bbox_constraints_.back();
 }
@@ -153,7 +153,7 @@ Binding<LinearConstraint> MathematicalProgram::AddConstraint(const Binding<Linea
         if (!CheckBinding(binding)) {
             return binding;
         }
-        required_capabilities_.insert(ProgramAttribute::kLinearConstraint);
+        required_capabilities_.insert(Vernon::ProgramAttribute::LinearConstraint);
         linear_constraints_.push_back(binding);
         return linear_constraints_.back();
     }
@@ -163,7 +163,7 @@ Binding<LinearEqualityConstraint> MathematicalProgram::AddConstraint(const Bindi
     if (!CheckBinding(binding)) {
         return binding;
     }
-    required_capabilities_.insert(ProgramAttribute::kLinearEqualityConstraint);
+    required_capabilities_.insert(Vernon::ProgramAttribute::LinearEqualityConstraint);
     linear_equality_constraints_.push_back(binding);
     return linear_equality_constraints_.back();
 }
@@ -186,7 +186,7 @@ Binding<Cost> MathematicalProgram::AddCost(const Binding<Cost> &binding) {
         //    return AddCost(BindingDynamicCast<L2NormCost>(binding));
     } else {
         assert(CheckBinding(binding));
-        required_capabilities_.insert(ProgramAttribute::kGenericCost);
+        required_capabilities_.insert(Vernon::ProgramAttribute::GenericCost);
         generic_costs_.push_back(binding);
         return generic_costs_.back();
     }
@@ -194,7 +194,7 @@ Binding<Cost> MathematicalProgram::AddCost(const Binding<Cost> &binding) {
 
 Binding<LinearCost> MathematicalProgram::AddCost(const Binding<LinearCost> &binding) {
     assert(CheckBinding(binding));
-    required_capabilities_.insert(ProgramAttribute::kLinearCost);
+    required_capabilities_.insert(Vernon::ProgramAttribute::LinearCost);
     linear_costs_.push_back(binding);
     return linear_costs_.back();
 }
@@ -210,7 +210,7 @@ Binding<LinearCost> MathematicalProgram::AddLinearCost(const Eigen::Ref<const Ei
 
 Binding<QuadraticCost> MathematicalProgram::AddCost(const Binding<QuadraticCost> &binding) {
     assert(CheckBinding(binding));
-    required_capabilities_.insert(ProgramAttribute::kQuadraticCost);
+    required_capabilities_.insert(Vernon::ProgramAttribute::QuadraticCost);
     assert(binding.evaluator()->Q().rows() == static_cast<int>(binding.GetNumElements()) &&
            binding.evaluator()->b().rows() == static_cast<int>(binding.GetNumElements()));
     quadratic_costs_.push_back(binding);

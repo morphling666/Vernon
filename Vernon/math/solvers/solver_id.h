@@ -25,6 +25,7 @@ public:
 
     // Accessor for the name
     const std::string &name() const { return name_; }
+    int id() const { return id_; }
 
     // Equality operators
     friend bool operator==(const SolverId &lhs, const SolverId &rhs) { return lhs.id_ == rhs.id_; }
@@ -44,7 +45,7 @@ private:
     std::string name_;
 
     // Static unique ID generator
-    static int next_id_;
+    static inline int next_id_ = 0; // Inline definition (C++17+)
 
     // Grant access to std::hash
     friend struct std::hash<SolverId>;

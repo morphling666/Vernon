@@ -12,60 +12,28 @@
 // MapMap[SolverId][string] => T.
 template <typename T> using MapMap = std::unordered_map<SolverId, std::unordered_map<std::string, T>>;
 
-void SolverOptions::SetOption(const SolverId &solver_id, const std::string &solver_option, double option_value) {
-    solver_options_double_[solver_id][solver_option] = option_value;
+/** Sets a solver option (supports double, int, or string). */
+void SolverOptions::SetOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value) {
+    solver_options_[solver_id][solver_option] = std::move(option_value);
 }
 
-void SolverOptions::SetOption(const SolverId &solver_id, const std::string &solver_option, int option_value) {
-    solver_options_int_[solver_id][solver_option] = option_value;
-}
-
-void SolverOptions::SetOption(const SolverId &solver_id, const std::string &solver_option,
-                              const std::string &option_value) {
-    solver_options_str_[solver_id][solver_option] = option_value;
-}
-
-namespace {
-// If options has an entry for the given solver_id, returns a reference to the
-// mapped value.  Otherwise, returns a long-lived reference to an empty value.
-template <typename T>
-const std::unordered_map<std::string, T> &GetOptionsHelper(const SolverId &solver_id, const MapMap<T> &options) {
-    static const std::unordered_map<std::string, T> empty_map;
-    const auto iter = options.find(solver_id);
-    return (iter != options.end()) ? iter->second : empty_map;
-}
-} // namespace
-
-const std::unordered_map<std::string, double> &SolverOptions::GetOptionsDouble(const SolverId &solver_id) const {
-    return GetOptionsHelper(solver_id, solver_options_double_);
-}
-
-const std::unordered_map<std::string, int> &SolverOptions::GetOptionsInt(const SolverId &solver_id) const {
-    return GetOptionsHelper(solver_id, solver_options_int_);
-}
-
-const std::unordered_map<std::string, std::string> &SolverOptions::GetOptionsStr(const SolverId &solver_id) const {
-    return GetOptionsHelper(solver_id, solver_options_str_);
+/** Retrieves all options for a given solver. */
+const std::unordered_map<std::string, SolverOptions::OptionValue> &
+SolverOptions::GetOptions(const SolverId &solver_id) const {
+    static const std::unordered_map<std::string, SolverOptions::OptionValue> empty_map;
+    auto it = solver_options_.find(solver_id);
+    return (it != solver_options_.end()) ? it->second : empty_map;
 }
 
 std::unordered_set<SolverId> SolverOptions::GetSolverIds() const {
     std::unordered_set<SolverId> result;
-    for (const auto &pair : solver_options_double_) {
-        result.insert(pair.first);
-    }
-    for (const auto &pair : solver_options_int_) {
-        result.insert(pair.first);
-    }
-    for (const auto &pair : solver_options_str_) {
+    for (const auto &pair : solver_options_) {
         result.insert(pair.first);
     }
     return result;
 }
 
-bool SolverOptions::operator==(const SolverOptions &other) const {
-    return solver_options_double_ == other.solver_options_double_ && solver_options_int_ == other.solver_options_int_ &&
-           solver_options_str_ == other.solver_options_str_;
-}
+bool SolverOptions::operator==(const SolverOptions &other) const { return solver_options_ == other.solver_options_; }
 
 bool SolverOptions::operator!=(const SolverOptions &other) const { return !(*this == other); }
 
@@ -80,11 +48,7 @@ template <typename T> void MergeHelper(const MapMap<T> &other, MapMap<T> *self) 
     }
 }
 
-void SolverOptions::Merge(const SolverOptions &other) {
-    MergeHelper(other.solver_options_double_, &solver_options_double_);
-    MergeHelper(other.solver_options_int_, &solver_options_int_);
-    MergeHelper(other.solver_options_str_, &solver_options_str_);
-}
+void SolverOptions::Merge(const SolverOptions &other) { MergeHelper(other.solver_options_, &solver_options_); }
 
 namespace {
 // Check if all the keys in key_value pair key_vals is a subset of
@@ -103,47 +67,52 @@ void CheckOptionKeysForSolverHelper(const std::unordered_map<std::string, T> &ke
 } // namespace
 
 void SolverOptions::CheckOptionKeysForSolver(const SolverId &solver_id,
-                                             const std::unordered_set<std::string> &double_keys,
-                                             const std::unordered_set<std::string> &int_keys,
-                                             const std::unordered_set<std::string> &str_keys) const {
-    CheckOptionKeysForSolverHelper(GetOptionsDouble(solver_id), double_keys, solver_id.name());
-    CheckOptionKeysForSolverHelper(GetOptionsInt(solver_id), int_keys, solver_id.name());
-    CheckOptionKeysForSolverHelper(GetOptionsStr(solver_id), str_keys, solver_id.name());
+                                             const std::unordered_set<std::string> &keys) const {
+    CheckOptionKeysForSolverHelper(GetOptions(solver_id), keys, solver_id.name());
 }
 
-std::string to_string(const SolverOptions &x) {
-    std::ostringstream result;
-    result << x;
-    return result.str();
-}
+// std::string to_string(const SolverOptions &x) {
+//    std::ostringstream result;
+//    result << x;
+//    return result.str();
+//}
 
-template <typename T>
-void Summarize(const SolverId &id, const std::unordered_map<std::string, T> &keyvals,
-               std::map<std::string, std::string> *pairs) {
-    for (const auto &keyval : keyvals) {
-        std::ostringstream key_stream;
-        key_stream << id.name() << ":" << keyval.first;
-        (*pairs)[key_stream.str()] = std::to_string(keyval.second);
-    }
-}
+//** Converts a variant value (double, int, string) to a string correctly */
+// std::string ToString(const SolverOptions::OptionValue &value) {
+//    return std::visit([](const auto &v) -> std::string {
+//        using T = std::decay_t<decltype(v)>;
+//        if constexpr (std::is_same_v<T, std::string>) {
+//            return v;  // If it's already a string, return it directly
+//        } else {
+//            return std::to_string(v);  // Convert int/double to string
+//        }
+//    }, value);
+//}
 
-std::ostream &operator<<(std::ostream &os, const SolverOptions &x) {
-    os << "{SolverOptions";
-    const auto &ids = x.GetSolverIds();
-    if (ids.empty()) {
-        os << " empty";
-    } else {
-        // Map keyed on "solver_name:option_key" so our output is deterministic.
-        std::map<std::string, std::string> pairs;
-        for (const auto &id : ids) {
-            Summarize(id, x.GetOptionsDouble(id), &pairs);
-            Summarize(id, x.GetOptionsInt(id), &pairs);
-            // Summarize(id, x.GetOptionsStr(id), &pairs);
-        }
-        for (const auto &pair : pairs) {
-            os << ", " << pair.first << "=" << pair.second;
-        }
-    }
-    os << "}";
-    return os;
-}
+// void Summarize(const SolverId &id, const std::unordered_map<std::string, SolverOptions::OptionValue> &keyvals,
+//               std::map<std::string, std::string> *pairs) {
+//    for (const auto &keyval : keyvals) {
+//        std::ostringstream key_stream;
+//        key_stream << id.name() << ":" << keyval.first;
+//        (*pairs)[key_stream.str()] = ToString(keyval.second);
+//    }
+//}
+//
+// std::ostream &operator<<(std::ostream &os, const SolverOptions &x) {
+//    os << "{SolverOptions";
+//    const auto &ids = x.GetSolverIds();
+//    if (ids.empty()) {
+//        os << " empty";
+//    } else {
+//        // Map keyed on "solver_name:option_key" so our output is deterministic.
+//        std::map<std::string, std::string> pairs;
+//        for (const auto &id : ids) {
+//            Summarize(id, x.GetOptions(id), &pairs);
+//        }
+//        for (const auto &pair : pairs) {
+//            os << ", " << pair.first << "=" << pair.second;
+//        }
+//    }
+//    os << "}";
+//    return os;
+//}
