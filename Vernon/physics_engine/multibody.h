@@ -4,7 +4,7 @@
 
 #include "constraint.h"
 #include "kinematics/skeleton.h"
-//#include "math/symbolic/expression.h"
+#include "math/symbolic/expression.h"
 #include "robotics/controller/pid_controller.h"
 #include "spatial_algebra.hpp"
 
@@ -207,5 +207,5 @@ using AutoDiffSpatialMatrixd = SpatialMatrix<Eigen::AutoDiffScalar<Eigen::Vector
 
 extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<double>;
 extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
-// extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Vernon::Symbolic::Expression>;
+extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Vernon::Symbolic::Expression>;
 #endif

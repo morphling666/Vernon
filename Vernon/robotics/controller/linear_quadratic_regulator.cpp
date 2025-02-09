@@ -484,13 +484,15 @@ template <typename T>
 Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::Ref<const Eigen::MatrixXd> &R) {
-    int n = B.rows(), m = B.cols();
+    Eigen::Index n = B.rows();
+    Eigen::Index m = B.cols();
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(Q);
     Eigen::LLT<Eigen::MatrixXd> R_cholesky(R);
     check_stabilizable(A, B);
     check_detectable(A, Q);
 
-    Eigen::MatrixXd M(2 * n, 2 * n), L(2 * n, 2 * n);
+    Eigen::MatrixXd M(2 * n, 2 * n);
+    Eigen::MatrixXd L(2 * n, 2 * n);
     M << A, Eigen::MatrixXd::Zero(n, n), -Q, Eigen::MatrixXd::Identity(n, n);
     L << Eigen::MatrixXd::Identity(n, n), B * R.inverse() * B.transpose(), Eigen::MatrixXd::Zero(n, n), A.transpose();
 
@@ -499,20 +501,24 @@ Eigen::MatrixXd LinearQuadraticRegulator<T>::DiscreteAlgebraicRiccatiEquation(
     // where Q and Z are real orthogonal matrixes
     // T is upper-triangular matrix, and S is upper quasi-triangular matrix
     Eigen::RealQZ<Eigen::MatrixXd> qz(2 * n);
-    qz.compute(M, L); // M = Q S Z,  L = Q T Z (Q and Z computed by Eigen package
-                      // are adjoints of Q and Z above)
-    Eigen::MatrixXd S = qz.matrixS(), T = qz.matrixT(), Z = qz.matrixZ().adjoint();
+    qz.compute(M, L);
+    // M = Q S Z,  L = Q T Z (Q and Z computed by Eigen package
+    // are adjoints of Q and Z above)
+    Eigen::MatrixXd matrix_S = qz.matrixS();
+    Eigen::MatrixXd matrix_T = qz.matrixT();
+    Eigen::MatrixXd matrix_Z = qz.matrixZ().adjoint();
 
     // Reorder the generalized eigenvalues of (S,T).
     Eigen::MatrixXd Z2 = Eigen::MatrixXd::Identity(2 * n, 2 * n);
-    reorder_eigen(S, T, Z2);
-    Z = (Z * Z2).eval();
+    reorder_eigen(matrix_S, matrix_T, Z2);
+    matrix_Z = (matrix_Z * Z2).eval();
 
     // The first n columns of Z is ( U1 ) .
     //                             ( U2 )
     //            -1
     // X = U2 * U1   is a solution of the discrete time Riccati equation.
-    Eigen::MatrixXd U1 = Z.block(0, 0, n, n), U2 = Z.block(n, 0, n, n);
+    Eigen::MatrixXd U1 = matrix_Z.block(0, 0, n, n);
+    Eigen::MatrixXd U2 = matrix_Z.block(n, 0, n, n);
     Eigen::MatrixXd X = U2 * U1.inverse();
     X = (X + X.adjoint().eval()) / 2.0;
     return X;
@@ -546,7 +552,8 @@ template <typename T>
 Eigen::MatrixXd LinearQuadraticRegulator<T>::ContinuousAlgebraicRiccatiEquation(
     const Eigen::Ref<const Eigen::MatrixXd> &A, const Eigen::Ref<const Eigen::MatrixXd> &B,
     const Eigen::Ref<const Eigen::MatrixXd> &Q, const Eigen::LLT<Eigen::MatrixXd> &R_cholesky) {
-    const Eigen::Index n = B.rows(), m = B.cols();
+    const Eigen::Index n = B.rows();
+    const Eigen::Index m = B.cols();
 
     Eigen::MatrixXd H(2 * n, 2 * n);
 
