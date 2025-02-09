@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.5)
+
+project(math)
+
+set(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTOMOC OFF)
+set(CMAKE_AUTORCC OFF)
+
+file(GLOB BASE_SOURCE *.cpp)
+file(GLOB SOLVERS_SOURCE solvers/*.cpp)
+file(GLOB SYMBOLIC_SOURCE symbolic/*.cpp)
+
+set(MATH_SOURCE ${BASE_SOURCE} ${SOLVERS_SOURCE} ${SYMBOLIC_SOURCE} PARENT_SCOPE)

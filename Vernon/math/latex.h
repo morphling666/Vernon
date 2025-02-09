@@ -1,4 +1,4 @@
-#include "symbolic.h"
+#include "symbolic/symbolic.h"
 
 #include <fstream>
 
