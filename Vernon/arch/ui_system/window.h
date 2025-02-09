@@ -51,18 +51,14 @@ public:
     GLFWwindow *window() { return _window; }
     std::string glslVersion() const { return glsl_version; }
     void initCallback();
-    GLuint framebufferID() const { return 0; }
-    void begin() override;
     void updateElementPos() override;
     void updateElementSize() override;
-    void setViewPort(const ViewPort &view_port) { _view_port = view_port; }
-    ViewPort &getViewPort() { return _view_port; }
-    void drawOnViewPort();
-    void render();
+
+    void begin() override;
     void end() override {}
     void destroy() override;
     bool shouldClose();
-    std::function<void()> render_callback;
+
     // int key, int scancode, int action, int mode
     std::function<void(const KeyboardEvent &)> key_callback;
     // int button, int action, int mods
@@ -71,8 +67,6 @@ public:
     std::function<void(const WheelEvent &)> scroll_callback;
 
 protected:
-    void defaultRender();
-    ViewPort _view_port;
     std::shared_ptr<OpenGLContext> _context;
     GLFWwindow *_window;
     std::string glsl_version;

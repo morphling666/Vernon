@@ -26,7 +26,8 @@
 #define GLFW_INCLUDE_GLCOREARB
 #include <GLFW/glfw3.h> // Will drag system OpenGL headers
 #endif
-
+#include <optional>
+#include <unordered_map>
 namespace Vernon {
 
 #ifdef USE_QT_BACKEDN
@@ -192,8 +193,35 @@ protected:
 
 #endif
 
+struct OpenGLVersionInfo {
+    int gl_version;
+    int glsl_version;
+    int major;
+    int minor;
+};
+
 class OpenGLBackend {
 public:
+    static std::optional<OpenGLVersionInfo> getOpenGLVersionInfo() {
+        std::unordered_map<int, int> glsl_version_map = {
+            {200, 110}, {210, 120}, {300, 130}, {310, 140}, {320, 150}
+            // From 330 gl version is equal to glsl version
+        };
+        GLint major = 0;
+        GLint minor = 0;
+        glGetIntegerv(GL_MAJOR_VERSION, &major);
+        glGetIntegerv(GL_MINOR_VERSION, &minor);
+
+        int gl_version = major * 100 + minor * 10;
+        int glsl_version = gl_version;
+        if (glsl_version_map.count(gl_version)) {
+            glsl_version = glsl_version_map[gl_version];
+        } else if (gl_version < 330) {
+            // did not match any version, error occur
+            return std::nullopt;
+        }
+        return OpenGLVersionInfo{gl_version, glsl_version, major, minor};
+    }
     static OpenGLBackend &instance() {
         static OpenGLBackend backend;
         return backend;

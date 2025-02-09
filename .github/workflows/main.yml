@@ -4,8 +4,8 @@ on:
   push:
     branches:
       - master  # Trigger on push to the main branch; change to your branch if needed.
-      - code_refactor
-      - bmesh
+      # - code_refactor
+      # - bmesh
 
 jobs:
   # linux adaption has not prepare
