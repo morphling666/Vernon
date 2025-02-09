@@ -5,23 +5,23 @@
 
 std::string to_string(SolutionResult solution_result) {
     switch (solution_result) {
-    case SolutionResult::kSolutionFound:
+    case SolutionResult::SolutionFound:
         return "SolutionFound";
-    case SolutionResult::kInvalidInput:
+    case SolutionResult::InvalidInput:
         return "InvalidInput";
-    case SolutionResult::kInfeasibleConstraints:
+    case SolutionResult::InfeasibleConstraints:
         return "InfeasibleConstraints";
-    case SolutionResult::kUnbounded:
+    case SolutionResult::Unbounded:
         return "Unbounded";
-    case SolutionResult::kInfeasibleOrUnbounded:
+    case SolutionResult::InfeasibleOrUnbounded:
         return "InfeasibleOrUnbounded";
-    case SolutionResult::kIterationLimit:
+    case SolutionResult::IterationLimit:
         return "IterationLimit";
-    case SolutionResult::kSolverSpecificError:
+    case SolutionResult::SolverSpecificError:
         return "SolverSpecificError";
-    case SolutionResult::kDualInfeasible:
+    case SolutionResult::DualInfeasible:
         return "DualInfeasible";
-    case SolutionResult::kSolutionResultNotSet:
+    case SolutionResult::SolutionResultNotSet:
         return "SolutionResultNotSet";
     }
     // The following lines should not be reached, we add this line due to a defect
@@ -36,17 +36,17 @@ SolverId UnknownId() {
 
 // MathematicalProgramResult::MathematicalProgramResult()
 //        : decision_variable_index_{},
-//          solution_result_{SolutionResult::kSolutionResultNotSet},
+//          solution_result_{SolutionResult::SolutionResultNotSet},
 //          x_val_{0},
 //          optimal_cost_{NAN},
 //          solver_id_{UnknownId()},
 //          solver_details_{nullptr} {}
 
 MathematicalProgramResult::MathematicalProgramResult()
-    : decision_variable_index_{}, solution_result_{SolutionResult::kSolutionResultNotSet}, x_val_{0},
-      optimal_cost_{NAN}, solver_id_{UnknownId()} {}
+    : decision_variable_index_{}, solution_result_{SolutionResult::SolutionResultNotSet}, x_val_{0}, optimal_cost_{NAN},
+      solver_id_{UnknownId()} {}
 
-bool MathematicalProgramResult::is_success() const { return solution_result_ == SolutionResult::kSolutionFound; }
+bool MathematicalProgramResult::is_success() const { return solution_result_ == SolutionResult::SolutionFound; }
 
 void MathematicalProgramResult::set_x_val(const Eigen::VectorXd &x_val) {
     // DRAKE_DEMAND(decision_variable_index_.has_value());

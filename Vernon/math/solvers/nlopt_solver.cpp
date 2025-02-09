@@ -450,7 +450,7 @@ void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd
     opt.set_xtol_abs(parsed_options.xtol_abs);
     opt.set_maxeval(parsed_options.max_eval);
 
-    result->set_solution_result(SolutionResult::kSolutionFound);
+    result->set_solution_result(SolutionResult::SolutionFound);
 
     // NloptSolverDetails& solver_details =
     //        result->SetSolverDetailsType<NloptSolverDetails>();
@@ -468,7 +468,7 @@ void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd
         switch (nlopt_result) {
         case nlopt::SUCCESS:
         case nlopt::STOPVAL_REACHED: {
-            result->set_solution_result(SolutionResult::kSolutionFound);
+            result->set_solution_result(SolutionResult::SolutionFound);
             break;
         }
         case nlopt::FTOL_REACHED:
@@ -488,47 +488,47 @@ void NloptSolver::DoSolve(const MathematicalProgram &prog, const Eigen::VectorXd
             // constraint_test(prog.rotated_lorentz_cone_constraints());
 
             if (!all_constraints_satisfied) {
-                result->set_solution_result(SolutionResult::kInfeasibleConstraints);
+                result->set_solution_result(SolutionResult::InfeasibleConstraints);
             }
             break;
         }
         case nlopt::MAXTIME_REACHED:
         case nlopt::MAXEVAL_REACHED: {
-            result->set_solution_result(SolutionResult::kIterationLimit);
+            result->set_solution_result(SolutionResult::IterationLimit);
             break;
         }
         case nlopt::INVALID_ARGS: {
-            result->set_solution_result(SolutionResult::kInvalidInput);
+            result->set_solution_result(SolutionResult::InvalidInput);
             break;
         }
         case nlopt::ROUNDOFF_LIMITED: {
             if (minf < kUnboundedTol) {
-                result->set_solution_result(SolutionResult::kUnbounded);
+                result->set_solution_result(SolutionResult::Unbounded);
                 minf = -std::numeric_limits<double>::infinity();
             } else {
-                result->set_solution_result(SolutionResult::kSolverSpecificError);
+                result->set_solution_result(SolutionResult::SolverSpecificError);
             }
             break;
         }
         default: {
-            result->set_solution_result(SolutionResult::kSolverSpecificError);
+            result->set_solution_result(SolutionResult::SolverSpecificError);
         }
         }
     } catch (std::invalid_argument &) {
-        result->set_solution_result(SolutionResult::kInvalidInput);
+        result->set_solution_result(SolutionResult::InvalidInput);
     } catch (std::bad_alloc &) {
-        result->set_solution_result(SolutionResult::kSolverSpecificError);
+        result->set_solution_result(SolutionResult::SolverSpecificError);
     } catch (nlopt::roundoff_limited &) {
         if (minf < kUnboundedTol) {
-            result->set_solution_result(SolutionResult::kUnbounded);
-            minf = MathematicalProgram::kUnboundedCost;
+            result->set_solution_result(SolutionResult::Unbounded);
+            minf = MathematicalProgram::UnboundedCost;
         } else {
-            result->set_solution_result(SolutionResult::kSolverSpecificError);
+            result->set_solution_result(SolutionResult::SolverSpecificError);
         }
     } catch (nlopt::forced_stop &) {
-        result->set_solution_result(SolutionResult::kSolverSpecificError);
+        result->set_solution_result(SolutionResult::SolverSpecificError);
     } catch (std::runtime_error &) {
-        result->set_solution_result(SolutionResult::kSolverSpecificError);
+        result->set_solution_result(SolutionResult::SolverSpecificError);
     }
 
     result->set_optimal_cost(minf);

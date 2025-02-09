@@ -92,7 +92,7 @@ public:
     /// The optimal cost is +∞ when the problem is globally infeasible.
     static constexpr double kGlobalInfeasibleCost = std::numeric_limits<double>::infinity();
     /// The optimal cost is -∞ when the problem is unbounded.
-    static constexpr double kUnboundedCost = -std::numeric_limits<double>::infinity();
+    static constexpr double UnboundedCost = -std::numeric_limits<double>::infinity();
 
     /**
      * Adds continuous variables, appending them to an internal vector of any

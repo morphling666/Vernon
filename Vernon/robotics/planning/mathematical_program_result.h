@@ -24,27 +24,27 @@
 
 enum SolutionResult {
     /** Found the optimal solution. */
-    kSolutionFound = 0,
+    SolutionFound = 0,
     /** Invalid input. */
-    kInvalidInput = -1,
+    InvalidInput = -1,
     /** The primal is infeasible. */
-    kInfeasibleConstraints = -2,
+    InfeasibleConstraints = -2,
     /** The primal is unbounded. */
-    kUnbounded = -3,
+    Unbounded = -3,
     /** Solver-specific error. (Try
     MathematicalProgramResult::get_solver_details() or enabling verbose solver
     output.) */
-    kSolverSpecificError = -4,
+    SolverSpecificError = -4,
     /** The primal is either infeasible or unbounded. */
-    kInfeasibleOrUnbounded = -5,
+    InfeasibleOrUnbounded = -5,
     /** Reaches the iteration limits. */
-    kIterationLimit = -6,
+    IterationLimit = -6,
     /** Dual problem is infeasible. In this case we cannot infer the status of the
     primal problem. */
-    kDualInfeasible = -7,
+    DualInfeasible = -7,
     /** The initial (invalid) solution result. This value should be overwritten by
     the solver during Solve(). */
-    kSolutionResultNotSet = -8
+    SolutionResultNotSet = -8
 };
 
 std::string to_string(SolutionResult solution_result);

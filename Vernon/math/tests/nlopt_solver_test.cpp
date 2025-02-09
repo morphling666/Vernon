@@ -10,7 +10,7 @@
 using namespace Vernon;
 
 GTEST_TEST(NloptSolverTest, SetAlgorithm) {
-    Symbolic::SymbolicEnv::initialize();
+    Vernon::Symbolic::SymbolicEnv::initialize();
     {
         MathematicalProgram prog;
         auto x = prog.NewContinuousVariables<2>();
@@ -26,7 +26,7 @@ GTEST_TEST(NloptSolverTest, SetAlgorithm) {
         // EXPECT_DEATH_IF_SUPPORTED(solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options),
         //                          "Unknown NLopt algorithm FOO_BAR");
     }
-    Symbolic::SymbolicEnv::finalize();
+    Vernon::Symbolic::SymbolicEnv::finalize();
 }
 
 // TEST_F(QuadraticEqualityConstrainedProgram1, Test) {
