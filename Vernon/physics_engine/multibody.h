@@ -4,6 +4,7 @@
 
 #include "constraint.h"
 #include "kinematics/skeleton.h"
+#include "math/symbolic/expression.h"
 #include "robotics/controller/pid_controller.h"
 #include "spatial_algebra.hpp"
 
@@ -166,9 +167,12 @@ protected:
     std::vector<Eigen::MatrixX<T>> Jacobi;
 };
 
+using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
+
 class MultiBody : public MultibodyMinimalCoordinates<double>, public PhysicsMaterial {
 public:
     MultiBody(Kinematics::Skeleton *skeleton = nullptr);
+    int degreeOfFreedom() const { return _skeleton->degreeOfFreedom(); }
     void step(double delta_t) override;
     void reset() override;
     void updateConfiguration(const Eigen::VectorXd &q_dot, const Eigen::VectorXd &q);
@@ -177,12 +181,12 @@ public:
     std::pair<Eigen::VectorXd, Eigen::VectorXd> integration(const Eigen::VectorXd &q, const Eigen::VectorXd &gv,
                                                             const Eigen::VectorXd &delta_gv, double delta_t) const;
     void updateCurrentState() override;
+    std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> linearize();
 
 protected:
     void recursiveResetFrame(Utils::Transform3f *obj);
+    std::unique_ptr<MultiBodyAutoDiff> multibody_autodiff;
 };
-
-using MultiBodyAutoDiff = MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
 
 using AutoDiffScalarXd = Eigen::AutoDiffScalar<Eigen::VectorXd>;
 using AutoDiffVectord = Eigen::VectorX<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
@@ -197,5 +201,5 @@ using AutoDiffSpatialMatrixd = SpatialMatrix<Eigen::AutoDiffScalar<Eigen::Vector
 
 extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<double>;
 extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
-
+extern template class Vernon::PhysicsEngine::MultibodyMinimalCoordinates<Vernon::Symbolic::Expression>;
 #endif

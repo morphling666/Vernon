@@ -1,6 +1,6 @@
 #include "logger/logger.h"
 
-#include <eigen3/Eigen/Eigen>
+#include <Eigen/Eigen>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -8,13 +8,13 @@ using namespace Vernon;
 
 enum DataType { FP16, FP32 };
 
-inline constexpr double operator""_MB(long double value) { return value * (1<<20); }
+inline constexpr double operator""_MB(long double value) { return value * (1 << 20); }
 
-inline constexpr double operator""_MB(unsigned long long value) { return value * (1<<20); }
+inline constexpr double operator""_MB(unsigned long long value) { return value * (1 << 20); }
 
-inline constexpr double operator""_KB(long double value) { return value * (1<<10); }
+inline constexpr double operator""_KB(long double value) { return value * (1 << 10); }
 
-inline constexpr double operator""_KB(unsigned long long value) { return value * (1<<10); }
+inline constexpr double operator""_KB(unsigned long long value) { return value * (1 << 10); }
 
 inline std::unordered_map<DataType, int> data_bytes = {{FP16, 2}, {FP32, 4}};
 
@@ -163,7 +163,8 @@ struct CacheBlockInfo {
 class CacheModel {
 public:
     CacheModel(Capacity capacity, double dirty_threshold)
-        : _monitor(nullptr), _time_stamp(0), _dirty_bytes(0), _cur_bytes(0), _dirty_threshold(dirty_threshold), _capacity(capacity) {}
+        : _monitor(nullptr), _time_stamp(0), _dirty_bytes(0), _cur_bytes(0), _dirty_threshold(dirty_threshold),
+          _capacity(capacity) {}
     void set_monitor(CacheMonitor *monitor) { _monitor = monitor; }
     void allocate_tensor(const TensorBlock &tensor, double hit_bytes) {
         tensor_map[tensor.name] = tensor;
@@ -217,7 +218,9 @@ public:
             read_miss += (1.0 - cache_block.weight) * extent_bytes;
             read_hit += cache_block.weight * extent_bytes;
             size_t cache_full_bytes = cache_block.tensor_bytes();
-            cache_block.weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) / cache_full_bytes;
+            cache_block.weight =
+                static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) /
+                cache_full_bytes;
             cache_block.time_stamp += 1;
         }
         _cur_bytes += read_miss;
@@ -247,7 +250,9 @@ public:
             read_miss += (1.0 - cache_block.weight) * extent_bytes;
             read_hit += cache_block.weight * extent_bytes;
             size_t cache_full_bytes = cache_block.tensor_bytes();
-            cache_block.weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) / cache_full_bytes;
+            cache_block.weight =
+                static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) /
+                cache_full_bytes;
             cache_block.time_stamp += 1;
         }
         _cur_bytes += read_miss;
@@ -294,8 +299,12 @@ public:
             write_miss += (1.0 - cache_block.weight) * extent_bytes;
             write_hit += cache_block.weight * extent_bytes;
             size_t cache_full_bytes = cache_block.tensor_bytes();
-            cache_block.weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) / cache_full_bytes;
-            cache_block.dirty_weight = static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.dirty_weight + extent_bytes) / cache_full_bytes;
+            cache_block.weight =
+                static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.weight + extent_bytes) /
+                cache_full_bytes;
+            cache_block.dirty_weight =
+                static_cast<double>((cache_full_bytes - extent_bytes) * cache_block.dirty_weight + extent_bytes) /
+                cache_full_bytes;
             cache_block.time_stamp += 1;
         }
 
@@ -333,7 +342,8 @@ public:
         for (auto &layer_tensor : tensor_in_cache) {
             Utils::println("tensor name={}", layer_tensor.first);
             for (auto &tensor : layer_tensor.second) {
-                Utils::println("cache weight={}, dirty weight={}, ts={}", tensor.weight, tensor.dirty_weight, tensor.time_stamp);
+                Utils::println("cache weight={}, dirty weight={}, ts={}", tensor.weight, tensor.dirty_weight,
+                               tensor.time_stamp);
                 Utils::println("cache shape={}", tensor.shape);
                 Utils::println("cache coord={}", tensor.coord);
             }
@@ -388,7 +398,8 @@ protected:
                 double evict_bytes = _cur_bytes - _capacity;
                 cache_block.weight = (bytes - evict_bytes) / cache_block.tensor_bytes();
                 _dirty_bytes -= cache_block.dirty_weight * evict_bytes;
-                cache_block.dirty_weight = (block_dirty_bytes - cache_block.dirty_weight * evict_bytes) / cache_block.tensor_bytes();
+                cache_block.dirty_weight =
+                    (block_dirty_bytes - cache_block.dirty_weight * evict_bytes) / cache_block.tensor_bytes();
                 _cur_bytes = _capacity;
                 // Utils::println("2 cur_bytes={}, weight={}", _cur_bytes, cache_block.weight);
             }
@@ -404,7 +415,7 @@ protected:
                 // remove cache block when not enough
                 dirty_pos.erase(block_info);
                 dirty_list.pop_back();
-               if (lru_pos.count(block_info)) {
+                if (lru_pos.count(block_info)) {
                     auto pos = lru_pos[block_info];
                     lru_list.erase(pos);
                     lru_pos.erase(block_info);
@@ -422,6 +433,7 @@ protected:
             }
         }
     }
+
 private:
     // <tensor name, std::vector<CacheBlock>>
     std::unordered_map<std::string, std::vector<CacheBlock>> tensor_in_cache;

@@ -58,12 +58,13 @@ include(cmake/VcpkgEnv.cmake)
 include_eigen()
 include_glfw()
 include_gtest()
-# include_json()
 include_tinyxml2()
 
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(NLopt CONFIG REQUIRED)
+find_package(pybind11 REQUIRED)
 # find_package(GTest CONFIG REQUIRED)
 # find_package(glfw3 CONFIG REQUIRED)
 # find_package(Eigen3 REQUIRED)
@@ -80,22 +81,13 @@ include_directories(${tinyxml2_SOURCE_DIR})
 include_directories(${OpenCV_INCLUDE_DIRS})
 
 if (WIN32)
-
+    # MSVC build need bigobj
     string(APPEND CMAKE_CXX_FLAGS " /bigobj")
-    # include_directories(${glew_SOURCE_DIR})
+    # windows need OpenGL and GLEW
     find_package(OpenGL REQUIRED)
     find_package(GLEW REQUIRED)
-    # include_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\include)
-    # link_directories(C:\\Users\\12825\\vcpkg\\installed\\x64-windows\\lib)
-    # include_directories(.\\vcpkg\\installed\\x64-windows\\include)
-    # link_directories(.\\vcpkg\\installed\\x64-windows\\lib)
-    # include_directories(${OPENGL_INCLUDE_DIR})
-    # include_directories(${GLEW_INCLUDE_DIRS})
+
 elseif(APPLE)
-    # include_directories(/usr/local/Cellar/jsoncpp/1.9.6/include)
-    # include_directories(/usr/local/Cellar/tinyxml2/10.0.0/include)
-    # link_directories(/usr/local/Cellar/jsoncpp/1.9.6/lib)
-    # link_directories(/usr/local/Cellar/tinyxml2/10.0.0/lib)
 
     find_library(OpenGLLIB OpenGL)
     find_library(CocoaLIB Cocoa)
@@ -103,16 +95,12 @@ elseif(APPLE)
     find_library(CoreVideoLIB CoreVideo)
 endif()
 
-# find_package(Python3 REQUIRED)
-# set(pybind11_DIR /usr/local/lib/python3.11/site-packages/pybind11/share/cmake/pybind11)
-# find_package(pybind11 REQUIRED)
-# find_package(pybind11 REQUIRED HINTS "${Python3_SITELIB}")
-
 add_subdirectory(Vernon/geometry)
 add_subdirectory(Vernon/physics_engine)
 add_subdirectory(Vernon/robotics)
 add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/arch)
+add_subdirectory(Vernon/math)
 add_subdirectory(Vernon/wrapper)
 add_subdirectory(Vernon/external)
 
@@ -124,8 +112,8 @@ if (WIN32)
     # generate_export_header(VCore)
     # generate static lib on windows now
     # TODO: modify code to support dynamic lib
-    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
+    add_library(VCore STATIC ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS} ${OPENGL_LIBRARIES} GLEW::GLEW glfw
     )
 
     message("${OPENGL_LIBRARIES}")
@@ -137,8 +125,8 @@ if (WIN32)
        VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
     )
 elseif(APPLE)
-    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${PHYSICS_SOURCE})
-    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json tinyxml2 ${OpenCV_LIBS}
+    add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
+    target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS}
                 ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB} ${CoreVideoLIB} glfw
     )
 
@@ -178,7 +166,8 @@ add_subdirectory(Vernon/physics_engine/tests)
 add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
+add_subdirectory(Vernon/math/tests)
 
 # create tests target for Makefile
 add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests
-    LoggerUnitTests ArchUnitTests GeometryUnitTests PhysicsUnitTests RoboticsUnitTests SceneUnitTests)
+    LoggerUnitTests ArchUnitTests GeometryUnitTests PhysicsUnitTests RoboticsUnitTests SceneUnitTests MathUnitTests)

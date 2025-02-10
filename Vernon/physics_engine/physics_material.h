@@ -18,7 +18,6 @@ class PhysicsMaterial {
 public:
     PhysicsMaterial(PhysicsMaterialType type);
     PhysicsMaterialType type() const;
-
     virtual void prepare() {}
 
     virtual void reset() {}
