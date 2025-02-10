@@ -2,7 +2,7 @@
 #define TRANSFORM_HPP
 
 #include "macro.h"
-#include "utils/tree_system.hpp"
+#include "tree_system.hpp"
 #include <Eigen/Eigen>
 
 namespace Vernon {

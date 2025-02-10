@@ -125,7 +125,6 @@ public:
     std::vector<float> &getLightCoeff() { return light_coeff; }
     /// \brief generate LOD for current scene
     void genLOD(int level);
-
     template <typename IntersectionType> void rayIntersect(const Geometry::Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<Geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");

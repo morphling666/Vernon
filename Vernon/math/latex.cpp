@@ -7,7 +7,6 @@ Latex::Latex(const std::string &filename) : stream(filename) {}
 
 std::ofstream &Latex::operator<<(const Expression &e) {
     stream << e.toLatex();
-    std::cout << e.toLatex() << std::endl;
     return stream;
 }
 

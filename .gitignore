@@ -19,3 +19,10 @@ release
 *.plist
 *.lock
 .vs
+applications/robot_simulator/imgui.ini
+scripts/source_file.yaml
+.idea
+cmake-build-release-visual-studio
+cmake-build-debug-visual-studio
+cmake-build-debug
+cmake-build-release

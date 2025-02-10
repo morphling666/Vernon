@@ -76,7 +76,6 @@
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/thread_pool.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/perlin.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/kdtree.cpp
-- /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/transform_newtest.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/rec_base_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/eigen_test.cpp
 - /Users/yuanxinyu/Vernon/scripts/../Vernon/utils/tests/copy_on_write_test.cpp

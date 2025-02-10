@@ -170,11 +170,15 @@ void SimulationSystem::fixedUpdate() {
     }
 }
 
-void SimulationSystem::update() {
-    // if (sim) {
-    //     sim->update();
-    // }
+void SimulationSystem::controllerUpdate() {
+    // todo: select different controller update here
+    for (const auto &[key, value] : _controller) {
+        assert(value);
+        value->step();
+    }
 }
+
+void SimulationSystem::update() {}
 
 RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
     // imgui ini config setup
