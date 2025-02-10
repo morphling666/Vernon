@@ -42,7 +42,7 @@ void main()
     outNormal = mat3(transpose(inverse(model))) * inNormal;
     outPos = vec4(model * skinMatrix * vec4(aPos, 1.0)).xyz;
     texCoord = inTex;
-    ShadowCoord = lightMVP * vec4(aPos, 1.0);
+    ShadowCoord = lightMVP * model * vec4(aPos, 1.0);
     // outLa = inLa;
     outLa = vec3(1.0);
 }

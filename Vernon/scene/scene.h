@@ -1,7 +1,7 @@
 #ifndef SCENE_H
 #define SCENE_H
 
-#include "animation/animation.h"
+// #include "animation/animation.h"
 #include "geometry/voronoi/delaunay3D.h"
 #include "procedual_generator/terrain.h"
 #include "render/camera.h"
@@ -23,8 +23,16 @@ using ObjectGroupId = size_t;
 using LightId = size_t;
 using CameraId = size_t;
 
-class Scene {
+class Scene : public Utils::EventBundle {
 public:
+    // event list
+    struct AddObject {
+        Object *obj{nullptr};
+    };
+    struct RemoveObject {
+        Object *obj{nullptr};
+    };
+
     Scene(const std::string &name = "");
     const std::string &name() const { return _name; }
     int width() const;
@@ -58,9 +66,9 @@ public:
     Render::RenderContext *renderContext() { return &render_context; }
 
     int loadObject(const std::string &objPath, objectType type = POLY_MESH);
-    void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
-    void animationStart() { animation_init = true; }
-    void animationPlay(float ts);
+    // void loadGLTFAnimation(std::unique_ptr<SkinAnimation> &anim) { animation = std::move(anim); }
+    // void animationStart() { animation_init = true; }
+    // void animationPlay(float ts);
 
     Geometry::AxisAlignedBound3f getBoundBox() const;
     // light related functions
@@ -117,9 +125,6 @@ public:
     std::vector<float> &getLightCoeff() { return light_coeff; }
     /// \brief generate LOD for current scene
     void genLOD(int level);
-    void initMotion(float fps);
-    void resetMotion();
-    void updateMotion();
     template <typename IntersectionType> void rayIntersect(const Geometry::Ray3f &ray, IntersectionType &intersection) {
         static_assert(std::is_base_of_v<Geometry::RayIntersectionf, IntersectionType>,
                       "IntersectionType should be derived from Intersection");
@@ -155,7 +160,7 @@ public:
     std::shared_ptr<Render::SurfaceMeshPass> meshPass() const { return mesh_pass; }
     Render::MeshManager *meshManager() { return mesh_manager.get(); }
     ~Scene();
-    std::unique_ptr<SkinAnimation> animation;
+    // std::unique_ptr<SkinAnimation> animation;
 
 private:
     /// \brief rebuild bvh and adjust camera parameter
@@ -196,7 +201,7 @@ private:
     // <name, id>
     std::unordered_map<std::string, LightId> light_name_to_id;
 
-    bool animation_init = false;
+    // bool animation_init = false;
 
     Utils::BVHTree bvh;
 

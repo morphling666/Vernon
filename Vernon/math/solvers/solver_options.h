@@ -75,8 +75,7 @@ public:
     /** Sets a solver option (with any of the three types: double, int, string) for a specific solver. */
     void SetOption(const SolverId &solver_id, const std::string &solver_option, OptionValue option_value);
 
-    const std::unordered_map<std::string, SolverOptions::OptionValue> &
-    SolverOptions::GetOptions(const SolverId &solver_id) const;
+    const std::unordered_map<std::string, SolverOptions::OptionValue> &GetOptions(const SolverId &solver_id) const;
 
     /**  Merges the other solver options into this. If `other` and `this` option
     both define the same option for the same solver, we ignore then one from

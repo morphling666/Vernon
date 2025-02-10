@@ -21,14 +21,18 @@ public:
     void addForce(const Eigen::Vector3<T> &force) { _force += force; }
     void setForce(const Eigen::Vector3<T> &force) { _force = force; }
 
+    const Eigen::Vector3<T> &velocity() const { return _velocity; }
+    const Eigen::Vector3<T> &position() const { return _position; }
+    Eigen::Vector3<T> &force() { return _force; }
+
 protected:
     void updateCurrentStateImpl();
-    Eigen::Matrix3<T> _inertia{Eigen::Matrix3<T>::Zero()};
+    Eigen::Matrix3<T> _inertia{Eigen::Matrix3<T>::Identity()};
 
-    Eigen::Vector3<T> _position;
-    Eigen::Vector3<T> _velocity;
-    Eigen::Vector3<T> _accelerate;
-    Eigen::Vector3<T> _force;
+    Eigen::Vector3<T> _position{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> _velocity{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> _accelerate{Eigen::Vector3<T>::Zero()};
+    Eigen::Vector3<T> _force{Eigen::Vector3<T>::Zero()};
     Object *_object;
 };
 
@@ -37,7 +41,8 @@ public:
     Particle(Object *object = nullptr);
     void step(double delta_t) override;
     void updateCurrentState() override;
-    void updateConfiguration(const Eigen::VectorXd &q);
+    void reset() override;
+    void updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector3d &q);
 };
 
 } // namespace PhysicsEngine

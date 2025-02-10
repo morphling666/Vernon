@@ -56,26 +56,29 @@ public:
 private:
     std::unique_ptr<int> val;
 };
-// template<typename BaseT>
-// class TypeSwitch {
-// public:
-//     template<typename T>
-//     TypeSwitch(T val): value(val) {}
-//     template<typename DeriveT, typename Func>
-//     TypeSwitch &Case(Func&& func) {
-//         if (auto dv = dynamic_cast<DeriveT>(value)) {
-//             std::forward<Func>(func)(dv);
-//         }
-//         return *this;
-//     }
-//     template<typename Func>
-//     TypeSwitch &Default(Func&& func) {
-//         std::forward<Func>(func)(value);
-//         return *this;
-//     }
-// private:
-//     BaseT value;
-// };
+
+/// \brief similar with llvm::TypeSwitch, to be refined
+template <typename BaseT> class TypeSwitch {
+public:
+    template <typename T> TypeSwitch(T *val) : value(val) {}
+    template <typename DeriveT, typename Func> TypeSwitch &Case(Func &&func) {
+        if (auto dv = dynamic_cast<DeriveT *>(value)) {
+            std::forward<Func>(func)(dv);
+            _match = true;
+        }
+        return *this;
+    }
+    template <typename Func> TypeSwitch &Default(Func &&func) {
+        if (!_match) {
+            std::forward<Func>(func)(value);
+        }
+        return *this;
+    }
+
+private:
+    BaseT *value;
+    bool _match{false};
+};
 
 TEST(EventTest, Communication) {
     Object1 obj1;
@@ -108,4 +111,9 @@ TEST(EventTest, Communication) {
     DeriveObject1 dv1(2);
     DeriveObject1 dv2 = std::move(dv1);
     std::cout << "dv2= " << dv2.ptrVal() << std::endl;
+
+    TypeSwitch<Utils::EventBundle>(&obj1_copy)
+        .Case<Object1>([](Object1 *obj) { std::cout << "obj1" << std::endl; })
+        .Case<Object2>([](Object2 *obj) { std::cout << "obj2" << std::endl; })
+        .Default([](Utils::EventBundle *event) { std::cout << "default" << std::endl; });
 }

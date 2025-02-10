@@ -15,42 +15,51 @@ template <typename T> class CylinderCollider : public Cylinder<T>, public ShapeT
 public:
     CylinderCollider(T length, T radius) : Cylinder<T>(length, radius), ShapeTrait3<T>() {
 
-        buildBounds();
         Eigen::Vector3<T> n = Cylinder<T>::direction().normalized();
         Eigen::Vector3<T> center = Cylinder<T>::center();
         // calculate n-d orient
-        Eigen::Vector3<T> t, b;
-        getTBFromN<T>(n, t, b);
+        auto [t, b] = getTBFromN<T>(n);
         Eigen::Matrix3<T> orient;
         orient.col(0) = t.normalized();
         orient.col(1) = b.normalized();
         orient.col(2) = n;
-        ShapeTrait3<T>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
+        ShapeTrait3<T>::setRelativeFrame(std::move(center), std::move(orient));
+        ShapeTrait3<T>::rest_frame = ShapeTrait3<T>::_frame;
+
+        buildBounds();
     }
     CylinderCollider(Eigen::Vector3<T> start, Eigen::Vector3<T> end, T radius)
         : Cylinder<T>(std::move(start), std::move(end), radius), ShapeTrait3<T>() {
-        buildBounds();
+
         Eigen::Vector3<T> n = Cylinder<T>::direction().normalized();
         Eigen::Vector3<T> center = Cylinder<T>::center();
-        Eigen::Vector3<T> t, b;
-        getTBFromN<T>(n, t, b);
+
+        auto [t, b] = getTBFromN<T>(n);
         Eigen::Matrix3<T> orient;
         orient.col(0) = t.normalized();
         orient.col(1) = b.normalized();
         orient.col(2) = n;
-        ShapeTrait3<T>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
+        ShapeTrait3<T>::setRelativeFrame(std::move(center), std::move(orient));
+        ShapeTrait3<T>::rest_frame = ShapeTrait3<T>::_frame;
+
+        buildBounds();
+    }
+    CylinderCollider getTransformedCollider() const {
+        CylinderCollider cylinder = *this;
+        cylinder.setRestFrame(cylinder.frame(), true);
+        return cylinder;
     }
     // TODO: implement collision detection
     CollisionResult3<T> collisionDetection(const CylinderCollider<T> &collider) const {
         CollisionResult3<T> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         return result;
     }
     CollisionResult3<T> collisionDetection(const SphereCollider<T, 3> &collider) const {
         CollisionResult3<T> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         return result;
     }
     CollisionResult3<T> collisionDetection(const BoxCollider<T, 3> &collider) const {
@@ -75,15 +84,34 @@ public:
                 min_v(i) = (Cylinder<T>::startPoint() - axis * (-dist + Cylinder<T>::_radius))(i);
             }
         }
-        _bounds.template emplace<AxisAlignedBound<T, 3>>(std::move(min_v), std::move(max_v));
+        ShapeTrait3<T>::_bounds.template emplace<AxisAlignedBound<T, 3>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector3<T> center = Cylinder<T>::center();
-        _bounds.template emplace<SphereBound<T, 3>>(Cylinder<T>::_radius, std::move(center));
+        ShapeTrait3<T>::_bounds.template emplace<SphereBound<T, 3>>(Cylinder<T>::_radius, std::move(center));
     }
-    Bounds3<T> &bound() { return _bounds; }
-    const Bounds3<T> &bound() const { return _bounds; }
 
 protected:
+    void chasingFrame(const Utils::Frame3<T> &from_frame, const Utils::Frame3<T> &to_frame) override {
+        Eigen::Matrix4<T> model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+        Eigen::Vector4<T> start_homo(Eigen::Vector4<T>::Ones());
+        start_homo.template segment<3>(0) = Cylinder<T>::startPoint();
+        Eigen::Vector3<T> new_start = (model * start_homo).template head<3>();
+
+        Eigen::Vector4<T> end_homo(Eigen::Vector4<T>::Ones());
+        end_homo.template segment<3>(0) = Cylinder<T>::endPoint();
+        Eigen::Vector3<T> new_end = (model * end_homo).template head<3>();
+
+        Eigen::Vector4<T> radius_vec(Eigen::Vector4<T>::Zero());
+        radius_vec(0) = Cylinder<T>::_radius;
+        Eigen::Vector3<T> new_radius_vec = (model * radius_vec).template head<3>();
+
+        // update new param
+        Cylinder<T>::middle_line.vertex(0) = new_start;
+        Cylinder<T>::middle_line.vertex(1) = new_end;
+        Cylinder<T>::_radius = new_radius_vec.norm();
+
+        buildBounds();
+    }
     void translateInRefFrameImpl(const Eigen::Vector3<T> &offset, const Utils::Frame3<T> &ref_frame) override {
         Eigen::Vector3<T> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
         Cylinder<T>::startPoint() += world_offset;
@@ -111,7 +139,6 @@ protected:
                                             const Utils::Frame3<T> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-    Bounds3<T> _bounds;
 };
 
 using CylinderColliderf = CylinderCollider<float>;

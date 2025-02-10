@@ -1,6 +1,7 @@
 #ifndef GLTF_H
 #define GLTF_H
 
+#include "animation/animation.h"
 #include "scene/scene.h"
 #include <Eigen/Eigen>
 #include <fstream>

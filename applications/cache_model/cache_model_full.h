@@ -11,13 +11,13 @@ namespace psim {
 
 enum DataType { FP16, FP32 };
 
-inline constexpr double operator""_MB(long double value) { return value * (1<<20); }
+inline constexpr double operator""_MB(long double value) { return value * (1 << 20); }
 
-inline constexpr double operator""_MB(unsigned long long value) { return value * (1<<20); }
+inline constexpr double operator""_MB(unsigned long long value) { return value * (1 << 20); }
 
-inline constexpr double operator""_KB(long double value) { return value * (1<<10); }
+inline constexpr double operator""_KB(long double value) { return value * (1 << 10); }
 
-inline constexpr double operator""_KB(unsigned long long value) { return value * (1<<10); }
+inline constexpr double operator""_KB(unsigned long long value) { return value * (1 << 10); }
 
 inline std::unordered_map<DataType, int> data_bytes = {{FP16, 2}, {FP32, 4}};
 
@@ -138,7 +138,8 @@ using PageId = size_t;
 class CacheModel {
 public:
     CacheModel(double capacity, double dirty_threshold, size_t page_size_exp = 22)
-        : _page_size_exp(page_size_exp), _dirty_bytes(0), _cur_bytes(0), _dirty_threshold(dirty_threshold), _capacity(capacity) {}
+        : _page_size_exp(page_size_exp), _dirty_bytes(0), _cur_bytes(0), _dirty_threshold(dirty_threshold),
+          _capacity(capacity) {}
     void add_tensor(VAddress addr, const TensorBlock &tensor, double hit_bytes = 0) {
         PageId start_page_id = page_id(addr);
         PageId end_page_id = page_id(addr + tensor.tensor_bytes() - 1);
@@ -153,7 +154,6 @@ public:
             if (tensor_in_cache.count(i)) {
 
             } else {
-                
             }
         }
     }
@@ -161,6 +161,7 @@ public:
         // page size is 4M
         return addr >> _page_size_exp;
     }
+
 private:
     std::unordered_map<PageId, std::vector<CacheBlock>> tensor_in_cache;
     size_t _page_size_exp;
@@ -170,4 +171,4 @@ private:
     double _cur_bytes;
 };
 
-}
+} // namespace psim

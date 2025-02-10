@@ -15,11 +15,9 @@ void ForwardShading::render() { _mesh_pass->render(); }
 
 ForwardPass::ForwardPass(RenderContext *ctx, MeshManager *mesh_manager, const Utils::Port &light_mvp,
                          const Utils::Port &shadow)
-    : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager) {
-
-    lightMVP = light_mvp.get<std::vector<Eigen::Matrix4f>>();
-    shadow_map = shadow.get<std::vector<Render::Texture2D>>();
-}
+    : RenderPass("Forward Pass", light_mvp, shadow), context(ctx), mesh_manager(mesh_manager),
+      lightMVP(light_mvp.get<std::vector<Eigen::Matrix4f>>()),
+      shadow_map(shadow.get<std::vector<Render::Texture2D>>()) {}
 
 void ForwardPass::render() {
     // render opaque first

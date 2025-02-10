@@ -1,5 +1,7 @@
 #include "editor.h"
 #include "arch/ui_system/dialog.h"
+#include "physics_engine/particle.h"
+#include "physics_engine/rigid_body.h"
 #include "robotics/robot.h"
 #include "robotics/urdf_loader.h"
 #include "scene/object_loader.h"
@@ -9,7 +11,7 @@
 #include "physics_engine/simulator.h"
 #include "render/pass/bloom.h"
 #include "render/pass/deferred_shading.h"
-//#include "render/pass/forward_shading.h"
+// #include "render/pass/forward_shading.h"
 #include "render/pass/ssao.h"
 #include "scene/gltf.h"
 
@@ -18,7 +20,7 @@
 
 namespace Vernon {
 
-SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std::make_unique<Scene>()) {
+SceneSystem::SceneSystem() : scene(std::make_unique<Scene>()) {
     scene->initScene();
 
     std::shared_ptr<DirectionalLight> sun_light =
@@ -36,8 +38,8 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     // default camera
     // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
     //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 1.0f),
-                                                              Eigen::Vector3f(0, 0, 0.0f), Eigen::Vector3f(0, 0, 1));
+    auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, -2.0f, 0.0f),
+                                                              Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(0, 0, 1));
     default_camera->setPerspective(45.0, scene->width(), scene->height(), z_near, z_far);
     CameraId id = scene->addCamera(default_camera);
     scene->activeCameraById(id);
@@ -59,8 +61,7 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
         vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
     };
     // cubemap
-    Render::CubeMapEnvironmentPass *cubemap_pass =
-        scene->buildRenderPass<Render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
+    auto *cubemap_pass = scene->buildRenderPass<Render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
     // std::shared_ptr<Render::BloomPass> bloom_pass = render_graph.buildPass<Render::BloomPass>(2048, 2048, 2);
     // forward pass, shadow pass + cubmap pass shading pass
     // shading_pass = scene->buildRenderPass<Render::ForwardShading>(scene->renderContext(), scene->meshPass());
@@ -68,9 +69,8 @@ SceneSystem::SceneSystem(SimulationSystem *input) : SystemBase(input), scene(std
     //                                                                     sun_light, 2048, 2048);
     shadow_pass = scene->buildRenderPass<Render::ShadowMapPass>(scene->renderContext(), sun_light.get(),
                                                                 scene->meshManager(), 2048, 2048);
-    shading_pass = scene->buildRenderPass<Render::ForwardPass>(scene->renderContext(), scene->meshManager(),
-                                                               shadow_pass->outputs()["light mvp"],
-                                                               shadow_pass->outputs()["shadow map"]);
+    shading_pass = scene->buildRenderPass<Render::ForwardPass>(
+        scene->renderContext(), scene->meshManager(), shadow_pass->lightVPPort(), shadow_pass->shadowMapPort());
     // std::shared_ptr<Render::GeometryPass> gbuffer_pass =
     //     render_graph.buildPass<Render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
     // std::shared_ptr<Render::LightingPass> light_pass =
@@ -92,7 +92,7 @@ void SceneSystem::fixedUpdate() {}
 
 void SceneSystem::update() { scene->render(); }
 
-SimulationSystem::SimulationSystem() : SystemBase(), _scene(nullptr) {}
+SimulationSystem::SimulationSystem(Scene *scene) : _scene(scene) {}
 
 void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     Robotics::URDFLoader loader(path);
@@ -100,32 +100,72 @@ void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
     loader >> *robot;
     _robots[robot->name()] = robot.get();
 
-    std::shared_ptr<Robotics::LinearQuadraticRegulator<PhysicsEngine::MultiBody>> controller =
-        std::make_shared<Robotics::LinearQuadraticRegulator<PhysicsEngine::MultiBody>>(
-            static_cast<PhysicsEngine::MultiBody *>(robot->physicsMaterial()));
-    controller->setAffineSystem();
-    controller->setTargetPosition();
-    _controller[robot->name()] = controller;
-
     _scene->addObjectGroup(robot);
 
-    Eigen::VectorXd x(2 * robot->degreeOfFreedom());
-    x.setZero();
-    x(0) = PI / 3;
-    robot->setStateVector(x);
+    Eigen::VectorXd gv(robot->degreeOfFreedom());
+    gv.setZero();
+    Eigen::VectorXd configuration(robot->configLength());
+    configuration.setZero();
+    // configuration(0) = PI / 3;
+    // state of little dog
+    configuration(0) = 1;
+    configuration(1) = 0;
+    configuration(2) = 0;
+    configuration(3) = 0;
+    // configuration(0) = std::cos(PI / 6);
+    // configuration(1) = 0.5;
+    // configuration(2) = 0;
+    // configuration(3) = 0;
+    robot->setStateVector(configuration, gv);
+    // rigidbody test
+    // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
+    // auto *capsule = pen->addGeometry<Geometry::CapsuleMesh>(0.2, 0.1);
+    // capsule->setTransformParent(pen.get());
+    // auto *cld = pen->addCollider<Geometry::CapsuleCollider3f>(0.2, 0.1);
+    // // auto *cld = pen->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(0.2, 0.1, 0.1));
+    // cld->setTransformParent(pen.get());
+    // auto *rigid = pen->setPhysicsMaterial<PhysicsEngine::RigidBody>(pen.get());
+    // rigid->setMass(10);
+    // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
+    // inertia.diagonal() = Eigen::Vector3d(0.271442, 0.271442, 0.0615385);
+    // rigid->setInertia(inertia);
+    // // rigid->inferInertiaFromGeometry();
+    // Eigen::Vector<double, 7> q(Eigen::Vector<double, 7>::Zero());
+    // q(0) = std::cos(M_PI / 6);
+    // q(1) = 0;
+    // q(2) = 0.5;
+    // q(3) = 0;
+    // rigid->updateConfiguration(PhysicsEngine::MotionVectord::Zero(), q);
+    // _scene->addObject(pen);
+
+    // add plane as ground
+    std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
+    auto *plane = ground->addGeometry<Geometry::PlaneMesh>(10, 10);
+    plane->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), Utils::Transform3f::ImplUpdate);
+    plane->translate(Eigen::Vector3f(0, 0, -0.2), Utils::Transform3f::FrameUpdate);
+    ground->addCollider<Geometry::BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
+    // auto *rigid_body = ground->setPhysicsMaterial<PhysicsEngine::RigidBody>(ground.get());
+    auto *particle = ground->setPhysicsMaterial<PhysicsEngine::Particle>(ground.get());
+    auto tile = Utils::makeCopyOnWrite<Render::BlinnPhongMaterial>();
+    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
+    plane->applyMaterial(tile);
+    // collidable but no update
+    ground->freeze() = true;
+    _scene->addObject(ground);
 }
 
 void SimulationSystem::simulatorBegin() {
-    sim.reset(new PhysicsEngine::PhysicsSimulator());
-    sim->bindScene(_scene);
+    if (!sim) {
+        sim = std::make_unique<PhysicsEngine::PhysicsSimulator>(tickInterval());
+        sim->bindScene(_scene);
+        start = true;
+    }
 }
 
-void SimulationSystem::simulatorStop() { sim.reset(); }
+void SimulationSystem::simulatorStop() { start = false; }
 
 void SimulationSystem::fixedUpdate() {
-    if (sim) {
-        // todo: design a user friendly method of adding controller
-        // controllerUpdate();
+    if (sim && start) {
         sim->update();
     }
 }
@@ -225,13 +265,12 @@ RobotSim::RobotSim() : Application("Vernon", 1280, 720), fsm(BaseState) {
 }
 
 void RobotSim::sceneSetup() {
-    // init scene
-    simulation_system = system_graph.addSystem<SimulationSystem>();
-    scene_system = system_graph.addSystem<SceneSystem>(simulation_system);
-
+    // build system graph
+    scene_system = system_graph.addSystem<SceneSystem>();
     scene = scene_system->getScene();
-    simulation_system->setScene(scene);
-
+    simulation_system = system_graph.addSystem<SimulationSystem>(scene);
+    // make scene system update after simulation system
+    system_graph.addDependency(simulation_system, scene_system);
     // std::shared_ptr<Object> obj = std::make_shared<Object>("Basic");
     // obj->addGeometry<Geometry::BoxMesh>();
     // obj->addGeometry<Geometry::SphereSurfaceMesh>();

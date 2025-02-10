@@ -25,19 +25,19 @@ void Robot::build() {
     Utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
     physics_material = std::make_unique<PhysicsEngine::MultiBody>(&_skeleton);
 
-    state_vector.resize(_skeleton.degreeOfFreedom());
-    state_vector.setZero();
-    Eigen::VectorXd x(2 * _skeleton.degreeOfFreedom());
-    x.setZero();
-    setStateVector(x);
+    Eigen::VectorXd gv(_skeleton.degreeOfFreedom());
+    gv.setZero();
+    Eigen::VectorXd configuration(_skeleton.configLength());
+    configuration.setZero();
+    setStateVector(configuration, gv);
 }
 
-void Robot::setStateVector(const Eigen::VectorXd &x) {
+int Robot::configLength() const { return _skeleton.configLength(); }
+
+void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv) {
     int dof = _skeleton.degreeOfFreedom();
     if (auto multibody = dynamic_cast<PhysicsEngine::MultiBody *>(physicsMaterial())) {
-        multibody->generalizedPosition() = x.segment(0, dof);
-        multibody->generalizedVelocity() = x.segment(dof, dof);
-        multibody->initializeState();
+        multibody->updateConfiguration(gv, configuration);
     }
 }
 

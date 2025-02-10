@@ -2,6 +2,7 @@
 #define VERNON_CONSTRAINT_H
 
 #include <Eigen/Eigen>
+#include <iostream>
 #include <variant>
 
 namespace Vernon {
@@ -59,17 +60,15 @@ struct ContactFrictionConstraint {
 /// lower case: lower(q) = q - q_min >= 0, lambda_lower exist when q - q_min = 0
 /// 0 <= lambda_lower \bot lower(q) >= 0
 /// f_lower = J_lower^T *  lambda_lower
+/// g(q) = (q_upper - q)(q - q_lower) >= 0, when f = 0, constraint force exist
+/// q = q_minus + hq_dot
+/// 0 <= g(q) \bot lambda >= 0
 struct JointLimitConstraint {
-    size_t lowerLimitNum() const { return lambda_lower.size(); }
-    size_t upperLimitNum() const { return lambda_upper.size(); }
-    // lambda_lower [limit x 1]
-    Eigen::VectorXd lambda_lower;
-    // J_lower, [limit x DoF]
-    Eigen::MatrixXd jacobi_lower;
-    // lambda_upper [limit x 1]
-    Eigen::VectorXd lambda_upper;
-    // J_upper, [limit x DoF]
-    Eigen::MatrixXd jacobi_upper;
+    size_t paramNum() const { return lambda.size(); }
+    // lambda [limit x 1]
+    Eigen::VectorXd lambda;
+    // J_l, [limit x DoF]
+    Eigen::MatrixXd jacobi;
 };
 
 template <typename... ConstraintT> class Constraints {
@@ -114,10 +113,18 @@ public:
         int contact_num = lambda_n.size();
         int dof = gradient.cols();
         Eigen::MatrixXd partial_phi_partial_q(contact_num, dof);
+        double epsilon = 1e-8;
         for (int i = 0; i < contact_num; ++i) {
-            partial_phi_partial_q.block(i, 0, 1, dof) =
-                (1.0 - Cn(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) *
-                gradient.block(i, 0, 1, dof);
+            if (std::abs(Cn(i)) < 1e-6 && (r(i) * lambda_n(i)) < epsilon) {
+                partial_phi_partial_q.block(i, 0, 1, dof).setZero();
+            } else {
+                partial_phi_partial_q.block(i, 0, 1, dof) =
+                    (1.0 - Cn(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) *
+                    gradient.block(i, 0, 1, dof);
+            }
+            // partial_phi_partial_q.block(i, 0, 1, dof) =
+            //     (1.0 - Cn(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i) + epsilon)) *
+            //     gradient.block(i, 0, 1, dof);
         }
         return partial_phi_partial_q;
     }
@@ -125,9 +132,19 @@ public:
                                                 const Eigen::VectorXd &r) {
         int contact_num = lambda_n.size();
         Eigen::VectorXd partial_phi_partial_lambda(contact_num);
+        double epsilon = 1e-8;
         for (int i = 0; i < contact_num; ++i) {
-            partial_phi_partial_lambda(i) =
-                (1.0 - r(i) * lambda_n(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) * r(i);
+            if (std::abs(Cn(i)) < 1e-6 && (r(i) * lambda_n(i)) < epsilon) {
+                partial_phi_partial_lambda(i) = r(i);
+            } else {
+                partial_phi_partial_lambda(i) =
+                    (1.0 - r(i) * lambda_n(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i))) *
+                    r(i);
+            }
+            // partial_phi_partial_lambda(i) =
+            //     (1.0 -
+            //      r(i) * lambda_n(i) / std::sqrt(Cn(i) * Cn(i) + r(i) * r(i) * lambda_n(i) * lambda_n(i) + epsilon)) *
+            //     r(i);
         }
         return partial_phi_partial_lambda;
     }
@@ -143,7 +160,13 @@ public:
             double fb_val = FischerBurmeister::eval(a, b, scale_factor);
             double Dq_dot_next = a - fb_val;
             double lambda_f_next = lambda_f.segment(2 * i, 2).norm() + fb_val / scale_factor;
-            w(i) = Dq_dot_next / lambda_f_next;
+            w(i) = Dq_dot_next / (lambda_f_next + 1e-10);
+            // double numerator = std::sqrt(a * a + scale_factor * scale_factor * b * b) - scale_factor * b;
+            // double denominator =
+            //     a * a + scale_factor * mu(i) * lambda_n(i) - std::sqrt(a * a + scale_factor * scale_factor * b * b);
+            // w(i) = scale_factor * numerator / (denominator + 1e-10);
+            // std::cout << "w(i)=" << scale_factor * numerator / (denominator + 1e-10) << std::endl;
+            // std::cout << "w(i) cur=" << w(i) << std::endl;
         }
         return w;
     }
@@ -167,7 +190,7 @@ public:
         Eigen::MatrixXd partial_phi_partial_q(contact_num, dof);
         partial_phi_partial_q.setZero();
         for (int i = 0; i < contact_num; ++i) {
-            if (Cn(i) <= r(i) * lambda_n(i) + 1e-10) {
+            if (Cn(i) < r(i) * lambda_n(i) + 1e-10) {
                 partial_phi_partial_q.block(i, 0, 1, dof) = gradient.block(i, 0, 1, dof);
             }
         }
@@ -178,7 +201,7 @@ public:
         int contact_num = lambda_n.size();
         Eigen::VectorXd partial_phi_partial_lambda(contact_num);
         for (int i = 0; i < contact_num; ++i) {
-            if (Cn(i) <= r(i) * lambda_n(i) + 1e-10) {
+            if (Cn(i) < r(i) * lambda_n(i) + 1e-10) {
                 partial_phi_partial_lambda(i) = 0;
             } else {
                 partial_phi_partial_lambda(i) = r(i);
@@ -195,7 +218,7 @@ public:
             double scale_factor = r.segment(2 * i, 2).norm();
             double left_hand = Dq_dot.segment(2 * i, 2).norm();
             double right_hand = scale_factor * (mu(i) * lambda_n(i) - lambda_f.segment(2 * i, 2).norm());
-            if (left_hand <= right_hand + 1e-10) {
+            if (left_hand < right_hand + 1e-10) {
                 w(i) = 0;
             } else {
                 w(i) = (left_hand - right_hand) / (mu(i) * lambda_n(i));

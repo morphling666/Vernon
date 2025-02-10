@@ -45,6 +45,8 @@ public:
     const Texture2D &getShadowTexture(int slice_id) const;
     DirectionalLight *light() const { return sun_light; }
     const Eigen::Matrix4f &lightVP(int slice_id) const { return light_VP[slice_id]; }
+    const Utils::Port &lightVPPort() const { return *outputs().begin(); }
+    const Utils::Port &shadowMapPort() const { return *std::next(outputs().begin(), 1); }
 
 protected:
     void updateLightVP();

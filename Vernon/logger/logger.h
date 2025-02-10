@@ -1,7 +1,7 @@
 #ifndef LOGGER_H
 #define LOGGER_H
 
-#include "utils/string_utils.h"
+#include "utils/common.hpp"
 
 #include <fstream>
 #include <iostream>

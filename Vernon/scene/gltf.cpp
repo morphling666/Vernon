@@ -1242,7 +1242,7 @@ void GLTF::addToScene(Scene *scene) {
     unique_ptr<SkinAnimation> animation(new SkinAnimation());
     animation->loadSkeleton(gltfSkeleton);
     animation->loadSkinAnimation(gltfKeyFrame, gltfJoint);
-    scene->loadGLTFAnimation(animation);
+    // scene->loadGLTFAnimation(animation);
     gltfScene.clear();
     gltfNode.clear();
     gltfMaterial.clear();

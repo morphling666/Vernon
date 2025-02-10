@@ -123,8 +123,9 @@ ShadowMapPass::ShadowMapPass(RenderContext *ctx, DirectionalLight *light, MeshMa
     _framebuffer.build();
     shadow_texture[0] = _framebuffer.texture(GL_DEPTH_ATTACHMENT);
 
-    outputs()["light mvp"] = Utils::Port("light mvp", &light_VP, this);
-    outputs()["shadow map"] = Utils::Port("shadow map", &shadow_texture, this);
+    // expose outports
+    addPort(Utils::Port("light mvp", &light_VP, this), outputs());
+    addPort(Utils::Port("shadow map", &shadow_texture, this), outputs());
 }
 
 const Texture2D &ShadowMapPass::getShadowTexture(int slice_id) const {
@@ -163,7 +164,8 @@ void ShadowMapPass::renderShadowMap(MaterialRenderGroup &group) {
     group.static_group.unbindVertexAttrs();
     // dynamic group need different model matrix which have multiple draw calls
     for (auto &dyn_group : group.dynamic_group) {
-        shader.SetUniformLocation(dyn_group.first->model().data(), MATRIX4x4, 1, "model");
+        Eigen::Matrix4f model_mat = dyn_group.first->model();
+        shader.SetUniformLocation(model_mat.data(), MATRIX4x4, 1, "model");
 
         dyn_group.second.bindVertexAttrs(tag_to_loc);
         dyn_group.second.drawCall(DrawMode::Triangles);

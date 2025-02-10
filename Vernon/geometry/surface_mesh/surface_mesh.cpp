@@ -27,7 +27,10 @@ std::string IndexTriangle::triangleKey() const {
     return key;
 }
 
-SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)) { bindEvents(); }
+SurfaceMesh::SurfaceMesh(std::string name) : Primitive(std::move(name)) {
+    _static_mesh = false;
+    bindEvents();
+}
 
 SurfaceMesh::SurfaceMesh(const SurfaceMesh &mesh) {
     *this = mesh;
@@ -302,6 +305,41 @@ void SurfaceMesh::bindEvents() {
     });
 }
 
+void SurfaceMesh::updateNormalFromTransform(const Eigen::Matrix4f &trs) {
+    Eigen::Matrix3f normal_transform = trs.block<3, 3>(0, 0).inverse().transpose();
+    // update face normal
+    for (auto &face : index_faces) {
+        face.second.normal = (normal_transform * face.second.normal).normalized();
+    }
+    // update vertex normal
+    for (auto &vertex : index_vertices) {
+        for (auto &attr : vertex.second.adj_attr) {
+            if (!attr.second.normal.has_value()) {
+                // if no normal data, calculate normal from position
+                inferNormalFromPosition();
+                return;
+            }
+            attr.second.normal = (normal_transform * attr.second.normal.value()).normalized();
+        }
+    }
+}
+
+Eigen::Matrix4f SurfaceMesh::model() const {
+    return _frame.getWorldTransform() * rest_frame.getWorldTransform().inverse();
+}
+
+void SurfaceMesh::chasingFrame(const Utils::Frame3f &from_frame, const Utils::Frame3f &to_frame) {
+    Eigen::Matrix4f model = to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+    for (auto &vert : mesh_topo.vertices()) {
+        auto &pos = index_vertices[vert->vertex_id].position;
+        Eigen::Vector4f tmp_pos(pos.x(), pos.y(), pos.z(), 1.0);
+        index_vertices[vert->vertex_id].position = (model * tmp_pos).head<3>();
+    }
+    updateNormalFromTransform(model);
+    /// TODO: update normal data
+    emit(TransformUpdate{});
+}
+
 void SurfaceMesh::translateInRefFrameImpl(const Eigen::Vector3f &offset, const Utils::Frame3f &ref_frame) {
     Eigen::Vector3f world_offset = ref_frame.mapFromLocalToWorldVector(offset);
     for (auto &vert : mesh_topo.vertices()) {
@@ -322,6 +360,12 @@ void SurfaceMesh::scaleInRefFrameImpl(const Eigen::Vector3f &scale_factor, const
         Eigen::Vector3f local_pos = ref_frame.mapFromWorldToLocalPosition(pos).cwiseProduct(scale_factor);
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
+    Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
+    model.block<3, 3>(0, 0) = ref_frame.getWorldRotation().transpose();
+    model(0, 0) = model(0, 0) * scale_factor(0);
+    model(1, 1) = model(1, 1) * scale_factor(1);
+    model(2, 2) = model(2, 2) * scale_factor(2);
+    updateNormalFromTransform(model);
     // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
     //     // change normal
     //     auto &vert = mesh_topo.vertices()[i];
@@ -339,6 +383,9 @@ void SurfaceMesh::rotateInRefFrameImpl(const Eigen::Matrix3f &rotation, const Ut
         local_pos = rotation * local_pos;
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(local_pos);
     }
+    Eigen::Matrix4f model(Eigen::Matrix4f::Identity());
+    model.block<3, 3>(0, 0) = rotation;
+    updateNormalFromTransform(model);
     // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
     //     auto &vert = mesh_topo.vertices()[i];
     //     auto &pos = index_vertices[vert->vertex_id].position;
@@ -357,6 +404,7 @@ void SurfaceMesh::homogeneousTransformInRefFrameImpl(const Eigen::Matrix4f &tran
         tmp_pos = trans * tmp_pos;
         index_vertices[vert->vertex_id].position = ref_frame.mapFromLocalToWorldPosition(tmp_pos.head<3>());
     }
+    updateNormalFromTransform(trans);
     // Parallel::parallelFor(0, mesh_topo.vertices().size(), [&](size_t i) {
     //     auto &vert = mesh_topo.vertices()[i];
     //     auto &pos = index_vertices[vert->vertex_id].position;

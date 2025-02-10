@@ -1,5 +1,5 @@
-#ifndef CAPSULE_H
-#define CAPSULE_H
+#ifndef VERNON_CAPSULE_COLLIDER_H
+#define VERNON_CAPSULE_COLLIDER_H
 
 #include "box_collider.hpp"
 #include "capsule.hpp"
@@ -15,44 +15,54 @@ template <typename T, int DIM> class CapsuleCollider : public Capsule<T, DIM>, p
 public:
     CapsuleCollider(T length, T radius) : Capsule<T, DIM>(length, radius), ShapeTrait<T, DIM>() {
 
-        buildBounds();
-        Eigen::Vector<T, DIM> n = Capsule<T, 3>::direction().normalized();
+        Eigen::Vector<T, DIM> normal = Capsule<T, 3>::direction().normalized();
         Eigen::Vector<T, DIM> center = Capsule<T, 3>::center();
         // calculate n-d orient
-        if constexpr (DIM == 3) {
-            Eigen::Vector<T, DIM> t, b;
-            getTBFromN<T>(n, t, b);
-            Eigen::Matrix3<T> orient;
-            orient.col(0) = t.normalized();
-            orient.col(1) = b.normalized();
-            orient.col(2) = n;
-            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
-        } else
-            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
+        auto orth_axis = getOrthogonalVectors(normal);
+        Eigen::Matrix<T, DIM, DIM> orient;
+        for (int i = 0; i < DIM; ++i) {
+            if (i == DIM - 1) {
+                orient.col(i) = normal;
+            } else {
+                orient.col(i) = orth_axis[i];
+            }
+        }
+        // setup frame which is align to box center and orient
+        ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
+        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
+
+        buildBounds();
     }
     CapsuleCollider(Eigen::Vector<T, DIM> start, Eigen::Vector<T, DIM> end, T radius)
         : Capsule<T, DIM>(std::move(start), std::move(end), radius), ShapeTrait<T, DIM>() {
 
-        buildBounds();
-        Eigen::Vector<T, DIM> n = Capsule<T, 3>::direction().normalized();
+        Eigen::Vector<T, DIM> normal = Capsule<T, 3>::direction().normalized();
         Eigen::Vector<T, DIM> center = Capsule<T, 3>::center();
         // calculate n-d orient
-        if constexpr (DIM == 3) {
-            Eigen::Vector<T, DIM> t, b;
-            getTBFromN<T>(n, t, b);
-            Eigen::Matrix3<T> orient;
-            orient.col(0) = t.normalized();
-            orient.col(1) = b.normalized();
-            orient.col(2) = n;
-            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center), std::move(orient));
-        } else
-            ShapeTrait<T, DIM>::_frame = Utils::Frame3<T>(std::move(center));
-    }
+        auto orth_axis = getOrthogonalVectors(normal);
+        Eigen::Matrix<T, DIM, DIM> orient;
+        for (int i = 0; i < DIM; ++i) {
+            if (i == DIM - 1) {
+                orient.col(i) = normal;
+            } else {
+                orient.col(i) = orth_axis[i];
+            }
+        }
+        // setup frame which is align to box center and orient
+        ShapeTrait<T, DIM>::setRelativeFrame(std::move(center), std::move(orient));
+        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
 
+        buildBounds();
+    }
+    CapsuleCollider getTransformedCollider() const {
+        CapsuleCollider capsule = *this;
+        capsule.setRestFrame(capsule.frame(), true);
+        return capsule;
+    }
     CollisionResult<T, DIM> collisionDetection(const CapsuleCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
 
         const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middle_line;
         const LineSegment<T, DIM> &line2 = collider.middleLine();
@@ -112,7 +122,7 @@ public:
     CollisionResult<T, DIM> collisionDetection(const SphereCollider<T, DIM> &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
 
         const LineSegment<T, DIM> &line1 = Capsule<T, DIM>::middleLine();
         // return closest1, closest2
@@ -170,7 +180,7 @@ public:
         Eigen::Vector<T, DIM> dir = obb_point - segment_point;
         T radius = Capsule<T, DIM>::_radius;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
         T dist = dir.norm();
         if (dist > radius) {
@@ -188,7 +198,6 @@ public:
                 dir_norm = -cp.direction;
                 ct.penetration = radius + (cp.point - segment_point).norm();
             }
-
             result.witness_a = segment_point + radius * dir_norm;
             result.witness_b = obb_point;
 
@@ -217,15 +226,35 @@ public:
                 min_v(i) = (Capsule<T, DIM>::startPoint() - axis * (-dist + Capsule<T, DIM>::_radius))(i);
             }
         }
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
         Eigen::Vector<T, DIM> center = Capsule<T, DIM>::center();
-        _bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
+        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Capsule<T, DIM>::_radius, std::move(center));
     }
-    Bounds<T, DIM> &bound() { return _bounds; }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
+    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> model =
+            to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+        Eigen::Vector<T, DIM + 1> start_homo(Eigen::Vector<T, DIM + 1>::Ones());
+        start_homo.template segment<DIM>(0) = Capsule<T, DIM>::startPoint();
+        Eigen::Vector<T, DIM> new_start = (model * start_homo).template head<DIM>();
+
+        Eigen::Vector<T, DIM + 1> end_homo(Eigen::Vector<T, DIM + 1>::Ones());
+        end_homo.template segment<DIM>(0) = Capsule<T, DIM>::endPoint();
+        Eigen::Vector<T, DIM> new_end = (model * end_homo).template head<DIM>();
+
+        Eigen::Vector<T, DIM + 1> radius_vec(Eigen::Vector<T, DIM + 1>::Zero());
+        radius_vec(0) = Capsule<T, DIM>::_radius;
+        Eigen::Vector<T, DIM> new_radius_vec = (model * radius_vec).template head<DIM>();
+
+        // update new param
+        Capsule<T, DIM>::middle_line.vertex(0) = new_start;
+        Capsule<T, DIM>::middle_line.vertex(1) = new_end;
+        Capsule<T, DIM>::_radius = new_radius_vec.norm();
+
+        buildBounds();
+    }
     // transform function
     void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
@@ -258,8 +287,6 @@ protected:
                                             const Utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-
-    Bounds<T, DIM> _bounds;
 };
 
 template <typename T, int DIM>

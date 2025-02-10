@@ -76,7 +76,7 @@ template <typename T> SpatialMatrix<T> spatialTransformReverse(const SpatialMatr
 template <typename T> struct SpatialTransform {
     SpatialTransform(const Utils::Frame3<T> &A, const Utils::Frame3<T> &B) {
         // r: origin of B in coordinate A
-        r = A.mapFromWorldToLocalPosition(B.origin());
+        r = A.mapFromWorldToLocalPosition(B.worldOrigin());
         E = B.getWorldRotation().transpose() * A.getWorldRotation();
     }
     // motion vector Pl¨ucker transform from A to B, X_A_to_B

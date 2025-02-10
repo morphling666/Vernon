@@ -14,15 +14,15 @@ public:
     Robot(std::string name = "");
 
     int degreeOfFreedom() const { return _skeleton.degreeOfFreedom(); }
+    int configLength() const;
 
     void addLink(const std::shared_ptr<PhysicsEngine::Kinematics::Link> &link);
     void addJoint(const std::shared_ptr<PhysicsEngine::Kinematics::Joint> &joint);
     void build();
-
-    void setStateVector(const Eigen::VectorXd &x);
+    /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
+    void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
 
 private:
-    Eigen::VectorXd state_vector;
     PhysicsEngine::Kinematics::Skeleton _skeleton;
 };
 

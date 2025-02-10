@@ -163,14 +163,13 @@ public:
     MeshManager();
     void addObject(Object *obj);
     void removeObject(Object *obj);
+    void addSurfaceMesh(Geometry::SurfaceMesh *mesh);
+    void removeSurfaceMesh(Geometry::SurfaceMesh *mesh);
     std::unordered_map<Render::MaterialId, MaterialRenderGroup> &opaqueGroups() { return opaque_groups; }
     std::unordered_map<Render::MaterialId, MaterialRenderGroup> &transparentGroups() { return transparent_groups; }
     const std::unordered_set<Geometry::SurfaceMesh *> &getMeshes() const { return meshes; }
 
 private:
-    void addSurfaceMesh(Geometry::SurfaceMesh *mesh);
-    void removeSurfaceMesh(Geometry::SurfaceMesh *mesh);
-
     void updateVertex(Geometry::SurfaceMesh *mesh, Geometry::VertexId vid);
 
     std::unordered_set<Geometry::SurfaceMesh *> meshes;

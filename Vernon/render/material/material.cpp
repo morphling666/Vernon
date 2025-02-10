@@ -126,6 +126,15 @@ void Material::loadUniformData() {
 
 Material::~Material() {}
 
+ColorMaterial::ColorMaterial() {
+    shader.shaderInit(vernon_base_dir + "shaders/customed_material.vert",
+                      vernon_base_dir + "shaders/customed_material.frag");
+}
+
+void ColorMaterial::setColor(const Eigen::Vector4f &rgba) { _color = rgba; }
+
+void ColorMaterial::loadUniformData() { shader.SetUniformLocation(_color.data(), VECTOR4, 1, "color"); }
+
 BlinnPhongMaterial::BlinnPhongMaterial() {
     type = BLINPHONG_MATERIAL;
     ambient_color = Eigen::Vector3f(0.005, 0.005, 0.005);
