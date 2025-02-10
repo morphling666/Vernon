@@ -34,11 +34,7 @@ void Window::pushStyleSheet() {
 
 void Window::begin() {
     ImGui::Begin(_name.c_str(), NULL, _flags);
-    if (ImGui::IsWindowDocked()) {
-        dock_config.is_docking = true;
-    } else {
-        dock_config.is_docking = false;
-    }
+    dock_config.is_docking = ImGui::IsWindowDocked();
     update();
 }
 
@@ -69,11 +65,12 @@ void Window::end() { ImGui::End(); }
 MainWindow::MainWindow(const std::string &name, int width, int height) : Window(name) {
     if (!glfwInit())
         return;
-    // GL 3.2 + GLSL 150
-    glsl_version = "#version 150";
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE); // 3.2+ only
+    // before create window, we cannot safely get version, at least 3.3 as window hint
+    OpenGLVersionInfo info{330, 330, 3, 3};
+
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, info.major);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, info.minor);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 #if defined(__APPLE__)
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE); // Required on Mac
 #endif
@@ -82,7 +79,7 @@ MainWindow::MainWindow(const std::string &name, int width, int height) : Window(
     if (_window == nullptr)
         return;
     glfwMakeContextCurrent(_window);
-    glfwSwapInterval(1); // Enable vsync
+    glfwSwapInterval(0); // Enable vsync
 #if defined(WIN32)
     GLenum err = glewInit();
     if (GLEW_OK != err) {
@@ -91,13 +88,13 @@ MainWindow::MainWindow(const std::string &name, int width, int height) : Window(
         return;
     }
 #endif
+    // get the actual opengl version
+    info = OpenGLBackend::getOpenGLVersionInfo().value();
+    glsl_version = Utils::format("#version {}", info.glsl_version);
     _context = std::make_shared<OpenGLContext>();
     OpenGLContext::makeContextCurrent(_context.get());
     initCallback();
     begin();
-    _view_port.frame_pos.setZero();
-    _view_port.frame_size.x() = _size.x();
-    _view_port.frame_size.y() = _size.y();
 }
 
 void MainWindow::initCallback() {
@@ -167,24 +164,6 @@ void MainWindow::initCallback() {
 }
 
 bool MainWindow::shouldClose() { return glfwWindowShouldClose(_window); }
-
-void MainWindow::drawOnViewPort() {
-    VernonOpenGLBackend.glViewport(_view_port.frame_pos.x(), _view_port.frame_pos.y(), _view_port.frame_size.x(),
-                                   _view_port.frame_size.y());
-}
-
-void MainWindow::render() {
-    // defaultRender();
-    if (render_callback)
-        render_callback();
-}
-
-void MainWindow::defaultRender() {
-    ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-    drawOnViewPort();
-    glClearColor(0.3, 0.3, 0.3, 1.0);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-}
 
 void MainWindow::updateElementPos() {
     int xpos, ypos;

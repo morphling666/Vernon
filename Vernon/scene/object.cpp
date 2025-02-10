@@ -1,4 +1,5 @@
 #include "object.h"
+#include "logger/logger.h"
 
 namespace Vernon {
 
@@ -20,13 +21,39 @@ void Object::update() {
     });
     _center /= _geometries.size();
     _bounds = std::move(bounds);
+    // emit event
+    emit(UpdateEvent{});
 }
 
-void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj) { _objects.insert(obj); }
+void ObjectGroup::packIntoGroup(const std::shared_ptr<Object> &obj) {
+    _objects.insert(obj);
+    _bounds.Union(obj->bound());
 
-void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) { _objects.erase(obj); }
+    connect<Object::UpdateEvent>(obj.get(), this, [this](const Object::UpdateEvent &event) {
+        // recalculate bounds
+        buildBounds();
+        emit(UpdateEvent{});
+    });
+    // emit event
+    emit(UpdateEvent{});
+}
 
-void ObjectGroup::unpack() { _objects.clear(); }
+void ObjectGroup::unpackFromGroup(const std::shared_ptr<Object> &obj) {
+    _objects.erase(obj);
+    buildBounds();
+    disconnect<Object::UpdateEvent>(obj.get(), this);
+    // emit event
+    emit(UpdateEvent{});
+}
+
+void ObjectGroup::unpack() {
+    for (auto &obj : _objects) {
+        disconnect<Object::UpdateEvent>(obj.get(), this);
+    }
+    _objects.clear();
+    // emit event
+    emit(UpdateEvent{});
+}
 
 std::vector<const Geometry::Colliders3f *> ObjectGroup::colliders() const {
     std::vector<const Geometry::Colliders3f *> clds;
@@ -35,6 +62,15 @@ std::vector<const Geometry::Colliders3f *> ObjectGroup::colliders() const {
             clds.emplace_back(&obj->colliders());
     }
     return clds;
+}
+
+void ObjectGroup::buildBounds() {
+    // recalculate bounds
+    Geometry::Bounds3f bounds;
+    for (auto &obj : _objects) {
+        bounds.Union(obj->bound());
+    }
+    _bounds = std::move(bounds);
 }
 
 } // namespace Vernon

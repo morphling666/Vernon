@@ -54,7 +54,7 @@ struct RenderContext {
     Camera *camera;
 };
 
-class RenderPass : public Utils::EventBundle, public Utils::Module {
+class RenderPass : public Utils::Module {
 public:
     template <typename... InputT>
     RenderPass(std::string name, const InputT &...inputs) : Utils::Module(inputs...), _name(std::move(name)) {
@@ -63,6 +63,7 @@ public:
     }
     const std::string &name() const { return _name; }
     static void renderQuad();
+    virtual void update() {}
     virtual void render();
     virtual ~RenderPass() {}
     // customized action before render()

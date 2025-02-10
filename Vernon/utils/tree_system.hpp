@@ -21,17 +21,27 @@ public:
 
     DataType *parent() const { return _parent; }
     const std::vector<DataType *> &children() const { return _children; }
-    static void addChild(DataType *parent, DataType *child) { parent->addChild(child); }
-    void addChild(DataType *child) {
-        if (!offset_map.count(child)) {
-            child->setParent(dynamic_cast<DataType *>(this));
-            offset_map[child] = _children.size();
-            _children.emplace_back(child);
+    static void addChild(DataType *parent, DataType *child) { child->setParent(parent); }
+    void setParent(DataType *parent) {
+        if (_parent == parent)
+            return;
+        DataType *self = static_cast<DataType *>(this);
+        // remove this from original parent
+        if (_parent) {
+            _parent->removeChild(self);
         }
+        // change to new parent and add this to new parent
+        _parent = parent;
+        _parent->offset_map[self] = _parent->_children.size();
+        _parent->_children.emplace_back(self);
+    }
+    void addChild(DataType *child) {
+        DataType *self = static_cast<DataType *>(this);
+        child->setParent(self);
     }
     void removeChild(DataType *child) {
         if (offset_map.count(child)) {
-            child->setParent(nullptr);
+            child->_parent = nullptr;
             size_t pos = offset_map[child];
             size_t size = _children.size();
             if (pos != size - 1) {
@@ -46,7 +56,6 @@ public:
     virtual ~MultiwayTree() = default;
 
 protected:
-    void setParent(DataType *parent) { _parent = parent; }
     DataType *_parent;
     std::vector<DataType *> _children;
     std::unordered_map<DataType *, size_t> offset_map;

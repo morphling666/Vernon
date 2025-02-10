@@ -1282,13 +1282,10 @@ void PolygonMesh::meshFinalized() {
         // cout<<"adj edge="<<adj_edges->size()<<endl;
         std::vector<HalfEdgeFace *> adj_faces = getAdjacentFace(i);
         // cout<<"adj face="<<adj_faces->size()<<endl;
-        if (adj_edges.size() != adj_faces.size() || !adj_edges.size() || !adj_faces.size())
-            it->second->isBoundary = true;
-        else
-            it->second->isBoundary = false;
+        it->second->isBoundary = (adj_edges.size() != adj_faces.size() || !adj_edges.size() || !adj_faces.size());
     }
     _center /= vertex_map.size();
-    _frame.origin() = _center;
+    worldOrigin() = _center;
 
     buildHierachyBoundBox();
     findBoundries();

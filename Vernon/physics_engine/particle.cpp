@@ -5,9 +5,7 @@ namespace Vernon {
 namespace PhysicsEngine {
 
 // v0, a0, f0
-template <typename T>
-ParticleBase<T>::ParticleBase(Object *object)
-    : _velocity(0, 0, 0), _accelerate(0, 0, 0), _force(0, 0, 0), _object(object) {}
+template <typename T> ParticleBase<T>::ParticleBase(Object *object) : _object(object) {}
 
 template <typename T> T ParticleBase<T>::mass() const { return _inertia(0, 0); }
 
@@ -28,17 +26,31 @@ void Particle::updateCurrentState() { ParticleBase<double>::updateCurrentStateIm
 void Particle::step(double delta_t) {
     // a = f / m;
     // v = a * t + v0; v0 = _velocity
-    // x = a * t * t / 2 + v0 * t + x0; x0 = _position
+    // x = x0 + v * t; x0 = _position
     _accelerate = _force / mass();
-    _velocity += _accelerate * delta_t;
+    Eigen::Vector3d next_q_dot = _velocity + _accelerate * delta_t;
 
-    Eigen::Vector3d delta_q = _velocity * delta_t;
-    _position += delta_q;
+    Eigen::Vector3d next_q = _position + next_q_dot * delta_t;
 
-    updateConfiguration(delta_q);
+    updateConfiguration(next_q_dot, next_q);
 }
 
-void Particle::updateConfiguration(const Eigen::VectorXd &q) { _object->translate(q.cast<float>()); }
+void Particle::reset() {
+    // rest frame to rest frame
+    _object->frame() = _object->restFrame();
+    _object->geometries().visit([](auto &&geo) { geo->frame() = geo->restFrame(); });
+    _object->colliders().visit([](auto &&cld) { cld->frame() = cld->restFrame(); });
+    // recompute relative frame
+    _object->updateSelfAndSubTreeFrame(Utils::FrameUpdateRule::KeepWorldFrame);
+}
+
+void Particle::updateConfiguration(const Eigen::Vector3d &v, const Eigen::Vector3d &q) {
+    _velocity = v;
+    _position = q;
+    reset();
+    // only transform frame and subtree
+    _object->translate(q.cast<float>(), Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate);
+}
 
 template class Vernon::PhysicsEngine::ParticleBase<double>;
 template class Vernon::PhysicsEngine::ParticleBase<Eigen::AutoDiffScalar<Eigen::VectorXd>>;

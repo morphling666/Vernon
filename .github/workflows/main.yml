@@ -1,11 +1,14 @@
 name: CI Pipeline
 
 on:
+  pull_request:
+    types: [opened, synchronize]
+    branches:
+      - master
+  workflow_dispatch: # allow to trigger by hand
   push:
     branches:
-      - master  # Trigger on push to the main branch; change to your branch if needed.
-      - code_refactor
-      - bmesh
+      - master # trigger when merging into master
 
 jobs:
   # linux adaption has not prepare

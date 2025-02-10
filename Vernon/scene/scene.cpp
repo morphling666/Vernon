@@ -139,6 +139,8 @@ void Scene::addObject(const std::shared_ptr<Object> &obj, bool auto_tune) {
     // scene update handler
     if (auto_tune)
         autoTune();
+    // broadcast event
+    emit(AddObject{obj.get()});
 }
 
 std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
@@ -149,6 +151,9 @@ std::optional<ObjectId> Scene::getObjectId(const Object *object) const {
 }
 
 void Scene::removeObject(Object *object, bool auto_tune) {
+    // broadcast event
+    emit(RemoveObject{object});
+    // release resource
     auto &index = object_to_index[object];
     if (index.offset != _objects.size()) {
         // swap with last object
@@ -332,16 +337,7 @@ void Scene::removeCamerById(CameraId id) {
 
 void Scene::removeCamerByName(const std::string &name) { removeCamerById(camera_name_to_id[name]); }
 
-void Scene::genLOD(int level) {
-    for (auto &obj : _objects) {
-        for (auto &child : obj->children()) {
-            auto mesh = dynamic_cast<Geometry::PolygonMesh *>(child);
-            /// TODO: use qem simplify instead
-            // if (mesh)
-            //     mesh->generateLOD(level);
-        }
-    }
-}
+void Scene::genLOD(int level) {}
 
 void Scene::render() {
     // render_graph.update();
@@ -376,26 +372,10 @@ void Scene::dumpScreenPixels(int width, int height, GLenum format, void *pixels)
     Utils::dumpPixelToFile("runtime_frames/screen" + std::to_string(render_num) + ".jpg", width, height, pixels);
 }
 
-void Scene::animationPlay(float ts) {
-    if (animation)
-        animation->update(ts);
-    // motion.update();
-}
-
-void Scene::initMotion(float fps) {
-    // motion.setFrame(fps);
-    // for (auto &obj : objects) {
-    //     motion.addObject(obj.second);
-    // }
-}
-
-void Scene::resetMotion() {
-    // motion.reset();
-}
-
-void Scene::updateMotion() {
-    // motion.update();
-}
+// void Scene::animationPlay(float ts) {
+//     if (animation)
+//         animation->update(ts);
+// }
 
 void Scene::faceCulling(const Geometry::Frustum3f &region) {
     // Utils::println("near plane={}", region.near_plane);
@@ -407,9 +387,7 @@ void Scene::faceCulling(const Geometry::Frustum3f &region) {
     Geometry::Frustum3f rg = region;
     Geometry::FaceRelationResult relations;
     std::function<bool(Geometry::ShapeRelation)> filter = [](Geometry::ShapeRelation rel) {
-        if (rel == Geometry::ShapeRelation::Contain || rel == Geometry::ShapeRelation::Intersect)
-            return true;
-        return false;
+        return (rel == Geometry::ShapeRelation::Contain || rel == Geometry::ShapeRelation::Intersect);
     };
     bvh.regionSelect(rg, relations, filter);
     // Utils::println("object size={}", relations.obj_name.size());

@@ -46,31 +46,49 @@ struct D : B, C {
 #define MEMBER_FUNC 12
 #define STATIC_FUNC 13
 
+// clang-format off
+// reflection definition
 CLASS_REFLECTION(A)
 FIELD_BEGIN(A)
 FIELD(a, A)
 FIELD_END
 CLASS_REFLECTION_END
 
-CLASS_REFLECTION(B)
-INHERIT(VIRTUAL_BASE(A))
+CLASS_REFLECTION(B) INHERIT(VIRTUAL_BASE(A))
 FIELD_BEGIN(B)
 FIELD(b, B)
-FIELD_END CLASS_REFLECTION_END
+FIELD_END
+CLASS_REFLECTION_END
 
-CLASS_REFLECTION(C) INHERIT(VIRTUAL_BASE(A)) FIELD_BEGIN(C) FIELD(c, C) FIELD_END CLASS_REFLECTION_END
+CLASS_REFLECTION(C) INHERIT(VIRTUAL_BASE(A))
+FIELD_BEGIN(C)
+FIELD(c, C)
+FIELD_END
+CLASS_REFLECTION_END
 
-    CLASS_REFLECTION(D) INHERIT(BASE_CLASS(B), BASE_CLASS(C)) FIELD_BEGIN(D)
-        FIELD(d, D, PROPERTY("serializable", true)) FIELD_END CLASS_REFLECTION_END
+CLASS_REFLECTION(D) INHERIT(BASE_CLASS(B), BASE_CLASS(C))
+FIELD_BEGIN(D)
+FIELD(d, D, PROPERTY("serializable", true))
+FIELD_END
+CLASS_REFLECTION_END
 
-    CLASS_REFLECTION(Point) FIELD_BEGIN(Point) FIELD(x, Point, PROPERTY("Hint", "rouphness"))
-        FIELD(y, Point, PROPERTY("Hint", "metallic")) FIELD(printPoint, Point, PROPERTY("Hint", "base color factor"))
-            FIELD(addToValue, Point, PROPERTY("Hint", "emissive factor")) FIELD_END CLASS_REFLECTION_END
+CLASS_REFLECTION(Point)
+FIELD_BEGIN(Point)
+FIELD(x, Point, PROPERTY("Hint", "rouphness"))
+FIELD(y, Point, PROPERTY("Hint", "metallic"))
+FIELD(printPoint, Point, PROPERTY("Hint", "base color factor"))
+FIELD(addToValue, Point, PROPERTY("Hint", "emissive factor"))
+FIELD_END
+CLASS_REFLECTION_END
 
-    CLASS_REFLECTION(NewPoint) INHERIT(BASE_CLASS(Point)) FIELD_BEGIN(NewPoint)
-        FIELD(z, NewPoint, PROPERTY("Hint", "rouphness")) FIELD_END CLASS_REFLECTION_END
+CLASS_REFLECTION(NewPoint) INHERIT(BASE_CLASS(Point))
+FIELD_BEGIN(NewPoint)
+FIELD(z, NewPoint, PROPERTY("Hint", "rouphness"))
+FIELD_END
+CLASS_REFLECTION_END
 
-    TEST(ReflectionTest, TraverseField) {
+
+TEST(ReflectionTest, TraverseField) {
     Point p{10, 20};
     TypeInfo<Point>::fields.forEach([&p](auto field) {
         cout << "variable: " << field.name << ",is_static: " << field.is_static << endl;

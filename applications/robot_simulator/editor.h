@@ -24,7 +24,7 @@ enum RobotSimState { BaseState, InSimState };
 class SimulationSystem;
 class SceneSystem : public SystemBase {
 public:
-    SceneSystem(SimulationSystem *input);
+    SceneSystem();
     void fixedUpdate() override;
     void update() override;
     Scene *getScene() { return scene.get(); }
@@ -39,7 +39,7 @@ private:
 
 class SimulationSystem : public SystemBase {
 public:
-    SimulationSystem();
+    SimulationSystem(Scene *scene);
     void setScene(Scene *scene) { _scene = scene; }
     const std::unordered_map<std::string, Robotics::Robot *> &robots() const { return _robots; }
     void loadRobotDescriptionFile(const std::string &path);
@@ -47,14 +47,15 @@ public:
     void simulatorStop();
     void fixedUpdate() override;
     void update() override;
-    void controllerUpdate();
 
 private:
+    void controllerUpdate();
+    bool start{false};
     std::unique_ptr<PhysicsEngine::PhysicsSimulator> sim;
     std::unordered_map<std::string, Robotics::Robot *> _robots;
     std::unordered_map<std::string, std::shared_ptr<Robotics::LinearQuadraticRegulator<PhysicsEngine::MultiBody>>>
         _controller;
-    Scene *_scene;
+    Scene *_scene{nullptr};
 };
 
 class RobotSim : public Application {

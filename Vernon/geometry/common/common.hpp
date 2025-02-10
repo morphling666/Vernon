@@ -2,8 +2,7 @@
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
 
-#include <Eigen/Eigen>
-#include <cmath>
+#include "utils/utils.h"
 
 namespace Vernon {
 namespace Geometry {
@@ -248,25 +247,62 @@ public:
     }
 };
 
-template <typename T> T sign(T x) {
-    T epi = 1e-8;
-    if (std::abs(x) < epi)
-        return 0.0;
-    else if (x > epi)
-        return 1.0;
-    else
-        return -1.0;
+/// \brief get tagent and bitagent from normal
+/// \param normal: normal should be normalized
+/// \return tagent and bitagent
+template <typename T> std::pair<Eigen::Vector3<T>, Eigen::Vector3<T>> getTBFromN(const Eigen::Vector3<T> &normal) {
+    T sign_z = Utils::sign(normal.z());
+    if (std::abs(normal.z()) < 1e-8) {
+        sign_z = 1.0;
+    }
+    T a1 = -1.0 / (sign_z + normal.z());
+    T a2 = normal.x() * normal.y() * a1;
+    // return tagent and bitagent
+    return {Eigen::Vector3<T>(1.0 + sign_z * normal.x() * normal.x() * a1, sign_z * a2, -sign_z * normal.x()),
+            Eigen::Vector3<T>(a2, sign_z + normal.y() * normal.y() * a1, -normal.y())};
 }
 
-template <typename T> void getTBFromN(const Eigen::Vector3<T> &n, Eigen::Vector3<T> &t, Eigen::Vector3<T> &b) {
-    T sign_ = sign(n.z());
-    if (std::abs(n.z()) < 1e-8) {
-        sign_ = 1.0;
+/// \brief Function to generate n-1 orthogonal vectors to a given n-dimensional normal vector
+/// \param normal: should be an unit vector
+/// \return n-1 othogonal vectors
+template <typename T, int DIM>
+std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vector<T, DIM> &normal) {
+    int ortho_size = 0;
+    std::array<Eigen::Vector<T, DIM>, DIM - 1> orthogonal_vectors;
+
+    // Step 1: Generate an initial set of arbitrary independent vectors (using the identity matrix)
+    Eigen::Matrix<T, DIM, DIM> initial_vectors =
+        Eigen::Matrix<T, DIM, DIM>::Identity(); // Identity matrix as initial basis
+
+    // Step 2: Apply the Gram-Schmidt process to ensure orthogonality
+    for (int i = 0; i < DIM; ++i) {
+        Eigen::Vector<T, DIM> candidate = initial_vectors.col(i); // Take one of the independent vectors
+
+        // Check if this candidate vector is linearly independent (not collinear with the normal vector)
+        if (normal.dot(candidate) != 0.0) {
+            // Make the candidate orthogonal to the normal vector
+            candidate -= (candidate.dot(normal) / normal.dot(normal)) * normal;
+        }
+
+        // Now, orthogonalize the candidate vector against all previously calculated orthogonal vectors
+        for (int j = 0; j < ortho_size; ++j) {
+            auto &vec = orthogonal_vectors[j];
+            candidate -= (candidate.dot(vec) / vec.dot(vec)) * vec; // Subtract the projection of "vec" on the candidate
+        }
+
+        // Normalize the candidate vector
+        if (candidate.norm() > 1e-8) { // Avoid adding zero vectors after orthogonalization
+            candidate.normalize();
+            orthogonal_vectors[ortho_size++] = std::move(candidate); // Store the final orthogonal vector
+        }
+
+        // Stop when we have n-1 orthogonal vectors
+        if (ortho_size == DIM - 1) {
+            break;
+        }
     }
-    T a1 = -1.0 / (sign_ + n.z());
-    T a2 = n.x() * n.y() * a1;
-    t = Eigen::Vector3<T>(1.0 + sign_ * n.x() * n.x() * a1, sign_ * a2, -sign_ * n.x());
-    b = Eigen::Vector3<T>(a2, sign_ + n.y() * n.y() * a1, -n.y());
+
+    return orthogonal_vectors;
 }
 
 } // namespace Geometry

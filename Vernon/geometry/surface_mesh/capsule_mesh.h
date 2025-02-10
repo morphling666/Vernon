@@ -10,6 +10,7 @@ namespace Geometry {
 class CapsuleMesh : public SurfaceMesh {
 public:
     CapsuleMesh(float length, float radius);
+    CapsuleMesh(Eigen::Vector3f start, Eigen::Vector3f end, float radius);
 
 private:
     void buildMesh();

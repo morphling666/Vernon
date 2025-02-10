@@ -13,7 +13,7 @@ HalfEdgeVertex::HalfEdgeVertex(int index, const Eigen::Vector3f &pos, PolygonMes
     isBoundary = false;
     tex.setZero();
     normal.setZero();
-    _frame.origin() = pos;
+    _frame.worldOrigin() = pos;
     _name = Utils::format("vertex_{}", index);
 }
 
@@ -69,7 +69,7 @@ MeshEdge::MeshEdge(HalfEdgeEdge *e1, HalfEdgeEdge *e2) : Primitive() {
     else
         edge_id = static_cast<uint64_t>(v) << 32 | static_cast<uint64_t>(u);
 
-    _frame.origin() = (e1->vertex->position + e2->vertex->position) / 2.0;
+    _frame.worldOrigin() = (e1->vertex->position + e2->vertex->position) / 2.0;
     _name = Utils::format("edge_{}_{}", u, v);
 }
 

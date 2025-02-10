@@ -29,11 +29,17 @@ public:
     BoxCollider(Eigen::Vector<T, DIM> size, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero(),
                 Eigen::Matrix<T, DIM, DIM> orient = Eigen::Matrix<T, DIM, DIM>::Identity())
         : Box<T, DIM>(std::move(size), std::move(center), std::move(orient)), ShapeTrait<T, DIM>() {
-        ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Box<T, DIM>::_center, Box<T, DIM>::_orient);
+        // setup frame which is align to box center and orient
+        ShapeTrait<T, DIM>::setRelativeFrame(Box<T, DIM>::_center, Box<T, DIM>::_orient);
+        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
         // build aabb and sbb
         buildBounds();
     }
-
+    BoxCollider getTransformedCollider() const {
+        BoxCollider box = *this;
+        box.setRestFrame(box.frame(), true);
+        return box;
+    }
     CollisionResult<T, DIM> collisionDetection(const BoxCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
@@ -61,7 +67,7 @@ public:
                     }
                 }
             }
-            std::cout << "pen=" << penetration << ",normal=" << contact_normal << std::endl;
+            // std::cout << "pen=" << penetration << ",normal=" << contact_normal << std::endl;
             // If collision is detected, store contact normal and penetration depth
             // result.witness_a = center() - contact_normal * (size() / 2).norm(); // Simple approximation
             // result.witness_b = collider.center() + contact_normal * (collider.size() / 2).norm(); // Simple
@@ -82,7 +88,7 @@ public:
 
         T radius = collider.radius();
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
         Eigen::Vector<T, DIM> dir_norm = dir.normalized();
         T dist = dir.norm();
         if (dist > radius) {
@@ -102,7 +108,6 @@ public:
                 dir_norm = -cp.direction;
                 ct.penetration = radius + (closest - collider.center()).norm();
             }
-
             result.witness_a = closest;
             result.witness_b = collider.center() + radius * dir_norm;
 
@@ -132,12 +137,11 @@ public:
                 aabb.Union(p);
             }
         }
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
+        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(aabb));
         // add sphere bound
-        _bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2, Box<T, DIM>::_center);
+        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Box<T, DIM>::_size.norm() / 2,
+                                                                          Box<T, DIM>::_center);
     }
-    Bounds<T, DIM> &bound() { return _bounds; }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
     static T projectOBB(const BoxCollider &obb, const Eigen::Vector<T, DIM> &axis) {
@@ -150,8 +154,8 @@ protected:
     }
     static bool testAxis(const Eigen::Vector<T, DIM> &axis, const BoxCollider &obb1, const BoxCollider &obb2,
                          T &penetration, Eigen::Vector<T, DIM> &contact_normal, CollisionResult<T, DIM> &result) {
-        std::cout << "test axis=" << axis << std::endl;
-        T epislon = 1e-6;
+        // std::cout << "test axis=" << axis << std::endl;
+        T epislon = Utils::epsilon<T>();
         if (axis.isZero(epislon))
             return true; // Skip near-zero axis vectors
 
@@ -167,7 +171,7 @@ protected:
         }
 
         T overlap = projection1 + projection2 - distance;
-        std::cout << "proj1=" << projection1 << ",proj2=" << projection2 << ",dist=" << distance << std::endl;
+        // std::cout << "proj1=" << projection1 << ",proj2=" << projection2 << ",dist=" << distance << std::endl;
         if (overlap < 0) {
             T dist = std::abs(overlap);
             if (dist < result.distance) {
@@ -179,11 +183,31 @@ protected:
         }
         if (overlap < penetration) {
             penetration = overlap;
-            contact_normal = normal;
+            contact_normal = -normal;
             result.witness_a = obb1.center() + normal * projection1;
             result.witness_b = obb2.center() - normal * projection2;
         }
         return true;
+    }
+    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> model =
+            to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+        Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
+        center_homo.template segment<DIM>(0) = Box<T, DIM>::_center;
+        Eigen::Vector<T, DIM> new_center = (model * center_homo).template head<DIM>();
+
+        Eigen::Matrix<T, DIM, DIM> new_axis;
+        for (int i = 0; i < DIM; ++i) {
+            Eigen::Vector<T, DIM + 1> axis_homo(Eigen::Vector<T, DIM + 1>::Zero());
+            axis_homo.template segment<DIM>(0) = Box<T, DIM>::_orient.col(i) * Box<T, DIM>::_size(i);
+            new_axis.col(i) = (model * axis_homo).template head<DIM>();
+        }
+        Box<T, DIM>::_center = new_center;
+        for (int i = 0; i < DIM; ++i) {
+            Box<T, DIM>::_size(i) = new_axis.col(i).norm();
+            Box<T, DIM>::_orient.col(i) = new_axis.col(i) / Box<T, DIM>::_size(i);
+        }
+        buildBounds();
     }
     // transform function
     void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
@@ -220,7 +244,6 @@ protected:
                                             const Utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-    Bounds<T, DIM> _bounds;
 };
 
 template <typename T, int DIM>

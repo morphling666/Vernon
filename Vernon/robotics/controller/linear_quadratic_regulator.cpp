@@ -148,9 +148,9 @@ template <typename T> void LinearQuadraticRegulator<T>::step() {
     auto A = affine_system.getA();
     auto B = affine_system.getB();
     this->CalLinearQuadraticRegulator(A, B, Q, R);
-    std::cout << "currentpos: " << orig_system->generalizedPosition() << std::endl;
+    std::cout << "currentpos: " << orig_system->configurationState() << std::endl;
     Eigen::VectorXd current_x(target_position.size());
-    current_x << orig_system->generalizedPosition(), orig_system->generalizedVelocity();
+    current_x << orig_system->configurationState(), orig_system->generalizedVelocity();
     Eigen::VectorXd delta_x = current_x - target_position;
 
     // auto uD = -(B.transpose() * B).inverse() * B.transpose() * A;

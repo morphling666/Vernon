@@ -13,14 +13,20 @@ public:
     SphereCollider(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
         : Sphere<T, DIM>(radius, std::move(center)), ShapeTrait<T, DIM>() {
         ShapeTrait<T, DIM>::_frame = Utils::Frame<T, DIM>(Sphere<T, DIM>::_center);
-
+        // setup frame which is align to box center and orient
+        ShapeTrait<T, DIM>::setRelativeFrame(Sphere<T, DIM>::_center, Eigen::Matrix<T, DIM, DIM>::Identity());
+        ShapeTrait<T, DIM>::rest_frame = ShapeTrait<T, DIM>::_frame;
         buildBounds();
     }
-
+    SphereCollider getTransformedCollider() const {
+        SphereCollider sphere = *this;
+        sphere.setRestFrame(sphere.frame(), true);
+        return sphere;
+    }
     CollisionResult<T, DIM> collisionDetection(const SphereCollider &collider) const {
         CollisionResult<T, DIM> result;
         T penetration = std::numeric_limits<T>::max();
-        T epislon = 1e-8;
+        T epislon = Utils::epsilon<T>();
 
         Eigen::Vector<T, DIM> world_center1 = Sphere<T, DIM>::center();
         Eigen::Vector<T, DIM> world_center2 = collider.center();
@@ -60,14 +66,30 @@ public:
         // add aabb bound
         Eigen::Vector<T, DIM> min_v = Sphere<T, DIM>::_center - Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
         Eigen::Vector<T, DIM> max_v = Sphere<T, DIM>::_center + Sphere<T, DIM>::_radius * Eigen::Vector<T, DIM>::Ones();
-        _bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
+        ShapeTrait<T, DIM>::_bounds.template emplace<AxisAlignedBound<T, DIM>>(std::move(min_v), std::move(max_v));
         // add sphere bound
-        _bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius, Sphere<T, DIM>::_center);
+        ShapeTrait<T, DIM>::_bounds.template emplace<SphereBound<T, DIM>>(Sphere<T, DIM>::_radius,
+                                                                          Sphere<T, DIM>::_center);
     }
-    Bounds<T, DIM> &bound() { return _bounds; }
-    const Bounds<T, DIM> &bound() const { return _bounds; }
 
 protected:
+    void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) override {
+        Eigen::Matrix<T, DIM + 1, DIM + 1> model =
+            to_frame.getWorldTransform() * from_frame.getWorldTransform().inverse();
+        Eigen::Vector<T, DIM + 1> center_homo(Eigen::Vector<T, DIM + 1>::Ones());
+        center_homo.template segment<DIM>(0) = Sphere<T, DIM>::_center;
+        Eigen::Vector<T, DIM> new_center = (model * center_homo).template head<DIM>();
+
+        Eigen::Vector<T, DIM + 1> radius_vec(Eigen::Vector<T, DIM + 1>::Zero());
+        radius_vec(0) = Sphere<T, DIM>::_radius;
+        Eigen::Vector<T, DIM> new_radius_vec = (model * radius_vec).template head<DIM>();
+
+        // update new param
+        Sphere<T, DIM>::_center = new_center;
+        Sphere<T, DIM>::_radius = new_radius_vec.norm();
+
+        buildBounds();
+    }
     // transform function
     void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Utils::Frame<T, DIM> &ref_frame) override {
         Eigen::Vector<T, DIM> world_offset = ref_frame.mapFromLocalToWorldVector(offset);
@@ -95,8 +117,6 @@ protected:
                                             const Utils::Frame<T, DIM> &ref_frame) override {
         // no implement because maybe lead to no more capsule
     }
-
-    Bounds<T, DIM> _bounds;
 };
 
 template <typename T> using SphereCollider3 = SphereCollider<T, 3>;

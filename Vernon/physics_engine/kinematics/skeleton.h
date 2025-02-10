@@ -13,6 +13,7 @@ public:
     Skeleton();
 
     int degreeOfFreedom() const { return DOF; }
+    int configLength() const { return config_length; }
     void render(Scene *scene);
     void addLink(const std::shared_ptr<Link> &link);
     void addJoint(const std::shared_ptr<Joint> &joint);
@@ -51,7 +52,8 @@ protected:
     std::unordered_set<std::string> chord_joints;
     // v(i) links starting at link i
     // std::unordered_map<int, std::vector<int>> path_links;
-    int DOF;
+    int DOF{0};
+    int config_length{0};
 };
 
 } // namespace Kinematics
