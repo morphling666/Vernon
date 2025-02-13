@@ -6,13 +6,12 @@
 namespace Vernon {
 namespace Render {
 
-MaterialLoader::MaterialLoader(const std::string &dir_name, const std::string &filename) { parser(dir_name, filename); }
+MaterialLoader::MaterialLoader(const std::filesystem::path &mtl_path) { parser(mtl_path); }
 
-void MaterialLoader::parser(const std::string &dir_name, const std::string &filename) {
-    std::string mtl_file_path = dir_name + filename;
-    std::fstream mtl_stream(mtl_file_path);
+void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
+    std::fstream mtl_stream(mtl_path);
     if (!mtl_stream.is_open()) {
-        VLogging.getLogger("Render").VWarning("material file {} open failed", mtl_file_path);
+        VLogging.getLogger("Render").VWarning("material file {} open failed", mtl_path);
         return;
     }
     std::string line;
@@ -86,19 +85,19 @@ void MaterialLoader::parser(const std::string &dir_name, const std::string &file
                 }
             } else if (value == "map_Kd") {
                 ss >> value;
-                std::string diffuse_texture = dir_name + value;
+                std::string diffuse_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     mtl.sharedWrite()->setDiffuseMap(diffuse_texture);
                 }
             } else if (value == "map_Ks") {
                 ss >> value;
-                std::string specular_texture = dir_name + value;
+                std::string specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     mtl.sharedWrite()->setSpecularMap(specular_texture);
                 }
             } else if (value == "map_Bump") {
                 ss >> value;
-                std::string bump_texture = dir_name + value;
+                std::string bump_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     /// TODO: add bump texture support
                 }
@@ -114,7 +113,7 @@ void MaterialLoader::parser(const std::string &dir_name, const std::string &file
 
 } // namespace Render
 
-ObjectLoader::ObjectLoader(std::string filename) : _path(std::move(filename)) {}
+ObjectLoader::ObjectLoader(std::filesystem::path file_path) : _path(std::move(file_path)) {}
 
 std::vector<Geometry::SurfaceMesh *> ObjectLoader::operator>>(Object &object) { return parser(object); }
 
@@ -229,12 +228,11 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
 
             } else if (value == "mtllib") {
                 ss >> value;
-                std::string mtl_dir;
-                std::string::size_type pos = _path.find_last_of('/');
-                if (pos != std::string::npos) {
-                    mtl_dir = _path.substr(0, pos + 1);
+                std::string mtl_path = value;
+                if (_path.has_parent_path()) {
+                    mtl_path = _path.parent_path().append(mtl_path);
                 }
-                Render::MaterialLoader mtl_loader(mtl_dir, value);
+                Render::MaterialLoader mtl_loader(mtl_path);
                 materials = mtl_loader.materials();
             } else if (value == "o") {
                 // object start

@@ -4,6 +4,7 @@
 #include "animation/animation.h"
 #include "scene/scene.h"
 #include <Eigen/Eigen>
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -174,10 +175,10 @@ struct GLTFChunk {
 class GLTF {
 public:
     GLTF() = default;
-    void loadGLTF(const std::string &filename);
-    void parserBinaryFormat(const std::string &filename, std::fstream &gltf);
+    void loadGLTF(const std::filesystem::path &filename);
+    void parserBinaryFormat(const std::filesystem::path &filename, std::fstream &gltf);
     void addToScene(Scene *scene);
-    void jsonParser(const std::string &filename, const nlohmann::json &root);
+    void jsonParser(const std::filesystem::path &filename, const nlohmann::json &root);
     void recursiveGLTFNodeHandle(Scene *scene, GLTFNode &nodes, Eigen::Matrix4f &parent_trans);
     void recursiveBuildSkeleton(std::vector<Joint *> &children, int node_index, GLTFNode &node,
                                 Eigen::Matrix4f &parent_trans);

@@ -10,11 +10,11 @@
 namespace Vernon {
 namespace Robotics {
 
-URDFLoader::URDFLoader(const std::string &filename) : urdf_path(filename) { urdfParser(filename); }
+URDFLoader::URDFLoader(std::filesystem::path file_path) : urdf_path(std::move(file_path)) { urdfParser(); }
 
-void URDFLoader::urdfParser(const std::string &filename) {
+void URDFLoader::urdfParser() {
     tinyxml2::XMLDocument doc;
-    doc.LoadFile(filename.c_str());
+    doc.LoadFile(urdf_path.c_str());
     tinyxml2::XMLElement *root_elem = doc.RootElement();
     if (root_elem) {
         robot_name = root_elem->Attribute("name");
@@ -105,8 +105,8 @@ void URDFLoader::operator>>(Robot &robot) {
             } else if (geo_type == "mesh") {
                 int pos;
                 std::string path = visual.geometry.mesh_info.value().first;
-                if ((pos = urdf_path.find_last_of('/')) != std::string::npos) {
-                    path = urdf_path.substr(0, pos) + '/' + path;
+                if (urdf_path.has_parent_path()) {
+                    path = urdf_path.parent_path().append(path);
                 }
                 ObjectLoader loader(path);
                 for (auto &mesh : loader >> *link) {

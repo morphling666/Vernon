@@ -10,7 +10,7 @@ namespace Vernon {
 
 constexpr int max_attr_num = 4;
 
-void GLTF::parserBinaryFormat(const std::string &filename, fstream &gltf) {
+void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gltf) {
     size_t chunk_bytes = header.length - sizeof(GLTFHeader);
     size_t chunk_pos = 0;
     while (chunk_pos < chunk_bytes) {
@@ -42,7 +42,7 @@ void GLTF::parserBinaryFormat(const std::string &filename, fstream &gltf) {
     gltf.close();
 }
 
-void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
+void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::json &root) {
     const nlohmann::json &asset = root["asset"];
     const nlohmann::json &scene = root["scene"];
     const nlohmann::json &scenes = root["scenes"];
@@ -309,9 +309,8 @@ void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
     }
     int images_size = images.size();
     string file_path;
-    size_t split_pos = filename.find_last_of('/');
-    if (split_pos != string::npos) {
-        file_path = filename.substr(0, split_pos + 1);
+    if (filename.has_parent_path()) {
+        file_path = filename.parent_path();
     }
     cout << "image begin" << endl;
     for (int i = 0; i < images_size; ++i) {
@@ -605,7 +604,7 @@ void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
     }
 }
 
-void GLTF::loadGLTF(const std::string &filename) {
+void GLTF::loadGLTF(const std::filesystem::path &filename) {
     fstream gltf(filename);
     if (!gltf.is_open()) {
         VLogging.getLogger("GLTF").VError("gltf file {} not found!", filename);
