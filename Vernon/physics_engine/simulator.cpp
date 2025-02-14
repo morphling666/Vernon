@@ -392,15 +392,15 @@ void ConstraintSystem::findConstraints() {
         // a from b
         Object *obj_a = collision.sub_obj_a;
         Object *obj_b = collision.sub_obj_b;
-        Utils::println("obj a={}, obj b={}", obj_a->name(), obj_b->name());
+        // Utils::println("obj a={}, obj b={}", obj_a->name(), obj_b->name());
         for (auto &result : collision.results) {
             Eigen::Vector3f contact_point = result.second.contact->contact_point;
             Utils::Frame3f contact_frame(contact_point, Eigen::Matrix3f::Identity());
-            Utils::println("contact point={}", contact_point);
+            // Utils::println("contact point={}", contact_point);
             // the contact direction of normal is pointing from b to a
             Eigen::Vector3f normal = result.second.contact->normal;
             auto [t, b] = Geometry::getOrthogonalVectors<float, 3>(normal);
-            Utils::println("normal={}, tangent={}, bitangent={}", normal.transpose(), t.transpose(), b.transpose());
+            // Utils::println("normal={}, tangent={}, bitangent={}", normal.transpose(), t.transpose(), b.transpose());
 
             ContactParam param;
             param.collider_pair = result.first;
@@ -467,8 +467,8 @@ void ConstraintSystem::findConstraints() {
                         Kinematics::JointLimit &limit = rj->limit();
                         double radian = configuration(config_state_range.start);
                         if ((radian <= limit.lower) || (radian >= limit.upper)) {
-                            Utils::println("joint name={}, q={}", joint->name(), radian);
-                            Utils::println("lower={}, upper={}", limit.lower, limit.upper);
+                            // Utils::println("joint name={}, q={}", joint->name(), radian);
+                            // Utils::println("lower={}, upper={}", limit.lower, limit.upper);
                             LimitParam param;
                             param.link = link.get();
                             param.limit = limit;
