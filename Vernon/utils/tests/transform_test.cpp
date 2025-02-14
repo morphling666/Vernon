@@ -18,7 +18,8 @@ TEST(TransformTest, TransformUtils) {
     std::cout << trans << std::endl;
     std::cout << "==================" << std::endl;
 
-    Eigen::Matrix4f test_trans = Utils::translate<float, 3>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
+    Eigen::Matrix4f test_trans =
+        Utils::translate<float, 3>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
     Eigen::Matrix4f test_rot =
         Utils::rotate<float>(Eigen::Matrix4f::Identity(), Utils::radians(45.f), Eigen::Vector3f(1.0, 1.0, 1.0));
     Eigen::Matrix4f test_sc = Utils::scale<float, 3>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));

@@ -2,9 +2,9 @@
 #define MEMENTO_H
 
 #include <deque>
+#include <functional>
 #include <stack>
 #include <string>
-#include <functional>
 
 namespace Vernon {
 
