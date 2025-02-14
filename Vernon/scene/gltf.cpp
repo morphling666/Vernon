@@ -10,7 +10,7 @@ namespace Vernon {
 
 constexpr int max_attr_num = 4;
 
-void GLTF::parserBinaryFormat(const std::string &filename, fstream &gltf) {
+void GLTF::parserBinaryFormat(const std::filesystem::path &filename, fstream &gltf) {
     size_t chunk_bytes = header.length - sizeof(GLTFHeader);
     size_t chunk_pos = 0;
     while (chunk_pos < chunk_bytes) {
@@ -42,7 +42,7 @@ void GLTF::parserBinaryFormat(const std::string &filename, fstream &gltf) {
     gltf.close();
 }
 
-void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
+void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::json &root) {
     const nlohmann::json &asset = root["asset"];
     const nlohmann::json &scene = root["scene"];
     const nlohmann::json &scenes = root["scenes"];
@@ -308,10 +308,9 @@ void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
         gltfTexture.emplace_back(gt);
     }
     int images_size = images.size();
-    string file_path;
-    size_t split_pos = filename.find_last_of('/');
-    if (split_pos != string::npos) {
-        file_path = filename.substr(0, split_pos + 1);
+    std::filesystem::path file_path;
+    if (filename.has_parent_path()) {
+        file_path = filename.parent_path();
     }
     cout << "image begin" << endl;
     for (int i = 0; i < images_size; ++i) {
@@ -332,7 +331,7 @@ void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
                 gi.mimeType = Render::IMAGE_JPEG;
         }
         if (images[i].contains("uri")) {
-            std::string image_path = file_path + images[i]["uri"].get<std::string>();
+            std::string image_path = file_path.string() + images[i]["uri"].get<std::string>();
             gi.uri = image_path;
         }
         gltfImage.emplace_back(gi);
@@ -582,7 +581,7 @@ void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
         if (buffers[i].contains("uri")) {
             std::string raw_data = buffers[i]["uri"];
             if (raw_data.find(".bin") != string::npos) {
-                string bin_file = file_path + raw_data;
+                string bin_file = file_path.string() + raw_data;
                 ifstream bin(bin_file, ios::in | ios::binary);
                 if (!bin.is_open()) {
                     VLogging.getLogger("GLTF").VError("bin file open failed!");
@@ -605,7 +604,7 @@ void GLTF::jsonParser(const std::string &filename, const nlohmann::json &root) {
     }
 }
 
-void GLTF::loadGLTF(const std::string &filename) {
+void GLTF::loadGLTF(const std::filesystem::path &filename) {
     fstream gltf(filename);
     if (!gltf.is_open()) {
         VLogging.getLogger("GLTF").VError("gltf file {} not found!", filename);

@@ -7,6 +7,8 @@
 #include <sstream>
 #include <unordered_set>
 #include <variant>
+#include <algorithm>
+
 using namespace std::chrono_literals;
 
 namespace Vernon {
