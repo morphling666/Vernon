@@ -5,9 +5,9 @@ using namespace Vernon;
 
 TEST(TransformTest, TransformUtils) {
     Eigen::Matrix4f trans(Eigen::Matrix4f::Identity());
-    trans = Utils::rotate(trans, Utils::radians(45.f), Eigen::Vector3f(1.0, 1.0, 1.0));
-    trans = Utils::translate(trans, Eigen::Vector3f(1.0, 2.0, 1.5));
-    trans = Utils::scale(trans, Eigen::Vector3f(1.0, 2.0, 1.5));
+    trans = Utils::rotate<float>(trans, Utils::radians(45.f), Eigen::Vector3f(1.0, 1.0, 1.0));
+    trans = Utils::translate<float, 3>(trans, Eigen::Vector3f(1.0, 2.0, 1.5));
+    trans = Utils::scale<float, 3>(trans, Eigen::Vector3f(1.0, 2.0, 1.5));
     trans = Utils::perspective(Utils::radians(45.f), 1.0f, 0.1f, 1000.0f);
     trans = Utils::ortho(-10.0f, 20.0f, -20.0f, 20.0f, 0.1f, 1000.0f);
     trans = Utils::frustum(-10.0f, 20.0f, -20.0f, 20.0f, 0.1f, 1000.0f);
@@ -18,10 +18,10 @@ TEST(TransformTest, TransformUtils) {
     std::cout << trans << std::endl;
     std::cout << "==================" << std::endl;
 
-    Eigen::Matrix4f test_trans = Utils::translate<float>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
+    Eigen::Matrix4f test_trans = Utils::translate<float, 3>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
     Eigen::Matrix4f test_rot =
         Utils::rotate<float>(Eigen::Matrix4f::Identity(), Utils::radians(45.f), Eigen::Vector3f(1.0, 1.0, 1.0));
-    Eigen::Matrix4f test_sc = Utils::scale<float>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
+    Eigen::Matrix4f test_sc = Utils::scale<float, 3>(Eigen::Matrix4f::Identity(), Eigen::Vector3f(1.0, 2.0, 1.5));
     Eigen::Matrix4f test_transform = test_trans * test_rot * test_sc;
     auto [t, r, s] = Utils::decomposeTransform<float, 3>(test_transform);
     Eigen::Matrix3f rot3 = test_rot.block<3, 3>(0, 0);

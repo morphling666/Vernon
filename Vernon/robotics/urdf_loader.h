@@ -5,6 +5,7 @@
 #include "tinyxml2.h"
 
 #include <Eigen/Eigen>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -124,11 +125,11 @@ struct URDFTransmission {
 
 class URDFLoader {
 public:
-    URDFLoader(const std::string &filename);
+    URDFLoader(std::filesystem::path file_path);
     void operator>>(Robot &robot);
 
 protected:
-    void urdfParser(const std::string &filename);
+    void urdfParser();
     URDFLink linkParser(tinyxml2::XMLElement *link_elem);
     URDFJoint jointParser(tinyxml2::XMLElement *joint_elem);
     URDFTransmission transmissionParser(tinyxml2::XMLElement *transmission_elem);
@@ -154,7 +155,8 @@ protected:
     // transmition elem
     TransmissionJoint transmissionJointParser(tinyxml2::XMLElement *joint_elem);
     TransmissionActuator actuatorParser(tinyxml2::XMLElement *actuator_elem);
-    std::string urdf_path;
+    // std::string urdf_path;
+    std::filesystem::path urdf_path;
     std::string robot_name;
     std::unordered_map<std::string, URDFMaterial> materials;
     std::unordered_map<std::string, URDFLink> links;
