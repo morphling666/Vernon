@@ -85,19 +85,19 @@ void MaterialLoader::parser(const std::filesystem::path &mtl_path) {
                 }
             } else if (value == "map_Kd") {
                 ss >> value;
-                std::string diffuse_texture = mtl_path.parent_path().append(value);
+                std::filesystem::path diffuse_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setDiffuseMap(diffuse_texture);
+                    mtl.sharedWrite()->setDiffuseMap(diffuse_texture.string());
                 }
             } else if (value == "map_Ks") {
                 ss >> value;
-                std::string specular_texture = mtl_path.parent_path().append(value);
+                std::filesystem::path specular_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
-                    mtl.sharedWrite()->setSpecularMap(specular_texture);
+                    mtl.sharedWrite()->setSpecularMap(specular_texture.string());
                 }
             } else if (value == "map_Bump") {
                 ss >> value;
-                std::string bump_texture = mtl_path.parent_path().append(value);
+                std::filesystem::path bump_texture = mtl_path.parent_path().append(value);
                 if (auto mtl = mtls[cur_mtl_name].dynamicCast<BlinnPhongMaterial>()) {
                     /// TODO: add bump texture support
                 }
@@ -228,9 +228,9 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
 
             } else if (value == "mtllib") {
                 ss >> value;
-                std::string mtl_path = value;
+                std::filesystem::path mtl_path = value;
                 if (_path.has_parent_path()) {
-                    mtl_path = _path.parent_path().append(mtl_path);
+                    mtl_path = _path.parent_path().append(value);
                 }
                 Render::MaterialLoader mtl_loader(mtl_path);
                 materials = mtl_loader.materials();

@@ -119,11 +119,11 @@ if (WIN32)
     message("${OPENGL_LIBRARIES}")
     message("${GLEW_LIBRARIES}")
     # set_target_properties(VCore PROPERTIES WIN32_EXECUTABLE TRUE)
-    set_target_properties(VCore PROPERTIES
-       MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
-       WIN64 ON
-       VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
-    )
+    # set_target_properties(VCore PROPERTIES
+    #   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+    #   WIN64 ON
+    #   VS_PLATFORM_TOOLSET_HOST_ARCHITECTURE x64
+    # )
 elseif(APPLE)
     add_library(VCore SHARED ${BASE_SOURCES} ${GEOMETRY_SOURCE} ${EXTERNAL_SOURCE} ${ARCH_SOURCE} ${RENDER_SOURCE} ${ROBOTICS_SOURCE} ${MATH_SOURCE} ${PHYSICS_SOURCE})
     target_link_libraries(VCore PUBLIC nlohmann_json::nlohmann_json pybind11::embed NLopt::nlopt tinyxml2 ${OpenCV_LIBS}

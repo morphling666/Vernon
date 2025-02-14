@@ -308,7 +308,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         gltfTexture.emplace_back(gt);
     }
     int images_size = images.size();
-    string file_path;
+    std::filesystem::path file_path;
     if (filename.has_parent_path()) {
         file_path = filename.parent_path();
     }
@@ -331,7 +331,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
                 gi.mimeType = Render::IMAGE_JPEG;
         }
         if (images[i].contains("uri")) {
-            std::string image_path = file_path + images[i]["uri"].get<std::string>();
+            std::string image_path = file_path.string() + images[i]["uri"].get<std::string>();
             gi.uri = image_path;
         }
         gltfImage.emplace_back(gi);
@@ -581,7 +581,7 @@ void GLTF::jsonParser(const std::filesystem::path &filename, const nlohmann::jso
         if (buffers[i].contains("uri")) {
             std::string raw_data = buffers[i]["uri"];
             if (raw_data.find(".bin") != string::npos) {
-                string bin_file = file_path + raw_data;
+                string bin_file = file_path.string() + raw_data;
                 ifstream bin(bin_file, ios::in | ios::binary);
                 if (!bin.is_open()) {
                     VLogging.getLogger("GLTF").VError("bin file open failed!");
