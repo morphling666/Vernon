@@ -19,6 +19,7 @@ public:
     void addLink(const std::shared_ptr<PhysicsEngine::Kinematics::Link> &link);
     void addJoint(const std::shared_ptr<PhysicsEngine::Kinematics::Joint> &joint);
     void build();
+    PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *build_skeleton();
     /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
 

@@ -1,0 +1,580 @@
+//
+// Created by teh on 1/12/2025.
+//
+#include "polynomial.h"
+
+#include <algorithm>
+#include <cstring>
+#include <limits>
+#include <numeric>
+#include <set>
+#include <stdexcept>
+#include <utility>
+
+using Eigen::Dynamic;
+using Eigen::Matrix;
+using std::accumulate;
+using std::pair;
+using std::runtime_error;
+using std::string;
+using std::vector;
+
+constexpr char kNameChars[] = "@#_.abcdefghijklmnopqrstuvwxyz";
+const unsigned int kNumNameChars = sizeof(kNameChars) - 1;
+const unsigned int kNameLength = 4;
+const unsigned int kMaxNamePart = 923521; // (kNumNameChars+1)^kNameLength;
+
+template <typename T> Polynomial<T>::Polynomial(const WithCoefficients &coefficients) {
+    const Eigen::Ref<const Eigen::VectorX<T>> &coeffs = coefficients.value;
+    const VarType v = VariableNameToId("t");
+    monomials_.reserve(coeffs.size());
+    for (int i = 0; i < coeffs.size(); ++i) {
+        Monomial m;
+        m.coefficient = coeffs(i);
+        if (i > 0) {
+            m.terms.reserve(1);
+            m.terms.push_back(Term{v, i});
+        }
+        monomials_.push_back(std::move(m));
+    }
+    is_univariate_ = true;
+}
+
+template <typename T> bool Polynomial<T>::Monomial::HasSameExponents(const Monomial &other) const {
+    if (terms.size() != other.terms.size())
+        return false;
+
+    for (typename vector<Term>::const_iterator iter = terms.begin(); iter != terms.end(); iter++) {
+        typename vector<Term>::const_iterator match = find(other.terms.begin(), other.terms.end(), *iter);
+        if (match == other.terms.end())
+            return false;
+    }
+    return true;
+}
+
+template <typename T> bool Polynomial<T>::Monomial::HasVariable(const VarType &var) const {
+    for (const auto &t : terms) {
+        if (t.var == var) {
+            return true;
+        }
+    }
+    return false;
+}
+
+template <typename T> Polynomial<T>::Polynomial(const T &scalar) {
+    Monomial m;
+    m.coefficient = scalar;
+    monomials_.push_back(m);
+    is_univariate_ = true;
+}
+
+template <typename T> Polynomial<T>::Polynomial(const T coefficient, const vector<Term> &terms) {
+    Monomial m;
+    m.coefficient = coefficient;
+    m.terms = terms;
+
+    is_univariate_ = true;
+    for (int i = static_cast<int>(m.terms.size()) - 1; i >= 0; i--) {
+        if ((i > 0) && (m.terms[i].var != m.terms[0].var)) {
+            is_univariate_ = false;
+        }
+        for (int j = 0; j < (i - 1); j++) { // merge any duplicate vars
+            if (m.terms[i].var == m.terms[j].var) {
+                m.terms[j].power += m.terms[i].power;
+                m.terms.erase(m.terms.begin() + i);
+                break;
+            }
+        }
+    }
+
+    monomials_.push_back(m);
+}
+
+template <typename T>
+Polynomial<T>::Polynomial(typename vector<typename Polynomial<T>::Monomial>::const_iterator start,
+                          typename vector<typename Polynomial<T>::Monomial>::const_iterator finish) {
+    is_univariate_ = true;
+    for (typename vector<typename Polynomial<T>::Monomial>::const_iterator iter = start; iter != finish; iter++)
+        monomials_.push_back(*iter);
+    MakeMonomialsUnique();
+}
+
+template <typename T> Polynomial<T>::Polynomial(const string &varname, const unsigned int num) {
+    Monomial m;
+    m.coefficient = T{1};
+    Term t;
+    t.var = VariableNameToId(varname, num);
+    t.power = 1;
+    m.terms.push_back(t);
+    monomials_.push_back(m);
+    is_univariate_ = true;
+}
+
+template <typename T> Polynomial<T>::Polynomial(const T &coeff, const VarType &v) {
+    Monomial m;
+    m.coefficient = coeff;
+    Term t;
+    t.var = v;
+    t.power = 1;
+    m.terms.push_back(t);
+    monomials_.push_back(m);
+    is_univariate_ = true;
+}
+
+template <typename T> int Polynomial<T>::GetNumberOfCoefficients() const { return static_cast<int>(monomials_.size()); }
+
+template <typename T> int Polynomial<T>::Monomial::GetDegree() const {
+    if (terms.empty())
+        return 0;
+    int degree = terms[0].power;
+    for (size_t i = 1; i < terms.size(); i++)
+        degree *= terms[i].power;
+    return degree;
+}
+
+template <typename T> int Polynomial<T>::Monomial::GetDegreeOf(VarType v) const {
+    for (const Term &term : terms) {
+        if (term.var == v) {
+            return term.power;
+        }
+    }
+    return 0;
+}
+
+template <typename T> typename Polynomial<T>::Monomial Polynomial<T>::Monomial::Factor(const Monomial &divisor) const {
+    Monomial error, result;
+    error.coefficient = 0;
+    result.coefficient = coefficient / divisor.coefficient;
+    for (const Term &term : terms) {
+        const PowerType divisor_power = divisor.GetDegreeOf(term.var);
+        if (term.power < divisor_power) {
+            return error;
+        }
+        Term new_term;
+        new_term.var = term.var;
+        new_term.power = term.power - divisor_power;
+        if (new_term.power > 0) {
+            result.terms.push_back(new_term);
+        }
+    }
+    for (const Term &divisor_term : divisor.terms) {
+        if (!GetDegreeOf(divisor_term.var)) {
+            return error;
+        }
+    }
+    return result;
+}
+
+template <typename T> int Polynomial<T>::GetDegree() const {
+    int max_degree = 0;
+    for (typename vector<Monomial>::const_iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        int monomial_degree = iter->GetDegree();
+        if (monomial_degree > max_degree)
+            max_degree = monomial_degree;
+    }
+
+    return max_degree;
+}
+
+template <typename T> bool Polynomial<T>::IsAffine() const {
+    for (const auto &monomial : monomials_) {
+        if ((monomial.terms.size() > 1) || (monomial.GetDegree() > 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template <typename T> typename Polynomial<T>::VarType Polynomial<T>::GetSimpleVariable() const {
+    if (monomials_.size() != 1)
+        return 0;
+    if (monomials_[0].terms.size() != 1)
+        return 0;
+    if (monomials_[0].terms[0].power != 1)
+        return 0;
+    return monomials_[0].terms[0].var;
+}
+
+template <typename T> const std::vector<typename Polynomial<T>::Monomial> &Polynomial<T>::GetMonomials() const {
+    return monomials_;
+}
+
+template <typename T> Eigen::VectorX<T> Polynomial<T>::GetCoefficients() const {
+    if (!is_univariate_) {
+        throw runtime_error("GetCoefficients is only defined for univariate polynomials");
+    }
+    Eigen::VectorX<T> result = Eigen::VectorX<T>::Zero(GetDegree() + 1);
+    for (const auto &monomial : monomials_) {
+        const int power = monomial.terms.empty() ? 0 : monomial.terms[0].power;
+        result[power] = monomial.coefficient;
+    }
+    return result;
+}
+
+template <typename T> std::set<typename Polynomial<T>::VarType> Polynomial<T>::GetVariables() const {
+    std::set<Polynomial<T>::VarType> vars;
+    for (const Monomial &monomial : monomials_) {
+        for (const Term &term : monomial.terms) {
+            vars.insert(term.var);
+        }
+    }
+    return vars;
+}
+
+template <typename T> Polynomial<T> Polynomial<T>::EvaluatePartial(const std::map<VarType, T> &var_values) const {
+    using std::pow;
+    std::vector<Monomial> new_monomials;
+    for (const Monomial &monomial : monomials_) {
+        T new_coefficient = monomial.coefficient;
+        std::vector<Term> new_terms;
+        for (const Term &term : monomial.terms) {
+            if (var_values.find(term.var) != var_values.end()) {
+                new_coefficient *= pow(var_values.at(term.var), term.power);
+            } else {
+                new_terms.push_back(term);
+            }
+        }
+        Monomial new_monomial = {new_coefficient, new_terms};
+        new_monomials.push_back(new_monomial);
+    }
+    return Polynomial(new_monomials.begin(), new_monomials.end());
+}
+
+template <typename T> void Polynomial<T>::Subs(const VarType &orig, const VarType &replacement) {
+    for (typename vector<Monomial>::iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        for (typename vector<Term>::iterator t = iter->terms.begin(); t != iter->terms.end(); t++) {
+            if (t->var == orig)
+                t->var = replacement;
+        }
+    }
+}
+
+// template <typename T>
+// Polynomial<T> Polynomial<T>::Substitute(
+//    const VarType& orig, const Polynomial<T>& replacement) const {
+//    Polynomial<T> p;
+//    for (const auto& source_monomial : monomials_) {
+//        if (source_monomial.HasVariable(orig)) {
+//            Polynomial<T> m = source_monomial.coefficient;
+//            for (const Term& t : source_monomial.terms) {
+//                if (t.var == orig) {
+//                    m *= pow(replacement, t.power);
+//                } else {
+//                    m *= Polynomial(1.0, {t});
+//                }
+//                p += m;
+//            }
+//        } else {
+//            // Then this monomial is not changed; add it in directly.
+//            p += Polynomial(source_monomial.coefficient, source_monomial.terms);
+//        }
+//    }
+//    return p;
+//}  // namespace drake
+
+template <typename T> Polynomial<T> Polynomial<T>::Derivative(int derivative_order) const {
+    assert(derivative_order >= 0);
+    if (!is_univariate_)
+        throw runtime_error("Derivative is only defined for univariate polynomials");
+    if (derivative_order == 0) {
+        return *this;
+    }
+    Polynomial<T> ret;
+
+    for (typename vector<Monomial>::const_iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        if (!iter->terms.empty() && (iter->terms[0].power >= static_cast<PowerType>(derivative_order))) {
+            Monomial m = *iter;
+            for (int k = 0; k < derivative_order; k++) { // take the remaining derivatives
+                m.coefficient = m.coefficient * m.terms[0].power;
+                m.terms[0].power -= 1;
+            }
+            if (m.terms[0].power < 1)
+                m.terms.erase(m.terms.begin());
+            ret.monomials_.push_back(m);
+        }
+    }
+    ret.is_univariate_ = true;
+    return ret;
+}
+
+template <typename T> Polynomial<T> Polynomial<T>::Integral(const T &integration_constant) const {
+    if (!is_univariate_)
+        throw runtime_error("Integral is only defined for univariate polynomials");
+    Polynomial<T> ret = *this;
+
+    for (typename vector<Monomial>::iterator iter = ret.monomials_.begin(); iter != ret.monomials_.end(); iter++) {
+        if (iter->terms.empty()) {
+            Term t;
+            t.var = 0;
+            for (typename vector<Monomial>::iterator iterB = ret.monomials_.begin(); iterB != ret.monomials_.end();
+                 iterB++) {
+                if (!iterB->terms.empty()) {
+                    t.var = iterB->terms[0].var;
+                    break;
+                }
+            }
+            if (t.var < 1)
+                throw runtime_error("don't know the variable name");
+            t.power = 1;
+            iter->terms.push_back(t);
+        } else {
+            iter->coefficient /= static_cast<RealScalar>(iter->terms[0].power + 1);
+            iter->terms[0].power += PowerType{1};
+        }
+    }
+    Monomial m;
+    m.coefficient = integration_constant;
+    ret.is_univariate_ = true;
+    ret.monomials_.push_back(m);
+    return ret;
+}
+
+template <typename T> bool Polynomial<T>::is_univariate() const { return is_univariate_; }
+
+template <typename T> bool Polynomial<T>::operator==(const Polynomial<T> &other) const {
+    // Comparison of unsorted vectors is faster copying them into std::set
+    // btrees rather than using std::is_permutation().
+    // TODO(#2216) switch from multiset to set for further performance gains.
+    const std::multiset<Monomial> this_monomials(monomials_.begin(), monomials_.end());
+    const std::multiset<Monomial> other_monomials(other.monomials_.begin(), other.monomials_.end());
+    return this_monomials == other_monomials;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator+=(const Polynomial<T> &other) {
+    for (const auto &iter : other.monomials_) {
+        monomials_.push_back(iter);
+    }
+    MakeMonomialsUnique(); // also sets is_univariate false if necessary
+    return *this;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator-=(const Polynomial<T> &other) {
+    for (const auto &iter : other.monomials_) {
+        monomials_.push_back(iter);
+        monomials_.back().coefficient *= T{-1};
+    }
+    MakeMonomialsUnique(); // also sets is_univariate false if necessary
+    return *this;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator*=(const Polynomial<T> &other) {
+    vector<Monomial> new_monomials;
+
+    for (const auto &iter : monomials_) {
+        for (const auto &other_iter : other.monomials_) {
+            Monomial m;
+            m.coefficient = iter.coefficient * other_iter.coefficient;
+            m.terms = iter.terms;
+            for (size_t i = 0; i < other_iter.terms.size(); i++) {
+                bool new_var = true;
+                for (size_t j = 0; j < m.terms.size(); j++) {
+                    if (m.terms[j].var == other_iter.terms[i].var) {
+                        m.terms[j].power += other_iter.terms[i].power;
+                        new_var = false;
+                        break;
+                    }
+                }
+                if (new_var) {
+                    m.terms.push_back(other_iter.terms[i]);
+                }
+            }
+            new_monomials.push_back(m);
+        }
+    }
+    monomials_ = new_monomials;
+
+    MakeMonomialsUnique(); // also sets is_univariate false if necessary
+    return *this;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator+=(const T &scalar) {
+    // add to the constant monomial if I have one
+    for (typename vector<Monomial>::iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        if (iter->terms.empty()) {
+            iter->coefficient += scalar;
+            return *this;
+        }
+    }
+
+    // otherwise create the constant monomial
+    Monomial m;
+    m.coefficient = scalar;
+    monomials_.push_back(m);
+    return *this;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator-=(const T &scalar) {
+    // add to the constant monomial if I have one
+    for (typename vector<Monomial>::iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        if (iter->terms.empty()) {
+            iter->coefficient -= scalar;
+            return *this;
+        }
+    }
+
+    // otherwise create the constant monomial
+    Monomial m;
+    m.coefficient = -scalar;
+    monomials_.push_back(m);
+    return *this;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator*=(const T &scalar) {
+    for (typename vector<Monomial>::iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        iter->coefficient *= scalar;
+    }
+    return *this;
+}
+
+template <typename T> Polynomial<T> &Polynomial<T>::operator/=(const T &scalar) {
+    for (typename vector<Monomial>::iterator iter = monomials_.begin(); iter != monomials_.end(); iter++) {
+        iter->coefficient /= scalar;
+    }
+    return *this;
+}
+
+template <typename T> const Polynomial<T> Polynomial<T>::operator+(const Polynomial &other) const {
+    Polynomial<T> ret = *this;
+    ret += other;
+    return ret;
+}
+
+template <typename T> const Polynomial<T> Polynomial<T>::operator-(const Polynomial &other) const {
+    Polynomial<T> ret = *this;
+    ret -= other;
+    return ret;
+}
+
+template <typename T> const Polynomial<T> Polynomial<T>::operator-() const {
+    Polynomial<T> ret = *this;
+    for (typename vector<Monomial>::iterator iter = ret.monomials_.begin(); iter != ret.monomials_.end(); iter++) {
+        iter->coefficient = -iter->coefficient;
+    }
+    return ret;
+}
+
+template <typename T> const Polynomial<T> Polynomial<T>::operator*(const Polynomial<T> &other) const {
+    Polynomial<T> ret = *this;
+    ret *= other;
+    return ret;
+}
+
+template <typename T> const Polynomial<T> Polynomial<T>::operator/(const T &scalar) const {
+    Polynomial<T> ret = *this;
+    ret /= scalar;
+    return ret;
+}
+
+template <typename T> typename Polynomial<T>::RootsType Polynomial<T>::Roots() const {
+    if (!is_univariate_)
+        throw runtime_error("Roots is only defined for univariate polynomials");
+
+    // RootsType (std::complex<T>) does not currently work for AutoDiffXd nor for
+    // Expression, which leaves only double.  We could, in principle, try to
+    // support more types here.
+    if constexpr (std::is_same_v<T, double>) {
+        auto coefficients = GetCoefficients();
+
+        // need to handle degree 0 and 1 explicitly because Eigen's polynomial
+        // solver doesn't work for these
+        int degree = static_cast<int>(coefficients.size()) - 1;
+        switch (degree) {
+        case 0:
+            return Polynomial<T>::RootsType(degree);
+        case 1: {
+            Polynomial<T>::RootsType ret(degree);
+            ret[0] = -coefficients[0] / coefficients[1];
+            return ret;
+        }
+        default: {
+            Eigen::PolynomialSolver<RealScalar, Eigen::Dynamic> solver;
+            solver.compute(coefficients);
+            return solver.roots();
+        }
+        }
+    } else {
+        throw std::runtime_error("Polynomial<T>::Roots() is only supports T=double.");
+    }
+}
+
+// template <typename T>
+// boolean<T> Polynomial<T>::CoefficientsAlmostEqual(
+//    const Polynomial<T>& other, const Polynomial<T>::RealScalar& tol,
+//    const ToleranceType& tol_type) const {
+//    using std::abs;
+//    using std::min;
+//    std::vector<bool> monomial_has_match(monomials_.size(), false);
+//    boolean<T> comparison{true};
+//    for (const auto& m : other.GetMonomials()) {
+//        bool found_matching_term = false;
+//        for (size_t i = 0; i < monomials_.size(); i++) {
+//            if (monomial_has_match[i]) continue;
+//            if (m.terms == monomials_[i].terms) {
+//                found_matching_term = true;
+//                if (tol_type == ToleranceType::kAbsolute) {
+//                    comparison = comparison &&
+//                                 abs(m.coefficient - monomials_[i].coefficient) <= tol;
+//                } else {
+//                    comparison =
+//                        comparison &&
+//                        abs(m.coefficient - monomials_[i].coefficient) <=
+//                            tol * min(abs(m.coefficient), abs(monomials_[i].coefficient));
+//                }
+//                monomial_has_match[i] = true;
+//                break;
+//            }
+//        }
+//        if (!found_matching_term) {
+//            if (tol_type == ToleranceType::kAbsolute) {
+//                // then I can still succeed, if my coefficient is close to zero.
+//                comparison = comparison && abs(m.coefficient) <= tol;
+//            } else {
+//                return boolean<T>{false};
+//            }
+//        }
+//    }
+//    // Finally, check any monomials in this that did not have a match in other.
+//    for (size_t i = 0; i < monomials_.size(); i++) {
+//        if (monomial_has_match[i]) continue;
+//        if (tol_type == ToleranceType::kAbsolute) {
+//            comparison = comparison && abs(monomials_[i].coefficient) <= tol;
+//        } else {
+//            return boolean<T>{false};
+//        }
+//    }
+//    return comparison;
+//}
+
+template <typename T> void Polynomial<T>::MakeMonomialsUnique(void) {
+    VarType unique_var = 0; // also update the univariate flag
+    for (int i = static_cast<int>(monomials_.size()) - 1; i >= 0; --i) {
+        if (monomials_[i].coefficient == 0) {
+            monomials_.erase(monomials_.begin() + i);
+            continue;
+        }
+        Monomial &mi = monomials_[i];
+        if (!mi.terms.empty()) {
+            if (mi.terms.size() > 1)
+                is_univariate_ = false;
+            if (mi.terms[0].var != unique_var) {
+                if (unique_var > 0) {
+                    is_univariate_ = false;
+                } else {
+                    unique_var = mi.terms[0].var;
+                }
+            }
+        }
+        for (int j = 0; j <= (i - 1); j++) {
+            Monomial &mj = monomials_[j];
+            if (mi.HasSameExponents(mj)) {
+                // it's a match, so delete monomial i
+                monomials_[j].coefficient += monomials_[i].coefficient;
+                monomials_.erase(monomials_.begin() + i);
+                break;
+            }
+        }
+    }
+}
+
+// Explicit template instantiation for `double`
+template class Polynomial<double>;

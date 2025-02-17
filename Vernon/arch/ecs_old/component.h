@@ -1,12 +1,12 @@
 #pragma once
 
+#include <functional>
 #include <iostream>
 #include <string>
 #include <type_traits>
 #include <typeindex>
 #include <unordered_map>
 #include <unordered_set>
-#include <functional>
 
 namespace Vernon {
 namespace ECS {

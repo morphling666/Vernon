@@ -34,6 +34,10 @@ void Robot::build() {
 
 int Robot::configLength() const { return _skeleton.configLength(); }
 
+PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>> *Robot::build_skeleton() {
+    return new PhysicsEngine::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>(&_skeleton);
+}
+
 void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv) {
     int dof = _skeleton.degreeOfFreedom();
     if (auto multibody = dynamic_cast<PhysicsEngine::MultiBody *>(physicsMaterial())) {

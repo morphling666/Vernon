@@ -1,13 +1,13 @@
 #ifndef VERNON_UTILS_COMMON_H
 #define VERNON_UTILS_COMMON_H
 
+#include <algorithm>
 #include <chrono>
 #include <iostream>
 #include <optional>
 #include <sstream>
 #include <unordered_set>
 #include <variant>
-#include <algorithm>
 
 using namespace std::chrono_literals;
 
