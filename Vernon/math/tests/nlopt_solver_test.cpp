@@ -122,7 +122,16 @@ TEST_F(GeneralConstraintTest, TrajTest) {
         Eigen::VectorXd beq = Eigen::VectorXd::Constant(1, 0);
 
         for (int i = 0; i < N - 1; i++) {
-            const double t = i * time_step;
+
+            // add contraint time_step[i+1] - time_step[i] = 0
+            prog.AddLinearEqualityConstraint(Aeq, beq,
+                                             {time_step_var.block(0, i + 1, 1, 1), time_step_var.block(0, i, 1, 1)});
+
+            shared_ptr<DirectCollocationConstraint> direct_collocation_constraint =
+                std::make_shared<DirectCollocationConstraint>(robot.get(), 2 * dof, dof);
+
+            // add FK constraint
+
             // prog.AddLinearEqualityConstraint(
             //         state(i + 1).cast<symbolic::Expression>() ==
             //         system->A(t) * state(i).cast<symbolic::Expression>() +
@@ -151,14 +160,6 @@ TEST_F(GeneralConstraintTest, TrajTest) {
             //  dof, 1), equal_contraint, equal_contraint); auto constraint = new
             //  DirectCollocationConstraint(robot.get(), 2*dof, dof);
 
-            // add contraint time_step[i+1] - time_step[i] = 0
-            prog.AddLinearEqualityConstraint(Aeq, beq,
-                                             {time_step_var.block(0, i + 1, 1, 1), time_step_var.block(0, i, 1, 1)});
-
-            shared_ptr<DirectCollocationConstraint> direct_collocation_constraint =
-                std::make_shared<DirectCollocationConstraint>(robot.get(), 2 * dof, dof);
-
-            // add FK constraint
             // x[n+1] = Ax[n] + Bu[n]
             // (Ax[n] + Bu[n]) - x[n+1] = y -> nlopt -> y=0
             // fk(x[n], u[n]) = xdot0_1
@@ -170,9 +171,10 @@ TEST_F(GeneralConstraintTest, TrajTest) {
                                            x.block(0, i + 1, 2 * dof, 1), x.block(0, i, 2 * dof, 1),
                                            u.block(0, i, dof, 1), &prog);
 
-            // u[N-1] is left
             // Add bounding box constraint element-wise for u[:, i]
+            // u[N-1] is left
             prog.AddBoundingBoxConstraint(lower_bound, upper_bound, u.block(0, i, dof, 1));
+
             // Add quadratic cost on u[n] (control effort)
             // u^2: u[0]^2 + u[1]^2.. + u[N]^2
             prog.AddQuadraticCost(Eigen::Matrix2d::Identity(), Eigen::Vector2d::Zero(), u.block(0, i, dof, 1), true);
@@ -183,9 +185,11 @@ TEST_F(GeneralConstraintTest, TrajTest) {
                                       time_step_var.block(0, 0, 1, 1));
         // Add bounding box constraint: x[0] = start_state
         prog.AddBoundingBoxConstraint(startState, startState, x.block(0, 0, 2 * dof, 1));
+
         // Add bounding box constraint: x[N-1] = target_state
-        prog.AddBoundingBoxConstraint(xf, xf, x.block(0, N - 1, dof, 1));
-        // prog.AddBoundingBoxConstraint(target_state, target_state, x.block(0, N - 1, 2 * dof, 1));
+        // xf is a loose constraint only for test
+        // prog.AddBoundingBoxConstraint(xf, xf, x.block(0, N - 1, dof, 1));
+        prog.AddBoundingBoxConstraint(targetState, targetState, x.block(0, N - 1, 2 * dof, 1));
 
         NloptSolver solver;
         SolverOptions solver_options;

@@ -14,7 +14,8 @@ DirectCollocationConstraint::DirectCollocationConstraint(Vernon::Robotics::Robot
 void DirectCollocationConstraint::CalcDynamics_fk(const AutoDiffXd &h, const AutoDiffVecXd &x_with_dvars,
                                                   const AutoDiffVecXd &u_with_dvars,
                                                   AutoDiffVecXd *xdot_with_dvars) const {
-    auto fk_result = body_->forwardKinematics(u_with_dvars, x_with_dvars, x_with_dvars);
+    auto fk_result = body_->forwardKinematics(u_with_dvars, x_with_dvars.segment(num_states_ / 2, num_states_ / 2),
+                                              x_with_dvars.segment(0, num_states_ / 2));
     auto q_dot = x_with_dvars.segment(num_states_ / 2, num_states_ / 2) + fk_result.q_dot_dot * h;
     // xdot0_1 = x[n] + time_step * fk(x[n], u[n]) = x[n] + time_step * [q_dot, q_dot_dot]
     // = x[n] + time_step * [fk_result.q_dot_dot * time_step + x[n].segment, fk_result.q_dot_dot]
