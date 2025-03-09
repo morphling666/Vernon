@@ -1,17 +1,9 @@
-#include "arch/ui_system/application.h"
 #include "env.h"
 #include "scene/object_loader.h"
-#include <gtest/gtest.h>
+#include "tests/common.h"
 using namespace Vernon;
 
-class ObjectLoaderTest : public testing::Test {
-protected:
-    // You can remove any or all of the following functions if their bodies would
-    // be empty.
-    // ObjectLoaderTest() {}
-    ObjectLoaderTest() : app("Test", 1024, 1024) {}
-    Application app;
-};
+class ObjectLoaderTest : public AppTestEnvironment {};
 
 TEST_F(ObjectLoaderTest, LoadMesh) {
     // std::string name = vernon_base_dir + "assets/models/Balls.obj";

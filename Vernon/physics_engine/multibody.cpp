@@ -56,14 +56,21 @@ template <typename T> void MultibodyMinimalCoordinates<T>::setSkeleton(Kinematic
         // external_force[i].setZero();
         if (i > 0) {
             int parent_idx = _skeleton->parent_link[i];
-            Utils::Frame3f prev_joint_coord;
+            Utils::Frame3f parent_frame;
             if (parent_idx) {
-                prev_joint_coord = _skeleton->getJoint(parent_idx)->frame();
+                parent_frame = _skeleton->getJoint(parent_idx)->restFrame();
             }
-            SpatialTransform<float> helper(prev_joint_coord, joints[joint_name]->frame());
+            const Utils::Frame3f &joint_frame = joints[joint_name]->restFrame();
+            SpatialTransform<float> helper(parent_frame, joint_frame);
             XT[i] = helper.motionSpatialTransformAtoB().cast<double>();
-            rest_origin[i] = joints[joint_name]->relativeOrigin().cast<double>();
-            rest_orient[i] = joints[joint_name]->relativeAxis().cast<double>();
+
+            rest_origin[i] = parent_frame.mapFromWorldToLocalPosition(joint_frame.worldOrigin()).cast<double>();
+            for (int dim = 0; dim < 3; ++dim) {
+                rest_orient[i].col(dim) =
+                    parent_frame.mapFromWorldToLocalVector(joint_frame.worldAxis(dim)).cast<double>();
+            }
+            // rest_origin[i] = joints[joint_name]->relativeOrigin().cast<double>();
+            // rest_orient[i] = joints[joint_name]->relativeAxis().cast<double>();
         }
     }
     int idx = 0;
@@ -380,58 +387,62 @@ FKResult<T> MultibodyMinimalCoordinates<T>::forwardKinematics(const Eigen::Vecto
     IKResult<T> ik_result = inverseKinematics(zero_gv_dot, gv, q);
     fk_result.C_term = std::move(ik_result.tau);
     fk_result.inertia_term = calcInertiaTerm(ik_result.X, ik_result.joint_param, q);
-    fk_result.q_dot_dot = fk_result.inertia_term.inverse() * (tau - fk_result.C_term);
+    fk_result.gv_dot = fk_result.inertia_term.inverse() * (tau - fk_result.C_term);
     return fk_result;
 }
 
 std::tuple<Eigen::MatrixXd, Eigen::MatrixXd> MultiBody::linearize() {
     auto skeleton = multibody_autodiff->skeleton();
     int DoF = skeleton->degreeOfFreedom();
-    AutoDiffVectord q(DoF);
-    AutoDiffVectord q_dot(DoF);
+    int config_len = skeleton->configLength();
+    AutoDiffVectord q(config_len);
+    AutoDiffVectord gv(DoF);
     AutoDiffVectord u(DoF);
-    for (int i = 0; i < DoF; ++i) {
+    for (int i = 0; i < config_len; ++i) {
         q(i).value() = configurationState()(i);
-        q(i).derivatives().resize(3 * DoF);
+        q(i).derivatives().resize(config_len + 2 * DoF);
         q(i).derivatives().setZero();
         q(i).derivatives()(i) = 1;
-
-        q_dot(i).value() = generalizedVelocity()(i);
-        q_dot(i).derivatives().resize(3 * DoF);
-        q_dot(i).derivatives().setZero();
-        q_dot(i).derivatives()(i + DoF) = 1;
+    }
+    for (int i = 0; i < DoF; ++i) {
+        gv(i).value() = generalizedVelocity()(i);
+        gv(i).derivatives().resize(config_len + 2 * DoF);
+        gv(i).derivatives().setZero();
+        gv(i).derivatives()(i + config_len) = 1;
 
         u(i).value() = generalizedForce()(i);
-        u(i).derivatives().resize(3 * DoF);
+        u(i).derivatives().resize(config_len + 2 * DoF);
         u(i).derivatives().setZero();
-        u(i).derivatives()(i + 2 * DoF) = 1;
+        u(i).derivatives()(i + config_len + DoF) = 1;
     }
-    auto fk_result = multibody_autodiff->forwardKinematics(u, q_dot, q);
-    AutoDiffVectord q_dot_dot = std::move(fk_result.q_dot_dot);
+    auto fk_result = multibody_autodiff->forwardKinematics(u, gv, q);
+    AutoDiffVectord gv_dot = std::move(fk_result.gv_dot);
 
     // A for linearize, x_dot = Ax + Bu
     Eigen::MatrixXd A;
     // B for linearize
     Eigen::MatrixXd B;
-    // x = [q, q_dot]
-    // x_dot = f(x, u) = [q_dot, q_dot_dot]
+    // x = [q, gv]
+    // x_dot = f(x, u) = [q_dot = G*gv, gv_dot]
     // df / dx
-    // Eigen::MatrixXd A(2 * DoF, 2 * DoF);
+    // Eigen::MatrixXd A(config_len + DoF, config_len + DoF);
     // df / du
-    // Eigen::MatrixXd B(2 * DoF, DoF);
-    A.resize(2 * DoF, 2 * DoF);
+    // Eigen::MatrixXd B(config_len + DoF, DoF);
+    A.resize(config_len + DoF, config_len + DoF);
     // df / du
-    B.resize(2 * DoF, DoF);
+    B.resize(config_len + DoF, DoF);
     // d{q_dot} / dq = 0
-    A.block(0, 0, DoF, DoF).setZero();
-    // d{q_dot} / d{q_dot} = 1
-    A.block(0, DoF, DoF, DoF).setIdentity();
+    A.block(0, 0, config_len, config_len).setZero();
+    // d{q_dot} / d{gv} = G
+    /// TODO: support floating base
+    A.block(0, config_len, config_len, DoF).setIdentity();
     // d{q_dot} / du = 0
-    B.block(0, 0, DoF, DoF).setZero();
+    B.block(0, 0, config_len, DoF).setZero();
     for (int i = 0; i < DoF; ++i) {
         // Utils::println("autodiff q_dot_dot {}, {}", i, q_dot_dot(i).value());
-        A.block(i + DoF, 0, 1, 2 * DoF) = q_dot_dot(i).derivatives().segment(0, 2 * DoF).transpose();
-        B.block(i + DoF, 0, 1, DoF) = q_dot_dot(i).derivatives().segment(2 * DoF, DoF).transpose();
+        A.block(i + config_len, 0, 1, config_len + DoF) =
+            gv_dot(i).derivatives().segment(0, config_len + DoF).transpose();
+        B.block(i + config_len, 0, 1, DoF) = gv_dot(i).derivatives().segment(config_len + DoF, DoF).transpose();
         // q_dot_dot(i).derivatives();
     }
     // Utils::println("A = {}", A);
@@ -465,17 +476,16 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
     // reset to rest frame
     reset();
     // update frame only
-    Utils::Transform3f::UpdateAction action = Utils::Transform3f::FrameUpdate | Utils::Transform3f::SubTreeUpdate;
     for (auto it = _skeleton->getJoints().begin(); it != _skeleton->getJoints().end(); ++it) {
         int j_id = it->second->joint_id;
         int start_idx = joint_start_index[j_id];
         int config_idx = joint_config_start_index[j_id];
-        if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
-            joint->rotate(q(config_idx), joint->axis(), action);
-        } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
-            joint->rotate(q(config_idx), joint->axis(), action);
+        if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::RevolauteJoint>(it->second)) {
+            joint->rotate(q(config_idx), joint->axis());
+        } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::ContinousJoint>(it->second)) {
+            joint->rotate(q(config_idx), joint->axis());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PrismaticJoint>(it->second)) {
-            joint->translate(q(config_idx) * joint->axis(), action);
+            joint->translate(q(config_idx) * joint->axis());
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::PlanarJoint>(it->second)) {
             Utils::println("planar");
         } else if (auto joint = std::dynamic_pointer_cast<PhysicsEngine::Kinematics::FloatingJoint>(it->second)) {
@@ -484,7 +494,7 @@ void MultiBody::updateConfiguration(const Eigen::VectorXd &gv, const Eigen::Vect
             Eigen::Matrix4f general_trans = Eigen::Matrix4f::Identity();
             general_trans.block(0, 0, 3, 3) = orient.toRotationMatrix();
             general_trans.block(0, 3, 3, 1) = q.segment<3>(config_idx + 4).cast<float>();
-            joint->homogeneousTransform(general_trans, action);
+            joint->homogeneousTransform(general_trans);
         }
     }
 }

@@ -32,43 +32,18 @@ void BoxMesh::buildMesh() {
     for (int i = 0; i < 8; ++i)
         addVertex(i, box_vertex[i]);
 
-    std::vector<FaceVertexAttr> vert_attr(4);
     // bottom
-    vert_attr[0].id = 3;
-    vert_attr[1].id = 2;
-    vert_attr[2].id = 1;
-    vert_attr[3].id = 0;
-    addFace(vert_attr);
+    addFace({3, 2, 1, 0});
     // top
-    vert_attr[0].id = 4;
-    vert_attr[1].id = 5;
-    vert_attr[2].id = 6;
-    vert_attr[3].id = 7;
-    addFace(vert_attr);
+    addFace({4, 5, 6, 7});
     // left
-    vert_attr[0].id = 4;
-    vert_attr[1].id = 0;
-    vert_attr[2].id = 1;
-    vert_attr[3].id = 5;
-    addFace(vert_attr);
+    addFace({4, 0, 1, 5});
     // right
-    vert_attr[0].id = 3;
-    vert_attr[1].id = 7;
-    vert_attr[2].id = 6;
-    vert_attr[3].id = 2;
-    addFace(vert_attr);
+    addFace({3, 7, 6, 2});
     // front
-    vert_attr[0].id = 6;
-    vert_attr[1].id = 5;
-    vert_attr[2].id = 1;
-    vert_attr[3].id = 2;
-    addFace(vert_attr);
+    addFace({6, 5, 1, 2});
     // back
-    vert_attr[0].id = 0;
-    vert_attr[1].id = 4;
-    vert_attr[2].id = 7;
-    vert_attr[3].id = 3;
-    addFace(vert_attr);
+    addFace({0, 4, 7, 3});
     // use flatten normal
     inferNormalFromPosition(true);
 }

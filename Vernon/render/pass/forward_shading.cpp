@@ -48,20 +48,17 @@ void ForwardPass::sortTransparent() {
     }
 }
 
-void ForwardPass::renderMaterialFace(Shader &shader, FaceRenderGroup &face_group, const Eigen::Matrix4f &model) {
-
-    if (!face_group.index_buffer.size())
-        return;
+void ForwardPass::renderMaterialFace(Shader &shader, RenderCommandEmitter &emitter, const Eigen::Matrix4f &model) {
     shader.SetUniformLocation(model.data(), MATRIX4x4, 1, "model");
 
-    std::unordered_map<int, int> locations;
-    locations[static_cast<int>(VertexAttrTag::Position)] = 0;
-    locations[static_cast<int>(VertexAttrTag::Normal)] = 1;
-    locations[static_cast<int>(VertexAttrTag::UV1)] = 2;
+    std::unordered_map<Geometry::VertexAttrTag, int, Geometry::VertexAttrTag::Hash> locations;
+    locations[Geometry::VertexAttrTag{Geometry::VertexAttrTag::Position}] = 0;
+    locations[Geometry::VertexAttrTag{Geometry::VertexAttrTag::Normal}] = 1;
+    locations[Geometry::VertexAttrTag{Geometry::VertexAttrTag::UV2}] = 2;
 
-    face_group.bindVertexAttrs(locations);
-    face_group.drawCall(DrawMode::Triangles);
-    face_group.unbindVertexAttrs();
+    emitter.bindVertexAttrs(locations);
+    emitter.drawCall(DrawMode::Triangles);
+    emitter.unbindVertexAttrs();
 }
 
 void ForwardPass::renderFace(MaterialRenderGroup &group) {
@@ -137,9 +134,9 @@ void ForwardPass::renderFace(MaterialRenderGroup &group) {
 
     material->loadUniformData();
     // render static group
-    renderMaterialFace(shader, group.static_group, Eigen::Matrix4f::Identity());
-    for (auto &dyn_group : group.dynamic_group) {
-        renderMaterialFace(shader, dyn_group.second, dyn_group.first->model());
+    renderMaterialFace(shader, group.static_render_emmiter, Eigen::Matrix4f::Identity());
+    for (auto &dyn_group : group.dynamic_render_emmiter) {
+        renderMaterialFace(shader, dyn_group.second, group.getTransform(dyn_group.first));
     }
 
     shader.shaderRelease();

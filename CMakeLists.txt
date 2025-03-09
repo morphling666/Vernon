@@ -163,11 +163,12 @@ add_subdirectory(Vernon/reflection/tests)
 add_subdirectory(Vernon/logger/tests)
 add_subdirectory(Vernon/geometry/tests)
 add_subdirectory(Vernon/physics_engine/tests)
+add_subdirectory(Vernon/render/tests)
 add_subdirectory(Vernon/robotics/tests)
 add_subdirectory(Vernon/arch/tests)
 add_subdirectory(Vernon/scene/tests)
 add_subdirectory(Vernon/math/tests)
 
 # create tests target for Makefile
-add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests
+add_custom_target(tests DEPENDS UtilsUnitTests ReflectionUnitTests RenderUnitTests
     LoggerUnitTests ArchUnitTests GeometryUnitTests PhysicsUnitTests RoboticsUnitTests SceneUnitTests MathUnitTests)

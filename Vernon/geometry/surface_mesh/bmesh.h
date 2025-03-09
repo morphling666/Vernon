@@ -184,7 +184,6 @@ public:
         return *this;
     }
     BMesh &operator=(BMesh &&mesh) {
-        std::cout << "mesh move" << std::endl;
         _vertex_data = std::move(mesh._vertex_data);
         vid_to_offset = std::move(mesh.vid_to_offset);
         _face_data = std::move(mesh._face_data);

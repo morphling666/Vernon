@@ -2,6 +2,7 @@
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "logger/logger.h"
 // #include <fstream>
+using namespace Vernon::Geometry;
 
 namespace Vernon {
 namespace Render {
@@ -182,7 +183,8 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                     // set smooth level
                     cur_mesh->setSmoothLevel(smooth_level, cur_group_name);
                 }
-                std::vector<Geometry::FaceVertexAttr> vertex_indice;
+                std::vector<Geometry::VertexId> vertex_indice;
+                std::unordered_map<Geometry::VertexId, Geometry::VertexAttr> vertex_attrs;
                 while (ss >> value) {
                     // extract v/vt/vn data
                     auto v_vt_vn_idx = split<std::string>(value, "/");
@@ -193,24 +195,26 @@ std::vector<Geometry::SurfaceMesh *> ObjectLoader::parser(Object &object) {
                     // add vertex when add face, vertex id will not be duplicated add
                     cur_mesh->addVertex(v_idx, v_data[v_idx].head<3>());
 
-                    Geometry::FaceVertexAttr attr{v_idx};
+                    vertex_attrs[v_idx].setAttr(VertexAttrTag{VertexAttrTag::Position}, v_data[v_idx].head<3>());
 
                     for (int i = 1; i < v_vt_vn_idx.size(); ++i) {
                         item_idx[i] = stoi(v_vt_vn_idx[i].toValue());
                         if (i == 1) {
-                            // position and texture index
+                            // uv attr
                             int vt_idx = item_idx[i] - 1;
                             int uv_dim = vt_data[vt_idx].size();
-                            attr.uvs.emplace_back(vt_data[vt_idx]);
+                            int uv_id = (VertexAttrTag::UV1 & 0x0000ffff) + uv_dim - 1;
+                            auto kind = static_cast<VertexAttrTag::Kind>((uv_dim << 16) | uv_id);
+                            vertex_attrs[v_idx].setAttr(VertexAttrTag{kind}, vt_data[vt_idx]);
                         } else if (i == 2) {
-                            // position, texture and normal index
+                            // normal attr
                             int vn_idx = item_idx[i] - 1;
-                            attr.normal = vn_data[vn_idx];
+                            vertex_attrs[v_idx].setAttr(VertexAttrTag{VertexAttrTag::Normal}, vn_data[vn_idx]);
                         }
                     }
-                    vertex_indice.emplace_back(std::move(attr));
+                    vertex_indice.emplace_back(v_idx);
                 }
-                Geometry::FaceId fid = cur_mesh->addFace(vertex_indice, cur_group_name);
+                Geometry::FaceId fid = cur_mesh->addFace(vertex_indice, vertex_attrs, cur_group_name);
             } else if (value == "#") {
                 // comment
                 continue;

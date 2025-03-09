@@ -76,13 +76,14 @@ jobs:
       - name: Build project
         run: |
           cd build
-          make lib -j4  # Build VCore
-          make veditor -j4 # Build Editor
+          make lib  # Build VCore
+          make veditor # Build Editor
 
       - name: Run tests
         run: |
           cd build
-          make tests -j4  # Build tests target
+          make tests  # Build tests target
+          ctest -E "SurfaceMeshTest|MeshManagerTest|LQRTest|ObjectLoaderTest" # exclude graphics test on server
 
   # windows build will cost a lot of time, disable in current stage
   # build-windows:

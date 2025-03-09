@@ -1,5 +1,5 @@
 # tests/CMakeLists.txt
-file(GLOB TEST_SOURCES nlopt_solver_test.cpp)
+file(GLOB TEST_SOURCES *.cpp)
 
 # Create an executable for the tests
 add_executable(MathUnitTests ${TEST_SOURCES})
