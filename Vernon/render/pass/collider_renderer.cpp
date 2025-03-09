@@ -80,9 +80,7 @@ void ColliderRenderPass::renderEdge(MaterialRenderGroup &group) {
     Shader &shader = group.material->shader;
     shader.shaderBind();
     material->loadUniformData();
-    // render static group
-    for (auto &dyn_group : group.dynamic_group) {
-    }
+    /// TODO: add render edge code
     shader.shaderRelease();
 }
 

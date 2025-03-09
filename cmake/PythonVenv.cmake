@@ -48,6 +48,7 @@ else()
     )
 endif()
 
+add_compile_definitions(PYTHON_PACKAGE_DIR=${PYTHON_SITE_PACKAGES})
 set(pybind11_DIR "${PYTHON_SITE_PACKAGES}/pybind11/share/cmake/pybind11")
 # Ensure that the packages installation runs after the virtual environment is created
 # add_dependencies(InstallPackages "${VENV_DIR}/bin/python")

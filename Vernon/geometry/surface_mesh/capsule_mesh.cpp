@@ -67,35 +67,31 @@ void CapsuleMesh::buildMesh() {
         int start = longitude_level * (latitude_level - 1);
         int a = start + i;
         int b = start + (i + 1) % longitude_level;
-        std::vector<FaceVertexAttr> ids{FaceVertexAttr{2 * longitude_level * latitude_level}, FaceVertexAttr{a},
-                                        FaceVertexAttr{b}};
+        std::vector<VertexId> ids{2 * longitude_level * latitude_level, a, b};
         addFace(ids);
     }
     // top half sphere quads
     for (int i = 0; i < latitude_level - 1; ++i) {
         for (int j = 0; j < longitude_level; ++j) {
-            std::vector<FaceVertexAttr> ids{FaceVertexAttr{i * longitude_level + j},
-                                            FaceVertexAttr{i * longitude_level + ((j + 1) % longitude_level)},
-                                            FaceVertexAttr{(i + 1) * longitude_level + ((j + 1) % longitude_level)},
-                                            FaceVertexAttr{(i + 1) * longitude_level + j}};
+            std::vector<VertexId> ids{i * longitude_level + j, i * longitude_level + ((j + 1) % longitude_level),
+                                      (i + 1) * longitude_level + ((j + 1) % longitude_level),
+                                      (i + 1) * longitude_level + j};
             addFace(ids);
         }
     }
     // middle quad
     for (int i = 0; i < longitude_level; ++i) {
-        std::vector<FaceVertexAttr> ids{FaceVertexAttr{(i + 1) % longitude_level}, FaceVertexAttr{i},
-                                        FaceVertexAttr{latitude_level * longitude_level + i},
-                                        FaceVertexAttr{latitude_level * longitude_level + (i + 1) % longitude_level}};
+        std::vector<VertexId> ids{(i + 1) % longitude_level, i, latitude_level * longitude_level + i,
+                                  latitude_level * longitude_level + (i + 1) % longitude_level};
         addFace(ids);
     }
     // bottom half sphere quads
     for (int i = 0; i < latitude_level - 1; ++i) {
         for (int j = 0; j < longitude_level; ++j) {
-            std::vector<FaceVertexAttr> ids{
-                FaceVertexAttr{(i + latitude_level) * longitude_level + j},
-                FaceVertexAttr{(i + latitude_level + 1) * longitude_level + j},
-                FaceVertexAttr{(i + latitude_level + 1) * longitude_level + ((j + 1) % longitude_level)},
-                FaceVertexAttr{(i + latitude_level) * longitude_level + ((j + 1) % longitude_level)}};
+            std::vector<VertexId> ids{(i + latitude_level) * longitude_level + j,
+                                      (i + latitude_level + 1) * longitude_level + j,
+                                      (i + latitude_level + 1) * longitude_level + ((j + 1) % longitude_level),
+                                      (i + latitude_level) * longitude_level + ((j + 1) % longitude_level)};
             addFace(ids);
         }
     }
@@ -104,8 +100,7 @@ void CapsuleMesh::buildMesh() {
         int start = longitude_level * (2 * latitude_level - 1);
         int a = start + i;
         int b = start + (i + 1) % longitude_level;
-        std::vector<FaceVertexAttr> ids{FaceVertexAttr{2 * longitude_level * latitude_level + 1}, FaceVertexAttr{b},
-                                        FaceVertexAttr{a}};
+        std::vector<VertexId> ids{2 * longitude_level * latitude_level + 1, b, a};
         addFace(ids);
     }
     inferNormalFromPosition();

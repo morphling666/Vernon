@@ -1,24 +1,38 @@
-#include "arch/ui_system/application.h"
 #include "geometry/surface_mesh/surface_mesh.h"
-#include <gtest/gtest.h>
+#include "tests/common.h"
 
 using namespace Vernon::Geometry;
 
-class SurfaceMeshTest : public testing::Test {
-protected:
-    // You can remove any or all of the following functions if their bodies would
-    // be empty.
-    // ObjectLoaderTest() {}
-    SurfaceMeshTest() : app("Test", 1024, 1024) {}
-    Vernon::Application app;
-};
+class SurfaceMeshTest : public Vernon::AppTestEnvironment {};
+
+void meshCheck(const SurfaceMesh &mesh, const std::vector<Eigen::Vector3f> &vertices) {
+    EXPECT_EQ(mesh.vertexNum(), 8);
+    EXPECT_EQ(mesh.edgeNum(), 12);
+    EXPECT_EQ(mesh.faceNum(), 6);
+
+    EXPECT_EQ(mesh.center(), Eigen::Vector3f(0, 0, 0));
+
+    EXPECT_EQ(mesh.model(), Eigen::Matrix4f::Identity());
+
+    for (int i = 0; i < vertices.size(); ++i) {
+        EXPECT_EQ(mesh.vertex(i), vertices[i]);
+    }
+    // check attr
+    VertexAttrTag position_tag{VertexAttrTag::Position};
+    VertexAttrTag normal_tag{VertexAttrTag::Normal};
+    for (const auto &face : mesh.faces()) {
+        for (const auto &vid : face.second.vertexIndice()) {
+            VertexAttr attr = mesh.faceVertexAttr(face.first, vid);
+            const auto &normal = attr.getAttr(normal_tag);
+            const auto &position = attr.getAttr(position_tag);
+            EXPECT_EQ(normal, face.second.normal);
+            EXPECT_EQ(position, vertices[vid]);
+        }
+    }
+}
 
 TEST_F(SurfaceMeshTest, BuildMesh) {
     SurfaceMesh mesh;
-    std::vector<FaceVertexAttr> attrs{
-        FaceVertexAttr{0}, FaceVertexAttr{1}, FaceVertexAttr{2}, FaceVertexAttr{3},
-        FaceVertexAttr{4}, FaceVertexAttr{5}, FaceVertexAttr{6}, FaceVertexAttr{7},
-    };
     std::vector<Eigen::Vector3f> vertices{
         // bottom face vertex
         Eigen::Vector3f(-1, -1, -1),
@@ -37,25 +51,26 @@ TEST_F(SurfaceMeshTest, BuildMesh) {
     }
 
     // bottom face
-    mesh.addFace({attrs[0], attrs[1], attrs[2], attrs[3]});
+    mesh.addFace({0, 1, 2, 3});
     // top face
-    mesh.addFace({attrs[4], attrs[5], attrs[6], attrs[7]});
+    mesh.addFace({4, 5, 6, 7});
     // left face
-    mesh.addFace({attrs[0], attrs[3], attrs[5], attrs[4]});
+    mesh.addFace({0, 3, 5, 4});
     // right face
-    mesh.addFace({attrs[2], attrs[1], attrs[7], attrs[6]});
+    mesh.addFace({2, 1, 7, 6});
     // front face
-    mesh.addFace({attrs[3], attrs[2], attrs[6], attrs[5]});
+    mesh.addFace({3, 2, 6, 5});
     // back face
-    mesh.addFace({attrs[1], attrs[0], attrs[4], attrs[7]});
-    // test base param
-    EXPECT_EQ(mesh.vertexNum(), 8);
-    EXPECT_EQ(mesh.edgeNum(), 12);
-    EXPECT_EQ(mesh.faceNum(), 6);
+    mesh.addFace({1, 0, 4, 7});
+    // generate normal attr
+    mesh.inferNormalFromPosition(true);
+    // base mesh check
+    meshCheck(mesh, vertices);
+    // test mesh copy
+    SurfaceMesh copy_mesh = mesh;
+    meshCheck(copy_mesh, vertices);
 
-    EXPECT_EQ(mesh.center(), Eigen::Vector3f(0, 0, 0));
-
-    for (int i = 0; i < vertices.size(); ++i) {
-        EXPECT_EQ(mesh.vertex(i).position, vertices[i]);
-    }
+    // test mesh move
+    SurfaceMesh move_mesh = std::move(copy_mesh);
+    meshCheck(move_mesh, vertices);
 }

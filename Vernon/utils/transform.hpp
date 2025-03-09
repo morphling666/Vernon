@@ -408,37 +408,34 @@ public:
     Eigen::Vector<T, DIM> mapFromWorldToLocalPosition(const Eigen::Vector<T, DIM> &world_pos) const {
         return _frame.mapFromWorldToLocalPosition(world_pos);
     }
-    void translate(const Eigen::Vector<T, DIM> &offset,
-                   UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+    void translate(const Eigen::Vector<T, DIM> &offset, UpdateAction action = FrameUpdate | SubTreeUpdate) {
         translateInRefFrame(offset, _frame, action);
     }
-    void rotate(const Eigen::Matrix<T, DIM, DIM> &rotation,
-                UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+    void rotate(const Eigen::Matrix<T, DIM, DIM> &rotation, UpdateAction action = FrameUpdate | SubTreeUpdate) {
         rotateInRefFrame(rotation, _frame, action);
     }
-    void scale(const Eigen::Vector<T, DIM> &scale_factor,
-               UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+    void scale(const Eigen::Vector<T, DIM> &scale_factor, UpdateAction action = FrameUpdate | SubTreeUpdate) {
         scaleInRefFrame(scale_factor, _frame, action);
     }
     void homogeneousTransform(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
-                              UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                              UpdateAction action = FrameUpdate | SubTreeUpdate) {
         homogeneousTransformInRefFrame(trans, _frame, action);
     }
     /// \brief only exist in 3D, rotate in self frame
     template <typename RetT = void>
     std::enable_if_t<DIM == 3, RetT> rotate(T angle, const Eigen::Vector<T, DIM> &axis,
-                                            UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                                            UpdateAction action = FrameUpdate | SubTreeUpdate) {
         rotateInRefFrame(angle, axis, _frame, action);
     }
     /// \brief only exist in 3D, rotate in reference frame
     template <typename RetT = void>
     std::enable_if_t<DIM == 3, RetT> rotateInRefFrame(T angle, const Eigen::Vector<T, DIM> &axis,
                                                       const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
-                                                      UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                                                      UpdateAction action = FrameUpdate | SubTreeUpdate) {
         rotateInRefFrame(Eigen::AngleAxis<T>(angle, axis).toRotationMatrix(), ref_frame, action);
     }
     void translateInRefFrame(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
-                             UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                             UpdateAction action = FrameUpdate | SubTreeUpdate) {
         if (action & ImplUpdate) {
             translateInRefFrameImpl(offset, ref_frame);
         }
@@ -447,6 +444,8 @@ public:
             _frame.translateInRefFrame(offset, ref_frame);
             // update relative frame
             relative_origin = mapFromWorldToParentPosition(_frame.worldOrigin());
+            // do something if frame was changed
+            frameUpdate();
         }
         // update children
         for (auto &child : BaseType::children()) {
@@ -457,7 +456,7 @@ public:
         }
     }
     void rotateInRefFrame(const Eigen::Matrix<T, DIM, DIM> &rotation, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
-                          UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                          UpdateAction action = FrameUpdate | SubTreeUpdate) {
         if (action & ImplUpdate) {
             rotateInRefFrameImpl(rotation, ref_frame);
         }
@@ -466,6 +465,8 @@ public:
             _frame.rotateInRefFrame(rotation, ref_frame);
             // update relative frame
             updateKeepWorldFrame();
+            // do something if frame was changed
+            frameUpdate();
         }
         // update children
         for (auto &child : BaseType::children()) {
@@ -476,7 +477,7 @@ public:
         }
     }
     void scaleInRefFrame(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
-                         UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                         UpdateAction action = FrameUpdate | SubTreeUpdate) {
         if (action & ImplUpdate) {
             scaleInRefFrameImpl(scale_factor, ref_frame);
         }
@@ -486,6 +487,8 @@ public:
             _frame.scaleInRefFrame(scale_factor, ref_frame);
             // update relative frame
             updateKeepWorldFrame();
+            // do something if frame was changed
+            frameUpdate();
         }
         // update children
         for (auto &child : BaseType::children()) {
@@ -497,7 +500,7 @@ public:
     }
     void homogeneousTransformInRefFrame(const Eigen::Matrix<T, DIM + 1, DIM + 1> &trans,
                                         const Frame<T, DIM> &ref_frame = Frame<T, DIM>{},
-                                        UpdateAction action = ImplUpdate | FrameUpdate | SubTreeUpdate) {
+                                        UpdateAction action = FrameUpdate | SubTreeUpdate) {
         if (action & ImplUpdate) {
             homogeneousTransformInRefFrame(trans, ref_frame);
         }
@@ -506,6 +509,8 @@ public:
             _frame.homogeneousTransformInRefFrame(trans, ref_frame);
             // update relative frame
             updateKeepWorldFrame();
+            // do something if frame was changed
+            frameUpdate();
         }
         // update children
         for (auto &child : BaseType::children()) {
@@ -584,6 +589,7 @@ public:
     Eigen::Vector<T, DIM> &relativeOrigin() { return relative_origin; }
 
 protected:
+    virtual void frameUpdate() {}
     virtual void chasingFrame(const Utils::Frame<T, DIM> &from_frame, const Utils::Frame<T, DIM> &to_frame) {}
     virtual void translateInRefFrameImpl(const Eigen::Vector<T, DIM> &offset, const Frame<T, DIM> &ref_frame) {}
     virtual void scaleInRefFrameImpl(const Eigen::Vector<T, DIM> &scale_factor, const Frame<T, DIM> &ref_frame) {}
