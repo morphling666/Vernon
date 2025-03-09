@@ -31,20 +31,16 @@ void PlaneMesh::buildMesh() {
             /// (1, 0)+-----+ (1, 1)
             ///       |     |
             /// (0, 0)+-----+ (1, 0)
-            std::vector<FaceVertexAttr> vert_attr(4);
-            vert_attr[0].id = i * (_n_level + 1) + j;
-            vert_attr[0].uvs.emplace_back(Eigen::Vector2f{j * n_stride / _n, 1.0 - (i * m_stride / _m)});
+            std::vector<VertexId> ids{i * (_n_level + 1) + j, (i + 1) * (_n_level + 1) + j,
+                                      (i + 1) * (_n_level + 1) + j + 1, i * (_n_level + 1) + j + 1};
+            std::unordered_map<VertexId, VertexAttr> attrs;
+            VertexAttrTag uv2{VertexAttrTag::UV2};
+            attrs[ids[0]].setAttr(uv2, Eigen::Vector2f{j * n_stride / _n, 1.0 - (i * m_stride / _m)});
+            attrs[ids[1]].setAttr(uv2, Eigen::Vector2f{j * n_stride / _n, 1.0 - ((i + 1) * m_stride / _m)});
+            attrs[ids[2]].setAttr(uv2, Eigen::Vector2f{(j + 1) * n_stride / _n, 1.0 - ((i + 1) * m_stride / _m)});
+            attrs[ids[3]].setAttr(uv2, Eigen::Vector2f{(j + 1) * n_stride / _n, 1.0 - (i * m_stride / _m)});
 
-            vert_attr[1].id = (i + 1) * (_n_level + 1) + j;
-            vert_attr[1].uvs.emplace_back(Eigen::Vector2f{j * n_stride / _n, 1.0 - ((i + 1) * m_stride / _m)});
-
-            vert_attr[2].id = (i + 1) * (_n_level + 1) + j + 1;
-            vert_attr[2].uvs.emplace_back(Eigen::Vector2f{(j + 1) * n_stride / _n, 1.0 - ((i + 1) * m_stride / _m)});
-
-            vert_attr[3].id = i * (_n_level + 1) + j + 1;
-            vert_attr[3].uvs.emplace_back(Eigen::Vector2f{(j + 1) * n_stride / _n, 1.0 - (i * m_stride / _m)});
-
-            addFace(vert_attr);
+            addFace(ids, attrs);
         }
     }
 

@@ -1,15 +1,47 @@
 #ifndef ENV_H
 #define ENV_H
 
+#include "macro.h"
 #include <memory>
+#include <pybind11/embed.h>
 #include <string>
 
+namespace py = pybind11;
 namespace Vernon {
 namespace ECS {
 class EntityManager;
 }
 
-extern std::string vernon_base_dir;
+#define VERNON_STR(x) #x
+#define VERNON_STRINGIFY(x) VERNON_STR(x)
+
+// clang-format off
+
+#ifndef PROJECT_DIR
+inline std::string vernon_base_dir = "";
+#else
+inline std::string vernon_base_dir = VERNON_STRINGIFY(PROJECT_DIR/);
+#endif
+
+#ifndef PYTHON_PACKAGE_DIR
+inline std::string python_pkg_dir = "";
+#else
+inline std::string python_pkg_dir = VERNON_STRINGIFY(PYTHON_PACKAGE_DIR/);
+#endif
+
+// clang-format on
+
+class PythonEnv {
+public:
+    DELETE_ALL(PythonEnv)
+    static py::module_ &pyModule(const std::string &name);
+
+private:
+    PythonEnv();
+    static PythonEnv &instance();
+    ~PythonEnv();
+    std::unordered_map<std::string, py::module_> modules;
+};
 
 struct VernonTimer {
     static double getSceneRunningTime();

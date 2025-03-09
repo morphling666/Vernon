@@ -20,29 +20,29 @@ using TimePoint = std::chrono::time_point<std::chrono::high_resolution_clock>;
 class IDManager {
 public:
     IDManager() : max_id(0) {}
-    size_t allocateID() {
+    int allocateID() {
         if (usable_ids.size()) {
             int id = *usable_ids.begin();
             usable_ids.erase(id);
             return id;
         }
         // try max_id without confict with used id
-        size_t id = max_id++;
+        int id = max_id++;
         while (used_ids.count(id)) {
             id = max_id++;
         }
         used_ids.insert(id);
         return id;
     }
-    void allocateID(size_t id) {
+    void allocateID(int id) {
         used_ids.insert(id);
         usable_ids.erase(id);
     }
-    void deallocateID(size_t id) {
+    void deallocateID(int id) {
         usable_ids.insert(id);
         used_ids.erase(id);
     }
-    const std::unordered_set<size_t> &usedIds() const { return used_ids; }
+    const std::unordered_set<int> &usedIds() const { return used_ids; }
     void clear() {
         usable_ids.clear();
         used_ids.clear();
@@ -51,10 +51,10 @@ public:
 
 protected:
     // Set of unused IDs
-    std::unordered_set<size_t> usable_ids;
+    std::unordered_set<int> usable_ids;
     // Set of used IDs
-    std::unordered_set<size_t> used_ids;
-    size_t max_id;
+    std::unordered_set<int> used_ids;
+    int max_id;
 };
 
 struct EnumClassHash {
@@ -65,66 +65,6 @@ template <typename T> void hashCombine(std::size_t &seed, const T &v) {
     std::hash<T> hasher;
     seed ^= hasher(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
-
-/// \brief rust-like Ok
-template <typename T> class Ok {
-public:
-    Ok(T &&val) : _val(std::forward<T>(val)) {}
-    T &value() { return _val; }
-    const T &value() const { return _val; }
-
-private:
-    T _val;
-};
-
-/// \brief rust-like Err
-template <typename E> class Err {
-public:
-    Err(E &&err) : _err(std::forward<E>(err)) {}
-    E &error() { return _err; }
-    const E &error() const { return _err; }
-
-private:
-    E _err;
-};
-
-template <typename T> using Option = std::optional<T>;
-
-/// \brief rust-like result, value in T and error in E, subsititute exception in code
-template <typename T, typename E> class Result {
-public:
-    Result(Ok<T> val) : result(std::move(val)) {}
-    Result(Err<E> err) : result(std::move(err)) {}
-    bool ok() const { return std::holds_alternative<Ok<T>>(result); }
-    bool err() const { return std::holds_alternative<Err<E>>(result); }
-    /// \brief callback for Ok
-    template <typename F> void andThen(F &&f) {
-        if (ok()) {
-            std::forward<F>(f)(std::get<Ok<T>>(result).value());
-        }
-    }
-    template <typename F> void andThen(F &&f) const {
-        if (ok()) {
-            std::forward<F>(f)(std::get<Ok<T>>(result).value());
-        }
-    }
-    /// \brief callback for Err
-    template <typename F> void orElse(F &&f) {
-        if (err()) {
-            std::forward<F>(f)(std::get<Err<E>>(result).error());
-        }
-    }
-    template <typename F> void orElse(F &&f) const {
-        if (err()) {
-            std::forward<F>(f)(std::get<Err<E>>(result).error());
-        }
-    }
-    T &unwrap() { return std::get<Ok<T>>(result).value(); }
-    const T &unwrap() const { return std::get<Ok<T>>(result).value(); }
-
-protected:
-    std::variant<Ok<T>, Err<E>> result;
-};
 
 template <typename IteratableT, bool IsConst = false> class View {
     using const_iterator = typename IteratableT::const_iterator;
@@ -206,7 +146,118 @@ template <typename... Args> void println(const std::string &fmt, Args &&...args)
     format(std::cout, fmt + '\n', std::forward<Args>(args)...);
 }
 
+template <typename... Args>
+void panic(const std::string &msg, const char *file, int line, const char *func, Args &&...args) {
+    format(std::cerr, "[Vernon] Panic at {}:{}({})\n", file, line, func);
+    format(std::cerr, msg, std::forward<Args>(args)...);
+    std::abort();
+}
+
+template <typename... Args> void panic(const std::string &msg, Args &&...args) {
+    format(std::cerr, "[Vernon] Panic: " + msg, std::forward<Args>(args)...);
+    std::abort();
+}
+
 } // namespace Utils
+
+#define VERNON_PANIC(message, ...) Vernon::Utils::panic(message, __FILE__, __LINE__, __func__, ##__VA_ARGS__);
+
+#define VERNON_EXPECT(cond, message, ...)                                                                              \
+    do {                                                                                                               \
+        if (!(cond)) {                                                                                                 \
+            std::cerr << "Check failed: " << #cond << "\n";                                                            \
+            Vernon::Utils::panic(message, __FILE__, __LINE__, __func__, ##__VA_ARGS__);                                \
+        }                                                                                                              \
+    } while (0)
+
+/// \brief rust-like Ok
+template <typename T> class Ok {
+public:
+    Ok(T &&val) : _val(std::forward<T>(val)) {}
+    T &value() { return _val; }
+    const T &value() const { return _val; }
+
+private:
+    T _val;
+};
+
+/// \brief rust-like Err
+template <typename E> class Err {
+public:
+    Err(E &&err) : _err(std::forward<E>(err)) {}
+    E &error() { return _err; }
+    const E &error() const { return _err; }
+
+private:
+    E _err;
+};
+
+/// \brief rust-style option
+template <typename T> class Option : public std::optional<T> {
+public:
+    using std::optional<T>::optional;
+    /// \brief Maps an Option<T> to Option<U> by applying a function to a contained value or returns None.
+    template <typename U> Option<U> map(std::function<U(T)> f) const {
+        if (std::optional<T>::has_value()) {
+            return f(std::optional<T>::value());
+        }
+        return std::nullopt;
+    }
+    /// \brief Returns None if the option is None, otherwise calls f with the wrapped value and returns the result.
+    template <typename U> Option<U> and_then(std::function<U(T)> f) const { return map(std::move(f)); }
+    /// \brief Returns the option if it contains a value, otherwise calls f and returns the result.
+    Option<T> or_else(std::function<Option<T>()> f) const {
+        if (!std::optional<T>::has_value()) {
+            return f();
+        }
+        return std::optional<T>::value();
+    }
+    T unwrap() const {
+        VERNON_EXPECT(std::optional<T>::has_value(), "Option is None");
+        return std::optional<T>::value();
+    }
+    template <typename... Args> T expect(const std::string &err_msg, Args &&...args) const {
+        VERNON_EXPECT(std::optional<T>::has_value(), err_msg, std::forward<Args>(args)...);
+        return std::optional<T>::value();
+    }
+};
+
+/// \brief rust-like result, value in T and error in E, subsititute exception in code
+template <typename T, typename E> class Result {
+public:
+    Result(Ok<T> val) : result(std::move(val)) {}
+    Result(Err<E> err) : result(std::move(err)) {}
+    bool is_ok() const { return std::holds_alternative<Ok<T>>(result); }
+    bool is_err() const { return std::holds_alternative<Err<E>>(result); }
+    /// \brief callback for Ok
+    template <typename U> Result<U, E> and_then(std::function<U(T)> f) const {
+        if (is_ok()) {
+            Ok(f(std::get<Ok<T>>(result).value()));
+        }
+        return std::get<Err<T>>(result);
+    }
+    template <typename U> Result<U, E> or_else(std::function<U(E)> f) const {
+        if (is_err()) {
+            Ok(f(std::get<Err<E>>(result).error()));
+        }
+        return std::get<Err<T>>(result);
+    }
+    template <typename... Args> T expect(const std::string &err_msg, Args &&...args) const {
+        VERNON_EXPECT(is_ok(), err_msg, std::forward<Args>(args)...);
+        return std::get<Ok<T>>(result).value();
+    }
+    T &unwrap() {
+        VERNON_EXPECT(is_ok(), "Result is Error");
+        return std::get<Ok<T>>(result).value();
+    }
+    const T &unwrap() const {
+        VERNON_EXPECT(is_ok(), "Result is Error");
+        return std::get<Ok<T>>(result).value();
+    }
+
+protected:
+    std::variant<Ok<T>, Err<E>> result;
+};
 
 } // namespace Vernon
 

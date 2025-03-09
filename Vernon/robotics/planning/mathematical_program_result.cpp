@@ -66,7 +66,7 @@ double GetVariableValue(const Symbol &var, const std::optional<std::unordered_ma
     auto it = variable_index->find(var.get_id());
     if (it == variable_index->end()) {
         std::ostringstream error_message;
-        error_message << "GetVariableValue: " << var.get_name() << " is not captured by the variable_index map.";
+        error_message << "GetVariableValue: " << var.name() << " is not captured by the variable_index map.";
         throw std::invalid_argument(error_message.str());
     }
     return variable_values(it->second);
